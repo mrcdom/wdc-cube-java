@@ -23,8 +23,8 @@ A **complete e-commerce system** built on the **Cube MVP** architecture, showing
 
 ```bash
 # 1. Clone
-git clone https://github.com/mrcdom/wdc-cube-java-v2.git
-cd wdc-cube-java-v2
+git clone https://github.com/mrcdom/wdc-cube-java.git
+cd wdc-cube-java
 
 # 2. Build (requires Java 25 + Maven 3.9+)
 export JAVA_HOME=<path-to-jdk-25>  # e.g.: /Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
@@ -116,6 +116,6 @@ Java compiled to JavaScript via TeaVM, packaged as a native app with Tauri 2. Sa
 
 ## License
 
-[MIT License](https://github.com/mrcdom/wdc-cube-java-v2/blob/main/LICENSE) — use, modify, distribute.
+[MIT License](https://github.com/mrcdom/wdc-cube-java/blob/main/LICENSE) — use, modify, distribute.
 
 Copyright (c) 2026 Marcelo Domingos / WeDoCode Consultoria LTDA

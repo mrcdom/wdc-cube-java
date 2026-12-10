@@ -4,7 +4,7 @@
   "author": "Marcelo Domingos <WeDoCode Consultoria LTDA>",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mrcdom/wdc-cube-java-v2.git",
+    "url": "https://github.com/mrcdom/wdc-cube-java.git",
     "directory": "fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.react"
   },
   "source": "src/index.html",
