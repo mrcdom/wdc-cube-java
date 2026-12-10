@@ -437,6 +437,6 @@ Each presenter has a serializable **Scope** that is sent to the frontend over We
 
 ## License
 
-This project is distributed under the [MIT License](https://github.com/mrcdom/wdc-cube-java-v2/blob/main/LICENSE).
+This project is distributed under the [MIT License](https://github.com/mrcdom/wdc-cube-java/blob/main/LICENSE).
 
 Copyright (c) 2026 Marcelo Domingos / WeDoCode Consultoria LTDA

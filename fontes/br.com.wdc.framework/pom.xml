@@ -18,7 +18,7 @@
 
 	<name>framework-parent</name>
 	<description>Cube MVP framework for Java: hierarchical presenters, intent navigation, serializable scopes and the data access layer</description>
-	<url>https://github.com/mrcdom/wdc-cube-java-v2</url>
+	<url>https://github.com/mrcdom/wdc-cube-java</url>
 	<inceptionYear>2026</inceptionYear>
 
 	<licenses>
@@ -45,9 +45,9 @@
 	</developers>
 
 	<scm>
-		<url>https://github.com/mrcdom/wdc-cube-java-v2</url>
-		<connection>scm:git:https://github.com/mrcdom/wdc-cube-java-v2.git</connection>
-		<developerConnection>scm:git:git@github.com:mrcdom/wdc-cube-java-v2.git</developerConnection>
+		<url>https://github.com/mrcdom/wdc-cube-java</url>
+		<connection>scm:git:https://github.com/mrcdom/wdc-cube-java.git</connection>
+		<developerConnection>scm:git:git@github.com:mrcdom/wdc-cube-java.git</developerConnection>
 	</scm>
 
 	<properties>
