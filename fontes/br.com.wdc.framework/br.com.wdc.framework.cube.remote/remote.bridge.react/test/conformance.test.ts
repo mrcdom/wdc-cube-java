@@ -175,6 +175,11 @@ class ClientRunner {
       const { scope, key, value } = step.expectStorage as { scope: string; key: string; value: string }
       await waitFor(() => this.storage(scope).get(key) === value).catch(() => undefined)
       expect(this.storage(scope).get(key)).toBe(value)
+    } else if ("expectScope" in step) {
+      const { vsid, values } = step.expectScope as { vsid: string; values: Record<string, unknown> }
+      const scopeOf = () => this.app.viewMap.get(vsid)?.getValues()
+      await waitFor(() => matches(values, scopeOf()) === null).catch(() => undefined)
+      expect(matches(values, scopeOf()), JSON.stringify(scopeOf())).toBeNull()
     } else {
       throw new Error("Unknown step: " + JSON.stringify(step))
     }

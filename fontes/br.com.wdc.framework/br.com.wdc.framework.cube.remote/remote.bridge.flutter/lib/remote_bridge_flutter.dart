@@ -2,7 +2,7 @@
 ///
 /// Provides: WebSocket protocol, per-view scope management (ViewScope),
 /// a key agreed per connection (ECDH P-256 + HKDF-SHA256 + AES-256-GCM,
-/// protocol version 1), reconnection logic, and base view abstractions.
+/// protocol version 2), reconnection logic, and base view abstractions.
 library;
 
 export 'src/bridge/client_storage.dart';

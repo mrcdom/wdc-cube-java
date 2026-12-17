@@ -1,0 +1,236 @@
+package br.com.wdc.framework.cube.remote;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+import java.util.Set;
+
+import org.junit.Test;
+
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
+import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.remote.RemoteViewReleaseTest.FakeApp;
+
+/**
+ * A view writes its scope whole the first time, and after that only the props changed since the writing before (a
+ * patch, {@code "~": true}); the whole scope goes again when the presenter asks for it and when the client may have
+ * lost it.
+ */
+public class ScopePatchTest {
+
+    // ── Helper ─────────────────────────────────────────────────────────
+
+    public static class PageScope extends Scope {
+        public static final String CLASS_ID = "page";
+        public final Prop<String> title = prop("Products");
+        public final Prop<Integer> count = prop(0);
+        public final Prop<Boolean> busy = prop(false);
+        public final Prop<Scope> content = prop();
+        public final Prop<List<RowScope>> rows = prop(List.of());
+    }
+
+    public static class RowScope extends Scope {
+        public static final String CLASS_ID = "row";
+        public final Prop<String> name = prop();
+    }
+
+    /** A scope with a field that is not a prop: nothing tells when it changed, so every writing carries it. */
+    public static class PlainScope extends Scope {
+        public static final String CLASS_ID = "plain";
+        public final Prop<Integer> count = prop(0);
+        public String note = "a";
+    }
+
+    /** Writes the view of {@code scope}; {@code null} when nothing was written. */
+    private static JsonObject write(RemoteViewImpl view) {
+        var json = new JsonStreamWriter();
+        view.writeScope(json);
+        var text = json.result();
+        return text.isEmpty() ? null : JsonParser.parseString(text).getAsJsonObject();
+    }
+
+    private static Set<String> fieldsOf(JsonObject written) {
+        return written.keySet();
+    }
+
+    // ── Tests ──────────────────────────────────────────────────────────
+
+    @Test
+    public void theFirstWritingIsWhole() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+
+        var written = write(view);
+
+        assertFalse(written.has("~"));
+        assertEquals("Products", written.get("title").getAsString());
+        assertEquals(0, written.get("count").getAsInt());
+        assertEquals(false, written.get("busy").getAsBoolean());
+        assertTrue(written.get("rowsViewIds").getAsJsonArray().isEmpty());
+    }
+
+    @Test
+    public void afterItOnlyWhatChangedGoes_asAPatch() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+
+        page.count.set(3);
+        var written = write(view);
+
+        assertEquals(Set.of("#", "~", "count"), fieldsOf(written));
+        assertTrue(written.get("~").getAsBoolean());
+        assertEquals(view.instanceId(), written.get("#").getAsString());
+        assertEquals(3, written.get("count").getAsInt());
+    }
+
+    @Test
+    public void whenNothingChangedNothingIsWritten() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+
+        assertEquals(null, write(view));
+
+        page.count.set(0); // the same value: no change
+        assertEquals(null, write(view));
+    }
+
+    @Test
+    public void aValueThatWentAwayGoesAsNull_underTheNameItWentBy() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        page.content.set(new RowScope());
+        var view = app.viewOf(page);
+        write(view);
+
+        page.title.set("   ");
+        page.content.set(null);
+        var written = write(view);
+
+        assertEquals(Set.of("#", "~", "title", "contentViewId"), fieldsOf(written));
+        assertEquals(JsonNull.INSTANCE, written.get("title"));
+        assertEquals(JsonNull.INSTANCE, written.get("contentViewId"));
+    }
+
+    @Test
+    public void aSilentWriteDoesNotGo() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+
+        page.title.setSilently("typed by the user");
+
+        assertEquals(null, write(view));
+    }
+
+    @Test
+    public void anUpdateOfTheWholeScopeWritesItWhole() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+
+        page.update();
+        var written = write(view);
+
+        assertFalse(written.has("~"));
+        assertTrue(written.has("title"));
+        assertTrue(written.has("count"));
+    }
+
+    @Test
+    public void aResendWritesItWhole() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+
+        view.resend();
+        var written = write(view);
+
+        assertTrue(app.dirty.contains(view));
+        assertFalse(written.has("~"));
+        assertTrue(written.has("title"));
+    }
+
+    @Test
+    public void aFieldThatIsNotAPropGoesInEveryWriting() {
+        var app = new FakeApp();
+        var plain = new PlainScope();
+        var view = app.viewOf(plain);
+        write(view);
+
+        plain.count.set(1);
+        var written = write(view);
+
+        assertEquals(Set.of("#", "~", "count", "note"), fieldsOf(written));
+    }
+
+    @Test
+    public void theViewsOfFieldsAPatchDoesNotCarryStay() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var panel = new RowScope();
+        var row = new RowScope();
+        page.content.set(panel);
+        page.rows.set(List.of(row));
+        var view = app.viewOf(page);
+        write(view);
+        var panelView = app.views.get(panel);
+        var rowView = app.views.get(row);
+
+        page.rows.set(List.of());
+        write(view);
+
+        assertTrue(rowView.isReleased());
+        assertFalse(panelView.isReleased());
+        assertEquals(List.of(rowView.instanceId()), app.released);
+    }
+
+    @Test
+    public void aRowSetAgainIsReferredToByTheSameView() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var first = new RowScope();
+        var second = new RowScope();
+        page.rows.set(List.of(first));
+        var view = app.viewOf(page);
+        write(view);
+        var firstView = app.views.get(first);
+
+        page.rows.set(List.of(first, second));
+        var written = write(view);
+
+        assertFalse(firstView.isReleased());
+        var ids = written.get("rowsViewIds").getAsJsonArray();
+        assertEquals(firstView.instanceId(), ids.get(0).getAsString());
+        assertEquals(app.views.get(second).instanceId(), ids.get(1).getAsString());
+    }
+
+    @Test
+    public void aChangeMadeAfterAWritingGoesInTheNext() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+        page.count.set(1);
+        write(view);
+
+        page.busy.set(true);
+        var written = write(view);
+
+        assertEquals(Set.of("#", "~", "busy"), fieldsOf(written));
+    }
+}

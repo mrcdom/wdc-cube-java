@@ -5,7 +5,7 @@ import CookieConstructor from "universal-cookie"
 import { SecretValue, type BrowserScope, type FormMapType, type IViewFactory } from "./types"
 import { CAUTHED, BROWSER_VSID, ON_ALERT_OK, OUTDATED_MESSAGE, REPLACED_MESSAGE } from "./constants"
 import type { ChannelCrypto } from "./ChannelCrypto"
-import { ViewScope } from "./ViewScope"
+import { PATCH, ViewScope } from "./ViewScope"
 import { DataSecurity } from "./DataSecurity"
 import { FlushRequestContext } from "./FlushRequestContext"
 import { ReconnectController } from "./ReconnectController"
@@ -205,7 +205,8 @@ export class ScopeCoordinator {
     this.submit(BROWSER_VSID, -2)
   }
 
-  applyScopes(scopes: { "#": string }[]) {
+  /** Applies the scopes the host sent: a patch (`"~": true`) is merged into what the view has, any other replaces it. */
+  applyScopes(scopes: { "#": string; "~"?: boolean }[]) {
     for (const scope of scopes) {
       if (!scope?.["#"]) {
         continue
@@ -218,7 +219,11 @@ export class ScopeCoordinator {
         this.viewMap.set(vsid, viewScope)
       }
 
-      viewScope.setValues(scope)
+      if (scope[PATCH] === true) {
+        viewScope.patchValues(scope)
+      } else {
+        viewScope.setValues(scope)
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 import { type ChannelCrypto, type ChannelKey, type KeyAgreement, PROTOCOL, defaultChannelCrypto } from "./ChannelCrypto"
 
 /**
- * The security of the current connection: its handshake and the key it agreed on (protocol version 1,
+ * The security of the current connection: its handshake and the key it agreed on (protocol version 2,
  * docs/bridge-skeleton-protocol.md §6).
  *
  * Each connection starts with {@link beginHandshake}, which forgets the previous connection's key; ciphering and

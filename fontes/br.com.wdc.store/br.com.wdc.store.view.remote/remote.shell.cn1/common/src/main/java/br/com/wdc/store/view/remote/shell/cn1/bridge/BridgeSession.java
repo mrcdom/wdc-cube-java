@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Timer;
@@ -68,7 +69,10 @@ public final class BridgeSession {
     private static final int SESSION_INIT_TIMEOUT_MS = 10000;
 
     /** The version of the remote protocol this client speaks. */
-    public static final int PROTOCOL = 1;
+    public static final int PROTOCOL = 2;
+
+    /** The key that marks a scope sent as a patch (docs/bridge-skeleton-protocol.md §11). */
+    static final String PATCH = "~";
 
     /** Close code of a host that does not speak {@link #PROTOCOL}. */
     public static final int CLOSE_UNSUPPORTED_PROTOCOL = 4002;
@@ -409,10 +413,9 @@ public final class BridgeSession {
                 if (o instanceof Map) {
                     @SuppressWarnings("unchecked")
                     Map<String, Object> scope = (Map<String, Object>) o;
-                    Object id = scope.get("#");
-                    if (id != null) {
-                        scopes.put(id.toString(), scope);
-                        received.add(id.toString());
+                    String vsid = applyScope(scopes, scope);
+                    if (vsid != null) {
+                        received.add(vsid);
                     }
                 }
             }
@@ -423,6 +426,44 @@ public final class BridgeSession {
             applyStorageDelta(resp.get("storage"), key, clientStorage);
         }
         listener.onPush(received, released, active);
+    }
+
+    /**
+     * Keeps a scope the host sent: one marked {@code "~": true} is a patch, merged into what {@code scopes} has — each
+     * field it carries replaces the one before, a {@code null} removes it, and the fields it does not carry stay; any
+     * other replaces it whole.
+     *
+     * @return its vsid, or {@code null} for an object with none
+     */
+    static String applyScope(Map<String, Map<String, Object>> scopes, Map<String, Object> scope) {
+        Object id = scope.get("#");
+        if (id == null) {
+            return null;
+        }
+        String vsid = id.toString();
+        Map<String, Object> before = scopes.get(vsid);
+        Object mark = scope.get(PATCH);
+        boolean patch = mark != null && "true".equals(mark.toString());
+        Map<String, Object> after = new HashMap<>(patch && before != null ? before : scope);
+        if (patch && before != null) {
+            for (Map.Entry<String, Object> field : scope.entrySet()) {
+                if (field.getValue() == null) {
+                    after.remove(field.getKey());
+                } else {
+                    after.put(field.getKey(), field.getValue());
+                }
+            }
+        } else {
+            Iterator<Object> values = after.values().iterator();
+            while (values.hasNext()) {
+                if (values.next() == null) {
+                    values.remove();
+                }
+            }
+        }
+        after.remove(PATCH);
+        scopes.put(vsid, after);
+        return vsid;
     }
 
     private static List<String> vsids(Object listObj) {

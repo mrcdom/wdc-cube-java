@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 
@@ -105,5 +106,40 @@ public class PropTest {
 
         p.scope.lines.set(List.of("a", "b"));
         assertEquals(List.of("a", "b"), p.scope.lines.get());
+    }
+
+    @Test
+    public void aChangeIsStampedAfterWhatWasTakenBeforeIt() {
+        var scope = new CounterScope();
+        assertEquals(0, scope.count.changedAt());
+        var before = Scope.stamp();
+
+        scope.count.set(1);
+
+        assertTrue(scope.count.changedAt() > before);
+        assertEquals(0, scope.message.changedAt());
+    }
+
+    @Test
+    public void theSameValueAndASilentWriteAreNotStamped() {
+        var scope = new CounterScope();
+        scope.count.set(1);
+        var stamped = scope.count.changedAt();
+
+        scope.count.set(1);
+        scope.count.setSilently(2);
+
+        assertEquals(stamped, scope.count.changedAt());
+    }
+
+    @Test
+    public void anUpdateStampsTheWholeScope() {
+        var p = new CounterPresenter();
+        var before = Scope.stamp();
+
+        p.update();
+
+        assertTrue(p.scope.updatedAt() > before);
+        assertEquals(1, p.updates);
     }
 }

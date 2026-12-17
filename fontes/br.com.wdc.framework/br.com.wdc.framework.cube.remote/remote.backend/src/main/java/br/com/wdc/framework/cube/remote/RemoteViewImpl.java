@@ -1,9 +1,11 @@
 package br.com.wdc.framework.cube.remote;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.cube.CubeSkeleton;
@@ -17,9 +19,13 @@ import br.com.wdc.framework.cube.Scope;
  * client needs the scope again, and delegates submit/syncScope to the scope's skeleton, which dispatches to the actions
  * the presenter bound with an event code.
  * <p>
- * Writing a scope is drawing it, and that is where a scope that left is noticed: each view keeps the views it referred
- * to the last time it was written, and lets go of those it no longer refers to — with the views they referred to in
- * turn. Nothing else releases a view; the presenters do not take part.
+ * The first writing of a scope carries it whole; each one after it, only the props changed since the one before (a
+ * patch). The whole scope goes again when the presenter asks for it ({@link Scope#update()}) and when the client may
+ * have lost what it had ({@link #resend()}).
+ * <p>
+ * Writing a scope is drawing it, and that is where a scope that left is noticed: each view keeps, field by field, the
+ * views it referred to the last time the field was written, and lets go of those it no longer refers to — with the
+ * views they referred to in turn. Nothing else releases a view; the presenters do not take part.
  */
 public class RemoteViewImpl {
 
@@ -31,8 +37,17 @@ public class RemoteViewImpl {
     /** What the scope is told to call on a change: kept to take back only this one. */
     private final Runnable updater = this::update;
 
-    /** The views this one referred to the last time it was written. */
-    private Set<RemoteViewImpl> children = Set.of();
+    /** The views this one referred to, by the field that held them, the last time the field was written. */
+    private final Map<String, Set<RemoteViewImpl>> children = new HashMap<>();
+
+    /**
+     * The stamp ({@link Scope#stamp()}) the client has the scope as of: taken before the last writing read the values.
+     * Negative while the client has never had it.
+     */
+    private long sentAt = -1;
+
+    /** The next writing carries the whole scope: the client may have lost what it had. */
+    private final AtomicBoolean wholeDue = new AtomicBoolean();
 
     /** The views whose last writing referred to this one. */
     private final Set<RemoteViewImpl> holders = new HashSet<>();
@@ -84,8 +99,14 @@ public class RemoteViewImpl {
         return this.released;
     }
 
-    /** The scope changed: the client needs it again. */
+    /** The scope changed: the client needs what changed. */
     public void update() {
+        this.app.markDirty(this);
+    }
+
+    /** The client needs the whole scope again: a reconnection, a client out of step. */
+    public void resend() {
+        this.wholeDue.set(true);
         this.app.markDirty(this);
     }
 
@@ -101,11 +122,17 @@ public class RemoteViewImpl {
         this.scope.clearUpdater(this.updater);
         this.app.forgetView(this);
         this.app.removeView(this.instanceId);
-        var gone = this.children;
-        this.children = Set.of();
+        var gone = this.allChildren();
+        this.children.clear();
         for (var child : gone) {
             child.dropHolder(this);
         }
+    }
+
+    private Set<RemoteViewImpl> allChildren() {
+        var all = new LinkedHashSet<RemoteViewImpl>();
+        this.children.values().forEach(all::addAll);
+        return all;
     }
 
     private void dropHolder(RemoteViewImpl holder) {
@@ -123,20 +150,39 @@ public class RemoteViewImpl {
         this.skeleton.submit(eventCode, eventQtde, formData);
     }
 
-    /** Writes the scope for the client; the views it no longer refers to are released. */
+    /**
+     * Writes the scope for the client: whole the first time, or when asked; otherwise what changed since the last
+     * writing, and nothing at all when nothing did. The views its fields written no longer refer to are released.
+     */
     public void writeScope(ExtensibleObjectOutput json) {
-        var written = new LinkedHashSet<RemoteViewImpl>();
-        new ScopeSerializer(json, inner -> {
+        // The stamp is taken before the values are read: a change the writing misses is stamped after it
+        var now = Scope.stamp();
+        var whole = this.wholeDue.getAndSet(false) || this.sentAt < 0 || this.scope.updatedAt() > this.sentAt;
+
+        var referred = new HashMap<String, Set<RemoteViewImpl>>();
+        var fields = new ScopeSerializer(json, (field, inner) -> {
             var child = this.app.viewOf(inner);
             child.holders.add(this);
-            written.add(child);
+            referred.computeIfAbsent(field.getName(), _ignored -> new LinkedHashSet<>()).add(child);
             return child.instanceId();
-        }).write(this.scope, this.instanceId);
+        }).write(this.scope, this.instanceId, whole ? -1 : this.sentAt);
+        this.sentAt = now;
 
-        var before = this.children;
-        this.children = written;
+        var before = this.allChildren();
+        if (whole) {
+            this.children.clear();
+        }
+        for (var field : fields) {
+            var held = referred.get(field.getName());
+            if (held != null) {
+                this.children.put(field.getName(), held);
+            } else {
+                this.children.remove(field.getName());
+            }
+        }
+        var after = this.allChildren();
         for (var child : before) {
-            if (!written.contains(child)) {
+            if (!after.contains(child)) {
                 child.dropHolder(this);
             }
         }

@@ -17,6 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
 import org.junit.After;
@@ -27,6 +28,7 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -50,7 +52,7 @@ public class ClientConformanceTest {
     private static final String APP_ID = "conformance.session";
     private static final Duration WAIT = Duration.ofSeconds(5);
     private static final Duration QUIET = Duration.ofMillis(400);
-    private static final Gson GSON = new Gson();
+    private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
     @Parameters(name = "{0}")
     public static Collection<Object[]> fixtures() throws IOException {
@@ -151,6 +153,17 @@ public class ClientConformanceTest {
                 var scope = expected.get("scope").getAsString();
                 var store = "persistent-secure".equals(scope) ? storage.secure() : storage;
                 assertEquals(expected.get("value").getAsString(), store.get(expected.get("key").getAsString()));
+            } else if (step.has("expectScope")) {
+                var expected = step.getAsJsonObject("expectScope");
+                var vsid = expected.get("vsid").getAsString();
+                var values = expected.get("values");
+                var connected = client.get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
+                try {
+                    connected.awaitUntil(() -> matches(values, scopeOf(connected, vsid)), WAIT);
+                } catch (TimeoutException late) {
+                    // the match below says what differs
+                }
+                match(values, scopeOf(connected, vsid), "$");
             } else {
                 fail("unknown step " + step);
             }
@@ -182,6 +195,21 @@ public class ClientConformanceTest {
             return copy;
         }
         return element;
+    }
+
+    /** The values the client holds for a view, as JSON; {@code null} while it has none. */
+    private static JsonElement scopeOf(HostClient client, String vsid) {
+        var scope = client.scope(vsid);
+        return scope == null ? null : GSON.toJsonTree(scope.values());
+    }
+
+    private static boolean matches(JsonElement expected, JsonElement actual) {
+        try {
+            match(expected, actual, "$");
+            return true;
+        } catch (AssertionError differs) {
+            return false;
+        }
     }
 
     /** The matching rules of {@code conformance/README.md}. */

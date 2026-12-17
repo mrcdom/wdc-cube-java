@@ -201,7 +201,7 @@ graph TD
 
 ### Crypto fallback (plain HTTP)
 
-Each connection agrees on its own key with the host (remote protocol version 1: P-256 ECDH, HKDF-SHA256, AES-256-GCM; see the [bridge README](../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.teavm/README.md#protocol-version-1)). Over plain HTTP outside `localhost` the browser has no `crypto.subtle`, so `index.html` loads `js/crypto-compat.js`, which defines `wdcCryptoFallback` with the same primitives from @noble. The bundle is committed; the Maven build only copies it. To rebuild or check it (Node, from this module):
+Each connection agrees on its own key with the host (remote protocol version 2: P-256 ECDH, HKDF-SHA256, AES-256-GCM; see the [bridge README](../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.teavm/README.md#protocol-version-2)). Over plain HTTP outside `localhost` the browser has no `crypto.subtle`, so `index.html` loads `js/crypto-compat.js`, which defines `wdcCryptoFallback` with the same primitives from @noble. The bundle is committed; the Maven build only copies it. To rebuild or check it (Node, from this module):
 
 ```bash
 npm install

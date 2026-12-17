@@ -1,6 +1,6 @@
 # remote.bridge.java
 
-Java bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol in plain Java — connects to `remote.host` over WebSocket, agrees on each connection's key with the host (the handshake of protocol 1: ECDH P-256, HKDF-SHA256), navigates the presenter hierarchy, submits events and reads the received scopes (the view state each presenter publishes).
+Java bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol in plain Java — connects to `remote.host` over WebSocket, agrees on each connection's key with the host (the handshake of protocol 2: ECDH P-256, HKDF-SHA256), navigates the presenter hierarchy, submits events and reads the received scopes (the view state each presenter publishes).
 
 It is the Java counterpart of the React (`remote.bridge.react`) and TeaVM (`remote.bridge.teavm`) bridges — same protocol semantics, different technology.
 

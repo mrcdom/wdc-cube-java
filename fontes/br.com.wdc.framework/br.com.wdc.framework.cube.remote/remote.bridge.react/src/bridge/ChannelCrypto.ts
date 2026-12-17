@@ -7,7 +7,7 @@ import Base64 from "@/utils/Base64"
 import UTF8 from "@/utils/UTF8"
 
 /**
- * The cryptography of the remote channel, protocol version 1 (docs/bridge-skeleton-protocol.md §6):
+ * The cryptography of the remote channel, protocol version 2 (docs/bridge-skeleton-protocol.md §6):
  *
  * - **Key agreement**, per connection: an ephemeral ECDH P-256 key pair; public keys travel as Base64 of the
  *   X.509 SubjectPublicKeyInfo.
@@ -21,7 +21,7 @@ import UTF8 from "@/utils/UTF8"
  */
 
 /** The version of the remote protocol this bridge speaks. */
-export const PROTOCOL = 1
+export const PROTOCOL = 2
 
 /** The HKDF info that names what the derived key is for. */
 export const KEY_INFO = "wdc-cube-remote/aes-256-gcm/v1"

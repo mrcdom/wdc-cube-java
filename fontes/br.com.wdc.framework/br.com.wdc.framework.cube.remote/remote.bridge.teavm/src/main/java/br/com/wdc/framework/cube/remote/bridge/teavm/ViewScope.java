@@ -9,6 +9,9 @@ import java.util.Map;
  */
 public class ViewScope {
 
+    /** The key that marks a scope sent as a patch (docs/bridge-skeleton-protocol.md §11). */
+    public static final String PATCH = "~";
+
     private final String vsid;
     private final Map<String, Object> values = new LinkedHashMap<>();
     private Runnable forceUpdateCallback;
@@ -25,10 +28,31 @@ public class ViewScope {
         return values;
     }
 
+    /** The whole scope, as the host sent it: replaces what the view had. */
     public void setValues(Map<String, Object> newValues) {
         values.clear();
         if (newValues != null) {
             values.putAll(newValues);
+            values.remove(PATCH);
+        }
+        forceUpdate();
+    }
+
+    /**
+     * A patch of the scope ({@code "~": true}): each field it carries replaces the one before, a {@code null} removes
+     * it, and the fields it does not carry stay.
+     */
+    public void mergeValues(Map<String, Object> patch) {
+        for (var entry : patch.entrySet()) {
+            var key = entry.getKey();
+            if (PATCH.equals(key)) {
+                continue;
+            }
+            if (entry.getValue() == null) {
+                values.remove(key);
+            } else {
+                values.put(key, entry.getValue());
+            }
         }
         forceUpdate();
     }

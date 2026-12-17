@@ -16,7 +16,7 @@ import 'scope_coordinator.dart';
 /// responses, and tracking the "submitting" state.
 ///
 /// On each connection the first and only message is the handshake
-/// `{"protocol": 1, "clientKey": ...}`; nothing else (no request, no ping)
+/// `{"protocol": 2, "clientKey": ...}`; nothing else (no request, no ping)
 /// goes out before the host answers with its `serverKey`. Requests made
 /// meanwhile wait and go out, in order, after the bootstrap message.
 class FlushRequestContext {

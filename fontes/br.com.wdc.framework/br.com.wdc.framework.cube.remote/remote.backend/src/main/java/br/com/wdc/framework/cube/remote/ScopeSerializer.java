@@ -6,9 +6,10 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.cube.Action;
@@ -18,14 +19,15 @@ import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 
 /**
- * Command class that serializes a {@link Scope} to JSON.
+ * Command class that serializes a {@link Scope} to JSON: whole, or as a patch of what changed since the client last had
+ * it.
  *
  * <p>
  * Each instance encapsulates the context of a single serialization execution.
  * </p>
  *
  * <ul>
- * <li>Injects {@code "#"} as the first field (instanceId of the view).</li>
+ * <li>Injects {@code "#"} as the first field (instanceId of the view); a patch follows it with {@code "~": true}.</li>
  * <li>{@code transient} and {@code static} fields are skipped, and so are actions ({@code Action}, {@code ActionOf},
  * {@code ActionOf2}).</li>
  * <li>Supported field types: all Java primitives/wrappers, {@link String}, {@link Character},
@@ -36,9 +38,22 @@ import br.com.wdc.framework.cube.Scope;
  * of the view that draws it.</li>
  * <li>A field holding a list of segments (rows) is written as {@code "<name>ViewIds": [vsid, ...]}, in order.</li>
  * <li>Numeric primitives and boolean primitives are always serialized.</li>
+ * <li>A patch carries the props changed after the stamp it is written since ({@link Prop#changedAt()}), and every field
+ * that is not a prop (nothing tells when such a field changed). A field a patch carries that the whole scope would
+ * omit (null, blank) goes as {@code null}: the client lets go of what it had.</li>
  * </ul>
  */
 public final class ScopeSerializer {
+
+    /** The instance id of the view of a scope inside the one written, held by one of its fields. */
+    @FunctionalInterface
+    public interface ViewIds {
+
+        String of(Field field, Scope scope);
+    }
+
+    /** The key that marks a scope written as a patch: its fields are merged into what the client has. */
+    public static final String PATCH = "~";
 
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
@@ -46,34 +61,71 @@ public final class ScopeSerializer {
 
     private final ExtensibleObjectOutput json;
 
-    private final Function<Scope, String> viewIdOf;
+    private final ViewIds viewIdOf;
+
+    /** Whether the scope being written goes as a patch. */
+    private boolean patch;
 
     /**
-     * @param viewIdOf the instance id of the view of a scope inside the one written (a segment, a row); the remote host
-     *            makes the view on demand
+     * @param viewIdOf the instance id of the view of a scope inside the one written (a segment, a row), and the field
+     *            that holds it; the remote host makes the view on demand
      */
-    public ScopeSerializer(ExtensibleObjectOutput json, Function<Scope, String> viewIdOf) {
+    public ScopeSerializer(ExtensibleObjectOutput json, ViewIds viewIdOf) {
         this.json = json;
         this.viewIdOf = viewIdOf;
     }
 
+    /** Writes the whole scope. */
     public void write(Object scope, String instanceId) {
-        try {
-            json.beginObject();
-            json.name("#").value(instanceId);
+        write(scope, instanceId, -1);
+    }
 
+    /**
+     * Writes the scope for a client that has it as it was at the stamp {@code since} ({@link Scope#stamp()}): a patch
+     * with the props changed after it and the fields that are not props. A negative {@code since} writes the whole
+     * scope.
+     *
+     * @return the fields written; for a patch with none, nothing is written at all
+     */
+    public List<Field> write(Object scope, String instanceId, long since) {
+        try {
+            var fields = new ArrayList<Field>();
+            var values = new ArrayList<Object>();
             for (Field field : scope.getClass().getFields()) {
                 if (Modifier.isTransient(field.getModifiers()) || Modifier.isStatic(field.getModifiers()))
                     continue;
 
                 Object value = field.get(scope);
-                writeField(field, value);
+                if (isAction(value) || since >= 0 && value instanceof Prop<?> prop && prop.changedAt() <= since)
+                    continue;
+
+                fields.add(field);
+                values.add(value);
             }
 
+            this.patch = since >= 0;
+            if (this.patch && fields.isEmpty()) {
+                return fields;
+            }
+
+            json.beginObject();
+            json.name("#").value(instanceId);
+            if (this.patch) {
+                json.name(PATCH).value(true);
+            }
+            for (int i = 0; i < fields.size(); i++) {
+                writeField(fields.get(i), values.get(i));
+            }
             json.endObject();
+            return fields;
         } catch (IllegalAccessException e) {
             throw new RuntimeException("Failed to serialize Scope: " + scope.getClass().getSimpleName(), e);
         }
+    }
+
+    /** Actions are the presenter's entry points, not data: the client fires them by event code. */
+    private static boolean isAction(Object value) {
+        return value instanceof Action || value instanceof ActionOf<?> || value instanceof ActionOf2<?, ?>;
     }
 
     private void writeField(Field field, Object value) {
@@ -90,19 +142,17 @@ public final class ScopeSerializer {
             return;
         }
 
-        if (value == null)
+        if (value == null) {
+            writeRemoval(field);
             return;
-
-        // Actions are the presenter's entry points, not data: the client fires them by event code
-        if (value instanceof Action || value instanceof ActionOf<?> || value instanceof ActionOf2<?, ?>)
-            return;
+        }
 
         // A list of segments (rows): each row is a view of its own, referred to by id, in order
         if (isSegmentList(field)) {
             json.name(field.getName() + "ViewIds");
             json.beginArray();
             for (Object item : (Collection<?>) value) {
-                var rowViewId = item instanceof Scope row ? viewIdOf.apply(row) : null;
+                var rowViewId = item instanceof Scope row ? viewIdOf.of(field, row) : null;
                 if (rowViewId != null) {
                     json.value(rowViewId);
                 }
@@ -113,9 +163,11 @@ public final class ScopeSerializer {
 
         // A segment (a scope inside this one) is a view of its own: referred to by the id of that view
         if (value instanceof Scope segment) {
-            var segmentViewId = viewIdOf.apply(segment);
+            var segmentViewId = viewIdOf.of(field, segment);
             if (segmentViewId != null) {
                 json.name(field.getName() + "ViewId").value(segmentViewId);
+            } else if (patch) {
+                json.name(field.getName() + "ViewId").nullValue();
             }
             return;
         }
@@ -123,6 +175,8 @@ public final class ScopeSerializer {
         if (value instanceof String s) {
             if (!s.isBlank()) {
                 json.name(field.getName()).value(s);
+            } else if (patch) {
+                json.name(field.getName()).nullValue();
             }
             return;
         }
@@ -158,6 +212,72 @@ public final class ScopeSerializer {
 
         json.name(field.getName());
         writeValue(value);
+    }
+
+    /**
+     * A field with no value: the whole scope omits it; a patch tells the client to let go of what it had, under the
+     * name the value would have gone by. A field whose declared type does not tell whether it holds a scope gives up
+     * every name it could have.
+     */
+    private void writeRemoval(Field field) {
+        if (!patch) {
+            return;
+        }
+        var name = field.getName();
+        switch (declaredKind(field)) {
+            case VALUE -> json.name(name).nullValue();
+            case SEGMENT -> json.name(name + "ViewId").nullValue();
+            case SEGMENT_LIST -> json.name(name + "ViewIds").nullValue();
+            case VALUE_OR_SEGMENT -> {
+                json.name(name).nullValue();
+                json.name(name + "ViewId").nullValue();
+            }
+            case VALUE_OR_SEGMENT_LIST -> {
+                json.name(name).nullValue();
+                json.name(name + "ViewIds").nullValue();
+            }
+            case UNKNOWN -> {
+                json.name(name).nullValue();
+                json.name(name + "ViewId").nullValue();
+                json.name(name + "ViewIds").nullValue();
+            }
+        }
+    }
+
+    private enum Kind {
+        VALUE, SEGMENT, SEGMENT_LIST, VALUE_OR_SEGMENT, VALUE_OR_SEGMENT_LIST, UNKNOWN
+    }
+
+    /** What the field's declared type (a {@code Prop}'s, its type argument) says it holds. */
+    private static Kind declaredKind(Field field) {
+        Type type = field.getGenericType();
+        if (type instanceof ParameterizedType prop && prop.getRawType() == Prop.class) {
+            type = prop.getActualTypeArguments()[0];
+        } else if (field.getType() == Prop.class) {
+            return Kind.UNKNOWN; // a raw Prop
+        }
+        if (type instanceof Class<?> c) {
+            if (Collection.class.isAssignableFrom(c)) {
+                return Kind.VALUE_OR_SEGMENT_LIST;
+            }
+            return kindOf(c, Kind.SEGMENT, Kind.VALUE_OR_SEGMENT);
+        }
+        if (type instanceof ParameterizedType p && p.getRawType() instanceof Class<?> raw) {
+            if (Collection.class.isAssignableFrom(raw)) {
+                return p.getActualTypeArguments()[0] instanceof Class<?> element
+                        ? kindOf(element, Kind.SEGMENT_LIST, Kind.VALUE_OR_SEGMENT_LIST)
+                        : Kind.VALUE_OR_SEGMENT_LIST;
+            }
+            return kindOf(raw, Kind.SEGMENT, Kind.VALUE_OR_SEGMENT);
+        }
+        return Kind.UNKNOWN;
+    }
+
+    private static Kind kindOf(Class<?> c, Kind scope, Kind maybeScope) {
+        if (Scope.class.isAssignableFrom(c)) {
+            return scope;
+        }
+        return c.isAssignableFrom(Scope.class) ? maybeScope : Kind.VALUE;
     }
 
     /** Whether the field is a {@code Prop<List<X>>} (or any collection) of a {@link Scope} type: a list of segments. */

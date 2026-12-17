@@ -1,4 +1,4 @@
-// The bridge's side of protocol version 1 beyond the conformance fixtures:
+// The bridge's side of protocol version 2 beyond the conformance fixtures:
 // secret form fields, reconnection, and the refusal by close code alone.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -54,7 +54,7 @@ class _Host {
     );
     channel.receive(
       jsonEncode({
-        'protocol': 1,
+        'protocol': 2,
         'serverKey': ChannelCrypto.encodePublicKey(pair.publicKey),
       }),
     );
@@ -196,7 +196,7 @@ void main() {
     host.coordinator.onStart();
     await pumpEventQueue();
     await host.nextSent();
-    host.channel.receive(jsonEncode({'protocol': 1, 'serverKey': 'AAAA'}));
+    host.channel.receive(jsonEncode({'protocol': 2, 'serverKey': 'AAAA'}));
     await pumpEventQueue();
     expect(host.coordinator.isConnected, isFalse);
     expect(host.coordinator.dataSecurity.isReady, isFalse);

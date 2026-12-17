@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
-/// The cryptography of the remote channel, protocol version 1
+/// The cryptography of the remote channel, protocol version 2
 /// (`docs/bridge-skeleton-protocol.md`, section 6).
 ///
 /// - **Key agreement**, per connection: each end makes an ephemeral ECDH P-256

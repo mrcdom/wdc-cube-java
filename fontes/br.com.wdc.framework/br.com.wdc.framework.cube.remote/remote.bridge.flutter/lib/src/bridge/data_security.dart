@@ -5,7 +5,7 @@ import 'package:pointycastle/export.dart';
 import 'channel_crypto.dart';
 
 /// The key of the current WebSocket connection, agreed by the handshake of
-/// protocol version 1 (`docs/bridge-skeleton-protocol.md`, section 6).
+/// protocol version 2 (`docs/bridge-skeleton-protocol.md`, section 6).
 ///
 /// Each connection starts with [beginHandshake] (a new ephemeral key pair,
 /// whose public half goes in the client's first message) and, on the host's
@@ -13,7 +13,7 @@ import 'channel_crypto.dart';
 /// [isReady] is false and nothing can be ciphered.
 class DataSecurity {
   /// The version of the remote protocol this client speaks.
-  static const int protocol = 1;
+  static const int protocol = 2;
 
   ECPrivateKey? _ownKey;
   Uint8List? _key;

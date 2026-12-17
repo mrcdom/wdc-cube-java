@@ -30,7 +30,7 @@ graph TD
     entry --> bridge
 ```
 
-The protocol client (WebSocket, protocol version 1 handshake with a key agreed per connection — ECDH P-256 + HKDF-SHA256 + AES-256-GCM —, reconnection backoff, client storage) is the framework package `remote_bridge_flutter`; this package holds the WDC Store views and widgets.
+The protocol client (WebSocket, protocol version 2 handshake with a key agreed per connection — ECDH P-256 + HKDF-SHA256 + AES-256-GCM —, reconnection backoff, client storage) is the framework package `remote_bridge_flutter`; this package holds the WDC Store views and widgets.
 
 ## Usage
 

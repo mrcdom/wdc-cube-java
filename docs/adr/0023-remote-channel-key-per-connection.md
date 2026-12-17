@@ -1,7 +1,7 @@
 # 0023. The remote channel: a key agreed per connection, HMAC signatures, a versioned protocol
 
 - **Date:** 2026-11-26
-- **Status:** Accepted; supersedes the paragraph on the security of the channel of [0014](0014-server-driven-remote-views.md)
+- **Status:** Accepted; supersedes the paragraph on the security of the channel of [0014](0014-server-driven-remote-views.md); its protocol version is now 2 ([0040](0040-a-scope-goes-as-a-patch-of-what-changed.md))
 
 ## Context
 
@@ -14,7 +14,7 @@ The remote channel ([0014](0014-server-driven-remote-views.md)) ciphers some val
 
 ## Decision
 
-**Protocol version 1** ([bridge-skeleton-protocol.md §6](../bridge-skeleton-protocol.md#6-security-handshake--the-connection-key-protocol-version-1)):
+**Protocol version 1** ([bridge-skeleton-protocol.md §6](../bridge-skeleton-protocol.md#6-security-handshake--the-connection-key-protocol-version-2)):
 
 - **A key per connection.** The first message of every WebSocket connection is the handshake: `{"protocol": 1, "clientKey"}` with an ephemeral ECDH P-256 public key; the host answers `{"protocol": 1, "serverKey"}`. Both derive an AES-256 key with HKDF-SHA256, the session id as salt and `wdc-cube-remote/aes-256-gcm/v1` as info. Nothing else goes out before the answer.
 - **An IV per value.** A ciphered value is `Base64(IV ‖ ciphertext ‖ tag)`, with a random 12-byte IV of its own.

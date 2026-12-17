@@ -1,3 +1,7 @@
+/// The key that marks a scope sent as a patch
+/// (`docs/bridge-skeleton-protocol.md` §11).
+const String scopePatchKey = '~';
+
 /// Holds the scope of a single remote view: its [values]
 /// mirror the JSON map pushed by the server.
 class ViewScope {
@@ -13,10 +17,27 @@ class ViewScope {
 
   Map<String, dynamic> get values => _values;
 
-  /// Replaces all values with [newValues] and notifies listeners.
+  /// Replaces all values with [newValues] — the whole scope, as the host
+  /// sent it — and notifies listeners.
   void setValues(Map<String, dynamic> newValues) {
     _values.clear();
     _values.addAll(newValues);
+    _values.remove(scopePatchKey);
+    forceUpdate();
+  }
+
+  /// Merges a patch of the scope (`"~": true`) and notifies listeners: each
+  /// field it carries replaces the one before, a `null` removes it, and the
+  /// fields it does not carry stay.
+  void mergeValues(Map<String, dynamic> patch) {
+    patch.forEach((key, value) {
+      if (key == scopePatchKey) return;
+      if (value == null) {
+        _values.remove(key);
+      } else {
+        _values[key] = value;
+      }
+    });
     forceUpdate();
   }
 

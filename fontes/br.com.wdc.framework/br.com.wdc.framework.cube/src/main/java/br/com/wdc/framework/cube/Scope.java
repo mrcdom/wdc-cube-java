@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
@@ -25,7 +26,13 @@ import java.util.function.Consumer;
  */
 public abstract class Scope {
 
+    /** The clock of changes: each change of a prop, and each {@link #update()}, takes the next tick. */
+    private static final AtomicLong CLOCK = new AtomicLong();
+
     private volatile Runnable updater;
+
+    /** When {@link #update()} last asked for the whole scope to be drawn again, on the clock of {@link #stamp()}. */
+    private volatile long updatedAt;
 
     /** The scope that holds this one, when it adopted it: who is told of a change while nothing draws this one. */
     private volatile Scope owner;
@@ -69,9 +76,31 @@ public abstract class Scope {
         }
     }
 
-    /** Asks for a redraw: of what draws this scope, or of its owner while nothing does. */
+    /**
+     * Asks for a redraw of the whole scope: of what draws it, or of its owner while nothing does. What changed is not
+     * known (something inside a value already set), so a remote client gets every field again.
+     */
     public final void update() {
+        updatedAt = nextStamp();
         changed();
+    }
+
+    /**
+     * The clock of changes as it reads now: a change made after this call has a greater stamp ({@link Prop#changedAt()},
+     * {@link #updatedAt()}). Whoever draws a scope takes it before reading the values, and next time draws again only
+     * what changed after it.
+     */
+    public static long stamp() {
+        return CLOCK.get();
+    }
+
+    static long nextStamp() {
+        return CLOCK.incrementAndGet();
+    }
+
+    /** When {@link #update()} last asked for the whole scope to be drawn again: 0 if it never did. */
+    public final long updatedAt() {
+        return updatedAt;
     }
 
     /** The scope that holds this one, when it adopted it. */

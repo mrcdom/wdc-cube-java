@@ -11,10 +11,10 @@ It is the TeaVM counterpart of the React (`remote.bridge.react`) and Java (`remo
 | Class | Responsibility |
 |-------|----------------|
 | `ScopeCoordinator` | Manages the WS connection and the request/response cycle, distributes scope updates to the active views |
-| `ViewScope` | Scope of a view: receives its values from the coordinator (`setValues`) and notifies the view via `forceUpdate()` |
+| `ViewScope` | Scope of a view: receives its values from the coordinator (`setValues` for a whole scope, `mergeValues` for a patch, `"~": true`) and notifies the view via `forceUpdate()` |
 | `RemoteView` | Interface of the TeaVM remote views: `getVsid()`, `getElement()`, `forceUpdate()` |
 | `FlushRequestContext` | Owns the WebSocket: the handshake of each connection, then serializes and sends events to the host; manages the queue of pending flushes |
-| `Handshake` | The handshake messages of protocol version 1: the client's first message, and how the host's answer is read |
+| `Handshake` | The handshake messages of protocol version 2: the client's first message, and how the host's answer is read |
 | `ReconnectController` | Linear backoff on WebSocket reconnection: `min(2000·n, 120000)` ms |
 | `ViewGarbageCollector` | Cleanup of deallocated views when the host sends a removal signal |
 | `DataSecurity` | Holds the current connection's key and ciphers sensitive values with it (AES-256-GCM); mirrors the server's `RemoteDataSecurity` |
@@ -34,7 +34,7 @@ It is the TeaVM counterpart of the React (`remote.bridge.react`) and Java (`remo
 | `JsStringConsumer` | JS callback with a string parameter |
 | `JsObjectConsumer` | JS callback with an object parameter |
 
-## Protocol Version 1
+## Protocol Version 2
 
 The bridge speaks version 1 of the remote protocol ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6 and §7.3). The page plants only the `app_id` cookie; there is no long-lived key on either side.
 
@@ -42,7 +42,7 @@ The bridge speaks version 1 of the remote protocol ([docs/bridge-skeleton-protoc
 2. **Connection key.** `HKDF-SHA256(ikm = the 32-byte ECDH x-coordinate, salt = UTF-8 appId, info = "wdc-cube-remote/aes-256-gcm/v1", 32 bytes)`, an AES-256-GCM key held by `DataSecurity` while the connection lasts. A reconnection agrees on a new one.
 3. **Bootstrap.** The first message after the answer is the bootstrap (`{"event":[]}` with the client `storage`, its values ciphered with the new key), merged with the requests made meanwhile, which wait in the queue in order. Keep-alive pings start only then. Messages the host sends while the key is being derived are held and applied after.
 4. **Ciphered values.** `Base64(IV(12) ‖ ciphertext ‖ tag(16))`, standard Base64 with padding, a random IV per value: storage values in both directions and sensitive event parameters (`p.password`). A value to cipher while there is no key waits for the next one; a sensitive value never goes out in plaintext.
-5. **Refusal.** `{"error":"unsupported-protocol","protocols":[1]}` (followed by close `4002`) leaves the client out of date: it does not reconnect, and sets `error.outdated` on the Browser View (`ScopeCoordinator.OUTDATED_FIELD`), whose view is created if the host never sent its scope. The shell tells the user `ScopeCoordinator.OUTDATED_MESSAGE` ("This page is out of date. Reload it to continue."), and its OK reloads the page. Close `4001` discards the stored `app_id` and reloads, as before.
+5. **Refusal.** `{"error":"unsupported-protocol","protocols":[2]}` (followed by close `4002`) leaves the client out of date: it does not reconnect, and sets `error.outdated` on the Browser View (`ScopeCoordinator.OUTDATED_FIELD`), whose view is created if the host never sent its scope. The shell tells the user `ScopeCoordinator.OUTDATED_MESSAGE` ("This page is out of date. Reload it to continue."), and its OK reloads the page. Close `4001` discards the stored `app_id` and reloads, as before.
 
 ### Plain HTTP (non-secure context)
 

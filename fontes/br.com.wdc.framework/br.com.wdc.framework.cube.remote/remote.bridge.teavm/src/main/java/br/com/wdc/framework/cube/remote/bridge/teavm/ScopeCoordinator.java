@@ -278,7 +278,8 @@ public class ScopeCoordinator {
     // -- Scope application --
 
     /**
-     * Applies the scopes the host sent. A view is created when its scope first arrives — which may be in a later
+     * Applies the scopes the host sent: a patch ({@code "~": true}) is merged into what the view has, any other
+     * replaces it. A view is created when its scope first arrives — which may be in a later
      * message than the one where its parent started pointing at it ({@code "contentViewId"}): the parent, drawn then
      * without it, is drawn again once the view exists.
      */
@@ -300,7 +301,11 @@ public class ScopeCoordinator {
                         created.add(vsid);
                     }
 
-                    viewScope.setValues(map);
+                    if (Boolean.TRUE.equals(map.get(ViewScope.PATCH))) {
+                        viewScope.mergeValues(map);
+                    } else {
+                        viewScope.setValues(map);
+                    }
                 }
             }
         }

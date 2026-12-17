@@ -316,8 +316,9 @@ public class RemoteApplicationSupport {
         }
     }
 
+    /** Every view goes again, whole: the client may have lost what it had, or be out of step. */
     public void updateAllViews() {
-        this.viewMap.forEach((_ignored, v) -> this.markDirty(v));
+        this.viewMap.forEach((_ignored, v) -> v.resend());
     }
 
     /**

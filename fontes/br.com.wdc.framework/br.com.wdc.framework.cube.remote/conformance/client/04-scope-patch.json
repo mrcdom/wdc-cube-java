@@ -1,0 +1,14 @@
+{
+  "description": "A scope marked \"~\": true is a patch, merged into what the client has: a field it carries replaces the one before, a null removes it, and the fields it does not carry stay. A scope without the mark replaces the one before, whole.",
+  "steps": [
+    { "start": {} },
+    { "expectSent": { "protocol": 2, "clientKey": "$string" } },
+    { "receive": { "protocol": 2, "serverKey": "$serverKey" } },
+    { "receive": { "scopes": [ { "#": "c8a1f0e2b7d4:5", "name": "Product A", "price": 49.9, "quantity": 2, "note": "gift", "selected": true } ] } },
+    { "expectScope": { "vsid": "c8a1f0e2b7d4:5", "values": { "name": "Product A", "price": 49.9, "quantity": 2, "note": "gift", "selected": true } } },
+    { "receive": { "scopes": [ { "#": "c8a1f0e2b7d4:5", "~": true, "quantity": 3, "note": null, "selected": false } ] } },
+    { "expectScope": { "vsid": "c8a1f0e2b7d4:5", "values": { "name": "Product A", "price": 49.9, "quantity": 3, "note": "$absent", "selected": false, "~": "$absent" } } },
+    { "receive": { "scopes": [ { "#": "c8a1f0e2b7d4:5", "name": "Product B", "selected": false } ] } },
+    { "expectScope": { "vsid": "c8a1f0e2b7d4:5", "values": { "name": "Product B", "price": "$absent", "quantity": "$absent", "selected": false } } }
+  ]
+}
