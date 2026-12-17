@@ -3,7 +3,7 @@
   "steps": [
     {
       "send": { "event": [] },
-      "expect": { "error": "unsupported-protocol", "protocols": [1] }
+      "expect": { "error": "unsupported-protocol", "protocols": [2] }
     },
     { "expectClosed": 4002 }
   ]

@@ -10,7 +10,7 @@ import java.util.Map;
 final class Handshake {
 
     /** The version of the remote protocol this bridge speaks. */
-    static final int PROTOCOL = 1;
+    static final int PROTOCOL = 2;
 
     /** The error the host answers a version it does not speak with. */
     static final String UNSUPPORTED_PROTOCOL = "unsupported-protocol";
@@ -28,7 +28,7 @@ final class Handshake {
     private Handshake() {
     }
 
-    /** The first message of a connection: {@code {"protocol": 1, "clientKey": "<Base64 SPKI>"}}, nothing else. */
+    /** The first message of a connection: {@code {"protocol": 2, "clientKey": "<Base64 SPKI>"}}, nothing else. */
     static Map<String, Object> hello(String clientKey) {
         var message = new LinkedHashMap<String, Object>();
         message.put("protocol", PROTOCOL);

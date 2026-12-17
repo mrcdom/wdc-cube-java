@@ -7,7 +7,7 @@ import org.teavm.jso.crypto.Crypto;
 import org.teavm.jso.typedarrays.Uint8Array;
 
 /**
- * The cryptography of remote protocol version 1 in the browser (TeaVM): random bytes, the per-connection key
+ * The cryptography of remote protocol version 2 in the browser (TeaVM): random bytes, the per-connection key
  * agreement and the ciphered values.
  *
  * <ul>

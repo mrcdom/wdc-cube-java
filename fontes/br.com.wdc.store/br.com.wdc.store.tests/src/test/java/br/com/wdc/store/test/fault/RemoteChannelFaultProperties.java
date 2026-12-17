@@ -202,7 +202,7 @@ class RemoteChannelFaultProperties {
                     .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
                     .join();
             var pair = ChannelCrypto.newKeyPair();
-            ws.sendText("{\"protocol\":1,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}",
+            ws.sendText("{\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}",
                     true)
                     .join();
             var answer = listener.next();

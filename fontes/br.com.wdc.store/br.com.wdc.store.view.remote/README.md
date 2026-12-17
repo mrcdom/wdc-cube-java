@@ -190,9 +190,9 @@ Runs programmatic scenarios against the remote host — used for throughput benc
 
 ```
 1. Shell connects: ws://host/dispatcher/{sessionId}
-2. Security handshake (protocol 1), on every connection:
-   - Shell → Host: { protocol: 1, clientKey }   (ephemeral P-256 public key)
-   - Host → Shell: { protocol: 1, serverKey }   (both derive the AES-256 key: ECDH + HKDF-SHA256)
+2. Security handshake (protocol 2), on every connection:
+   - Shell → Host: { protocol: 2, clientKey }   (ephemeral P-256 public key)
+   - Host → Shell: { protocol: 2, serverKey }   (both derive the AES-256 key: ECDH + HKDF-SHA256)
 3. Request/response cycle:
    - Shell → Host: { requestId, eventCode, formData }
    - Host:

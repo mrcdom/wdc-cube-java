@@ -28,6 +28,9 @@ public final class Prop<T> {
 
     private volatile T value;
 
+    /** When the value last changed, on the clock of {@link Scope#stamp()}: 0 while it holds its initial value. */
+    private volatile long changedAt;
+
     Prop(Scope owner, T initial, boolean kept) {
         this.owner = owner;
         this.kept = kept;
@@ -45,6 +48,16 @@ public final class Prop<T> {
         return value;
     }
 
+    /**
+     * When the value last changed through {@link #set} (or a failed navigation gave it back), on the clock of
+     * {@link Scope#stamp()}: 0 while it holds its initial value. A value written with {@link #setSilently} does not
+     * count — what wrote it already has it. A change is stamped once its value is in place: a stamp taken with
+     * {@link Scope#stamp()} before reading the value is behind every change the value read may lack.
+     */
+    public long changedAt() {
+        return changedAt;
+    }
+
     /** Replaces the value; tells the scope only when it changed. */
     public void set(T newValue) {
         if (Objects.equals(value, newValue)) {
@@ -56,6 +69,7 @@ public final class Prop<T> {
             journal.record(this, value, frozen);
         }
         value = frozen;
+        changedAt = Scope.nextStamp();
         owner.adopt(frozen);
         owner.changed();
     }
@@ -70,6 +84,7 @@ public final class Prop<T> {
             return;
         }
         value = (T) previous;
+        changedAt = Scope.nextStamp();
         owner.adopt(previous);
         owner.changed();
     }

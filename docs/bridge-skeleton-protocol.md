@@ -13,7 +13,7 @@
 3. [Session Identity — the `appId`](#3-session-identity--the-appid)
 4. [Server Cryptographic Material](#4-server-cryptographic-material)
 5. [Entry Modes (Session Bootstrap)](#5-entry-modes-session-bootstrap)
-6. [Security Handshake — the Connection Key (Protocol Version 1)](#6-security-handshake--the-connection-key-protocol-version-1)
+6. [Security Handshake — the Connection Key (Protocol Version 2)](#6-security-handshake--the-connection-key-protocol-version-2)
 7. [WebSocket Channel — Lifecycle](#7-websocket-channel--lifecycle)
 8. [Message Format — Client → Server](#8-message-format--client--server)
 9. [Message Format — Server → Client](#9-message-format--server--client)
@@ -54,8 +54,8 @@ sequenceDiagram
     participant P as Presenters + Scopes
 
     Note over Shell,Host: bootstrap → connection → handshake
-    Shell->>WS: 1st message { protocol: 1, clientKey }
-    WS->>Shell: { protocol: 1, serverKey }  (both derive the connection key)
+    Shell->>WS: 1st message { protocol: 2, clientKey }
+    WS->>Shell: { protocol: 2, serverKey }  (both derive the connection key)
     Shell->>WS: { event:[] }  (+ storage bootstrap, ciphered)
     WS->>Host: onMessage (creates/retrieves app)
     Host->>P: initializes/retrieves session
@@ -156,7 +156,7 @@ No cookie or authentication header is required for this call.
 
 ---
 
-## 6. Security Handshake — the Connection Key (Protocol Version 1)
+## 6. Security Handshake — the Connection Key (Protocol Version 2)
 
 Every WebSocket connection — the first one and each reconnection — starts with a handshake that agrees on a **key of its own**, by ephemeral ECDH. No long-lived ciphering key exists on either side, so a recorded connection cannot be deciphered later (forward secrecy).
 
@@ -164,24 +164,24 @@ Every WebSocket connection — the first one and each reconnection — starts wi
 
 1. **Client → server**, the first message on the connection, with nothing else in it:
    ```json
-   { "protocol": 1, "clientKey": "<Base64 of the X.509 SubjectPublicKeyInfo of an ephemeral P-256 public key>" }
+   { "protocol": 2, "clientKey": "<Base64 of the X.509 SubjectPublicKeyInfo of an ephemeral P-256 public key>" }
    ```
 2. **Server → client**, the answer:
    ```json
-   { "protocol": 1, "serverKey": "<Base64 of the X.509 SubjectPublicKeyInfo of the server's ephemeral P-256 public key>" }
+   { "protocol": 2, "serverKey": "<Base64 of the X.509 SubjectPublicKeyInfo of the server's ephemeral P-256 public key>" }
    ```
    If the server already holds the session (a reconnection), it then reattaches it to the connection (§15).
 3. Only after that answer does the client send anything else: the bootstrap message (§8) and any request that waited. Pings too (§16): a ping is not a handshake.
 
-**Version refusal:** a first message without `"protocol": 1`, or without `clientKey`, is answered with
+**Version refusal:** a first message without `"protocol": 2`, or without `clientKey`, is answered with
 
 ```json
-{ "error": "unsupported-protocol", "protocols": [1] }
+{ "error": "unsupported-protocol", "protocols": [2] }
 ```
 
 and the connection is closed with `4002 unsupported_protocol` (§10.3). The client must not reconnect: it tells the user that the page (or the app) is out of date. A `clientKey` that is not a P-256 public key closes the connection with `4001 reload_required`.
 
-The version goes up only when the wire changes in a way the other side cannot read.
+The version goes up only when the wire changes in a way the other side cannot read. Version 2 is version 1 with scope patches (§11.1): a version 1 client would read a patch as a whole scope and lose the fields it does not carry, so a host that sends patches refuses it.
 
 ### 6.2 The Key
 
@@ -276,7 +276,7 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
 
 **Handshake — the first message of every connection (§6):**
 ```json
-{ "protocol": 1, "clientKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE..." }
+{ "protocol": 2, "clientKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE..." }
 ```
 
 **Bootstrap — the first message after the handshake answer, which triggers the initial push:**
@@ -325,7 +325,7 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
 | `requestId` | 64-bit integer | Echoed when the response corresponds to a request. **Absent** in background flushes (asynchronous push). |
 | `storage` | `object` | Client storage delta (§14). Per scope → per key → encrypted value (`b64Cipher`) or `null` (removal). |
 | `uri` | `string` | Current navigation fragment/hash (with the `sign` parameter). Sent when navigation happened or the fragment changed. |
-| `scopes` | `object[]` | Array of serialized *dirty* scopes. Each object has `"#"` = vsid (§11). |
+| `scopes` | `object[]` | Array of serialized *dirty* scopes, each whole or as a patch of what changed (`"~": true`). Each object has `"#"` = vsid (§11). |
 
 **Example:**
 ```json
@@ -337,8 +337,8 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
       "rowsViewIds": [ "c8a1f0e2b7d4:5" ],
       "total": 99.8,
       "errorCode": 0 },
-    { "#": "c8a1f0e2b7d4:5",
-      "id": 1, "name": "Product A", "price": 49.9, "quantity": 2 }
+    { "#": "c8a1f0e2b7d4:5", "~": true,
+      "quantity": 2 }
   ],
   "storage": { "persistent": { "authToken": "k8s2...==" } }
 }
@@ -346,7 +346,8 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
 
 Notes:
 - Before taking the dirty scopes, the server consolidates the derived state of all presenters once (`commitComputedState`), under a lock — so that what it changes goes in the same message. Not while a request's events are being carried out: a write then (the immediate flush that shows an action's progress, such as a sign-in's `loading`) may come with a navigation halfway, with no root presenter yet, and the browser would let go of every view; the request's own response computes it once the events are done.
-- A view born while another's scope is being written (the scope of a child presenter, a segment, a row, requested for the first time) goes in the **same** response: the already-written scope references it.
+- A view born while another's scope is being written (the scope of a child presenter, a segment, a row, requested for the first time) goes in the **same** response, whole: the already-written scope references it.
+- A dirty view whose patch would carry no field (nothing it shows changed since its last write) is left out.
 - Error fields (`errorCode`, `errorMessage`) live **inside** the fields of each scope, not in the envelope.
 
 ### 9.2 Ping/Control Envelope
@@ -413,7 +414,31 @@ A scope is the view state a presenter publishes for its view; it travels as a JS
 
 **instanceId formation:** `"<classId>:<n>"`, where `classId` is the `CLASS_ID` declared by the scope's class. The Browser View is fixed at `7b32e816a191:0`. Other views use an incremental counter starting at `1`.
 
-**Client-side application semantics:** each object in `scopes` **fully replaces** the previous scope of that vsid (total replace, not field-by-field merge). The client indexes by vsid; the `"#"` field is removed and the rest becomes the view's scope (`values` in the client's `ViewScope`).
+### 11.1 Whole Scopes and Patches
+
+A scope goes **whole** the first time its view is written, and **as a patch** afterwards: only what changed since the view's previous write. A patch is marked by `"~": true`, right after `"#"`:
+
+```json
+{ "#": "c8a1f0e2b7d4:5", "~": true, "quantity": 3, "note": null }
+```
+
+**What a patch carries (server):**
+- Each observed field (`Prop`) changed since the previous write of the view. A prop written without asking for a redraw (`setSilently`: what the client itself typed) does not count as a change.
+- Every field that is **not** a prop: nothing tells when such a field changed, so each write carries it.
+- A field the whole scope would **omit** — `null`, a blank top-level string, a segment no longer held — goes as `null`, under the name it would have gone by (`"note": null`, `"contentViewId": null`, `"rowsViewIds": null`).
+- The rules of the whole scope hold for each field it carries (booleans, numbers, dates, `<name>ViewId(s)`).
+
+**When the scope goes whole again (server):**
+- the first write of a view (a scope that comes back to the screen gets a new view, and goes whole);
+- the presenter asks for a redraw of the whole scope (`update()`: something changed inside a value already set, which no prop saw);
+- the client may have lost or misread what it had: a reconnection (§15.3), a start (`onStart`, event `-1`), an event to a vsid the server does not know (§12).
+
+The server takes the change clock **before** reading the values it writes: a change that the write misses is stamped after it, and goes in the next one. A write may carry a value twice; it never misses one.
+
+**Client-side application semantics:**
+- A scope **without** `"~"` **fully replaces** the previous scope of that vsid (total replace).
+- A scope **with** `"~": true` is **merged** into it, field by field: a field it carries replaces the one before; a `null` removes it; a field it does not carry stays as it was. A patch for a vsid the client does not have is applied to an empty scope.
+- The client indexes by vsid; `"#"` and `"~"` are not fields of the view's scope (`values` in the client's `ViewScope`).
 
 ---
 
@@ -426,7 +451,7 @@ The **server is the authority** over which views exist. The client never creates
 - **Input validation:** when processing formData/events, the server only accepts vsids that exist in that map. An unknown vsid:
   - in scope synchronization: is ignored;
   - in an event: the server resynchronizes **all** views at the end of the dispatch, to correct the out-of-sync client. This neutralizes forgery attempts.
-- **Dirty tracking:** marking a view as dirty enqueues it for flushing (immediately while processing a submit; otherwise in the background flush every ~50 ms).
+- **Dirty tracking:** marking a view as dirty enqueues it for flushing (immediately while processing a submit; otherwise in the background flush every ~50 ms). What the view writes then is its scope whole, or a patch of what changed since its previous write (§11.1).
 - **Delta collection:** the server atomically takes the dirty views to serialize into `scopes`.
 - **Release:** when a view is removed, its vsid is enqueued and sent as `releasedViews` in the next ping response.
 
@@ -523,7 +548,7 @@ The goal is that, for the user, an F5 (or a reconnection) is imperceptible: same
    - forces resending the `uri` (clears the last sent fragment);
    - marks the history as dirty;
    - clears the `releasedViews` queue, and has the next write carry `activeViews` instead — the full list supersedes the releases, including any written to the dead connection;
-   - marks **all** views as dirty → the next flush resends **every scope**.
+   - marks **all** views as dirty, to be written **whole** → the next flush resends **every scope**, complete (§11.1).
 3. **Old (superseded) connection:** the previous connection's `onClose` is ignored if it is no longer the active one, avoiding bringing down the freshly reconnected session.
 4. **If the session expired** (removed by TTL without a connection, released when the connection dropped, or held by another instance): the application is **recreated**, after the handshake, from the bootstrap `storage` and the address in it (`p.path`, or the `event -1` of a new page), reconstituting the state; the message it was made from is answered with its `requestId` and its events are not run (§7.2). If the server is full → `4003 capacity_exceeded`.
 5. **Dedup:** the per-session `lastRequestId` discards requests with an id `<=` the one already processed. Taking an id is one atomic step: the replaced connection, still delivering a request, and the new one, to which the client sent it again, cannot both carry it out. In a recreated session, it restarts at `-1`.
@@ -579,10 +604,11 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 
 **What is immutable (the wire contract):**
 - `appId` formation and validation (§3).
-- The handshake of protocol version 1 (§6.1), and its refusal.
+- The handshake of protocol version 2 (§6.1), and its refusal.
 - Cryptographic primitives: ECDH P-256 with keys as Base64 X.509 SubjectPublicKeyInfo; HKDF-SHA256 with the `appId` as salt and `wdc-cube-remote/aes-256-gcm/v1` as info; AES-256-GCM, **128-bit tag**, a **random 12-byte IV per value**, written `Base64(IV ‖ ciphertext ‖ tag)`.
 - WebSocket path `/dispatcher/{appId}` and (optional) `wdc` subprotocol.
 - Message fields in both directions (§8, §9), including `"#"` in the scope and `"<vsid>:<eventCode>"` in `event`, parsed on the **last** `:`.
+- Whole scopes and patches (§11.1): `"~": true` marks a patch, merged field by field, `null` removing the field.
 - Reserved event codes (`-1`, `-2`, `1`, `2`) and close codes (`4001`, `4002`, `4003`, `4004`).
 - Three storage scopes (`session`, `persistent`, `persistent-secure`), with in-transit encryption for **all** of them and `secure` as an at-rest hint.
 - URL fragment signature (`sign`) — the client must **never** try to navigate to unsigned paths; it only echoes the `p.path` it received.
@@ -602,7 +628,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 - The ECDH shared secret is the raw 32-byte x-coordinate (what Web Crypto's `deriveBits(…, 256)` and JCA's `KeyAgreement` give), not a hash of it.
 - The HKDF salt is the full `appId`, both parts and the dot, as UTF-8.
 - `event` parsing uses the **last** `:` (the vsid contains `:`).
-- The client-side scope is a **total replace** per vsid, not a merge.
+- A scope without `"~"` is a **total replace** per vsid; with `"~": true`, a **merge** in which `null` removes the field. Applying a patch as a replace loses every field it does not carry.
 - The client is subordinate: it never invents vsids, never navigates without `sign`, and only garbage-collects views the server no longer lists **and** that are not mounted.
 
 ---
@@ -614,6 +640,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Browser View classId | `7b32e816a191` |
 | Browser View vsid | `7b32e816a191:0` |
 | vsid field in the scope | `#` |
+| Patch mark in the scope | `"~": true` (absent: the scope is whole) |
 | Route field in the formData | `p.path` |
 | Method parameter prefix | `p.` |
 | Init endpoint | `GET /api/session/init` → `{appId}` |
@@ -626,8 +653,8 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Reserved eventCodes | `-1` start, `-2` historyChanged, `1` alertOk, `2` keepAlive |
 | Close codes | `4001 reload_required`, `4002 unsupported_protocol`, `4003 capacity_exceeded`, `4004 session_replaced` |
 | Capacity response (init) | HTTP `503 {"error":"capacity_exceeded"}` |
-| Protocol version | `1` (handshake field `protocol`) |
-| Handshake | `{"protocol": 1, "clientKey"}` → `{"protocol": 1, "serverKey"}`; refusal `{"error": "unsupported-protocol", "protocols": [1]}` |
+| Protocol version | `2` (handshake field `protocol`) |
+| Handshake | `{"protocol": 2, "clientKey"}` → `{"protocol": 2, "serverKey"}`; refusal `{"error": "unsupported-protocol", "protocols": [2]}` |
 | Key agreement | ECDH P-256, keys as Base64 X.509 SubjectPublicKeyInfo, ephemeral per connection |
 | Key derivation | HKDF-SHA256, salt = UTF-8 `appId`, info = `wdc-cube-remote/aes-256-gcm/v1`, 32 bytes |
 | Ciphered value | AES-256-GCM, 128-bit tag, random 12-byte IV per value, `Base64(IV ‖ ciphertext ‖ tag)` |

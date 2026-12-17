@@ -9,7 +9,7 @@ import com.codename1.util.Base64;
 import com.codename1.util.BigInteger;
 
 /**
- * The cryptography of the remote channel, protocol version 1, on Codename One (specification:
+ * The cryptography of the remote channel, protocol version 2, on Codename One (specification:
  * {@code docs/bridge-skeleton-protocol.md}, section 6).
  *
  * <ul>

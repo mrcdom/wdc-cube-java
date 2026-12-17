@@ -279,6 +279,19 @@ public class FailedNavigationTest {
     }
 
     @Test
+    public void aValueGivenBack_isStampedAsAChange_forWhatDrawsOnlyWhatChanged() {
+        var app = appAt(Places.HOME);
+        var home = presenterAt(app, Places.HOME);
+        app.detailFailures = 1;
+        var before = Scope.stamp();
+
+        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+
+        assertEquals("own panels", home.scope.shown.get());
+        assertTrue(home.scope.shown.changedAt() > before);
+    }
+
+    @Test
     public void aRestoredValueEqualToTheCurrentOne_asksForNoRedraw() {
         var app = appAt(Places.HOME);
         var home = presenterAt(app, Places.HOME);

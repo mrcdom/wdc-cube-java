@@ -1,6 +1,6 @@
 # Remote protocol: conformance fixtures
 
-Language-neutral fixtures that a host or a client of the remote protocol runs in its tests, to show it speaks **version 1**. The protocol itself is specified in [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md); the fixtures cover what changed with the version: the handshake that agrees on each connection's key (§6), the refusal of another version, and the ciphered values.
+Language-neutral fixtures that a host or a client of the remote protocol runs in its tests, to show it speaks **version 2**. The protocol itself is specified in [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md); the fixtures cover what changed with the versions: the handshake that agrees on each connection's key (§6), the refusal of another version, the ciphered values, and the scopes sent as patches (§11.1).
 
 Who runs them:
 
@@ -37,6 +37,7 @@ The runner starts the client against a fake WebSocket it controls (or a scripted
 | `{"receive": {…}}` | The host's message arrives. |
 | `{"expectOutdated": true}` | The client knows the host refused its version, and will not reconnect. |
 | `{"expectStorage": {"scope", "key", "value"}}` | The client's storage of that scope (`session`, `persistent`, `persistent-secure`) holds that value. |
+| `{"expectScope": {"vsid", "values"}}` | The scope the client holds for that view matches `values` (see Matching): what it made of the scopes received, whole or patched. |
 
 In what the client receives:
 

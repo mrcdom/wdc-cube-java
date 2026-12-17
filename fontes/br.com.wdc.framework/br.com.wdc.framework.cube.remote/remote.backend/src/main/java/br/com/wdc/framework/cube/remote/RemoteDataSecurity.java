@@ -6,7 +6,7 @@ import br.com.wdc.framework.commons.security.ChannelCrypto;
  * The key of a session's current connection, and the ciphering of the sensitive values that travel on it.
  *
  * <p>
- * Each connection agrees on its own key with the client ({@code DispatcherController}, the handshake of protocol 1);
+ * Each connection agrees on its own key with the client ({@code DispatcherController}, the handshake of protocol 2);
  * a reconnection agrees on a new one and replaces it here. Every value is ciphered with an IV of its own
  * ({@link ChannelCrypto#cipher}).
  * </p>

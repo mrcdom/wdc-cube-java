@@ -18,7 +18,7 @@ rendering layer changes.
   `java.net.http`/reflection — the CN1 VM is restricted): `ConnectionRequest`
   (`GET /api/session/init`), `com.codename1.io.WebSocket`
   (`ws://host/dispatcher/{appId}`), `JSONParser`. See `bridge/BridgeSession`.
-- **Channel crypto, remote protocol 1** (`bridge/Cn1Crypto`, `bridge/P256`, spec in
+- **Channel crypto, remote protocol 2** (`bridge/Cn1Crypto`, `bridge/P256`, spec in
   `docs/bridge-skeleton-protocol.md` §6): `/api/session/init` gives only the `appId`. On every
   WebSocket open, the first and only message is `{"protocol":1,"clientKey":…}` (Base64
   SubjectPublicKeyInfo of an ephemeral P-256 key); nothing else goes out — no ping, no request —

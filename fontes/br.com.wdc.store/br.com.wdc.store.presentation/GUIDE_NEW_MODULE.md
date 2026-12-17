@@ -53,7 +53,7 @@ public class WishlistScope extends Scope {
 }
 ```
 
-There is no serialization to write: on the remote host the `ScopeSerializer` writes the scope via reflection — `"#"` (the view id) first, then the value of each `Prop` under the field name (structs with public fields become objects, lists become arrays, blank text is omitted). Actions are left out: the client triggers them by event code. A field that holds another scope is written as `"<field>ViewId"`, and a list of scopes as `"<field>ViewIds"`.
+There is no serialization to write: on the remote host the `ScopeSerializer` writes the scope via reflection — `"#"` (the view id) first, then the value of each `Prop` under the field name (structs with public fields become objects, lists become arrays, blank text is omitted). Actions are left out: the client triggers them by event code. A field that holds another scope is written as `"<field>ViewId"`, and a list of scopes as `"<field>ViewIds"`. After the first write, only the props that changed go (a patch, `"~": true`), which the remote shells merge into what they have.
 
 ### 1.3 Create the Presenter
 

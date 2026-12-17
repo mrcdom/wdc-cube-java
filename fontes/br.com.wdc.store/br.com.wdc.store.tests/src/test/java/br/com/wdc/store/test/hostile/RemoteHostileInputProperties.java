@@ -87,7 +87,7 @@ class RemoteHostileInputProperties {
                 .join();
         try {
             var pair = ChannelCrypto.newKeyPair();
-            ws.sendText("{\"protocol\":1,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
+            ws.sendText("{\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
                     + "\"}", true).join();
             var serverKey = JsonParser.parseString(listener.next()).getAsJsonObject().get("serverKey").getAsString();
             var key = ChannelCrypto.deriveKey(pair.getPrivate(), ChannelCrypto.decodePublicKey(serverKey), appId);
@@ -251,7 +251,7 @@ class RemoteHostileInputProperties {
     static Arbitrary<String> structuredWithExtras() {
         var extras = Arbitraries.of("", "\"ping\":true", "\"ping\":\"yes\"", "\"storage\":{\"session\":1}",
                 "\"storage\":\"x\"", "\"storage\":{\"persistent\":{\"cart\":\"\\ud800\"}}",
-                "\"protocol\":1,\"clientKey\":\"AAAA\"", "\"protocol\":2");
+                "\"protocol\":2,\"clientKey\":\"AAAA\"", "\"protocol\":3");
         return Combinators.combine(structured(), extras)
                 .as((s, extra) -> extra.isEmpty() ? s
                         : s.equals("{}") ? "{" + extra + "}" : s.substring(0, s.length() - 1) + "," + extra + "}");

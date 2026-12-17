@@ -52,7 +52,7 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
  * <ol>
  *   <li>{@code GET /api/session/init} -> {@code {appId}}</li>
  *   <li>WS connect {@code ws://host/dispatcher/{appId}} (sub-protocol {@code wdc})</li>
- *   <li>Handshake: {@code {"protocol": 1, "clientKey": "..."}} -> {@code {"protocol": 1, "serverKey": "..."}}; both
+ *   <li>Handshake: {@code {"protocol": 2, "clientKey": "..."}} -> {@code {"protocol": 2, "serverKey": "..."}}; both
  *       ends derive the connection's key (ECDH P-256, HKDF-SHA256)</li>
  *   <li>Send: {@code {"event": []}} (with the ciphered storage) -- no requestId</li>
  *   <li>Server responds asynchronously with the initial scopes push</li>
@@ -75,7 +75,7 @@ public final class HostClient implements AutoCloseable {
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
     /** The version of the remote protocol this client speaks. */
-    public static final int PROTOCOL = 1;
+    public static final int PROTOCOL = 2;
 
     private static final Gson GSON = new GsonBuilder()
             .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE)

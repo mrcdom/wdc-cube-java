@@ -213,20 +213,8 @@ final class HostClientSession implements AutoCloseable {
             List<ScopeSnapshot> snapshots = Collections.emptyList();
             Object rawScopes = msg.get("scopes");
             if (rawScopes instanceof List<?> scopeList && !scopeList.isEmpty()) {
-                snapshots = new ArrayList<>(scopeList.size());
-                for (Object entry : scopeList) {
-                    if (entry instanceof Map<?, ?> rawMap) {
-                        var values = new java.util.HashMap<String, Object>();
-                        ((Map<String, Object>) rawMap).forEach(values::put);
-                        String instanceId = String.valueOf(values.remove("#"));
-                        if (instanceId != null && !instanceId.equals("null")) {
-                            snapshots.add(new ScopeSnapshot(instanceId, values));
-                        }
-                    }
-                }
-                // Apply to shared map
-                List<Object> rawList = (List<Object>) rawScopes;
-                scopeMap.applyScopes(rawList);
+                // Applied to the shared map first: a patch is answered with the scope as it is after it
+                snapshots = scopeMap.applyScopes((List<Object>) scopeList);
             }
 
             // Parse released views

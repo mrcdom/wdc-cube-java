@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge.java.model;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -19,22 +20,47 @@ public final class ScopeMap {
 
     private final ConcurrentHashMap<String, ScopeSnapshot> map = new ConcurrentHashMap<>();
 
+    /** The key that marks a scope sent as a patch: its fields are merged into what the map has. */
+    public static final String PATCH = "~";
+
     /**
-     * Applies a list of scope objects from the server {@code "scopes"} array.
-     * Each object must contain a {@code "#"} field with the instanceId.
+     * Applies a list of scope objects from the server {@code "scopes"} array. Each object must contain a {@code "#"}
+     * field with the instanceId. An object marked {@code "~": true} is a patch: each field it carries replaces the one
+     * before, a {@code null} removes it, and the fields it does not carry stay; any other object replaces the scope
+     * whole.
+     *
+     * @return the scopes as they are after it, in the order received
      */
     @SuppressWarnings("unchecked")
-    public void applyScopes(List<Object> scopeList) {
-        if (scopeList == null) return;
+    public List<ScopeSnapshot> applyScopes(List<Object> scopeList) {
+        if (scopeList == null) return List.of();
+        var applied = new ArrayList<ScopeSnapshot>(scopeList.size());
         for (Object rawScope : scopeList) {
             if (rawScope instanceof Map<?, ?> rawMap) {
                 var values = new HashMap<String, Object>((Map<String, Object>) rawMap);
                 String instanceId = String.valueOf(values.remove("#"));
+                boolean patch = Boolean.TRUE.equals(values.remove(PATCH));
                 if (instanceId != null && !instanceId.equals("null")) {
-                    map.put(instanceId, new ScopeSnapshot(instanceId, values));
+                    var snapshot = map.compute(instanceId, (id, before) -> {
+                        if (!patch || before == null) {
+                            values.values().removeIf(java.util.Objects::isNull);
+                            return new ScopeSnapshot(id, values);
+                        }
+                        var merged = new HashMap<String, Object>(before.values());
+                        values.forEach((k, v) -> {
+                            if (v == null) {
+                                merged.remove(k);
+                            } else {
+                                merged.put(k, v);
+                            }
+                        });
+                        return new ScopeSnapshot(id, merged);
+                    });
+                    applied.add(snapshot);
                 }
             }
         }
+        return applied;
     }
 
     /**

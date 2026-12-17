@@ -1,4 +1,4 @@
-/** The bridge's connection lifecycle around the handshake (protocol version 1), driven through a fake host. */
+/** The bridge's connection lifecycle around the handshake (protocol version 2), driven through a fake host. */
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 import { ScopeCoordinator } from "@/bridge/ScopeCoordinator"
@@ -36,7 +36,7 @@ async function connect(app: ScopeCoordinator, socket: FakeWebSocket) {
   expect(socket.sent).toHaveLength(1)
   const host = new HostKeys()
   const key = host.deriveKey(hello.clientKey as string, app.id)
-  socket.hostSend({ protocol: 1, serverKey: host.serverKey })
+  socket.hostSend({ protocol: 2, serverKey: host.serverKey })
   return key
 }
 
@@ -58,7 +58,7 @@ test("requests made before the handshake answer wait, and go out after it in ord
   const hello = socket.sent[0]
   const host = new HostKeys()
   host.deriveKey(hello.clientKey as string, app.id)
-  socket.hostSend({ protocol: 1, serverKey: host.serverKey })
+  socket.hostSend({ protocol: 2, serverKey: host.serverKey })
 
   const [bootstrap] = await waitFor(() => (sentAfterHandshake(socket).length > 0 ? sentAfterHandshake(socket) : null))
   expect(bootstrap.event).toEqual(["7b32e816a191:0:-1", "aaaaaaaaaaaa:1:3", "aaaaaaaaaaaa:1:4"])
@@ -128,7 +128,7 @@ test("no ping goes out before the handshake answer", async () => {
     await waitFor(() => socket.sent[0])
     await vi.advanceTimersByTimeAsync(60_000)
     expect(socket.sent).toHaveLength(1)
-    expect(socket.sent[0].protocol).toBe(1)
+    expect(socket.sent[0].protocol).toBe(2)
   } finally {
     vi.useRealTimers()
   }

@@ -120,7 +120,7 @@ public class RemoteSessionLifecycleTest {
         }
 
         void handshake() throws Exception {
-            send("{\"protocol\":1,\"clientKey\":\""
+            send("{\"protocol\":2,\"clientKey\":\""
                     + ChannelCrypto.encodePublicKey(ChannelCrypto.newKeyPair()
                             .getPublic())
                     + "\"}");

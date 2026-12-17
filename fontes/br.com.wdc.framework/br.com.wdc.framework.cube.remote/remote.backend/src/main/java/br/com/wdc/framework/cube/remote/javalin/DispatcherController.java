@@ -44,7 +44,7 @@ public final class DispatcherController {
     private static final int CLOSE_SESSION_REPLACED = 4004;
 
     /** The versions of the remote protocol this host speaks. */
-    public static final int PROTOCOL = 1;
+    public static final int PROTOCOL = 2;
 
     private static final Gson GSON = new GsonBuilder()
             .serializeNulls()
@@ -391,7 +391,7 @@ public final class DispatcherController {
         }
 
         /**
-         * The first message of a connection (protocol 1): {@code {"protocol": 1, "clientKey": "<P-256 key>"}}. The
+         * The first message of a connection (protocol 2): {@code {"protocol": 2, "clientKey": "<P-256 key>"}}. The
          * answer carries the host's key, and both ends derive the connection's key. A message with another version,
          * or none, is answered with {@code unsupported-protocol}, and the connection is closed.
          */

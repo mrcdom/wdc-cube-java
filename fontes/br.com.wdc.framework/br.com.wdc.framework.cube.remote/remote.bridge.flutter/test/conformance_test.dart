@@ -101,6 +101,11 @@ class _Runner {
         final other => throw ArgumentError('Unknown storage scope $other'),
       };
       expect(storage.get(expected['key'] as String), expected['value']);
+    } else if (step.containsKey('expectScope')) {
+      final expected = step['expectScope'] as Map<String, dynamic>;
+      final scope = coordinator.viewMap[expected['vsid'] as String];
+      expect(scope, isNotNull, reason: 'no scope ${expected['vsid']}');
+      _expectMatch(expected['values'], scope!.values, r'$');
     } else {
       throw ArgumentError('Unknown step $step');
     }

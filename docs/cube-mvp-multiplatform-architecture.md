@@ -703,9 +703,9 @@ Additionally, the session id (`appId`) and the navigation address (the `sign` pa
 
 ### Delta Serialization of Scopes
 
-A crucial property of the protocol is that only the scopes that changed (*dirty*) are sent in each cycle. This is possible because each scope drawn for a client has a `RemoteViewImpl` whose `update()` marks it dirty (`app.markDirty(this)`) — and a `Prop` change calls `update()` on the view that draws the scope. The host collects only the marked views, serializes their scopes to JSON and transmits the delta.
+A crucial property of the protocol is that only what changed is sent in each cycle: the scopes that changed (*dirty*), and of each one only the props that changed. Each scope drawn for a client has a `RemoteViewImpl` whose `update()` marks it dirty (`app.markDirty(this)`) — and a `Prop` change calls `update()` on the view that draws the scope. Each change also stamps the prop with a tick of a clock of changes (`Prop.changedAt()`); the view remembers the tick of its previous write, and writes the scope whole the first time and, after that, as a patch with only the props stamped since ([ADR 0040](adr/0040-a-scope-goes-as-a-patch-of-what-changed.md)).
 
-The Scope is serialized by the framework's `ScopeSerializer`, which inspects the `public` fields via reflection:
+The Scope is serialized by the framework's `ScopeSerializer`, which inspects the `public` fields via reflection. Whole:
 
 ```json
 {
@@ -716,7 +716,13 @@ The Scope is serialized by the framework's `ScopeSerializer`, which inspects the
 }
 ```
 
-The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell. A `null` value (here, `errorMessage`) is omitted; a `Message` goes as `{"key": ..., "args": {...}}` and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope.
+After one more item in the cart, as a patch:
+
+```json
+{ "#": "7eb485e5f843:3", "~": true, "total": 149.7 }
+```
+
+The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell; `"~": true` marks a patch, which the shell merges into what it has (a `null` removes the field). A `null` value (here, `errorMessage`) is omitted from the whole scope; a `Message` goes as `{"key": ..., "args": {...}}` and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope. The whole scope goes again when the presenter calls `update()` (something changed inside a value, which no prop saw) and when the client may have lost what it had (a reconnection).
 
 ### Virtual Threads for Scalability
 
@@ -733,7 +739,8 @@ The `Scope` does not implement serialization: its fields are `Prop`s (and the ac
 - Iterates over all `public` fields of the Scope via reflection
 - Skips `static` and `transient` fields, and the actions (`Action`, `ActionOf`, `ActionOf2`)
 - Writes a `Prop` field as its value; omits `null` values and blank top-level strings
-- Injects `"#": instanceId` as the first field of the JSON object
+- Injects `"#": instanceId` as the first field of the JSON object, and `"~": true` after it in a patch
+- In a patch, writes only the props changed since the view's previous write (and every field that is not a prop); a field that went away goes as `null`
 - Serializes a `Scope` field as `"<name>ViewId": vsid` and a list of scopes as `"<name>ViewIds": [vsid, ...]` (reference by ID)
 - Supports primitives, `String`, collections, `Map`, `Record` and POJOs with public fields
 

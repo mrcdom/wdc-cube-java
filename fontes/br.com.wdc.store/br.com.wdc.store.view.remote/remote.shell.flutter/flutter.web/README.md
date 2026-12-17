@@ -5,7 +5,7 @@ Web shell for the **WDC Store** application, using the **Remote Presentation** p
 ## Features
 
 - **Platform:** Browser (WebAssembly or JS)
-- **Protocol:** Bidirectional WebSocket, protocol version 1: each connection agrees on its own key (ECDH P-256 + HKDF-SHA256) and ciphers sensitive values with AES-256-GCM
+- **Protocol:** Bidirectional WebSocket, protocol version 2: each connection agrees on its own key (ECDH P-256 + HKDF-SHA256) and ciphers sensitive values with AES-256-GCM
 - **Shared code:** Uses `flutter_commons` for protocol, views and widgets
 - **Alternative to the React shell** — same functionality, implemented in Dart/Flutter
 

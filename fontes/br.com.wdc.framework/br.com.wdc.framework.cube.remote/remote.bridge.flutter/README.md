@@ -1,6 +1,6 @@
 # remote.bridge.flutter
 
-Flutter/Dart bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol in Dart — connects to `remote.host` over WebSocket, agrees on a key of its own for each connection (the handshake of protocol version 1), keeps the scopes — the view state each presenter publishes for its view, serialized as a JSON map — and provides base classes for Flutter widgets to render them and emit events.
+Flutter/Dart bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol in Dart — connects to `remote.host` over WebSocket, agrees on a key of its own for each connection (the handshake of protocol version 2), keeps the scopes — the view state each presenter publishes for its view, serialized as a JSON map — and provides base classes for Flutter widgets to render them and emit events.
 
 It is the Flutter counterpart of the React (`remote.bridge.react`), TeaVM (`remote.bridge.teavm`) and Java (`remote.bridge.java`) bridges. Consumed by `flutter_commons` (and indirectly by all Flutter shells).
 
@@ -13,10 +13,11 @@ lib/
     bridge/
       ScopeCoordinator              # Central orchestrator: view registry, WS lifecycle,
                                     # submit, history, security, form data
-      ViewScope                     # Holder of a view's scope (JSON map from the server);
+      ViewScope                     # Holder of a view's scope (JSON map from the server;
+                                    # a patch, "~": true, is merged into it);
                                     # notifies the widget via forceUpdate()
       ClientStorage                 # Client storage contract (session / persistent, with a secure view)
-      ChannelCrypto                 # Primitives of protocol version 1: P-256 keys (SPKI), ECDH,
+      ChannelCrypto                 # Primitives of protocol version 2: P-256 keys (SPKI), ECDH,
                                     # HKDF-SHA256, AES-256-GCM values (Base64(IV ‖ ciphertext ‖ tag))
       DataSecurity                  # The current connection's key: begin/complete handshake, cipher
       FlushRequestContext           # Handshake on every connection, then serializes and sends
@@ -92,11 +93,11 @@ class _LoginViewState extends BaseViewState<LoginView> {
 }
 ```
 
-## Security — protocol version 1
+## Security — protocol version 2
 
 The normative specification is [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6; the JVM ends do the same in `ChannelCrypto.java` (`framework.commons`).
 
-1. **Handshake on every connection** (the first one and each reconnection): the first and only message is `{"protocol": 1, "clientKey": "<Base64 SPKI of an ephemeral P-256 public key>"}`. Nothing else — no request, no ping — goes out before the host answers `{"protocol": 1, "serverKey": "..."}`. Requests made meanwhile wait and go out after it, in order, behind the bootstrap message (with the client storage, ciphered with the new key).
+1. **Handshake on every connection** (the first one and each reconnection): the first and only message is `{"protocol": 2, "clientKey": "<Base64 SPKI of an ephemeral P-256 public key>"}`. Nothing else — no request, no ping — goes out before the host answers `{"protocol": 2, "serverKey": "..."}`. Requests made meanwhile wait and go out after it, in order, behind the bootstrap message (with the client storage, ciphered with the new key).
 2. **Connection key**: `HKDF-SHA256(ikm = ECDH x-coordinate (32 bytes), salt = UTF-8 appId, info = "wdc-cube-remote/aes-256-gcm/v1", 32 bytes)`. A reconnection agrees on a new one; nothing long-lived is kept.
 3. **Ciphered values** (storage values both ways, `p.password`): AES-256-GCM, 128-bit tag, a random 12-byte IV per value, on the wire as `Base64(IV ‖ ciphertext ‖ tag)`. A form field set with `setSecretFormField` holds a `SecretValue` and is ciphered when its request goes out, so it never travels in plaintext and always under the key of the connection that carries it. A storage value that does not authenticate is refused.
 4. **Refusal**: `{"error": "unsupported-protocol", "protocols": [...]}` and/or close `4002` → the coordinator does not reconnect, sets `isOutdated`, puts `outdated: true` on the browser view's scope and calls `onOutdated`; the shell tells the user the app is out of date. Close `4001` (forged `appId`, or a rejected key) calls `onSessionInvalid`.

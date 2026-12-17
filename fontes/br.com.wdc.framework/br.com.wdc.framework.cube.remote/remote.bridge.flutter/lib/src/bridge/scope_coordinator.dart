@@ -153,6 +153,8 @@ class ScopeCoordinator {
 
   // :: State Management
 
+  /// Applies the scopes the host sent: a patch (`"~": true`) is merged into
+  /// what the view has, any other replaces it.
   void applyScopes(List<dynamic> scopeList) {
     for (final scope in scopeList) {
       if (scope is! Map<String, dynamic>) continue;
@@ -164,7 +166,11 @@ class ScopeCoordinator {
         viewScope = ViewScope(vsid);
         viewMap[vsid] = viewScope;
       }
-      viewScope.setValues(Map<String, dynamic>.from(scope));
+      if (scope[scopePatchKey] == true) {
+        viewScope.mergeValues(scope);
+      } else {
+        viewScope.setValues(Map<String, dynamic>.from(scope));
+      }
     }
   }
 
