@@ -8,8 +8,8 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
 
 /**
- * Demonstrates how to use {@link HostClient} to connect to a running Host,
- * navigate to the product list and print the scopes.
+ * Demonstrates how to use {@link HostClient} to connect to a running Host, go to the address the host signed (as a
+ * browser's history does) and print the scopes.
  *
  * <p>Run with a Host server running at {@code http://localhost:8080}.
  */
@@ -39,12 +39,11 @@ public class ExampleMain {
                 printScopes("After second push", client);
             }
 
-            // -- Step 2: Navigate using the signed URI from the initial push --
+            // -- Step 2: Go to the signed address of the initial push (history, event -2) --
             String navigationUri = initial.uri();
             if (navigationUri != null) {
                 out.println("\n[2] Navigating to: " + navigationUri);
-                client.navigate(navigationUri);
-                HostResponse afterNav = client.awaitResponse();
+                HostResponse afterNav = client.navigate(navigationUri);
                 out.println("    Response: " + afterNav);
                 printScopes("After navigation", client);
             } else {

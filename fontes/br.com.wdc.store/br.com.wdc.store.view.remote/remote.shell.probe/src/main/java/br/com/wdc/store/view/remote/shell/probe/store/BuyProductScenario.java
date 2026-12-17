@@ -17,7 +17,6 @@ import br.com.wdc.store.view.remote.shell.probe.store.presentation.HomePresenter
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.LoginPresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.ProductPresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.ReceiptPresenterClient;
-import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
 
 /**
  * Integration scenario: buy a product.
@@ -36,7 +35,7 @@ import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
  * 
  * <pre>
  *   mvn exec:java -pl ...remote.shell.probe-client \
- *     -Dexec.mainClass=br.com.wdc.store.view.remote.javaclient.scenario.store.BuyProductScenario
+ *     -Dexec.mainClass=br.com.wdc.store.view.remote.shell.probe.store.BuyProductScenario
  * </pre>
  */
 public class BuyProductScenario {
@@ -74,8 +73,6 @@ public class BuyProductScenario {
 
         // -- [1] Login --
         LOG.info("[1] Login");
-        client.navigate(StoreRoutes.open_login());
-
         var login = root.pageAs(LoginPresenterClient.class);
         login.onEnter("admin", "admin");
 

@@ -9,7 +9,8 @@ import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.BrowserPresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.CartPresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.LoginPresenterClient;
-import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
+import br.com.wdc.store.view.remote.shell.probe.store.presentation.ProductsPanelPresenterClient;
+import br.com.wdc.store.view.remote.shell.probe.store.presentation.HomePresenterClient;
 
 /**
  * Measures heap memory consumption per active session on the server, in two phases:
@@ -18,7 +19,7 @@ import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
  *   <li><b>Idle footprint</b> — sessions opened and authenticated, with no navigation. Heap measured
  *       without GC right after sign-in. Captures the long-lived objects the session creates
  *       (presenter tree, security context, etc.).</li>
- *   <li><b>Working set</b> — sessions that navigated (sign-in → Cart → Products) before the measurement.
+ *   <li><b>Working set</b> — sessions that went sign-in → Cart → Products (clicks) before the measurement.
  *       Heap measured without GC. Shows whether navigation leaves extra objects alive in the session.</li>
  * </ol>
  *
@@ -55,7 +56,7 @@ import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
  * <h3>Running</h3>
  * <pre>
  *   mvn exec:java -pl ...remote.shell.probe-client \
- *     -Dexec.mainClass=br.com.wdc.store.view.remote.javaclient.scenario.MemoryPerSessionScenario \
+ *     -Dexec.mainClass=br.com.wdc.store.view.remote.shell.probe.MemoryPerSessionScenario \
  *     [-Dexec.args="http://localhost:8080 1000"]
  * </pre>
  * <p>Use large batches (≥ 1000) to dilute the JVM warmup overhead and get
@@ -117,7 +118,7 @@ public class MemoryPerSessionScenario {
         out.printf("└─ Idle median: %s%n%n", formatBytes(idleMedian));
 
         // ── Phase 2: Working set ──────────────────────────────────────────────
-        // Sessions navigate (login → Cart → Products) before measurement.
+        // Sessions go login → Cart → Products (clicks) before measurement.
         // Heap measured WITHOUT GC. Reveals whether navigation leaves additional
         // long-lived objects in the session (lazy-loaded state, cached query results, etc.).
         out.println("┌─ Phase 2: Working set (sessions browsing: login → Cart → Products) ───");
@@ -159,7 +160,7 @@ public class MemoryPerSessionScenario {
     /**
      * Runs {@link #ROUNDS} measurement rounds and returns bytes-per-session for each round.
      *
-     * @param exerciseSessions {@code true} → navigate each session (Cart → Products) before
+     * @param exerciseSessions {@code true} → take each session to the Cart and back to Products before
      *                         measuring and do NOT request GC (working set mode);
      *                         {@code false} → request GC before measuring (post-GC footprint mode)
      */
@@ -220,7 +221,7 @@ public class MemoryPerSessionScenario {
     }
 
     /**
-     * Exercises a session by navigating to the Cart and back to Products.
+     * Exercises a session by opening the Cart and going back to Products, as a user's clicks do.
      * This triggers server-side DB queries and allocates presenter state that
      * would be live during normal user interaction, loading the working set.
      * <p>
@@ -230,12 +231,13 @@ public class MemoryPerSessionScenario {
      */
     private static void exerciseSession(HostClient client) {
         try {
-            client.navigate(StoreRoutes.restrict_home_cart());
-            var cart = CartPresenterClient.getFirst(client);
-            if (cart.isPresent()) {
-                cart.get().onOpenProducts(); // back to products panel
-            } else {
-                client.navigate(StoreRoutes.restrict_home());
+            var home = HomePresenterClient.getFirst(client);
+            if (home.isPresent()) {
+                home.get().onOpenCart();
+                var cart = CartPresenterClient.getFirst(client);
+                if (cart.isPresent()) {
+                    cart.get().onOpenProducts(); // back to products panel
+                }
             }
         } catch (Exception ignored) {
             // best-effort: partial navigation still contributes to working set
@@ -256,8 +258,9 @@ public class MemoryPerSessionScenario {
         try {
             client.awaitResponse();
             var root = BrowserPresenterClient.get(client).root();
-            client.navigate(StoreRoutes.open_login());
             root.pageAs(LoginPresenterClient.class).onEnter("admin", "admin");
+            // the sign-in answers at once and navigates once the credentials are checked: wait for the Home
+            client.awaitUntil(() -> ProductsPanelPresenterClient.getFirst(client).isPresent());
             return client;
         } catch (Exception e) {
             try { client.close(); } catch (Exception ignored) {}

@@ -16,10 +16,14 @@ It is not a rendering thin client — it shows no UI. It is an observability and
 
 | Class | Type | Description |
 |--------|------|-----------|
-| `ConcurrentThroughputScenario` | Benchmark | Fires N parallel sessions and measures aggregate throughput |
+| `ConcurrentThroughputScenario` | Benchmark | Fires N parallel sessions going around the store as users do (clicks and history back) and measures aggregate throughput and latency |
 | `MemoryPerSessionScenario` | Benchmark | Opens K sessions and measures heap per session |
 | `BuyProductScenario` | Behavioral | Complete flow: login → home → product → cart → receipt |
 | `ScenarioAssert` | Utility | Assertions for validating scopes |
+
+## Moving around the store
+
+A scenario moves as a user does: it fires the actions the screens bind (`onOpenProduct`, `onOpenCart`, `onOpenProducts`, ...), and goes back in the history with `HostClient.navigate(uri)` (event `-2`), to an address the host sent (`HostClient.uri()`). The host signs its addresses and refuses one it did not sign, so a scenario cannot build an address of its own. `HostClient.start(uri)` (event `-1`) is a page load: the host draws every view again, whole; a scenario that used it for each step would measure page reloads.
 
 ## Prerequisites
 
@@ -46,6 +50,8 @@ Historical results are in `src/docs/benchmarks/`:
 
 - `concurrent-throughput-laptop.txt` — results on a development laptop
 - `concurrent-throughput-server.txt` — results on a production server
+
+Both were taken before the scenario moved by clicks: each step was a page start (event `-1`) to an address the host did not sign, so the host stayed on Home and drew every view again, whole. They measure page reloads of Home, not navigation, and are not comparable with what the scenario measures now.
 
 ## Dependencies
 

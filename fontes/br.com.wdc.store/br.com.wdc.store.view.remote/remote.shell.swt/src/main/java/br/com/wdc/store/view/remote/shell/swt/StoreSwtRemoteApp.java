@@ -145,7 +145,7 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 		// Restore last intent if logged in (not on login page)
 		if (savedIntent != null && !savedIntent.startsWith("login")) {
 			try {
-				var navResp = this.hostClient.navigate(savedIntent);
+				var navResp = this.hostClient.start(savedIntent);
 				this.hostClient.applyStorageDelta(navResp);
 				persistUri(navResp.uri());
 				this.applyResponse(navResp);
