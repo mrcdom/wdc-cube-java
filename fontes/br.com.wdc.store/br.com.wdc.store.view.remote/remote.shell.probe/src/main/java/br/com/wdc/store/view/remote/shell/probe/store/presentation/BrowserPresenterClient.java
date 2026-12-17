@@ -25,7 +25,8 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
  * Events:
  *   1  → onAlertOk()     no params
  *   2  → onKeepAlive()   no params
- *  -1  → navigate(path)  handled via HostClient.navigate() — not exposed here
+ *  -1  → start(path)     page start: every view again, whole — HostClient.start()
+ *  -2  → navigate(path)  history (back/forward) to a signed address — HostClient.navigate()
  * </pre>
  */
 public class BrowserPresenterClient extends AbstractPresenterClient {

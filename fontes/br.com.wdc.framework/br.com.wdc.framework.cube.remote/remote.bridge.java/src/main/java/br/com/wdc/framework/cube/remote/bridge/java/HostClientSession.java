@@ -64,6 +64,9 @@ final class HostClientSession implements AutoCloseable {
     /** The host's answer to the handshake: the first message of the connection. */
     private final CompletableFuture<Map<String, Object>> handshake = new CompletableFuture<>();
     private final ScopeMap scopeMap;
+
+    /** The last address the host sent ({@code uri}), signed: where its history is. */
+    private volatile String uri;
     private volatile boolean closed = false;
     private final ScheduledExecutorService pinger = Executors.newSingleThreadScheduledExecutor(r -> {
         var t = new Thread(r, "host-client-ping");
@@ -166,6 +169,11 @@ final class HostClientSession implements AutoCloseable {
 
     // :: WebSocket Listener
 
+    /** The last address the host sent, signed; {@code null} before the first. */
+    String uri() {
+        return uri;
+    }
+
     private final class MessageListener implements WebSocket.Listener {
 
         private final StringBuilder buf = new StringBuilder();
@@ -201,6 +209,9 @@ final class HostClientSession implements AutoCloseable {
             if (rid instanceof Number n) requestId = n.longValue();
 
             String uri = (String) msg.get("uri");
+            if (uri != null) {
+                HostClientSession.this.uri = uri;
+            }
 
             // Parse storage delta (if present)
             Map<String, Object> storageDelta = null;

@@ -40,10 +40,9 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
  * <pre>{@code
  * var client = HostClient.connect("http://localhost:8080");
  * HostResponse initial = client.awaitResponse();          // async initial scope push
- * client.navigate(initial.uri());                         // navigate via signed URI
- * HostResponse afterNav = client.awaitResponse();
- * client.submit("productList:1", 3, Map.of());            // submit view event
+ * client.submit("productList:1", 3, Map.of());            // a view's action: a click
  * HostResponse after = client.awaitResponse();
+ * client.navigate(initial.uri());                         // back, to an address the host signed
  * ScopeSnapshot cart = client.scope("cart:1");
  * client.close();
  * }</pre>
@@ -56,7 +55,8 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
  *       ends derive the connection's key (ECDH P-256, HKDF-SHA256)</li>
  *   <li>Send: {@code {"event": []}} (with the ciphered storage) -- no requestId</li>
  *   <li>Server responds asynchronously with the initial scopes push</li>
- *   <li>Navigate: {@code {"requestId": N, "event": ["7b32e816a191:0:-1"], "7b32e816a191:0": {"p.path": uri}}}</li>
+ *   <li>Start: {@code {"requestId": N, "event": ["7b32e816a191:0:-1"], "7b32e816a191:0": {"p.path": uri}}} — every
+ *       view comes back whole; navigate (history): the same with event {@code -2}, to a signed {@code uri}</li>
  *   <li>Submit: {@code {"requestId": N, "event": ["instanceId:eventCode"], "instanceId": {formData}}}</li>
  * </ol>
  */
@@ -208,26 +208,49 @@ public final class HostClient implements AutoCloseable {
     // :: Navigation
 
     /**
-     * Sends a navigation event and blocks until the server confirms the navigation
-     * (i.e., until the response with the matching {@code requestId} arrives).
-     * Intermediate messages (loading scopes, async pushes) are discarded from the
-     * caller's perspective — they are already applied to the shared {@link ScopeMap}.
+     * Starts the page at {@code path}, as a browser does on a load or a reload (event {@code -1}): the host navigates
+     * there and draws <em>every</em> view again, whole. Blocks until the host answers.
+     * <p>
+     * {@code path} is an address the host signed (a {@code uri} it sent, kept from an earlier session); one it did not
+     * sign is refused, and the page starts where the session already is.
      *
-     * @param path the navigation path (plain place token, e.g., {@code "login"}, {@code "home"})
-     * @return the server response confirming the navigation
+     * @return the host's answer
+     */
+    public HostResponse start(String path) throws InterruptedException, TimeoutException {
+        return browserEvent(-1, path);
+    }
+
+    /**
+     * Moves the history to {@code path}, as a browser's back and forward do (event {@code -2}): the host navigates
+     * there, and only what changed goes back. Blocks until the host answers.
+     * <p>
+     * {@code path} is an address the host signed: a {@code uri} it sent ({@link #uri()}, {@link HostResponse#uri()}).
+     * One it did not sign is refused, and the host stays where it is. To go somewhere new, fire the action that goes
+     * there, as a user's click does.
+     *
+     * @return the host's answer
      */
     public HostResponse navigate(String path) throws InterruptedException, TimeoutException {
+        return browserEvent(-2, path);
+    }
+
+    /** The last address the host sent, signed: where its history is; {@code null} before the first. */
+    public String uri() {
+        return session.uri();
+    }
+
+    private HostResponse browserEvent(int eventCode, String path) throws InterruptedException, TimeoutException {
         long reqId = requestCounter.incrementAndGet();
         Map<String, Object> formData = new HashMap<>();
         formData.put("p.path", path);
 
         Map<String, Object> msg = new HashMap<>();
         msg.put("requestId", reqId);
-        msg.put("event", List.of(HostClientSession.BROWSER_VSID + ":-1"));
+        msg.put("event", List.of(HostClientSession.BROWSER_VSID + ":" + eventCode));
         msg.put(HostClientSession.BROWSER_VSID, formData);
 
         session.send(GSON.toJson(msg));
-        LOG.debug("navigate -> requestId={}, path={}", reqId, path);
+        LOG.debug("browser event {} -> requestId={}, path={}", eventCode, reqId, path);
         return awaitResponseFor(reqId);
     }
 

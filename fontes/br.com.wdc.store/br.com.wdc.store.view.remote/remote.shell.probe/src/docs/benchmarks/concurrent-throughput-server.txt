@@ -1,3 +1,6 @@
+NOTE (2026-12-17): taken when each step of the scenario was a page start (event -1) to an unsigned address: the host
+stayed on Home and drew every view again, whole. These are page reloads of Home, not navigation; see the README.
+
 ══════════════════════════════════════════════════════════════════════
   SERVER — HARDWARE SPECIFICATIONS
 ══════════════════════════════════════════════════════════════════════

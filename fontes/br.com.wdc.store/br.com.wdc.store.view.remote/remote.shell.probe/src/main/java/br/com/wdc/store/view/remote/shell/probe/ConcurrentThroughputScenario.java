@@ -12,16 +12,18 @@ import java.util.concurrent.atomic.LongAdder;
 
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.BrowserPresenterClient;
+import br.com.wdc.store.view.remote.shell.probe.store.presentation.CartPresenterClient;
+import br.com.wdc.store.view.remote.shell.probe.store.presentation.HomePresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.LoginPresenterClient;
+import br.com.wdc.store.view.remote.shell.probe.store.presentation.ProductPresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.ProductsPanelPresenterClient;
-import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
 
 /**
  * Measures the concurrent serving capacity of the Host/Shell server.
  *
  * <h3>Phases</h3>
  * <ol>
- *   <li><b>Warmup</b> — opens N sessions, signs in on all of them, navigates once in each.
+ *   <li><b>Warmup</b> — opens N sessions, signs in on all of them, runs the worker cycle a few times in each.
  *       Warms up the JIT and the caches before measuring.</li>
  *   <li><b>Sustained load</b> — all N sessions run the worker loop
  *       simultaneously for {@code holdSeconds} seconds. The workers are
@@ -41,19 +43,22 @@ import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
  * </ul>
  *
  * <h3>Worker loop</h3>
- * Each session runs in a loop:
+ * Each session goes around the store as a user does — clicking, and going back in the history — and each step is one
+ * request:
  * <ol>
- *   <li>Navigate → Products (lists products)</li>
- *   <li>Navigate → Product detail (opens the first available product)</li>
- *   <li>Navigate → Cart (lists the cart items)</li>
- *   <li>Navigate → Home (back to the start)</li>
+ *   <li>Click a product in the products panel → Product detail</li>
+ *   <li>Back (history, event {@code -2}, to the signed address the host sent before) → Products</li>
+ *   <li>Click the cart → Cart (lists the cart items)</li>
+ *   <li>Click "back to products" in the cart → Products</li>
  * </ol>
+ * No step reloads the page (event {@code -1}, which draws every view again, whole): what each step costs is what a
+ * user's click costs.
  *
  * <h3>Prerequisites</h3>
  * <ul>
  *   <li>Host running at {@code http://localhost:8080} with {@code server.devMode=true}</li>
  *   <li>{@code server.sessionTtlSeconds} ≥ {@code holdSeconds} + 60 s to avoid expiration during the test</li>
- *   <li>User {@code admin/admin} exists (database in the post-DBReset state)</li>
+ *   <li>User {@code admin/admin} exists (database in the post-DBReset state), with products in the panel</li>
  *   <li>H2 in TCP (external) mode to isolate the database heap</li>
  * </ul>
  *
@@ -70,7 +75,7 @@ import br.com.wdc.store.view.remote.shell.probe.store.presentation.StoreRoutes;
  * <h3>Running</h3>
  * <pre>
  *   mvn exec:java -pl ...remote.shell.probe-client \
- *     -Dexec.mainClass=br.com.wdc.store.view.remote.javaclient.scenario.ConcurrentThroughputScenario \
+ *     -Dexec.mainClass=br.com.wdc.store.view.remote.shell.probe.ConcurrentThroughputScenario \
  *     [-Dexec.args="http://localhost:8080 500 30 [--mode=rate:2]"]
  *
  *   Arguments : &lt;serverUrl&gt; &lt;sessions&gt; &lt;holdSeconds&gt; [--mode=rate:&lt;req/s&gt;]
@@ -130,7 +135,7 @@ public class ConcurrentThroughputScenario {
             throws Exception {
 
         // ── Phase 1: Warmup ───────────────────────────────────────────────────
-        out.printf("[warmup] Opening %d sessions and warming up (login + navigate)...%n", sessions);
+        out.printf("[warmup] Opening %d sessions and warming up (sign-in + a few cycles)...%n", sessions);
         List<HostClient> clients = new ArrayList<>(sessions);
         try {
             for (int i = 0; i < sessions; i++) {
@@ -213,18 +218,13 @@ public class ConcurrentThroughputScenario {
     private static void runFireAndWait(HostClient client, Metrics metrics, AtomicBoolean stop) {
         while (!stop.get()) {
             try {
-                step_navigateProducts(client, metrics);
-                if (stop.get()) break;
-                step_openFirstProduct(client, metrics);
-                if (stop.get()) break;
-                step_navigateCart(client, metrics);
-                if (stop.get()) break;
-                step_navigateHome(client, metrics);
+                runCycle(client, metrics, stop);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
             } catch (Exception e) {
                 metrics.recordError();
+                recover(client);
             }
         }
     }
@@ -250,60 +250,75 @@ public class ConcurrentThroughputScenario {
             }
             nextDeadline += intervalNs;
             try {
-                step_navigateProducts(client, metrics);
-                if (stop.get()) break;
-                step_openFirstProduct(client, metrics);
-                if (stop.get()) break;
-                step_navigateCart(client, metrics);
-                if (stop.get()) break;
-                step_navigateHome(client, metrics);
+                runCycle(client, metrics, stop);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
             } catch (Exception e) {
                 metrics.recordError();
+                recover(client);
             }
         }
     }
 
     // :: Worker steps
 
-    private static void step_navigateProducts(HostClient client, Metrics metrics)
-            throws Exception {
-        long t0 = System.currentTimeMillis();
-        client.navigate(StoreRoutes.restrict_home());
-        metrics.record(System.currentTimeMillis() - t0);
+    /** One worker cycle: the four steps, each timed as one request. */
+    private static void runCycle(HostClient client, Metrics metrics, AtomicBoolean stop) throws Exception {
+        var products = client.uri(); // the signed address of the products page, to go back to
+        timed(metrics, () -> openFirstProduct(client));
+        if (stop.get()) return;
+        timed(metrics, () -> client.navigate(products));
+        if (stop.get()) return;
+        timed(metrics, () -> home(client).onOpenCart());
+        if (stop.get()) return;
+        timed(metrics, () -> CartPresenterClient.getFirst(client)
+                .orElseThrow(() -> new IllegalStateException("the cart is not shown"))
+                .onOpenProducts());
     }
 
-    private static void step_openFirstProduct(HostClient client, Metrics metrics)
-            throws Exception {
-        // Read the first product id from the current products panel scope.
-        // If the scope is unavailable, skip gracefully (still counts as a step).
-        var panel = ProductsPanelPresenterClient.getFirst(client);
-        if (panel.isEmpty()) return;
-        var products = panel.get().products();
-        if (products.isEmpty()) return;
-        Object rawId = products.get(0).get("productId");
-        if (rawId == null) return;
-        long productId = ((Number) rawId).longValue();
-
-        long t0 = System.currentTimeMillis();
-        client.navigate(StoreRoutes.restrict_home_product(productId));
-        metrics.record(System.currentTimeMillis() - t0);
+    /** Clicks the first product of the products panel. */
+    private static void openFirstProduct(HostClient client) throws Exception {
+        var panel = ProductsPanelPresenterClient.getFirst(client)
+                .orElseThrow(() -> new IllegalStateException("the products panel is not shown"));
+        var products = panel.products();
+        if (products.isEmpty()) {
+            throw new IllegalStateException("the products panel has no products");
+        }
+        panel.onOpenProduct(((Number) products.get(0).get("id")).longValue());
     }
 
-    private static void step_navigateCart(HostClient client, Metrics metrics)
-            throws Exception {
-        long t0 = System.currentTimeMillis();
-        client.navigate(StoreRoutes.restrict_home_cart());
-        metrics.record(System.currentTimeMillis() - t0);
+    private static HomePresenterClient home(HostClient client) {
+        return HomePresenterClient.getFirst(client)
+                .orElseThrow(() -> new IllegalStateException("the home is not shown"));
     }
 
-    private static void step_navigateHome(HostClient client, Metrics metrics)
-            throws Exception {
-        long t0 = System.currentTimeMillis();
-        client.navigate(StoreRoutes.restrict_home());
-        metrics.record(System.currentTimeMillis() - t0);
+    /** After a failed step, back to the products panel, where a cycle starts. */
+    private static void recover(HostClient client) {
+        try {
+            var cart = CartPresenterClient.getFirst(client);
+            if (cart.isPresent()) {
+                cart.get().onOpenProducts();
+            } else {
+                var product = ProductPresenterClient.getFirst(client);
+                if (product.isPresent()) {
+                    product.get().onOpenProducts();
+                }
+            }
+        } catch (Exception ignored) {
+            // the next cycle fails again and counts it
+        }
+    }
+
+    @FunctionalInterface
+    private interface Step {
+        void run() throws Exception;
+    }
+
+    private static void timed(Metrics metrics, Step step) throws Exception {
+        long t0 = System.nanoTime();
+        step.run();
+        metrics.record((System.nanoTime() - t0) / 1_000_000);
     }
 
     // :: Warmup
@@ -313,10 +328,17 @@ public class ConcurrentThroughputScenario {
         try {
             client.awaitResponse();
             var root = BrowserPresenterClient.get(client).root();
-            client.navigate(StoreRoutes.open_login());
             root.pageAs(LoginPresenterClient.class).onEnter("admin", "admin");
-            // one navigation cycle to warm up the presenter tree
-            client.navigate(StoreRoutes.restrict_home());
+            // the sign-in answers at once and navigates once the credentials are checked: wait for the products
+            client.awaitUntil(() -> ProductsPanelPresenterClient.getFirst(client)
+                    .map(panel -> !panel.products().isEmpty())
+                    .orElse(false));
+            // a few cycles to warm up the presenter tree
+            var discard = new Metrics();
+            var never = new AtomicBoolean(false);
+            for (int i = 0; i < 3; i++) {
+                runCycle(client, discard, never);
+            }
             return client;
         } catch (Exception e) {
             try { client.close(); } catch (Exception ignored) {}
