@@ -31,10 +31,10 @@ import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.domain.security.JceCryptoProvider;
 import br.com.wdc.framework.domain.security.Scram;
 import br.com.wdc.framework.domain.security.ScramVerifier;
-import br.com.wdc.store.api.session.SessionError;
+import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionQuery;
 import br.com.wdc.store.api.session.SignInChallenge;
-import br.com.wdc.store.api.session.UserName;
+import br.com.wdc.store.api.session.SignInChallenge.UserName;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
@@ -138,7 +138,7 @@ public class LoginSecurityRestTest {
     public void aWrongPassword_isRefused_andTheServerSeesNoPassword() {
         var session = new StoreSession();
         var e = assertThrows(ApiException.class, () -> session.signIn("jdoe", "not-jdoe"));
-        assertTrue(e.code(), e.is(SessionError.INVALID_CREDENTIALS));
+        assertTrue(e.code(), e.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse(session.isOpen());
     }
 

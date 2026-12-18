@@ -52,5 +52,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted |
 | [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004 |
 | [0047](0047-the-error-a-scope-shows-is-one-prop.md) | The error a scope shows is one prop: its code and its message together | Accepted |
+| [0048](0048-an-action-holds-its-own-structures.md) | An action holds its own structures; a subject's shared ones are in its `Structs` | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

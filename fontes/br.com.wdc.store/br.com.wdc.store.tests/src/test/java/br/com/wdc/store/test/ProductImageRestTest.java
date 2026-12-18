@@ -11,7 +11,7 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductImageQuery;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
@@ -44,7 +44,7 @@ public class ProductImageRestTest {
                     .run(ApiSession.ANONYMOUS);
             fail("no product, no image");
         } catch (ApiException expected) {
-            assertTrue(expected.code(), expected.is(ProductError.NOT_FOUND));
+            assertTrue(expected.code(), expected.is(ProductStructs.Error.NOT_FOUND));
         }
     }
 }

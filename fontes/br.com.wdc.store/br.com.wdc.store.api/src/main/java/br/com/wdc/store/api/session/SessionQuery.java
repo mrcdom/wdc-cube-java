@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.session;
 
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;

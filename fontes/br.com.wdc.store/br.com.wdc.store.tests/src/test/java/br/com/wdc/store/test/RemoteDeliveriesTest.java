@@ -28,7 +28,7 @@ import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteHostModule;
-import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.test.util.RemoteChannelListener;
 import br.com.wdc.store.test.util.ResetDatabaseRule;

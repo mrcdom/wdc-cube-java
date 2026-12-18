@@ -10,9 +10,9 @@ import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
-import br.com.wdc.store.api.purchase.PurchaseError;
-import br.com.wdc.store.api.purchase.PurchaseLine;
-import br.com.wdc.store.api.purchase.ReceiptLine;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
+import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
+import br.com.wdc.store.api.purchase.ReceiptQuery.ReceiptLine;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
 import br.com.wdc.store.domain.purchase.PurchaseCriteria;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
@@ -285,7 +285,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
         var failure = Assert.assertThrows(ApiException.class, () -> new PurchaseCreate()
                 .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0)))
                 .run(admin));
-        Assert.assertTrue(failure.is(PurchaseError.INVALID_ITEM));
+        Assert.assertTrue(failure.is(PurchaseStructs.Error.INVALID_ITEM));
 
         Assert.assertEquals(before, PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria()));

@@ -9,7 +9,7 @@ import java.util.function.Supplier;
  * <pre>
  * return HttpCall.current().get("/products/{productId}")
  *         .path("productId", action.productId())
- *         .errors(ProductError.NOT_FOUND)
+ *         .errors(ProductStructs.Error.NOT_FOUND)
  *         .call(session, ProductItem.CODEC);
  * </pre>
  *

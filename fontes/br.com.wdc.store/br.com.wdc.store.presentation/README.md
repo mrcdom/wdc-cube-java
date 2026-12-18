@@ -210,13 +210,13 @@ The name says the subject and the verb; the HTTP method of its route says what i
 
 The sign-in actions are not called by the presenters one by one: **`StoreSession`** (`app.getSession()`) is the application's API session. `signIn(userName, password)` runs the SCRAM-SHA-256 exchange (`SignInChallenge`, then `SignIn`, checking the server's signature); `resume(persistentToken)` signs in again with the "remember me" token; `signOut()` ends the session. It renews the access token once when the server refuses it as expired, and the call is made again.
 
-**Failures.** An action fails with an `ApiException` that carries an item of an error enum: the subject's (`ProductError`, `PurchaseError`, `SessionError`) or `Api.Error` (`SESSION_EXPIRED`, `FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, `UNAVAILABLE`, `INTERNAL`...). The presenter handles the ones its screen has a message for, by `caught.is(item)`, and lets the others go: the action guard shows them as an unexpected error, by the text the catalog has for their code (`ApiErrorMessages`: `purchase.INVALID_ITEM` is `apiError.purchase.invalidItem`).
+**Failures.** An action fails with an `ApiException` that carries an item of an error enum: the subject's (`ProductStructs.Error`, `PurchaseStructs.Error`, `SessionStructs.Error`) or `Api.Error` (`SESSION_EXPIRED`, `FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, `UNAVAILABLE`, `INTERNAL`...). The presenter handles the ones its screen has a message for, by `caught.is(item)`, and lets the others go: the action guard shows them as an unexpected error, by the text the catalog has for their code (`ApiErrorMessages`: `purchase.INVALID_ITEM` is `apiError.purchase.invalidItem`).
 
 ```java
 try {
     purchaseId = this.cart.commit(this.app.getSession());
 } catch (ApiException caught) {
-    if (caught.is(PurchaseError.PRODUCT_NOT_FOUND)) {
+    if (caught.is(PurchaseStructs.Error.PRODUCT_NOT_FOUND)) {
         this.alertProductNotFound();
         return;
     }
@@ -228,7 +228,7 @@ try {
 
 1. **The action**, in `br.com.wdc.store.api.<subject>`: private request fields with `@Schema`, fluent `withXxx(...)` setters and `xxx()` readers; `run(ApiSession)` with `@Operation` (and `@Public` only for what an anonymous user may take); a static `RUN` (`AtomicReference<ApiRun<Xxx, R>>`) that starts as `Xxx::remote`; and `remote`, one straight-line `HttpCall.current()` call — the method, the route, `.path(...)`/`.query(...)` or `.body(value, codec)`, `.errors(...)` with the subject's items it may answer, and `.call(session, answerCodec)`. No branch may change any of these: the server records the call once to learn the route.
 2. **Its records**, in the same package, each with its `JsonCodec` (`CODEC`), written by hand over `ExtensibleObjectOutput/Input` — the contract compiles to TeaVM, so no reflection.
-3. **An error item**, if the action has a failure of its own: a new item in the subject's enum (`PurchaseError`), with its HTTP status and message, and its text in the catalog of every language (`apiError.<subject>.<name>`, then `GenerateMessages`; `ApiErrorTextsTest` fails without it).
+3. **An error item**, if the action has a failure of its own: a new item in the subject's enum (`PurchaseStructs.Error`), with its HTTP status and message, and its text in the catalog of every language (`apiError.<subject>.<name>`, then `GenerateMessages`; `ApiErrorTextsTest` fails without it).
 4. **The implementation**, `XxxImpl implements ApiImpl<Xxx, R>` in `br.com.wdc.store.api.impl.<subject>`: it takes the user from `ApiContext` (`context.requireUser()`), never from the request, scopes every id it receives to that user, reaches the repositories through their `BEAN`, and throws `ApiException(item)` for an expected failure. Register it in `StoreApiImpls.registry(...)`: the start refuses an action without an implementation, and an implementation without an action.
 5. **The contract**: run `GenerateOpenApi` (`store.scripts`) to write `docs/openapi.json` again; `OpenApiSpecTest` fails while the committed document differs from the actions.
 6. **A test** of the action (`StoreActionTest`), in the process and over REST.

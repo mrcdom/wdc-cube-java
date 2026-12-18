@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.product;
 
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 

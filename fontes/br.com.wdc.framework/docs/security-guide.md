@@ -89,7 +89,7 @@ public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
     @Override
     public Long run(PurchaseCreate action, ApiContext context) {
         var userId = context.requireUser().userId();     // the buyer is the session's user
-        // ... check the lines; a bad one is new ApiException(PurchaseError.INVALID_ITEM)
+        // ... check the lines; a bad one is new ApiException(PurchaseStructs.Error.INVALID_ITEM)
         // ... insert the purchase for userId, with no date and no price from the client
     }
 }
@@ -104,7 +104,7 @@ var found = PurchaseRepository.BEAN.get()
                 .withUserId(context.requireUser().userId())
                 .withProjection(projection()), 0, 1);
 if (found.isEmpty()) {
-    throw new ApiException(PurchaseError.NOT_FOUND);
+    throw new ApiException(PurchaseStructs.Error.NOT_FOUND);
 }
 ```
 
@@ -112,7 +112,7 @@ A role check reads `context.requireUser().roles()`. Project only what the screen
 
 ### 3.3 Answer by error codes
 
-An expected failure is an item of an enum implementing `ApiError`, with its HTTP status (`PurchaseError.NOT_FOUND`, 404). Throw `ApiException(item, params)`; declare the items an action may answer in its REST call (`.errors(...)`), and the client throws them back as the same `ApiException`. `ApiInvoker` maps the rest: an `AccessDeniedException` to `Api.Error.FORBIDDEN` (403), a database out of reach (`OfflineException`) to `Api.Error.UNAVAILABLE` (503), anything else to `Api.Error.INTERNAL` (500), with the detail only in the server's log.
+An expected failure is an item of an enum implementing `ApiError`, with its HTTP status (`PurchaseStructs.Error.NOT_FOUND`, 404). Throw `ApiException(item, params)`; declare the items an action may answer in its REST call (`.errors(...)`), and the client throws them back as the same `ApiException`. `ApiInvoker` maps the rest: an `AccessDeniedException` to `Api.Error.FORBIDDEN` (403), a database out of reach (`OfflineException`) to `Api.Error.UNAVAILABLE` (503), anything else to `Api.Error.INTERNAL` (500), with the detail only in the server's log.
 
 ### 3.4 Writes and their transaction
 

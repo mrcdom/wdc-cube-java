@@ -12,10 +12,10 @@ import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.Delivery;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.api.product.ProductQuery;
-import br.com.wdc.store.api.purchase.PurchasePage;
+import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchasePage;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StorageKeys;
@@ -253,7 +253,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
                 if (caught.is(Api.Error.SESSION_EXPIRED)) {
                     throw caught;
                 }
-                if (caught.is(ProductError.NOT_FOUND)) {
+                if (caught.is(ProductStructs.Error.NOT_FOUND)) {
                     LOG.info("restoreCart: product {} is no longer available", entry.getKey());
                 } else {
                     // the cart is a convenience: a product that cannot be read now does not keep the user out of

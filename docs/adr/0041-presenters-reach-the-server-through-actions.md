@@ -27,7 +27,7 @@ Both were hard to get right, and both exist only because a flexible, general API
 
 ### Errors
 
-An expected failure is an item of an enum implementing `ApiError`. Each subject has its own enum (`PurchaseError`), and the API has one for every subject (`Api.Error`: the session expired, forbidden, invalid input, not found, method not allowed, too many requests, unavailable, internal). An item has an HTTP status and a code made of the subject and its name (`purchase.INVALID_ITEM`). The server throws `ApiException(item, params)`. Over REST it travels as `{"code", "message", "params"}`, and the client throws it again only when the action declared that item: anything else is a mismatch between the two ends. Presenters show it by its code from the text catalog, which has a text for every item.
+An expected failure is an item of an enum implementing `ApiError`. Each subject has its own enum (`PurchaseStructs.Error`), and the API has one for every subject (`Api.Error`: the session expired, forbidden, invalid input, not found, method not allowed, too many requests, unavailable, internal). An item has an HTTP status and a code made of the subject and its name (`purchase.INVALID_ITEM`). The server throws `ApiException(item, params)`. Over REST it travels as `{"code", "message", "params"}`, and the client throws it again only when the action declared that item: anything else is a mismatch between the two ends. Presenters show it by its code from the text catalog, which has a text for every item.
 
 ### The session
 

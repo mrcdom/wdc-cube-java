@@ -6,7 +6,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.store.api.purchase.PurchaseError;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException;
@@ -90,7 +90,7 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
                     .withPurchaseId(purchaseId)
                     .run(this.app.getSession()));
         } catch (ApiException caught) {
-            if (caught.is(PurchaseError.NOT_FOUND)) {
+            if (caught.is(PurchaseStructs.Error.NOT_FOUND)) {
                 throw new PurchaseNotFoundException();
             }
             throw caught;

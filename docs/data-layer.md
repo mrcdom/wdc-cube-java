@@ -629,7 +629,7 @@ public class PurchaseCreate {
     private static Long remote(PurchaseCreate action, ApiSession session) {
         return HttpCall.current().post("/purchases")
                 .body(action.lines, Codecs.listOf(PurchaseLine.CODEC))
-                .errors(PurchaseError.INVALID_ITEM, PurchaseError.PRODUCT_NOT_FOUND)
+                .errors(PurchaseStructs.Error.INVALID_ITEM, PurchaseStructs.Error.PRODUCT_NOT_FOUND)
                 .call(session, Codecs.LONG);
     }
 }
@@ -658,7 +658,7 @@ The contract of the API is `docs/openapi.json`, written from the same recording 
 
 ### Errors
 
-An expected failure is an item of an enum implementing `ApiError`: one per subject (`ProductError`, `PurchaseError`, `SessionError`), and `Api.Error` for every subject (the session expired, forbidden, invalid input, not found, method not allowed, too many requests, unavailable, internal). An item has an HTTP status and a code made of the subject and its name (`purchase.INVALID_ITEM`). The implementation throws `ApiException(item, params)`; over REST it travels as `{"code", "message", "params"}`, and the client throws it again only when the action declared that item. The database out of reach is `api.UNAVAILABLE` (503); any unexpected exception is `api.INTERNAL`, with the detail only in the server's log. Presenters show a failure by its code, from the text catalog.
+An expected failure is an item of an enum implementing `ApiError`: one per subject (`ProductStructs.Error`, `PurchaseStructs.Error`, `SessionStructs.Error`), and `Api.Error` for every subject (the session expired, forbidden, invalid input, not found, method not allowed, too many requests, unavailable, internal). An item has an HTTP status and a code made of the subject and its name (`purchase.INVALID_ITEM`). The implementation throws `ApiException(item, params)`; over REST it travels as `{"code", "message", "params"}`, and the client throws it again only when the action declared that item. The database out of reach is `api.UNAVAILABLE` (503); any unexpected exception is `api.INTERNAL`, with the detail only in the server's log. Presenters show a failure by its code, from the text catalog.
 
 ### Response headers
 

@@ -8,8 +8,8 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.store.api.product.ProductError;
-import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductStructs;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -93,7 +93,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
                         .withProductId(newProductId)
                         .run(this.app.getSession());
             } catch (ApiException caught) {
-                if (caught.is(ProductError.NOT_FOUND)) {
+                if (caught.is(ProductStructs.Error.NOT_FOUND)) {
                     throw new ProductNotFoundException();
                 }
                 throw caught;

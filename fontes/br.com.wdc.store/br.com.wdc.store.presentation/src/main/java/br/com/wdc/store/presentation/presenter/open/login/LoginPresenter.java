@@ -9,8 +9,8 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.store.api.session.SessionError;
-import br.com.wdc.store.api.session.SignedIn;
+import br.com.wdc.store.api.session.SessionStructs;
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -69,7 +69,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
             signedIn = app.getSession().signIn(userName, password);
         } catch (ApiException caught) {
             app.setSubject(null);
-            if (caught.is(SessionError.INVALID_CREDENTIALS)) {
+            if (caught.is(SessionStructs.Error.INVALID_CREDENTIALS)) {
                 this.alertUserOrPasswordNotRecognize();
             } else if (caught.is(Api.Error.TOO_MANY_REQUESTS)) {
                 this.alertTooManySignIns(caught);

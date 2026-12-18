@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.product;
 
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
@@ -38,7 +39,7 @@ public class ProductQuery {
     private static ProductItem remote(ProductQuery action, ApiSession session) {
         return HttpCall.current().get("/products/{productId}")
                 .path("productId", action.productId)
-                .errors(ProductError.NOT_FOUND)
+                .errors(ProductStructs.Error.NOT_FOUND)
                 .call(session, ProductItem.CODEC);
     }
 

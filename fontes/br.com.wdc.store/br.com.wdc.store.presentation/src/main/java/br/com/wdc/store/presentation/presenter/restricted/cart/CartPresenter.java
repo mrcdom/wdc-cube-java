@@ -16,7 +16,7 @@ import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductPricesQuery;
-import br.com.wdc.store.api.purchase.PurchaseError;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
@@ -98,12 +98,12 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         try {
             purchaseId = this.cart.commit(this.app.getSession());
         } catch (ApiException caught) {
-            if (caught.is(PurchaseError.INVALID_ITEM)) {
+            if (caught.is(PurchaseStructs.Error.INVALID_ITEM)) {
                 this.alertThereIsItemWhichValueIsLessThanOne();
                 LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", this.scope.error.message(), caught);
                 return;
             }
-            if (caught.is(PurchaseError.PRODUCT_NOT_FOUND)) {
+            if (caught.is(PurchaseStructs.Error.PRODUCT_NOT_FOUND)) {
                 this.alertProductNotFound();
                 LOG.warn("onBuy.alertProductNotFound: {}", this.scope.error.message());
                 return;

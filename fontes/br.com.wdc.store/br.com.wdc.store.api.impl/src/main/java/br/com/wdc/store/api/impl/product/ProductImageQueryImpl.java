@@ -7,7 +7,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.framework.domain.exception.NotFoundException;
-import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductImageQuery;
 import br.com.wdc.store.domain.product.ProductRepository;
 
@@ -23,10 +23,10 @@ public final class ProductImageQueryImpl implements ApiImpl<ProductImageQuery, b
         try {
             image = ProductRepository.BEAN.get().fetchImage(action.productId());
         } catch (NotFoundException noProduct) {
-            throw new ApiException(ProductError.NOT_FOUND);
+            throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
         if (image == null) {
-            throw new ApiException(ProductError.NOT_FOUND);
+            throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
         return image;
     }

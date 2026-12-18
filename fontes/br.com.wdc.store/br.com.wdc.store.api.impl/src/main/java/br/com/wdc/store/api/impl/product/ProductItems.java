@@ -1,7 +1,7 @@
 package br.com.wdc.store.api.impl.product;
 
 import br.com.wdc.framework.domain.projection.ProjectionValues;
-import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.domain.product.Product;
 
 /** What of a product the actions read, and the {@link ProductItem} it becomes. */

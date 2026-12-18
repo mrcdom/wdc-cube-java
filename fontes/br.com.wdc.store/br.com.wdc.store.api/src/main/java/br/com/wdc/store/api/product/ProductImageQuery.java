@@ -41,7 +41,7 @@ public class ProductImageQuery {
     private static byte[] remote(ProductImageQuery action, ApiSession session) {
         return HttpCall.current().get("/products/{productId}/image")
                 .path("productId", action.productId)
-                .errors(ProductError.NOT_FOUND)
+                .errors(ProductStructs.Error.NOT_FOUND)
                 .call(session, Codecs.BYTES);
     }
 

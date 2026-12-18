@@ -25,16 +25,16 @@ import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.Public;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
-import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
-import br.com.wdc.store.api.purchase.PurchaseError;
-import br.com.wdc.store.api.purchase.PurchaseLine;
-import br.com.wdc.store.api.purchase.PurchaseSummary;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
+import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
+import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchaseSummary;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
-import br.com.wdc.store.api.session.SessionError;
+import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
@@ -128,7 +128,7 @@ public class StoreActionTest extends BaseBusinessTest {
     public void signIn_wrongPassword_isRejected() {
         var session = new StoreSession();
         var failure = assertThrows(ApiException.class, () -> session.signIn("admin", "wrong-password"));
-        assertTrue(failure.is(SessionError.INVALID_CREDENTIALS));
+        assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse("a wrong password must not open the session", session.isOpen());
     }
 
@@ -136,7 +136,7 @@ public class StoreActionTest extends BaseBusinessTest {
     public void signIn_unknownUser_isRejected() {
         var session = new StoreSession();
         var failure = assertThrows(ApiException.class, () -> session.signIn("nobody", "admin"));
-        assertTrue(failure.is(SessionError.INVALID_CREDENTIALS));
+        assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse("a nonexistent user must not open the session", session.isOpen());
     }
 
@@ -206,7 +206,7 @@ public class StoreActionTest extends BaseBusinessTest {
                 () -> new ReceiptQuery()
                         .withPurchaseId(purchaseId)
                         .run(anotherUser));
-        assertTrue(notHers.is(PurchaseError.NOT_FOUND));
+        assertTrue(notHers.is(PurchaseStructs.Error.NOT_FOUND));
     }
 
     @Test
@@ -216,7 +216,7 @@ public class StoreActionTest extends BaseBusinessTest {
         var failure = assertThrows(ApiException.class, () -> new PurchaseCreate()
                 .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1), new PurchaseLine(-1L, 1)))
                 .run(session));
-        assertTrue(failure.is(PurchaseError.PRODUCT_NOT_FOUND));
+        assertTrue(failure.is(PurchaseStructs.Error.PRODUCT_NOT_FOUND));
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
     }
 

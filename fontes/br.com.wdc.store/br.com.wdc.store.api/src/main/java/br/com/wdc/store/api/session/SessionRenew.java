@@ -1,5 +1,7 @@
 package br.com.wdc.store.api.session;
 
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
+import br.com.wdc.store.api.session.SessionStructs.SessionToken;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.Api;
@@ -42,7 +44,7 @@ public class SessionRenew {
     private static SignedIn remote(SessionRenew action, ApiSession session) {
         return HttpCall.current().post("/auth/refresh")
                 .body(action.refreshToken, SessionToken.CODEC)
-                .errors(SessionError.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS)
+                .errors(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS)
                 .call(session, SignedIn.CODEC);
     }
 

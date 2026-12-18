@@ -10,7 +10,7 @@ import java.util.Map;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
-import br.com.wdc.store.api.purchase.PurchaseLine;
+import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 

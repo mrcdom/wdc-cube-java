@@ -11,7 +11,7 @@ import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
-import br.com.wdc.store.api.product.ProductPrice;
+import br.com.wdc.store.api.product.ProductPricesQuery.ProductPrice;
 import br.com.wdc.store.api.product.ProductPricesQuery;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.product.ProductCriteria;
