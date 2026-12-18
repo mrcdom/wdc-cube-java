@@ -230,7 +230,7 @@ public class LoginCn1View extends AbstractCn1View {
         Map<String, Object> scope = scope();
         Guard.visible(loading, Json.boolOf(scope, "loading"));
         // the presenter's message ({"key", "args"} on the wire), in the UI language
-        String message = Json.intOf(scope, "errorCode") != 0 ? Texts.message(scope.get("errorMessage")) : "";
+        String message = errorMessageOf(scope);
         errorText.accept(message);
         Guard.visible(error, !message.isEmpty());
     }

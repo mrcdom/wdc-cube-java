@@ -47,13 +47,13 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
     private void onAddToCart(Integer quantity) {
         if (quantity == null) {
             this.errorInvalidQuantity();
-            LOG.warn("onAddToCart.errorInvalidQuantity: {}", this.scope.errorMessage.get());
+            LOG.warn("onAddToCart.errorInvalidQuantity: {}", this.scope.error.message());
             return;
         }
 
         if (quantity < 1) {
             this.alertCartItemWidthLessThanOneItem();
-            LOG.warn("onAddToCart.alertCartItemWidthLessThanOneItem: {}", this.scope.errorMessage.get());
+            LOG.warn("onAddToCart.alertCartItemWidthLessThanOneItem: {}", this.scope.error.message());
             return;
         }
 
@@ -105,8 +105,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         this.ownerSlot = keys.parentSlot();
         if (initialization) {
 
-            this.scope.errorCode.set(0);
-            this.scope.errorMessage.set(null);
+            this.scope.error.clear();
             if (this.scope.product.get() == null) {
                 throw new AssertionError("Missing Product");
             }
@@ -127,18 +126,15 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
     // :: Messages
 
     private void alertDatabaseNotAvailable() {
-        this.scope.errorCode.set(1);
-        this.scope.errorMessage.set(Messages.errorCartUnavailable());
+        this.scope.error.set(1, Messages.errorCartUnavailable());
     }
 
     private void alertCartItemWidthLessThanOneItem() {
-        this.scope.errorCode.set(2);
-        this.scope.errorMessage.set(Messages.errorCartQuantityAtLeastOne());
+        this.scope.error.set(2, Messages.errorCartQuantityAtLeastOne());
     }
 
     private void errorInvalidQuantity() {
-        this.scope.errorCode.set(3);
-        this.scope.errorMessage.set(Messages.errorCartQuantityMalformed());
+        this.scope.error.set(3, Messages.errorCartQuantityMalformed());
     }
 
 }

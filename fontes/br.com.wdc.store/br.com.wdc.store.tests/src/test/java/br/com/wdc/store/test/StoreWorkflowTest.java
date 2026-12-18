@@ -59,8 +59,8 @@ public class StoreWorkflowTest extends BasePresentationTest {
         homeView.getPurchasesPanelScope().onOpenReceipt.run(DBReset.ADMIN_FIRST_PURCHASE_ID);
 
         homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
-        Assert.assertEquals("purchase not found: " + homeView.scope.errorMessage.get(), 5,
-                (int) homeView.scope.errorCode.get());
+        Assert.assertEquals("purchase not found: " + homeView.scope.error.message(), 5,
+                homeView.scope.error.code());
     }
 
     @Test
@@ -71,13 +71,13 @@ public class StoreWorkflowTest extends BasePresentationTest {
         // A product that does not exist
         restrictedView.getProductsPanelScope().onOpenProduct.run(Long.MIN_VALUE);
         restrictedView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
-        Assert.assertEquals("A negative id is not a product: " + restrictedView.scope.errorCode.get(),
-                6, (int) restrictedView.scope.errorCode.get());
+        Assert.assertEquals("A negative id is not a product: " + restrictedView.scope.error.code(),
+                6, restrictedView.scope.error.code());
 
         restrictedView.getProductsPanelScope().onOpenProduct.run(999_999L);
         restrictedView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
-        Assert.assertEquals("The error code must indicate that the product does not exist: " + restrictedView.scope.errorCode.get(),
-                3, (int) restrictedView.scope.errorCode.get());
+        Assert.assertEquals("The error code must indicate that the product does not exist: " + restrictedView.scope.error.code(),
+                3, restrictedView.scope.error.code());
     }
 
     @Test
@@ -114,7 +114,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
         productView.scope.onAddToCart.run(1);
         homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
         var cartView = CartViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
-        Assert.assertEquals("There must be no error indication", 0, (int) cartView.scope.errorCode.get());
+        Assert.assertEquals("There must be no error indication", 0, cartView.scope.error.code());
         Assert.assertEquals("One item in the cart", 1, cartView.scope.rows.get().size());
         var flashDrive = cartView.scope.rows.get().get(0);
         Assert.assertEquals("The item must have quantity 1", 1, (int) flashDrive.quantity.get());
@@ -124,13 +124,13 @@ public class StoreWorkflowTest extends BasePresentationTest {
         flashDrive.onModifyQuantity.run(0);
         homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
         cartView = CartViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
-        Assert.assertEquals("Invalid quantity indication", 1, (int) cartView.scope.errorCode.get());
+        Assert.assertEquals("Invalid quantity indication", 1, cartView.scope.error.code());
 
         // a valid change clears the previous error by itself
         flashDrive.onModifyQuantity.run(2);
         homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
         cartView = CartViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
-        Assert.assertEquals("It must work without errors", 0, (int) cartView.scope.errorCode.get());
+        Assert.assertEquals("It must work without errors", 0, cartView.scope.error.code());
         Assert.assertEquals("The item must have quantity 2", 2, (int) cartView.scope.rows.get().get(0).quantity.get());
 
         cartView.scope.onOpenProducts.run();
@@ -205,7 +205,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
         Assert.assertEquals(3 * 16.00 + 2 * 45.30, cart.total.get(), 0.001);
 
         flashDrive.onModifyQuantity.run(0);
-        Assert.assertEquals("Invalid quantity", 1, (int) cart.errorCode.get());
+        Assert.assertEquals("Invalid quantity", 1, cart.error.code());
         Assert.assertEquals(3, (int) flashDrive.quantity.get());
 
         flashDrive.onRemove.run();
@@ -300,12 +300,12 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
         cart.rows.get()
                 .get(0).onModifyQuantity.run(0);
-        Assert.assertEquals(Messages.errorCartQuantityBelowOne(), cart.errorMessage.get());
+        Assert.assertEquals(Messages.errorCartQuantityBelowOne(), cart.error.message());
 
         this.app.getCart()
                 .clear();
         cart.onBuy.run();
-        Assert.assertEquals(Messages.errorCartEmptyPurchase(), cart.errorMessage.get());
+        Assert.assertEquals(Messages.errorCartEmptyPurchase(), cart.error.message());
     }
 
     // :: Messages

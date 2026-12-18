@@ -91,7 +91,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         this.clearError();
         if (purchaseId == null || purchaseId < 0) {
             this.alertPurchaseIdRequired();
-            LOG.warn("onOpenReceipt: {}", this.scope.errorMessage.get());
+            LOG.warn("onOpenReceipt: {}", this.scope.error.message());
             return;
         }
 
@@ -101,7 +101,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
                     .flip();
         } catch (PurchaseNotFoundException caught) {
             this.alertPurchaseNotFound();
-            LOG.warn("{}: purchaseId={}", this.scope.errorMessage.get(), purchaseId);
+            LOG.warn("{}: purchaseId={}", this.scope.error.message(), purchaseId);
         }
     }
 
@@ -109,7 +109,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         this.clearError();
         if (productId == null || productId < 0) {
             this.alertProductIdRequired();
-            LOG.warn("onOpenProduct: {}", this.scope.errorMessage.get());
+            LOG.warn("onOpenProduct: {}", this.scope.error.message());
             return;
         }
 
@@ -119,7 +119,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
                     .flip();
         } catch (ProductNotFoundException caught) {
             this.alertProductNotFound();
-            LOG.warn("{}: productId={}", this.scope.errorMessage.get(), productId);
+            LOG.warn("{}: productId={}", this.scope.error.message(), productId);
         }
     }
 
@@ -280,28 +280,23 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     /** What the last action complained about is over when the user does something else. */
     private void clearError() {
-        this.scope.errorCode.set(0);
-        this.scope.errorMessage.set(null);
+        this.scope.error.clear();
     }
 
     private void alertProductNotFound() {
-        this.scope.errorCode.set(3);
-        this.scope.errorMessage.set(Messages.errorHomeProductNotFound());
+        this.scope.error.set(3, Messages.errorHomeProductNotFound());
     }
 
     private void alertPurchaseNotFound() {
-        this.scope.errorCode.set(5);
-        this.scope.errorMessage.set(Messages.errorHomeReceiptNotFound());
+        this.scope.error.set(5, Messages.errorHomeReceiptNotFound());
     }
 
     private void alertProductIdRequired() {
-        this.scope.errorCode.set(6);
-        this.scope.errorMessage.set(Messages.errorHomeProductRequired());
+        this.scope.error.set(6, Messages.errorHomeProductRequired());
     }
 
     private void alertPurchaseIdRequired() {
-        this.scope.errorCode.set(7);
-        this.scope.errorMessage.set(Messages.errorHomeReceiptRequired());
+        this.scope.error.set(7, Messages.errorHomeReceiptRequired());
     }
 
     // :: Slots

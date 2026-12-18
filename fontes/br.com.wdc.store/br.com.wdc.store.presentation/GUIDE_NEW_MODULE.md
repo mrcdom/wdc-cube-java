@@ -42,8 +42,7 @@ public class WishlistScope extends Scope {
 
     // Observed fields: set() with a different value requests the redraw on its own
     public final Prop<List<WishlistItem>> items = prop(List.of());
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();   // br.com.wdc.store.i18n.Message: a catalog key and its arguments
+    public final ErrorProp<Message> error = errorProp();   // a code and a br.com.wdc.store.i18n.Message (a catalog key and its arguments), or none
 
     // Actions the view triggers: events with the code a remote client sends and the form data they read (Step 3.2),
     // each the value of a final field — the presenter binds them in the constructor
@@ -125,7 +124,7 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
 - `applyParameters()` is called by the navigation system
 - The presenter is made with its scope (`super(app, new WishlistScope())`), kept by the base in `scope`, typed and never null: `set` with a different value on a `Prop` marks the view as "dirty" to be sent to the frontend, without `this.update()`. That is only needed when you change something *inside* an already-assigned value (an item of a list)
 - The actions a remote client fires are events the scope declares as final fields (`Event`, `EventOf<T>`, `EventOf2<T, U>`, `EventOf3<T, U, V>`), bound once in the constructor with `bind(...)`. The event guards itself: it runs in a turn of the actions, sends any unhandled failure to `app.alertUnexpectedError()` and, at the end, republishes the address — the body has no generic `try/catch`, it only handles the expected failures. A plain action field no remote client fires (`public Action onX = Action.NOOP;`) is bound with `action(...)`/`actionOf(...)`/`actionOf2(...)`, guarded the same way
-- Validation errors use `errorCode` + `errorMessage` in the scope; the message comes from a generated factory (`this.scope.errorMessage.set(Messages.errorWishlistItemNotFound())`), never a text: each key goes in the catalog of **every** language ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), and the views translate it
+- Validation errors go in the scope's `error`, a code and its message together (`this.scope.error.set(1, Messages.errorWishlistItemNotFound())`, `this.scope.error.clear()` when there is none); the message comes from a generated factory, never a text: each key goes in the catalog of **every** language ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), and the views translate it
 
 ### 1.4 Create the actions (optional)
 
@@ -254,7 +253,7 @@ import bridge, { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
-import { type Message, t, tm } from "@root/utils/I18n" // over the generated messages.ts
+import { type ScopeError, t, tm } from "@root/utils/I18n" // over the generated messages.ts
 
 // :: Events (must match the event codes the scope declares)
 
@@ -266,7 +265,7 @@ const ON_OPEN_PRODUCTS = 2
 // Mirrors the fields the ScopeSerializer writes from WishlistScope
 export type WishlistScope = {
   items?: { id: number; name: string; price: number }[]
-  errorMessage?: Message // {key, args}: tm(...) translates it in the browser's language
+  error?: ScopeError // {code, message}: tm(...) translates the message in the browser's language
 }
 
 class WishlistViewClass extends BaseViewClass<ViewProps, WishlistScope> {
@@ -277,7 +276,7 @@ class WishlistViewClass extends BaseViewClass<ViewProps, WishlistScope> {
       <div className={className}>
         <h2>{t("wishlist.title")}</h2>
 
-        {scope.errorMessage && <span>{tm(scope.errorMessage)}</span>}
+        {scope.error && <span>{tm(scope.error.message)}</span>}
 
         {scope.items?.map((item) => (
           <div key={item.id}>
@@ -387,7 +386,7 @@ And in the frontend, add a button or link that emits the corresponding event.
 - [ ] **React Client**
   - [ ] Create `views/wishlist/WishlistView.tsx` with `BaseViewClass.FC(Class, CLASS_ID)`
   - [ ] Define event codes (must match the codes the scope declares)
-  - [ ] Define the scope type (must match the Java scope's fields; `errorMessage?: Message`)
+  - [ ] Define the scope type (must match the Java scope's fields; `error?: ScopeError`)
   - [ ] Add the view's texts (`wishlist.*`, the `error.wishlist.*` of the presenter) to the catalog of every language and run `GenerateMessages`; colors from the design tokens
   - [ ] Register in `index.tsx` via `bridge.registerComponents()`
 

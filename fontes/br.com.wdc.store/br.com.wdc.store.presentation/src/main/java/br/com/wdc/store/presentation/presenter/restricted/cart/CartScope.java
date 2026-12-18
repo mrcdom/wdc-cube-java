@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.cart;
 import java.util.Collections;
 import java.util.List;
 
+import br.com.wdc.framework.cube.ErrorProp;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.FormParam;
@@ -37,8 +38,7 @@ public class CartScope extends Scope {
     /** The rows, in the cart's order; changing a quantity redraws only its row (and the total). */
     public final Prop<List<CartItemScope>> rows = prop(Collections.emptyList());
     public final Prop<Double> total = prop(0.0);
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();
+    public final ErrorProp<Message> error = errorProp();
 
     public final Event onBuy = event(1);
     public final Event onOpenProducts = event(3);

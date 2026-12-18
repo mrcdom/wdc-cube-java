@@ -37,7 +37,7 @@ public class CartView extends AbstractRemoteView {
 
     private CartScope adaptScope() {
         ViewScope scope = scope();
-        adaptedScope.errorMessage.set(getMessage("errorMessage"));
+        adaptedScope.error.set(getError("error"));
         adaptedScope.total.set(scope.getDouble("total"));
         return adaptedScope;
     }

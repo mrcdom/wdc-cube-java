@@ -88,12 +88,11 @@ public class HomeViewSwt extends AbstractViewSwt {
         // Error
         var newErrorDisplay = false;
         var newErrorMessage = "";
-        if (scope != null && scope.errorCode.get() != 0) {
+        if (scope != null && scope.error.isSet()) {
             newErrorDisplay = true;
-            newErrorMessage = I18n.text(scope.errorMessage.get());
+            newErrorMessage = I18n.text(scope.error.message());
             // Consumed while drawing: a redraw now would take the message away
-            scope.errorCode.setSilently(0);
-            scope.errorMessage.setSilently(null);
+            scope.error.setSilently(null);
         }
         if (!Objects.equals(this.errorMessage, newErrorMessage)) {
             this.errorMessage = newErrorMessage;

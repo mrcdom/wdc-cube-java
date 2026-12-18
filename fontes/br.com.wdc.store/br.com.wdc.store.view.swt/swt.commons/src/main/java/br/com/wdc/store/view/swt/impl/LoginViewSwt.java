@@ -69,12 +69,11 @@ public class LoginViewSwt extends AbstractViewSwt {
         var s = this.scopeSupplier != null ? this.scopeSupplier.get() : null;
         var newErrorDisplay = false;
         var newErrorMessage = "";
-        if (s != null && s.errorCode.get() != 0) {
+        if (s != null && s.error.isSet()) {
             newErrorDisplay = true;
-            newErrorMessage = I18n.text(s.errorMessage.get());
+            newErrorMessage = I18n.text(s.error.message());
             // Consumed while drawing: a redraw now would take the message away
-            s.errorCode.setSilently(0);
-            s.errorMessage.setSilently(null);
+            s.error.setSilently(null);
         }
 
         if (!Objects.equals(this.errorMessage, newErrorMessage)) {

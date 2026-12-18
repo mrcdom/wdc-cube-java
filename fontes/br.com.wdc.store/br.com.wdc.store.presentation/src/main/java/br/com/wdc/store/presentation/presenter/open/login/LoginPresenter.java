@@ -54,8 +54,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
     private void onEnter(String userName, String password) {
         scope.userName.set(userName);
         scope.loading.set(true);
-        scope.errorCode.set(0);
-        scope.errorMessage.set(null);
+        scope.error.clear();
 
         if (simulateSlowLogin) {
             try {
@@ -121,42 +120,36 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
     // :: Messages
 
     private void alertUserOrPasswordNotRecognize() {
-        scope.errorCode.set(1);
-        scope.errorMessage.set(Messages.errorSigninUnrecognized());
+        scope.error.set(1, Messages.errorSigninUnrecognized());
     }
 
     private void alertDatabaseIsOffline() {
-        scope.errorCode.set(4);
-        scope.errorMessage.set(Messages.errorDatabaseOffline());
+        scope.error.set(4, Messages.errorDatabaseOffline());
     }
 
     private void alertAccessDenied(ApiException caught) {
-        scope.errorCode.set(6);
-        scope.errorMessage.set(Messages.errorAccessDenied(caught.getMessage()));
+        scope.error.set(6, Messages.errorAccessDenied(caught.getMessage()));
 
         LOG.warn("Access denied: {}", caught.getMessage());
     }
 
     private void alertTooManySignIns(ApiException caught) {
-        scope.errorCode.set(7);
         var seconds = secondsOf(caught);
-        scope.errorMessage.set(seconds != null
+        scope.error.set(7, seconds != null
                 ? Messages.errorSigninTooManySeconds(seconds)
                 : Messages.errorSigninTooMany());
     }
 
     /** The credentials were right, but what follows the sign-in failed: an unexpected error, not a connection one. */
     private void alertSignInFailed(Throwable caught) {
-        scope.errorCode.set(8);
-        scope.errorMessage.set(StringUtils.isBlank(caught.getMessage())
+        scope.error.set(8, StringUtils.isBlank(caught.getMessage())
                 ? Messages.errorUnexpected()
                 : Messages.errorUnexpectedWithCause(caught.getMessage()));
         LOG.error("onEnter: the Home could not open after the sign-in", caught);
     }
 
     private void alertConnectionError(Throwable caught) {
-        scope.errorCode.set(5);
-        scope.errorMessage.set(Messages.errorConnection());
+        scope.error.set(5, Messages.errorConnection());
 
         LOG.error("Could not reach the server", caught);
     }

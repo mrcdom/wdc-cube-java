@@ -117,14 +117,14 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
     public void addingPastTheMost_keepsTheMost_andTheCartSaysSo() {
         var homeView = signIn(this.app);
         var cartView = addToCart(homeView, DBReset.WILSON_BALL_ID, CartManager.MAX_QUANTITY);
-        assertEquals(Integer.valueOf(0), cartView.scope.errorCode.get());
+        assertEquals(0, cartView.scope.error.code());
 
         cartView = addToCart(homeView, DBReset.WILSON_BALL_ID, Integer.MAX_VALUE);
 
         assertEquals(CartManager.MAX_QUANTITY, this.app.getCart()
                 .getCartItems()
                 .get(0).quantity);
-        assertEquals(Integer.valueOf(8), cartView.scope.errorCode.get());
+        assertEquals(8, cartView.scope.error.code());
     }
 
     @Test
@@ -137,7 +137,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
 
         assertEquals(Integer.valueOf(CartManager.MAX_QUANTITY), cartView.scope.rows.get()
                 .get(0).quantity.get());
-        assertEquals(Integer.valueOf(8), cartView.scope.errorCode.get());
+        assertEquals(8, cartView.scope.error.code());
     }
 
     @Test
@@ -150,7 +150,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         setPrice(DBReset.FLASH_DRIVE_2GB_ID, 20.0);
         cartView.scope.onBuy.run();
 
-        assertEquals(Integer.valueOf(7), cartView.scope.errorCode.get());
+        assertEquals(7, cartView.scope.error.code());
         assertEquals(40.0, cartView.scope.total.get(), 0.001);
         assertEquals(before, purchasesOfJdoe());
 
@@ -209,12 +209,12 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
     public void aComplaintOfTheHome_isForgottenOnTheNextAction() {
         var homeView = signIn(this.app);
         homeView.getProductsPanelScope().onOpenProduct.run(-1L);
-        assertEquals(Integer.valueOf(6), homeView.scope.errorCode.get());
+        assertEquals(6, homeView.scope.error.code());
 
         homeView.getPurchasesPanelScope().onItemSizeCapacityChanged.run(5);
         homeView.getPurchasesPanelScope().onPageChange.run(1);
 
-        assertEquals(Integer.valueOf(0), homeView.scope.errorCode.get());
+        assertEquals(0, homeView.scope.error.code());
     }
 
     @Test
@@ -227,7 +227,6 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
 
         assertTrue(panel.pageSize.get() <= 1_000);
         assertTrue(panel.page.get() >= 0);
-        assertEquals(0, homeView.scope.errorCode.get()
-                .intValue());
+        assertEquals(0, homeView.scope.error.code());
     }
 }

@@ -18,8 +18,11 @@ import java.util.Set;
  * is refused through {@link #get}, and does not reach the prop through the reference it was set from; a new value goes
  * through {@link #set}, so what changes is seen, drawn and, inside a navigation, journaled.
  * </p>
+ * <p>
+ * Only the framework extends it ({@link ErrorProp}): its constructor is not public.
+ * </p>
  */
-public final class Prop<T> {
+public class Prop<T> {
 
     private final Scope owner;
 

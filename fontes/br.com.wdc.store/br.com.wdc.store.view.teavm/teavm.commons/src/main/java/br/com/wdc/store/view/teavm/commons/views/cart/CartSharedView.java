@@ -78,7 +78,7 @@ public class CartSharedView extends SharedVDomView {
     @Override
     public VNode render() {
         var scope = scopeSupplier.get();
-        var errorMessage = I18n.text(scope.errorMessage.get());
+        var errorMessage = I18n.text(scope.error.message());
         var showError = !errorMessage.isEmpty();
         var rows = rowElements != null ? rowElements.get() : List.<HTMLElement>of();
         var empty = rows.isEmpty();

@@ -20,7 +20,7 @@ public class StoreLoginTest extends BasePresentationTest {
         var rootView = this.app.getRootView();
 
         var mainContent = LoginViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
-        Assert.assertEquals("The user should not have been validated", 0, (int) mainContent.scope.errorCode.get());
+        Assert.assertEquals("The user should not have been validated", 0, mainContent.scope.error.code());
     }
 
     @Test
@@ -35,7 +35,7 @@ public class StoreLoginTest extends BasePresentationTest {
 
         // Check if it keeps bean login view
         loginView = LoginViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
-        Assert.assertEquals("The user should not have been validated", 1, (int) loginView.scope.errorCode.get());
+        Assert.assertEquals("The user should not have been validated", 1, loginView.scope.error.code());
     }
 
     @Test
@@ -53,7 +53,7 @@ public class StoreLoginTest extends BasePresentationTest {
         Assert.assertTrue("Invalid user name", StringUtils.isNotBlank(restrictedView.scope.nickName.get()));
         Assert.assertTrue("The number of items in the cart cannot be negative",
                 (int) restrictedView.scope.cartItemCount.get() >= 0);
-        Assert.assertEquals("The user should have been validated", 0, (int) restrictedView.scope.errorCode.get());
+        Assert.assertEquals("The user should have been validated", 0, restrictedView.scope.error.code());
 
         var purchasesScope = restrictedView.getPurchasesPanelScope();
         var productsScope = restrictedView.getProductsPanelScope();

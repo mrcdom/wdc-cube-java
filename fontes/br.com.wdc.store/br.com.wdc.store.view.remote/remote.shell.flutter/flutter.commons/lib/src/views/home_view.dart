@@ -24,7 +24,7 @@ class _HomeViewState extends BaseViewState<HomeView> {
   Widget build(BuildContext context) {
     final nickName = scope['nickName'] as String? ?? '';
     final cartItemCount = (scope['cartItemCount'] as num?)?.toInt() ?? 0;
-    final message = StoreI18n.message(scope['errorMessage']);
+    final message = StoreI18n.error(scope['error']);
     final errorMessage = message.isEmpty ? null : message;
     final contentViewId = scope['contentViewId'] as String?;
     final productsPanelViewId = scope['productsPanelViewId'] as String?;

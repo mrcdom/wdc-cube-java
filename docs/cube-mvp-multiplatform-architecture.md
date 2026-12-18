@@ -208,9 +208,9 @@ public class CartScope extends Scope {
 
     public final Prop<List<CartItemScope>> rows = prop(Collections.emptyList());
     public final Prop<Double> total = prop(0.0);
-    public final Prop<Integer> errorCode = prop(0);
-    // A Message (br.com.wdc.store.i18n): a catalog key and its arguments, which each view translates
-    public final Prop<Message> errorMessage = prop();
+    // The error shown, or none: a code and a Message (br.com.wdc.store.i18n), a catalog key and its arguments,
+    // which each view translates
+    public final ErrorProp<Message> error = errorProp();
 
     // Actions the view fires (the remote serializer ignores them): events the scope declares with the code a
     // remote client sends, each the value of a final field
@@ -251,7 +251,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     // Action body: handles only the expected failures, no generic try/catch
     private void onBuy() {
         // business logic...
-        this.scope.errorCode.set(0);   // the change already requests the redraw
+        this.scope.error.clear();   // the change already requests the redraw
     }
 }
 ```
@@ -608,7 +608,7 @@ const ON_BACK = 3
 export type CartScope = {
   rowsViewIds?: string[]
   total?: number
-  errorMessage?: Message // {key, args}, translated in the browser's language with tm(...) (@root/utils/I18n)
+  error?: ScopeError // {code, message}, the message translated in the browser's language with tm(...) (@root/utils/I18n)
 }
 
 class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
@@ -720,8 +720,7 @@ The Scope is serialized by the framework's `ScopeSerializer`, which inspects the
 {
   "#": "7eb485e5f843:3",
   "rowsViewIds": ["c8a1f0e2b7d4:4", "c8a1f0e2b7d4:5"],
-  "total": 99.8,
-  "errorCode": 0
+  "total": 99.8
 }
 ```
 
@@ -731,7 +730,7 @@ After one more item in the cart, as a patch:
 { "#": "7eb485e5f843:3", "~": true, "total": 149.7 }
 ```
 
-The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell; `"~": true` marks a patch, which the shell merges into what it has (a `null` removes the field). A `null` value (here, `errorMessage`) is omitted from the whole scope; a `Message` goes as `{"key": ..., "args": {...}}` — an argument a string (a number, a date, a date-time in a plain form the shell formats in the user's language) or a nested message alike, [ADR 0042](adr/0042-message-arguments-are-typed.md) — and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope. The whole scope goes again when the presenter calls `update()` (something changed inside a value, which no prop saw) and when the client may have lost what it had (a reconnection).
+The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell; `"~": true` marks a patch, which the shell merges into what it has (a `null` removes the field). A `null` value (here, `error`, while there is none) is omitted from the whole scope; an error goes as `{"code": ..., "message": ...}`; a `Message` goes as `{"key": ..., "args": {...}}` — an argument a string (a number, a date, a date-time in a plain form the shell formats in the user's language) or a nested message alike, [ADR 0042](adr/0042-message-arguments-are-typed.md) — and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope. The whole scope goes again when the presenter calls `update()` (something changed inside a value, which no prop saw) and when the client may have lost what it had (a reconnection).
 
 ### Virtual Threads for Scalability
 

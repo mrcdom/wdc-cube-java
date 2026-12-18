@@ -41,9 +41,7 @@ class CartViewSwtRemote extends CartViewSwt {
 			return null;
 		}
 		var scope = new CartScope();
-		scope.errorMessage.set(WireMessages.messageOf(s, "errorMessage"));
-		var code = s.getLong("errorCode");
-		scope.errorCode.set(code != null ? code.intValue() : 0);
+		scope.error.set(WireMessages.errorOf(s, "error"));
 		var total = s.getDouble("total");
 		scope.total.set(total != null ? total : 0.0);
 		return scope;

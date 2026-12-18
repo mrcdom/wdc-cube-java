@@ -5,7 +5,7 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
-import { type Message, t, tm } from "@root/utils/I18n"
+import { type ScopeError, t, tm } from "@root/utils/I18n"
 import * as Contract from "@root/generated/view-contract"
 
 // :: View
@@ -14,7 +14,7 @@ export type CartScope = {
   /** The rows: each one a view of its own (CartItemView), in the cart's order. */
   rowsViewIds?: string[]
   total?: number
-  errorMessage?: Message
+  error?: ScopeError
 }
 
 class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
@@ -42,10 +42,10 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
             </div>
 
             {/* Error */}
-            {scope.errorMessage && (
+            {scope.error && (
               <div className={clsx(Sel.alertError, Sel.mb16)}>
                 <span className={clsx("bi bi-exclamation-circle", Sel.alertErrorIcon)}></span>
-                <span className={Sel.alertErrorText}>{tm(scope.errorMessage)}</span>
+                <span className={Sel.alertErrorText}>{tm(scope.error.message)}</span>
               </div>
             )}
 

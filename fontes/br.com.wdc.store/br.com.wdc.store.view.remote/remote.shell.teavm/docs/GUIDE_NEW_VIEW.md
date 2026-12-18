@@ -29,7 +29,7 @@ public class WishlistScope extends Scope {
     public static final String CLASS_ID = "5f1e2d3c4b6a";
 
     public final Prop<List<WishlistItem>> items = prop();   // WishlistItem: public long id; public String name;
-    public final Prop<Message> errorMessage = prop();        // br.com.wdc.store.i18n.Message: a catalog key and its arguments
+    public final ErrorProp<Message> error = errorProp();     // its message a br.com.wdc.store.i18n.Message: a catalog key and its arguments
 
     public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
     public final Event onBack = event(2);
@@ -106,7 +106,7 @@ public class WishlistSharedView extends SharedVDomView {
     @Override
     public VNode render() {
         var scope = scopeSupplier.get();
-        var errorMessage = I18n.text(scope.errorMessage.get());   // in the browser's language; empty for none
+        var errorMessage = I18n.text(scope.error.message());   // in the browser's language; empty for none
         var showError = !errorMessage.isEmpty();
         var items = scope.items.get();
 
@@ -197,7 +197,7 @@ public class WishlistView extends AbstractRemoteView {
     // 5. JSON → scope adaptation
     private WishlistScope adaptScope() {
         ViewScope scope = scope();
-        adaptedScope.errorMessage.set(getMessage("errorMessage"));   // {"key": ..., "args": {...}} → Message
+        adaptedScope.error.set(getError("error"));   // {"code": ..., "message": {"key": ..., "args": {...}}} → ScopeError<Message>
         adaptedScope.items.set(getItems(scope));
         return adaptedScope;
     }
@@ -275,7 +275,7 @@ When the host sends a JSON scope with that ID, the `ScopeCoordinator` looks up t
 | `getMap(key)` | `Map<String, Object>` (empty if absent) | Nested objects |
 | `getValues()` | `Map<String, Object>` | Raw access, e.g. lists (`getValues().get("items") instanceof List<?> list`) |
 
-A message of the presenter (`{"key": ..., "args": {...}}` on the wire) is read with `AbstractRemoteView.getMessage(field)`, which gives the `Message` (or `null`) that the shared view translates with `I18n.text(message)`.
+A message of the presenter (`{"key": ..., "args": {...}}` on the wire) is read with `AbstractRemoteView.getMessage(field)`, which gives the `Message` (or `null`) that the shared view translates with `I18n.text(message)`; a scope's error (`{"code": ..., "message": {...}}`, or `null`) is read with `getError(field)`, which gives the `ScopeError<Message>` (or `null`) to set into the scope's `error`.
 
 ### Child views
 
@@ -429,6 +429,6 @@ spDivider("s")                // <sp-divider size="s">
 - [ ] `Sel` interface with aliases and suppressions
 - [ ] Stable listeners as `final` fields; parametric ones via `useCallback(key, factory)`
 - [ ] `.key()` on items of dynamic lists
-- [ ] Texts from the catalog (keys in every language), the presenter's message read with `getMessage(field)`; colors from the design tokens
+- [ ] Texts from the catalog (keys in every language), the presenter's error read with `getError(field)`; colors from the design tokens
 - [ ] `_x.scss` partial added to `src/main/scss/app.scss`
 - [ ] `./work/bin/build-frontends.sh teavm.shell` builds without errors

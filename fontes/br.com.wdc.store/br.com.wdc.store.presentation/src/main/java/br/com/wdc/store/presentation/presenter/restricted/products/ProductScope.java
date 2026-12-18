@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.products;
 
+import br.com.wdc.framework.cube.ErrorProp;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.FormParam;
@@ -14,8 +15,7 @@ public class ProductScope extends Scope {
     public static final String CLASS_ID = "48b693f67410";
 
     public final Prop<ProductInfo> product = prop();
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();
+    public final ErrorProp<Message> error = errorProp();
 
     public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInteger("p.quantity"));
     public final Event onOpenProducts = event(1);

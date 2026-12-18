@@ -91,15 +91,14 @@ public abstract class AbstractPresenterClient {
 
     // :: Common scope accessors (available on most presenters)
 
-    /** Returns the current {@code errorCode} from the scope, or {@code 0} if absent. */
+    /** The code of the error the scope shows ({@code "error": {"code", "message"}}), or {@code 0} when there is none. */
     public int errorCode() {
         var s = scope();
         if (s == null) return 0;
-        var v = s.getLong("errorCode");
-        return v != null ? v.intValue() : 0;
+        return s.getMap("error").get("code") instanceof Number code ? code.intValue() : 0;
     }
 
-    /** Returns {@code true} if the current {@code errorCode} is non-zero. */
+    /** Whether the scope shows an error. */
     public boolean hasError() {
         return errorCode() != 0;
     }

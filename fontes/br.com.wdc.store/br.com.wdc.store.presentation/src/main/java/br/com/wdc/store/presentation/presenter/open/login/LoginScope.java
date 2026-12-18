@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter.open.login;
 
+import br.com.wdc.framework.cube.ErrorProp;
 import br.com.wdc.framework.cube.EventOf2;
 import br.com.wdc.framework.cube.FormField;
 import br.com.wdc.framework.cube.FormParam;
@@ -14,8 +15,7 @@ public class LoginScope extends Scope {
 
     @FormField
     public final Prop<String> userName = prop();
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();
+    public final ErrorProp<Message> error = errorProp();
     public final Prop<Boolean> loading = prop(false);
 
     public final EventOf2<String, String> onEnter = eventOf2(1,

@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.home;
 import java.util.Collections;
 import java.util.List;
 
+import br.com.wdc.framework.cube.ErrorProp;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.FormParam;
@@ -56,8 +57,7 @@ public class HomeScope extends Scope {
     public final Prop<PurchasesPanelScope> purchasesPanel = prop();
     public final Prop<String> nickName = prop();
     public final Prop<Integer> cartItemCount = prop(0);
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();
+    public final ErrorProp<Message> error = errorProp();
 
     public final Event onOpenCart = event(2);
     public final Event onExit = event(1);

@@ -6,7 +6,7 @@ import { Button, ActionButton, Divider } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./product-sel"
-import { type Message, t, tm } from "@root/utils/I18n"
+import { type ScopeError, t, tm } from "@root/utils/I18n"
 import * as Contract from "@root/generated/view-contract"
 
 // :: Types
@@ -30,7 +30,7 @@ const DefaultProduct: Product = {
 export type ProductScope = {
   product: Product
   quantity: number
-  errorMessage?: Message
+  error?: ScopeError
 }
 
 class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
@@ -86,12 +86,12 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
           </div>
 
           {/* Error */}
-          {scope.errorMessage && (
+          {scope.error && (
             <div className={clsx(Sel.alertError, Sel.mt16)}>
               <span className={Sel.alertErrorIcon}>
                 <i className="bi bi-exclamation-circle"></i>
               </span>
-              <span className={Sel.alertErrorText}>{tm(scope.errorMessage)}</span>
+              <span className={Sel.alertErrorText}>{tm(scope.error.message)}</span>
             </div>
           )}
         </div>

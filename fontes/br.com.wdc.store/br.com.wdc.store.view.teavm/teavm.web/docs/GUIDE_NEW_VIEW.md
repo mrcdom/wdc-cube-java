@@ -27,7 +27,7 @@ public class WishlistScope extends Scope {
     public static final String CLASS_ID = "5f1e2d3c4b6a";
 
     public final Prop<List<WishlistItem>> items = prop();   // WishlistItem: public long id; public String name;
-    public final Prop<Message> errorMessage = prop();        // br.com.wdc.store.i18n.Message: a catalog key and its arguments
+    public final ErrorProp<Message> error = errorProp();     // its message a br.com.wdc.store.i18n.Message: a catalog key and its arguments
 
     public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
     public final Event onBack = event(2);
@@ -150,7 +150,7 @@ Here the Java fields are read directly:
 
 ```java
 var items = this.scope.items.get();            // List<WishlistItem>
-var errorMsg = this.scope.errorMessage.get();  // Message (key + args), or null
+var errorMsg = this.scope.error.message();    // Message (key + args), or null
 var errorText = I18n.text(errorMsg);           // its text in the browser's language; empty for none
 ```
 

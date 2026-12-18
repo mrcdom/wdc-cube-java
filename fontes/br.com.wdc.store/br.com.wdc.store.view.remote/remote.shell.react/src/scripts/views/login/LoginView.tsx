@@ -3,14 +3,14 @@ import clsx from "clsx"
 import bridge, { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, FieldLabel, Textfield } from "@root/swc"
-import { type Message, t, tm } from "@root/utils/I18n"
+import { type ScopeError, t, tm } from "@root/utils/I18n"
 import Sel from "./login-sel"
 import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
 export type LoginScope = {
-  errorMessage?: Message
+  error?: ScopeError
   loading?: boolean
 }
 
@@ -73,12 +73,12 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
             </div>
 
             {/* Error message */}
-            {scope.errorMessage && (
+            {scope.error && (
               <div className={clsx(Sel.alertError, Sel.mb16)}>
                 <span className={Sel.alertErrorIcon}>
                   <i className="bi bi-exclamation-circle"></i>
                 </span>
-                <span className={Sel.alertErrorText}>{tm(scope.errorMessage)}</span>
+                <span className={Sel.alertErrorText}>{tm(scope.error.message)}</span>
               </div>
             )}
 

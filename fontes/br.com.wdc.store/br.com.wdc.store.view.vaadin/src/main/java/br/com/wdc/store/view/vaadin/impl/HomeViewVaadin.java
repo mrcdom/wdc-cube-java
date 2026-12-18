@@ -103,12 +103,11 @@ public class HomeViewVaadin extends AbstractViewVaadin<HomeScope> {
             this.currentContentView = newContentView;
         }
 
-        if (this.scope.errorCode.get() != 0) {
-            Notification.show(text(this.scope.errorMessage.get()), 5000, Notification.Position.TOP_CENTER)
+        if (this.scope.error.isSet()) {
+            Notification.show(text(this.scope.error.message()), 5000, Notification.Position.TOP_CENTER)
                     .addThemeVariants(NotificationVariant.LUMO_ERROR);
             // Consumed while drawing: a redraw now would take the message away
-            this.scope.errorCode.setSilently(0);
-            this.scope.errorMessage.setSilently(null);
+            this.scope.error.setSilently(null);
         }
     }
 

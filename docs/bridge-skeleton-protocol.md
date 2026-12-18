@@ -336,8 +336,7 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
   "scopes": [
     { "#": "7eb485e5f843:3",
       "rowsViewIds": [ "c8a1f0e2b7d4:5" ],
-      "total": 99.8,
-      "errorCode": 0 },
+      "total": 99.8 },
     { "#": "c8a1f0e2b7d4:5", "~": true,
       "quantity": 2 }
   ],
@@ -349,7 +348,7 @@ Notes:
 - Before taking the dirty scopes, the server consolidates the derived state of all presenters once (`commitComputedState`), under a lock — so that what it changes goes in the same message. Not while a request's events are being carried out: a write then (the immediate flush that shows an action's progress, such as a sign-in's `loading`) may come with a navigation halfway, with no root presenter yet, and the browser would let go of every view; the request's own response computes it once the events are done.
 - A view born while another's scope is being written (the scope of a child presenter, a segment, a row, requested for the first time) goes in the **same** response, whole: the already-written scope references it.
 - A dirty view whose patch would carry no field (nothing it shows changed since its last write) is left out.
-- Error fields (`errorCode`, `errorMessage`) live **inside** the fields of each scope, not in the envelope.
+- A scope's error lives **inside** its fields, not in the envelope: `"error": {"code": 3, "message": {"key": ..., "args": {...}}}`, absent from a whole scope while there is none, and `"error": null` in a patch that clears it.
 
 ### 9.2 Ping/Control Envelope
 

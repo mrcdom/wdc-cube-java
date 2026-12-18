@@ -14,6 +14,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
+import br.com.wdc.framework.cube.ErrorProp;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.RemoteViewReleaseTest.FakeApp;
@@ -46,6 +47,12 @@ public class ScopePatchTest {
         public static final String CLASS_ID = "plain";
         public final Prop<Integer> count = prop(0);
         public String note = "a";
+    }
+
+    /** A scope with the error it shows. */
+    public static class FormScope extends Scope {
+        public static final String CLASS_ID = "form";
+        public final ErrorProp<String> error = errorProp();
     }
 
     /** Writes the view of {@code scope}; {@code null} when nothing was written. */
@@ -232,5 +239,21 @@ public class ScopePatchTest {
         var written = write(view);
 
         assertEquals(Set.of("#", "~", "busy"), fieldsOf(written));
+    }
+
+    @Test
+    public void theErrorGoesAsItsCodeAndMessage_andItsClearAsNull() {
+        var app = new FakeApp();
+        var form = new FormScope();
+        var view = app.viewOf(form);
+        write(view);
+
+        form.error.set(3, "not found");
+        var set = write(view).getAsJsonObject("error");
+        assertEquals(3, set.get("code").getAsInt());
+        assertEquals("not found", set.get("message").getAsString());
+
+        form.error.clear();
+        assertEquals(JsonNull.INSTANCE, write(view).get("error"));
     }
 }

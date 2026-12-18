@@ -58,6 +58,11 @@ public abstract class Scope {
         return new Prop<>(this, initial, false);
     }
 
+    /** The error the screen shows ({@link ErrorProp}): none to begin with. */
+    protected final <M> ErrorProp<M> errorProp() {
+        return new ErrorProp<>(this);
+    }
+
     /**
      * A prop a failed navigation does not take back: what it holds is not part of the composition but something said to
      * the user, such as a notice and the count of notices. A navigation that fails after emitting a notice leaves it

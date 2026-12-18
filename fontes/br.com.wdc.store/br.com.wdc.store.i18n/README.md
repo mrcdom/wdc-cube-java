@@ -2,7 +2,7 @@
 
 Every text the WDC Store shows, in each language: [`src/main/catalog/<language>/*.json`](src/main/catalog), key → text with `{placeholders}`, the files of a language merged ([ADR 0028](../../../docs/adr/0028-ui-texts-in-one-catalog.md)). Languages: **en-US** (the default, the repository's) and **pt-BR**. `common.json` holds the texts every technology shares; a technology's own texts are in a file of its own (`landing.json`, ...). Keys are dotted camelCase (`login.signIn`, `error.signin.tooManySeconds`).
 
-**The presentation gives keys; the views translate.** A scope's `errorMessage` is a [`Message`](src/main/java/br/com/wdc/store/i18n/Message.java) — a key and its arguments — and each view shows it in the user's language (`message.in(language)`); remotely it travels as `{"key": ..., "args": {...}}` and the client translates it. Dates follow the language (`format.date`, `format.dateTime`); prices stay in US dollars.
+**The presentation gives keys; the views translate.** The message of a scope's `error` is a [`Message`](src/main/java/br/com/wdc/store/i18n/Message.java) — a key and its arguments — and each view shows it in the user's language (`message.in(language)`); remotely it travels as `{"key": ..., "args": {...}}` and the client translates it. Dates follow the language (`format.date`, `format.dateTime`); prices stay in US dollars.
 
 **A placeholder declares the type of its argument** ([ADR 0042](../../../docs/adr/0042-message-arguments-are-typed.md)), the same in every language of a key:
 
