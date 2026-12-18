@@ -158,7 +158,7 @@ public class WishlistQuery {
 }
 ```
 
-The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it in `StoreApiImpls.registry(...)` and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
+The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it in a `WishlistApiImpls.register(...)` of the subject's package, called from `StoreApiImpls.registry(...)`, and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
 
 The presenter turns the answer into its structs (`WishlistItem.of(entry)`), in `structs/`.
 
@@ -373,7 +373,7 @@ And in the frontend, add a button or link that emits the corresponding event.
 
 - [ ] **API** (if the module needs data)
   - [ ] The action in `br.com.wdc.store.api.<subject>` (`RUN`, `run(session)`, a straight-line `remote`), its records with their codecs, and an error item with its catalog text if it has a failure of its own
-  - [ ] The implementation in `br.com.wdc.store.api.impl.<subject>`, registered in `StoreApiImpls.registry(...)`
+  - [ ] The implementation in `br.com.wdc.store.api.impl.<subject>`, registered in its subject's `XxxApiImpls` (a new subject: its own, called from `StoreApiImpls.registry(...)`)
   - [ ] `GenerateOpenApi`, to write `docs/openapi.json` again
 
 - [ ] **Presentation**
