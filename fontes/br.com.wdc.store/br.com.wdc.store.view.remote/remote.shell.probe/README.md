@@ -46,12 +46,10 @@ mvn exec:java -Dexec.mainClass="br.com.wdc.store.view.remote.shell.probe.Example
 
 ## Benchmark results
 
-Historical results are in `src/docs/benchmarks/`:
+Results are in `src/docs/benchmarks/`:
 
-- `concurrent-throughput-laptop.txt` — results on a development laptop
-- `concurrent-throughput-server.txt` — results on a production server
-
-Both were taken before the scenario moved by clicks: each step was a page start (event `-1`) to an address the host did not sign, so the host stayed on Home and drew every view again, whole. They measure page reloads of Home, not navigation, and are not comparable with what the scenario measures now.
+- `concurrent-throughput-laptop.txt` — on a development laptop, with the backend, H2 and the client on the same machine (remote protocol 2, the scenario moving by clicks)
+- `concurrent-throughput-server.txt` — on a production server, taken before the scenario moved by clicks: each step was a page start (event `-1`) to an address the host did not sign, so the host stayed on Home and drew every view again, whole. It measures page reloads of Home, not navigation, and is not comparable with what the scenario measures now.
 
 ## Dependencies
 
