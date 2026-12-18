@@ -59,10 +59,10 @@
 	<modules>
 		<module>br.com.wdc.framework.dependencies</module>
 		<module>br.com.wdc.framework.commons</module>
+		<module>br.com.wdc.framework.api</module>
 		<module>br.com.wdc.framework.domain</module>
 		<module>br.com.wdc.framework.jooq</module>
 		<module>br.com.wdc.framework.persistence</module>
-		<module>br.com.wdc.framework.api</module>
 		<module>br.com.wdc.framework.api.server</module>
 		<module>br.com.wdc.framework.cube</module>
 		<module>br.com.wdc.framework.cube.remote</module>

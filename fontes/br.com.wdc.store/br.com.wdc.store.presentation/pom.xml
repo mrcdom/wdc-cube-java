@@ -13,6 +13,10 @@
 
     <artifactId>br.com.wdc.store.presentation</artifactId>
 
+    <properties>
+        <store.serverCodeAllowed>false</store.serverCodeAllowed>
+    </properties>
+
     <dependencies>
 		<dependency>
 			<groupId>${project.groupId}</groupId>
@@ -23,10 +27,6 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>br.com.wdc.store.api</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.github.mrcdom.wdc.java</groupId>
-            <artifactId>framework-domain</artifactId>
         </dependency>
 
         <dependency>

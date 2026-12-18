@@ -17,7 +17,7 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
-import br.com.wdc.framework.domain.security.CryptoProvider;
+import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.RootScope;

@@ -18,6 +18,7 @@
     <description>SWT desktop shell communicating with remote.host via WebSocket — reuses swt.commons views with remote scopes</description>
 
     <properties>
+        <store.serverCodeAllowed>false</store.serverCodeAllowed>
         <swt.version>3.135.0</swt.version>
     </properties>
 

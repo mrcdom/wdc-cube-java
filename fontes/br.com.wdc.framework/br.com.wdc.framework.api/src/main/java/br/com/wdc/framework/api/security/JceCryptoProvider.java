@@ -1,4 +1,4 @@
-package br.com.wdc.framework.domain.security;
+package br.com.wdc.framework.api.security;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

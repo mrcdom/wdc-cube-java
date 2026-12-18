@@ -11,8 +11,8 @@ import org.junit.BeforeClass;
 
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
-import br.com.wdc.framework.domain.security.CryptoProvider;
-import br.com.wdc.framework.domain.security.JceCryptoProvider;
+import br.com.wdc.framework.api.security.CryptoProvider;
+import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;

@@ -11,10 +11,10 @@ import java.util.Locale;
 
 import org.junit.Test;
 
-import br.com.wdc.framework.domain.security.JceCryptoProvider;
-import br.com.wdc.framework.domain.security.PasswordUtil;
-import br.com.wdc.framework.domain.security.Scram;
-import br.com.wdc.framework.domain.security.ScramVerifier;
+import br.com.wdc.framework.api.security.JceCryptoProvider;
+import br.com.wdc.framework.api.security.PasswordUtil;
+import br.com.wdc.framework.api.security.Scram;
+import br.com.wdc.framework.api.security.ScramVerifier;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 
 /**

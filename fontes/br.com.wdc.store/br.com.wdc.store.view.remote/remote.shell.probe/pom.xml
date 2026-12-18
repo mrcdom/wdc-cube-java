@@ -20,6 +20,10 @@
         Generic bridge code lives in remote.bridge.java (br.com.wdc.framework).
     </description>
 
+    <properties>
+        <store.serverCodeAllowed>false</store.serverCodeAllowed>
+    </properties>
+
     <dependencies>
         <!-- Generic Java bridge for the remote protocol -->
         <dependency>

@@ -2,7 +2,7 @@ package br.com.wdc.store.view.teavm.infra;
 
 import org.teavm.jso.JSBody;
 
-import br.com.wdc.framework.domain.security.CryptoProvider;
+import br.com.wdc.framework.api.security.CryptoProvider;
 
 /**
  * {@link CryptoProvider} implementation for the browser: MD5 in JavaScript, SHA-256 and HMAC-SHA256 in Java

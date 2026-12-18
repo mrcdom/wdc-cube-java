@@ -15,6 +15,12 @@
 
 	<packaging>pom</packaging>
 
+	<properties>
+		<!-- A module that runs presenters or draws views away from the server sets it to false: its classpath then
+		     holds no server code (the enforcer rule below), and it reaches the server only through the actions -->
+		<store.serverCodeAllowed>true</store.serverCodeAllowed>
+	</properties>
+
 	<distributionManagement>
 		<repository>
 			<id>artifactory-wedocode-release</id>
@@ -68,12 +74,50 @@
 	</modules>
 
 	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>no-server-code</id>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<skip>${store.serverCodeAllowed}</skip>
+							<rules>
+								<bannedDependencies>
+									<message>This module reaches the server only through the actions (br.com.wdc.store.api): the entities, the repositories, the actions' implementations and the server's framework stay out of its classpath.</message>
+									<excludes>
+										<exclude>br.com.wdc.store:br.com.wdc.store.domain</exclude>
+										<exclude>br.com.wdc.store:br.com.wdc.store.api.impl</exclude>
+										<exclude>br.com.wdc.store:persistence*</exclude>
+										<exclude>br.com.wdc.store:br.com.wdc.store.persistence*</exclude>
+										<exclude>io.github.mrcdom.wdc.java:framework-domain</exclude>
+										<exclude>io.github.mrcdom.wdc.java:framework-persistence</exclude>
+										<exclude>io.github.mrcdom.wdc.java:framework-jooq</exclude>
+										<exclude>io.github.mrcdom.wdc.java:framework-api-server</exclude>
+										<exclude>io.github.mrcdom.wdc.java:framework-cube-remote-backend</exclude>
+									</excludes>
+								</bannedDependencies>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
 		<pluginManagement>
 			<plugins>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
 					<version>3.16.0</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-enforcer-plugin</artifactId>
+					<version>3.5.0</version>
 				</plugin>
 			</plugins>
 		</pluginManagement>

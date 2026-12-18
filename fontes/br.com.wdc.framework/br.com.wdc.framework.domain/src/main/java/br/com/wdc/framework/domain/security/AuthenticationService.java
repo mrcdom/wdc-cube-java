@@ -1,5 +1,7 @@
 package br.com.wdc.framework.domain.security;
 
+import br.com.wdc.framework.api.security.Scram;
+
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 

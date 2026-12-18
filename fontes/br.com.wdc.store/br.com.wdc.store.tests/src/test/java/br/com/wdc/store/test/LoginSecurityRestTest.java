@@ -28,9 +28,9 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.domain.security.JceCryptoProvider;
-import br.com.wdc.framework.domain.security.Scram;
-import br.com.wdc.framework.domain.security.ScramVerifier;
+import br.com.wdc.framework.api.security.JceCryptoProvider;
+import br.com.wdc.framework.api.security.Scram;
+import br.com.wdc.framework.api.security.ScramVerifier;
 import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionQuery;
 import br.com.wdc.store.api.session.SignInChallenge;
@@ -101,7 +101,7 @@ public class LoginSecurityRestTest {
     @Test
     public void aNonceIsGoodOnce_andForItsUserOnly() throws Exception {
         var challenge = challenge("jdoe");
-        var proof = scram.respond("jdoe", "jdoe", challenge).proof();
+        var proof = scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations()).proof();
         assertEquals(200, post("/api/auth/login", loginJson("jdoe", proof, challenge.nonce())).statusCode());
         assertEquals("used once", 401,
                 post("/api/auth/login", loginJson("jdoe", proof, challenge.nonce())).statusCode());
@@ -112,11 +112,11 @@ public class LoginSecurityRestTest {
         var forJroe = challenge("jroe");
         var onJroesNonce = new AuthenticationService.ChallengeResult(forJroe.nonce(), forJdoe.salt(),
                 forJdoe.iterations(), forJroe.expiresAt());
-        var validProof = scram.respond("jdoe", "jdoe", onJroesNonce).proof();
+        var validProof = scram.respond("jdoe", "jdoe", onJroesNonce.nonce(), onJroesNonce.salt(), onJroesNonce.iterations()).proof();
         assertEquals("someone else's nonce", 401,
                 post("/api/auth/login", loginJson("jdoe", validProof, forJroe.nonce())).statusCode());
         // and jdoe's own nonce, unused by that attempt, still signs in
-        var ownProof = scram.respond("jdoe", "jdoe", forJdoe).proof();
+        var ownProof = scram.respond("jdoe", "jdoe", forJdoe.nonce(), forJdoe.salt(), forJdoe.iterations()).proof();
         assertEquals(200, post("/api/auth/login", loginJson("jdoe", ownProof, forJdoe.nonce())).statusCode());
     }
 
@@ -130,7 +130,7 @@ public class LoginSecurityRestTest {
                         .minusMinutes(1))
                 .where(Tables.EN_AUTH_NONCE.NONCE.eq(challenge.nonce()))
                 .execute();
-        var proof = scram.respond("jdoe", "jdoe", challenge).proof();
+        var proof = scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations()).proof();
         assertEquals(401, post("/api/auth/login", loginJson("jdoe", proof, challenge.nonce())).statusCode());
     }
 
@@ -211,7 +211,7 @@ public class LoginSecurityRestTest {
     private HttpResponse<String> login(String userName, String password) {
         try {
             var challenge = challenge(userName);
-            var proof = scram.respond(userName, password, challenge).proof();
+            var proof = scram.respond(userName, password, challenge.nonce(), challenge.salt(), challenge.iterations()).proof();
             return post("/api/auth/login", loginJson(userName, proof, challenge.nonce()));
         } catch (Exception e) {
             throw new AssertionError(e);

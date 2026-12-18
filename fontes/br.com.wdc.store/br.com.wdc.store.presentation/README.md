@@ -6,11 +6,12 @@ Presentation layer of the WDC Store system, implemented with the **Cube MVP** pa
 
 | Artifact | Role |
 |----------|-------|
-| `br.com.wdc.store.api` | The actions (and, through it, `framework-api`) |
+| `br.com.wdc.store.api` | The actions (and, through it, `framework-api`, with `Scram`, the client side of the sign-in) |
 | `br.com.wdc.store.i18n` | The UI texts (`Messages`) |
-| `framework-domain` | `Scram` (the client side of the sign-in), `AuthenticationService` |
 | `framework-cube` | Cube MVP engine (presenters, scopes, views, navigation) |
 | `jsr305` | `@Nullable` annotations (scope provided) |
+
+No server code reaches this module: the build fails if its classpath holds the entities, the repositories, the actions' implementations or the server's framework ([ADR 0046](../../../docs/adr/0046-the-client-side-holds-no-server-code.md)).
 
 Logging uses the framework's `Log` facade (`framework-commons`).
 

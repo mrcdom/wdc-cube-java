@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 import br.com.wdc.framework.commons.codec.Base62;
-import br.com.wdc.framework.domain.security.CryptoProvider;
+import br.com.wdc.framework.api.security.CryptoProvider;
 
 /**
  * Signs and verifies URL fragments using truncated HMAC-SHA256 + Base62.

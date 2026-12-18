@@ -17,6 +17,10 @@
     <name>WDC Store View TeaVM Web</name>
     <description>Browser-based view compiled from Java to JavaScript via TeaVM, using Bootstrap 5</description>
 
+    <properties>
+        <store.serverCodeAllowed>false</store.serverCodeAllowed>
+    </properties>
+
     <dependencies>
         <!-- Project modules compiled to JS -->
         <dependency>

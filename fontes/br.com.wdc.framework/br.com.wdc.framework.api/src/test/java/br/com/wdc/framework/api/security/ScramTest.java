@@ -1,4 +1,4 @@
-package br.com.wdc.framework.domain.security;
+package br.com.wdc.framework.api.security;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -7,7 +7,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import java.time.Instant;
 import java.util.Base64;
 
 import org.junit.Test;
@@ -52,10 +51,8 @@ public class ScramTest {
         var salt = salt(7);
         var digest = PasswordUtil.hashPassword("secret", new JceCryptoProvider());
         var verifier = scram.verifier(digest, salt, ScramVerifier.DEFAULT_ITERATIONS);
-        var challenge = new AuthenticationService.ChallengeResult("nonce-1", Base64.getEncoder().encodeToString(salt), ScramVerifier.DEFAULT_ITERATIONS,
-                Instant.MAX);
-
-        var response = scram.respond("john", "secret", challenge);
+        var response = scram.respond("john", "secret", "nonce-1", Base64.getEncoder()
+                .encodeToString(salt), ScramVerifier.DEFAULT_ITERATIONS);
         var authMessage = Scram.authMessage("john", "nonce-1");
         assertTrue(scram.verifyProof(verifier, authMessage, Base64.getDecoder().decode(response.proof())));
         assertTrue(response.serverIsAuthentic(
@@ -82,20 +79,6 @@ public class ScramTest {
         assertNull(ScramVerifier.parse(null));
     }
 
-    @Test
-    public void aStoredVerifierMatchesThePassword_itCameFrom() {
-        var verifier = ScramVerifier.parse(PasswordVerifiers.fromPassword("secret"));
-        assertNotNull(verifier);
-        assertEquals(ScramVerifier.DEFAULT_ITERATIONS, verifier.iterations());
-        assertEquals(ScramVerifier.SALT_SIZE, verifier.salt().length);
-        assertTrue(scram.matches(verifier, "secret"));
-        assertFalse(scram.matches(verifier, "Secret"));
-
-        // a digest converts to the verifier its password would get
-        var fromDigest = ScramVerifier.parse(PasswordVerifiers.fromDigest(PasswordUtil.hashPassword("secret", new JceCryptoProvider()) + "  "));
-        assertTrue(scram.matches(fromDigest, "secret"));
-    }
-
     private static byte[] salt(int step) {
         var salt = new byte[ScramVerifier.SALT_SIZE];
         for (int i = 0; i < salt.length; i++) {
@@ -114,14 +97,14 @@ public class ScramTest {
                 .encodeToString(new byte[16]);
         var salt8 = Base64.getEncoder()
                 .encodeToString(new byte[8]);
-        for (var challenge : new AuthenticationService.ChallengeResult[] {
-                new AuthenticationService.ChallengeResult("n", salt16, 1, Instant.now()),
-                new AuthenticationService.ChallengeResult("n", salt16, Scram.MAX_ITERATIONS + 1, Instant.now()),
-                new AuthenticationService.ChallengeResult("n", salt8, ScramVerifier.DEFAULT_ITERATIONS, Instant.now()) }) {
+        record Challenge(String salt, int iterations) {}
+        for (var challenge : new Challenge[] {
+                new Challenge(salt16, 1),
+                new Challenge(salt16, Scram.MAX_ITERATIONS + 1),
+                new Challenge(salt8, ScramVerifier.DEFAULT_ITERATIONS) }) {
             org.junit.Assert.assertThrows(String.valueOf(challenge), IllegalArgumentException.class,
-                    () -> scram.respond("jdoe", "jdoe", challenge));
+                    () -> scram.respond("jdoe", "jdoe", "n", challenge.salt(), challenge.iterations()));
         }
-        assertNotNull(scram.respond("jdoe", "jdoe", new AuthenticationService.ChallengeResult("n", salt16,
-                ScramVerifier.DEFAULT_ITERATIONS, Instant.now())));
+        assertNotNull(scram.respond("jdoe", "jdoe", "n", salt16, ScramVerifier.DEFAULT_ITERATIONS));
     }
 }

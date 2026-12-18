@@ -4,8 +4,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.log.Log;
-import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.domain.security.Scram;
+import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.store.api.session.SignIn.Credentials;
 import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionRenew;
@@ -96,9 +95,8 @@ public final class StoreSession implements ApiSession {
                 .withUser(new UserName(userName))
                 .run(ApiSession.ANONYMOUS)
                 .challenge();
-        var response = Scram.current().respond(userName, password, new AuthenticationService.ChallengeResult(
-                challenge.nonce(), challenge.salt(), challenge.iterations() == null ? 0 : challenge.iterations(),
-                null));
+        var response = Scram.current().respond(userName, password, challenge.nonce(), challenge.salt(),
+                challenge.iterations() == null ? 0 : challenge.iterations());
         var signedIn = new SignIn()
                 .withCredentials(new Credentials(userName, response.proof(), challenge.nonce()))
                 .run(ApiSession.ANONYMOUS)

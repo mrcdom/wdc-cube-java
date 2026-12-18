@@ -1,7 +1,7 @@
 # 0024. Sign-in with SCRAM-SHA-256; failed sign-ins slow the account down
 
 - **Date:** 2026-11-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0046](0046-the-client-side-holds-no-server-code.md) (`Scram` and `ScramVerifier` live in `framework.api.security`)
 
 ## Context
 
