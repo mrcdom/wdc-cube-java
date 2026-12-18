@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TimeZone;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,47 @@ class TextsTest {
         assertEquals("07/03/2026 14:05", Dates.formatDateTime(afternoon));
         assertEquals("07/03/2026 00:30", Dates.formatDateTime(midnight));
         assertEquals(StoreMessages.text("pt-BR", StoreMessages.FORMAT_DATE_UNAVAILABLE), Dates.formatDateTime(0));
+    }
+
+    @Test
+    void typedArgumentsFollowTheLanguage() {
+        TimeZone zone = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"));
+        try {
+            assertEquals("1,234,567.25", StoreMessages.numberText("en-US", "1234567.25"));
+            assertEquals("1.234.567,25", StoreMessages.numberText("pt-BR", "1234567.25"));
+            assertEquals("-3", StoreMessages.numberText("pt-BR", "-3"));
+            assertEquals("12/18/2026", StoreMessages.dateText("en-US", "2026-12-18"));
+            assertEquals("18/12/2026", StoreMessages.dateText("pt-BR", "2026-12-18"));
+            assertEquals("12/18/2026 10:40 AM", StoreMessages.dateTimeText("en-US", "2026-12-18T13:40:00Z"));
+            assertEquals("18/12/2026 10:40", StoreMessages.dateTimeText("pt-BR", "2026-12-18T13:40:00.250Z"));
+            assertEquals("18/12/2026 23:40", StoreMessages.dateTimeText("pt-BR", "2026-12-18T23:40:00-03:00"));
+        } finally {
+            TimeZone.setDefault(zone);
+        }
+        assertEquals("12a", StoreMessages.numberText("en-US", "12a"));
+        assertEquals("2026-02-30", StoreMessages.dateText("en-US", "2026-02-30"));
+        assertEquals("2026-12-18 13:40", StoreMessages.dateTimeText("en-US", "2026-12-18 13:40"));
+    }
+
+    @Test
+    void wireMessageWithANestedMessage() {
+        Map<String, Object> nestedArgs = new HashMap<>();
+        nestedArgs.put("seconds", "1500");
+        Map<String, Object> nested = new HashMap<>();
+        nested.put("key", StoreMessages.ERROR_SIGNIN_TOO_MANY_SECONDS);
+        nested.put("args", nestedArgs);
+        Map<String, Object> args = new HashMap<>();
+        args.put("cause", nested);
+        Map<String, Object> wire = new HashMap<>();
+        wire.put("key", StoreMessages.ERROR_UNEXPECTED_WITH_CAUSE);
+        wire.put("args", args);
+
+        Texts.useLanguage("en-US");
+        assertEquals("An unexpected error occurred: Too many failed sign-ins. Try again in 1,500 s.", Texts.message(wire));
+        Texts.useLanguage("pt-BR");
+        assertEquals("Ocorreu um erro inesperado: Muitas tentativas de entrada sem sucesso. Tente de novo em 1.500 s.",
+                Texts.message(wire));
     }
 
     @Test

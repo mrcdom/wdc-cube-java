@@ -58,21 +58,6 @@ logSql = false
 pool.maxSize = 100
 pool.minIdle = 20
 
-# Client-driven remote transaction (REST coordinator). Durations in seconds / counts.
-# Missing keys → RemoteTransactionCoordinatorImpl defaults (shown below).
-# remoteTransaction.idleTimeoutSeconds = 5        # idle time before the reaper rolls the tx back
-# remoteTransaction.maxLifetimeSeconds = 30       # absolute lifetime (even while active)
-# remoteTransaction.outcomeRetentionSeconds = 300 # commit/rollback idempotency window
-# remoteTransaction.maxOpen = <pool.maxSize - reservedConnections>  # global cap on open txs
-# remoteTransaction.reservedConnections = 10      # connections the remote txs leave to the rest, when maxOpen is unset
-# remoteTransaction.maxOpenPerOwner = 16          # per-client cap
-# remoteTransaction.maxOpenPerUser = 1            # a user's txs of their own at once; the next begin waits its turn
-# remoteTransaction.maxQueuedPerUser = 4          # begins of one user waiting at once; past them, 429
-# remoteTransaction.queueWaitSeconds = 10         # how long a begin waits for its turn; past it, 429
-# remoteTransaction.maxNestedPerTransaction = 1   # requiresNew txs beside an open one at once
-# remoteTransaction.maxRetainedOutcomes = 10000   # outcomes kept for idempotency at most
-# remoteTransaction.reapIntervalSeconds = 1       # how often the reaper sweeps abandoned txs
-
 [server]
 # HTTP port
 # port = 8080
@@ -105,12 +90,12 @@ cors.allowCredentials = true
 sessionTtlSeconds = 0
 
 [security]
-# JWT secret for API authentication (RepositoryApiRoutes): at least 32 bytes. Required: without it the backend does
-# not start, unless `insecure = true` is set as well — then the API answers without authentication or data policy (a
-# local run only). Keep it in application.local.toml, never here: work/bin/start-server.sh writes a random one there on
+# Secret that signs the sessions of the API (its access tokens): at least 32 bytes. Required: without it the backend
+# does not start. Keep it in application.local.toml, never here: work/bin/start-server.sh writes a random one there on
 # the first start. Every instance of a mesh has the same one.
 # jwt.secret = "<the output of: openssl rand -hex 32>"
-# Requests to /api/auth (challenge, login, refresh) per client address and minute; 0 = no limit (default: 60).
+# Sign-in requests over REST (/api/auth: challenge, login, resume, refresh) per client address and minute; 0 = no
+# limit (default: 60).
 # Behind a proxy every client is the proxy's address: limit per address at the proxy instead.
 # auth.requestsPerMinute = 60
 

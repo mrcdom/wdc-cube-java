@@ -12,6 +12,7 @@ import br.com.wdc.framework.cube.AbstractPresenter;
 import br.com.wdc.framework.cube.Action;
 import br.com.wdc.framework.cube.ActionOf;
 import br.com.wdc.framework.cube.CubeApplication;
+import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
@@ -42,9 +43,13 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         /** The root presenter's scope. */
         public final Prop<Scope> content = prop();
 
+        @Event(1)
         public Action onAlertOk = Action.NOOP;
+        @Event(2)
         public Action onKeepAlive = Action.NOOP;
+        @Event(value = -1, params = "p.path")
         public ActionOf<String> onStart = ActionOf.noop();
+        @Event(value = -2, params = "p.path")
         public ActionOf<String> onHistoryChanged = ActionOf.noop();
 
     }

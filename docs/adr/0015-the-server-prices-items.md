@@ -23,4 +23,4 @@ An item that does carry a price keeps it: only an ADMIN can send one over REST, 
 - The receipt shows the price actually recorded, which may differ from the one the cart showed if the product's price changed in between.
 - Reading the price inside the `INSERT` leaves no window between reading and writing it.
 
-See [security-architecture.md → Rules](../security-architecture.md#rules).
+See [security-architecture.md → Rules](../security-architecture.md#the-stores-rules).

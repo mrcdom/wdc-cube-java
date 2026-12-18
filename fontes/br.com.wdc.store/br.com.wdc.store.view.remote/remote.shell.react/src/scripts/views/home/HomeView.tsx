@@ -5,6 +5,7 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import HeaderPanel from "./HeaderPanel"
 import Sel from "./home-sel"
 import { type Message, t, tm } from "@root/utils/I18n"
+import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
@@ -110,4 +111,4 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
   }
 }
 
-export default BaseViewClass.FC(HomeViewClass, "473dbdd7a36a")
+export default BaseViewClass.FC(HomeViewClass, Contract.HomeScope.CLASS_ID)

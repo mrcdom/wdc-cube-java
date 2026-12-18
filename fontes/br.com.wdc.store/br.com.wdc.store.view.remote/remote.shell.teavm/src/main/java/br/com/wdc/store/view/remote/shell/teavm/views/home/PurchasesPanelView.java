@@ -8,17 +8,14 @@ import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.home.PurchasesPanelSharedView;
 
 public class PurchasesPanelView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = HomeScope.PurchasesPanelScope.CLASS_ID;
-
-    private static final int ON_OPEN_RECEIPT = 1;
-    private static final int ON_PAGE_CHANGE = 2;
-    private static final int ON_PAGE_SIZE_CHANGED = 3;
+    public static final String VIEW_ID = StoreViewContract.PurchasesPanelScope.CLASS_ID;
 
     private final PurchasesPanelSharedView shared;
     private final HomeScope.PurchasesPanelScope adaptedScope = new HomeScope.PurchasesPanelScope();
@@ -30,16 +27,16 @@ public class PurchasesPanelView extends AbstractRemoteView {
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.requestUpdate = this::forceUpdate;
         this.shared.onOpenReceipt = id -> {
-            setFormField("p.purchaseId", id);
-            submit(ON_OPEN_RECEIPT);
+            setFormField(StoreViewContract.PurchasesPanelScope.P_PURCHASE_ID, id);
+            submit(StoreViewContract.PurchasesPanelScope.ON_OPEN_RECEIPT);
         };
         this.shared.onPageChange = page -> {
-            setFormField("p.page", page);
-            submit(ON_PAGE_CHANGE);
+            setFormField(StoreViewContract.PurchasesPanelScope.P_PAGE, page);
+            submit(StoreViewContract.PurchasesPanelScope.ON_PAGE_CHANGE);
         };
         this.shared.onPageSizeChanged = capacity -> {
-            setFormField("p.capacity", capacity);
-            submit(ON_PAGE_SIZE_CHANGED);
+            setFormField(StoreViewContract.PurchasesPanelScope.P_CAPACITY, capacity);
+            submit(StoreViewContract.PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED);
         };
     }
 

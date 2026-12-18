@@ -106,7 +106,7 @@ Add `@use 'wishlist/wishlist';` to `teavm.web/src/main/scss/app.scss`. The Maven
 ./work/bin/build-frontends.sh teavm.web
 ```
 
-`teavm.web` compiles against the `presentation`, `persistence.client` and `teavm.commons` JARs in `~/.m2`; `build-frontends.sh` reinstalls them first, so the new scope is picked up. The output goes to `work/frontend/teavm.web/`.
+`teavm.web` compiles against the `presentation`, `store.api` and `teavm.commons` JARs in `~/.m2`; `build-frontends.sh` reinstalls them first, so the new scope is picked up. The output goes to `work/frontend/teavm.web/`.
 
 ---
 

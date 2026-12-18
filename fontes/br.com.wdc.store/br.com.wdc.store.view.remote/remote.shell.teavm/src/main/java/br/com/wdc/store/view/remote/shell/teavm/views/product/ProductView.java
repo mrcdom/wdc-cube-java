@@ -6,16 +6,14 @@ import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.product.ProductSharedView;
 
 public class ProductView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = ProductScope.CLASS_ID;
-
-    private static final int ON_BACK = 1;
-    private static final int ON_ADD_TO_CART = 2;
+    public static final String VIEW_ID = StoreViewContract.ProductScope.CLASS_ID;
 
     private final ProductSharedView shared;
     private final ProductScope adaptedScope = new ProductScope();
@@ -27,10 +25,10 @@ public class ProductView extends AbstractRemoteView {
         this.shared = new ProductSharedView();
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onBack = () -> submit(ON_BACK);
+        this.shared.onBack = () -> submit(StoreViewContract.ProductScope.ON_OPEN_PRODUCTS);
         this.shared.onAddToCart = qty -> {
-            setFormField("p.quantity", qty);
-            submit(ON_ADD_TO_CART);
+            setFormField(StoreViewContract.ProductScope.P_QUANTITY, qty);
+            submit(StoreViewContract.ProductScope.ON_ADD_TO_CART);
         };
     }
 

@@ -1,16 +1,15 @@
 # Security Architecture
 
-How WDC Store protects its data and its sessions, and why it is built this way: the trust boundaries of each kind of host, authentication, the authorization of the REST API by data access policies, the security of the remote presentation channel, and the limitations an adopter has to weigh. It is written for software architects evaluating or extending the design; the hands-on guide for developers who use the framework is [Securing an Application with the WDC Framework](../fontes/br.com.wdc.framework/docs/security-guide.md).
+How WDC Store protects its data and its sessions, and why it is built this way: the trust boundaries of each kind of host, authentication, the authorization of each action, the security of the remote presentation channel, and the limitations an adopter has to weigh. It is written for software architects evaluating or extending the design; the hands-on guide for developers who use the framework is [Securing an Application with the WDC Framework](../fontes/br.com.wdc.framework/docs/security-guide.md).
 
 ## Table of Contents
 
 - [Scope and Threat Model](#scope-and-threat-model)
 - [Trust Boundaries per Host](#trust-boundaries-per-host)
 - [Authentication](#authentication)
-- [Authorization at the REST API — Data Access Policies](#authorization-at-the-rest-api--data-access-policies)
+- [Authorization per Action](#authorization-per-action)
 - [Authorization Where the Presenters Run on the Server](#authorization-where-the-presenters-run-on-the-server)
 - [The Remote Presentation Channel](#the-remote-presentation-channel)
-- [Remote Transactions](#remote-transactions)
 - [Known Limitations and Hardening](#known-limitations-and-hardening)
 - [Decisions](#decisions)
 
@@ -24,10 +23,8 @@ How WDC Store protects its data and its sessions, and why it is built this way: 
 
 | Actor | Can do | Must not be able to |
 |-------|--------|---------------------|
-| Anonymous client | Reach the login, the public product images and the static pages | Read or write any repository |
-| Authenticated customer with a **modified client** | Send any request its token allows — any criteria, any projection, any event payload | Read other users' data, write beyond its role, choose prices |
-| Manager | Run the catalog | Change purchases or users |
-| Administrator | Everything on the data | Read passwords back |
+| Anonymous client | Reach the sign-in actions, the public product images and the static pages | Take any other action |
+| Authenticated customer with a **modified client** | Send any request its token allows — any action, any values, any event payload | Read other users' data, act in another user's name, choose prices |
 | Network observer | See the traffic | Read credentials or session data — assumes TLS in production |
 
 Every client is assumed to be modifiable. In particular, the teavm.web frontend runs the presenters **in the browser**, so its code is no more trustworthy than a hand-written HTTP call.
@@ -48,28 +45,30 @@ graph LR
         HC["Any HTTP client"]
     end
     subgraph Trusted["Trusted — runs on the server"]
-        REST["REST API<br/><small>data access policies</small>"]
+        REST["The actions under /api<br/><small>ApiDispatcher</small>"]
         HOST["Remote host<br/><small>presenters on the server</small>"]
         VA["Vaadin<br/><small>presenters on the server</small>"]
+        IMPL["Action implementations<br/><small>authorization per action</small>"]
         REPO["Repositories"]
     end
     TW -->|"HTTP + JWT"| REST
     HC -->|"HTTP + JWT"| REST
     RS -->|"WebSocket: events, encrypted"| HOST
-    REST --> REPO
-    HOST --> REPO
-    VA --> REPO
+    REST --> IMPL
+    HOST -->|"actions, in the process"| IMPL
+    VA -->|"actions, in the process"| IMPL
+    IMPL --> REPO
 ```
 
 | Host | Where the presenters run | What crosses the boundary | Who authorizes |
 |------|--------------------------|---------------------------|----------------|
-| **teavm.web** | Browser | Repository calls: criteria, projections, entities | The **data access policy** of each entity, at the REST API |
-| **Remote shells** (React, Flutter, TeaVM shell, Codename One) | Server | Events with their form data; scopes back | The **presenter**: it builds every query; the ids it receives in events are untrusted |
-| **Vaadin** | Server | Vaadin's own component events | The presenter |
-| **SWT (local)** | Same process as the data | Nothing | — (a desktop application with direct database access) |
-| **External HTTP clients** | — | Repository calls | The data access policies |
+| **teavm.web** | Browser | Actions: their request values | The **implementation of each action** |
+| **Remote shells** (React, Flutter, TeaVM shell, Codename One) | Server | Events with their form data; scopes back | The presenter for what it shows and where it goes; the action's implementation for the data. The ids it receives in events are untrusted |
+| **Vaadin** | Server | Vaadin's own component events | The same: the presenter, then the action |
+| **SWT (local)** | Same process as the data | Nothing | The action, in the process (a single-user desktop application) |
+| **External HTTP clients** | — | Actions: their request values | The implementation of each action |
 
-Hence the two authorization mechanisms below: **data access policies** where the client composes the request, and **presenter responsibility** where the server does.
+Hence one authorization mechanism everywhere: **the action's implementation**, which the server runs the same way for a presenter in its process and for a call over REST ([ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)).
 
 ---
 
@@ -87,12 +86,12 @@ The password never travels, and the database holds nothing that signs anyone in.
    AuthMessage    = "n=<userName>,r=<nonce>"
    proof          = ClientKey XOR HMAC(SHA-256(ClientKey), AuthMessage)
 3. POST /api/auth/login { userName, proof, nonce }
-                                           → { userId, accessToken, refreshToken, publicKey, expiresAt, serverSignature }
+                                           → { user, accessToken, refreshToken, expiresAt, serverSignature, persistentToken }
 4. the client checks serverSignature = HMAC(HMAC(SaltedPassword, "Server Key"), AuthMessage)
-5. Authorization: Bearer <accessToken>     on every repository call
+5. Authorization: Bearer <accessToken>     on every other action
 ```
 
-`Scram` and `ScramVerifier` (`framework.domain.security`) compute both sides through the `CryptoProvider`, so the server, the JVM clients and the browser run the same code; they are tested against the RFC 7677 vector.
+`Scram` and `ScramVerifier` (`framework.domain.security`) compute both sides through the `CryptoProvider`, so the server, the presentation (`StoreSession`) and the browser run the same code; they are tested against the RFC 7677 vector.
 
 - **What the server stores** is a verifier, `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>` in `EN_USER.PASSWORD`, with a random 16-byte salt and 4096 iterations kept per verifier. `PasswordVerifiers` is the only place that makes one. A client works a proof only for a challenge within bounds — 4096 to 1,000,000 iterations, a salt of at least 16 bytes (`Scram.respond`): whoever answers in the server's place cannot ask for a proof cheap to attack offline, nor freeze the client with a huge count. The StoredKey checks a proof and the ServerKey signs the answer; neither signs anyone in, and guessing a password from them costs one PBKDF2 run per guess.
 - **The server checks** that the proof, XORed with `HMAC(StoredKey, AuthMessage)`, hashes to the StoredKey, in constant time. The nonce is consumed on use, expires in 60 seconds and is good only for the user it was made for, so a captured proof cannot be replayed.
@@ -107,9 +106,9 @@ The password never travels, and the database holds nothing that signs anyone in.
 | Limit | Where | Rule | Answer |
 |-------|-------|------|--------|
 | Failed sign-ins per account | `LoginThrottle`, in the database (`EN_LOGIN_FAILURE`) | 5 free failures in a row, then a wait of 30 s doubling up to 15 min; a success clears the count; failures older than 1 h are forgotten. Each attempt counts as a failure from the moment it is made, in one step with the check of the wait (a conditional `UPDATE`), so attempts sent together are counted one after the other: past the free ones, one of them goes through, not all | 429 |
-| `/api/auth` requests per client address | `AuthRateLimit`, in each instance's memory | `[security] auth.requestsPerMinute` (default 60, `0` = none), fixed window per minute | 429 |
+| Sign-in actions (`/api/auth/*`) per client address, over REST | `AddressRateLimit`, in each instance's memory | `[security] auth.requestsPerMinute` (default 60, `0` = none), fixed window per minute | 429 |
 
-Both answer **429** with the wait in `Retry-After` and in the body (`retryAfter`); the REST client throws `TooManyRequestsException` back, and the login screen says how long to wait. The per-account count holds whichever way the sign-in comes in — the REST API or a view whose presenters run on the server — and across instances, since it is in the database. It is a wait, not a lock: someone who knows a login can make its owner wait, never lock them out.
+Both answer **429** `api.TOO_MANY_REQUESTS`, with the wait in `Retry-After` and in the body (`params.seconds`); the client throws the `ApiException` back, and the login screen says how long to wait. The per-account count holds whichever way the sign-in comes in — over REST or from a view whose presenters run on the server — and across instances, since it is in the database. It is a wait, not a lock: someone who knows a login can make its owner wait, never lock them out.
 
 ### Sessions and tokens
 
@@ -119,147 +118,69 @@ Both answer **429** with the wait in `Retry-After` and in the body (`retryAfter`
 | Refresh token | Random UUID, one per device | 7 days; **rotated** on each refresh | The session, in the database (`EN_USER_SESSION`); secure client storage |
 | Persistent token ("remember me", remote hosts) | JWT without `sid` | 30 days | The client's `persistent-secure` storage |
 
-An access token names its session (`sid`) and is accepted only while **that session** is live (`AccessContextCache`); the session holds the user's role names and an ephemeral RSA-2048 key pair. Sessions are kept in the database (`EN_USER_SESSION`, the private key encrypted with AES-256-GCM under a key derived from `security.jwt.secret`), so any backend instance answers for a session made on another; each instance holds in memory the sessions it has read, and reads the database only for one it does not hold, or whose copy expired. A session renewed or ended on one instance is told to the others over their mesh ([running-several-instances.md](running-several-instances.md)), which drop their copy. The sign-in challenges in flight are in the database too (`EN_AUTH_NONCE`): a challenge from one instance is answered on another, and each nonce is used up once. Each device has its own session, with its own key; logout removes the session of its refresh token — the database's word on whether that token is still the current one, not a copy an instance holds — and that device's access token stops working with it. A renewal carries the roles and login the user has **now**, read from `EN_USER`, and ends the session of a user who no longer exists; changing a user's roles, login or password, or deleting the user, ends every session of that user on every instance (`AuthenticationService.endSessionsOf`). Inside the transaction that makes the change, the sessions' rows are deleted only at its commit, and a request on any instance may read one meanwhile, or a sign-in read the user as it was: so once the change commits, the copies of those sessions are let go of again, everywhere, and the sessions of the user opened meanwhile end too. A sign-in reads the user again after making its session, and ends it if the user changed in between. Ending a session lets go of the copy both before and after its row is deleted, so a read in between does not hold it again. On the client, an access token refused with 401 is renewed once and the call repeated (`HttpTransport.setSessionRenewer`, which gets the refused token): calls refused together renew the session once — the others find the new token — and a renewal never runs alongside a sign-in or a sign-out, so a late one cannot bring a signed-out session back. The renewed refresh token is kept where the sign-in keeps it, so a session restored after the app starts again uses the live one. **A remote view follows its user** ([ADR 0035](adr/0035-a-remote-view-follows-its-user.md)). Its presenters run in the server, with no token the server could refuse: the sign-in keeps the user's stamp — a digest of the login, the roles and the verifier of the row the proof was checked against, which never leaves the server — and ends the session of the API it opened. When a user's sessions are ended, the change, once committed, is told to every instance (`user-sessions-ended` over the mesh), and each remote view signed in as that user compares the stamp it kept with the user's now: one that differs is signed out and shown the login. When notices may have been missed, every remote view checks its user. The persistent token has no session, so it does not open the API; it only starts a new session (`loginWithPersistentToken`), which an access token cannot do — and only while the user is what it was made for: it carries the user's stamp, so a new password, roles or login makes it worthless.
+An access token names its session (`sid`) and is accepted only while **that session** is live (`AccessContextCache`); the session holds the user's role names and an ephemeral RSA-2048 key pair. Sessions are kept in the database (`EN_USER_SESSION`, the private key encrypted with AES-256-GCM under a key derived from `security.jwt.secret`), so any backend instance answers for a session made on another; each instance holds in memory the sessions it has read, and reads the database only for one it does not hold, or whose copy expired. A session renewed or ended on one instance is told to the others over their mesh ([running-several-instances.md](running-several-instances.md)), which drop their copy. The sign-in challenges in flight are in the database too (`EN_AUTH_NONCE`): a challenge from one instance is answered on another, and each nonce is used up once. Each device has its own session, with its own key; logout removes the session of its refresh token — the database's word on whether that token is still the current one, not a copy an instance holds — and that device's access token stops working with it. A renewal carries the roles and login the user has **now**, read from `EN_USER`, and ends the session of a user who no longer exists; changing a user's roles, login or password, or deleting the user, ends every session of that user on every instance (`AuthenticationService.endSessionsOf`). Inside the transaction that makes the change, the sessions' rows are deleted only at its commit, and a request on any instance may read one meanwhile, or a sign-in read the user as it was: so once the change commits, the copies of those sessions are let go of again, everywhere, and the sessions of the user opened meanwhile end too. A sign-in reads the user again after making its session, and ends it if the user changed in between. Ending a session lets go of the copy both before and after its row is deleted, so a read in between does not hold it again. On the client, an access token refused with 401 is renewed once and the call repeated (`ApiSession.renew`, which gets the refused token; `StoreSession` in the presentation): calls refused together renew the session once — the others find the new token — and a renewal never runs alongside a sign-in or a sign-out, so a late one cannot bring a signed-out session back. The renewed refresh token is kept where the sign-in keeps it, so a session restored after the app starts again uses the live one. **A remote view follows its user** ([ADR 0035](adr/0035-a-remote-view-follows-its-user.md), amended by [ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)). Its presenters run in the server and hold an API session like any client (`StoreSession`): the sign-in opens one, and every action goes with it. When a user's sessions are ended, the change, once committed, is told to every instance (`user-sessions-ended` over the mesh), and each remote view signed in as that user checks its session (`SessionQuery`): one whose session ended, or that answers another user, is signed out and shown the login. When notices may have been missed, every remote view checks its session. The persistent token has no session, so it does not open the API; it only starts a new session (`SessionResume`, `/api/auth/resume`), which an access token cannot do — and only while the user is what it was made for: it carries the user's stamp, so a new password, roles or login makes it worthless.
 
-On the server side the requester is a `SecurityContext` — user id, user name, **role names**, the session's private key — set by `SecurityFilter` in a `ThreadLocal` for each request and cleared afterwards. The authentication contracts (`AuthenticationService`, `SecurityContext`) are in the framework; the implementation (`AuthenticationServiceImpl`) is the application's.
+On the server side the requester is a `SecurityContext` — user id, user name, **role names**, the session's private key — set by `ApiInvoker` in a `ThreadLocal` while an action's implementation runs, and cleared afterwards. The authentication contracts (`AuthenticationService`, `SecurityContext`) are in the framework; the implementation (`AuthenticationServiceImpl`) is the application's.
 
-### Passwords sent by clients
+### Passwords
 
-When a client creates or changes a user, the password goes encrypted with the session's RSA public key (RSA-OAEP, SHA-256), returned at login; `UserApiController` decrypts it with the session's private key and stores its verifier (`PasswordVerifiers.fromPassword`). A password that does not decrypt with the session's key is refused (400), never stored as it came, and so is a blank one. The repository below takes verifiers only: `UserRepositoryImpl` refuses any other value, so nothing but a verifier reaches the column, whoever writes it.
+No action writes users, so no password travels to be stored. A verifier is made only by `PasswordVerifiers` (`fromPassword`), on the server, and the repository takes verifiers only: `UserRepositoryImpl` refuses any other value, so nothing but a verifier reaches the column, whoever writes it. A change of a user's login, password or roles, or the user's deletion, ends the user's sessions: `UserRepositoryImpl` calls `AuthenticationService.endSessionsOf` itself, once the change commits.
 
 ---
 
-## Authorization at the REST API — Data Access Policies
+## Authorization per Action
 
-### The problem
+### The design
 
-The REST repository API is flexible on purpose: the client sends any criteria and any projection, and gets back exactly the fields it asked for. That is what lets teavm.web run the same presenters as the server without a transfer object per screen. At a boundary open to modified clients, the same flexibility means that a check written by hand per endpoint — "remove the password from this projection", "add `userId = me` to that criteria" — has to be remembered for every new field and endpoint, and gives no way to say that a role reads a field only partially, or only on some rows.
+The presenters reach the server only through actions (`br.com.wdc.store.api`): a class per thing a screen asks — `ProductQuery`, `PurchaseCreate`, `ReceiptQuery`, `SignIn`. Each has one implementation on the server (`br.com.wdc.store.api.impl`, `XxxImpl`), which decides who may take it, for its one use, and reaches the repositories directly. The repositories have no API of their own: nothing outside the server sends them criteria or projections, so the surface exposed to the network is the list of actions the screens use, each with its own rule.
 
-**The design:** one declaration per entity — per role, which rows, which fields, which masks, which writes — applied to every request. **The projection stays the contract**: no transfer object is created; the client asks with the projection it already uses, and the policy decides whether it may.
+An action takes no criteria and no projection from the client: its request is the few values the screen has (a product id, the lines of a purchase, a page), and its implementation builds the query, with the projection of what the screen shows. A field the screen does not show is never read, so it cannot leak; a row the user may not see is not in the query.
 
-### The model
+### Who is asking
 
-A **`DataPolicy`** gives each **role** one or more **`DataGrant`s** over an entity:
+The access token travels as `Authorization: Bearer <token>` on every action over REST, and in the `ApiSession` handed to `run(session)` in the process. `ApiInvoker` (`framework.api.server`) runs every implementation, wherever its call comes from:
 
-| Part | Meaning |
-|------|---------|
-| `rows(scope)` | Which rows it reaches — every row by default, or a `RowScope` (the requester's own user, their purchases) |
-| `read(projection)` | Fields read as they are. Only these can be used in filters and orderings |
-| `mask(projection, mask)` | Fields read through a `Mask` — textual fields only |
-| `create(projection)` | Fields that may be set when creating a row |
-| `update(projection)` | Fields that may be changed in a reachable row |
-| `delete()` | The reachable rows may be deleted |
+1. it resolves the token to its session's user (`AuthenticationService.resolveToken`) — a token whose session ended resolves to none;
+2. an action not marked `@Public` is refused without a user: `api.SESSION_EXPIRED` (401), before its request is read. The public ones are the sign-in actions and the product image;
+3. it puts the user in `SecurityContext.CURRENT` while the implementation runs, and hands it the `ApiContext` (the user, the session, the client's address);
+4. it turns failures into the API's errors: an `AccessDeniedException` from the domain into `api.FORBIDDEN` (403), the database out of reach into `api.UNAVAILABLE` (503), anything unexpected into `api.INTERNAL` (500), with the detail only in the server's log.
 
-The key is never declared: whoever reads a row reads its key, and the key is never written. A field is a value, a **relation** to one row of another entity (`purchase.user`) or a **collection** (`purchase.items`); in a grant, a relation or a collection is one field — reading it means reading the related key. An **`EntityDescriptor`** tells the policy what it cannot infer: each field's wire name, the criteria field → entity field mapping, the fields each provisioned ordering sorts by, the related entities' policies, and the default shape of a read.
+### The store's rules
 
-The store's policies (`persistence.rest.security`):
+| Action | Rule |
+|--------|------|
+| `ProductListQuery`, `ProductQuery`, `ProductPricesQuery` | Any signed-in user; a list is sliced within the row cap |
+| `ProductImageQuery` | Public — the catalog's pictures |
+| `PurchaseCreate` | Records a purchase **for the user of the session**: the request names no user. It carries product ids and quantities only — no date (the server's) and no price: each item costs what its product costs when it is recorded, read by the repository in the `INSERT` itself |
+| `PurchasesPageQuery`, `ReceiptQuery` | Only the signed-in user's own purchases: a receipt is looked up by id **and** buyer, so another user's is "not found" (`purchase.NOT_FOUND`) |
+| `SessionQuery` | The user of the session, as the database has it now |
+| `SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew`, `SignOut` | Public; limited per client address over REST ([Limits on guessing](#limits-on-guessing)) |
 
-| Role | Users | Products | Purchases and items |
-|------|-------|----------|---------------------|
-| ADMIN | Every user: login, name, roles; creates, updates, deletes | Reads and writes | Every purchase: reads, creates, updates, deletes |
-| CUSTOMER | Its own user | Reads | Its own: reads, and creates a purchase with its items at once — no date (the server's) and no price; a stored purchase is a receipt: no line is added to it |
-| MANAGER | Its own user in full; the others by name, login masked | Reads and writes | Its own: reads |
+What the data must be holds whoever writes: a line has at least one unit; a product's description keeps only lists, paragraphs, emphasis and http(s) links (`ProductDescriptions`, sanitized on write) — every client draws it as markup, so whatever would run in a buyer's browser is dropped before it is stored.
 
-The backend does not start without `security.jwt.secret`: without it there would be no sign-in and no data policy, and the REST API would answer anyone everything. `security.insecure = true` lifts that for a local run only, and is logged. Nor does it start, nor the Vaadin application, with a secret shorter than 32 bytes, or with the text an example configuration once carried (`StoreConfig.requireJwtSecret`): the tokens, the sessions' keys and the mesh's key all derive from it. No committed configuration carries one; it is kept in `application.local.toml`, where `work/bin/start-server.sh` writes a random one on the first start.
+`Role` is only the list of roles — ADMIN, CUSTOMER, MANAGER —, parsed from the user's `roles` column and carried by the session; an action that is not for every signed-in user checks them in its implementation.
 
-No grant reads a password: it is written when a user is created or changed, and never read back. A field no grant of any role reads is not returned even with security off, nor inside a relation (`purchase.user.password`).
+**The JWT secret is required.** The backend does not start without `security.jwt.secret`, nor with a secret shorter than 32 bytes, or with the text an example configuration once carried (`StoreConfig.requireJwtSecret`): the tokens, the sessions' keys and the mesh's key all derive from it. No committed configuration carries one; it is kept in `application.local.toml`, where `work/bin/start-server.sh` writes a random one on the first start. The SWT desktop, a single-user host with no configuration of its own, makes a random one at each start when none is configured.
 
-### Rules
-
-**Roles combine row by row.** The model is *allow-wins* — a user gets every grant of every role — but the fields of a returned row are those the grants **that reach that row** allow. Adding up the columns of every role and the rows of every role would hand a user who is SUPPORT (everyone's name) and CUSTOMER (its own document) **everyone's document**; per row, the other users' rows are reached only by SUPPORT. Per field of each row: read as it is by a reaching grant → as it is; else masked by a reaching grant → masked; else → absent.
-
-Each `RowScope` is written twice, and both must agree: `restrict(group, sc)` as criteria, so the database returns only reachable rows; `covers(row, sc)` in memory, on each returned row. What `covers` reads is declared as a projection (`RowScope.projection()`), possibly through relations, fetched for the check and cleared before the response.
-
-**Filtering and sorting count as reading.** `startingWith("1")`, `startingWith("12")`, ... reads a document number one digit at a time without ever projecting it. Every field the criteria filters (including inside alternative groups) or sorts by must be **read as it is** by one grant, and only the rows of the grants that read all of them are returned. The manager filtering users by login reaches only its own row.
-
-**Writing.**
-
-- Create: one grant allows every field sent, and reaches the new row. A new row — and each row of its collections — comes without its key, which the server assigns (400 otherwise): a key a client chose would be planted ahead of the sequence and fail every later insert, and whether it collides would tell which rows exist.
-- Update: one grant reaches the **stored** row, allows every changed field, and **still reaches the row after the change** — a grant over one's own rows cannot hand a row to someone else.
-- Delete: only the rows of grants that delete, filtered by fields those grants read.
-- A grant that masks a field cannot write it (refused when the policy is built), so a masked value echoed back is a 403, never an overwrite.
-- A relation is written by its key only.
-- What the server decides is not writable: the price of an item is the price of its product, read by a subquery in the `INSERT` itself, and recomputed by an update that touches the price or the product. A price sent by anyone, the ADMIN included, is not used. A purchase sent with no date is dated when it is recorded, and a customer sends none.
-- What the data must be holds whoever writes: a line has at least one unit; a product's description keeps only lists, paragraphs, emphasis and http(s) links (`ProductDescriptions`, sanitized on write) — every client draws it as markup, so whatever would run in a buyer's browser is dropped before it is stored.
-
-**Refusing, not trimming.** A forbidden request is a **403 naming the fields** (`not allowed to read user fields [password]`). Quietly trimming would make a screen show blanks with nobody knowing why. The client is not sent the policy: a correct client never asks for what its roles do not allow, so a 403 is an unexpected error, and the field list serves whoever reads the log.
-
-**No projection means "the default shape, trimmed".** A read without a projection gets the entity's default shape (`EntityDescriptor.Builder.defaultShape`; every field but the collections when none is declared; the receipt with its items for a purchase), trimmed to what the requester may read — never refused, since the client asked for nothing in particular. A shape "all the way through the relations" has no natural end (items point back to their purchase) and would grow on its own as a role gains access.
-
-### Relations
-
-Each entity has **one set of rules wherever it appears**: a purchase's buyer goes through the user policy, its items through the item policy, an item's product through the product policy. Otherwise the same row would have two sets of rules, and the looser would win.
-
-- **Reading.** The owner's grant decides whether the relation is read (its key). The fields asked inside go through the related entity's policy, row by row — `purchase.user.password` is a 403 even for an ADMIN. The rows of a collection are restricted by the related policy too: its row groups are added to the collection's criteria, which the repository translates in the subquery.
-- **Writing.** A relation is written by its key only. The rows of a collection sent with a new owner — the items of a new purchase — are created through the related policy **as children of that owner** (the descriptor names the back-reference, `items` → `purchase`), so "items of my purchases" reaches the items of the purchase being created. A row scope that needs a relation not sent may look it up on a write: an item inserted on its own comes with its purchase by key, and `PurchaseItemDataPolicy.OWN` fetches that purchase's owner.
-
-### Alternative groups in the criteria, server-side only
-
-Restricting rows by several scopes ("my rows, or my store's") needs a disjunction **across fields**; the fields of a criteria join with `AND` and `or()` only joins the requests of one field. So every `Criteria` has **alternative groups** (`anyOf`): the criteria matches when its fields match and at least one group matches. The policy adds one group per distinct row scope, each carrying the groups the criteria already had:
-
-```
-criteria: fields AND (a1 OR a2)
-policy:   fields AND ( (own AND (a1 OR a2)) OR (store AND (a1 OR a2)) )
-```
-
-**The groups do not travel.** The codecs refuse them on both sides of the wire (the client fails before sending; an `anyOf` key reaching the server is a 400). A client free to send any tree of `OR`s over any columns sends, sooner or later, the query no index supports — the same reason the orderings are provisioned. A client's search over several columns is a criteria field of its own, translated by the repository with `CriterionTranslator.translateAny`.
-
-### How a request flows
-
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant Ctl as XxxApiController
-    participant A as DataAccess
-    participant R as Repository
-    C->>Ctl: POST /api/repo/purchase/fetch {criteria, projection}
-    Ctl->>A: SecurityEnforcer.accessTo(POLICY)
-    Ctl->>A: prepareRead(criteria)
-    Note over A: projected fields seen by some grant?<br/>filtered fields read by one grant?<br/>row groups added to anyOf (also inside collections)<br/>row-check fields added to the projection
-    A-->>Ctl: ReadPlan (or 403)
-    Ctl->>R: fetch(criteria)
-    R-->>Ctl: rows
-    Ctl->>A: plan.apply(rows)
-    Note over A: per row and per related row:<br/>as it is, masked or cleared
-    Ctl-->>C: items
-```
-
-The controller calls one `DataAccess` method per operation — `prepareRead`, `restrictCount`, `checkCreate`, `checkUpdate` (with a loader for the stored row; a row no grant reaches is answered as one that does not exist, "nothing updated", like a delete that restricts it away), `restrictDelete` — and nothing else: the policies are the only authorization of the REST API. Without an `AuthenticationService` (local and test modes) there is no requester, and the controller gets `unrestrictedAccess()`, which lets everything through; `accessFor(null)` is refused, so a missing requester never reads as security being off.
-
-### Where the pieces live
-
-| Piece | Module | Why there |
-|-------|--------|-----------|
-| `DataPolicy`, `DataGrant`, `DataAccess`, `RowScope`, `Mask`, `EntityDescriptor` | `framework.domain` (`security.policy`) | Contracts with no technology, next to `SecurityContext` |
-| `Criteria.anyOf`, `CriterionCodec.refuseAnyOf` | `framework.domain` (`criteria`) | Every criteria has them on the server; the wire refuses them |
-| `CriterionTranslator.anyOf`, `translateAny` | `framework.jooq` | The single translation to SQL |
-| `UserDataPolicy`, `ProductDataPolicy`, `PurchaseDataPolicy`, `PurchaseItemDataPolicy` | `persistence.rest` (`security`) | The policies apply only at the REST boundary |
-| Price of an item | `persistence.impl` (`PurchaseItemRepositoryImpl`, `insertRow` and `update`) | The server decides it, in every host, for every role |
-
-### What the policies refuse (tested)
-
-`UserDataPolicyRestTest` and `PurchaseDataPolicyRestTest` run against the REST API with authentication on:
+### What the actions refuse (tested)
 
 | Request | Answer |
 |---------|--------|
-| A customer reads, counts or fetches by id another user, purchase or item — with or without the owner in the projection | Not found / not counted |
-| Any role projects a password, directly or through `purchase.user` | 403 |
-| A customer updates or deletes a purchase or an item, its own included | 403 |
-| A customer creates a purchase for someone else, or adds an item to someone else's purchase | 403 |
-| A customer sends the price of an item | 403; the price comes from the product |
-| A customer writes products or uploads a product image | 403 |
-| A manager filters or sorts users by login | Only its own row |
+| An action that is not public, with no token or a token whose session ended | 401 `api.SESSION_EXPIRED` |
+| A customer asks for another user's receipt | 404 `purchase.NOT_FOUND` |
+| A purchase with no lines, a line with no product, or a quantity under 1 | 400 `purchase.INVALID_ITEM` |
+| Too many sign-in requests from one address | 429 `api.TOO_MANY_REQUESTS`, with `Retry-After` |
 
 ---
 
 ## Authorization Where the Presenters Run on the Server
 
-In the remote, Vaadin and local hosts there is no policy: the presenter is server code, and it chooses every query, every projection, and what goes into its scope. Two duties come with that:
+In the remote, Vaadin and local hosts the presenter is server code, and it calls the same actions, in the process: the action's implementation decides on the data exactly as it does over REST. What the presenter adds is what it shows and where it goes, and two duties come with that:
 
-1. **Ids that come from the client are untrusted.** A remote shell sends events with form data over the WebSocket, and a modified shell sends whatever it wants. The navigation the server builds from an event is signed by the server itself, so the signature does not vouch for the id inside it. Every query that takes an id from an event must be scoped to the user: `ReceiptQuery` looks up a purchase by id **and** buyer, so another user's receipt is "not found" (`StoreWorkflowTest.aReceiptOfAnotherUser_isNotFound`).
+1. **Ids that come from the client are untrusted.** A remote shell sends events with form data over the WebSocket, and a modified shell sends whatever it wants. The navigation the server builds from an event is signed by the server itself, so the signature does not vouch for the id inside it. The id goes to an action, which scopes it to the user: `ReceiptQueryImpl` looks up a purchase by id **and** buyer, so another user's receipt is "not found" (`StoreWorkflowTest.aReceiptOfAnotherUser_isNotFound`).
 2. **The scope crosses the wire.** In the remote hosts, whatever the presenter puts in its scope reaches the client. It must not carry a field the screen does not show; a value the screen shows masked is masked by the presenter.
 
-Navigation itself is protected: in the remote hosts and in Vaadin, the URL the client sends back is checked against the server's signature, and a tampered one is replaced by the current state ([protocol, §13](bridge-skeleton-protocol.md#13-navigation-and-url-signing)). In teavm.web, which signs on the client, the signature only guards against stale links; the REST policies are what protect the data.
+Navigation itself is protected: in the remote hosts and in Vaadin, the URL the client sends back is checked against the server's signature, and a tampered one is replaced by the current state ([protocol, §13](bridge-skeleton-protocol.md#13-navigation-and-url-signing)). In teavm.web, which signs on the client, the signature only guards against stale links; the actions' implementations are what protect the data.
 
 ---
 
@@ -280,12 +201,6 @@ The authentication token of a remote host — the persistent token — is kept i
 
 ---
 
-## Remote Transactions
-
-A REST client can make several calls atomic (`/api/tx/begin`, `commit`, `rollback`, with the `X-Tx-Id` header). A transaction belongs to the client context that opened it, within the user's namespace — `user:<id>:<X-Client-Id>` when authenticated, `anon:<X-Client-Id>` without security — and a write without the header while that client has a transaction open is refused, so a lost header cannot split an atomic block. The ownership model and its evolution: [remote-transaction-identity-and-ownership.md](remote-transaction-identity-and-ownership.md).
-
----
-
 ## Known Limitations and Hardening
 
 The reference implementation favors clarity over a hardened deployment. Before production, weigh these:
@@ -293,12 +208,12 @@ The reference implementation favors clarity over a hardened deployment. Before p
 | Area | As implemented | Consequence | Hardening |
 |------|----------------|-------------|-----------|
 | Password storage | SCRAM-SHA-256 verifiers, 4096 PBKDF2 iterations | A database leak costs one PBKDF2 run per guessed password | More iterations as clients allow (each verifier keeps its count); a server-side pepper |
-| Remote transactions | One per user at a time, its other begins queued (4, 10 s); counted in each instance's memory | A user that reaches N instances can hold N transactions, each a pooled connection | Route a client to one instance (`X-Client-Id`); keep each instance's global cap below its pool |
+| Writes carried out once | The answers of writes, by `X-Request-Id`, are kept in each instance's memory for two minutes | A write sent again to another instance is carried out again | Route an API client to one instance (by its `Authorization` header — [running-several-instances.md](running-several-instances.md)) |
 | Per-address limit | In each instance's memory; the address is the connection's | With N instances, up to N times the limit; behind a proxy every client is the proxy | Limit per address at the proxy |
 | Persistent token revocation | Removed from the client on logout; worthless once the user's password, roles or login change (it carries the user's stamp) | A copied token is valid for 30 days while the user stays as it was | A server-side list of persistent tokens |
 | Sessions | In the database, held in each instance's memory once read; a change told to the other instances over their mesh | Without the mesh (`cluster.peers`), a session ended on one instance stays valid on another that holds it, until its access token expires (30 min); the mesh's messages, session ids included, are not encrypted by it | Run the mesh between instances that share `security.jwt.secret`; `wss://` addresses outside a private network |
 | Remote channel cryptography | Sensitive values are ciphered per connection (ECDH P-256, HKDF, AES-GCM); scopes and events are not encrypted by the protocol | Their confidentiality rests on TLS | Run only over HTTPS/WSS; keep `[remote] signingKey` secret, and share it only among instances that must accept each other's sessions |
-| Data policies | Apply only at the REST API | Server-side presenters must scope client-provided ids themselves | Review each query that takes an id from an event |
+| Authorization per action | Each implementation states its own rule, in code | A new action is only as safe as the rule written for it | Review each new action's implementation: whose rows it reaches, which ids from the request it trusts |
 
 ---
 
@@ -306,16 +221,11 @@ The reference implementation favors clarity over a hardened deployment. Before p
 
 | Topic | Decision |
 |-------|----------|
-| Where authorization lives | At the REST API, by data access policies; in server-side hosts, in the presenter |
-| Roles | ADMIN, CUSTOMER, MANAGER; a role carries no permissions — the policies grant by role name |
-| Policy declaration | Java, with projections for the fields and criteria for the rows |
-| Several roles | Resolved row by row |
-| Forbidden request | 403 naming the fields; the client is not sent the policy |
-| Filter and ordering | Only fields read as they are |
-| Writing | Fields per grant for create and update; the row scope on update (before and after) and delete; masked values never written; relations by key |
-| No projection | The entity's default shape, trimmed to what the requester may read |
-| Masks | Textual fields only |
-| Relations | Each entity follows its own policy wherever it appears |
-| Purchases | A receipt: customers read and create their own; only an ADMIN changes or deletes |
-| Price of an item | Decided by the server, from the product, in the `INSERT` and in an update of the price or the product |
-| Disjunction of row scopes | Alternative groups (`anyOf`) in every criteria, server-side only; a client's search over columns is a provisioned field (`translateAny`) |
+| Where authorization lives | In the implementation of each action, the same for a presenter in the process and for a call over REST |
+| What crosses the network | The actions the screens use, each with its request values; no criteria, no projections, no repository API |
+| Session | Required for every action but the sign-in ones and the product image; refused before the request is read |
+| Roles | ADMIN, CUSTOMER, MANAGER; a role carries no permissions — an action that needs one checks it |
+| Expected failures | An item of an `ApiError` enum, with its status and code (`purchase.INVALID_ITEM`); anything else is `api.INTERNAL`, detail only in the log |
+| Purchases | Recorded for the user of the session; read only by their buyer |
+| Price of an item | Decided by the server, from the product, in the `INSERT` |
+| JWT secret | Required wherever the actions run; no unsecured mode |

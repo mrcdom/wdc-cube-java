@@ -6,11 +6,7 @@ import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
 import { type Message, t, tm } from "@root/utils/I18n"
-
-// :: Actions (must match server-side presenter)
-
-const ON_BUY = 1
-const ON_BACK = 3
+import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
@@ -117,12 +113,12 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
   // :: Emissors
 
   readonly emitBack = () => {
-    bridge.submit(this.vsid, ON_BACK)
+    bridge.submit(this.vsid, Contract.CartScope.ON_OPEN_PRODUCTS)
   }
 
   readonly emitBuy = () => {
-    bridge.submit(this.vsid, ON_BUY)
+    bridge.submit(this.vsid, Contract.CartScope.ON_BUY)
   }
 }
 
-export default BaseViewClass.FC(CartViewClass, "7eb485e5f843")
+export default BaseViewClass.FC(CartViewClass, Contract.CartScope.CLASS_ID)

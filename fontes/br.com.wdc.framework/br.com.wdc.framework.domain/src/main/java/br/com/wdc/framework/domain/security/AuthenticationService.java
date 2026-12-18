@@ -21,9 +21,6 @@ public interface AuthenticationService {
      * @param serverSignature the server's SCRAM signature (Base64) over the exchange: what the client checks against
      *                        {@link Scram.ClientResponse#serverIsAuthentic}; {@code null} on a refresh or a sign-in by
      *                        persistent token, which prove nothing about the password
-     * @param userStamp       what the user was when signed in — the login, the roles and the password's verifier, as one
-     *                        digest ({@link #userStamp}) — taken from the very row the proof was checked against; it stays
-     *                        in the server (the API's answer does not carry it), and {@code null} where it is not known
      */
     record AuthResult(
             Long userId,
@@ -31,8 +28,7 @@ public interface AuthenticationService {
             String refreshToken,
             Instant expiresAt,
             String publicKey,
-            String serverSignature,
-            String userStamp) {}
+            String serverSignature) {}
 
     /**
      * The server's challenge for one user's sign-in: a single-use {@code nonce} and the parameters of the user's
@@ -71,27 +67,18 @@ public interface AuthenticationService {
 
     /**
      * Ends every session of the user — on every instance — so that no token decides with what the user no longer is:
-     * called when the user's roles or login change, or the user is deleted. A service that keeps no sessions of its own
-     * (a client's) has none to end.
+     * called when the user's login, password or roles change, or the user is deleted. A service that keeps no sessions
+     * of its own (a client's) has none to end.
      */
     default void endSessionsOf(Long userId) {
         // no sessions kept here
     }
 
     /**
-     * Whether whoever signs in through this service keeps the session it opens: a client does, to call the API with
-     * it. A view whose presenters run in the server does not — it proves the password through the service, and the
-     * session of the API it would leave behind is ended at once.
-     */
-    default boolean holdsSession() {
-        return true;
-    }
-
-    /**
      * What the user's sessions stand on now — the login, the roles and the password's verifier — as one value, which
-     * changes when any of them does (a password written again gets a new salt). Compared with what a sign-in kept
-     * ({@link AuthResult#userStamp}), it tells whether the user is still what they signed in as. {@code null} when there
-     * is no such user, or the service cannot tell (a client's).
+     * changes when any of them does (a password written again gets a new salt). A persistent token carries the one it
+     * was made with, and signs in only while the user is still that. {@code null} when there is no such user, or the
+     * service cannot tell (a client's).
      */
     default String userStamp(Long userId) {
         return null;

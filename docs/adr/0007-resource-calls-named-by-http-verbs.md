@@ -1,7 +1,7 @@
 # 0007. Resource calls are named by HTTP-like verbs; writes open the transaction
 
 - **Date:** 2026-11-23 (calls replace the presentation services); 2026-11-24 (HTTP-like verbs, bases in the framework)
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0041](0041-presenters-reach-the-server-through-actions.md) (the calls became actions)
 
 ## Context
 
@@ -42,4 +42,4 @@ What fits no verb gets one of its own and extends `ResourceCall<R>` directly: `C
 - **Presentation services.** Replaced on 2026-11-23.
 - **A generic `XxxCall` with a `ShoppingCall` base.** Replaced on 2026-11-24 by the verb bases.
 
-See [data-layer.md → Resource Calls](../data-layer.md#resource-calls--actions-on-a-resource-as-objects) and the [presentation README](../../fontes/br.com.wdc.store/br.com.wdc.store.presentation/README.md#calls).
+See [data-layer.md → Actions](../data-layer.md#actions--what-the-presenters-ask-of-the-server) and the [presentation README](../../fontes/br.com.wdc.store/br.com.wdc.store.presentation/README.md#actions).

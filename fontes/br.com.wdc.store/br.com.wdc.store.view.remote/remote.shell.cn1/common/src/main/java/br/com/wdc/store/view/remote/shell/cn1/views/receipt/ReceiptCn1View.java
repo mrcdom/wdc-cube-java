@@ -14,6 +14,7 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.ReceiptScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -28,7 +29,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.BackButton;
 
 /**
- * Purchase receipt (classId {@value #CLASS_ID}) — mirrors React: green success alert, card with
+ * Purchase receipt (classId {@value ReceiptScope#CLASS_ID}) — mirrors React: green success alert, card with
  * header (icon + title) and the body in a monospaced font with the table (Date, ITEM/QTY/PRICE,
  * items and TOTAL), plus the "Back to products" link.
  */
@@ -36,8 +37,6 @@ public class ReceiptCn1View extends AbstractCn1View {
 
     private static final ReceiptSel sel = ReceiptSel.INSTANCE;
 
-    public static final String CLASS_ID = "e8d0bd8ae3bc";
-    private static final int EVT_BACK = 1;
 
     /**
      * Widths (mm) of the QTY and PRICE columns — shared with {@link ReceiptItemCn1View}. Kept narrow: on a phone the
@@ -150,7 +149,8 @@ public class ReceiptCn1View extends AbstractCn1View {
 
                 // back
                 dom.container(new FlowLayout(Component.LEFT, Component.CENTER), null, actions -> {
-                    dom.add(new BackButton(Texts.text(StoreMessages.RECEIPT_BACK_TO_PRODUCTS), () -> submit(EVT_BACK)), null);
+                    dom.add(new BackButton(Texts.text(StoreMessages.RECEIPT_BACK_TO_PRODUCTS),
+                            () -> submit(ReceiptScope.ON_OPEN_PRODUCTS)), null);
                 });
             });
         });

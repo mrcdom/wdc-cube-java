@@ -15,6 +15,7 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.LoginScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.SecretValue;
@@ -29,7 +30,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * Login screen (classId {@value #CLASS_ID}) — mirrors the React design: EXPANDED layout (blue hero
+ * Login screen (classId {@value LoginScope#CLASS_ID}) — mirrors the React design: EXPANDED layout (blue hero
  * on the left + card on the right) or COMPACT (card only), depending on the width. Card with a blue
  * banner, "Welcome", labels and hints on the inputs and the demo access hint.
  */
@@ -37,8 +38,6 @@ public class LoginCn1View extends AbstractCn1View {
 
     private static final LoginSel sel = LoginSel.INSTANCE;
 
-    public static final String CLASS_ID = "c677cda52d14";
-    private static final int EVT_LOGIN = 1;
     /** Width (mm) of the form card when expanded — density-independent (see util.Px). */
     private static final float CARD_WIDTH_MM = 90f;
 
@@ -219,10 +218,10 @@ public class LoginCn1View extends AbstractCn1View {
 
     private void doLogin() {
         Map<String, Object> form = new HashMap<>();
-        form.put("p.userName", user.getText());
+        form.put(LoginScope.P_USER_NAME, user.getText());
         // ciphered with the connection key when the message goes out
-        form.put("p.password", new SecretValue(pass.getText()));
-        submit(EVT_LOGIN, form);
+        form.put(LoginScope.P_PASSWORD, new SecretValue(pass.getText()));
+        submit(LoginScope.ON_ENTER, form);
     }
 
     @Override

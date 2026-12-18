@@ -2,8 +2,8 @@
 """
 Checks the compose setup end to end, from outside, with nothing but Python's standard library: both instances ready
 and connected on their mesh, a sign-in through nginx whose token works on both instances, a session ended on one
-instance refused by the other, nginx's limits on /api/auth and /api/tx/begin, the mesh's path kept off nginx, and
-Prometheus scraping both instances.
+instance refused by the other, a product's image served by both, nginx's limit on /api/auth, the mesh's path kept off
+nginx, and Prometheus scraping both instances.
 Run it after `docker compose up -d --wait`. Each check prints PASS or FAIL; the exit code is 1 when any failed.
 """
 import base64
@@ -102,8 +102,8 @@ def ready(base):
 
 
 def purchases(base, token):
-    """An authenticated call: the status of counting the user's purchases."""
-    return call(base, "/api/repo/purchase/count", {}, token)[0]
+    """An authenticated call: the status of listing the user's purchases."""
+    return call(base, "/api/purchases", token=token)[0]
 
 
 def mesh_connected():
@@ -126,7 +126,7 @@ if check(f"{USER} signs in through nginx", session is not None and bool(session.
     token = session["accessToken"]
     check("the token works on instance A", purchases(STORE_A, token) == 200)
     check("and on instance B", purchases(STORE_B, token) == 200)
-    call(STORE_A, "/api/auth/logout", {"refreshToken": session["refreshToken"]})
+    call(STORE_A, "/api/auth/logout", {"token": session["refreshToken"]})
     time.sleep(1)
     check("signed out on A, the token is refused by B (the mesh told it)", purchases(STORE_B, token) == 401)
     check("and by A", purchases(STORE_A, token) == 401)
@@ -135,14 +135,11 @@ check("a challenge asked of A is answered on B", sign_in(STORE_A, USER, PASSWORD
 
 admin = sign_in(STORE_A, "admin", "admin")
 if check("admin signs in on A", admin is not None):
-    image_path = "/api/repo/product/0/image"
-    _, original = call(STORE_B, image_path)  # B now holds it
-    changed = original + b"changed"
-    status, _ = call(STORE_A, image_path, token=admin["accessToken"], method="PUT", raw=changed)
-    check("an image changed on A", status == 200)
-    time.sleep(1)
-    check("is served changed by B (the mesh told it)", call(STORE_B, image_path)[1] == changed)
-    call(STORE_A, image_path, token=admin["accessToken"], method="PUT", raw=original)
+    _, products = call(STORE_A, "/api/products", token=admin["accessToken"])
+    image_path = f"/api/products/{json.loads(products)[0]['id']}/image"
+    _, image_a = call(STORE_A, image_path)
+    _, image_b = call(STORE_B, image_path)
+    check("a product's image is served by both instances", image_a[:4] == b"\x89PNG" and image_a == image_b)
 
 statuses = [call(NGINX, "/api/auth/challenge", {"userName": "nobody"})[0] for _ in range(100)]
 check(f"nginx limits /api/auth per address ({statuses.count(429)} of 100 answered 429)", 429 in statuses)
@@ -150,9 +147,6 @@ check(f"nginx limits /api/auth per address ({statuses.count(429)} of 100 answere
 for path in ("/cluster", "/cluster/", "/cluster//"):
     status, body = call(NGINX, path)
     check(f"nginx keeps {path} to itself", status == 404 and b"nginx" in body)
-
-statuses = [call(NGINX, "/api/tx/begin/", {})[0] for _ in range(100)]
-check(f"nginx limits /api/tx/begin/ as /api/tx/begin ({statuses.count(429)} of 100 answered 429)", 429 in statuses)
 
 check("Prometheus scrapes both instances", wait_for(targets_up, 60))
 

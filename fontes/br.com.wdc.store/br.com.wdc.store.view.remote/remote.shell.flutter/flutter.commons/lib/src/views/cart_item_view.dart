@@ -1,19 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/view_contract.dart';
 import '../utils/format_utils.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
-
-/// Actions (the row's: CartScope.CartItemScope on the server)
-const _onRemove = 1;
-const _onModifyQuantity = 2;
 
 /// CartItemView — a row of the cart: a view of its own, whose actions are the
 /// row's (no product id goes back).
 class CartItemView extends BaseView {
   const CartItemView({super.key, required super.vsid});
 
-  static const viewId = 'c8a1f0e2b7d4';
+  static const viewId = CartItemScope.classId;
 
   @override
   State<CartItemView> createState() => _CartItemViewState();
@@ -63,9 +60,9 @@ class _CartItemViewState extends BaseViewState<CartItemView> {
   }
 
   void _emitModifyQuantity(int quantity) {
-    setFormField('p.quantity', quantity);
-    submit(_onModifyQuantity);
+    setFormField(CartItemScope.pQuantity, quantity);
+    submit(CartItemScope.onModifyQuantity);
   }
 
-  void _emitRemove() => submit(_onRemove);
+  void _emitRemove() => submit(CartItemScope.onRemove);
 }

@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import java.util.function.ToLongFunction;
 
 import javax.sql.DataSource;
 
@@ -17,13 +16,10 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinator;
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionStats;
 import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
 import io.agroal.api.AgroalDataSource;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
-import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -43,9 +39,9 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
  * <b>Metrics</b>, in Prometheus format at {@code GET /metrics}, only when {@code management.token} is set, and only
  * with {@code Authorization: Bearer <token>}: the JVM (memory, GC, threads, CPU, uptime), every HTTP request by method,
  * route and status ({@code http.server.requests}), and the WDC Store's own — sign-ins by outcome, sessions (live,
- * renewed), the remote views (live sessions, each message's handling) and the REST API's remote transactions. What the
- * lower layers count goes to Micrometer's global registry, to which this one is added; the framework's numbers (remote
- * transactions, remote views) are read from what it exposes.
+ * renewed) and the remote views (live sessions, each message's handling). What the lower layers count goes to
+ * Micrometer's global registry, to which this one is added; the framework's numbers (remote views) are read from what it
+ * exposes.
  * <p>
  * <b>Health</b>, open, for load balancers: {@code GET /health/live} (the process answers; also {@code /health}) and
  * {@code GET /health/ready} (the database answers; 503 when it does not), with how many other instances are connected,
@@ -64,7 +60,6 @@ public final class Observability {
     private final String token;
     private final Supplier<DataSource> dataSource;
     private final Supplier<RemoteApplicationRegistry<?>> remoteApps;
-    private final Supplier<RemoteTransactionCoordinator> transactions;
     private final Supplier<StoreCluster> cluster;
     private final PrometheusMeterRegistry registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
 
@@ -72,15 +67,13 @@ public final class Observability {
      * @param token        the token {@code /metrics} asks for; {@code null} or blank keeps the route out
      * @param dataSource   what the readiness check asks
      * @param remoteApps   the remote view sessions, once the host is configured
-     * @param transactions the REST API's remote transactions, when there is a coordinator
      * @param cluster      the mesh to the other instances, when there is one
      */
     public Observability(String token, Supplier<DataSource> dataSource, Supplier<RemoteApplicationRegistry<?>> remoteApps,
-            Supplier<RemoteTransactionCoordinator> transactions, Supplier<StoreCluster> cluster) {
+            Supplier<StoreCluster> cluster) {
         this.token = token == null || token.isBlank() ? null : token.trim();
         this.dataSource = dataSource;
         this.remoteApps = remoteApps;
-        this.transactions = transactions;
         this.cluster = cluster;
     }
 
@@ -116,7 +109,6 @@ public final class Observability {
         new UptimeMetrics().bindTo(registry);
         bindSessions();
         bindRemoteViews(cleanUp);
-        bindRemoteTransactions();
         bindCluster();
         if (token == null) {
             LOG.info("Metrics off: management.token is not set");
@@ -157,33 +149,6 @@ public final class Observability {
                 .register(registry);
     }
 
-    private void bindRemoteTransactions() {
-        Gauge.builder("store.remote.transactions.open", () -> {
-            var stats = stats();
-            return stats == null ? 0 : stats.openNow();
-        })
-                .description("REST remote transactions open now")
-                .register(registry);
-        var events = new LinkedHashMap<String, ToLongFunction<RemoteTransactionStats>>();
-        events.put("begun", RemoteTransactionStats::begun);
-        events.put("committed", RemoteTransactionStats::committed);
-        events.put("rolledback", RemoteTransactionStats::rolledBack);
-        events.put("reaped", RemoteTransactionStats::reaped);
-        events.put("refused", RemoteTransactionStats::rejectedByLimit);
-        events.forEach((event, read) -> FunctionCounter.builder("store.remote.transactions", this, self -> {
-            var stats = self.stats();
-            return stats == null ? 0 : read.applyAsLong(stats);
-        })
-                .description("REST remote transactions, by what happened to them")
-                .tag("event", event)
-                .register(registry));
-    }
-
-    private RemoteTransactionStats stats() {
-        var coordinator = transactions.get();
-        return coordinator == null ? null : coordinator.stats();
-    }
-
     // :: Routes
 
     /** Times every request, and adds {@code /metrics} and the health checks. */
@@ -212,7 +177,7 @@ public final class Observability {
                 .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
     }
 
-    /** The route as declared ({@code /api/repo/product/{id}/image}), not the address, so that the series stay few. */
+    /** The route as declared ({@code /api/products/{productId}/image}), not the address, so that the series stay few. */
     private static String routeOf(Context ctx) {
         try {
             var endpoint = ctx.endpoints().matchedHttpEndpoint();

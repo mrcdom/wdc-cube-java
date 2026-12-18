@@ -12,6 +12,7 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.ProductScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -28,7 +29,7 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.QtyStepper;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * Product detail (classId {@value #CLASS_ID}) — mirrors the React design: title + divider,
+ * Product detail (classId {@value ProductScope#CLASS_ID}) — mirrors the React design: title + divider,
  * description card, a row with price/quantity on the left and image on the right, and the action bar
  * (Back / Add to Cart). The quantity is controlled locally (stepper − value +).
  */
@@ -36,9 +37,6 @@ public class ProductCn1View extends AbstractCn1View {
 
     private static final ProductSel sel = ProductSel.INSTANCE;
 
-    public static final String CLASS_ID = "48b693f67410";
-    private static final int EVT_BACK = 1;
-    private static final int EVT_ADD_TO_CART = 2;
     // Dimensions in mm (density-independent) — see util.Px.
     private static final float DETAIL_MM = 28f;
     private static final float DIVIDER_H_MM = 0.6f;
@@ -89,7 +87,8 @@ public class ProductCn1View extends AbstractCn1View {
 
             // actions: Back + Add to Cart
             dom.container(new FlowLayout(Component.CENTER, Component.CENTER), null, actions -> {
-                dom.add(new BackButton(Texts.text(StoreMessages.PRODUCT_BACK), () -> submit(EVT_BACK)), null);
+                dom.add(new BackButton(Texts.text(StoreMessages.PRODUCT_BACK),
+                        () -> submit(ProductScope.ON_OPEN_PRODUCTS)), null);
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.PRODUCT_ADD_TO_CART));
@@ -173,8 +172,8 @@ public class ProductCn1View extends AbstractCn1View {
 
     private void addToCart() {
         Map<String, Object> form = new HashMap<>();
-        form.put("p.quantity", quantity);
-        submit(EVT_ADD_TO_CART, form);
+        form.put(ProductScope.P_QUANTITY, quantity);
+        submit(ProductScope.ON_ADD_TO_CART, form);
     }
 
     @Override

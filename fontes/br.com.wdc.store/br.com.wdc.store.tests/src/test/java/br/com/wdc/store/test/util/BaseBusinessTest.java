@@ -13,6 +13,7 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.CryptoProvider;
 import br.com.wdc.framework.domain.security.JceCryptoProvider;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
@@ -65,6 +66,10 @@ public class BaseBusinessTest {
         cleanUp.push(() -> CryptoProvider.BEAN.set(null));
 
         StoreRepositoryBootstrap.initialize(ds, cleanUp);
+        StoreRepositoryBootstrap.initializeSecurity(TestEnvironment.JWT_SECRET, cleanUp);
+
+        // the presenters reach the server through the actions, here in the same process
+        StoreApiImpls.start(cleanUp);
     }
 
     @AfterClass

@@ -10,13 +10,17 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.ClassRule;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.ExternalResource;
 
+import br.com.wdc.store.scripts.sgbd.DBReset;
+import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
- * The API answers a request only once its whole body arrived, even on a route that does not read the body (a rollback)
- * or that refuses the request before reading it (a path id that is not a number, an X-Tx-Id it does not know). An
+ * The API answers a request only once its whole body arrived, even when it refuses the request before reading it (no
+ * session, a path id that is not a number, a route that does not exist). An
  * answer sent with the body still on its way makes the server close the connection with data unread: that resets it,
  * and the client may lose the very answer it was sent ("HTTP/1.1 header parser received no bytes"), or send its next
  * request on a connection already closing.
@@ -25,6 +29,9 @@ public class UnreadRequestBodyTest {
 
     @ClassRule
     public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST);
+
+    @Rule
+    public ExternalResource resetDb = new ResetDatabaseRule(env);
 
     private static final int BODY = 400_000;
 
@@ -52,7 +59,7 @@ public class UnreadRequestBodyTest {
             out.flush();
             var first = readResponse(in);
 
-            out.write(("GET /api/tx/status HTTP/1.1\r\nHost: localhost\r\nX-Client-Id: c\r\nX-Tx-Id: t\r\n\r\n")
+            out.write(("GET /api/products/" + DBReset.COFFEE_MAKER_ID + "/image HTTP/1.1\r\nHost: localhost\r\n\r\n")
                     .getBytes(StandardCharsets.ISO_8859_1));
             out.flush();
             var second = readResponse(in);
@@ -75,29 +82,27 @@ public class UnreadRequestBodyTest {
         var lower = head.toString()
                 .toLowerCase();
         var at = lower.indexOf("content-length:");
+        var body = "";
         if (at >= 0) {
             int length = Integer.parseInt(lower.substring(at + 15, lower.indexOf("\r\n", at))
                     .trim());
-            in.readNBytes(length);
+            body = new String(in.readNBytes(length), StandardCharsets.ISO_8859_1);
         }
-        return head.toString();
+        return head.toString() + body;
     }
 
     @Test
-    public void aRouteThatDoesNotReadTheBody() throws Exception {
-        assertEquals("HTTP/1.1 200 OK", answerOnlyAfterTheWholeBody("POST", "/api/tx/rollback",
-                "X-Client-Id: c\r\nX-Tx-Id: t\r\n"));
+    public void anActionRefusedForWantOfASession() throws Exception {
+        assertEquals("HTTP/1.1 401 Unauthorized", answerOnlyAfterTheWholeBody("POST", "/api/purchases", ""));
     }
 
     @Test
     public void aRouteThatRefusesThePath() throws Exception {
-        assertEquals("HTTP/1.1 400 Bad Request", answerOnlyAfterTheWholeBody("PUT", "/api/repo/product/abc/image",
-                ""));
+        assertEquals("HTTP/1.1 400 Bad Request", answerOnlyAfterTheWholeBody("GET", "/api/products/abc/image", ""));
     }
 
     @Test
-    public void aRouteThatRefusesTheTransaction() throws Exception {
-        assertEquals("HTTP/1.1 410 Gone", answerOnlyAfterTheWholeBody("POST", "/api/repo/product/count",
-                "X-Client-Id: c\r\nX-Tx-Id: unknown\r\n"));
+    public void aRouteThatDoesNotExist() throws Exception {
+        assertEquals("HTTP/1.1 404 Not Found", answerOnlyAfterTheWholeBody("POST", "/api/nothing-here", ""));
     }
 }

@@ -4,20 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
-
-/// Actions
-const _onOpenReceipt = 1;
-const _onPageChange = 2;
-const _onPageSizeChange = 3;
 
 /// PurchasesPanel — paginated order history.
 class PurchasesPanel extends BaseView {
   const PurchasesPanel({super.key, required super.vsid});
 
-  static const viewId = 'b3c4d5e6f7a8';
+  static const viewId = PurchasesPanelScope.classId;
 
   @override
   State<PurchasesPanel> createState() => _PurchasesPanelState();
@@ -50,8 +46,8 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
     final capacity = (_lastHeight / itemHeight).floor().clamp(1, 100);
     final currentPageSize = (scope['pageSize'] as num?)?.toInt() ?? 0;
     if (capacity == currentPageSize) return;
-    setFormField('p.capacity', capacity);
-    submit(_onPageSizeChange);
+    setFormField(PurchasesPanelScope.pCapacity, capacity);
+    submit(PurchasesPanelScope.onItemSizeCapacityChanged);
   }
 
   void _measureFirstItem() {
@@ -197,13 +193,13 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
   }
 
   void _emitOpenReceipt(Map<String, dynamic> purchase) {
-    setFormField('p.purchaseId', purchase['id']);
-    submit(_onOpenReceipt);
+    setFormField(PurchasesPanelScope.pPurchaseId, purchase['id']);
+    submit(PurchasesPanelScope.onOpenReceipt);
   }
 
   void _emitPageChange(int page) {
-    setFormField('p.page', page);
-    submit(_onPageChange);
+    setFormField(PurchasesPanelScope.pPage, page);
+    submit(PurchasesPanelScope.onPageChange);
   }
 }
 

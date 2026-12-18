@@ -157,6 +157,18 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		};
 	}
 
+	/** A load off the turn of the actions runs on a virtual thread. */
+	@Override
+	protected void startOffTurn(Runnable call) {
+		Thread.ofVirtual().name("store-delivery").start(call);
+	}
+
+	/** A load's answer goes where the presenters run, as an action does. */
+	@Override
+	protected void dispatch(Runnable answer) {
+		this.runPresenterAction(answer);
+	}
+
 	@Override
 	public void runAction(Runnable action) {
 		runPresenterAction(action);

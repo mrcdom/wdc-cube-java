@@ -12,8 +12,8 @@ abstract final class StoreI18n {
     language = messages.languageOf(tag ?? PlatformDispatcher.instance.locale.toLanguageTag());
   }
 
-  /// The text of [key] in the current language, each `{name}` replaced by its argument.
-  static String text(String key, [Map<String, String>? args]) => messages.text(language, key, args);
+  /// The text of [key] in the current language, each placeholder replaced by its argument, formatted by its type.
+  static String text(String key, [Map<String, Object?>? args]) => messages.text(language, key, args);
 
   /// The text of a presenter message as it travels (`{"key", "args"}`), in the current language.
   static String message(Object? message) => messages.translate(language, message);

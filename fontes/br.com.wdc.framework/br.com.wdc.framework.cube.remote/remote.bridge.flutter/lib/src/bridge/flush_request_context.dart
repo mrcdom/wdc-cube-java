@@ -41,6 +41,15 @@ class FlushRequestContext {
   Timer? _submittingTimeout;
   final Set<int> _userRequestIds = {};
 
+  /// The messages held since a navigation's message that said loads are
+  /// still pending (§9.3), in the order they came; `null` when nothing is
+  /// held.
+  List<Map<String, dynamic>>? _held;
+
+  /// Ends the hold when the message that says the loads are answered does
+  /// not come in time.
+  Timer? _holdTimer;
+
   FlushRequestContext(this.app) {
     // Restore request counter from platform storage (survives F5)
     final restored = app.onRestoreRequestSeq?.call() ?? 0;
@@ -246,6 +255,7 @@ class FlushRequestContext {
     _bootstrapPending = false;
     _channel = null;
     app.isConnected = false;
+    _releaseHeld();
     app.dataSecurity.reset();
     _stopKeepAliveChecks();
     _cancelPendingKeepAlive();
@@ -258,6 +268,7 @@ class FlushRequestContext {
     _isConnecting = false;
     _isReady = false;
     _bootstrapPending = false;
+    _releaseHeld();
     app.dataSecurity.reset();
     _stopKeepAliveChecks();
     _cancelPendingKeepAlive();
@@ -275,6 +286,11 @@ class FlushRequestContext {
     _isReady = false;
     _bootstrapPending = false;
     _channel = null;
+    // What is held came on this connection, which the host counts as
+    // delivered: it is applied, with its key — its storage and the requests it
+    // answered included (§15.3: a reattached session then sends every scope
+    // whole).
+    _releaseHeld();
     app.dataSecurity.reset();
     app.isConnected = false;
     _stopKeepAliveChecks();
@@ -295,6 +311,51 @@ class FlushRequestContext {
 
     final response = jsonDecode(rawMessage) as Map<String, dynamic>;
 
+    final held = _held;
+    if (held != null) {
+      held.add(response);
+      if (response['pending'] != true) {
+        _releaseHeld();
+      }
+      return;
+    }
+    if (response['uri'] != null && response['pending'] == true) {
+      // A navigation whose loads are still on their way: the screen the user
+      // is on stays until they are answered.
+      _held = [response];
+      _holdTimer = Timer(pendingHold, _releaseHeld);
+      return;
+    }
+
+    _applyMessages([response]);
+  }
+
+  /// Applies the messages held, in order, in one drawing.
+  void _releaseHeld() {
+    final held = _held;
+    if (held == null) return;
+    _held = null;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _applyMessages(held);
+  }
+
+  /// Applies the host's messages, in order, all of them before the next
+  /// frame.
+  void _applyMessages(List<Map<String, dynamic>> responses) {
+    for (final response in responses) {
+      _applyMessage(response);
+    }
+
+    flush();
+    if (_userRequestIds.isNotEmpty) {
+      _startSubmitting();
+    } else {
+      _stopSubmitting();
+    }
+  }
+
+  void _applyMessage(Map<String, dynamic> response) {
     if (response['releasedViews'] != null) {
       app.viewGarbageCollector.release(
         response['releasedViews'] as List<dynamic>,
@@ -323,13 +384,6 @@ class FlushRequestContext {
 
     if (response['scopes'] != null) {
       app.applyScopes(response['scopes'] as List<dynamic>);
-    }
-
-    flush();
-    if (_userRequestIds.isNotEmpty) {
-      _startSubmitting();
-    } else {
-      _stopSubmitting();
     }
   }
 

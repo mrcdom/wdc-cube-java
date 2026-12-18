@@ -47,8 +47,8 @@
 
   <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
   <script type="module">
-    // The sign-in's cryptography is the API explorer's (SCRAM-SHA-256 over Web Crypto)
-    import { scramResponse } from '../api.docs/js/core/crypto.js';
+    // The sign-in's cryptography (SCRAM-SHA-256 over Web Crypto)
+    import { scramResponse } from './js/crypto.js';
 
     // ── Swagger UI ─────────────────────────────────────────────────────────
     const ui = SwaggerUIBundle({
@@ -99,7 +99,7 @@
         // 3. Sign in
         const login = await postJson('/api/auth/login', { userName, proof, nonce: challenge.data.nonce });
         if (login.response.status === 429) {
-          setStatus('err', 'Too many failed sign-ins: try again in ' + (login.data.retryAfter ?? 'a few') + ' s');
+          setStatus('err', 'Too many failed sign-ins: try again in ' + (login.data.params?.seconds ?? 'a few') + ' s');
           return;
         }
         if (!login.response.ok) { setStatus('err', 'Invalid credentials'); return; }
@@ -110,7 +110,7 @@
         refreshTokenStr = login.data.refreshToken;
 
         // 4. The bearer token for Swagger UI's calls
-        ui.preauthorizeApiKey('bearerAuth', login.data.accessToken);
+        ui.preauthorizeApiKey('bearer', login.data.accessToken);
 
         setStatus('ok', 'Signed in as ' + userName);
       } catch (e) {
@@ -120,10 +120,10 @@
 
     async function doLogout() {
       if (refreshTokenStr) {
-        await postJson('/api/auth/logout', { refreshToken: refreshTokenStr }).catch(() => {});
+        await postJson('/api/auth/logout', { token: refreshTokenStr }).catch(() => {});
         refreshTokenStr = null;
       }
-      ui.preauthorizeApiKey('bearerAuth', '');
+      ui.preauthorizeApiKey('bearer', '');
       setStatus('', 'Not signed in');
     }
 

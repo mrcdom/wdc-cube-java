@@ -9,7 +9,7 @@ import br.com.wdc.store.view.swt.impl.CartItemViewSwt;
 /** A row of the cart: a view of its own, whose actions are the row's (no product id goes back). */
 class CartItemViewSwtRemote extends CartItemViewSwt {
 
-	public static final String CID = CartScope.CartItemScope.CLASS_ID;
+	public static final String CID = StoreViewContract.CartItemScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -19,8 +19,9 @@ class CartItemViewSwtRemote extends CartItemViewSwt {
 		this.vsid = vsid;
 		this.ctx = ctx;
 		this.scopeSupplier = this::scopeSupplierImpl;
-		this.onRemove = () -> this.ctx.submitEvent(this.vsid, 1, Map.of());
-		this.onModifyQuantity = qty -> this.ctx.submitEvent(this.vsid, 2, Map.of("p.quantity", qty));
+		this.onRemove = () -> this.ctx.submitEvent(this.vsid, StoreViewContract.CartItemScope.ON_REMOVE, Map.of());
+		this.onModifyQuantity = qty -> this.ctx.submitEvent(this.vsid, StoreViewContract.CartItemScope.ON_MODIFY_QUANTITY,
+				Map.of(StoreViewContract.CartItemScope.P_QUANTITY, qty));
 	}
 
 	private CartScope.CartItemScope scopeSupplierImpl() {

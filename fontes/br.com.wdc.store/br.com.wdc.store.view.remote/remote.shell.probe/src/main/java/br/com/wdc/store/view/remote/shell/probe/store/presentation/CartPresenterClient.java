@@ -9,28 +9,22 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.CartScope;
 
 /**
- * Client mirror of {@code CartPresenter} (classId {@value #CLASS_ID}).
- *
- * <pre>
- * Events:
- *   1 → onBuy()                              no params
- *   3 → onOpenProducts()                     no params
- * </pre>
- *
- * The rows are views of their own ({@link CartItemPresenterClient}), referred to by {@code rowsViewIds}.
+ * Client mirror of {@code CartPresenter} (classId {@value CartScope#CLASS_ID}).
+ * <p>
+ * Events: {@link CartScope}. The rows are views of their own ({@link CartItemPresenterClient}), referred to by
+ * {@code rowsViewIds}.
  */
 public class CartPresenterClient extends AbstractPresenterClient {
 
-    public static final String CLASS_ID = "7eb485e5f843";
-    
     public static Optional<CartPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(CLASS_ID, CartPresenterClient.class);
+        return client.firstPresenterByClass(CartScope.CLASS_ID, CartPresenterClient.class);
     }
 
     public static List<CartPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(CLASS_ID, CartPresenterClient.class);
+        return client.presentersByClass(CartScope.CLASS_ID, CartPresenterClient.class);
     }
 
     public CartPresenterClient(HostClient client, String vsid) {
@@ -41,12 +35,12 @@ public class CartPresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code CartPresenter.onBuy()}. */
     public HostResponse onBuy() throws InterruptedException, TimeoutException {
-        return submit(1);
+        return submit(CartScope.ON_BUY);
     }
 
     /** Triggers {@code CartPresenter.onOpenProducts()}. */
     public HostResponse onOpenProducts() throws InterruptedException, TimeoutException {
-        return submit(3);
+        return submit(CartScope.ON_OPEN_PRODUCTS);
     }
 
     // :: Scope accessors

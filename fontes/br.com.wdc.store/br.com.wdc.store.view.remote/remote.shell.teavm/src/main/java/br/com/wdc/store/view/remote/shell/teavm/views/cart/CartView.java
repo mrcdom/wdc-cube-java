@@ -7,16 +7,14 @@ import org.teavm.jso.dom.html.HTMLElement;
 
 import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.cart.CartSharedView;
 
 public class CartView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = CartScope.CLASS_ID;
-
-    private static final int ON_BUY = 1;
-    private static final int ON_BACK = 3;
+    public static final String VIEW_ID = StoreViewContract.CartScope.CLASS_ID;
 
     private final CartSharedView shared;
     private final CartScope adaptedScope = new CartScope();
@@ -26,8 +24,8 @@ public class CartView extends AbstractRemoteView {
 
         this.shared = new CartSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onBack = () -> submit(ON_BACK);
-        this.shared.onBuy = () -> submit(ON_BUY);
+        this.shared.onBack = () -> submit(StoreViewContract.CartScope.ON_OPEN_PRODUCTS);
+        this.shared.onBuy = () -> submit(StoreViewContract.CartScope.ON_BUY);
         // The rows are views of their own (CartItemView), referred to by id in the cart's order
         this.shared.rowElements = this::rowElements;
     }

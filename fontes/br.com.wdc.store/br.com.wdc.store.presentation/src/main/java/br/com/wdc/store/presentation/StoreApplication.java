@@ -37,6 +37,9 @@ public abstract class StoreApplication extends CubeApplication {
 
 	protected Subject subject;
 
+	/** The session of the store's API every action of the presenters goes with. */
+	protected final StoreSession session = new StoreSession();
+
 	protected CartManager cart;
 
 	// :: Getters and Setters
@@ -48,6 +51,10 @@ public abstract class StoreApplication extends CubeApplication {
 
 	public RootPresenter getRootPresenter() {
 		return (RootPresenter) this.presenterMap.get(RootKeys.PLACE.getId());
+	}
+
+	public StoreSession getSession() {
+		return this.session;
 	}
 
 	public Subject getSubject() {

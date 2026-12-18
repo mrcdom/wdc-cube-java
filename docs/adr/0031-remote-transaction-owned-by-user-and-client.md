@@ -1,7 +1,7 @@
 # 0031. A remote transaction belongs to the user's client context, not to the user alone
 
 - **Date:** 2026-11-27
-- **Status:** Accepted (supersedes the owner rule of [0010](0010-client-driven-remote-transactions.md)); the per-owner count is superseded by [0033](0033-one-remote-transaction-per-user-at-a-time.md)
+- **Status:** Superseded by [0041](0041-presenters-reach-the-server-through-actions.md)
 
 ## Context
 

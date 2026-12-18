@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinService;
@@ -80,6 +81,26 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
     @Override
     protected Map<String, Object> createAttributeMap() {
         return new ConcurrentHashMap<>();
+    }
+
+    /** A load off the turn of the actions runs on a virtual thread. */
+    @Override
+    protected void startOffTurn(Runnable call) {
+        Thread.ofVirtual().name("store-delivery").start(call);
+    }
+
+    /** A load's answer changes the screen holding the UI's lock, as a request does; a closed UI gets none. */
+    @Override
+    protected void dispatch(Runnable answer) {
+        var current = this.ui;
+        if (current == null || current.isClosing()) {
+            return;
+        }
+        try {
+            current.access(answer::run);
+        } catch (UIDetachedException gone) {
+            // the page went away: no screen to show the answer on
+        }
     }
 
     public StoreVaadinApplication(UI ui) {

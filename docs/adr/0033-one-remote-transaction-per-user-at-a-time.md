@@ -1,7 +1,7 @@
 # 0033. One remote transaction per user at a time: the other begins wait their turn
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (supersedes the lifecycle limits of [0010](0010-client-driven-remote-transactions.md) and the per-owner count of [0031](0031-remote-transaction-owned-by-user-and-client.md))
+- **Status:** Superseded by [0041](0041-presenters-reach-the-server-through-actions.md)
 
 ## Context
 

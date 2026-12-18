@@ -10,7 +10,10 @@ import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 
-import br.com.wdc.store.domain.product.ProductRepository;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductImageQuery;
 
 /**
  * The product images as SWT images, read from the repository away from the UI thread ({@link ImageLoads}).
@@ -89,9 +92,18 @@ public class ProductImageCache {
         return current;
     }
 
+    /** The product's image; {@code null} when the product has none, or no longer exists. */
     private static byte[] fetch(long productId) {
-        var repository = ProductRepository.BEAN.get();
-        return repository != null ? repository.fetchImage(productId) : null;
+        try {
+            return new ProductImageQuery()
+                    .withProductId(productId)
+                    .run(ApiSession.ANONYMOUS);
+        } catch (ApiException caught) {
+            if (caught.is(ProductError.NOT_FOUND)) {
+                return null;
+            }
+            throw caught;
+        }
     }
 
     private static void onUiThread(Display display, Runnable task) {

@@ -1,0 +1,97 @@
+package br.com.wdc.framework.api.server.javalin;
+
+import java.util.Comparator;
+import java.util.Locale;
+
+import br.com.wdc.framework.api.server.ApiDispatcher;
+import br.com.wdc.framework.api.server.ApiRegistry;
+import br.com.wdc.framework.api.server.ApiRequest;
+import io.javalin.config.JavalinConfig;
+import io.javalin.http.Context;
+import io.javalin.http.HandlerType;
+
+/**
+ * Publishes the actions of an {@link ApiRegistry} over HTTP, at {@code <prefix>/api}: one route of the web server per
+ * action, as the action declared it, each handed to the {@link ApiDispatcher}.
+ *
+ * <p>
+ * Every answer under {@code <prefix>/api} carries the same headers, errors and refusals included:
+ * <ul>
+ * <li><b>Security:</b> {@code X-Content-Type-Options: nosniff} (the browser does not guess a type other than the one
+ * declared), {@code X-Frame-Options: DENY} (no page frames the API), {@code Referrer-Policy: no-referrer}.</li>
+ * <li><b>Cache:</b> {@code Cache-Control: no-store}, unless the route set its own: the answers carry user data.</li>
+ * <li><b>Timing:</b> {@code Server-Timing: total;dur=<ms>}, the time the server spent on the request, which the
+ * browser's developer tools show next to the network time.</li>
+ * </ul>
+ */
+public final class JavalinApiRoutes {
+
+    private static final String STARTED_AT = JavalinApiRoutes.class.getName() + ".startedAt";
+
+    private JavalinApiRoutes() {
+        // prevent instantiation
+    }
+
+    /**
+     * Publishes the actions at {@code <prefix>/api}.
+     *
+     * @param prefix     {@code ""} or a frontend context ({@code /react})
+     * @param registry   a registry that has started
+     * @param dispatcher its dispatcher
+     */
+    public static void configure(JavalinConfig config, String prefix, ApiRegistry registry, ApiDispatcher dispatcher) {
+        var base = prefix + "/api";
+
+        // The whole body is received before anything answers. A route that answers first (a refusal of the path or of
+        // the token) would leave the rest of the body on its way: the server then closes the connection with data
+        // unread, which resets it, and the client may lose the very answer it was sent. Read here, the body is kept
+        // for the route, and one over the limit is refused (413)
+        config.routes.before(base + "/*", ctx -> {
+            ctx.attribute(STARTED_AT, System.nanoTime());
+            ctx.bodyAsBytes();
+        });
+        config.routes.after(base + "/*", JavalinApiRoutes::writeHeaders);
+
+        // the web server takes the first route that matches: a fixed segment goes before a variable one
+        // (/products/prices before /products/{productId})
+        var models = registry.models()
+                .stream()
+                .sorted(Comparator.comparingInt(model -> model.route().variables()))
+                .toList();
+        for (var model : models) {
+            var type = HandlerType.findOrCreate(model.method().toUpperCase(Locale.ROOT));
+            config.routes.addHttpHandler(type, base + model.route().route(), ctx -> answer(ctx, base, dispatcher));
+        }
+    }
+
+    private static void answer(Context ctx, String base, ApiDispatcher dispatcher) {
+        var response = dispatcher.dispatch(new ApiRequest(ctx.method().name(), ctx.path().substring(base.length()),
+                ctx.queryParamMap(), ctx::header, ctx.bodyAsBytes(), ctx.ip()));
+        ctx.status(response.status());
+        response.headers().forEach(ctx::header);
+        ctx.result(response.body());
+        if (response.contentType() != null) {
+            ctx.contentType(response.contentType());
+            if (!response.contentType().startsWith("application/json")) {
+                // bytes are bytes: no charset
+                ctx.res().setCharacterEncoding((String) null);
+            }
+        }
+    }
+
+    private static void writeHeaders(Context ctx) {
+        var res = ctx.res();
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("X-Frame-Options", "DENY");
+        res.setHeader("Referrer-Policy", "no-referrer");
+        if (res.getHeader("Cache-Control") == null) {
+            res.setHeader("Cache-Control", "no-store");
+        }
+        Long startedAt = ctx.attribute(STARTED_AT);
+        if (startedAt != null) {
+            var millis = (System.nanoTime() - startedAt) / 1_000_000.0;
+            res.setHeader("Server-Timing", String.format(Locale.ROOT, "total;dur=%.1f", millis));
+        }
+    }
+
+}

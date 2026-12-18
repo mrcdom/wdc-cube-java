@@ -20,3 +20,9 @@ export const OUTDATED_MESSAGE = "This page is out of date. Reload it to continue
 
 /** The default alert when the session was opened in another tab or window, which took its connection over. */
 export const REPLACED_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
+
+/**
+ * How long a navigation's message that says loads are still pending (`uri` with `"pending": true`) is held, with the
+ * messages after it, waiting for the one that says they are all answered (docs/bridge-skeleton-protocol.md §9.3).
+ */
+export const PENDING_HOLD_MS = 1000

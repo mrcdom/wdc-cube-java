@@ -4,9 +4,10 @@ import java.util.Optional;
 
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.RootScope;
 
 /**
- * Client mirror of {@code RootPresenter} (classId {@value #CLASS_ID}).
+ * Client mirror of {@code RootPresenter} (classId {@value RootScope#CLASS_ID}).
  * <p>
  * The root presenter is the frame/shell that sits between the browser scope
  * ({@code 7b32e816a191:0}) and the active page (login, home, etc.).
@@ -22,8 +23,6 @@ import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
  * as a typed presenter.
  */
 public class RootPresenterClient extends AbstractPresenterClient {
-
-    public static final String CLASS_ID = "f2d345c4a610";
 
     public RootPresenterClient(HostClient client, String vsid) {
         super(vsid, client);

@@ -14,6 +14,7 @@ import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.repository.RowCap;
+import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.domain.security.PasswordVerifiers;
 import br.com.wdc.framework.domain.security.ScramVerifier;
 import br.com.wdc.framework.jooq.CriterionTranslator;
@@ -181,11 +182,15 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         var step = dsl.update(EN_USER).set(EN_USER.ID, newBean.id());
 
         boolean hasChanges = false;
+        // what the user's sessions were made from: the login, the password they were opened with, the roles they
+        // decide with
+        boolean sessionsStale = false;
 
         if (changed(newBean, oldBean, projection, u -> u.userName())) {
             step.set(EN_USER.USERNAME, newBean.userName());
             step.set(EN_USER.USERNAME_KEY, newBean.userName() == null ? null : loginKey(newBean.userName()));
             hasChanges = true;
+            sessionsStale = true;
         }
         // The column is required: a password without a value is never written, whatever the old state says. One read
         // here carries the verifier, one read through the API never does — the same update means the same in both.
@@ -193,6 +198,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
             requireVerifier(newBean.password());
             step.set(EN_USER.PASSWORD, newBean.password());
             hasChanges = true;
+            sessionsStale = true;
         }
         if (changed(newBean, oldBean, projection, u -> u.name())) {
             step.set(EN_USER.NAME, newBean.name());
@@ -201,13 +207,27 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         if (changed(newBean, oldBean, projection, u -> u.roles())) {
             step.set(EN_USER.ROLES, newBean.roles());
             hasChanges = true;
+            sessionsStale = true;
         }
 
         if (!hasChanges) {
             return false;
         }
 
-        return step.where(EN_USER.ID.eq(newBean.id())).execute() > 0;
+        var updated = step.where(EN_USER.ID.eq(newBean.id())).execute() > 0;
+        if (updated && sessionsStale) {
+            // they end, and a new sign-in carries what the user is now
+            endSessionsOf(newBean.id());
+        }
+        return updated;
+    }
+
+    /** Ends the user's sessions, once the change that ends them commits ({@link AuthenticationService#endSessionsOf}). */
+    private static void endSessionsOf(Long userId) {
+        var auth = AuthenticationService.BEAN.get();
+        if (auth != null) {
+            auth.endSessionsOf(userId);
+        }
     }
 
     @Override
@@ -219,9 +239,17 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         }
 
         var dsl = dsl();
-        return dsl.deleteFrom(EN_USER)
-                .where(applyConditions(EN_USER, criteria))
+        var condition = applyConditions(EN_USER, criteria);
+        var userIds = dsl.select(EN_USER.ID)
+                .from(EN_USER)
+                .where(condition)
+                .fetch(EN_USER.ID);
+        var deleted = dsl.deleteFrom(EN_USER)
+                .where(condition)
                 .execute();
+        // a deleted user's sessions end with the user
+        userIds.forEach(UserRepositoryImpl::endSessionsOf);
+        return deleted;
     }
 
     @Override

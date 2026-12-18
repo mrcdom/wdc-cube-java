@@ -5,22 +5,25 @@ import java.util.List;
 import org.junit.Assert;
 import org.junit.Test;
 
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.Scope;
-import br.com.wdc.store.domain.exception.InvalidCartItemException;
+import br.com.wdc.store.api.purchase.PurchaseCreate;
+import br.com.wdc.store.api.purchase.PurchaseError;
+import br.com.wdc.store.api.purchase.PurchaseLine;
+import br.com.wdc.store.api.purchase.ReceiptLine;
+import br.com.wdc.store.api.purchase.ReceiptQuery;
 import br.com.wdc.store.domain.purchase.PurchaseCriteria;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.StorageKeys;
+import br.com.wdc.store.presentation.StoreSession;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
-import br.com.wdc.store.presentation.presenter.restricted.cart.calls.PurchaseCreate;
-import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
-import br.com.wdc.store.presentation.presenter.restricted.receipt.calls.ReceiptQuery;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock;
 import br.com.wdc.store.test.mock.viewimpl.HomeViewMock;
@@ -256,13 +259,15 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
     @Test
     public void aReceipt_keepsTheIdsOfItsItems_inOrder() {
+        var admin = new StoreSession();
+        admin.signIn("admin", "admin");
         var receipt = new ReceiptQuery()
                 .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID)
-                .withUserId(DBReset.ADMIN_ID)
-                .run();
+                .run(admin);
 
-        var ids = receipt.items.stream()
-                .map(i -> i.id)
+        var ids = receipt.items()
+                .stream()
+                .map(ReceiptLine::id)
                 .toList();
         Assert.assertEquals(2, ids.size());
         Assert.assertTrue("ids of the rows: " + ids, ids.get(0) > 0 && ids.get(0) < ids.get(1));
@@ -271,17 +276,16 @@ public class StoreWorkflowTest extends BasePresentationTest {
     // :: Cart
 
     @Test
-    public void aZeroQuantityAtCheckout_isTheCartsOwnRefusal_andWritesNothing() {
+    public void aZeroQuantityAtCheckout_isRefused_andWritesNothing() {
         var before = PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria());
-        var item = new CartItem();
-        item.id = DBReset.WILSON_BALL_ID;
-        item.quantity = 0;
+        var admin = new StoreSession();
+        admin.signIn("admin", "admin");
 
-        Assert.assertThrows(InvalidCartItemException.class, () -> new PurchaseCreate()
-                .withUserId(DBReset.ADMIN_ID)
-                .withItems(List.of(item))
-                .run());
+        var failure = Assert.assertThrows(ApiException.class, () -> new PurchaseCreate()
+                .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0)))
+                .run(admin));
+        Assert.assertTrue(failure.is(PurchaseError.INVALID_ITEM));
 
         Assert.assertEquals(before, PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria()));
@@ -308,7 +312,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
     @Test
     public void aMessageArgumentGivenAsNull_showsAsNothing() {
-        var args = new java.util.HashMap<String, String>();
+        var args = new java.util.HashMap<String, Object>();
         args.put("reason", null);
 
         Assert.assertEquals("Access denied: ", new Message(StoreMessages.ERROR_ACCESS_DENIED, args).in("en-US"));

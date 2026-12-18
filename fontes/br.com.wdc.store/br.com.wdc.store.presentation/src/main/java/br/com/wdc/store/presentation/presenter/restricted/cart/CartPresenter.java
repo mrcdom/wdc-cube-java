@@ -2,10 +2,13 @@ package br.com.wdc.store.presentation.presenter.restricted.cart;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.log.Log;
@@ -13,11 +16,10 @@ import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.framework.domain.exception.OfflineException;
-import br.com.wdc.store.domain.exception.InvalidCartItemException;
+import br.com.wdc.store.api.product.ProductPricesQuery;
+import br.com.wdc.store.api.purchase.PurchaseError;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.store.presentation.presenter.restricted.cart.calls.ProductPricesQuery;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys;
 
@@ -45,7 +47,6 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         super(app, new CartScope());
         this.cart = app.getCart();
         this.scope.onBuy = action(1, this::buy);
-        // Codes 2 and 4 were the rows' before they had views of their own: now each row has its actions
         this.scope.onOpenProducts = action(3, () -> new HomeKeys(this.app).flip());
     }
 
@@ -163,15 +164,23 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
         // The total the user confirmed is the one bought: the prices are read again, and a change is shown, not bought
         var shown = cents(this.scope.total.get());
-        Map<Long, Double> prices;
+        var prices = new HashMap<Long, Double>();
         try {
-            prices = new ProductPricesQuery()
-                    .withProductIds(this.cart.getCartItems()
+            var read = new ProductPricesQuery()
+                    .withProductId(this.cart.getCartItems()
                             .stream()
                             .map(item -> item.id)
                             .toList())
-                    .run();
-        } catch (OfflineException caught) {
+                    .run(this.app.getSession());
+            for (var price : read) {
+                if (price.productId() != null && price.price() != null) {
+                    prices.put(price.productId(), price.price());
+                }
+            }
+        } catch (ApiException caught) {
+            if (!caught.is(Api.Error.UNAVAILABLE)) {
+                throw caught;
+            }
             this.alertDatabaseOffline();
             LOG.error("buy.alertDatabaseOffline: {}", this.scope.errorMessage.get(), caught);
             return;
@@ -192,15 +201,24 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
         Long purchaseId;
         try {
-            purchaseId = this.cart.commit(this.app.getSubject());
-        } catch (InvalidCartItemException caught) {
-            this.alertThereIsItemWhichValueIsLessThanOne();
-            LOG.error("buy.alertThereIsItemWhichValueIsLessThanOne: {}", this.scope.errorMessage.get(), caught);
-            return;
-        } catch (OfflineException caught) {
-            this.alertDatabaseOffline();
-            LOG.error("buy.alertDatabaseOffline: {}", this.scope.errorMessage.get(), caught);
-            return;
+            purchaseId = this.cart.commit(this.app.getSession());
+        } catch (ApiException caught) {
+            if (caught.is(PurchaseError.INVALID_ITEM)) {
+                this.alertThereIsItemWhichValueIsLessThanOne();
+                LOG.error("buy.alertThereIsItemWhichValueIsLessThanOne: {}", this.scope.errorMessage.get(), caught);
+                return;
+            }
+            if (caught.is(PurchaseError.PRODUCT_NOT_FOUND)) {
+                this.alertProductNotFound();
+                LOG.warn("buy.alertProductNotFound: {}", this.scope.errorMessage.get());
+                return;
+            }
+            if (caught.is(Api.Error.UNAVAILABLE)) {
+                this.alertDatabaseOffline();
+                LOG.error("buy.alertDatabaseOffline: {}", this.scope.errorMessage.get(), caught);
+                return;
+            }
+            throw caught;
         }
 
         // The purchase is made. From here on nothing may tell the user to try again: the rows follow the cart, now
@@ -226,10 +244,11 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         if (this.pendingErrorClear != null) {
             this.pendingErrorClear.remove();
         }
-        this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> {
+        // the timer fires off the turn of the actions: the clear takes a turn, as an action does
+        this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runExclusively(() -> {
             this.scope.errorCode.set(0);
             this.scope.errorMessage.set(null);
-        }, Duration.ofSeconds(3));
+        }), Duration.ofSeconds(3));
     }
 
     protected void alertThereIsItemWhichValueIsLessThanOne() {

@@ -104,7 +104,7 @@ Java offers a robust static type system with native tooling support (global refa
 
 Javalin is a lightweight HTTP framework for Java/Kotlin. In this project it plays two distinct roles:
 
-1. **REST API** (`persistence.rest`) — exposes the domain repositories for consumption by the `persistence.client` module, used by the client-side view implementations (TeaVM).
+1. **REST API** (`framework.api.server`, `JavalinApiRoutes`) — publishes the application's actions under `/api`, called over HTTP by the client-side view implementation (TeaVM), whose presenters run in the browser ([ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)).
 2. **WebSocket** (`view.remote / remote.host`) — the bidirectional channel of the Remote Presentation protocol. Each WebSocket connection is handled by a Virtual Thread (Java 21), allowing it to scale to thousands of simultaneous sessions without the overhead of traditional threading.
 
 ---
@@ -120,8 +120,10 @@ The modules are organized into two groups:
 | Module | Responsibility |
 |---|---|
 | `framework.commons` | Functional interfaces with checked exceptions, extensible serialization, SQL abstraction, cryptography (`ChannelCrypto`: the remote channel's ECDH, HKDF and AES-GCM), Base62, multiplatform logging |
-| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, criteria, projections, `TransactionService`, security, and the resource calls (`ResourceQuery`, `ResourceCreate`/`Save`/`Update`/`Delete`) |
-| `framework.persistence` | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`, `TransactionScope`, `RemoteTransactionCoordinator` |
+| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, criteria, projections, `TransactionService`, security |
+| `framework.persistence` | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`, `TransactionScope` |
+| `framework.api` | The contract of the actions: `ApiRun`, `ApiSession`, `ApiError`, `HttpCall`/`RestHttpCall`, `JsonCodec`; compiles to TeaVM |
+| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `ApiInvoker`, `ApiDispatcher`, `JavalinApiRoutes`, `OpenApiWriter` |
 | `framework.cube` | Cube MVP engine: presenters, views, navigation, intents, slots |
 | `framework.cube.remote` | Remote Presentation protocol: scope serialization, WebSocket dispatcher, bridges for React/Flutter/TeaVM |
 | `framework.jooq` | jOOQ support: JSON query helpers (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`); the `DSLContext` is injected by the application (no global holder) |
@@ -133,8 +135,8 @@ The modules are organized into two groups:
 |---|---|
 | `store.domain` | Domain models, repositories, query criteria |
 | `store.persistence` | H2 + jOOQ (generated classes) |
-| `store.persistence.rest` | REST controllers (Javalin) |
-| `store.persistence.client` | REST client (OkHttp + Gson) |
+| `store.api` | The actions the presenters call (`ProductQuery`, `PurchaseCreate`, `SignIn`...): in the server's process, or over REST |
+| `store.api.impl` | One implementation per action, on the server: who may take it, what it reaches |
 | `store.presentation` | Presenters, Scopes, navigation — **technology-agnostic** |
 | `store.view.*` | Five frontend implementations |
 
@@ -158,7 +160,8 @@ graph TD
     end
 
     subgraph Backend["Backend (Javalin + H2)"]
-        rest["REST API (persistence.rest)"]
+        rest["The actions over REST (/api)"]
+        impls["Action implementations (store.api.impl)"]
         repos["Repositories (persistence.impl, jOOQ)"]
         db[("H2")]
     end
@@ -167,14 +170,15 @@ graph TD
     flutter -->|"WebSocket (JSON delta)"| presenters
     vaadin -->|"Direct in-memory access + Server Push"| presenters
     swt -->|"Direct in-memory access"| presenters
-    teavm -->|"Presenters in the browser, repositories via persistence.client (REST)"| rest
+    teavm -->|"Presenters in the browser, actions over REST"| rest
     presenters --> navigation
-    presenters -->|"server-side hosts"| repos
-    rest --> repos
+    presenters -->|"server-side hosts: actions in the process"| impls
+    rest --> impls
+    impls --> repos
     repos --> db
 ```
 
-The separation is structural, not just conceptual: the `store.presentation` module has no dependency on any UI technology. It depends only on `framework.cube` and `store.domain` (plus the `jsr305` annotations). Any technology capable of drawing a `Scope` — installing an updater on it and firing its actions — can be plugged in.
+The separation is structural, not just conceptual: the `store.presentation` module has no dependency on any UI technology. It depends only on `framework.cube`, `framework.domain`, the actions' contract `store.api` and the text catalog `store.i18n` (plus the `jsr305` annotations). Any technology capable of drawing a `Scope` — installing an updater on it and firing its actions — can be plugged in.
 
 ---
 
@@ -208,8 +212,10 @@ public class CartScope extends Scope {
     // A Message (br.com.wdc.store.i18n): a catalog key and its arguments, which each view translates
     public final Prop<Message> errorMessage = prop();
 
-    // Actions the view fires (the remote serializer ignores them)
+    // Actions the view fires (the remote serializer ignores them); @Event declares the code a remote client sends
+    @Event(1)
     public Action onBuy = Action.NOOP;
+    @Event(3)
     public Action onOpenProducts = Action.NOOP;
 }
 ```
@@ -223,7 +229,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         // made with its scope (the base's `scope`, typed): bound to the application from the first line
         super(app, new CartScope());
         // Bound once; the guard sends unhandled failures to the app and republishes the address at the end
-        // With an event code: the scope's skeleton dispatches event 1 from a remote client to it
+        // With the event code the scope declares: the scope's skeleton dispatches event 1 from a remote client to it
         this.scope.onBuy = action(1, this::buy);
         this.scope.onOpenProducts = action(3, () -> new HomeKeys(this.app).flip());
     }
@@ -722,7 +728,7 @@ After one more item in the cart, as a patch:
 { "#": "7eb485e5f843:3", "~": true, "total": 149.7 }
 ```
 
-The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell; `"~": true` marks a patch, which the shell merges into what it has (a `null` removes the field). A `null` value (here, `errorMessage`) is omitted from the whole scope; a `Message` goes as `{"key": ..., "args": {...}}` and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope. The whole scope goes again when the presenter calls `update()` (something changed inside a value, which no prop saw) and when the client may have lost what it had (a reconnection).
+The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell; `"~": true` marks a patch, which the shell merges into what it has (a `null` removes the field). A `null` value (here, `errorMessage`) is omitted from the whole scope; a `Message` goes as `{"key": ..., "args": {...}}` — an argument a string (a number, a date, a date-time in a plain form the shell formats in the user's language) or a nested message alike, [ADR 0042](adr/0042-message-arguments-are-typed.md) — and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope. The whole scope goes again when the presenter calls `update()` (something changed inside a value, which no prop saw) and when the client may have lost what it had (a reconnection).
 
 ### Virtual Threads for Scalability
 

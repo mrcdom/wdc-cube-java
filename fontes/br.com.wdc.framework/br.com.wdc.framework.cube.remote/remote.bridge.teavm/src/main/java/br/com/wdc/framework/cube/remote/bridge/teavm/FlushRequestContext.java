@@ -25,10 +25,17 @@ import br.com.wdc.framework.cube.remote.bridge.teavm.interop.WebCrypto;
  * ephemeral P-256 key; once the host answers with its own, both derive the connection key ({@link DataSecurity}), and
  * only then go out the bootstrap message (with the client storage ciphered with that key), the requests that waited,
  * and the keep-alive pings. A host that refuses the version leaves the page out of date: no reconnection follows.
+ * <p>
+ * A navigation's message that says more is coming ({@code uri} with {@code "pending": true}, §9.3) is held, with the
+ * messages after it, until one comes without {@code "pending": true} or {@link #HOLD_LIMIT} ms pass; then they are
+ * applied in order, in one task, so the views draw once: the user sees the screen they were on, then the new one with
+ * its data.
  */
 public class FlushRequestContext {
 
     private static final int KEEP_ALIVE_INTERVAL = 15_000;
+    /** The longest a navigation's message is held while the loads it started are pending (ms). */
+    static final int HOLD_LIMIT = 1000;
 
     private static final int CLOSE_RELOAD_REQUIRED = 4001;
     /** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
@@ -67,6 +74,9 @@ public class FlushRequestContext {
     private Phase phase = Phase.CLOSED;
     private JSObject keyPair;
     private final List<String> heldMessages = new ArrayList<>();
+    /** The messages held since a navigation said more is coming, in the order received; empty when none is. */
+    private final List<Map<String, Object>> heldNavigation = new ArrayList<>();
+    private int holdTimer = 0;
     private boolean bootstrapPending;
     Map<String, Object> pendingStorage;
 
@@ -375,6 +385,7 @@ public class FlushRequestContext {
         }
         keyPair = null;
         heldMessages.clear();
+        dropHeldNavigation();
         pendingStorage = null;
         bootstrapPending = false;
         DataSecurity.forgetKey();
@@ -426,7 +437,12 @@ public class FlushRequestContext {
         handleDisconnect("WebSocket error");
     }
 
+    /**
+     * The connection dropped: what a pending navigation held is applied first — those messages arrived whole, and
+     * their storage and answered requests count; the reconnection then writes every scope again.
+     */
     private void handleDisconnect(String cause) {
+        releaseHeldNavigation();
         socket = null;
         phase = Phase.CLOSED;
         keyPair = null;
@@ -441,7 +457,6 @@ public class FlushRequestContext {
         app.reconnectController.reconnect(cause);
     }
 
-    @SuppressWarnings("unchecked")
     private void handleMessage(String data) {
         switch (phase) {
             case HANDSHAKE -> {
@@ -463,6 +478,56 @@ public class FlushRequestContext {
         Map<String, Object> response = JsonParser.parseObject(data);
         if (response.isEmpty()) return;
 
+        boolean pending = Boolean.TRUE.equals(response.get("pending"));
+        if (!heldNavigation.isEmpty()) {
+            heldNavigation.add(response);
+            if (!pending) {
+                releaseHeldNavigation();
+            }
+            return;
+        }
+        if (pending && response.get("uri") instanceof String) {
+            heldNavigation.add(response);
+            holdTimer = Timers.setTimeout((Timers.TimerCallback) this::releaseHeldNavigation, HOLD_LIMIT);
+            return;
+        }
+
+        applyResponse(response);
+        flush();
+        setSubmitting(!userRequestIds.isEmpty());
+    }
+
+    // -- Hold of a pending navigation (§9.3) --
+
+    /** Applies what a pending navigation held, in order, in this one task: the views draw once. */
+    private void releaseHeldNavigation() {
+        if (holdTimer != 0) {
+            Timers.clearTimeout(holdTimer);
+            holdTimer = 0;
+        }
+        if (heldNavigation.isEmpty()) {
+            return;
+        }
+        var held = new ArrayList<>(heldNavigation);
+        heldNavigation.clear();
+        for (var response : held) {
+            applyResponse(response);
+        }
+        flush();
+        setSubmitting(!userRequestIds.isEmpty());
+    }
+
+    /** Forgets what a pending navigation held: the page stops. */
+    private void dropHeldNavigation() {
+        if (holdTimer != 0) {
+            Timers.clearTimeout(holdTimer);
+            holdTimer = 0;
+        }
+        heldNavigation.clear();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void applyResponse(Map<String, Object> response) {
         Object released = response.get("releasedViews");
         if (released instanceof List<?> releasedList) {
             app.viewGarbageCollector.release((List<String>) releasedList);
@@ -499,9 +564,6 @@ public class FlushRequestContext {
         if (storage instanceof Map<?, ?> storageDelta) {
             app.applyStorageDelta((Map<String, Object>) storageDelta);
         }
-
-        flush();
-        setSubmitting(!userRequestIds.isEmpty());
     }
 
     // -- Keep alive --

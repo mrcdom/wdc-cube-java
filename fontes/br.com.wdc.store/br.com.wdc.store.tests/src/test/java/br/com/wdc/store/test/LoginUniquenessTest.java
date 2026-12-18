@@ -35,7 +35,7 @@ import br.com.wdc.store.test.util.TestEnvironment;
 public class LoginUniquenessTest {
 
     @ClassRule
-    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST).withSecurity();
+    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST);
 
     @Rule
     public ExternalResource resetDb = new ResetDatabaseRule(env);
@@ -51,11 +51,11 @@ public class LoginUniquenessTest {
 
     @Test
     public void aSignIn_findsTheUser_howeverTheLoginIsWritten() {
-        assertNotNull(RestSession.signIn(env, "JDoe", "jdoe")
-                .auth()
+        assertNotNull(RestSession.signIn("JDoe", "jdoe")
+                .session()
                 .accessToken());
-        assertNotNull(RestSession.signIn(env, " jdoe ", "jdoe")
-                .auth()
+        assertNotNull(RestSession.signIn(" jdoe ", "jdoe")
+                .session()
                 .accessToken());
     }
 

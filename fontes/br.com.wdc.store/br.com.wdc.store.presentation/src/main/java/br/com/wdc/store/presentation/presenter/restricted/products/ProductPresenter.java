@@ -2,17 +2,22 @@ package br.com.wdc.store.presentation.presenter.restricted.products;
 
 import java.util.Objects;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.framework.domain.exception.OfflineException;
+import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StoreApplication;
+import br.com.wdc.store.presentation.exception.ProductNotFoundException;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
-import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductQuery;
+import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 
 public class ProductPresenter extends AbstractCubePresenter<StoreApplication, ProductScope> {
 
@@ -50,10 +55,18 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         }
 
         if (this.scope.product.get() == null || !Objects.equals(newProductId, oldProductId)) {
-            var product = new ProductQuery()
-                    .withProductId(newProductId)
-                    .run();
-            this.scope.product.set(product);
+            ProductItem product;
+            try {
+                product = new ProductQuery()
+                        .withProductId(newProductId)
+                        .run(this.app.getSession());
+            } catch (ApiException caught) {
+                if (caught.is(ProductError.NOT_FOUND)) {
+                    throw new ProductNotFoundException();
+                }
+                throw caught;
+            }
+            this.scope.product.set(ProductInfo.of(product));
         }
 
         // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
@@ -100,7 +113,10 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             new CartKeys(this.app)
                     .withQuantityLimited(kept.limited())
                     .flip();
-        } catch (OfflineException caught) {
+        } catch (ApiException caught) {
+            if (!caught.is(Api.Error.UNAVAILABLE)) {
+                throw caught;
+            }
             this.alertDatabaseNotAvailable();
             LOG.error("addToCart: the cart is unavailable", caught);
         }

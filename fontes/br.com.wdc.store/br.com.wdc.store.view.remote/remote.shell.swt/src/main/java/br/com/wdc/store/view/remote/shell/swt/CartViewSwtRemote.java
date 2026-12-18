@@ -11,7 +11,7 @@ import br.com.wdc.store.view.swt.impl.CartViewSwt;
 
 class CartViewSwtRemote extends CartViewSwt {
 	
-	public static final String CID = CartScope.CLASS_ID;
+	public static final String CID = StoreViewContract.CartScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -28,11 +28,11 @@ class CartViewSwtRemote extends CartViewSwt {
 	}
 
 	private void callOnBuy() {
-		this.ctx.submitEvent(this.vsid, 1, Map.of());
+		this.ctx.submitEvent(this.vsid, StoreViewContract.CartScope.ON_BUY, Map.of());
 	}
 
 	private void callOnOpenProducts() {
-		this.ctx.submitEvent(this.vsid, 3, Map.of());
+		this.ctx.submitEvent(this.vsid, StoreViewContract.CartScope.ON_OPEN_PRODUCTS, Map.of());
 	}
 
 	private CartScope scopeSupplierImpl() {

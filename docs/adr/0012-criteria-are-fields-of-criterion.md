@@ -25,4 +25,4 @@ Two later needs followed. The data policies must restrict rows by several scopes
 - The REST client cannot send an arbitrary tree of `OR`s, so it cannot ask for a query no index supports or widen what a policy grants.
 - Code migrated from bare fields must replace `== null` tests with `hasXxx()`; two delete guards silently broke that way during the migration.
 
-See [data-layer.md → Criterion](../data-layer.md#criterion-one-field-several-requests) and [security-architecture.md → Alternative groups](../security-architecture.md#alternative-groups-in-the-criteria-server-side-only).
+See [data-layer.md → Criterion](../data-layer.md#criterion-one-field-several-requests) and [security-guide.md → Criteria](../../fontes/br.com.wdc.framework/docs/security-guide.md#4-criteria-alternative-groups-and-searches).

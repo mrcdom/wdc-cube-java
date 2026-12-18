@@ -1,0 +1,169 @@
+package br.com.wdc.store.presentation;
+
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.framework.domain.security.Scram;
+import br.com.wdc.store.api.session.Credentials;
+import br.com.wdc.store.api.session.SessionError;
+import br.com.wdc.store.api.session.SessionRenew;
+import br.com.wdc.store.api.session.SessionResume;
+import br.com.wdc.store.api.session.SessionToken;
+import br.com.wdc.store.api.session.SessionUser;
+import br.com.wdc.store.api.session.SignIn;
+import br.com.wdc.store.api.session.SignInChallenge;
+import br.com.wdc.store.api.session.SignOut;
+import br.com.wdc.store.api.session.SignedIn;
+import br.com.wdc.store.api.session.UserName;
+
+/**
+ * The application's session of the store's API: what every action the presenters call goes with. It starts with a
+ * sign-in ({@link #signIn}) or with the token a sign-in left to be remembered ({@link #resume}), renews its access
+ * token when the server refuses it as expired, and ends with {@link #signOut}. Before it starts and after it ends it has
+ * no token, and only the public actions answer.
+ */
+public final class StoreSession implements ApiSession {
+
+    private static final Log LOG = Log.getLogger(StoreSession.class);
+
+    private final Object renewing = new Object();
+    private String accessToken;
+    private String refreshToken;
+
+    @Override
+    public synchronized String accessToken() {
+        return accessToken;
+    }
+
+    /** Whether the session started and has not ended. */
+    public synchronized boolean isOpen() {
+        return refreshToken != null;
+    }
+
+    /**
+     * Renews the access token with the refresh token. One renewal at a time: calls refused together with the same token
+     * wait for the first, and find the new token — none renews again with the refresh token it spent.
+     */
+    @Override
+    public boolean renew(String refused) {
+        synchronized (renewing) {
+            String refresh;
+            synchronized (this) {
+                if (accessToken != null && !accessToken.equals(refused)) {
+                    return true; // another call renewed it already
+                }
+                refresh = refreshToken;
+            }
+            if (refresh == null) {
+                return false;
+            }
+            SignedIn renewed;
+            try {
+                renewed = new SessionRenew()
+                        .withRefreshToken(new SessionToken(refresh))
+                        .run(ApiSession.ANONYMOUS);
+            } catch (ApiException refusedToo) {
+                if (refusedToo.is(SessionError.INVALID_CREDENTIALS) || refusedToo.is(Api.Error.SESSION_EXPIRED)) {
+                    end(refresh);
+                    return false;
+                }
+                throw refusedToo;
+            }
+            synchronized (this) {
+                if (refresh.equals(refreshToken)) {
+                    accessToken = renewed.accessToken();
+                    refreshToken = renewed.refreshToken();
+                }
+            }
+            return true;
+        }
+    }
+
+    /**
+     * Signs {@code userName} in with SCRAM-SHA-256: the password never leaves this process, and the server must prove
+     * it holds the user's verifier.
+     *
+     * @return the session's start, with the user and the token that remembers the sign-in
+     * @throws ApiException {@link SessionError#INVALID_CREDENTIALS} when the user or the password is wrong;
+     *                      {@link Api.Error#TOO_MANY_REQUESTS} when the user failed too often and must wait
+     * @throws IllegalStateException when the server could not prove it holds the user's credentials
+     */
+    public SignedIn signIn(String userName, String password) {
+        var challenge = new SignInChallenge()
+                .withUser(new UserName(userName))
+                .run(ApiSession.ANONYMOUS);
+        var response = Scram.current().respond(userName, password, new AuthenticationService.ChallengeResult(
+                challenge.nonce(), challenge.salt(), challenge.iterations() == null ? 0 : challenge.iterations(),
+                null));
+        var signedIn = new SignIn()
+                .withCredentials(new Credentials(userName, response.proof(), challenge.nonce()))
+                .run(ApiSession.ANONYMOUS);
+        if (!response.serverIsAuthentic(signedIn.serverSignature())) {
+            quietlySignOut(signedIn.refreshToken());
+            throw new IllegalStateException("The server could not prove it holds the user's credentials");
+        }
+        start(signedIn);
+        return signedIn;
+    }
+
+    /**
+     * Starts the session with the token a sign-in left to be remembered.
+     *
+     * @return the user; {@code null} when the token is no longer good
+     */
+    public SessionUser resume(String persistentToken) {
+        SignedIn signedIn;
+        try {
+            signedIn = new SessionResume()
+                    .withPersistentToken(new SessionToken(persistentToken))
+                    .run(ApiSession.ANONYMOUS);
+        } catch (ApiException refused) {
+            if (refused.is(SessionError.INVALID_CREDENTIALS)) {
+                return null;
+            }
+            throw refused;
+        }
+        start(signedIn);
+        return signedIn.user();
+    }
+
+    /** Ends the session, here and on the server; a server that cannot be reached leaves it to expire there. */
+    public void signOut() {
+        String refresh;
+        synchronized (this) {
+            refresh = refreshToken;
+            accessToken = null;
+            refreshToken = null;
+        }
+        if (refresh != null) {
+            quietlySignOut(refresh);
+        }
+    }
+
+    // :: Internal
+
+    private synchronized void start(SignedIn signedIn) {
+        accessToken = signedIn.accessToken();
+        refreshToken = signedIn.refreshToken();
+    }
+
+    private synchronized void end(String refresh) {
+        if (refresh.equals(refreshToken)) {
+            accessToken = null;
+            refreshToken = null;
+        }
+    }
+
+    private static void quietlySignOut(String refresh) {
+        try {
+            new SignOut()
+                    .withRefreshToken(new SessionToken(refresh))
+                    .run(ApiSession.ANONYMOUS);
+        } catch (RuntimeException failed) {
+            LOG.warn("The session could not be ended on the server: {}", failed.toString());
+        }
+    }
+
+}

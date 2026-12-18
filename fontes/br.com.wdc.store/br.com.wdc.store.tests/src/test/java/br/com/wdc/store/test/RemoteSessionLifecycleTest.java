@@ -32,8 +32,13 @@ import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteHostModule;
+import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
+import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.TestEnvironment;
+import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
 import br.com.wdc.store.view.remote.host.StoreApplicationImpl;
+
 import io.javalin.Javalin;
 
 /**
@@ -44,7 +49,7 @@ import io.javalin.Javalin;
 public class RemoteSessionLifecycleTest {
 
     @ClassRule
-    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.LOCAL).withSecurity();
+    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.LOCAL);
 
     @org.junit.Rule
     public org.junit.rules.ExternalResource resetDb = new br.com.wdc.store.test.util.ResetDatabaseRule(env);
@@ -235,29 +240,35 @@ public class RemoteSessionLifecycleTest {
     }
 
     /**
-     * The sessions of a user ended, and the user changed: the remote view signed in as that user is signed out, as an
-     * action of its own, and its page gets the login. One whose user did not change stays signed in.
+     * The sessions of a user ended: the remote view signed in as that user is signed out, as an action of its own, and
+     * its page gets the login. A notice about a user whose session still stands leaves the view signed in.
      */
     @Test
-    public void aRemoteViewWhoseUserChanged_isSignedOut_whenTold() throws Exception {
+    public void aRemoteViewWhoseSessionEnded_isSignedOut_whenTold() throws Exception {
         var appId = newSessionId();
         var tab = open(appId);
         tab.handshake();
         tab.send("{\"event\":[]}");
         waitUntil("the session is made", () -> registry.get(appId) != null);
         var app = registry.get(appId);
-        var subject = new br.com.wdc.store.presentation.presenter.open.login.structs.Subject();
-        subject.setId(br.com.wdc.store.scripts.sgbd.DBReset.JOHN_DOE_ID);
-        subject.setNickName("John Doe");
-        subject.setStamp("what jdoe was before the change");
         app.getSupport()
-                .runAsAction(() -> app.setSubject(subject));
+                .runAsAction(() -> {
+                    var signedIn = app.getSession()
+                            .signIn("jdoe", "jdoe");
+                    app.setSubject(Subject.of(signedIn.user()));
+                });
 
-        br.com.wdc.store.view.remote.host.RemoteHostBootstrap.signOutUser(br.com.wdc.store.scripts.sgbd.DBReset.JANE_ROE_ID);
+        RemoteHostBootstrap.signOutUser(DBReset.JANE_ROE_ID);
         Thread.sleep(200);
         assertNotNull("another user's notice leaves it alone", app.getSubject());
 
-        br.com.wdc.store.view.remote.host.RemoteHostBootstrap.signOutUser(br.com.wdc.store.scripts.sgbd.DBReset.JOHN_DOE_ID);
+        RemoteHostBootstrap.signOutUser(DBReset.JOHN_DOE_ID);
+        Thread.sleep(200);
+        assertNotNull("its session still stands: it stays signed in", app.getSubject());
+
+        AuthenticationService.BEAN.get()
+                .endSessionsOf(DBReset.JOHN_DOE_ID);
+        RemoteHostBootstrap.signOutUser(DBReset.JOHN_DOE_ID);
         waitUntil("signed out", () -> app.getSubject() == null);
         assertNotNull("the page is told", tab.next(m -> m.has("uri") && m.get("uri")
                 .getAsString()

@@ -5,11 +5,7 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
-
-// :: Actions (must match the row's actions on the server: CartScope.CartItemScope)
-
-const ON_REMOVE = 1
-const ON_MODIFY_QUANTITY = 2
+import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
@@ -64,13 +60,13 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
   // :: Emissors
 
   readonly emitModifyQuantity = (quantity: number) => {
-    bridge.setFormField(this.vsid, "p.quantity", quantity)
-    bridge.submit(this.vsid, ON_MODIFY_QUANTITY)
+    bridge.setFormField(this.vsid, Contract.CartItemScope.P_QUANTITY, quantity)
+    bridge.submit(this.vsid, Contract.CartItemScope.ON_MODIFY_QUANTITY)
   }
 
   readonly emitRemove = () => {
-    bridge.submit(this.vsid, ON_REMOVE)
+    bridge.submit(this.vsid, Contract.CartItemScope.ON_REMOVE)
   }
 }
 
-export default BaseViewClass.FC(CartItemViewClass, "c8a1f0e2b7d4")
+export default BaseViewClass.FC(CartItemViewClass, Contract.CartItemScope.CLASS_ID)

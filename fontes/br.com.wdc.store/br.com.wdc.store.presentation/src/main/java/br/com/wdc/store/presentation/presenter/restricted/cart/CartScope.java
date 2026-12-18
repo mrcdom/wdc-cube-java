@@ -5,6 +5,7 @@ import java.util.List;
 
 import br.com.wdc.framework.cube.Action;
 import br.com.wdc.framework.cube.ActionOf;
+import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.i18n.Message;
@@ -28,7 +29,9 @@ public class CartScope extends Scope {
         public final Prop<Double> price = prop(0.0);
         public final Prop<Integer> quantity = prop(0);
 
+        @Event(1)
         public Action onRemove = Action.NOOP;
+        @Event(value = 2, params = "p.quantity")
         public ActionOf<Integer> onModifyQuantity = ActionOf.noop();
 
     }
@@ -39,7 +42,9 @@ public class CartScope extends Scope {
     public final Prop<Integer> errorCode = prop(0);
     public final Prop<Message> errorMessage = prop();
 
+    @Event(1)
     public Action onBuy = Action.NOOP;
+    @Event(3)
     public Action onOpenProducts = Action.NOOP;
 
 }

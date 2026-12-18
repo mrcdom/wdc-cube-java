@@ -1,7 +1,7 @@
 # 0035. A remote view follows its user
 
 - **Date:** 2026-12-02
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0041](0041-presenters-reach-the-server-through-actions.md) (the view follows its user through its session)
 
 ## Context
 

@@ -235,3 +235,49 @@ test("what the host says on a connection the bridge let go of already is ignored
   expect(app.contextExchanger.outdated).toBe(false)
   expect(reload).not.toHaveBeenCalled()
 })
+
+test("a navigation held for its pending loads is applied when they take longer than the hold", async () => {
+  const app = newApp()
+  app.onStart()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, socket)
+  await waitFor(() => sentAfterHandshake(socket).length > 0)
+
+  const sentAt = Date.now()
+  socket.hostSend({ uri: "home", pending: true, scopes: [{ "#": "aaaaaaaaaaaa:1", name: "A" }] })
+  socket.hostSend({ pending: true, scopes: [{ "#": "aaaaaaaaaaaa:1", "~": true, quantity: 1 }] })
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")).toBeUndefined()
+  expect(app.path).not.toBe("home")
+
+  await waitFor(() => app.viewMap.get("aaaaaaaaaaaa:1"), 3000)
+  expect(Date.now() - sentAt).toBeGreaterThanOrEqual(900)
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getValues()).toMatchObject({ name: "A", quantity: 1 })
+  expect(app.path).toBe("home")
+
+  // the hold is over: what comes while the loads are still pending is applied at once
+  socket.hostSend({ pending: true, scopes: [{ "#": "aaaaaaaaaaaa:1", "~": true, quantity: 2 }] })
+  await waitFor(() => app.viewMap.get("aaaaaaaaaaaa:1")!.getValues().quantity === 2)
+})
+
+test("what is held when the connection drops is applied, its storage included", async () => {
+  const app = newApp()
+  app.onStart()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  const key = await connect(app, socket)
+  await waitFor(() => sentAfterHandshake(socket).length > 0)
+
+  socket.hostSend({
+    uri: "home",
+    pending: true,
+    scopes: [{ "#": "aaaaaaaaaaaa:1", name: "A" }],
+    storage: { persistent: { token: hostCipher(key, "t-1") } },
+  })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")).toBeUndefined()
+
+  socket.hostClose(1006)
+  await waitFor(() => app.persistentStorage.get("token") === "t-1", 500)
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getValues()).toMatchObject({ name: "A" })
+  expect(app.path).toBe("home")
+})

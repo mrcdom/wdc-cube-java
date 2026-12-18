@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
@@ -20,6 +22,7 @@ import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.CryptoProvider;
 import br.com.wdc.framework.domain.security.JceCryptoProvider;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.persistence.impl.LocalDataSource;
@@ -218,6 +221,18 @@ public class StoreSwtMain {
             }
             command.run();
         }
+
+        // The presenters reach the data through the store's actions, which run here, in this process: each with the
+        // session of the window's sign-in. A secret of the configuration keeps a remembered sign-in across starts; without
+        // one, a random secret makes the sessions last while the window is open
+        var jwtSecret = StoreConfig.getJwtSecret();
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            var random = new byte[32];
+            new SecureRandom().nextBytes(random);
+            jwtSecret = HexFormat.of().formatHex(random);
+        }
+        StoreRepositoryBootstrap.initializeSecurity(StoreConfig.requireJwtSecret(jwtSecret), cleanUp);
+        StoreApiImpls.start(cleanUp);
 
         LOG.info("Backend initialized with database {}", db.url());
     }

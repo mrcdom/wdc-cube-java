@@ -10,7 +10,7 @@ import br.com.wdc.store.view.swt.impl.ProductViewSwt;
 
 class ProductViewSwtRemote extends ProductViewSwt {
 	
-	public static final String CID = ProductScope.CLASS_ID;
+	public static final String CID = StoreViewContract.ProductScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -25,11 +25,11 @@ class ProductViewSwtRemote extends ProductViewSwt {
 	}
 
 	private void callOnOpenProducts() {
-		this.ctx.submitEvent(this.vsid, 1, Map.of());
+		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductScope.ON_OPEN_PRODUCTS, Map.of());
 	}
 
 	private void callOnAddToCart(int qty) {
-		this.ctx.submitEvent(this.vsid, 2, Map.of("p.quantity", qty));
+		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductScope.ON_ADD_TO_CART, Map.of(StoreViewContract.ProductScope.P_QUANTITY, qty));
 	}
 
 	private ProductScope scopeSupplierImpl() {

@@ -7,25 +7,21 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.LoginScope;
 
 /**
- * Client mirror of {@code LoginPresenter} (classId {@value #CLASS_ID}).
- *
- * <pre>
- * Events:
- *   1 → onEnter(userName, password)   params: p.userName, p.password (AES-ciphered)
- * </pre>
+ * Client mirror of {@code LoginPresenter} (classId {@value LoginScope#CLASS_ID}).
+ * <p>
+ * Events: {@link LoginScope}; the password goes AES-ciphered.
  */
 public class LoginPresenterClient extends AbstractPresenterClient {
 
-    public static final String CLASS_ID = "c677cda52d14";
-    
     public static Optional<LoginPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(CLASS_ID, LoginPresenterClient.class);
+        return client.firstPresenterByClass(LoginScope.CLASS_ID, LoginPresenterClient.class);
     }
 
     public static List<LoginPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(CLASS_ID, LoginPresenterClient.class);
+        return client.presentersByClass(LoginScope.CLASS_ID, LoginPresenterClient.class);
     }
 
     public LoginPresenterClient(HostClient client, String vsid) {
@@ -40,9 +36,9 @@ public class LoginPresenterClient extends AbstractPresenterClient {
      */
     public HostResponse onEnter(String userName, String password)
             throws InterruptedException, TimeoutException {
-        param("userName", userName);
-        param("password", client.channelKey().encipher(password));
-        return submit(1);
+        field(LoginScope.P_USER_NAME, userName);
+        field(LoginScope.P_PASSWORD, client.channelKey().encipher(password));
+        return submit(LoginScope.ON_ENTER);
     }
 
     // :: Scope accessors

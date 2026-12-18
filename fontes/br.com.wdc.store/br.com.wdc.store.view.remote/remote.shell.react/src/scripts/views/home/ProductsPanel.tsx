@@ -5,10 +5,7 @@ import { BaseViewClass, BasePanelClass } from "@root/utils/ViewUtils"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./home-sel"
-
-// :: Actions
-
-const ON_OPEN_PRODUCT = 1
+import * as Contract from "@root/generated/view-contract"
 
 // :: Types
 
@@ -43,7 +40,7 @@ class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelScope> {
     )
   }
 }
-export default BaseViewClass.FC(ProductPanelClass, "a1b2c3d4e5f6")
+export default BaseViewClass.FC(ProductPanelClass, Contract.ProductsPanelScope.CLASS_ID)
 
 // :: Internal - ProductCard
 
@@ -77,8 +74,8 @@ class ProductCardClass extends BasePanelClass<ProductCardProps> {
 
   emitOpenProduct = () => {
     const { vsid, product } = this
-    bridge.setFormField(vsid, "p.productId", product.id)
-    bridge.submit(vsid, ON_OPEN_PRODUCT)
+    bridge.setFormField(vsid, Contract.ProductsPanelScope.P_PRODUCT_ID, product.id)
+    bridge.submit(vsid, Contract.ProductsPanelScope.ON_OPEN_PRODUCT)
   }
 }
 

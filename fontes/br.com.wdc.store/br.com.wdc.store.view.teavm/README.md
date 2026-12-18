@@ -1,6 +1,6 @@
 # WDC Store — View TeaVM
 
-**Cross-platform** implementation of the **WDC Store** application using [TeaVM](https://teavm.org/) — an ahead-of-time compiler that converts Java to JavaScript. The Java code (views, presenters, domain, HTTP repositories) is compiled into an SPA that runs directly in the browser, and from it can be packaged as a native application for **desktop**, **Android** and **iOS** via [Tauri 2](https://tauri.app/).
+**Cross-platform** implementation of the **WDC Store** application using [TeaVM](https://teavm.org/) — an ahead-of-time compiler that converts Java to JavaScript. The Java code (views, presenters, the actions' contract and their REST calls) is compiled into an SPA that runs directly in the browser, and from it can be packaged as a native application for **desktop**, **Android** and **iOS** via [Tauri 2](https://tauri.app/).
 
 ## Motivation
 
@@ -40,7 +40,7 @@ The Virtual DOM (`VNode`, `VDom`), the Spectrum Web Components DSL (`Swc`), the 
 
 ### [teavm.web](teavm.web/) — Application + Compilation
 
-The application (`StoreTeaVMApplication`), the 9 views (thin adapters over the shared views), the browser infrastructure (HTTP transport, crypto, storage) and the repository bootstrap over `persistence.client`, plus the TeaVM Maven plugin that compiles everything into `app.js`. The output is a complete SPA in `work/frontend/teavm.web/` that can be served by any HTTP server or embedded in a native wrapper.
+The application (`StoreTeaVMApplication`), the 9 views (thin adapters over the shared views), the browser infrastructure (the API transport, crypto, storage) through which the presenters call the store's actions over REST, plus the TeaVM Maven plugin that compiles everything into `app.js`. The output is a complete SPA in `work/frontend/teavm.web/` that can be served by any HTTP server or embedded in a native wrapper.
 
 ### [teavm.native](teavm.native/) — Native Packaging
 
@@ -83,4 +83,4 @@ return div("product-card").key(key)
 ./work/bin/build-frontends.sh teavm.web
 ```
 
-TeaVM compiles against the JARs in `~/.m2`, not against the reactor; `build-frontends.sh` reinstalls the modules first so the app never ships a stale domain. For the native packages, see [teavm.native](teavm.native/).
+TeaVM compiles against the JARs in `~/.m2`, not against the reactor; `build-frontends.sh` reinstalls the modules first so the app never ships stale presenters or actions. For the native packages, see [teavm.native](teavm.native/).

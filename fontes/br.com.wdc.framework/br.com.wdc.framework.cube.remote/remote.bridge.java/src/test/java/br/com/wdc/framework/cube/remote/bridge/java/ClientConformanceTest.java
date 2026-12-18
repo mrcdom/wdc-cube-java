@@ -134,7 +134,18 @@ public class ClientConformanceTest {
                 assertNull("the client should send nothing", sent.poll(QUIET.toMillis(), TimeUnit.MILLISECONDS));
             } else if (step.has("receive")) {
                 var ws = connection.get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
+                // Once connected, the step ends when the client has read the message: what it holds is then known
+                var connected = client != null && client.isDone() && !client.isCompletedExceptionally()
+                        ? client.get()
+                        : null;
+                long read = connected != null ? connected.messagesRead() : 0;
                 ws.send(GSON.toJson(placeholders(step.get("receive"))));
+                if (connected != null) {
+                    long deadline = System.currentTimeMillis() + WAIT.toMillis();
+                    while (connected.messagesRead() == read && System.currentTimeMillis() < deadline) {
+                        Thread.sleep(5);
+                    }
+                }
                 if (step.getAsJsonObject("receive").has("storage")) {
                     client.get(WAIT.toMillis(), TimeUnit.MILLISECONDS)
                             .applyStorageDelta(client.get().awaitResponse(WAIT));

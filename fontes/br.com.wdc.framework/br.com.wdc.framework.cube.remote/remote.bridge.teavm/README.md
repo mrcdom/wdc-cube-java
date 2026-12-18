@@ -36,13 +36,17 @@ It is the TeaVM counterpart of the React (`remote.bridge.react`) and Java (`remo
 
 ## Protocol Version 2
 
-The bridge speaks version 1 of the remote protocol ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6 and §7.3). The page plants only the `app_id` cookie; there is no long-lived key on either side.
+The bridge speaks version 2 of the remote protocol ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6 and §7.3). The page plants only the `app_id` cookie; there is no long-lived key on either side.
 
-1. **Handshake.** On every WebSocket open, the first and only message is `{"protocol":1,"clientKey":"<Base64 SPKI of an ephemeral P-256 public key>"}`. Nothing else goes out (no ping, no request) until the host answers `{"protocol":1,"serverKey":"<Base64 SPKI>"}`.
+1. **Handshake.** On every WebSocket open, the first and only message is `{"protocol":2,"clientKey":"<Base64 SPKI of an ephemeral P-256 public key>"}`. Nothing else goes out (no ping, no request) until the host answers `{"protocol":2,"serverKey":"<Base64 SPKI>"}`.
 2. **Connection key.** `HKDF-SHA256(ikm = the 32-byte ECDH x-coordinate, salt = UTF-8 appId, info = "wdc-cube-remote/aes-256-gcm/v1", 32 bytes)`, an AES-256-GCM key held by `DataSecurity` while the connection lasts. A reconnection agrees on a new one.
 3. **Bootstrap.** The first message after the answer is the bootstrap (`{"event":[]}` with the client `storage`, its values ciphered with the new key), merged with the requests made meanwhile, which wait in the queue in order. Keep-alive pings start only then. Messages the host sends while the key is being derived are held and applied after.
 4. **Ciphered values.** `Base64(IV(12) ‖ ciphertext ‖ tag(16))`, standard Base64 with padding, a random IV per value: storage values in both directions and sensitive event parameters (`p.password`). A value to cipher while there is no key waits for the next one; a sensitive value never goes out in plaintext.
 5. **Refusal.** `{"error":"unsupported-protocol","protocols":[2]}` (followed by close `4002`) leaves the client out of date: it does not reconnect, and sets `error.outdated` on the Browser View (`ScopeCoordinator.OUTDATED_FIELD`), whose view is created if the host never sent its scope. The shell tells the user `ScopeCoordinator.OUTDATED_MESSAGE` ("This page is out of date. Reload it to continue."), and its OK reloads the page. Close `4001` discards the stored `app_id` and reloads, as before.
+
+### Pending navigation
+
+A navigation's message that says more is coming — `uri` with `"pending": true` (§9.3) — is held by `FlushRequestContext`, together with every message after it, until one arrives without `"pending": true` or 1000 ms pass (`setTimeout`). Then the held messages are applied in order in one task — scopes, `uri`, storage, `releasedViews`/`activeViews` and the answered `requestId`s — so the views draw once: the user keeps seeing the screen they were on, then sees the new one with its data. A message with `"pending": true` and no `uri` is applied at once. When the connection drops, what is held is applied before the reconnection starts (it arrived whole; the reconnection writes every scope again); when the page stops (out of date, session taken over), it is dropped.
 
 ### Plain HTTP (non-secure context)
 

@@ -2,20 +2,20 @@ package br.com.wdc.store.presentation.presenter.open.login;
 
 import org.apache.commons.lang3.StringUtils;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.framework.domain.exception.AccessDeniedException;
-import br.com.wdc.framework.domain.exception.OfflineException;
-import br.com.wdc.framework.domain.exception.TooManyRequestsException;
-import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.store.api.session.SessionError;
+import br.com.wdc.store.api.session.SignedIn;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck;
+import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
 
 public class LoginPresenter extends AbstractCubePresenter<StoreApplication, LoginScope> {
@@ -75,16 +75,16 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         scope.errorMessage.set(Messages.errorDatabaseOffline());
     }
 
-    private void alertAccessDenied(AccessDeniedException caught) {
+    private void alertAccessDenied(ApiException caught) {
         scope.errorCode.set(6);
         scope.errorMessage.set(Messages.errorAccessDenied(caught.getMessage()));
 
         LOG.warn("Access denied: {}", caught.getMessage());
     }
 
-    private void alertTooManySignIns(TooManyRequestsException caught) {
+    private void alertTooManySignIns(ApiException caught) {
         scope.errorCode.set(7);
-        var seconds = caught.retryAfterSeconds();
+        var seconds = secondsOf(caught);
         scope.errorMessage.set(seconds != null
                 ? Messages.errorSigninTooManySeconds(seconds)
                 : Messages.errorSigninTooMany());
@@ -122,45 +122,35 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
             }
         }
 
-        CredentialsCheck.Result result;
+        SignedIn signedIn;
         try {
-            result = new CredentialsCheck()
-                    .withUserName(userName)
-                    .withPassword(password)
-                    .run();
-        } catch (Exception caught) {
-            if (caught instanceof OfflineException) {
+            signedIn = app.getSession().signIn(userName, password);
+        } catch (ApiException caught) {
+            app.setSubject(null);
+            if (caught.is(SessionError.INVALID_CREDENTIALS)) {
+                this.alertUserOrPasswordNotRecognize();
+            } else if (caught.is(Api.Error.TOO_MANY_REQUESTS)) {
+                this.alertTooManySignIns(caught);
+            } else if (caught.is(Api.Error.UNAVAILABLE)) {
                 this.alertDatabaseIsOffline();
-                return;
+            } else if (caught.is(Api.Error.FORBIDDEN)) {
+                this.alertAccessDenied(caught);
+            } else {
+                this.alertConnectionError(caught);
             }
-            if (caught instanceof TooManyRequestsException tmr) {
-                app.setSubject(null);
-                this.alertTooManySignIns(tmr);
-                return;
-            }
-            if (caught instanceof AccessDeniedException ade) {
-                app.setSubject(null);
-                this.alertAccessDenied(ade);
-                return;
-            }
-
-            LOG.error("enter", caught);
+            return;
+        } catch (Exception caught) {
+            app.setSubject(null);
             this.alertConnectionError(caught);
             return;
         } finally {
             scope.loading.set(false);
         }
 
-        if (result == null || result.subject() == null || result.subject().getId() == null) {
-            app.setSubject(null);
-            this.alertUserOrPasswordNotRecognize();
-            return;
+        if (signedIn.persistentToken() != null) {
+            app.clientPersistentStore().secure().set(StorageKeys.AUTH_TOKEN, signedIn.persistentToken());
         }
-
-        if (result.persistentToken() != null) {
-            app.clientPersistentStore().secure().set(StorageKeys.AUTH_TOKEN, result.persistentToken());
-        }
-        app.setSubject(result.subject());
+        app.setSubject(Subject.of(signedIn.user()));
         try {
             new HomeKeys(app).flip();
         } catch (RuntimeException homeFailed) {
@@ -176,15 +166,18 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     private void undoSignIn() {
         app.setSubject(null);
-        var secure = app.clientPersistentStore().secure();
-        secure.remove(StorageKeys.AUTH_TOKEN);
-        var authService = AuthenticationService.BEAN.get();
-        if (authService != null) {
-            try {
-                authService.logout(secure.get(StorageKeys.AUTH_REFRESH_TOKEN));
-            } catch (RuntimeException logoutFailed) {
-                LOG.warn("Ending the session of a sign-in whose Home failed: {}", logoutFailed.toString());
-            }
+        app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
+        app.getSession().signOut();
+    }
+
+    /** The seconds to wait the server asked for; {@code null} when it did not say. */
+    private static Long secondsOf(ApiException caught) {
+        try {
+            var seconds = caught.params().get("seconds");
+            return seconds == null ? null : Long.valueOf(seconds);
+        } catch (NumberFormatException notANumber) {
+            return null;
         }
     }
+
 }

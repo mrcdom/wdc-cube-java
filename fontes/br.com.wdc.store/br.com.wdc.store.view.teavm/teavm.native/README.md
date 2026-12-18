@@ -41,7 +41,7 @@ The `build.sh` script automates the whole process: it compiles the `teavm.web` m
 | `--api-url <url>` | API server URL (default: `http://10.0.2.2:8080` for Android — the emulator's alias for the host —, `http://localhost:8080` otherwise; a physical device on the LAN needs the host's LAN IP) |
 | `--form-factor <phone\|tablet>` | Which running emulator / booted simulator to deploy to (default: `phone`; `tablet` picks an iPad simulator or a tablet emulator) |
 
-The step that compiles the web module runs `mvn clean install -pl teavm.commons,teavm.web`; the `presentation`/`persistence.client` JARs come from `~/.m2`, so run `./work/bin/build-frontends.sh teavm.web` (which reinstalls them) after changing them.
+The step that compiles the web module runs `mvn clean install -pl teavm.commons,teavm.web`; the `presentation`/`store.api` JARs come from `~/.m2`, so run `./work/bin/build-frontends.sh teavm.web` (which reinstalls them) after changing them.
 
 ## Structure
 

@@ -5,7 +5,10 @@ import java.io.ByteArrayInputStream;
 import com.vaadin.flow.server.streams.DownloadHandler;
 import com.vaadin.flow.server.streams.DownloadResponse;
 
-import br.com.wdc.store.domain.product.ProductRepository;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductImageQuery;
 
 public class ResourceCatalog {
 
@@ -48,7 +51,7 @@ public class ResourceCatalog {
             var productId = Long.parseLong(url.substring(lastSlashIdx + 1, beforePngIdx));
             var fileName = "product-" + productId + ".png";
             return DownloadHandler.fromInputStream(event -> {
-                var bytes = ProductRepository.BEAN.get().fetchImage(productId);
+                var bytes = imageOf(productId);
                 if (bytes != null) {
                     return new DownloadResponse(new ByteArrayInputStream(bytes), fileName, IMAGE_PNG, bytes.length);
                 }
@@ -59,4 +62,19 @@ public class ResourceCatalog {
             return getImageResource("images/no-image-found.png");
         }
     }
+
+    /** The product's image; {@code null} when the product has none, or no longer exists. */
+    private static byte[] imageOf(long productId) {
+        try {
+            return new ProductImageQuery()
+                    .withProductId(productId)
+                    .run(ApiSession.ANONYMOUS);
+        } catch (ApiException caught) {
+            if (caught.is(ProductError.NOT_FOUND)) {
+                return null;
+            }
+            throw caught;
+        }
+    }
+
 }

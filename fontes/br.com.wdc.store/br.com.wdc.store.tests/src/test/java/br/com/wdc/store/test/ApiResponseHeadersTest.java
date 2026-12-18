@@ -13,6 +13,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
+import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
 
@@ -25,10 +26,9 @@ public class ApiResponseHeadersTest {
     @Rule
     public ExternalResource resetDb = new ResetDatabaseRule(env);
 
-    private HttpResponse<String> post(String path, String body) throws Exception {
+    private HttpResponse<String> get(String path) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(env.baseUrl() + path))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .GET()
                 .build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     }
@@ -44,7 +44,7 @@ public class ApiResponseHeadersTest {
 
     @Test
     public void aSuccessfulAnswer_carriesTheHeaders() throws Exception {
-        var response = post("/api/repo/product/count", "{}");
+        var response = get("/api/products/" + DBReset.COFFEE_MAKER_ID + "/image");
 
         assertEquals(200, response.statusCode());
         assertHeaders(response);
@@ -52,9 +52,9 @@ public class ApiResponseHeadersTest {
 
     @Test
     public void aRefusal_carriesTheHeadersToo() throws Exception {
-        var response = post("/api/repo/product/fetch", "{\"orderBy\":\"NO_SUCH_ORDER\"}");
+        var response = get("/api/products");
 
-        assertEquals(400, response.statusCode());
+        assertEquals(401, response.statusCode());
         assertHeaders(response);
     }
 }

@@ -11,6 +11,19 @@ export const DEFAULT_LANGUAGE: Language = "en-US"
 export type MessageKey =
   | "alert.ok"
   | "alert.title"
+  | "apiError.api.forbidden"
+  | "apiError.api.internal"
+  | "apiError.api.invalidInput"
+  | "apiError.api.methodNotAllowed"
+  | "apiError.api.notFound"
+  | "apiError.api.sessionExpired"
+  | "apiError.api.tooManyRequests"
+  | "apiError.api.unavailable"
+  | "apiError.product.notFound"
+  | "apiError.purchase.invalidItem"
+  | "apiError.purchase.notFound"
+  | "apiError.purchase.productNotFound"
+  | "apiError.session.invalidCredentials"
   | "app.byWedocode"
   | "app.name"
   | "app.store"
@@ -61,6 +74,8 @@ export type MessageKey =
   | "format.date"
   | "format.dateTime"
   | "format.dateUnavailable"
+  | "format.decimalSeparator"
+  | "format.groupSeparator"
   | "home.history"
   | "home.historyHint"
   | "home.missingContent"
@@ -97,7 +112,6 @@ export type MessageKey =
   | "receipt.title"
   | "receipt.total"
   | "swt.remoteWindowTitle"
-  | "teavm.sessionEnded"
   | "vaadin.accountAccess"
   | "vaadin.description"
   | "vaadin.goShopping"
@@ -111,13 +125,29 @@ export type MessageKey =
 /** A text to show, as it travels from the presentation: a key and the values of its placeholders. */
 export interface Message {
   key: string
-  args?: Record<string, string>
+  args?: Record<string, MessageArg>
 }
+
+/** The value of a placeholder: a number, a date or a date-time travels as a string; a message as a message. */
+export type MessageArg = string | Message | null | undefined
 
 const TEXTS: Record<Language, Record<MessageKey, string>> = {
   "en-US": {
     "alert.ok": "OK",
     "alert.title": "Warning!",
+    "apiError.api.forbidden": "You may not do this.",
+    "apiError.api.internal": "Something went wrong on the server.",
+    "apiError.api.invalidInput": "The request has an invalid value.",
+    "apiError.api.methodNotAllowed": "The server does not take this request this way.",
+    "apiError.api.notFound": "The server does not know this request.",
+    "apiError.api.sessionExpired": "Your session ended. Sign in again to continue.",
+    "apiError.api.tooManyRequests": "Too many requests. Try again in {seconds,number} s.",
+    "apiError.api.unavailable": "The service is unavailable now. Try again in a moment.",
+    "apiError.product.notFound": "This product does not exist.",
+    "apiError.purchase.invalidItem": "A line of the purchase has no product, or a quantity under 1.",
+    "apiError.purchase.notFound": "This purchase was not found.",
+    "apiError.purchase.productNotFound": "A product of the purchase does not exist.",
+    "apiError.session.invalidCredentials": "The user name or the password is wrong.",
     "app.byWedocode": "By WeDoCode",
     "app.name": "WDC Store",
     "app.store": "Store",
@@ -137,8 +167,8 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "connection.notConnected": "Not connected.",
     "connection.outdatedApp": "This app is out of date. Please update it to connect to the server.",
     "connection.outdatedPage": "This page is out of date. Reload it to continue.",
-    "connection.reconnectingInMinutes": "Reconnecting in {minutes}m {seconds}s...",
-    "connection.reconnectingInSeconds": "Reconnecting in {seconds}s...",
+    "connection.reconnectingInMinutes": "Reconnecting in {minutes,number}m {seconds,number}s...",
+    "connection.reconnectingInSeconds": "Reconnecting in {seconds,number}s...",
     "connection.reconnectingNow": "Reconnecting now...",
     "connection.replacedApp": "This session was opened somewhere else. Restart the app to continue here.",
     "connection.replacedPage": "This page was opened in another tab or window. Reload it to continue here.",
@@ -147,7 +177,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "error.cart.emptyPurchase": "The cart must have at least one item to complete a purchase.",
     "error.cart.pricesChanged": "The prices have changed. Check the new total and buy again to confirm.",
     "error.cart.productNotFound": "Product not found in the database.",
-    "error.cart.quantityAboveMaximum": "A cart holds at most {max} of each product: the quantity was kept at that.",
+    "error.cart.quantityAboveMaximum": "A cart holds at most {max,number} of each product: the quantity was kept at that.",
     "error.cart.quantityAtLeastOne": "The quantity of items in the cart must be at least 1 (one).",
     "error.cart.quantityBelowOne": "Some products have a quantity of less than one item. Unable to purchase.",
     "error.cart.quantityMalformed": "The quantity value is malformed.",
@@ -159,15 +189,17 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "error.home.receiptNotFound": "Receipt code not found.",
     "error.home.receiptRequired": "Receipt code is a required argument.",
     "error.notANumber": "The given value is not a number!",
-    "error.signin.sessionEnded": "Your account was changed. Sign in again to continue.",
+    "error.signin.sessionEnded": "Your session ended. Sign in again to continue.",
     "error.signin.tooMany": "Too many failed sign-ins. Try again later.",
-    "error.signin.tooManySeconds": "Too many failed sign-ins. Try again in {seconds} s.",
+    "error.signin.tooManySeconds": "Too many failed sign-ins. Try again in {seconds,number} s.",
     "error.signin.unrecognized": "Username or password not recognized!",
     "error.unexpected": "An unexpected error occurred",
     "error.unexpectedWithCause": "An unexpected error occurred: {cause}",
     "format.date": "MM/dd/yyyy",
     "format.dateTime": "MM/dd/yyyy h:mm a",
     "format.dateUnavailable": "Date unavailable",
+    "format.decimalSeparator": ".",
+    "format.groupSeparator": ",",
     "home.history": "History",
     "home.historyHint": "Tap for details",
     "home.missingContent": "Missing content for the home page",
@@ -204,7 +236,6 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "receipt.title": "Purchase Receipt",
     "receipt.total": "TOTAL:",
     "swt.remoteWindowTitle": "{name} (Remote)",
-    "teavm.sessionEnded": "Your server session has ended. You will be redirected to sign in.",
     "vaadin.accountAccess": "Account access",
     "vaadin.description": "Description",
     "vaadin.goShopping": "Let's go shopping!",
@@ -218,6 +249,19 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
   "pt-BR": {
     "alert.ok": "OK",
     "alert.title": "Atenção!",
+    "apiError.api.forbidden": "Você não tem permissão para isso.",
+    "apiError.api.internal": "Algo deu errado no servidor.",
+    "apiError.api.invalidInput": "A requisição tem um valor inválido.",
+    "apiError.api.methodNotAllowed": "O servidor não atende esta requisição desta forma.",
+    "apiError.api.notFound": "O servidor não conhece esta requisição.",
+    "apiError.api.sessionExpired": "Sua sessão terminou. Entre de novo para continuar.",
+    "apiError.api.tooManyRequests": "Muitas requisições. Tente de novo em {seconds,number} s.",
+    "apiError.api.unavailable": "O serviço está indisponível agora. Tente de novo em instantes.",
+    "apiError.product.notFound": "Este produto não existe.",
+    "apiError.purchase.invalidItem": "Uma linha da compra não tem produto, ou tem quantidade menor que 1.",
+    "apiError.purchase.notFound": "Esta compra não foi encontrada.",
+    "apiError.purchase.productNotFound": "Um produto da compra não existe.",
+    "apiError.session.invalidCredentials": "O usuário ou a senha está errado.",
     "app.byWedocode": "Por WeDoCode",
     "app.name": "WDC Store",
     "app.store": "Loja",
@@ -237,8 +281,8 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "connection.notConnected": "Sem conexão.",
     "connection.outdatedApp": "Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.",
     "connection.outdatedPage": "Esta página está desatualizada. Recarregue-a para continuar.",
-    "connection.reconnectingInMinutes": "Reconectando em {minutes}min {seconds}s...",
-    "connection.reconnectingInSeconds": "Reconectando em {seconds}s...",
+    "connection.reconnectingInMinutes": "Reconectando em {minutes,number}min {seconds,number}s...",
+    "connection.reconnectingInSeconds": "Reconectando em {seconds,number}s...",
     "connection.reconnectingNow": "Reconectando agora...",
     "connection.replacedApp": "Esta sessão foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.",
     "connection.replacedPage": "Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.",
@@ -247,7 +291,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "error.cart.emptyPurchase": "O carrinho precisa ter pelo menos um item para concluir a compra.",
     "error.cart.pricesChanged": "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
     "error.cart.productNotFound": "Produto não encontrado no banco de dados.",
-    "error.cart.quantityAboveMaximum": "Um carrinho leva no máximo {max} de cada produto: a quantidade ficou nesse valor.",
+    "error.cart.quantityAboveMaximum": "Um carrinho leva no máximo {max,number} de cada produto: a quantidade ficou nesse valor.",
     "error.cart.quantityAtLeastOne": "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",
     "error.cart.quantityBelowOne": "Alguns produtos têm quantidade menor que um item. Não é possível comprar.",
     "error.cart.quantityMalformed": "O valor da quantidade está mal formado.",
@@ -259,15 +303,17 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "error.home.receiptNotFound": "Código de recibo não encontrado.",
     "error.home.receiptRequired": "O código do recibo é obrigatório.",
     "error.notANumber": "O valor informado não é um número!",
-    "error.signin.sessionEnded": "Sua conta foi alterada. Entre de novo para continuar.",
+    "error.signin.sessionEnded": "Sua sessão terminou. Entre de novo para continuar.",
     "error.signin.tooMany": "Muitas tentativas de entrada sem sucesso. Tente mais tarde.",
-    "error.signin.tooManySeconds": "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds} s.",
+    "error.signin.tooManySeconds": "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.",
     "error.signin.unrecognized": "Usuário ou senha não reconhecidos!",
     "error.unexpected": "Ocorreu um erro inesperado",
     "error.unexpectedWithCause": "Ocorreu um erro inesperado: {cause}",
     "format.date": "dd/MM/yyyy",
     "format.dateTime": "dd/MM/yyyy HH:mm",
     "format.dateUnavailable": "Data indisponível",
+    "format.decimalSeparator": ",",
+    "format.groupSeparator": ".",
     "home.history": "Histórico",
     "home.historyHint": "Toque para ver os detalhes",
     "home.missingContent": "Falta o conteúdo da página inicial",
@@ -304,7 +350,6 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "receipt.title": "Recibo da compra",
     "receipt.total": "TOTAL:",
     "swt.remoteWindowTitle": "{name} (Remoto)",
-    "teavm.sessionEnded": "Sua sessão no servidor terminou. Você será redirecionado para entrar novamente.",
     "vaadin.accountAccess": "Acesso à conta",
     "vaadin.description": "Descrição",
     "vaadin.goShopping": "Vamos às compras!",
@@ -327,16 +372,108 @@ export function languageOf(tag: string | null | undefined): Language {
   return LANGUAGES.find((l) => l.toLowerCase().startsWith(base + "-")) ?? DEFAULT_LANGUAGE
 }
 
-/** The text of a key in a language, each {name} replaced by its argument. */
-export function text(language: Language, key: MessageKey | string, args?: Record<string, string>): string {
-  const texts = TEXTS[language] as Record<string, string>
-  const fallback = TEXTS[DEFAULT_LANGUAGE] as Record<string, string>
-  const raw = texts[key] ?? fallback[key] ?? key
+const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\}/g
+
+/**
+ * The text of a key in a language, each placeholder replaced by its argument, formatted by the type it declares:
+ * `{name}` as it is, `{name,number}` a plain decimal with the language's separators, `{name,date}` an ISO local
+ * date with `format.date`, `{name,datetime}` an ISO instant with `format.dateTime` in the browser's time zone,
+ * `{name,message}` a message of its own in the same language. A value that does not read as its type shows as it
+ * is; a placeholder without an argument stays as it is.
+ */
+export function text(language: Language, key: MessageKey | string, args?: Record<string, MessageArg>): string {
+  const raw = rawText(language, key)
   if (!args) return raw
-  return raw.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (whole, name: string) => (name in args ? (args[name] ?? "") : whole))
+  return raw.replace(PLACEHOLDER, (whole, name: string, type: string | undefined) =>
+    name in args ? argument(language, type, args[name]) : whole,
+  )
 }
 
 /** The text of a message from the presentation, in a language. */
 export function translate(language: Language, message: Message | null | undefined): string {
-  return message ? text(language, message.key, message.args) : ""
+  return message && typeof message.key === "string" && message.key ? text(language, message.key, message.args) : ""
+}
+
+function rawText(language: Language, key: string): string {
+  const texts = TEXTS[language] as Record<string, string>
+  const fallback = TEXTS[DEFAULT_LANGUAGE] as Record<string, string>
+  return texts[key] ?? fallback[key] ?? key
+}
+
+function argument(language: Language, type: string | undefined, value: MessageArg): string {
+  if (value === null || value === undefined) return ""
+  if (typeof value === "object") return translate(language, value)
+  const plain = String(value)
+  switch (type) {
+    case "number":
+      return numberText(language, plain)
+    case "date":
+      return dateText(language, plain)
+    case "datetime":
+      return dateTimeText(language, plain)
+    default:
+      return plain
+  }
+}
+
+/** A plain decimal (`-1234.5`) with the language's separators (`-1,234.5`, `-1.234,5`); anything else as it is. */
+export function numberText(language: Language, value: string): string {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value)
+  if (!match) return value
+  const whole = match[2].replace(/\B(?=(\d{3})+$)/g, rawText(language, "format.groupSeparator"))
+  const fraction = match[3] === undefined ? "" : rawText(language, "format.decimalSeparator") + match[3]
+  return match[1] + whole + fraction
+}
+
+/** An ISO local date (`2026-12-18`) with the language's `format.date`; anything else as it is. */
+export function dateText(language: Language, value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return value
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(2000, month - 1, day)
+  date.setFullYear(year)
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return value
+  return pattern(rawText(language, "format.date"), date)
+}
+
+/**
+ * An ISO instant (`2026-12-18T13:40:00Z`, or with an offset such as `-03:00`) with the language's
+ * `format.dateTime`, in the browser's time zone; anything else as it is.
+ */
+export function dateTimeText(language: Language, value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return value
+  const date = new Date(value)
+  return isNaN(date.getTime()) ? value : pattern(rawText(language, "format.dateTime"), date)
+}
+
+/**
+ * Formats the local fields of a date with a pattern of the catalog: `yyyy`/`yy` year, `MM`/`M` month, `dd`/`d`
+ * day, `HH`/`H` hour of the day, `hh`/`h` hour on the 12-hour clock, `mm`/`m` minute, `ss`/`s` second, `a`
+ * AM/PM; any other character as it is.
+ */
+function pattern(format: string, date: Date): string {
+  const hour = date.getHours()
+  return format.replace(/(.)\1*/g, (run) => {
+    const pad = (value: number) => String(value).padStart(run.length, "0")
+    switch (run[0]) {
+      case "y":
+        return run.length === 2 ? pad(date.getFullYear() % 100) : pad(date.getFullYear())
+      case "M":
+        return pad(date.getMonth() + 1)
+      case "d":
+        return pad(date.getDate())
+      case "H":
+        return pad(hour)
+      case "h":
+        return pad(hour % 12 === 0 ? 12 : hour % 12)
+      case "m":
+        return pad(date.getMinutes())
+      case "s":
+        return pad(date.getSeconds())
+      case "a":
+        return hour < 12 ? "AM" : "PM"
+      default:
+        return run
+    }
+  })
 }

@@ -1,7 +1,7 @@
 # 0028. The UI texts in one catalog per language, translated by the views from keys
 
 - **Date:** 2026-11-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0042](0042-message-arguments-are-typed.md) (a placeholder declares the type of its argument)
 
 ## Context
 

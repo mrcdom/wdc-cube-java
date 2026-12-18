@@ -66,6 +66,20 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		return new ConcurrentHashMap<>();
 	}
 
+	// :: Deliveries
+
+	/** A load off the turn of the actions runs on a virtual thread. */
+	@Override
+	protected void startOffTurn(Runnable call) {
+		Thread.ofVirtual().name("store-delivery").start(call);
+	}
+
+	/** Every load answered: the client, told more was coming, is told nothing is. */
+	@Override
+	protected void deliveriesSettled() {
+		this.support.deliveriesSettled();
+	}
+
 	// :: StoreApplication overrides
 
 	@Override

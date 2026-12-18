@@ -316,23 +316,61 @@ export class ScopeCoordinator {
    * authenticate is refused (the key keeps what it had).
    */
   async applyStorageDelta(delta: Record<string, unknown>): Promise<void> {
-    const applyScope = async (scope: Record<string, string> | undefined, storage: ClientStorage) => {
+    await this.storeDeciphered(this.decipherStorageDelta(delta))
+  }
+
+  /**
+   * Starts deciphering a storage delta received from the server, with the key of the connection it came on: each
+   * entry, with the value deciphered or `null` (removal). The key is taken now, so a connection that opens before the
+   * entries are stored does not change it.
+   */
+  decipherStorageDelta(delta: Record<string, unknown>): DecipheredStorageEntry[] {
+    const entries: DecipheredStorageEntry[] = []
+    const addScope = (scope: Record<string, string> | undefined, storage: ClientStorage) => {
       if (!scope) return
       for (const [key, ciphered] of Object.entries(scope)) {
-        if (!ciphered) {
-          storage.remove(key)
-          continue
-        }
-        try {
-          storage.set(key, await this.dataSecurity.b64Decipher(ciphered))
-        } catch (error) {
-          CAUTHED(error)
-        }
+        entries.push({
+          storage,
+          key,
+          value: ciphered
+            ? this.dataSecurity.b64Decipher(ciphered).then(
+                (text) => ({ text }),
+                (error: unknown) => ({ error }),
+              )
+            : null,
+        })
       }
     }
 
-    await applyScope(delta["session"] as Record<string, string>, this.sessionStorage)
-    await applyScope(delta["persistent"] as Record<string, string>, this.persistentStorage)
-    await applyScope(delta["persistent-secure"] as Record<string, string>, this.persistentStorage.secure)
+    addScope(delta["session"] as Record<string, string>, this.sessionStorage)
+    addScope(delta["persistent"] as Record<string, string>, this.persistentStorage)
+    addScope(delta["persistent-secure"] as Record<string, string>, this.persistentStorage.secure)
+    return entries
   }
+
+  /**
+   * Stores the entries of a deciphered storage delta, in order: a `null` value removes the key, one that does not
+   * authenticate is refused (the key keeps what it had).
+   */
+  async storeDeciphered(entries: DecipheredStorageEntry[]): Promise<void> {
+    for (const { storage, key, value } of entries) {
+      if (!value) {
+        storage.remove(key)
+        continue
+      }
+      const deciphered = await value
+      if ("text" in deciphered) {
+        storage.set(key, deciphered.text)
+      } else {
+        CAUTHED(deciphered.error)
+      }
+    }
+  }
+}
+
+/** An entry of a storage delta the server sent: its value being deciphered, or `null` for its removal. */
+export type DecipheredStorageEntry = {
+  storage: ClientStorage
+  key: string
+  value: Promise<{ text: string } | { error: unknown }> | null
 }

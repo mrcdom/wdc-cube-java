@@ -6,7 +6,7 @@ import br.com.wdc.store.view.swt.impl.LoginViewSwt;
 
 class LoginViewSwtRemote extends LoginViewSwt {
 
-	public static final String CID = LoginScope.CLASS_ID;
+	public static final String CID = StoreViewContract.LoginScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -29,7 +29,7 @@ class LoginViewSwtRemote extends LoginViewSwt {
 			return null;
 		}
 		var scope = new LoginScope();
-		scope.userName.set(s.getString("userName"));
+		scope.userName.set(s.getString(StoreViewContract.LoginScope.F_USER_NAME));
 		scope.errorMessage.set(WireMessages.messageOf(s, "errorMessage"));
 		var code = s.getLong("errorCode");
 		scope.errorCode.set(code != null ? code.intValue() : 0);

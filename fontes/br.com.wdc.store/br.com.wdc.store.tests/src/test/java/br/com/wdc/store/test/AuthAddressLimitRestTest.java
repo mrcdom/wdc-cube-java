@@ -11,20 +11,19 @@ import java.net.http.HttpResponse;
 import org.junit.ClassRule;
 import org.junit.Test;
 
-import br.com.wdc.store.persistence.client.AuthJson;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
- * The limit per address on {@code /api/auth}, at the endpoints themselves: past it, the challenge, the login and the
- * refresh from one address get 429 with the wait, whatever they carry.
+ * The limit per address on the sign-in actions ({@code /api/auth}): past it, the challenge, the login, the resume and
+ * the refresh from one address get 429 with the wait, whatever they carry.
  */
 public class AuthAddressLimitRestTest {
 
     private static final int LIMIT = 3;
 
-    /** The limit is read once, when the routes are configured: the environment sets it before its server starts. */
+    /** The environment sets the limit before its server starts. */
     @ClassRule
-    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST).withSecurity()
+    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST)
             .withAuthRequestsPerMinute(LIMIT);
 
     private static HttpResponse<String> post(String path, String body) throws Exception {
@@ -39,14 +38,16 @@ public class AuthAddressLimitRestTest {
     @Test
     public void pastTheLimit_everyAuthEndpointWaits() throws Exception {
         for (int i = 0; i < LIMIT; i++) {
-            var answer = post("/api/auth/challenge", AuthJson.challengeRequest("jdoe"));
+            var answer = post("/api/auth/challenge", "{\"userName\":\"jdoe\"}");
             assertTrue("within the limit: " + answer.statusCode(), answer.statusCode() != 429);
         }
-        for (var call : new String[][] { { "/api/auth/challenge", AuthJson.challengeRequest("jdoe") },
-                { "/api/auth/login", AuthJson.loginRequest("jdoe", "AAAA", "nonce") },
-                { "/api/auth/refresh", AuthJson.refreshRequest("token") } }) {
+        for (var call : new String[][] { { "/api/auth/challenge", "{\"userName\":\"jdoe\"}" },
+                { "/api/auth/login", "{\"userName\":\"jdoe\",\"proof\":\"AAAA\",\"nonce\":\"nonce\"}" },
+                { "/api/auth/resume", "{\"token\":\"token\"}" },
+                { "/api/auth/refresh", "{\"token\":\"token\"}" } }) {
             var refused = post(call[0], call[1]);
             assertEquals(call[0], 429, refused.statusCode());
+            assertTrue(call[0], refused.body().contains("\"api.TOO_MANY_REQUESTS\""));
             var wait = Long.parseLong(refused.headers()
                     .firstValue("Retry-After")
                     .orElseThrow());

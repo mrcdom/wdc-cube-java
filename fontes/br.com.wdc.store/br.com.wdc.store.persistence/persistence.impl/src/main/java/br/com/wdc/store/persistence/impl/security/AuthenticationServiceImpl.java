@@ -144,11 +144,8 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.userName(), null, session.expiresAt(),
 				cache.jwtSecret());
 		var serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey(), authMessage));
-
-		// what the user was, from the very row the proof was checked against (and found unchanged just above)
-		var userStamp = UserRepositoryImpl.sessionStampOf(user.userName(), user.roles(), user.password());
 		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
-				serverSignature, userStamp);
+				serverSignature);
 	}
 
 	@Override
@@ -168,7 +165,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 		// a refresh proves nothing about the password: no server signature
 		return new AuthResult(session.userId(), accessToken, session.refreshToken(), session.expiresAt(),
-				session.publicKeyBase64(), null, null);
+				session.publicKeyBase64(), null);
 	}
 
 	@Override
@@ -180,8 +177,9 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 	/**
 	 * Ends the user's sessions on every instance and, once the change that ends them commits — at once, with no
-	 * transaction —, tells who keeps that user signed in without a session (the remote views): this instance's
-	 * listeners ({@link #onUserSessionsEnded}) and the other instances. A change rolled back signs no one out.
+	 * transaction —, tells who keeps that user signed in (the remote views, which learn it at once instead of on their
+	 * next call): this instance's listeners ({@link #onUserSessionsEnded}) and the other instances. A change rolled back
+	 * signs no one out.
 	 */
 	@Override
 	public void endSessionsOf(Long userId) {
@@ -195,12 +193,6 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		} else {
 			tellUserSessionsEnded(userId);
 		}
-	}
-
-	/** The server's remote views prove the password through this service, and keep no session of the API. */
-	@Override
-	public boolean holdsSession() {
-		return false;
 	}
 
 	@Override
@@ -306,7 +298,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 		LOG.info("Auto-login via persistent token for user: {} ({})", user.userName(), user.id());
 		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
-				null, stamp);
+				null);
 	}
 
 	// :: Internal

@@ -3,8 +3,10 @@
 package br.com.wdc.store.i18n;
 
 /**
- * One {@link Message} per key of the catalog ({@link StoreMessages}), with a parameter per placeholder: a
- * message that lacks an argument does not compile.
+ * One {@link Message} per key of the catalog ({@link StoreMessages}), with a parameter per placeholder, typed by
+ * it: a text is any {@code Object}, a number a {@link Number}, a date a {@link java.time.LocalDate}, a
+ * date-time a {@link java.time.Instant}, a message a {@link Message}. A message that lacks an argument, or gives
+ * one of another type, does not compile.
  */
 public final class Messages {
 
@@ -19,6 +21,71 @@ public final class Messages {
     /** Warning! */
     public static Message alertTitle() {
         return Message.of(StoreMessages.ALERT_TITLE);
+    }
+
+    /** You may not do this. */
+    public static Message apiErrorApiForbidden() {
+        return Message.of(StoreMessages.API_ERROR_API_FORBIDDEN);
+    }
+
+    /** Something went wrong on the server. */
+    public static Message apiErrorApiInternal() {
+        return Message.of(StoreMessages.API_ERROR_API_INTERNAL);
+    }
+
+    /** The request has an invalid value. */
+    public static Message apiErrorApiInvalidInput() {
+        return Message.of(StoreMessages.API_ERROR_API_INVALID_INPUT);
+    }
+
+    /** The server does not take this request this way. */
+    public static Message apiErrorApiMethodNotAllowed() {
+        return Message.of(StoreMessages.API_ERROR_API_METHOD_NOT_ALLOWED);
+    }
+
+    /** The server does not know this request. */
+    public static Message apiErrorApiNotFound() {
+        return Message.of(StoreMessages.API_ERROR_API_NOT_FOUND);
+    }
+
+    /** Your session ended. Sign in again to continue. */
+    public static Message apiErrorApiSessionExpired() {
+        return Message.of(StoreMessages.API_ERROR_API_SESSION_EXPIRED);
+    }
+
+    /** Too many requests. Try again in &#123;seconds,number&#125; s. */
+    public static Message apiErrorApiTooManyRequests(Number seconds) {
+        return Message.of(StoreMessages.API_ERROR_API_TOO_MANY_REQUESTS, "seconds", Message.number(seconds));
+    }
+
+    /** The service is unavailable now. Try again in a moment. */
+    public static Message apiErrorApiUnavailable() {
+        return Message.of(StoreMessages.API_ERROR_API_UNAVAILABLE);
+    }
+
+    /** This product does not exist. */
+    public static Message apiErrorProductNotFound() {
+        return Message.of(StoreMessages.API_ERROR_PRODUCT_NOT_FOUND);
+    }
+
+    /** A line of the purchase has no product, or a quantity under 1. */
+    public static Message apiErrorPurchaseInvalidItem() {
+        return Message.of(StoreMessages.API_ERROR_PURCHASE_INVALID_ITEM);
+    }
+
+    /** This purchase was not found. */
+    public static Message apiErrorPurchaseNotFound() {
+        return Message.of(StoreMessages.API_ERROR_PURCHASE_NOT_FOUND);
+    }
+
+    /** A product of the purchase does not exist. */
+    public static Message apiErrorPurchaseProductNotFound() {
+        return Message.of(StoreMessages.API_ERROR_PURCHASE_PRODUCT_NOT_FOUND);
+    }
+
+    /** The user name or the password is wrong. */
+    public static Message apiErrorSessionInvalidCredentials() {
+        return Message.of(StoreMessages.API_ERROR_SESSION_INVALID_CREDENTIALS);
     }
 
     /** By WeDoCode */
@@ -116,14 +183,14 @@ public final class Messages {
         return Message.of(StoreMessages.CONNECTION_OUTDATED_PAGE);
     }
 
-    /** Reconnecting in &#123;minutes&#125;m &#123;seconds&#125;s... */
-    public static Message connectionReconnectingInMinutes(Object minutes, Object seconds) {
-        return Message.of(StoreMessages.CONNECTION_RECONNECTING_IN_MINUTES, "minutes", minutes, "seconds", seconds);
+    /** Reconnecting in &#123;minutes,number&#125;m &#123;seconds,number&#125;s... */
+    public static Message connectionReconnectingInMinutes(Number minutes, Number seconds) {
+        return Message.of(StoreMessages.CONNECTION_RECONNECTING_IN_MINUTES, "minutes", Message.number(minutes), "seconds", Message.number(seconds));
     }
 
-    /** Reconnecting in &#123;seconds&#125;s... */
-    public static Message connectionReconnectingInSeconds(Object seconds) {
-        return Message.of(StoreMessages.CONNECTION_RECONNECTING_IN_SECONDS, "seconds", seconds);
+    /** Reconnecting in &#123;seconds,number&#125;s... */
+    public static Message connectionReconnectingInSeconds(Number seconds) {
+        return Message.of(StoreMessages.CONNECTION_RECONNECTING_IN_SECONDS, "seconds", Message.number(seconds));
     }
 
     /** Reconnecting now... */
@@ -166,9 +233,9 @@ public final class Messages {
         return Message.of(StoreMessages.ERROR_CART_PRODUCT_NOT_FOUND);
     }
 
-    /** A cart holds at most &#123;max&#125; of each product: the quantity was kept at that. */
-    public static Message errorCartQuantityAboveMaximum(Object max) {
-        return Message.of(StoreMessages.ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "max", max);
+    /** A cart holds at most &#123;max,number&#125; of each product: the quantity was kept at that. */
+    public static Message errorCartQuantityAboveMaximum(Number max) {
+        return Message.of(StoreMessages.ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "max", Message.number(max));
     }
 
     /** The quantity of items in the cart must be at least 1 (one). */
@@ -226,7 +293,7 @@ public final class Messages {
         return Message.of(StoreMessages.ERROR_NOT_ANUMBER);
     }
 
-    /** Your account was changed. Sign in again to continue. */
+    /** Your session ended. Sign in again to continue. */
     public static Message errorSigninSessionEnded() {
         return Message.of(StoreMessages.ERROR_SIGNIN_SESSION_ENDED);
     }
@@ -236,9 +303,9 @@ public final class Messages {
         return Message.of(StoreMessages.ERROR_SIGNIN_TOO_MANY);
     }
 
-    /** Too many failed sign-ins. Try again in &#123;seconds&#125; s. */
-    public static Message errorSigninTooManySeconds(Object seconds) {
-        return Message.of(StoreMessages.ERROR_SIGNIN_TOO_MANY_SECONDS, "seconds", seconds);
+    /** Too many failed sign-ins. Try again in &#123;seconds,number&#125; s. */
+    public static Message errorSigninTooManySeconds(Number seconds) {
+        return Message.of(StoreMessages.ERROR_SIGNIN_TOO_MANY_SECONDS, "seconds", Message.number(seconds));
     }
 
     /** Username or password not recognized! */
@@ -269,6 +336,16 @@ public final class Messages {
     /** Date unavailable */
     public static Message formatDateUnavailable() {
         return Message.of(StoreMessages.FORMAT_DATE_UNAVAILABLE);
+    }
+
+    /** . */
+    public static Message formatDecimalSeparator() {
+        return Message.of(StoreMessages.FORMAT_DECIMAL_SEPARATOR);
+    }
+
+    /** , */
+    public static Message formatGroupSeparator() {
+        return Message.of(StoreMessages.FORMAT_GROUP_SEPARATOR);
     }
 
     /** History */
@@ -449,11 +526,6 @@ public final class Messages {
     /** &#123;name&#125; (Remote) */
     public static Message swtRemoteWindowTitle(Object name) {
         return Message.of(StoreMessages.SWT_REMOTE_WINDOW_TITLE, "name", name);
-    }
-
-    /** Your server session has ended. You will be redirected to sign in. */
-    public static Message teavmSessionEnded() {
-        return Message.of(StoreMessages.TEAVM_SESSION_ENDED);
     }
 
     /** Account access */

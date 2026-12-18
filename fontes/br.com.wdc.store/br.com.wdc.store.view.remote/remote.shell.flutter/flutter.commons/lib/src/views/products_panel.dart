@@ -2,20 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../utils/url_utils.dart';
 import '../widgets/hover_card.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 
-/// Actions
-const _onOpenProduct = 1;
-
 /// ProductsPanel — grid of product cards.
 class ProductsPanel extends BaseView {
   const ProductsPanel({super.key, required super.vsid});
 
-  static const viewId = 'a1b2c3d4e5f6';
+  static const viewId = ProductsPanelScope.classId;
 
   @override
   State<ProductsPanel> createState() => _ProductsPanelState();
@@ -58,8 +56,8 @@ class _ProductsPanelState extends BaseViewState<ProductsPanel> {
   }
 
   void _emitOpenProduct(Map<String, dynamic> product) {
-    setFormField('p.productId', product['id']);
-    submit(_onOpenProduct);
+    setFormField(ProductsPanelScope.pProductId, product['id']);
+    submit(ProductsPanelScope.onOpenProduct);
   }
 }
 

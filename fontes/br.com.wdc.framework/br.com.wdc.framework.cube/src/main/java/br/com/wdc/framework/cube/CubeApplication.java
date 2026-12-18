@@ -3,7 +3,9 @@ package br.com.wdc.framework.cube;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 
@@ -48,6 +50,9 @@ public abstract class CubeApplication {
 		for (var presenterId : presenterIds) {
 			var presenter = presenterMap.remove(presenterId);
 			if (presenter != null) {
+				if (presenter instanceof AbstractPresenter<?, ?> released) {
+					released.markReleased();
+				}
 				try {
 					presenter.release();
 				} catch (Exception caught) {
@@ -130,6 +135,130 @@ public abstract class CubeApplication {
 			}
 		}
 		return answer.value();
+	}
+
+	// :: Calls off the turn of the actions (Delivery)
+
+	/** How many calls of one application run at once; the others wait, off the turn, for one to end. */
+	public static final int MAX_DELIVERIES_RUNNING = 4;
+
+	/** Guards the counts of the deliveries; a monitor, as the turn's, for TeaVM. */
+	private final Object deliveryMonitor = new Object();
+	private int deliveriesPending;
+	private int deliveriesRunning;
+
+	/**
+	 * How many calls started off the turn ({@link Delivery}) have not had their answer applied yet: a remote host tells
+	 * its client that more is coming while there are any.
+	 */
+	public final int deliveriesPending() {
+		synchronized (this.deliveryMonitor) {
+			return this.deliveriesPending;
+		}
+	}
+
+	/** What a delivery does with its outcome, in a turn of the actions: the value, or the failure. */
+	interface DeliveryAnswer<T> {
+
+		void accept(T value, Exception failure);
+	}
+
+	/**
+	 * Runs {@code call} off the turn ({@link #startOffTurn}), at most {@link #MAX_DELIVERIES_RUNNING} at a time, then
+	 * hands its outcome to {@code answer} in a turn of the actions, in the host's context ({@link #dispatch}).
+	 */
+	final <T> void deliver(ThrowingSupplier<T> call, DeliveryAnswer<T> answer) {
+		synchronized (this.deliveryMonitor) {
+			this.deliveriesPending++;
+		}
+		var settled = new AtomicBoolean();
+		Runnable settle = () -> {
+			if (settled.compareAndSet(false, true)) {
+				this.deliverySettled();
+			}
+		};
+		try {
+			this.startOffTurn(() -> this.runDelivery(call, answer, settle));
+		} catch (RuntimeException | Error e) {
+			settle.run();
+			throw e;
+		}
+	}
+
+	private <T> void runDelivery(ThrowingSupplier<T> call, DeliveryAnswer<T> answer, Runnable settle) {
+		try {
+			T value = null;
+			Exception failure = null;
+			try {
+				this.takeDeliverySlot();
+				try {
+					value = call.getThrows();
+				} finally {
+					this.giveDeliverySlot();
+				}
+			} catch (Exception caught) {
+				failure = caught;
+			}
+			final T outcome = value;
+			final Exception outcomeFailure = failure;
+			this.dispatch(() -> {
+				try {
+					this.runExclusively(() -> answer.accept(outcome, outcomeFailure));
+				} finally {
+					settle.run();
+				}
+			});
+		} catch (RuntimeException | Error e) {
+			settle.run();
+			throw e;
+		}
+	}
+
+	private void takeDeliverySlot() throws InterruptedException {
+		synchronized (this.deliveryMonitor) {
+			while (this.deliveriesRunning >= MAX_DELIVERIES_RUNNING) {
+				this.deliveryMonitor.wait();
+			}
+			this.deliveriesRunning++;
+		}
+	}
+
+	private void giveDeliverySlot() {
+		synchronized (this.deliveryMonitor) {
+			this.deliveriesRunning--;
+			this.deliveryMonitor.notifyAll();
+		}
+	}
+
+	private void deliverySettled() {
+		boolean none;
+		synchronized (this.deliveryMonitor) {
+			none = --this.deliveriesPending == 0;
+		}
+		if (none) {
+			this.deliveriesSettled();
+		}
+	}
+
+	/**
+	 * Starts a delivery's call off the turn of the actions. A thread of its own; a host on a JVM gives it a virtual
+	 * thread, a test may run it at once.
+	 */
+	protected void startOffTurn(Runnable call) {
+		new Thread(call, "cube-delivery").start();
+	}
+
+	/**
+	 * Runs a delivery's answer where this application changes its screen: at once by default; a host whose views belong
+	 * to a UI thread or a UI lock (SWT, Vaadin) hands it there. The answer then waits for its turn of the actions.
+	 */
+	protected void dispatch(Runnable answer) {
+		answer.run();
+	}
+
+	/** Every delivery started has had its answer applied: a remote host tells its client nothing more is coming. */
+	protected void deliveriesSettled() {
+		// NOOP
 	}
 
 	/** Takes a turn and waits for it; holding the monitor. */

@@ -1,10 +1,21 @@
 import type { ScopeCoordinator } from "./ScopeCoordinator"
 import { SecretValue, type BrowserScope, type FormMapType } from "./types"
-import { BROWSER_VSID, CAUTHED, KEEP_ALIVE_INTERVAL } from "./constants"
+import { BROWSER_VSID, CAUTHED, KEEP_ALIVE_INTERVAL, PENDING_HOLD_MS } from "./constants"
 import { PROTOCOL } from "./ChannelCrypto"
 
 /** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
 const RELOADED_FOR_4001 = "reloaded_for_4001"
+
+/** A message from the host, after the handshake (docs/bridge-skeleton-protocol.md §9). */
+type HostMessage = {
+  requestId?: number
+  storage?: Record<string, unknown>
+  uri?: string
+  scopes?: { "#": string; "~"?: boolean }[]
+  pending?: boolean
+  releasedViews?: string[]
+  activeViews?: string[]
+}
 
 export class FlushRequestContext {
   private readonly app: ScopeCoordinator
@@ -35,6 +46,13 @@ export class FlushRequestContext {
   private inbox: Promise<void> = Promise.resolve()
   /** Outgoing requests, one flush at a time, in order (ciphering a secret is asynchronous). */
   private outbox: Promise<void> = Promise.resolve()
+  /**
+   * The messages held since a navigation's message that said loads are still pending (§9.3), in the order they came;
+   * `null` when nothing is held.
+   */
+  private held: HostMessage[] | null = null
+  /** Ends the hold when the message that says the loads are answered does not come in time. */
+  private holdTimer = 0
 
   constructor(app: ScopeCoordinator) {
     this.app = app
@@ -194,6 +212,9 @@ export class FlushRequestContext {
       this.socket = null
       this.handshaking = false
       app.isConnected = false
+      // what is held came on this connection, which the host counts as delivered: it is applied, its storage and
+      // its answered requests included (§15.3: a reattached session then sends every scope whole again)
+      this.releaseHeldLater(this.held)
       this.stopKeepAliveChecks()
       this.userRequestIds.clear()
       this.stopSubmitting()
@@ -297,7 +318,7 @@ export class FlushRequestContext {
 
   private async handleMessage(socket: WebSocket, data: string) {
     const app = this.app
-    const response = JSON.parse(data)
+    const response = JSON.parse(data) as HostMessage
 
     if (this.handshaking) {
       try {
@@ -312,6 +333,68 @@ export class FlushRequestContext {
     if (app.reconnectController.count > 0) {
       app.reconnectController.reset()
     }
+
+    if (this.held) {
+      this.held.push(response)
+      if (response.pending !== true) {
+        await this.releaseHeld()
+      }
+      return
+    }
+    if (response.uri && response.pending === true) {
+      // a navigation whose loads are still on their way: the screen the user is on stays until they are answered
+      const held = (this.held = [response])
+      this.holdTimer = globalThis.setTimeout(() => this.releaseHeldLater(held), PENDING_HOLD_MS)
+      return
+    }
+
+    await this.applyMessages([response])
+  }
+
+  /** Applies the messages held, in order, in one drawing. */
+  private async releaseHeld() {
+    const held = this.held
+    if (!held) {
+      return
+    }
+    this.held = null
+    globalThis.clearTimeout(this.holdTimer)
+    this.holdTimer = 0
+    await this.applyMessages(held)
+  }
+
+  /** Releases that hold, after the messages already on their way in, unless it was released meanwhile. */
+  private releaseHeldLater(held: HostMessage[] | null) {
+    if (!held) {
+      return
+    }
+    this.inbox = this.inbox.then(() => (this.held === held ? this.releaseHeld() : undefined)).catch(CAUTHED)
+  }
+
+  /**
+   * Applies the host's messages, in order. What they draw is applied at once, all of it before React renders; their
+   * storage deltas, deciphered asynchronously with the key of the connection they came on, after it, in the same
+   * order.
+   */
+  private async applyMessages(responses: HostMessage[]) {
+    const storage = responses.flatMap((response) =>
+      response.storage ? this.app.decipherStorageDelta(response.storage) : [],
+    )
+    for (const response of responses) {
+      this.applyMessage(response)
+    }
+    await this.app.storeDeciphered(storage)
+
+    this.flush()
+    if (this.userRequestIds.size > 0) {
+      this.startSubmitting()
+    } else {
+      this.stopSubmitting()
+    }
+  }
+
+  private applyMessage(response: HostMessage) {
+    const app = this.app
 
     if (response.releasedViews) {
       app.viewGarbageCollector.release(response.releasedViews)
@@ -343,17 +426,6 @@ export class FlushRequestContext {
     if (response.scopes) {
       app.applyScopes(response.scopes)
     }
-
-    if (response.storage) {
-      await app.applyStorageDelta(response.storage as Record<string, unknown>)
-    }
-
-    this.flush()
-    if (this.userRequestIds.size > 0) {
-      this.startSubmitting()
-    } else {
-      this.stopSubmitting()
-    }
   }
 
   /**
@@ -375,6 +447,7 @@ export class FlushRequestContext {
   }
 
   close() {
+    this.releaseHeldLater(this.held)
     if (this.socket) {
       this.socket.close()
       this.socket = null

@@ -1,0 +1,37 @@
+package br.com.wdc.framework.api;
+
+import java.util.Map;
+
+/**
+ * What sends one HTTP request of {@link RestHttpCall}: the JVM's {@link JdkApiTransport}, the browser's on TeaVM.
+ */
+public interface ApiTransport {
+
+    /**
+     * Sends a request and waits for its answer.
+     *
+     * @param method  {@code GET}, {@code POST}, {@code PUT}, {@code PATCH} or {@code DELETE}
+     * @param path    the path and the query string, relative to the API's base ({@code /products/7?x=1})
+     * @param headers the headers to send
+     * @param body    the body, JSON in UTF-8; {@code null} for none
+     * @return the answer
+     * @throws java.io.UncheckedIOException when the server could not be reached
+     */
+    Response send(String method, String path, Map<String, String> headers, byte[] body);
+
+    /** A new random id, unguessable and unique across clients: what names a call. */
+    default String newId() {
+        return java.util.UUID.randomUUID().toString();
+    }
+
+    /**
+     * The answer to a request.
+     *
+     * @param status      the HTTP status
+     * @param contentType the content type, without parameters; {@code null} when there is no body
+     * @param body        the body; empty when there is none
+     */
+    record Response(int status, String contentType, byte[] body) {
+    }
+
+}

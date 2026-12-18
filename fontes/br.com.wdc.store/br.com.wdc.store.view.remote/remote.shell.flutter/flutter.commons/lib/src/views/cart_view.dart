@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../widgets/error_banner.dart';
@@ -9,15 +10,11 @@ import '../widgets/page_card.dart';
 import '../widgets/view_header.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 
-/// Actions
-const _onBuy = 1;
-const _onBack = 3;
-
 /// CartView — shopping cart with items, quantity controls, and checkout.
 class CartView extends BaseView {
   const CartView({super.key, required super.vsid});
 
-  static const viewId = '7eb485e5f843';
+  static const viewId = CartScope.classId;
 
   @override
   State<CartView> createState() => _CartViewState();
@@ -117,6 +114,6 @@ class _CartViewState extends BaseViewState<CartView> {
     );
   }
 
-  void _emitBack() => submit(_onBack);
-  void _emitBuy() => submit(_onBuy);
+  void _emitBack() => submit(CartScope.onOpenProducts);
+  void _emitBuy() => submit(CartScope.onBuy);
 }

@@ -4,6 +4,7 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import GlobalSel from "@root/global-sel"
 import { type Message, t, tm } from "@root/utils/I18n"
 import { showErrorToast } from "@root/utils/Toast"
+import * as Contract from "@root/generated/view-contract"
 
 export type RootScope = {
   contentViewId?: string
@@ -47,4 +48,4 @@ class RootViewClass extends BaseViewClass<ViewProps, RootScope> {
   }
 }
 
-export default BaseViewClass.FC(RootViewClass, "f2d345c4a610")
+export default BaseViewClass.FC(RootViewClass, Contract.RootScope.CLASS_ID)

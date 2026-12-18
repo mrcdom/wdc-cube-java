@@ -10,14 +10,10 @@
 [The Persistence Module — The Implementation](#the-persistence-module--the-implementation)  
 [JsonQuery — Declarative Bean↔Table Mapping](#jsonquery--declarative-beantable-mapping)  
 [Lazy Relations — Subqueries without N+1](#lazy-relations--subqueries-without-n1)  
-[RBAC Security — Roles, and a Data Policy per Entity](#rbac-security--roles-and-a-data-policy-per-entity)  
-[The persistence.rest Module — The HTTP Surface](#the-persistencerest-module--the-http-surface)  
-[The persistence.client Module — The HTTP Mirror](#the-persistenceclient-module--the-http-mirror)  
-[Full Symmetry — the Same Code, Two Worlds](#full-symmetry--the-same-code-two-worlds)  
-[Resource Calls — Actions on a Resource as Objects](#resource-calls--actions-on-a-resource-as-objects)  
+[RBAC Security — Roles, and Authorization per Action](#rbac-security--roles-and-authorization-per-action)  
+[Actions — What the Presenters Ask of the Server](#actions--what-the-presenters-ask-of-the-server)  
 [Complete Flow — From the View to the Database](#complete-flow--from-the-view-to-the-database)  
 [Transactions — Atomicity and Dual JTA/JDBC Mode](#transactions--atomicity-and-dual-jtajdbc-mode)  
-[Client-Driven Remote Transactions](#client-driven-remote-transactions-over-rest)  
 [Conclusions](#conclusions)  
 
 ---
@@ -26,37 +22,38 @@
 
 Every system that deals with data faces the same dilemma: where does the SQL go? How do you isolate the domain from the database technology? What do you do when part of the views runs on the server and another part runs on the client (browser, mobile)?
 
-This document describes how the WDC Store project solves these problems through a four-module architecture with a sharp separation of responsibilities — and how that separation lets **the same domain code run both with direct database access and over HTTP**, without any modification.
+This document describes how the WDC Store project solves these problems with a sharp separation of responsibilities: a domain and a persistence that belong to the server alone, and a small contract of **actions** — the things the screens ask of the server — that **the same presenter code calls in the server's process or over HTTP**, without any modification ([ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)).
 
 ---
 
 ## The Problem This Architecture Solves
 
-Imagine you have five frontend implementations for the same system. Some run on the server (Vaadin, SWT, remote mode) and access the database directly. Others run on the client (TeaVM compiled to JavaScript) and must access the data over HTTP.
+Imagine you have five frontend implementations for the same system. Some run their presenters on the server (Vaadin, SWT, remote mode). Others run them on the client (TeaVM compiled to JavaScript) and must reach the data over HTTP.
 
-The natural question is: how does the business code — Presenters, services, rules — stay **identical** in both cases?
+The natural question is: how does the business code — Presenters, rules — stay **identical** in both cases?
 
-The answer lies in the contract: repository interfaces that the domain defines, and that can be implemented in two ways — one that talks to the database through jOOQ, another that talks to the server over HTTP. Whoever uses the repository does not know which implementation is underneath.
+The answer lies in the contract: the presenters never touch the data themselves. Each thing they ask of the server is an action — show a product, record a purchase, sign in — a class with its request and its `run(session)`. On the server, the action runs its implementation in the same process; anywhere else, it is one REST call to the server, which runs the same implementation. Whoever calls the action does not know which of the two happens.
 
 ```mermaid
 graph TD
     subgraph Consumers["Consumers (identical)"]
-        P["Presenters → resource calls<br/>(ProductQuery, PurchaseCreate, ...)"]
+        P["Presenters → actions<br/>(ProductQuery, PurchaseCreate, ...)"]
     end
 
-    subgraph Contract["Contract (domain)"]
-        R["ProductRepository.BEAN"]
+    subgraph Contract["Contract (store.api)"]
+        RUN["ProductQuery.RUN"]
     end
 
-    subgraph Impl["Implementations"]
-        DB["ProductRepositoryImpl<br/>(jOOQ + H2)"]
-        HTTP["HttpProductRepository<br/>(HttpTransport + codecs)"]
+    subgraph Server["Server (store.api.impl → persistence)"]
+        IMPL["ProductQueryImpl<br/>→ ProductRepository → jOOQ"]
     end
 
-    P --> R
-    R -->|"server mode"| DB
-    R -->|"client mode"| HTTP
+    P --> RUN
+    RUN -->|"presenters on the server"| IMPL
+    RUN -->|"presenters in the browser:<br/>HttpCall → GET /api/products/{productId}"| IMPL
 ```
+
+The repositories are the server's own: only the implementations of the actions and the server's services reach them. What crosses the network is the list of actions the screens use, each with its own rule, not every query a repository can answer.
 
 ---
 
@@ -64,24 +61,25 @@ graph TD
 
 ```mermaid
 graph LR
-    domain["store.domain<br/><small>Contracts, models, criteria, RBAC</small>"]
-    persistence["store.persistence<br/><small>jOOQ + H2 + JsonQuery</small>"]
-    rest["store.persistence.rest<br/><small>HTTP endpoints (Javalin)</small>"]
-    client["store.persistence.client<br/><small>REST client (HttpTransport)</small>"]
+    domain["store.domain<br/><small>Models, criteria, repository contracts, roles</small>"]
+    persistence["store.persistence.impl<br/><small>jOOQ + H2/PostgreSQL + JsonQuery</small>"]
+    api["store.api<br/><small>The actions: contract, records, codecs</small>"]
+    impl["store.api.impl<br/><small>One implementation per action</small>"]
 
     domain --> persistence
-    domain --> client
-    domain --> rest
+    domain --> impl
+    api --> impl
 ```
 
 | Module | External dependencies | Responsibility |
 |--------|-----------------------|-----------------|
-| `domain` | framework.commons, framework.domain, Commons IO | Models, interfaces, criteria, RBAC |
-| `persistence` | jOOQ, H2, Gson, framework.jooq | SQL implementation of the repositories |
-| `persistence.rest` | Javalin, swagger-core, framework.persistence | Exposes repositories as an HTTP API |
-| `persistence.client` | OkHttp (JVM transport only) | Consumes the HTTP API as repositories |
+| `domain` | framework.commons, framework.domain, Commons IO | Models, interfaces, criteria, roles |
+| `persistence.impl` | jOOQ, H2, Gson, framework.jooq | SQL implementation of the repositories |
+| `api` | framework.api (swagger annotations) | The actions the presenters call: requests, answers, codecs, errors; compiles to TeaVM |
+| `api.impl` | framework.api.server, domain | Runs each action on the server: who may take it, what it reaches |
 
----
+The presentation depends on `api` alone; `domain`, `persistence.impl` and `api.impl` are server-only modules, which teavm.web does not compile.
+
 
 ## The Domain Module — The Contract
 
@@ -125,7 +123,7 @@ new UserCriteria()
                 new UserCriteria().name().containing("Roe"));   // userName = 'admin' OR name LIKE '%Roe%'
 ```
 
-Each entity's `ApplyConditions` translates the groups with the same `apply`, through `CriterionTranslator.anyOf`. The data access policy relies on them to restrict rows. **They do not travel**: the codecs refuse them on both sides of the wire, so a client cannot send any tree of `OR`s over any columns. A client's search of one term in several columns is a criteria field of its own, which the repository translates with `CriterionTranslator.translateAny(columns, criterion)` — a provisioned disjunction, like the orderings ([docs/security-architecture.md](security-architecture.md#alternative-groups-in-the-criteria-server-side-only)).
+Each entity's `ApplyConditions` translates the groups with the same `apply`, through `CriterionTranslator.anyOf`; server code uses them to restrict rows by several scopes. **They do not travel**: the codecs refuse them, so no client can send any tree of `OR`s over any columns. A search of one term in several columns is a criteria field of its own, which the repository translates with `CriterionTranslator.translateAny(columns, criterion)` — a provisioned disjunction, like the orderings ([Securing an Application → Criteria](../fontes/br.com.wdc.framework/docs/security-guide.md#4-criteria-alternative-groups-and-searches)).
 
 **A null value adds no request**, instead of erasing the previous ones — this preserves the habit of building a filter from a screen, where empty means "do not filter by this". To erase, `clear()`; to compare against null, `isNull()`. The `withXxx(value)` shortcuts exist too, and are `xxx().eq(value)`.
 
@@ -154,24 +152,7 @@ A field that is not a column of the table — `PurchaseCriteria.productId`, whic
 
 A bare value would not be enough: a field carries several requests, each with its own operator and arity, and the disjunction belongs to the field. Reducing that to `"price": 10.0` would discard everything but equality, and silently. A bare value is still accepted on read, as equality.
 
-**What arrives is checked, never dropped** (`Criterion.restore`, `CriterionCodec.read`): an operator with the wrong number of values, a `null` where null never compares (`GT`, `LIKE`, `BETWEEN`…), a pattern search on a field that is not text, a value that does not read as the field's type (`""` for a number) — each is a 400. Only the JSON `null` is a null operand, and `EQ`/`NE` with it are `IS NULL`/`IS NOT NULL`; an `IN` holding it matches its other values or nothing (`IN (...) OR IS NULL`). Dropped, such a request would leave the field set with no condition behind it, and a `delete` guarded by "the key is set" would go out without a `WHERE`. The translator refuses it too, for a criterion built on the server.
-
-### The OpenAPI specification is derived from the domain
-
-The document served at `GET /openapi.json` does not describe the criteria by hand: it **derives** them. For each
-entity there is a schema — `ProductCriteria`, `UserCriteria`, … — whose fields come from `Criteria.criterions()` and whose
-`orderBy` carries the `enum` of that entity's `OrderBy`. The family of each field (identity, comparable, text) is read
-from the class of the `Criterion` itself.
-
-This exists for a concrete reason: the specification has fallen behind once already. While the lists were written by
-hand, the criterion format changed and the document kept describing the old one, without anything breaking — code that only
-describes does not fail when what it describes changes. By deriving, adding a field to the criterion makes it show up in the
-documentation in the same build.
-
-`OpenApiSpecTest` closes the rest: it checks that the documented fields and orderings are exactly those of the domain, and
-that the document matches the API's contract committed in `docs/openapi.json` (`GenerateOpenApi`). The first check catches
-the specification falling behind the domain; the second catches a change that removes a field from both at once, which
-still agrees with itself: it shows as a diff of the contract, accepted by generating the file again.
+**What arrives is checked, never dropped** (`Criterion.restore`, `CriterionCodec.read`): an operator with the wrong number of values, a `null` where null never compares (`GT`, `LIKE`, `BETWEEN`…), a pattern search on a field that is not text, a value that does not read as the field's type (`""` for a number) — each is refused (`InvalidRequestException`). Only the JSON `null` is a null operand, and `EQ`/`NE` with it are `IS NULL`/`IS NOT NULL`; an `IN` holding it matches its other values or nothing (`IN (...) OR IS NULL`). Dropped, such a request would leave the field set with no condition behind it, and a `delete` guarded by "the key is set" would go out without a `WHERE`. The translator refuses it too, for a criterion built on the server.
 
 ### Ordering: provisioned concepts, not fields
 
@@ -196,12 +177,12 @@ Two practical consequences of the design:
 - **The choice of columns lives in the repository**, not in the criterion. `MOST_RECENT_PURCHASE_FIRST` orders by `BUYDATE desc, ID desc`; the caller does not need to know that.
 - **Every ordering by a non-unique field breaks ties by the key.** Without that, two runs of the same query may return the rows in different orders — and, with slicing, bring different sets.
 
-### Transport of the projected collection
+### The projected collection in JSON
 
-Everything described so far — expressive criterion, ordering and slicing of the child collection — works the same with direct access and over REST, because the whole projection travels. The subtle point is the **projected collection**: a `ProjectionList` is not a list of results, it is *one* item shape plus the criterion that filters it and the slice to apply. On the wire, it becomes an envelope, distinct from the result array by its very format:
+The subtle point of writing a projection as JSON is the **projected collection**: a `ProjectionList` is not a list of results, it is *one* item shape plus the criterion that filters it and the slice to apply. The domain codecs (`ProjectionCollectionCodec`) write it as an envelope, distinct from the result array by its very format:
 
 ```json
-// projection (client → server)
+// projection
 "items": {
   "shape":  { "id": 1, "amount": 1, "product": { "id": 1 } },
   "where":  { "productId": { "p": [ { "o": "EQ", "v": [7] } ] }, "orderBy": "MOST_EXPENSIVE_FIRST" },
@@ -209,13 +190,13 @@ Everything described so far — expressive criterion, ordering and slicing of th
   "offset": 1
 }
 
-// result (server → client) — the usual array
+// result — the usual array
 "items": [ { "id": 10, ... }, { "id": 11, ... } ]
 ```
 
-The reader decides by the token: an object is a projection, an array is a result — the same `items` field serves both directions, and the result format is unchanged. The `where` reuses the item's codec (`CriterionCodec`), so `in`, `between` and the disjunction work in the sub-criterion as they do at the top level. `ProjectionCollectionCodec` handles the envelope; the child entity's codec handles the criterion contents — the two collaborate.
+The reader decides by the token: an object is a projection, an array is a result — the same `items` field serves both, and the result format is unchanged. The `where` reuses the item's codec (`CriterionCodec`), so `in`, `between` and the disjunction work in the sub-criterion as they do at the top level. `ProjectionCollectionCodec` handles the envelope; the child entity's codec handles the criterion contents — the two collaborate.
 
-The envelope is what makes "the items of product X, ordered, first 5" reach the server as such — without it, `writeEntity` would carry only the shape of the items, and REST would return all of them, unfiltered and unordered. The collection tests live in the `Abstract*RepositoryTest` classes and run in both modes, so parity is verified, not assumed.
+Without the envelope, `writeEntity` would carry only the shape of the items, and a reader would get all of them, unfiltered and unordered. The collection tests live in the `Abstract*RepositoryTest` classes.
 
 ### Ordered and sliced child collection
 
@@ -308,7 +289,6 @@ domain/
   purchase/     Purchase, PurchaseCriteria, PurchaseCodec, PurchaseRepository
   purchaseitem/ PurchaseItem, PurchaseItemCriteria, PurchaseItemCodec, PurchaseItemRepository
 
-  exception/    InvalidCartItemException
   security/     Role
   StoreConfig, StoreTransactions
 ```
@@ -352,7 +332,7 @@ var prj = new PurchaseItem()
                 .withId(pv.i64));
 ```
 
-No `@Entity`, `@Column`, `@JsonProperty`. The model is pure Java. The one that knows how to map it to the database is the `persistence` module. The one that knows how to serialize it to JSON is the `persistence.rest` module.
+No `@Entity`, `@Column`, `@JsonProperty`. The model is pure Java. The one that knows how to map it to the database is the `persistence` module. The one that knows how to write and read it as JSON is its codec (`ProductCodec`, next to it).
 
 ### Repositories as Injectable Interfaces
 
@@ -389,25 +369,21 @@ The `default` lives in the entity's interface because that is what knows which c
 key; the generic `Repository` only knows the type `C`. With that, looking up by key is the
 same query as the others, with the same handling of projection, security and transaction.
 
-`Repository` extends **`ReadOnlyRepository<E, C, K>`**, which holds only the reads: `count`, `fetch`, `fetchPage`, `fetchById` and `newProjection`. An entity the application only reads (a report, a database view, a dashboard) extends the read-only contract and has no writes to refuse; the HTTP side mirrors the two levels with `HttpReadOnlyRepository` and `HttpRepository`. The four entities of the WDC Store are written, so they all extend `Repository`.
+`Repository` extends **`ReadOnlyRepository<E, C, K>`**, which holds only the reads: `count`, `fetch`, `fetchPage`, `fetchById` and `newProjection`. An entity the application only reads (a report, a database view, a dashboard) extends the read-only contract and has no writes to refuse. The four entities of the WDC Store are written, so they all extend `Repository`.
 
-The static `BEAN` field is the injection point — a lightweight Service Locator based on `AtomicReference`. The concrete implementation is registered during application bootstrap:
+The static `BEAN` field is the injection point — a lightweight Service Locator based on `AtomicReference`. The concrete implementation is registered when the server starts (`StoreRepositoryBootstrap`):
 
 ```java
-// Server mode (direct database access):
 ProductRepository.BEAN.set(new ProductRepositoryImpl());
-
-// Client mode (access over HTTP):
-ProductRepository.BEAN.set(new HttpProductRepository(transport, new ProductCodec()));
 ```
 
-All code that consumes products simply does:
+The repositories are the server's own: the implementations of the actions and the server's services consume them, and simply do:
 
 ```java
 var products = ProductRepository.BEAN.get().fetch(criteria);
 ```
 
-And it does not know — nor needs to know — how those products arrived.
+And they do not know — nor need to know — which database the products came from.
 
 ---
 
@@ -426,7 +402,7 @@ var firstPage = ProductRepository.BEAN.get().fetch(criteria, 0, 20);   // offset
 **Why is this good?**
 
 1. **Type-safe** — there is no `fetch("name like ?", "%java%")`. If the field does not exist, it does not compile.
-2. **Serializable** — the same `ProductCriteria` object travels as JSON between `persistence.client` and `persistence.rest`. The endpoint receives the criterion, deserializes it, and executes. There is no manual parameter mapping.
+2. **Serializable** — the entity's codec writes and reads the whole criterion as JSON (`CriterionCodec`), with no manual parameter mapping.
 3. **Composable** — the `persistence` layer implements `ApplyConditions`, which translates the criterion into a jOOQ `Condition`. This lets one repository's filter be reused inside another's subqueries.
 
 ---
@@ -447,8 +423,6 @@ var product = ProductRepository.BEAN.get().fetchById(42L, projection);
 
 Without the projection, jOOQ would generate `SELECT JSON_OBJECT('id',...,'name',...,'price',...,'description',...,'image',...)` — including the `image` field, which may be a heavy blob. The projection makes this surgical.
 
-The same mechanism works when serializing the criterion for HTTP: the `"projection"` field goes in the POST body, and the server applies the same filter before running the query.
-
 ---
 
 ## The Persistence Module — The Implementation
@@ -457,14 +431,18 @@ The `persistence` module implements the repositories using **jOOQ** as a type-sa
 
 ### The data guard
 
-Every statement of the store's `DSLContext` goes through `DataGuardListener` (`framework.jooq`), whoever runs it — a presenter on the server or the REST API:
+Every statement of the store's `DSLContext` goes through `DataGuardListener` (`framework.jooq`), whoever runs it — an action's implementation or a service of the server:
 
 - a value no column can hold is refused before the statement runs (`InvalidRequestException`): text with half of a surrogate pair — H2 stores it and then fails to read the row back, so every listing of the table would fail with it — and a NaN or infinite number;
-- a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a value, a value already taken) becomes a `ConstraintViolationException`, a 400: the request is wrong, not the server.
+- a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a value, a value already taken) becomes a `ConstraintViolationException`: the request is wrong, not the server.
 
-The JSON reader and writer refuse the same text at the edges (`JsonSyntaxException`, a 400), so a client is told before anything is sent.
+The JSON reader and writer refuse the same text at the edges (`JsonSyntaxException`), so a client is told before anything is sent.
 
 Every write belongs in a transaction (see [Transactions](#transactions--atomicity-and-dual-jtajdbc-mode)), and not only for atomicity: H2 renders a `RETURNING` as `SELECT ... FROM FINAL TABLE (INSERT ...)`, which, failing a foreign key in autocommit, throws and still keeps the row. In a transaction the failure rolls it back.
+
+### The row cap
+
+A query returns at most 1000 rows (`RowCap`, in `framework.domain.repository`): a `limit` or page size above it is refused, and a `fetch` without `limit` that would return more is refused rather than cut short — a list cut at the cap would look complete. A projected collection is not bounded by the library: the repository a query starts from checks the projection it is asked for (`JsonQueryBuilder.setProjectionCheck`, [ADR 0036](adr/0036-the-row-cap-holds-for-collections.md)) and says which of its collections must be asked with a limit, and of how many rows at most (`RowCap.requireLimit`) — in the Store, the items of a purchase, at most `PurchaseRepository.MAX_ITEMS` — and which nesting of its data is a repetition: an item's purchase with its items, and a purchase's items with their purchase's items again, are refused. The cap is part of the repository's contract, so an action that asks for too much fails the same wherever its presenter runs; the actions that take a slice refuse one above the cap themselves (`api.INVALID_INPUT`).
 
 ### JsonQuery — Declarative Bean↔Table Mapping
 
@@ -554,9 +532,9 @@ SELECT JSON_OBJECT(
 
 ---
 
-## RBAC Security — Roles, and a Data Policy per Entity
+## RBAC Security — Roles, and Authorization per Action
 
-The security contracts are defined in the `domain` module — not in the persistence layer, not in HTTP: who the requester is (`SecurityContext`), how they authenticate (`AuthenticationService`), and which roles exist (`Role`). What each role may do with the data is declared once per entity, by a **data access policy** applied at the REST boundary.
+The security contracts are defined in the domain — not in the persistence layer, not in HTTP: who the requester is (`SecurityContext`), how they authenticate (`AuthenticationService`), and which roles exist (`Role`). Who may do what is decided by each action, for its one use, in its implementation.
 
 ```mermaid
 graph TD
@@ -572,19 +550,19 @@ graph TD
         AccessCtx["AccessContext<br/><small>Concrete SecurityContext with an ephemeral RSA pair</small>"]
     end
 
-    subgraph REST["persistence.rest — HTTP Surface"]
-        Filter["SecurityFilter<br/><small>Bearer JWT → SecurityContext.CURRENT</small>"]
-        Policies["XxxDataPolicy<br/><small>rows, fields and writes per role</small>"]
+    subgraph Api["api.server / api.impl — the actions"]
+        Invoker["ApiInvoker<br/><small>access token → user → SecurityContext.CURRENT</small>"]
+        Impls["XxxImpl<br/><small>who may take the action, what it reaches</small>"]
     end
 
     AuthSvc -->|"implemented by"| AuthImpl
     AuthImpl -->|"produces"| AccessCtx
-    Filter -->|"populates"| SecHolder
+    Invoker -->|"populates"| SecHolder
     SecHolder -->|"propagates to"| Persistence
-    SecHolder -->|"roles"| Policies
+    Invoker -->|"ApiContext (user)"| Impls
 ```
 
-The sign-in is **SCRAM-SHA-256**: the password never travels, and the database stores only verifiers ([security-architecture.md](security-architecture.md#sign-in-with-scram-sha-256)):
+The sign-in is **SCRAM-SHA-256**: the password never travels, and the database stores only verifiers ([security-architecture.md](security-architecture.md#sign-in-with-scram-sha-256)). Its actions are `SignInChallenge` and `SignIn`:
 
 ```
 1. Client → POST /api/auth/challenge { userName }
@@ -593,14 +571,14 @@ The sign-in is **SCRAM-SHA-256**: the password never travels, and the database s
 2. proof = Scram.respond(userName, password, challenge)   // PBKDF2 over the password's MD5 digest
 
 3. Client → POST /api/auth/login { userName, proof, nonce }
-   ← { userId, accessToken, refreshToken, publicKey, expiresAt, serverSignature }   // the client checks the signature
+   ← { user, accessToken, refreshToken, expiresAt, serverSignature, persistentToken }   // the client checks the signature
 
-4. Subsequent requests: Authorization: Bearer <accessToken>
+4. Every other action: Authorization: Bearer <accessToken>
 ```
 
-`SecurityContext.CURRENT` propagates the context through a `ThreadLocal` — any code running on the same thread knows who the requester is and which roles they have, without receiving extra parameters.
+`ApiInvoker` resolves the access token of the call to its user and puts it in `SecurityContext.CURRENT` while the implementation runs — any code on the same thread knows who the requester is and which roles they have, without receiving extra parameters. An action that is not `@Public` is refused without a session (`api.SESSION_EXPIRED`, 401) before its request is read.
 
-`Role` is only the list of roles — `ADMIN`, `CUSTOMER`, `MANAGER` —, parsed from the user's `roles` column. What each one may do is in the data access policies of `persistence.rest` (`UserDataPolicy`, `ProductDataPolicy`, `PurchaseDataPolicy`, `PurchaseItemDataPolicy`): per role, the rows reached, the fields read — as they are or masked — and the fields written, decided per row, with relations going through the policy of the related entity. Details: [docs/security-architecture.md](security-architecture.md).
+`Role` is only the list of roles — `ADMIN`, `CUSTOMER`, `MANAGER` —, parsed from the user's `roles` column. What a user may do is the rule of each action: a purchase is recorded for the user of the session, whatever the request says (`PurchaseCreateImpl`); a receipt and the list of purchases are only the signed-in user's own (`ReceiptQueryImpl`, `PurchasesPageQueryImpl`). Details: [docs/security-architecture.md](security-architecture.md).
 
 ---
 
@@ -613,36 +591,74 @@ Some effects of a write must wait for the commit: if they happen inside the tran
 - without a transaction, it runs at once;
 - a task that fails goes to the log and stops neither the next tasks nor the caller, since the commit already happened.
 
-It works the same in the three implementations: `TransactionServiceImpl` (JDBC and JTA), the server's `RemoteTransactionCoordinator` (the tasks of a remote transaction run at its commit, requested by the client), and the client's `RestTransactionService` (after the remote commit answered).
+It works the same in both modes of `TransactionServiceImpl` (JDBC and JTA).
 
 The WDC Store uses it for the **product image cache**. `ProductRepositoryImpl` keeps each image it read outside a transaction in memory (`ProductImageCache`), and drops it in an `afterCommit` of the write that changed it (`updateImage`, an `update` of the image, a `delete`). Dropping it inside the transaction would let a read in between, which still sees the committed old image, put it back. The same `afterCommit` tells whoever listens (`ProductImageCache.onChanged`): with several backend instances, their mesh, so the others drop their copy too ([running-several-instances.md](running-several-instances.md)).
 
-## The persistence.rest Module — The HTTP Surface
+## Actions — What the Presenters Ask of the Server
 
-The `persistence.rest` module exposes the repositories as a uniform HTTP API via Javalin. There is no business logic here — only serialization, authentication and delegation.
+The presenters do not talk to the repositories. Each thing they need from the server — read a product, record a purchase, sign in — is an **action**: a class of the API contract (`br.com.wdc.store.api`, a package per subject: `product`, `purchase`, `session`), named by its subject and a verb. The request is gathered with fluent `withXxx(...)` setters, and `run(session)` answers it; a new instance per use:
 
-### Uniform Contract
+```java
+var product = new ProductQuery()
+        .withProductId(id)
+        .run(app.getSession());
+```
 
-All entities follow the same endpoint pattern:
+This keeps the presenter about the screen — what to show, where to go — and gives every access to the data a name, a route, a rule of its own and a test of its own (`StoreActionTest` exercises them without a view).
 
-| Method | Path | Body | Response |
-|--------|------|-------|----------|
-| `POST` | `/api/repo/product/insert` | `Product` | `boolean` |
-| `POST` | `/api/repo/product/update` | `{ newEntity, oldEntity }` | `boolean` |
-| `POST` | `/api/repo/product/delete` | `ProductCriteria` | `int` |
-| `POST` | `/api/repo/product/count` | `ProductCriteria` | `int` |
-| `POST` | `/api/repo/product/fetch` | `ProductCriteria` | `List<Product>` |
-| `POST` | `/api/repo/product/fetch-page` | `ProductCriteria` + `page`, `pageSize` | `{ items, totalItems }` |
-| `POST` | `/api/repo/product/fetch-by-id` | `{ id, projection }` | `Product` |
-| `GET` | `/api/repo/product/{id}` | — | `Product` (404 if it does not exist) |
+### One class, two ways to run
 
-**Slices and the row cap.** `offset`, `limit`, `page` and `pageSize` are non-negative JSON integers; anything else is a 400. A query returns at most 1000 rows (`RowCap`, in `framework.domain.repository`): a `limit` or `pageSize` above it is refused, `pageSize` is required, and a `fetch` without `limit` that would return more is refused rather than cut short — a list cut at the cap would look complete. A projected collection is not bounded by the library: the repository a query starts from checks the projection it is asked for (`JsonQueryBuilder.setProjectionCheck`, [ADR 0036](adr/0036-the-row-cap-holds-for-collections.md)) and says which of its collections must be asked with a limit, and of how many rows at most (`RowCap.requireLimit`) — in the Store, the items of a purchase, at most `PurchaseRepository.MAX_ITEMS` — and which nesting of its data is a repetition: an item's purchase with its items, and a purchase's items with their purchase's items again, are refused. The cap is part of the repository's contract, not of the API: `ProductRepositoryImpl` applies it as the HTTP client does, so a presenter that asks for too much fails the same in every shell.
+An action hands itself to its static `RUN`, an `AtomicReference<ApiRun<Action, Result>>`. `RUN` starts as the action's `remote`: one straight-line call through `HttpCall`, saying the method, the route, the path and query values, the body and its codec, the errors the action may answer, and the codec of the answer:
 
-> The last two exist for consumers of the API from outside. This project's HTTP client
-> does **not** use them: its `fetchById` is the interface's `default`, which builds the criterion and goes
-> through `/fetch`. They are covered by `FetchByIdEndpointTest`.
+```java
+public class PurchaseCreate {
 
-The criterion and the projection travel as JSON in the body — a structure identical to the Java object. There is no manual mapping between HTTP parameters and domain objects.
+    public static final AtomicReference<ApiRun<PurchaseCreate, Long>> RUN = new AtomicReference<>(
+            PurchaseCreate::remote);
+
+    private List<PurchaseLine> lines = List.of();
+
+    // withLines(...), lines()
+
+    @Operation(summary = "Records a purchase of the signed-in user")
+    public Long run(ApiSession session) {
+        return RUN.get().run(this, session);
+    }
+
+    private static Long remote(PurchaseCreate action, ApiSession session) {
+        return HttpCall.current().post("/purchases")
+                .body(action.lines, Codecs.listOf(PurchaseLine.CODEC))
+                .errors(PurchaseError.INVALID_ITEM, PurchaseError.PRODUCT_NOT_FOUND)
+                .call(session, Codecs.LONG);
+    }
+}
+```
+
+No branch may change any of these: the server learns the route of each action by recording this call once, when it starts. Requests and answers are records with `JsonCodec`s written by hand, not read by reflection, so the contract compiles to the browser with TeaVM.
+
+- **On the server** (the backend, Vaadin, SWT): `StoreApiImpls.start(...)` builds the `ApiRegistry` with one implementation per action (`XxxImpl implements ApiImpl<Xxx, R>`, in `br.com.wdc.store.api.impl`), checks that each action has an implementation and each implementation an action, and binds every `RUN` to its implementation. A presenter that runs there calls the same `run(session)` and never leaves the process.
+- **In the browser** (teavm.web): `RUN` stays `remote`, and `HttpCall.BEAN` is a `RestHttpCall` over the browser's transport (the remote SWT shell reads the product images the same way, with `JdkApiTransport`). The backend publishes the actions under `/api` (`JavalinApiRoutes` → `ApiDispatcher`), which runs the same implementation.
+
+Either way the implementation runs through `ApiInvoker`: it resolves the user of the session, refuses an action that is not public without one, runs a write inside the module's transaction, and lets only the expected failures reach the caller as they are.
+
+### The routes
+
+| Method | Route (under `/api`) | Action |
+|--------|----------------------|--------|
+| `POST` | `/auth/challenge`, `/auth/login`, `/auth/logout`, `/auth/refresh`, `/auth/resume` | `SignInChallenge`, `SignIn`, `SignOut`, `SessionRenew`, `SessionResume` |
+| `GET` | `/products`, `/products/prices`, `/products/{productId}`, `/products/{productId}/image` | `ProductListQuery`, `ProductPricesQuery`, `ProductQuery`, `ProductImageQuery` |
+| `GET` / `POST` | `/purchases` | `PurchasesPageQuery` / `PurchaseCreate` |
+| `GET` | `/purchases/{purchaseId}/receipt` | `ReceiptQuery` |
+| `GET` | `/session` | `SessionQuery` |
+
+The HTTP method says what the action guarantees: a `GET` reads, with no transaction of its own; a `POST`, `PUT`, `PATCH` or `DELETE` runs inside one transaction of the module ([Transactions](#where-the-transaction-is-opened)), and the same call sent again with its `X-Request-Id` is carried out once. An action shaped for a screen answers what the screen shows, in one call: a purchase and its items are recorded by one `PurchaseCreate`.
+
+The contract of the API is `docs/openapi.json`, written from the same recording (`OpenApiWriter`, through `GenerateOpenApi` in `store.scripts`) and served by the backend next to the API. `OpenApiSpecTest` checks that the committed document matches the actions — any change to the API shows there as a diff, accepted by generating it again — and that each action is there with its route, its session and every failure it declares.
+
+### Errors
+
+An expected failure is an item of an enum implementing `ApiError`: one per subject (`ProductError`, `PurchaseError`, `SessionError`), and `Api.Error` for every subject (the session expired, forbidden, invalid input, not found, method not allowed, too many requests, unavailable, internal). An item has an HTTP status and a code made of the subject and its name (`purchase.INVALID_ITEM`). The implementation throws `ApiException(item, params)`; over REST it travels as `{"code", "message", "params"}`, and the client throws it again only when the action declared that item. The database out of reach is `api.UNAVAILABLE` (503); any unexpected exception is `api.INTERNAL`, with the detail only in the server's log. Presenters show a failure by its code, from the text catalog.
 
 ### Response headers
 
@@ -656,234 +672,63 @@ Every answer under `/api/*`, errors and refusals included, carries:
 | `Cache-Control` | `no-store`, unless the route set its own | the answers carry user data |
 | `Server-Timing` | `total;dur=<ms>` | the time the server spent, shown by the browser's developer tools next to the network time |
 
-They are set in one place, `ApiResponseHeaders`, registered by `RepositoryApiRoutes`.
+They are set in one place, `JavalinApiRoutes` ([ADR 0019](adr/0019-api-response-headers.md)).
 
-### SecurityFilter
-
-A before-filter registered on `/api/repo/*` extracts the JWT from the `Authorization: Bearer` header, validates it via `AuthenticationService`, and populates `SecurityContext.CURRENT`. The after-handler clears the context at the end of each request. Reading a product image (`GET /product/{id}/image`) is public — the catalog's pictures; changing one (`PUT`) needs a signed-in user, and the product's data policy decides whether that user may write the image.
-
----
-
-## The persistence.client Module — The HTTP Mirror
-
-The `persistence.client` module implements the same repository interfaces from `domain`, but each call becomes an HTTP request. Almost everything lives in `HttpRepository`, the generic base: the seven contract operations have the same shape for every entity, and only the `basePath` and the codec change.
-
-```java
-public class HttpProductRepository extends HttpRepository<Product, ProductCriteria, Long>
-        implements ProductRepository {
-
-    public HttpProductRepository(HttpTransport transport, ModelCodec<Product, ProductCriteria> codec) {
-        super(transport, codec, "/api/repo/product");
-    }
-
-    // Only what is specific to the entity: the image, which travels as bytes, not JSON.
-    @Override
-    public byte[] fetchImage(Long productId) {
-        return transport().getBytes(basePath() + "/" + productId + "/image");
-    }
-}
-```
-
-**There is no reflection-based mapping.** Serialization uses the domain's own codecs (`JsonStreamWriter`/`JsonStreamReader`), the same ones the server side uses to read — that is what guarantees criterion and projection cross the wire with the same meaning on both sides:
-
-```java
-public List<E> fetch(C criteria, int offset, int limit) {
-    var writer = new JsonStreamWriter();
-    writer.beginObject();
-    codec.writeCriteriaFields(writer, criteria);     // the whole expressive criterion
-    writeProjection(writer, codec.getProjection(criteria));
-    if (offset > 0) writer.name("offset").value(offset);
-    if (limit > 0) writer.name("limit").value(limit);
-    writer.endObject();
-
-    var responseJson = transport.postJson(basePath + "/fetch", writer.result());
-    // ... reads "items" with codec.readEntityList
-}
-```
-
-### The transport is an interface
-
-`HttpTransport` (in `framework.commons.http`) is what the repository sees: `postJson`, `getJson`, `getBytes`, `putBytes`. Two implementations:
-
-| Implementation | Where | How |
-|---|---|---|
-| `OkHttpTransport` | JVM (`persistence.client`; used by the tests) | OkHttp |
-| `FetchHttpTransport` | browser (`teavm.web`) | the browser's `XMLHttpRequest`, suspended through TeaVM `@Async` |
-
-That is why `persistence.client` runs compiled to JavaScript: nothing in it depends on OkHttp — that dependency lives only in the JVM transport. `OkHttpTransport` handles the Bearer token (via `setAccessTokenSupplier`) and the remote transaction's `X-Tx-Id` (via `setTransactionIdSupplier`).
-
-The **bootstrap** is a single call that registers all implementations in the BEANs:
-
-```java
-RestRepositoryBootstrap.initialize(transport, storage);
-// From here on, ProductRepository.BEAN.get() returns HttpProductRepository
-```
-
-Besides the four repositories, it registers the `AuthenticationService` (HMAC challenge-response login
-against the API) and `StoreTransactions.BEAN` (`RestTransactionService`, the client-driven remote
-transaction).
-
----
-
-## Full Symmetry — the Same Code, Two Worlds
-
-This is the central point of the architecture. The code that consumes repositories — Presenters, services, business rules — is **literally the same Java file** running in two completely different contexts:
-
-```
-Server mode (Vaadin, SWT, remote mode):
-  ProductRepository.BEAN → ProductRepositoryImpl → jOOQ → H2
-
-Client mode (TeaVM):
-  ProductRepository.BEAN → HttpProductRepository → HttpTransport → /api/repo/product/fetch → ProductRepositoryImpl → jOOQ → H2
-```
-
-The `CartPresenter` that fetches products to display in the cart does not have a single line of code that differs between the two modes. The difference lies only in the bootstrap — in which implementation is registered in the `BEAN`.
-
-### The symmetry is checked, not assumed
-
-The same code only behaves the same if both implementations answer the same — including to what goes wrong. The contract properties (`store.tests`, package `contract`, with jqwik) generate sequences of operations per entity — inserts, updates in their three modes, deletes, lookups, searches with every criterion and slice — with values chosen to break things: text in any script, control characters, half of a surrogate pair, prices out of range, NaN, empty and binary images, ids that do not exist. Each sequence runs against the server's repository (each operation in a transaction, as the REST server runs a call) and then, from the seed again, against the HTTP client; every answer, every refusal and the final tables must match. A failure comes back reduced to the shortest sequence that still disagrees.
-
-What they established, and what keeps them passing:
-
-- **A refusal is the same on both sides.** A value no column holds, a slice out of range, a key missing where one is needed: `InvalidRequestException` in-process, 400 through REST. A body that is not JSON, a value of another type or out of range for its field (`InvalidInputException`, from the JSON reader and `InputCoerceUtils`), a path id that is no number: a 400 too, never a 500.
-- **The image travels in the entity** (Base64, only when written or projected); `""` in a projection marks the field. An empty image is no image: both are stored as `NULL`.
-- **`User.password` holds a verifier in the repository**, and the repository refuses anything else. The REST API takes the password and stores its verifier: the one difference by design, so the properties never generate a password, and `PasswordStorageTest` covers both sides of it.
-
----
-
-## Resource Calls — Actions on a Resource as Objects
-
-The presenters do not talk to the repositories themselves. Each action they need on a resource — read a product, record a purchase, check the credentials — is a small class, a **resource call**, kept in the `calls/` package of the presenter's module. The request is gathered with fluent `withXxx(...)` setters and `run()` answers it; a new instance per use:
-
-```java
-var product = new ProductQuery()
-        .withProductId(id)
-        .run();
-```
-
-This keeps the presenter about the screen — what to show, where to go — and gives every access to the data a name, a single place in the code and a test of its own (`StoreCallTest` exercises them directly, without a view).
-
-### Named by a verb, as in HTTP
-
-The suffix of a call is a verb, in the spirit of the HTTP methods, and each verb has a base class in the framework (`br.com.wdc.framework.domain.resource`) that keeps its guarantees:
-
-| Suffix | HTTP | Safe | Idempotent | Base | The call implements |
-|--------|------|------|------------|------|---------------------|
-| `Query` | `GET` / `QUERY` | yes | yes | `ResourceQuery<R>` | `run()` |
-| `Create` | `POST` | no | no | `ResourceCreate<R>` | `create()` |
-| `Save` | `PUT` | no | yes | `ResourceSave<R>` | `save()` |
-| `Update` | `PATCH` | no | not in general | `ResourceUpdate<R>` | `update()` |
-| `Delete` | `DELETE` | no | yes | `ResourceDelete<R>` | `delete()` |
-
-What gives the HTTP verbs their value is what each one promises. *Safe* means it changes nothing; *idempotent*, that running the same request again leaves the same state — which is what tells whether a call may be repeated after a failure. A `Query` may; a `Create` never may on its own, since each run creates another record (that is why the checkout is `PurchaseCreate`: every run records one more purchase).
-
-An action that fits none of the verbs gets a verb of its own that says what it does, and extends the root `ResourceCall<R>` directly: `CredentialsCheck` checks the login credentials (and issues the auto-login token). There is no generic `XxxCall`.
-
-```mermaid
-classDiagram
-    class ResourceCall~R~ {
-        +run() R
-    }
-    class ResourceQuery~R~
-    class ResourceWrite~R~ {
-        +run() R
-    }
-    ResourceCall <|-- ResourceQuery
-    ResourceCall <|-- ResourceWrite
-    ResourceWrite <|-- ResourceCreate
-    ResourceWrite <|-- ResourceSave
-    ResourceWrite <|-- ResourceUpdate
-    ResourceWrite <|-- ResourceDelete
-    ResourceQuery <|-- ProductQuery
-    ResourceCreate <|-- PurchaseCreate
-    ResourceCall <|-- CredentialsCheck
-```
-
-### Writes always run in a transaction
-
-The four write verbs share `ResourceWrite<R>`, whose `run()` is `final`: it opens the transaction (or joins the caller's) and hands over to the verb's method, so no write is left outside one. Its constructor is package-private, which keeps the list of write verbs closed.
-
-The framework has no global `TransactionService` — each module has its own holder ([Per-module context](#per-module-context-hexagonal)). So a write call names its module's in the constructor, as a `Supplier` read only when the call runs:
-
-```java
-public class PurchaseCreate extends ResourceCreate<Long> {
-
-    public PurchaseCreate() {
-        super(StoreTransactions.BEAN::get);
-    }
-
-    @Override
-    protected Long create() {
-        // purchase + items: one insert, inside the transaction opened by run()
-    }
-}
-```
-
-A read has no transaction of its own: it reads in the caller's, if there is one.
-
-### Same call, two worlds
-
-A call reaches the repositories it uses through their `BEAN` (`ProductRepository.BEAN.get()`), and the transaction through its module's holder — both filled by the bootstrap. So the call, like the presenter, does not know which world it runs in: in the Host the `BEAN` is the jOOQ implementation and the transaction is `TransactionServiceImpl`; in teavm.web the `BEAN` is the HTTP repository and the transaction is `RestTransactionService`, which makes the REST calls of the write atomic on the server ([Client-Driven Remote Transactions](#client-driven-remote-transactions-over-rest)).
-
-The table of the app's calls, and how to write a new one, are in the [presentation README](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/README.md#calls) and its [guide for a new module](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/GUIDE_NEW_MODULE.md).
+How to add an action, and how a presenter handles its failures, are in the [presentation README](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/README.md#actions) and its [guide for a new module](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/GUIDE_NEW_MODULE.md).
 
 ---
 
 ## Complete Flow — From the View to the Database
 
-The diagram below shows the path of a product query started by the Presenter, through its call, in both modes:
+The diagrams below show the path of a product query started by the Presenter, through its action, in both modes:
 
 ```mermaid
 sequenceDiagram
     participant Presenter
-    participant Call as ProductQuery
-    participant BEAN as ProductRepository.BEAN
-    participant Impl as ProductRepositoryImpl
-    participant QUERY as JsonQuery
+    participant Action as ProductQuery
+    participant Invoker as ApiInvoker
+    participant Impl as ProductQueryImpl
+    participant Repo as ProductRepositoryImpl
     participant DB as H2
 
-    note over Presenter,DB: Server Mode
-    Presenter->>Call: withProductId(id).run()
-    Call->>BEAN: fetchById(id, projection)
-    BEAN->>Impl: fetch(criteria)
-    Impl->>QUERY: fetchToList(projection, conditions)
-    QUERY->>DB: SELECT JSON_OBJECT(...) WHERE ...
-    DB-->>QUERY: JSON rows
-    QUERY-->>Impl: List<Product>
-    Impl-->>Call: Product
-    Call-->>Presenter: ProductInfo
+    note over Presenter,DB: Presenters on the server (Vaadin, SWT, remote mode)
+    Presenter->>Action: withProductId(id).run(session)
+    Action->>Invoker: RUN (bound to the implementation)
+    Invoker->>Impl: run(action, context)
+    Impl->>Repo: fetchById(id, projection)
+    Repo->>DB: SELECT JSON_OBJECT(...) WHERE ...
+    DB-->>Repo: JSON rows
+    Repo-->>Impl: Product
+    Impl-->>Presenter: ProductItem
 ```
 
 ```mermaid
 sequenceDiagram
     participant Presenter
-    participant Call as ProductQuery
-    participant BEAN as ProductRepository.BEAN
-    participant Http as HttpProductRepository
-    participant Transport as HttpTransport
-    participant API as /api/repo/product/fetch
-    participant Impl as ProductRepositoryImpl
+    participant Action as ProductQuery
+    participant Http as RestHttpCall
+    participant API as GET /api/products/{productId}
+    participant Invoker as ApiInvoker
+    participant Impl as ProductQueryImpl
     participant DB as H2
 
-    note over Presenter,DB: Client Mode (TeaVM)
-    Presenter->>Call: withProductId(id).run()
-    Call->>BEAN: fetchById(id, projection)
-    BEAN->>Http: fetch(criteria)
-    Http->>Transport: POST /api/repo/product/fetch (criterion and projection via the codec)
-    Transport->>API: request + Bearer token
-    API->>Impl: fetch(criteria read by the same codec)
-    Impl->>DB: SELECT JSON_OBJECT(...)
-    DB-->>Impl: JSON rows
-    Impl-->>API: List<Product>
-    API-->>Transport: JSON response
-    Transport-->>Http: JSON
-    Http-->>Call: Product
-    Call-->>Presenter: ProductInfo
+    note over Presenter,DB: Presenters in the browser (TeaVM)
+    Presenter->>Action: withProductId(id).run(session)
+    Action->>Http: RUN = remote: get("/products/{productId}")
+    Http->>API: request + Bearer token
+    API->>Invoker: the action, read from the request
+    Invoker->>Impl: run(action, context)
+    Impl->>DB: ProductRepository → SELECT JSON_OBJECT(...)
+    DB-->>Impl: Product
+    Impl-->>API: ProductItem
+    API-->>Http: JSON (ProductItem.CODEC)
+    Http-->>Presenter: ProductItem
 ```
 
-From the Presenter's point of view — and the call's — the two sequences are indistinguishable.
+From the Presenter's point of view, the two sequences are indistinguishable.
 
 ---
+
 
 ## Transactions — Atomicity and Dual JTA/JDBC Mode
 
@@ -916,7 +761,7 @@ The propagation attributes mirror EJB (each with a `void` form and a value-retur
 | `notSupported` | Suspends the active one and runs without a transaction |
 | `never` | Forbids an active transaction (otherwise `TransactionNotAllowedException`) |
 
-**A participant that fails dooms the transaction.** If a block that joined the current transaction (`required`, `mandatory`, `supports`) throws, the transaction rolls back even when its caller catches the exception and carries on — and whoever opened it gets `TransactionSystemException` instead of the result. Returning the result would report as done a write that was undone. Only `setRollbackOnly()` rolls back without throwing; `isRollbackOnly()` is `true` in both cases. The three implementations behave the same: `TransactionServiceImpl`, the server's remote coordinator (the commit of a doomed transaction is refused) and the client's `RestTransactionService`.
+**A participant that fails dooms the transaction.** If a block that joined the current transaction (`required`, `mandatory`, `supports`) throws, the transaction rolls back even when its caller catches the exception and carries on — and whoever opened it gets `TransactionSystemException` instead of the result. Returning the result would report as done a write that was undone. Only `setRollbackOnly()` rolls back without throwing; `isRollbackOnly()` is `true` in both cases. JDBC and JTA behave the same.
 
 ### The engine — `TransactionScope` (dual mode)
 
@@ -938,10 +783,11 @@ The result: wrapping an operation in `required(...)` makes atomic every query th
 
 ### Where the transaction is opened
 
-The boundary sits in the **write use cases**, not in the repositories:
+The boundary sits in the **write actions**, not in the repositories ([ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)):
 
-- **Presentation** (the presenters, in any host): every write is a [resource call](#resource-calls--actions-on-a-resource-as-objects) whose base, `ResourceWrite`, opens the transaction in its `run()`. Completing the purchase (`PurchaseCreate`, run by `CartManager.commit`) wraps the `insert` of the purchase+items. The transaction is the module's: `TransactionServiceImpl` where the presenters run on the server, `RestTransactionService` in teavm.web, where the presenters run in the browser over HTTP repositories — so the purchase is atomic in both.
-- **REST flow** (`persistence.rest`): a `RepositoryApiRoutes.transactional(...)` decorator wraps the write handlers (`insert`/`update`/`delete`) when the routes are registered, preserving the original exception type so that Javalin's *exception mappers* keep working. This decorator has **two behaviors**: without `X-Tx-Id`, it opens an isolated transaction per request (the case above); with `X-Tx-Id`, it joins a client-driven remote transaction (next section). The read handlers get `RepositoryApiRoutes.reading(...)`, which only does the second: with `X-Tx-Id` the read runs in the remote transaction, without it as it is.
+- An action whose method is `POST`, `PUT`, `PATCH` or `DELETE` runs its implementation inside one transaction of the module (`StoreTransactions.BEAN`), opened by `ApiInvoker` — the same in the process, where a presenter on the server calls it, and behind the dispatcher, where it arrives over REST. Completing the purchase (`PurchaseCreate`, run by `CartManager.commit`) records the purchase and its items in that one transaction; a `GET` opens none.
+- An implementation that must write in transactions of its own is an `ApiImpl.OwnTransactions`: the sign-in actions, since a refused sign-in still records its failure.
+- No transaction crosses the network: a write that takes several rows is one action, one request and one local transaction. A write sent again with the same `X-Request-Id` is carried out once (`IdempotentCalls`, [ADR 0032](adr/0032-a-call-is-carried-out-once.md)): the answer of one that succeeded is kept for two minutes, in this instance's memory, and the same call again gets it without running.
 
 ### Configuration and neutrality
 
@@ -964,83 +810,17 @@ Whether the backend gives two modules the same `DataSource` (shared database) or
 
 ---
 
-## Client-Driven Remote Transactions (over REST)
-
-The previous section makes atomic a block that runs **inside a boundary**: a use case in the Host, or *one* REST write request (the `transactional` decorator). But what about a frontend that talks to the backend **over HTTP** (teavm.web — using the `persistence.client` repositories) and needs **several separate REST calls** — insert the purchase, then insert each item — to be atomic? Each HTTP call is its own request, with its own connection on the server; the per-request decorator cannot span them all.
-
-The solution keeps the physical transaction **alive across requests** on the server, identified by a `txId`, while the client demarcates the boundary remotely. The key point: this reuses the **same `TransactionService` contract** — `StoreTransactions.BEAN.get().required(...)` works identically in-process (Host) or over HTTP (client). Just like the repositories, **the transaction boundary is symmetric** between the two worlds.
-
-### The client — `RestTransactionService`
-
-On the client, `StoreTransactions.BEAN` resolves to `RestTransactionService` (an implementation of `TransactionService` over HTTP, in `persistence.client`). A `required(...)`:
-
-1. names the transaction (`HttpTransport.newId()`, a UUID), does `POST /api/tx/begin` with `{"txId": …}` and binds it to the thread (`ThreadLocal`) — a begin that gets no answer is rolled back by that id, and the block fails;
-2. propagates the `txId` in the **`X-Tx-Id`** header on every repository call in the block (via `HttpTransport.setTransactionIdSupplier`) — the server joins them into the same physical transaction;
-3. on normal return does `POST /api/tx/commit`; on exception (or after `setRollbackOnly`), `POST /api/tx/rollback`.
-
-A commit whose response was lost — the transport got none (`NoResponseException`: a dropped connection, a timeout, or a gateway's `502`/`504` in the server's place) — may have committed, and one answered with a conflict (`409`) may be in the middle of being finished. The client asks the server (`GET /api/tx/status`): `committed` is a success, `afterCommit` tasks included; `open` is rolled back — and if the server refuses that rollback as being finished, the client asks again, a few times, until the outcome shows; anything else fails. Without that, the application would believe nothing was written, and the user would buy again. Any other error the server answered is final. A begin whose answer was lost, a gateway's included, is rolled back by its id.
-
-**Each call goes once.** The JVM transport (`OkHttpTransport`) does not let OkHttp send a call again on its own when the connection it reused drops before the response: the server may have carried the call out, and an insert in the block would be made twice — in a transaction that then commits. A call with no response rises as `NoResponseException`, which the block treats as any failure (it rolls back). So that a pooled connection is not reused after the server closed it for being idle, the pool keeps one idle for less time than the server does.
-
-The propagation matrix (`requiresNew`, `mandatory`, `supports`, `notSupported`, `never`) mirrors the in-process implementation — single-threaded, like the server coordinator. A `requiresNew` inside a `notSupported` block runs beside the transaction the block set aside, as one directly inside it does.
-
-### The server — `RemoteTransactionCoordinator`
-
-On the server side, `TxApiController` exposes `/api/tx/{begin,commit,rollback}`, delegating to a `RemoteTransactionCoordinator`. It keeps, per `txId`, a **suspended** `TransactionScope` (a live physical transaction, with no owning thread):
-
-| Operation | Effect |
-|----------|--------|
-| `begin` | opens the tx under the client's `txId` and suspends it; the same begin again is that tx, an id another owner holds or already finished is refused (`409`) |
-| `resume` / `suspend` | binds/unbinds the tx on the thread serving each request |
-| `commit` / `rollback` | finish it and remove it from the registry |
-
-The link to the requests is the pair of decorators mentioned above: when the request carries `X-Tx-Id`, `transactional` (writes) or `reading` (reads) `resume`s the remote tx, runs the handler as a participant and `suspend`s — **without committing** (the boundary belongs to the client). Reads join it too: they see the transaction's own writes, and on a database that locks reads they do not wait on the transaction's own locks. A request that fails halfway dooms the transaction — the purchase was written, its item was not — and the client's commit then rolls back and gets `409`, instead of confirming what the request left behind. Without `X-Tx-Id`, a write falls into the case of the previous section (isolated tx per request). On a server without a coordinator, `X-Tx-Id` is refused (`400`): the client believes it is in a transaction, and the request would run outside it.
-
-```
-client (RestTransactionService)           server (TxApiController + coordinator)
-  begin {txId} ──────────────────────────▶ opens physical tx under txId, suspends
-  insert(purchase) [X-Tx-Id: txId] ───────▶ resume → runs in the tx → suspend
-  insert(item)     [X-Tx-Id: txId] ───────▶ resume → runs in the tx → suspend
-  commit           [X-Tx-Id: txId] ───────▶ resume → COMMIT → remove
-```
-
-It works in **both modes** of `TransactionScope`: JDBC (keeps a single connection open across requests) and JTA (suspend/resume on the `TransactionManager`).
-
-### Where each piece lives (and why)
-
-The coordinator is a **purely server-side persistence** SPI — that is why it lives in `framework.persistence.transaction`, **not** in `framework.domain`. The presentation layer (the frontends) depends transitively on the domain; exposing a server mechanism there would be a leak. The domain holds only the **demarcation** contract (`TransactionService`/`TransactionContext`), which the use cases do use.
-
-The `RemoteTransactions.COORDINATOR` holder lives in `persistence.rest` (server side), populated by the **composition roots** — `BusinessContext` (backend) and `TestEnvironment` (tests) — bound to the module's `DataSource`. `StoreTransactions` (domain) holds only the application's `TransactionService`. It is the same hexagonal principle as the previous section: the neutral contract in the domain, the technology and server-side holders outside it.
-
-### Security and lifecycle
-
-- **Authentication and owner:** the `/api/tx/*` routes sit behind the same filter as `/api/repo/*` (registered only when security is enabled). The **owner** (`ownerKey`, derived in `TxApiController.currentOwnerKey`) is the client context within the user's namespace: `user:<userId>:<X-Client-Id>` when authenticated (two tabs of one user each own theirs), or `anon:<X-Client-Id>` with security disabled — separate namespaces so an anonymous client cannot collide with (or impersonate) a real user ([ADR 0031](adr/0031-remote-transaction-owned-by-user-and-client.md)). The coordinator revalidates the owner on `resume`/`commit`/`rollback` — another user cannot hijack a tx by its `txId`.
-- **Atomicity guard:** if a write arrives **without** `X-Tx-Id` but the owner **has an open remote transaction** (`hasOpenTransactionForOwner`, O(1) index), the `transactional` decorator **rejects** it (`409 Conflict`, via `TransactionConflictException`) instead of autocommitting an orphan write outside the transaction — a server-side defense against the client failing to propagate the header.
-- **One transaction per user (pool protection):** each open transaction holds a connection, so a user has one of its own at a time, whatever client it opens it from (the count is per user, not per `X-Client-Id`). A `begin` while the user's turn is taken waits, in order, up to 10 s; up to 4 wait, and past that — or past the wait — it is refused with `429` and `Retry-After`. A **global** cap (by default the pool's size less 10 reserved connections) and a **per-owner** cap still hold ([ADR 0033](adr/0033-one-remote-transaction-per-user-at-a-time.md)).
-- **`requiresNew`:** a transaction opened beside an open one carries its `parentTxId` in the `begin`. It belongs to the same owner, waits for no turn, and is one at a time beside each transaction — a second one is refused (`409`), and so is one beside a transaction that itself runs beside another: a user holds at most its turn and one beside it. While it is open the outer one is not reaped for idleness, and its idle time starts when the one beside it ends.
-- **Unknown txs:** a call with a `txId` this server does not know — never begun here, ended, reaped, or held by another instance of the backend — gets `410 Gone` (`UnknownTransactionException`). With several instances, a client keeps its transaction's calls on one instance by routing on `X-Client-Id` ([running-several-instances.md](running-several-instances.md)).
-- **Abandoned txs:** each `txId` holds a live connection/transaction until the end. A *reaper* rolls back and removes by **idleness** (5 s) **or** by **absolute lifetime** (30 s — stops the client that "pings" to never expire): remote transactions are for short units of work, and an abandoned tab frees its user's turn within the queue's wait. It sweeps on every `begin` and periodically (every second), on the backend's scheduled executor (`startReaper`): a quiet server does not keep an abandoned transaction — its connection and its row locks — until someone opens another.
-- **Idempotency:** `commit`/`rollback` remember the outcome for a retention window — a retry (previous response lost) with the same outcome is a successful no-op; the opposite conflicts (`409`). `GET /api/tx/status` (`open`/`committed`/`rolledback`/`unknown`) disambiguates. Without `X-Tx-Id`, `commit`/`rollback`/`status` are malformed (`400`). A rollback of an id never begun here is recorded as rolled back: the client rolling back a begin whose answer it lost, the begin arriving after it is refused — whichever of the two comes first, each checks for the other after recording itself. Such records are bounded (10 000, counting only these, not the outcomes of transactions that ran); past the bound, the rollback answers the id as unknown. A commit that fails on the server (the database refused it) may or may not have been applied: its outcome is recorded as undetermined — the status says `unknown`, a retry is refused (`409`), and the id is never begun again. The status reads the recorded outcome first: a transaction is committed from the moment its outcome is recorded, while its after-commit tasks still run.
-- **Writes once per call:** every call carries `X-Request-Id`, an id per call. A write is carried out once per owner and id (`IdempotentWrites`, in `transactional`): the answer of one that succeeded is kept for two minutes, and the same call again — an HTTP client's own retry, a browser's included — gets it without running; a copy arriving while the first runs waits for it. A write that failed left nothing behind and is not kept. In this instance's memory: an API client stays on one instance ([ADR 0032](adr/0032-a-call-is-carried-out-once.md)).
-- **Concurrency:** a tx is single-threaded; concurrent use of the same `txId` is rejected (`409`) — the client must serialize a transaction's requests. Nor is a transaction finished under a request that is using it (a slow write the client gave up on): a commit then is refused (`409`), and a rollback counts at once — no other request joins — but closes the connection only when that request is done, not under its running statement.
-- **Observability:** the coordinator exposes `stats()` (gauges of open txs/owners + cumulative counters) and logs reaper runs/rejections.
-- **Configuration:** timeouts (idle/lifetime), outcome retention, caps, the user's queue and the sweep interval come from `application.toml` (`[database]` → `remoteTransaction.*`, in seconds), via `RemoteTransactionOptions.fromConfig`; when absent → the coordinator's defaults.
-
-> **In-depth design:** who owns a transaction, how that identifier is generated with uniqueness (local strategy vs. server-issued), the trust model against forged ids and the **ownership per client context (tab)** are in [Remote Transaction — Client Identity and Transaction Ownership](remote-transaction-identity-and-ownership.md).
-
----
-
 ## Conclusions
 
-The WDC Store data layer shows that it is possible to have **zero duplication of business logic** between a server frontend and a client frontend, as long as the boundary is defined in the right place — in the repository interfaces.
+The WDC Store data layer shows that it is possible to have **zero duplication of business logic** between a server frontend and a client frontend, as long as the boundary is defined in the right place — in the actions the screens take.
 
 The points that make this architecture robust:
 
-- **Domain without infrastructure dependencies** — models and interfaces that any module can reference without dragging in unwanted dependencies
-- **Typed, serializable criteria** — the same object that builds the SQL query travels as JSON between client and server, with no manual mapping
+- **Domain without infrastructure dependencies** — models and interfaces that the server's modules reference without dragging in unwanted dependencies
+- **Typed criteria** — the same object builds the SQL query, with every request a field can take, and no SQL strings
 - **Declarative JsonQuery** — bean↔table mapping without runtime reflection, with selective projection and lazy relations that eliminate N+1
-- **Security as a domain contract** — permissions defined in `Role`, propagated via `SecurityContext.CURRENT`, checked in the REST controllers
-- **Symmetric transaction** — the same `TransactionService.required(...)` makes writes atomic in-process (Host) or across several REST calls (client), without the use case knowing which world it runs in
-- **Bootstrap symmetry** — switching from server mode to client mode is a single initialization line
+- **Security per action** — each implementation decides who may take it, for its one use; the repositories are not reachable from outside the server
+- **A write is one local transaction** — opened for the action, wherever its presenter runs, with no transaction held across requests
+- **Symmetric actions** — the same `run(session)` runs in the server's process or over REST, decided by what `RUN` is bound to
 
-The practical consequence: when a new frontend is added to the system, it inherits all data-access behavior for free — including security, projection and pagination — simply by registering the appropriate implementation in the BEAN.
+The practical consequence: when a new frontend is added to the system, it inherits all data-access behavior for free — including security, projection and pagination — simply by calling the actions, in the process or through `RestHttpCall`.

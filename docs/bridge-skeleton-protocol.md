@@ -326,6 +326,7 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
 | `storage` | `object` | Client storage delta (§14). Per scope → per key → encrypted value (`b64Cipher`) or `null` (removal). |
 | `uri` | `string` | Current navigation fragment/hash (with the `sign` parameter). Sent when navigation happened or the fragment changed. |
 | `scopes` | `object[]` | Array of serialized *dirty* scopes, each whole or as a patch of what changed (`"~": true`). Each object has `"#"` = vsid (§11). |
+| `pending` | `boolean` | `true`: loads the screen started are still on their way, and their answers will come in later messages (§9.3). `false`: in the first message after the last of them, which may carry nothing else. Absent otherwise. |
 
 **Example:**
 ```json
@@ -359,6 +360,12 @@ Sent in response to `{ ping: true }`. Conditional fields:
 | `releasedViews` | `string[]` | vsids of views released since the last send (*eager* GC on the client). |
 | `activeViews` | `string[]` | Snapshot of **all** live views. Sent periodically (every ~5 min) for reconciliation/full GC on the client, and in the first write after a connection attaches again (§15.3) — what went to the dead connection, the views it released among them, may never have arrived. Any message may carry it. |
 
+### 9.3 Pending Loads
+
+A presenter may load off the turn of the actions (`Delivery`): the screen goes out at once, and the load's answer comes later, in a background flush. While any is on its way, every message says `"pending": true`; the first message after the last one is answered says `"pending": false`, even when nothing else changed.
+
+A client **holds** a navigation's message that says more is coming — one with `uri` and `"pending": true` — and the messages after it, until one comes without `"pending": true` or `1000` ms have passed; then it applies them in order, in one drawing. The user keeps seeing the screen they were on and then sees the new one with its data, instead of the new one empty for a moment. A message with `"pending": true` and no `uri` (an action on the same screen) is applied at once. Holding is the client's choice: a client that ignores `pending` draws the same screens, the new one first without its data.
+
 ---
 
 ## 10. Event Codes and Close Codes
@@ -372,7 +379,7 @@ Sent in response to `{ ping: true }`. Conditional fields:
 | `1` | `onAlertOk()` | Confirms/dismisses the current alert. |
 | `2` | `onKeepAlive()` | Extends the session's life. (Alternative to the `{ping:true}` message.) |
 
-Events of regular views use codes `>= 0` defined by each view. Negative eventCodes are reserved for the protocol. On the server, each code is that of the action the presenter bound on the scope (`action(1, ...)`, `actionOf(2, FormParam..., ...)`); a code the scope does not know is an error.
+Events of regular views use codes `>= 0` defined by each view. Negative eventCodes are reserved for the protocol. On the server, each code is that of the action the presenter bound on the scope (`action(1, ...)`, `actionOf(2, FormParam..., ...)`), which the scope declares on the action's field with the form data names it reads (`@Event`); a code the scope does not know is an error. An application may generate its clients' constants from these declarations (the store does: `GenerateViewContract`).
 
 ### 10.2 Alerts (Browser View Fields)
 
@@ -641,6 +648,8 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Browser View vsid | `7b32e816a191:0` |
 | vsid field in the scope | `#` |
 | Patch mark in the scope | `"~": true` (absent: the scope is whole) |
+| Pending loads | `"pending": true` while loads are on their way; `"pending": false` once they are all answered (§9.3) |
+| Hold of a pending navigation (client) | at most 1000 ms |
 | Route field in the formData | `p.path` |
 | Method parameter prefix | `p.` |
 | Init endpoint | `GET /api/session/init` → `{appId}` |

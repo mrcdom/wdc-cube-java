@@ -6,14 +6,9 @@ import * as NumberUtils from "@root/utils/NumberUtils"
 import * as DateUtils from "@root/utils/DateUtils"
 import Sel from "./home-sel"
 import { t } from "@root/utils/I18n"
+import * as Contract from "@root/generated/view-contract"
 
 const ITEM_HEIGHT_PX = 56
-
-// :: Actions
-
-const ON_OPEN_RECEIPT = 1
-const ON_PAGE_CHANGE = 2
-const ON_PAGE_SIZE_CHANGE = 3
 
 // :: Types
 
@@ -56,8 +51,8 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
     const capacity = Math.max(1, Math.floor(containerHeight / itemHeight))
     if (capacity === this.scope.pageSize) return
     const { vsid } = this
-    bridge.setFormField(vsid, "p.capacity", capacity)
-    bridge.submit(vsid, ON_PAGE_SIZE_CHANGE)
+    bridge.setFormField(vsid, Contract.PurchasesPanelScope.P_CAPACITY, capacity)
+    bridge.submit(vsid, Contract.PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED)
   }
 
   private onResize = () => {
@@ -134,8 +129,8 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
 
   readonly emitPageChange = (page: number) => {
     const { vsid } = this
-    bridge.setFormField(vsid, "p.page", page)
-    bridge.submit(vsid, ON_PAGE_CHANGE)
+    bridge.setFormField(vsid, Contract.PurchasesPanelScope.P_PAGE, page)
+    bridge.submit(vsid, Contract.PurchasesPanelScope.ON_PAGE_CHANGE)
   }
 
   readonly emitNextPage = () => {
@@ -149,7 +144,7 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
   }
 }
 
-export default BaseViewClass.FC(PurchasesPanelClass, "b3c4d5e6f7a8")
+export default BaseViewClass.FC(PurchasesPanelClass, Contract.PurchasesPanelScope.CLASS_ID)
 
 // :: Internal - PurchaseItemRow
 
@@ -189,8 +184,8 @@ class PurchaseItemRowClass extends BasePanelClass<PurchaseItemRowProps> {
 
   readonly emitOpenReceipt = () => {
     const { vsid, purchase } = this
-    bridge.setFormField(vsid, "p.purchaseId", purchase.id)
-    bridge.submit(vsid, ON_OPEN_RECEIPT)
+    bridge.setFormField(vsid, Contract.PurchasesPanelScope.P_PURCHASE_ID, purchase.id)
+    bridge.submit(vsid, Contract.PurchasesPanelScope.ON_OPEN_RECEIPT)
   }
 }
 

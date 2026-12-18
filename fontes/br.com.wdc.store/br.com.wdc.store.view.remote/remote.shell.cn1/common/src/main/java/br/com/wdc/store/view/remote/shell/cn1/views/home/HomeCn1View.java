@@ -15,6 +15,7 @@ import com.codename1.ui.layouts.LayeredLayout;
 import com.codename1.ui.plaf.RoundBorder;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.HomeScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -27,7 +28,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * Main screen (classId {@value #CLASS_ID}): app bar (sign out + greeting / "Store" logo / cart
+ * Main screen (classId {@value HomeScope#CLASS_ID}): app bar (sign out + greeting / "Store" logo / cart
  * with badge) and a responsive content area:
  * <ul>
  * <li><b>split</b> (default): products + history. In <b>expanded</b> mode, side by side; in
@@ -40,9 +41,6 @@ public class HomeCn1View extends AbstractCn1View {
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
-    public static final String CLASS_ID = "473dbdd7a36a";
-    private static final int EVT_LOGOUT = 1;
-    private static final int EVT_OPEN_CART = 2;
 
     /** Width (mm) of the history panel in the expanded layout — density-independent (see util.Px). */
     private static final float PURCHASES_WIDTH_MM = 65f;
@@ -85,7 +83,7 @@ public class HomeCn1View extends AbstractCn1View {
                 dom.container(new FlowLayout(Component.LEFT, Component.CENTER), BorderLayout.WEST, west -> {
                     dom.button(b -> {
                         b.setUIID(sel.APP_BAR_BTN);
-                        b.addActionListener(e -> submit(EVT_LOGOUT));
+                        b.addActionListener(e -> submit(HomeScope.ON_EXIT));
                         FontImage.setMaterialIcon(b, FontImage.MATERIAL_LOGOUT, 5f);
                     });
                     greetBox = dom.boxY(greet -> {
@@ -131,7 +129,7 @@ public class HomeCn1View extends AbstractCn1View {
                     dom.container(new LayeredLayout(), null, wrap -> {
                         Button cartBtn = dom.button(b -> {
                             b.setUIID(sel.APP_BAR_BTN);
-                            b.addActionListener(e -> submit(EVT_OPEN_CART));
+                            b.addActionListener(e -> submit(HomeScope.ON_OPEN_CART));
                             FontImage.setMaterialIcon(b, FontImage.MATERIAL_SHOPPING_CART, 5f);
                         });
                         cartText = Guard.text(cartBtn); // Button is-a Label

@@ -9,25 +9,21 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.ProductsPanelScope;
 
 /**
- * Client mirror of {@code ProductsPanelPresenter} (classId {@value #CLASS_ID}).
- *
- * <pre>
- * Events:
- *   1 → onOpenProduct(productId)   param: p.productId
- * </pre>
+ * Client mirror of {@code ProductsPanelPresenter} (classId {@value ProductsPanelScope#CLASS_ID}).
+ * <p>
+ * Events: {@link ProductsPanelScope}.
  */
 public class ProductsPanelPresenterClient extends AbstractPresenterClient {
 
-    public static final String CLASS_ID = "a1b2c3d4e5f6";
-
     public static Optional<ProductsPanelPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(CLASS_ID, ProductsPanelPresenterClient.class);
+        return client.firstPresenterByClass(ProductsPanelScope.CLASS_ID, ProductsPanelPresenterClient.class);
     }
 
     public static List<ProductsPanelPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(CLASS_ID, ProductsPanelPresenterClient.class);
+        return client.presentersByClass(ProductsPanelScope.CLASS_ID, ProductsPanelPresenterClient.class);
     }
 
     public ProductsPanelPresenterClient(HostClient client, String vsid) {
@@ -38,8 +34,8 @@ public class ProductsPanelPresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code ProductsPanelPresenter.onOpenProduct(productId)}. */
     public HostResponse onOpenProduct(long productId) throws InterruptedException, TimeoutException {
-        param("productId", productId);
-        return submit(1);
+        field(ProductsPanelScope.P_PRODUCT_ID, productId);
+        return submit(ProductsPanelScope.ON_OPEN_PRODUCT);
     }
 
     // :: Scope accessors

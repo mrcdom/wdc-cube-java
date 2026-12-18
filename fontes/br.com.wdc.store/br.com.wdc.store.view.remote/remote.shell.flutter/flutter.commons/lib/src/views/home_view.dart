@@ -2,19 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../widgets/error_banner.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
-
-/// Actions
-const _onExit = 1;
-const _onOpenCart = 2;
 
 /// HomeView — main application view with header, tabs (products/purchases), and child content.
 class HomeView extends BaseView {
   const HomeView({super.key, required super.vsid});
 
-  static const viewId = '473dbdd7a36a';
+  static const viewId = HomeScope.classId;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -38,8 +35,8 @@ class _HomeViewState extends BaseViewState<HomeView> {
         _HeaderPanel(
           nickName: nickName,
           cartItemCount: cartItemCount,
-          onExit: () => submit(_onExit),
-          onOpenCart: () => submit(_onOpenCart),
+          onExit: () => submit(HomeScope.onExit),
+          onOpenCart: () => submit(HomeScope.onOpenCart),
         ),
         if (errorMessage != null)
           Padding(

@@ -25,6 +25,7 @@ public class SegmentTest {
 
         static class PanelScope extends Scope {
             final Prop<Integer> page = prop(0);
+            @Event(value = 2, params = "p.page")
             ActionOf<Integer> onPageChange = ActionOf.noop();
         }
 

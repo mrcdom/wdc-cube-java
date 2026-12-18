@@ -12,7 +12,7 @@ import br.com.wdc.store.view.swt.impl.ProductsPanelViewSwt;
 
 class ProductsPanelViewSwtRemote extends ProductsPanelViewSwt {
 	
-	public static final String CID = HomeScope.ProductsPanelScope.CLASS_ID;
+	public static final String CID = StoreViewContract.ProductsPanelScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -26,7 +26,8 @@ class ProductsPanelViewSwtRemote extends ProductsPanelViewSwt {
 	}
 
 	private void callOnOpenProduct(long id) {
-		this.ctx.submitEvent(this.vsid, 1, Map.of("p.productId", id));
+		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductsPanelScope.ON_OPEN_PRODUCT,
+				Map.of(StoreViewContract.ProductsPanelScope.P_PRODUCT_ID, id));
 	}
 
 	private HomeScope.ProductsPanelScope scopeSupplierImpl() {

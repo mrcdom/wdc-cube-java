@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,13 +19,15 @@ import org.eclipse.swt.widgets.Shell;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.JdkApiTransport;
+import br.com.wdc.framework.api.RestHttpCall;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
-import br.com.wdc.store.domain.product.ProductRepository;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.view.swt.AbstractViewSwt;
 import br.com.wdc.store.view.swt.SwtApp;
@@ -131,7 +134,9 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	public void connect(String serverUrl) throws Exception {
 		LOG.info("Connecting to {}", serverUrl);
 		this.hostClient = HostClient.connect(serverUrl, persistentStorage);
-		ProductRepository.BEAN.set(new RemoteProductImageRepository(serverUrl));
+		// The product images come from the store's API, over REST
+		var base = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
+		HttpCall.BEAN.set(new RestHttpCall(new JdkApiTransport(URI.create(base + "/api"))));
 
 		// Read saved intent BEFORE processing any response (responses may overwrite it)
 		var savedIntent = persistentStorage.get(STORAGE_KEY_INTENT);
@@ -312,7 +317,8 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	public void submitLogin(String vsid, String userName, String password) {
 		if (this.hostClient != null) {
 			String ciphered = this.hostClient.channelKey().encipher(password);
-			this.hostClient.submit(vsid, 1, Map.of("p.userName", userName, "p.password", ciphered));
+			this.hostClient.submit(vsid, StoreViewContract.LoginScope.ON_ENTER,
+					Map.of(StoreViewContract.LoginScope.P_USER_NAME, userName, StoreViewContract.LoginScope.P_PASSWORD, ciphered));
 		}
 	}
 
@@ -370,7 +376,7 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 			}
 			this.hostClient = null;
 		}
-		ProductRepository.BEAN.set(null);
+		HttpCall.BEAN.set(null);
 		ProductImageCache.getInstance().dispose();
 	}
 }

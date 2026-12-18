@@ -7,7 +7,7 @@ import br.com.wdc.store.view.swt.impl.RootViewSwt;
 
 class RootViewSwtRemote extends RootViewSwt {
 
-	public static final String CID = RootScope.CLASS_ID;
+	public static final String CID = StoreViewContract.RootScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
