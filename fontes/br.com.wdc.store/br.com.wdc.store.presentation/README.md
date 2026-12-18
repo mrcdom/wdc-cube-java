@@ -142,7 +142,7 @@ The presenters never reach the repositories: each thing they ask of the server i
 
 ### Scope
 
-Each presenter has its `Scope` in **its own file**, next to it (`XxxScope.java`). A scope that only exists inside it — a Home panel, the cart row — is a public static inner class of it (`HomeScope.ProductsPanelScope`, `CartScope.CartItemScope`). Each observed field is a `Prop`, created with `prop(...)`; the presenter binds the scope to itself with `bind(...)`, and then `set` with a different value (`equals`) requests the redraw on its own — the presenter does not call `this.update()` afterwards. The view reads with `get()`. The scope declares its `CLASS_ID` (the bridge protocol classId); the presenter neither creates nor releases a view — each rendering technology draws the scope with the view its own catalog registers for the class, and lets go of it when the scope leaves the screen. Remote serialization is automatic (`ScopeSerializer`, via reflection over the public fields, writing the value of each `Prop`; a `Prop<Scope>`, like the `content` of Root and Home, is written as `"<field>ViewId"`):
+Each presenter has its `Scope` in **its own file**, next to it (`XxxScope.java`). A scope that only exists inside it — a Home panel, the cart row — is a public static inner class of it (`HomeScope.ProductsPanelScope`, `CartScope.CartItemScope`). Each observed field is a `Prop`, created with `prop(...)`; the presenter is made with it (`super(app, new XxxScope())`), which binds it to the application, and then `set` with a different value (`equals`) requests the redraw on its own — the presenter does not call `this.update()` afterwards. The view reads with `get()`. The scope declares its `CLASS_ID` (the bridge protocol classId); the presenter neither creates nor releases a view — each rendering technology draws the scope with the view its own catalog registers for the class, and lets go of it when the scope leaves the screen. Remote serialization is automatic (`ScopeSerializer`, via reflection over the public fields, writing the value of each `Prop`; a `Prop<Scope>`, like the `content` of Root and Home, is written as `"<field>ViewId"`):
 
 ```java
 public class ProductScope extends Scope {
@@ -332,29 +332,29 @@ private void alertProductNotFound() {
 }
 ```
 
-Unexpected errors do not need `try/catch`: actions are guarded. Each action is a Scope field, bound once in the presenter's constructor; the guard sends the unhandled failure to `RootPresenter` (via `app.alertUnexpectedError`) and, at the end, republishes the address:
+Unexpected errors do not need `try/catch`: actions are guarded. Each action a client fires is an event the Scope declares as a final field, bound once in the presenter's constructor; the event guards itself — it runs in a turn of the actions, sends the unhandled failure to `RootPresenter` (via `app.alertUnexpectedError`) and, at the end, republishes the address:
 
 ```java
 // CartScope.java
 public class CartScope extends Scope {
     // ...
-    @Event(1)
-    public Action onBuy = Action.NOOP;
-    @Event(3)
-    public Action onOpenProducts = Action.NOOP;
+    public final Event onBuy = event(1);
+    public final Event onOpenProducts = event(3);
 }
 
 public CartPresenter(StoreApplication app) {
     super(app, new CartScope());
     this.cart = app.getCart();
-    this.scope.onBuy = action(1, this::buy);   // buy() handles only the ApiException items it has a message for
-    this.scope.onOpenProducts = action(3, () -> new HomeKeys(this.app).flip());
+    this.scope.onBuy.bind(this::buy);   // buy() handles only the ApiException items it has a message for
+    this.scope.onOpenProducts.bind(this::onOpenProducts);
 }
 
-// a row (segment) gets its own actions, reading the formData; CartItemScope declares
-// @Event(value = 2, params = "p.quantity") on onModifyQuantity
-row.onModifyQuantity = actionOf(row, 2, FormParam.asInteger("p.quantity"),
-        quantity -> this.modifyQuantity(productId, quantity));
+// a row (segment) gets its own events, reading the formData; CartItemScope declares
+// public final EventOf<Integer> onModifyQuantity = eventOf(2, FormParam.asInteger("p.quantity"));
+// each row's events act on its product: a small object holds it, and its methods are bound
+var events = new RowEvents(productId);
+row.onRemove.bind(events::onRemove);
+row.onModifyQuantity.bind(events::onModifyQuantity);
 ```
 
-The view triggers the action through the scope it draws (`scope.onBuy.run()`), and the scope's remote skeleton (`scope.skeleton(CLASS_ID)`) maps the event code to it; a scope that reads form fields on sync does it with `scope.onSync(formData -> ...)` in the constructor (`LoginPresenter`), and marks the prop `@FormField`. The scope declares each code and its form data names (`@Event`), and a binding that does not match fails when the presenter is made; the remote clients' constants are generated from these declarations (`GenerateViewContract`: `StoreViewContract`, `view-contract.ts`, `view_contract.dart`, checked by `ViewContractTest`; ADR 0043).
+The view triggers the action through the scope it draws (`scope.onBuy.run()`), and the scope's remote skeleton (`scope.skeleton(CLASS_ID)`) dispatches the event code to the event the scope declares with it; a scope that reads form fields on sync does it with `scope.onSync(formData -> ...)` in the constructor (`LoginPresenter`), and marks the prop `@FormField`. The scope declares each code and its form data names in the event itself (`eventOf(2, FormParam.asInteger("p.quantity"))`; a password the client ciphers is `FormParam.ciphered("p.password")`); a code the scope does not declare, an event no presenter bound, or a value that does not decode is the client's mistake. The remote clients' constants are generated from these declarations (`GenerateViewContract`: `StoreViewContract`, `view-contract.ts`, `view_contract.dart`, checked by `ViewContractTest`; ADRs 0043, 0045).

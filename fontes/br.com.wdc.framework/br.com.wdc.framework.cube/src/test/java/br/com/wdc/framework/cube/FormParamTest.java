@@ -16,18 +16,18 @@ public class FormParamTest {
     @Test
     public void aWholeNumber_isRead() {
         assertEquals(Long.valueOf(42), FormParam.asLong("p.id")
-                .read(Map.of("p.id", 42.0)));
+                .read(Map.of("p.id", 42.0), null));
         assertEquals(Integer.valueOf(3), FormParam.asInteger("p.page")
-                .read(Map.of("p.page", 3.0)));
+                .read(Map.of("p.page", 3.0), null));
     }
 
     @Test
     public void aNumberThatIsNotTheWholeOneAsked_isTheClientsMistake() {
         for (Object value : new Object[] { 2.9, 1e30, Double.NaN }) {
             assertThrows(String.valueOf(value), ClientInputException.class, () -> FormParam.asLong("p.id")
-                    .read(Map.of("p.id", value)));
+                    .read(Map.of("p.id", value), null));
         }
         assertThrows(ClientInputException.class, () -> FormParam.asInteger("p.page")
-                .read(Map.of("p.page", 4294967297d)));
+                .read(Map.of("p.page", 4294967297d), null));
     }
 }

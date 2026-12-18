@@ -89,7 +89,7 @@ mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
 
 ## GenerateViewContract — the remote views' contract
 
-`GenerateViewContract` reads the presentation's scopes: for each one with a `CLASS_ID`, the class id, the event code of each action a client fires and the form data names it reads (`@Event`), and the props the client writes back (`@FormField`). It writes one group of constants per scope (`CartItemScope.CLASS_ID`, `ON_MODIFY_QUANTITY`, `P_QUANTITY`) to `view-contract.ts` (React), `view_contract.dart` (Flutter) and a `StoreViewContract` in Java 8 syntax for the TeaVM, SWT, Codename One and probe clients. The files are committed; `ViewContractTest` fails while they do not match the scopes. After changing a scope's events, generate them again from `fontes/`:
+`GenerateViewContract` reads the presentation's scopes: for each one with a `CLASS_ID`, the class id, the event code of each event a client fires and the form data names it reads (the scope's final `Event`/`EventOf`/`EventOf2` fields, read by `DeclaredEvents`), and the props the client writes back (`@FormField`). It writes one group of constants per scope (`CartItemScope.CLASS_ID`, `ON_MODIFY_QUANTITY`, `P_QUANTITY`) to `view-contract.ts` (React), `view_contract.dart` (Flutter) and a `StoreViewContract` in Java 8 syntax for the TeaVM, SWT, Codename One and probe clients. The files are committed; `ViewContractTest` fails while they do not match the scopes. After changing a scope's events, generate them again from `fontes/`:
 
 ```bash
 mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \

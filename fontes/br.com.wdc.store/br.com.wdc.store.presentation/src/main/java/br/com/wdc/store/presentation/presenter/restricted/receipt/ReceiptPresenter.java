@@ -28,7 +28,13 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
 
     public ReceiptPresenter(StoreApplication app) {
         super(app, new ReceiptScope());
-        this.scope.onOpenProducts = action(1, () -> new HomeKeys(this.app).flip());
+        this.scope.onOpenProducts.bind(this::onOpenProducts);
+    }
+
+    // :: Events
+
+    private void onOpenProducts() {
+        new HomeKeys(this.app).flip();
     }
 
     // :: Cube API

@@ -9,7 +9,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-the-cube-knows-only-scopes.md) | The Cube knows only scopes; each rendering technology owns and releases its views | Accepted |
 | [0003](0003-places-declared-by-keys-classes.md) | Places are declared by keys classes, in a tree | Accepted |
-| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope | Accepted; amended by 0021, 0043 |
+| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope | Accepted; amended by 0021, 0043, 0045 |
 | [0005](0005-computed-state-once-per-paint.md) | Computed state is committed once per paint cycle | Superseded by 0022 |
 | [0006](0006-access-control-at-the-rest-boundary.md) | Access control lives at the REST boundary, as a data policy per entity | Superseded by 0041 |
 | [0007](0007-resource-calls-named-by-http-verbs.md) | Resource calls are named by HTTP-like verbs; writes open the transaction | Accepted; amended by 0041 |
@@ -48,7 +48,8 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023 |
 | [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035 |
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028 |
-| [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004 |
+| [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
 | [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted |
+| [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

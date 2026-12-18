@@ -8,7 +8,6 @@ import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.session.SessionError;
 import br.com.wdc.store.api.session.SignedIn;
@@ -42,8 +41,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     public LoginPresenter(StoreApplication app) {
         super(app, new LoginScope());
-        this.scope.onEnter = actionOf2(1, FormParam.asString("p.userName"),
-                FormParam.of("p.password", v -> app.b64Decipher(CoerceUtils.asString(v))), this::enter);
+        this.scope.onEnter.bind(this::enter);
         this.scope.onSync(formData -> {
             // The client already shows what it sends: no redraw to echo it back
             if (formData.containsKey("userName")) {

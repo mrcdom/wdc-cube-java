@@ -7,7 +7,6 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductError;
 import br.com.wdc.store.api.product.ProductItem;
@@ -36,8 +35,14 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 
     public ProductPresenter(StoreApplication app) {
         super(app, new ProductScope());
-        this.scope.onOpenProducts = action(1, () -> new HomeKeys(this.app).flip());
-        this.scope.onAddToCart = actionOf(2, FormParam.asInteger("p.quantity"), this::addToCart);
+        this.scope.onOpenProducts.bind(this::onOpenProducts);
+        this.scope.onAddToCart.bind(this::addToCart);
+    }
+
+    // :: Events
+
+    private void onOpenProducts() {
+        new HomeKeys(this.app).flip();
     }
 
     // :: Cube API

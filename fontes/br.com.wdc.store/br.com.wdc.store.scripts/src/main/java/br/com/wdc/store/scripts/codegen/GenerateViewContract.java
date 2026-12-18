@@ -24,7 +24,7 @@ import br.com.wdc.store.presentation.StoreApplication;
 
 /**
  * Generates the remote views' contract for every client from the presentation's scopes: for each scope with a
- * {@code CLASS_ID}, the class id, the event code of each action a client fires ({@code @Event}), the form data names
+ * {@code CLASS_ID}, the class id, the event code of each action a client fires (its {@code event(...)} field), the form data names
  * those actions read and the props the client writes back ({@code @FormField}).
  *
  * <p>

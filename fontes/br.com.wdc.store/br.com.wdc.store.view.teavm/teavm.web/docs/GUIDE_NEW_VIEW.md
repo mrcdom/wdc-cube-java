@@ -17,7 +17,7 @@ The rendering lives in `teavm.commons` (`XxxSharedView extends SharedVDomView`) 
 The corresponding Presenter must already exist in the `presentation` layer, with:
 
 - A public `Scope` with the required fields (`Prop`s)
-- The actions (`onXxx`) as Scope fields, bound in the presenter's constructor
+- The actions (`onXxx`) as Scope fields (the events a remote client also fires, final: `eventOf(1, FormParam.asLong("p.itemId"))`), bound in the presenter's constructor (`scope.onRemoveItem.bind(...)`)
 
 For the example, assume this scope (hypothetical, following `HomeScope.ProductsPanelScope`):
 
@@ -29,8 +29,8 @@ public class WishlistScope extends Scope {
     public final Prop<List<WishlistItem>> items = prop();   // WishlistItem: public long id; public String name;
     public final Prop<Message> errorMessage = prop();        // br.com.wdc.store.i18n.Message: a catalog key and its arguments
 
-    public ActionOf<Long> onRemoveItem = ActionOf.noop();
-    public Action onBack = Action.NOOP;
+    public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
+    public final Event onBack = event(2);
 }
 ```
 

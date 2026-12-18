@@ -1,13 +1,15 @@
 package br.com.wdc.framework.cube;
 
-import java.util.HashMap;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
  * The state of a piece of screen: what is drawn. Observed fields are {@link Prop}s made with {@link #prop}; actions are
- * plain fields ({@link Action}, {@link ActionOf}, {@link ActionOf2}) the presenter binds.
+ * plain fields ({@link Action}, {@link ActionOf}, {@link ActionOf2}, {@link ActionOf3}) the presenter binds.
  * <p>
  * The rendering technology installs who is told of a change ({@link #setUpdater}) when it starts drawing the scope, and
  * takes it back ({@link #clearUpdater}) when it stops: setting a prop to a different value asks for a redraw, so the
@@ -22,7 +24,8 @@ import java.util.function.Consumer;
  * the rendering technology draws each one as it draws any scope. Until something draws it, a change in a segment
  * redraws its owner; from then on, only what draws the segment. When a scope leaves the props that held it, it is the
  * rendering technology that lets go of what drew it: the presenter does not take part. For a remote client the segment
- * has its own {@link #skeleton(String) skeleton}, dispatching to the actions bound with an event code.
+ * has its own {@link #skeleton(String) skeleton}, dispatching to the actions it declares with an event code
+ * ({@link #event}, {@link #eventOf}).
  */
 public abstract class Scope {
 
@@ -40,8 +43,8 @@ public abstract class Scope {
     /** The application of the presenter made with this scope ({@link AbstractPresenter}). */
     private volatile CubeApplication app;
 
-    /** The actions a remote client fires on this scope, by event code (a presenter's scope shares the presenter's). */
-    private Map<Integer, Consumer<Map<String, Object>>> events = new HashMap<>();
+    /** The actions a remote client fires on this scope, by event code, in the order the scope declares them. */
+    private final Map<Integer, ScopeEvent> events = new LinkedHashMap<>();
 
     private Consumer<Map<String, Object>> syncScope;
 
@@ -108,6 +111,46 @@ public abstract class Scope {
         return owner;
     }
 
+    /**
+     * An action a remote client fires, with no values: {@code public final Event onBuy = event(1);}. The presenter
+     * binds it ({@code scope.onBuy.bind(this::buy)}).
+     */
+    protected final Event event(int code) {
+        return declare(new Event(this, code));
+    }
+
+    /**
+     * An action a remote client fires with a value it reads from the form data:
+     * {@code public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));}.
+     */
+    protected final <T> EventOf<T> eventOf(int code, FormParam<T> param) {
+        return declare(new EventOf<>(this, code, param));
+    }
+
+    /** An action a remote client fires with two values it reads from the form data. */
+    protected final <T, U> EventOf2<T, U> eventOf2(int code, FormParam<T> first, FormParam<U> second) {
+        return declare(new EventOf2<>(this, code, first, second));
+    }
+
+    /** An action a remote client fires with three values it reads from the form data. */
+    protected final <T, U, V> EventOf3<T, U, V> eventOf3(int code, FormParam<T> first, FormParam<U> second,
+            FormParam<V> third) {
+        return declare(new EventOf3<>(this, code, first, second, third));
+    }
+
+    private <E extends ScopeEvent> E declare(E event) {
+        if (events.putIfAbsent(event.code(), event) != null) {
+            throw new IllegalStateException(getClass().getSimpleName() + " declares the event code " + event.code()
+                    + " more than once");
+        }
+        return event;
+    }
+
+    /** The events this scope declares, in the order it declares them. */
+    public final Collection<ScopeEvent> events() {
+        return Collections.unmodifiableCollection(events.values());
+    }
+
     /** What a remote client syncs into this scope before its events (a typed field, for instance). */
     public final void onSync(Consumer<Map<String, Object>> syncScope) {
         this.syncScope = syncScope;
@@ -158,30 +201,19 @@ public abstract class Scope {
         return null;
     }
 
-    /** The presenter made with this scope keeps the actions it binds with a code: the scope's skeleton sees them. */
-    final void shareEvents(Map<Integer, Consumer<Map<String, Object>>> presenterEvents) {
-        presenterEvents.putAll(this.events);
-        this.events = presenterEvents;
-    }
-
-    final void onEvent(int eventCode, Consumer<Map<String, Object>> handler, String owner) {
-        putEvent(events, eventCode, handler, owner);
-    }
-
-    /** The skeleton of this scope for a remote client: dispatches each event to the action bound with its code. */
-    public final CubeSkeleton skeleton(String classId) {
-        return newSkeleton(classId, events, syncScope, getClass().getSimpleName());
-    }
-
-    static void putEvent(Map<Integer, Consumer<Map<String, Object>>> events, int eventCode,
-            Consumer<Map<String, Object>> handler, String owner) {
-        if (events.putIfAbsent(eventCode, handler) != null) {
-            throw new IllegalStateException(owner + " binds the event code " + eventCode + " more than once");
+    /** The application this scope's presenter belongs to: its own, or that of the first scope up the owners. */
+    final CubeApplication application() {
+        for (var scope = this; scope != null; scope = scope.owner) {
+            if (scope.app != null) {
+                return scope.app;
+            }
         }
+        return null;
     }
 
-    static CubeSkeleton newSkeleton(String classId, Map<Integer, Consumer<Map<String, Object>>> events,
-            Consumer<Map<String, Object>> syncScope, String owner) {
+    /** The skeleton of this scope for a remote client: each event goes to the action declared with its code. */
+    public final CubeSkeleton skeleton(String classId) {
+        var name = getClass().getSimpleName();
         return new CubeSkeleton() {
 
             @Override
@@ -191,17 +223,18 @@ public abstract class Scope {
 
             @Override
             public void submit(int eventCode, int eventQtde, Map<String, Object> formData) {
-                var handler = events.get(eventCode);
-                if (handler == null) {
-                    throw new ClientInputException("eventCode(" + eventCode + ") not handled by " + owner);
+                var event = events.get(eventCode);
+                if (event == null) {
+                    throw new ClientInputException("eventCode(" + eventCode + ") not declared by " + name);
                 }
-                handler.accept(formData);
+                event.dispatch(formData);
             }
 
             @Override
             public void syncScope(Map<String, Object> formData) {
-                if (syncScope != null) {
-                    syncScope.accept(formData);
+                var syncs = syncScope;
+                if (syncs != null) {
+                    syncs.accept(formData);
                 }
             }
         };

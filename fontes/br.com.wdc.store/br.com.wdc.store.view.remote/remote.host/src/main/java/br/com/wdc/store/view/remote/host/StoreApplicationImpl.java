@@ -93,7 +93,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	}
 
 	@Override
-	public String b64Decipher(String b64Text) {
+	public String decipherClientValue(String b64Text) {
 		return this.support.getDataSecurity().b64Decipher(b64Text);
 	}
 

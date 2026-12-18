@@ -18,7 +18,7 @@ Before creating the view in the shell, the Presenter and its Scope must already 
 
 - The classId declared in the scope: `public static final String CLASS_ID = "5f1e2d3c4b6a";` (12 hex characters, unique among the scopes)
 - The observed fields as public `Prop`s of the scope (the `ScopeSerializer` writes them to JSON)
-- The event codes, given when binding each action (`action(2, ...)`, `actionOf(1, FormParam.asLong("p.itemId"), ...)`)
+- The event codes, declared by the scope with each event (`event(2)`, `eventOf(1, FormParam.asLong("p.itemId"))`) and bound by the presenter (`scope.onRemoveItem.bind(...)`)
 - The view's texts in the catalog of every language ([`br.com.wdc.store.i18n`](../../../br.com.wdc.store.i18n/README.md); here `wishlist.title`, `wishlist.back`), with `StoreMessages` generated again
 
 For the example, assume this scope (hypothetical, following `HomeScope.ProductsPanelScope`):
@@ -31,8 +31,8 @@ public class WishlistScope extends Scope {
     public final Prop<List<WishlistItem>> items = prop();   // WishlistItem: public long id; public String name;
     public final Prop<Message> errorMessage = prop();        // br.com.wdc.store.i18n.Message: a catalog key and its arguments
 
-    public ActionOf<Long> onRemoveItem = ActionOf.noop();     // bound with actionOf(1, FormParam.asLong("p.itemId"), ...)
-    public Action onBack = Action.NOOP;                       // bound with action(2, ...)
+    public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
+    public final Event onBack = event(2);
 }
 ```
 
@@ -168,7 +168,7 @@ public class WishlistView extends AbstractRemoteView {
     // 1. VIEW_ID — the scope's CLASS_ID
     public static final String VIEW_ID = WishlistScope.CLASS_ID;
 
-    // 2. Event codes — IDENTICAL to the codes of the Presenter's actions
+    // 2. Event codes — IDENTICAL to the codes the scope declares
     private static final int ON_REMOVE_ITEM = 1;
     private static final int ON_BACK = 2;
 
@@ -292,10 +292,14 @@ setFormField("p.itemId", itemId);
 submit(ON_REMOVE_ITEM);  // Presenter receives formData with the fields
 ```
 
-In the Presenter, the action states its code and how to read the field; the scope's skeleton (`scope.skeleton(CLASS_ID)`) dispatches:
+The scope's event states its code and how to read the field, and the Presenter binds it; the scope's skeleton (`scope.skeleton(CLASS_ID)`) dispatches:
 
 ```java
-this.scope.onRemoveItem = actionOf(1, FormParam.asLong("p.itemId"), this::removeItem);
+// WishlistScope
+public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
+
+// WishlistPresenter, in the constructor
+this.scope.onRemoveItem.bind(this::removeItem);
 ```
 
 ---
@@ -420,7 +424,7 @@ spDivider("s")                // <sp-divider size="s">
 
 - [ ] Shared view `XxxSharedView extends SharedVDomView` in `teavm.commons/.../views/<x>/`, with `scopeSupplier` and action callbacks
 - [ ] Adapter `XxxView extends AbstractRemoteView` with `VIEW_ID = XxxScope.CLASS_ID`
-- [ ] Event codes identical to the codes of the Presenter's actions
+- [ ] Event codes identical to the codes the scope declares
 - [ ] Registered in `Main.java` with `app.registerView(VIEW_ID, XxxView::new)`
 - [ ] `Sel` interface with aliases and suppressions
 - [ ] Stable listeners as `final` fields; parametric ones via `useCallback(key, factory)`

@@ -14,7 +14,6 @@ import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductPricesQuery;
 import br.com.wdc.store.api.purchase.PurchaseError;
@@ -46,8 +45,14 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     public CartPresenter(StoreApplication app) {
         super(app, new CartScope());
         this.cart = app.getCart();
-        this.scope.onBuy = action(1, this::buy);
-        this.scope.onOpenProducts = action(3, () -> new HomeKeys(this.app).flip());
+        this.scope.onBuy.bind(this::buy);
+        this.scope.onOpenProducts.bind(this::onOpenProducts);
+    }
+
+    // :: Events
+
+    private void onOpenProducts() {
+        new HomeKeys(this.app).flip();
     }
 
     // :: Cube API
@@ -149,10 +154,28 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     private CartScope.CartItemScope newRow(long productId) {
         var row = new CartScope.CartItemScope();
         row.id.set(productId);
-        row.onRemove = action(row, 1, () -> this.removeProduct(productId));
-        row.onModifyQuantity = actionOf(row, 2, FormParam.asInteger("p.quantity"),
-                quantity -> this.modifyQuantity(productId, quantity));
+        var events = new RowEvents(productId);
+        row.onRemove.bind(events::onRemove);
+        row.onModifyQuantity.bind(events::onModifyQuantity);
         return row;
+    }
+
+    /** The events of one cart row: each one acts on the row's product. */
+    private final class RowEvents {
+
+        private final long productId;
+
+        RowEvents(long productId) {
+            this.productId = productId;
+        }
+
+        void onRemove() {
+            removeProduct(productId);
+        }
+
+        void onModifyQuantity(Integer quantity) {
+            modifyQuantity(productId, quantity);
+        }
     }
 
     private void buy() {

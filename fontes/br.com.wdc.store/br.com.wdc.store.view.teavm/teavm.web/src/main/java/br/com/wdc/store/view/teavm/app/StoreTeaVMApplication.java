@@ -126,10 +126,6 @@ public class StoreTeaVMApplication extends StoreApplication {
         throw new AssertionError("not implemented");
     }
 
-    @Override
-    public String b64Decipher(String b64Text) {
-        throw new AssertionError("not implemented");
-    }
 
     @Override
     public String getClientIp() {

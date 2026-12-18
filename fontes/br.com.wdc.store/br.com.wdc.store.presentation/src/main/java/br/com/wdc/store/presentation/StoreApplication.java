@@ -79,7 +79,6 @@ public abstract class StoreApplication extends CubeApplication {
 
 	public abstract String b64Cipher(String text);
 
-	public abstract String b64Decipher(String b64Text);
 	
 	public abstract String getClientIp();
 

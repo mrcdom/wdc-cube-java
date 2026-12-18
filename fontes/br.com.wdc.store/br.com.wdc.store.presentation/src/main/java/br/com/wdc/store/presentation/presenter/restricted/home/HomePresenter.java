@@ -10,7 +10,6 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.Delivery;
-import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductError;
@@ -69,18 +68,17 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         this.onCartCommitListenerRemover = ThrowingRunnable.noop();
         this.onCartChangeListenerRemover = ThrowingRunnable.noop();
 
-        this.scope.onExit = action(1, this::exit);
-        this.scope.onOpenCart = action(2, this::openCart);
+        this.scope.onExit.bind(this::exit);
+        this.scope.onOpenCart.bind(this::openCart);
 
         // The segments' actions: same codes as when each panel had a presenter, now on the segment's own view
         var products = this.productsPanel;
-        products.onOpenProduct = actionOf(products, 1, FormParam.asLong("p.productId"), this::openProduct);
+        products.onOpenProduct.bind(this::openProduct);
 
         var purchases = this.purchasesPanel;
-        purchases.onOpenReceipt = actionOf(purchases, 1, FormParam.asLong("p.purchaseId"), this::openReceipt);
-        purchases.onPageChange = actionOf(purchases, 2, FormParam.asInteger("p.page"), this::turnPage);
-        purchases.onItemSizeCapacityChanged = actionOf(purchases, 3, FormParam.asInteger("p.capacity"),
-                this::changeItemSizeCapacity);
+        purchases.onOpenReceipt.bind(this::openReceipt);
+        purchases.onPageChange.bind(this::turnPage);
+        purchases.onItemSizeCapacityChanged.bind(this::changeItemSizeCapacity);
     }
 
     // :: Cube API
