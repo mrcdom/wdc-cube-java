@@ -2,6 +2,8 @@
 
 This document records the load and memory experiments run on the WeDoCode Store backend, focused on two axes: **sustained throughput** and **memory footprint per WebSocket session**.
 
+> **Topologies A, B and C were measured with an earlier version of the scenario.** Each of its steps was a page start (event `-1`) to an address the host did not sign, so the host stayed on Home and drew every view again, whole: those numbers are page reloads of Home, comparable with each other but not with navigation. The scenario now moves by clicks and signed history, as a user does; its result on the laptop is [Topology D](#topology-d--full-laptop-scenario-by-clicks-remote-protocol-2).
+
 ---
 
 ## Environments
@@ -49,13 +51,14 @@ This document records the load and memory experiments run on the WeDoCode Store 
 
 ### Topologies tested
 
-Three distinct arrangements were used, with a significant impact on the results:
+Four distinct arrangements were used, with a significant impact on the results:
 
 | Topology | Backend | PostgreSQL | Client |
 |-----------|---------|-----------|---------|
 | **A — Full laptop** | Laptop (M4 Max) | Laptop (local, native) | Laptop |
 | **B — Laptop + remote PG** | Laptop (M4 Max) | Server (Docker container, network) | Laptop |
 | **C — Full server** | Server (Xeon) | Server (Docker container, local) | Server |
+| **D — Full laptop, by clicks** | Laptop (M4 Max) | H2 in TCP mode on the laptop (not PostgreSQL) | Laptop |
 
 ---
 
@@ -84,6 +87,19 @@ Three distinct arrangements were used, with a significant impact on the results:
 | 100 | 6,878 | 20 ms | 50 ms | 2.26 GB |
 | 500 | 7,169 | 100 ms | 200 ms | 1.42 GB |
 | 800 | 7,397 | 100 ms | 500 ms | 2.42 GB |
+
+#### Topology D — Full laptop, scenario by clicks (remote protocol 2)
+
+Backend, H2 2.5.252 in TCP mode and the client on the laptop; JDK 25; backend heap `-Xms4g -Xmx10g`; each session clicks a product, goes back in the history, opens the cart and goes back to the products (each step one request). Each run starts a fresh backend and database. Full output: [concurrent-throughput-laptop.txt](../fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.probe/src/docs/benchmarks/concurrent-throughput-laptop.txt).
+
+| Sessions | req/s | p50 | p99 | Heap |
+|--------:|------:|----:|----:|-----:|
+| 100 | 49,553 | 5 ms | 20 ms | 6.26 GB |
+| 200 | 57,260 | 5 ms | 50 ms | 7.24 GB |
+| 500 | 31,848 | 10 ms | 200 ms | 6.55 GB |
+| 800 | 21,694 | 20 ms | 1,000 ms | 3.54 GB |
+
+The laptop peaks between 100 and 200 sessions; past that, backend, database and client compete for the same 16 cores. Topology A ran the earlier scenario on PostgreSQL, so the two are not comparable.
 
 ---
 
