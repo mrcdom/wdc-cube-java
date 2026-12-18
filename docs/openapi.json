@@ -692,6 +692,7 @@
           "in" : "query",
           "description" : "The page, from 0",
           "schema" : {
+            "minimum" : 0,
             "type" : "integer",
             "format" : "int32"
           }
@@ -700,6 +701,7 @@
           "in" : "query",
           "description" : "How many purchases a page has",
           "schema" : {
+            "minimum" : 1,
             "type" : "integer",
             "format" : "int32"
           }
@@ -1095,6 +1097,7 @@
             "format" : "int64"
           },
           "quantity" : {
+            "minimum" : 1,
             "type" : "integer",
             "description" : "How many, at least 1",
             "format" : "int32"

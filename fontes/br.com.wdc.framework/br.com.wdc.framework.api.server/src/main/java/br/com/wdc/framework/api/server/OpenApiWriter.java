@@ -3,6 +3,7 @@ package br.com.wdc.framework.api.server;
 import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -167,9 +168,14 @@ public final class OpenApiWriter {
 
     private static Parameter parameterOf(Parameter parameter, String name, Field field,
             Map<String, Schema<?>> schemas) {
+        var schema = schemaOf(field.getGenericType(), schemas);
+        var described = field.getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+        if (described != null) {
+            bounds(schema, described);
+        }
         parameter.name(name)
                 .description(descriptionOf(field))
-                .schema(schemaOf(field.getGenericType(), schemas));
+                .schema(schema);
         return parameter;
     }
 
@@ -194,6 +200,19 @@ public final class OpenApiWriter {
             byStatus.computeIfAbsent(error.status(), status -> new ArrayList<>()).add(error);
         }
         return byStatus;
+    }
+
+    /** The {@code minimum} and {@code maximum} a field's {@code @Schema} declares, on a number. */
+    private static void bounds(Schema<?> property, io.swagger.v3.oas.annotations.media.Schema described) {
+        if (!(property instanceof IntegerSchema || property instanceof NumberSchema)) {
+            return;
+        }
+        if (blankToNull(described.minimum()) != null) {
+            property.minimum(new BigDecimal(described.minimum()));
+        }
+        if (blankToNull(described.maximum()) != null) {
+            property.maximum(new BigDecimal(described.maximum()));
+        }
     }
 
     private static String describe(Collection<ApiError> errors) {
@@ -257,6 +276,9 @@ public final class OpenApiWriter {
                         property = property.get$ref() != null
                                 ? new Schema<>().addAllOfItem(property).description(described.description())
                                 : property.description(described.description());
+                    }
+                    if (described != null) {
+                        bounds(property, described);
                     }
                     schema.addProperty(component.getName(), property);
                 }

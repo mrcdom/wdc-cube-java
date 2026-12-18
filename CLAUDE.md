@@ -37,11 +37,11 @@ cd fontes && mvn test                   # tests
 cd fontes/.../remote.shell.react && npm install && npm run watch
 ```
 
-**CI** (`.github/workflows/ci.yml`, on every push and pull request to `main`): `mvn clean install` with its tests, the React, Flutter and Codename One tests, the four web frontends, then the compose setup with two instances, its `check.py` and the browser checks (Playwright: React, the TeaVM remote shell, teavm.web).
+**CI** (`.github/workflows/ci.yml`, on every push and pull request to `main`): `mvn clean install` with its tests, the React, Flutter and Codename One tests, the four web frontends, then the compose setup with two instances, its `check.py` and the browser checks (Playwright: React, the TeaVM remote shell, teavm.web, the OpenAPI page).
 
 **npm lockfiles are committed** (`package-lock.json` of the React shell, the React bridge, teavm.web, the TeaVM shell's crypto build and the browser checks): the builds install with `npm ci`, exactly what is locked; to change a dependency, `npm install <pkg>@<version>` and commit the lockfile with it.
 
-The four web frontends drop their artifacts in `work/frontend/<name>`; each one has its own `build.sh` in its source module, and `build-frontends.sh` only orchestrates the four. `work/frontend/openapi` is static.
+The four web frontends drop their artifacts in `work/frontend/<name>`; each one has its own `build.sh` in its source module, and `build-frontends.sh` only orchestrates the four. `work/frontend/openapi` is static: Swagger UI over the backend's `/openapi.json`, with a sign-in bar that shows the access token to copy (for `curl`) and renews it.
 
 **IDE and command line build apart**: the IDE (m2e: Eclipse, the VS Code Java extension) builds into `target/ide`, through the `ide` profile of the root poms (`fontes/pom.xml`, `framework-parent`, the CN1 pom), activated by the `m2e.version` property that only m2e sets. A command-line build never packages class files the IDE compiled, with errors, against a stale classpath.
 

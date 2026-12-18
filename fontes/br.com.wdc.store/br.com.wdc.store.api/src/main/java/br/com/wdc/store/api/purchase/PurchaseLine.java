@@ -17,7 +17,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
         + "costs what it costs when the purchase is recorded.")
 public record PurchaseLine(
         @Schema(description = "The product") Long productId,
-        @Schema(description = "How many, at least 1") Integer quantity) {
+        @Schema(description = "How many, at least 1", minimum = "1") Integer quantity) {
 
     public static final JsonCodec<PurchaseLine> CODEC = new JsonCodec<>() {
         @Override

@@ -29,18 +29,44 @@
     #auth-status { margin-left: auto; font-size: 0.85em; color: #888; }
     #auth-status.ok  { color: #27ae60; font-weight: bold; }
     #auth-status.err { color: #e74c3c; font-weight: bold; }
+    #token-bar {
+      display: none; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 8px 20px; background: #eef8f2; border-bottom: 1px solid #ddd;
+      font-size: 0.85em;
+    }
+    #token-bar label { color: #555; }
+    #token-bar input {
+      flex: 1; min-width: 240px; padding: 5px 9px; border: 1px solid #ccc; border-radius: 4px;
+      font-family: monospace; font-size: 0.9em; background: #fff;
+    }
+    #token-bar button {
+      padding: 5px 14px; border: 1px solid #49cc90; border-radius: 4px; background: #fff;
+      color: #2d8a5f; cursor: pointer; font-weight: bold; font-size: 0.9em;
+    }
+    #token-bar button:hover { background: #dff3e8; }
+    #token-expiry { color: #666; }
   </style>
 </head>
 <body>
 
-  <div id="login-bar">
-    <label>User</label>
+  <form id="login-bar">
+    <label for="inp-user">User</label>
     <input id="inp-user" value="admin" autocomplete="username" />
-    <label>Password</label>
+    <label for="inp-pass">Password</label>
     <input id="inp-pass" type="password" value="admin" autocomplete="current-password" />
-    <button id="btn-login">Sign in</button>
-    <button id="btn-logout">Sign out</button>
+    <button id="btn-login" type="submit">Sign in</button>
+    <button id="btn-logout" type="button">Sign out</button>
     <span   id="auth-status">Not signed in</span>
+  </form>
+
+  <!-- The access token of the sign-in: Swagger UI's calls carry it, and it can be copied for curl or any other client -->
+  <div id="token-bar">
+    <label for="inp-token">Access token</label>
+    <input id="inp-token" readonly aria-label="Access token" />
+    <button id="btn-copy" type="button">Copy</button>
+    <button id="btn-copy-header" type="button">Copy as header</button>
+    <button id="btn-renew" type="button">Renew</button>
+    <span id="token-expiry"></span>
   </div>
 
   <div id="swagger-ui"></div>
@@ -51,6 +77,7 @@
     import { scramResponse } from './js/crypto.js';
 
     // ── Swagger UI ─────────────────────────────────────────────────────────
+    // The token lives in this page's session: the sign-in bar is what holds it, so Swagger UI keeps no copy of its own.
     const ui = SwaggerUIBundle({
       url: "/openapi.json",
       dom_id: "#swagger-ui",
@@ -58,20 +85,25 @@
       layout: "BaseLayout",
       deepLinking: true,
       tryItOutEnabled: true,
-      persistAuthorization: true
+      persistAuthorization: false
     });
 
     // ── Session state ───────────────────────────────────────────────────────
+    const RENEW_BEFORE_MS = 60_000;  // the access token is renewed a minute before it expires
     let refreshTokenStr = null;
+    let accessTokenStr = null;
+    let renewTimer = null;
 
-    // ── Sign-in ─────────────────────────────────────────────────────────────
+    const $ = id => document.getElementById(id);
+
     function setStatus(state, msg) {
-      const el = document.getElementById('auth-status');
+      const el = $('auth-status');
       el.textContent = msg;
       el.className = state;
       const signedIn = state === 'ok';
-      document.getElementById('btn-login').style.display  = signedIn ? 'none' : '';
-      document.getElementById('btn-logout').style.display = signedIn ? ''     : 'none';
+      $('btn-login').style.display  = signedIn ? 'none' : '';
+      $('btn-logout').style.display = signedIn ? 'inline-block' : 'none';
+      $('token-bar').style.display  = signedIn ? 'flex' : 'none';
     }
 
     async function postJson(path, body) {
@@ -84,9 +116,36 @@
       return { response, data };
     }
 
-    async function doLogin() {
-      const userName = document.getElementById('inp-user').value.trim();
-      const password = document.getElementById('inp-pass').value;
+    // A sign-in's answer, or a renewal's: Swagger UI's calls carry the new access token, and the bar shows it
+    function useTokens(signedIn) {
+      accessTokenStr = signedIn.accessToken;
+      if (signedIn.refreshToken) refreshTokenStr = signedIn.refreshToken;
+      ui.preauthorizeApiKey('bearer', accessTokenStr);
+      $('inp-token').value = accessTokenStr;
+      clearTimeout(renewTimer);
+      const expiresAt = signedIn.expiresAt ? new Date(signedIn.expiresAt) : null;
+      if (expiresAt && !isNaN(expiresAt)) {
+        $('token-expiry').textContent = 'expires at ' + expiresAt.toLocaleTimeString() + ', renewed by itself';
+        renewTimer = setTimeout(doRenew, Math.max(0, expiresAt - Date.now() - RENEW_BEFORE_MS));
+      } else {
+        $('token-expiry').textContent = '';
+      }
+    }
+
+    function forgetTokens() {
+      clearTimeout(renewTimer);
+      refreshTokenStr = null;
+      accessTokenStr = null;
+      $('inp-token').value = '';
+      $('token-expiry').textContent = '';
+      ui.authActions.logout(['bearer']);
+    }
+
+    // ── Sign-in ─────────────────────────────────────────────────────────────
+    async function doLogin(event) {
+      event?.preventDefault();
+      const userName = $('inp-user').value.trim();
+      const password = $('inp-pass').value;
       setStatus('', 'Signing in…');
       try {
         // 1. The user's challenge: a nonce, the salt and the iterations of its verifier
@@ -107,33 +166,54 @@
           setStatus('err', 'The server could not prove it holds the credentials');
           return;
         }
-        refreshTokenStr = login.data.refreshToken;
 
-        // 4. The bearer token for Swagger UI's calls
-        ui.preauthorizeApiKey('bearer', login.data.accessToken);
-
+        // 4. The bearer token for Swagger UI's calls, and to copy
+        useTokens(login.data);
         setStatus('ok', 'Signed in as ' + userName);
       } catch (e) {
         setStatus('err', 'Error: ' + e.message);
       }
     }
 
+    // ── Renewal: a new access token from the refresh token ──────────────────
+    async function doRenew() {
+      if (!refreshTokenStr) return;
+      try {
+        const renewed = await postJson('/api/auth/refresh', { token: refreshTokenStr });
+        if (!renewed.response.ok) throw new Error(renewed.data.message || ('HTTP ' + renewed.response.status));
+        useTokens(renewed.data);
+      } catch (e) {
+        forgetTokens();
+        setStatus('err', 'The session is over (' + e.message + '): sign in again');
+      }
+    }
+
     async function doLogout() {
       if (refreshTokenStr) {
         await postJson('/api/auth/logout', { token: refreshTokenStr }).catch(() => {});
-        refreshTokenStr = null;
       }
-      ui.preauthorizeApiKey('bearer', '');
+      forgetTokens();
       setStatus('', 'Not signed in');
     }
 
-    document.getElementById('btn-login').addEventListener('click', doLogin);
-    document.getElementById('btn-logout').addEventListener('click', doLogout);
-    // Enter in the password field signs in
-    document.getElementById('inp-pass').addEventListener('keydown', e => {
-      if (e.key === 'Enter') doLogin();
-    });
+    async function copy(text, button) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        $('inp-token').select();
+        document.execCommand('copy');
+      }
+      const label = button.textContent;
+      button.textContent = 'Copied';
+      setTimeout(() => button.textContent = label, 1200);
+    }
+
+    $('login-bar').addEventListener('submit', doLogin);
+    $('btn-logout').addEventListener('click', doLogout);
+    $('btn-renew').addEventListener('click', doRenew);
+    $('btn-copy').addEventListener('click', e => copy(accessTokenStr, e.currentTarget));
+    $('btn-copy-header').addEventListener('click', e => copy('Authorization: Bearer ' + accessTokenStr, e.currentTarget));
+    $('inp-token').addEventListener('focus', e => e.target.select());
   </script>
 </body>
 </html>
-

@@ -17,10 +17,10 @@ public class PurchasesPageQuery {
     public static final AtomicReference<ApiRun<PurchasesPageQuery, PurchasePage>> RUN = new AtomicReference<>(
             PurchasesPageQuery::remote);
 
-    @Schema(description = "The page, from 0")
+    @Schema(description = "The page, from 0", minimum = "0")
     private Integer page;
 
-    @Schema(description = "How many purchases a page has")
+    @Schema(description = "How many purchases a page has", minimum = "1")
     private Integer pageSize;
 
     /** The page, from 0. */
