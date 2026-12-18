@@ -206,7 +206,8 @@ public class CartManager {
         }
         var purchaseId = new PurchaseCreate()
                 .withLines(lines)
-                .run(session);
+                .run(session)
+                .purchaseId();
         this.clear();
 
         for (var listener : new ArrayList<>(this.changeListenerMap.values())) {

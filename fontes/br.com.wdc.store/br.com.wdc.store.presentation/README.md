@@ -179,12 +179,13 @@ An argument is a string — a number, a date and a date-time as a plain decimal,
 
 ### Actions
 
-Whatever a presenter asks of the server is an **action** of the API contract, `br.com.wdc.store.api` (a package per subject: `product`, `purchase`, `session`; [ADR 0041](../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). The request accumulates on the instance through fluent `withXxx(...)` setters and `run(session)` answers it, with the application's session; a new instance for each use:
+Whatever a presenter asks of the server is an **action** of the API contract, `br.com.wdc.store.api` (a package per subject: `product`, `purchase`, `session`; [ADR 0041](../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). The request accumulates on the instance through fluent `withXxx(...)` setters and `run(session)` answers it, with the application's session, in the action's `Outcome`: the body, the timing of the call and what the case reads from the answer's headers ([ADR 0049](../../../docs/adr/0049-an-action-answers-its-outcome.md)); a new instance for each use:
 
 ```java
 var product = new ProductQuery()
         .withProductId(id)
-        .run(this.app.getSession());
+        .run(this.app.getSession())
+        .product();
 ```
 
 The presenter does not know where the action runs. Where the presenters run on the server (Vaadin, SWT, the remote host), `StoreApiImpls.start(...)` bound each action's `RUN` to its implementation, and the call never leaves the process; in teavm.web it is one REST call (`RestHttpCall`). Either way the server runs the same implementation, which decides who may take it, and a write runs in one transaction of its own: the presenter opens none.
@@ -226,7 +227,7 @@ try {
 
 #### Adding an action
 
-1. **The action**, in `br.com.wdc.store.api.<subject>`: private request fields with `@Schema`, fluent `withXxx(...)` setters and `xxx()` readers; `run(ApiSession)` with `@Operation` (and `@Public` only for what an anonymous user may take); a static `RUN` (`AtomicReference<ApiRun<Xxx, R>>`) that starts as `Xxx::remote`; and `remote`, one straight-line `HttpCall.current()` call — the method, the route, `.path(...)`/`.query(...)` or `.body(value, codec)`, `.errors(...)` with the subject's items it may answer, and `.call(session, answerCodec)`. No branch may change any of these: the server records the call once to learn the route.
+1. **The action**, in `br.com.wdc.store.api.<subject>`: private request fields with `@Schema`, fluent `withXxx(...)` setters and `xxx()` readers; its `Outcome`, a record nested in it with the body first and the `ApiTiming` (`ProductQuery.Outcome(ProductItem product, ApiTiming timing)`; only the timing for an answer without a body); `run(ApiSession)` answering it, with `@Operation` (and `@Public` only for what an anonymous user may take); a static `RUN` (`AtomicReference<ApiRun<Xxx, Outcome>>`) that starts as `Xxx::remote`; and `remote`, one straight-line `HttpCall.current()` call — the method, the route, `.path(...)`/`.query(...)` or `.body(value, codec)`, `.errors(...)` with the subject's items it may answer, and `.call(session, answerCodec)` — whose reply it makes into the `Outcome` (`return new Outcome(reply.body(), reply.timing());`). No branch may change any of these: the server records the call once to learn the route.
 2. **Its records**, in the same package, each with its `JsonCodec` (`CODEC`), written by hand over `ExtensibleObjectOutput/Input` — the contract compiles to TeaVM, so no reflection.
 3. **An error item**, if the action has a failure of its own: a new item in the subject's enum (`PurchaseStructs.Error`), with its HTTP status and message, and its text in the catalog of every language (`apiError.<subject>.<name>`, then `GenerateMessages`; `ApiErrorTextsTest` fails without it).
 4. **The implementation**, `XxxImpl implements ApiImpl<Xxx, R>` in `br.com.wdc.store.api.impl.<subject>`: it takes the user from `ApiContext` (`context.requireUser()`), never from the request, scopes every id it receives to that user, reaches the repositories through their `BEAN`, and throws `ApiException(item)` for an expected failure. Register it in `StoreApiImpls.registry(...)`: the start refuses an action without an implementation, and an implementation without an action.
@@ -314,7 +315,8 @@ private void loadPurchases() {
             .withPage(panel.page.get())
             .withPageSize(panel.pageSize.get());
     var session = this.app.getSession();
-    this.purchasesLoad.start(() -> call.run(session));
+    this.purchasesLoad.start(() -> call.run(session)
+            .page());
 }
 ```
 

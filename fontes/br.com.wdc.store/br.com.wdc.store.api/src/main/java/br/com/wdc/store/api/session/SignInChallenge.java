@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.JsonCodec;
@@ -20,8 +21,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class SignInChallenge {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<SignInChallenge, Challenge>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<SignInChallenge, Outcome>> RUN = new AtomicReference<>(
             SignInChallenge::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param challenge the challenge to answer
+     * @param timing    how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Challenge challenge, ApiTiming timing) {
+    }
 
     @Schema(description = "Who signs in")
     private UserName user;
@@ -38,15 +48,16 @@ public class SignInChallenge {
 
     @Operation(summary = "Starts a sign-in")
     @Public
-    public Challenge run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static Challenge remote(SignInChallenge action, ApiSession session) {
-        return HttpCall.current().post("/auth/challenge")
+    private static Outcome remote(SignInChallenge action, ApiSession session) {
+        var reply = HttpCall.current().post("/auth/challenge")
                 .body(action.user, UserName.CODEC)
                 .errors(Api.Error.TOO_MANY_REQUESTS)
                 .call(session, Challenge.CODEC);
+        return new Outcome(reply.body(), reply.timing());
     }
 
     /**

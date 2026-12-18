@@ -170,7 +170,8 @@ In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, t
   ```java
   var receipt = new ReceiptQuery()
           .withPurchaseId(purchaseId)
-          .run(app.getSession());
+          .run(app.getSession())
+          .receipt();
   ```
 
 - **Keep the scope to what the screen shows.** Everything in a scope reaches the client; mask on the server what the screen shows masked.

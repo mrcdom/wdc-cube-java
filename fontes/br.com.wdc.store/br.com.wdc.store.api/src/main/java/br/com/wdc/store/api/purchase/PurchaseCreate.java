@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.JsonCodec;
@@ -20,8 +21,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class PurchaseCreate {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<PurchaseCreate, Long>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<PurchaseCreate, Outcome>> RUN = new AtomicReference<>(
             PurchaseCreate::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param purchaseId the id of the purchase made
+     * @param timing     how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Long purchaseId, ApiTiming timing) {
+    }
 
     @Schema(description = "The lines of the purchase")
     private List<PurchaseLine> lines = List.of();
@@ -37,15 +47,16 @@ public class PurchaseCreate {
     }
 
     @Operation(summary = "Records a purchase of the signed-in user")
-    public Long run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static Long remote(PurchaseCreate action, ApiSession session) {
-        return HttpCall.current().post("/purchases")
+    private static Outcome remote(PurchaseCreate action, ApiSession session) {
+        var reply = HttpCall.current().post("/purchases")
                 .body(action.lines, Codecs.listOf(PurchaseLine.CODEC))
                 .errors(PurchaseStructs.Error.INVALID_ITEM, PurchaseStructs.Error.PRODUCT_NOT_FOUND)
                 .call(session, Codecs.LONG);
+        return new Outcome(reply.body(), reply.timing());
     }
 
     /**

@@ -1,10 +1,12 @@
 package br.com.wdc.framework.api;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -109,8 +111,9 @@ public class RestHttpCall implements HttpCall {
         }
 
         @Override
-        public <R> R call(ApiSession session, JsonCodec<R> answer) {
+        public <R> ApiReply<R> call(ApiSession session, JsonCodec<R> answer) {
             Objects.requireNonNull(session, "session");
+            var started = System.nanoTime();
             var headers = new LinkedHashMap<String, String>();
             headers.put("Accept", answer == Codecs.BYTES ? "application/octet-stream" : "application/json");
             if (body != null) {
@@ -126,7 +129,10 @@ public class RestHttpCall implements HttpCall {
             if (response.status() == 401 && token != null && sessionExpired(response) && session.renew(token)) {
                 response = send(target, headers, session.accessToken());
             }
-            return answerOf(response, answer);
+            var body = answerOf(response, answer);
+            var total = Duration.ofNanos(System.nanoTime() - started);
+            var server = ApiTiming.serverOf(response.headers().get(ApiTiming.SERVER_TIMING_HEADER.toLowerCase(Locale.ROOT)));
+            return new ApiReply<>(body, new ApiTiming(server, total), response.headers());
         }
 
         private boolean sessionExpired(ApiTransport.Response response) {

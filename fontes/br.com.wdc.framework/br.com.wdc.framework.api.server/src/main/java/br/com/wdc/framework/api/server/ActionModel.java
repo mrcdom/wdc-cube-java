@@ -2,12 +2,14 @@ package br.com.wdc.framework.api.server;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.ApiRun;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.JsonCodec;
 
 /**
@@ -15,7 +17,8 @@ import br.com.wdc.framework.api.JsonCodec;
  * the action each value comes from.
  *
  * @param type        the class of the action
- * @param run         its {@code run(ApiSession)}, which carries the OpenAPI annotations
+ * @param run         its {@code run(ApiSession)}, which carries the OpenAPI annotations and answers its
+ *                    {@code Outcome}
  * @param remote      what {@code RUN} held before the server bound it: the call over REST
  * @param method      the HTTP method
  * @param route       the route
@@ -51,6 +54,15 @@ public record ActionModel(
     /** Whether it declares {@code error}; those of {@link br.com.wdc.framework.api.Api.Error} need no declaring. */
     public boolean declares(ApiError error) {
         return error instanceof br.com.wdc.framework.api.Api.Error || errors.contains(error);
+    }
+
+    /**
+     * The type of the answer's body: the first component of the action's {@code Outcome}; {@code Void} when the
+     * {@code Outcome} starts with its {@link ApiTiming}, which says the answer has no body.
+     */
+    public Type answerType() {
+        var first = run.getReturnType().getRecordComponents()[0];
+        return first.getType() == ApiTiming.class ? Void.class : first.getGenericType();
     }
 
     /** {@code GET /products/{productId}}, for messages. */

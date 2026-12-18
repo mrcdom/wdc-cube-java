@@ -6,6 +6,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiErrorBody;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
@@ -94,16 +96,20 @@ public final class ApiDispatcher {
 
     private ApiResponse answer(ActionModel model, Object action, ApiSession session, ApiRequest request) {
         try {
-            var result = invoker.invoke(model, action, session, request.clientAddress());
+            var answer = invoker.invoke(model, action, session, request.clientAddress());
+            var headers = new LinkedHashMap<String, String>(answer.headers());
+            headers.putAll(NO_STORE);
+            headers.put(ApiTiming.SERVER_TIMING_HEADER, ApiTiming.serverTimingOf(answer.time()));
+            var result = answer.body();
             if (result == null) {
-                return new ApiResponse(204, null, new byte[0], NO_STORE);
+                return new ApiResponse(204, null, new byte[0], headers);
             }
             if ((Object) model.answerCodec() == Codecs.BYTES) {
-                return new ApiResponse(200, "application/octet-stream", (byte[]) result, NO_STORE);
+                return new ApiResponse(200, "application/octet-stream", (byte[]) result, headers);
             }
             var out = new JsonStreamWriter();
             model.answerCodec().write(out, result);
-            return new ApiResponse(200, JSON, out.result().getBytes(StandardCharsets.UTF_8), NO_STORE);
+            return new ApiResponse(200, JSON, out.result().getBytes(StandardCharsets.UTF_8), headers);
         } catch (ApiException failure) {
             return failureOf(failure);
         }

@@ -7,6 +7,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -41,7 +43,13 @@ public class JdkApiTransport implements ApiTransport {
             var contentType = response.headers().firstValue("Content-Type")
                     .map(type -> type.split(";", 2)[0].trim())
                     .orElse(null);
-            return new Response(response.statusCode(), contentType, response.body());
+            var answered = new LinkedHashMap<String, String>();
+            response.headers().map().forEach((name, values) -> {
+                if (!values.isEmpty()) {
+                    answered.put(name.toLowerCase(Locale.ROOT), values.get(0));
+                }
+            });
+            return new Response(response.statusCode(), contentType, response.body(), answered);
         } catch (IOException e) {
             throw new UncheckedIOException(method + " " + path + " did not reach the server", e);
         } catch (InterruptedException e) {

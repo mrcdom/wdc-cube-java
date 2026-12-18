@@ -63,7 +63,8 @@ public final class StoreSession implements ApiSession {
             try {
                 renewed = new SessionRenew()
                         .withRefreshToken(new SessionToken(refresh))
-                        .run(ApiSession.ANONYMOUS);
+                        .run(ApiSession.ANONYMOUS)
+                        .signedIn();
             } catch (ApiException refusedToo) {
                 if (refusedToo.is(SessionStructs.Error.INVALID_CREDENTIALS) || refusedToo.is(Api.Error.SESSION_EXPIRED)) {
                     end(refresh);
@@ -93,13 +94,15 @@ public final class StoreSession implements ApiSession {
     public SignedIn signIn(String userName, String password) {
         var challenge = new SignInChallenge()
                 .withUser(new UserName(userName))
-                .run(ApiSession.ANONYMOUS);
+                .run(ApiSession.ANONYMOUS)
+                .challenge();
         var response = Scram.current().respond(userName, password, new AuthenticationService.ChallengeResult(
                 challenge.nonce(), challenge.salt(), challenge.iterations() == null ? 0 : challenge.iterations(),
                 null));
         var signedIn = new SignIn()
                 .withCredentials(new Credentials(userName, response.proof(), challenge.nonce()))
-                .run(ApiSession.ANONYMOUS);
+                .run(ApiSession.ANONYMOUS)
+                .signedIn();
         if (!response.serverIsAuthentic(signedIn.serverSignature())) {
             quietlySignOut(signedIn.refreshToken());
             throw new IllegalStateException("The server could not prove it holds the user's credentials");
@@ -118,7 +121,8 @@ public final class StoreSession implements ApiSession {
         try {
             signedIn = new SessionResume()
                     .withPersistentToken(new SessionToken(persistentToken))
-                    .run(ApiSession.ANONYMOUS);
+                    .run(ApiSession.ANONYMOUS)
+                    .signedIn();
         } catch (ApiException refused) {
             if (refused.is(SessionStructs.Error.INVALID_CREDENTIALS)) {
                 return null;

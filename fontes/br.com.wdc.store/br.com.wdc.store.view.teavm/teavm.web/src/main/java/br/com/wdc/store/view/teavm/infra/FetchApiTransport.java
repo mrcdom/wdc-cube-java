@@ -2,6 +2,8 @@ package br.com.wdc.store.view.teavm.infra;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.teavm.interop.Async;
@@ -34,7 +36,8 @@ public final class FetchApiTransport implements ApiTransport {
         if (result.status == 0) {
             throw new UncheckedIOException(new IOException(method + " " + path + " did not reach the server"));
         }
-        var contentType = result.contentType;
+        var answerHeaders = headersOf(result.headers);
+        var contentType = answerHeaders.get("content-type");
         if (contentType != null) {
             var semicolon = contentType.indexOf(';');
             contentType = (semicolon < 0 ? contentType : contentType.substring(0, semicolon)).trim();
@@ -42,7 +45,8 @@ public final class FetchApiTransport implements ApiTransport {
                 contentType = null;
             }
         }
-        return new Response(result.status, contentType, result.body == null ? new byte[0] : bytesOf(result.body));
+        return new Response(result.status, contentType, result.body == null ? new byte[0] : bytesOf(result.body),
+                answerHeaders);
     }
 
     @Override
@@ -63,6 +67,22 @@ public final class FetchApiTransport implements ApiTransport {
         return lines;
     }
 
+    /** The answer's headers from {@code getAllResponseHeaders()}: one {@code name: value} per line. */
+    private static Map<String, String> headersOf(String all) {
+        var headers = new LinkedHashMap<String, String>();
+        if (all == null) {
+            return headers;
+        }
+        for (var line : all.split("\r?\n")) {
+            var colon = line.indexOf(':');
+            if (colon > 0) {
+                var name = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+                headers.putIfAbsent(name, line.substring(colon + 1).trim());
+            }
+        }
+        return headers;
+    }
+
     @Async
     private static native Result xhr(String method, String url, String[] headers, byte[] body);
 
@@ -78,8 +98,7 @@ public final class FetchApiTransport implements ApiTransport {
             if (xhr.getReadyState() != XMLHttpRequest.DONE) {
                 return;
             }
-            callback.complete(new Result(xhr.getStatus(), xhr.getResponseHeader("Content-Type"),
-                    xhr.getResponseText()));
+            callback.complete(new Result(xhr.getStatus(), xhr.getAllResponseHeaders(), xhr.getResponseText()));
         });
         if (body != null) {
             xhr.send(Int8Array.copyFromJavaArray(body));
@@ -113,12 +132,12 @@ public final class FetchApiTransport implements ApiTransport {
 
     private static final class Result {
         final int status;
-        final String contentType;
+        final String headers;
         final String body;
 
-        Result(int status, String contentType, String body) {
+        Result(int status, String headers, String body) {
             this.status = status;
-            this.contentType = contentType;
+            this.headers = headers;
             this.body = body;
         }
     }

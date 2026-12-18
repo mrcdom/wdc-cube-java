@@ -14,9 +14,11 @@ import java.util.TreeMap;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiError;
+import br.com.wdc.framework.api.ApiTiming;
 import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.Paths;
@@ -112,6 +114,11 @@ public final class OpenApiWriter {
 
     // :: Operations
 
+    private static final Header SERVER_TIMING = new Header()
+            .description("The time the server took to carry the action out, in milliseconds: "
+                    + ApiTiming.SERVER_TIMING_METRIC + ";dur=12.5")
+            .schema(new StringSchema());
+
     private static Operation operationOf(ActionModel model, String subject, Map<String, Schema<?>> schemas) {
         var operation = new Operation()
                 .operationId(model.type().getSimpleName())
@@ -139,17 +146,21 @@ public final class OpenApiWriter {
         }
 
         var responses = new ApiResponses();
-        var answer = model.run().getGenericReturnType();
+        var answer = model.answerType();
         if (answer == Void.class || answer == void.class) {
-            responses.addApiResponse("204", new ApiResponse().description("Done; no answer"));
+            responses.addApiResponse("204", new ApiResponse()
+                    .description("Done; no answer")
+                    .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, SERVER_TIMING));
         } else if (answer == byte[].class) {
             responses.addApiResponse("200", new ApiResponse()
                     .description("The bytes")
+                    .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, SERVER_TIMING)
                     .content(new Content().addMediaType("application/octet-stream", new MediaType()
                             .schema(new BinarySchema()))));
         } else {
             responses.addApiResponse("200", new ApiResponse()
                     .description("The answer")
+                    .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, SERVER_TIMING)
                     .content(new Content().addMediaType(JSON, new MediaType()
                             .schema(schemaOf(answer, schemas)))));
         }

@@ -58,7 +58,8 @@ public class SessionRenewalRestTest {
         var renewals = new AtomicInteger();
 
         SessionUser user = new SessionQuery()
-                .run(counting(session, renewals));
+                .run(counting(session, renewals))
+                .user();
 
         assertEquals(DBReset.ADMIN_ID, user.id());
         assertEquals(1, renewals.get());
@@ -87,7 +88,8 @@ public class SessionRenewalRestTest {
         };
 
         var e = assertThrows(ApiException.class, () -> new SessionQuery()
-                .run(stale));
+                .run(stale)
+                .user());
         assertTrue(e.code(), e.is(Api.Error.SESSION_EXPIRED));
         assertEquals(1, renewals.get());
     }
@@ -104,7 +106,8 @@ public class SessionRenewalRestTest {
 
         var renewed = new SessionRenew()
                 .withRefreshToken(new SessionToken(signedIn.refreshToken()))
-                .run(ApiSession.ANONYMOUS);
+                .run(ApiSession.ANONYMOUS)
+                .signedIn();
         assertEquals(Instant.parse(renewed.expiresAt())
                 .getEpochSecond(), JwtUtil.validate(renewed.accessToken(), TestEnvironment.JWT_SECRET)
                         .expiresAt()
@@ -153,7 +156,8 @@ public class SessionRenewalRestTest {
                     calls.add(pool.submit(() -> {
                         start.await();
                         return new SessionQuery()
-                                .run(session);
+                                .run(session)
+                                .user();
                     }));
                 }
                 start.countDown();

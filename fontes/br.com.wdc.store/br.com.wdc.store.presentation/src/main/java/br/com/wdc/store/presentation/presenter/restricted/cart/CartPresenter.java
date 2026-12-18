@@ -66,7 +66,8 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
                             .stream()
                             .map(item -> item.id)
                             .toList())
-                    .run(this.app.getSession());
+                    .run(this.app.getSession())
+                    .prices();
             for (var price : read) {
                 if (price.productId() != null && price.price() != null) {
                     prices.put(price.productId(), price.price());

@@ -91,7 +91,8 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             try {
                 product = new ProductQuery()
                         .withProductId(newProductId)
-                        .run(this.app.getSession());
+                        .run(this.app.getSession())
+                        .product();
             } catch (ApiException caught) {
                 if (caught.is(ProductStructs.Error.NOT_FOUND)) {
                     throw new ProductNotFoundException();

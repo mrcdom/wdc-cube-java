@@ -3,6 +3,7 @@ package br.com.wdc.framework.api.server;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -70,6 +71,7 @@ public class ApiRoundTripTest {
                     if (item == null) {
                         throw new ApiException(ItemError.NOT_FOUND);
                     }
+                    context.header(ItemQuery.SOURCE_HEADER, "memory");
                     return item;
                 })
                 .register(ItemSearch.class, (action, context) -> items.values()
@@ -130,18 +132,29 @@ public class ApiRoundTripTest {
 
         var id = new ItemCreate()
                 .withItem(new Item(null, "red pen", List.of("pen", "red")))
-                .run(session);
+                .run(session)
+                .itemId();
         new ItemCreate()
                 .withItem(new Item(null, "blue pen", List.of("pen")))
                 .run(session);
 
-        assertEquals("red pen", new ItemQuery()
+        var read = new ItemQuery()
                 .withItemId(id)
-                .run(session)
+                .run(session);
+        assertEquals("red pen", read.item()
                 .name());
+        assertEquals("a header of the implementation reaches the Outcome", "memory", read.source());
+        assertTrue("the server's time is known", read.timing()
+                .server()
+                .toNanos() > 0);
+        assertTrue("the call as a whole takes at least the server's time", read.timing()
+                .total()
+                .compareTo(read.timing()
+                        .server()) >= 0);
         assertEquals(List.of("red pen"), new ItemSearch()
                 .withTag(List.of("pen", "red"))
                 .run(session)
+                .items()
                 .stream()
                 .map(Item::name)
                 .toList());
@@ -149,15 +162,18 @@ public class ApiRoundTripTest {
                 .withName("pen")
                 .withLimit(1)
                 .run(session)
+                .items()
                 .size());
         assertArrayEquals("image-7".getBytes(StandardCharsets.UTF_8), new ItemImageQuery()
                 .withItemId(7L)
-                .run(ApiSession.ANONYMOUS));
+                .run(ApiSession.ANONYMOUS)
+                .image());
 
         try {
             new ItemQuery()
                     .withItemId(999L)
-                    .run(session);
+                    .run(session)
+                    .item();
             fail();
         } catch (ApiException e) {
             assertSame(ItemError.NOT_FOUND, e.error());
@@ -166,7 +182,8 @@ public class ApiRoundTripTest {
         try {
             new ItemCreate()
                     .withItem(new Item(null, "red pen", List.of()))
-                    .run(session);
+                    .run(session)
+                    .itemId();
             fail();
         } catch (ApiException e) {
             assertSame(ItemError.DUPLICATE, e.error());
@@ -175,7 +192,8 @@ public class ApiRoundTripTest {
         try {
             new ItemQuery()
                     .withItemId(id)
-                    .run(ApiSession.ANONYMOUS);
+                    .run(ApiSession.ANONYMOUS)
+                    .item();
             fail();
         } catch (ApiException e) {
             assertSame(Api.Error.SESSION_EXPIRED, e.error());
@@ -189,9 +207,10 @@ public class ApiRoundTripTest {
             assertSame("anything unexpected is INTERNAL", Api.Error.INTERNAL, e.error());
         }
 
-        assertNull(new ItemDelete()
+        assertNotNull("an answer without a body still has its timing", new ItemDelete()
                 .withItemId(id)
-                .run(session));
+                .run(session)
+                .timing());
         assertFalse(items.containsKey(id));
         assertTrue(transactionsOpened.size() >= 4);
     }
@@ -219,13 +238,15 @@ public class ApiRoundTripTest {
 
         assertEquals("x", HttpCall.using(rest, () -> new ItemQuery()
                 .withItemId(1L)
-                .run(session))
+                .run(session)
+                .item())
                 .name());
         session.token = TOKEN;
         registry.bindLocal();
         assertEquals("x", new ItemQuery()
                 .withItemId(1L)
                 .run(session)
+                .item()
                 .name());
         assertEquals(2, renewals.get());
     }
@@ -301,7 +322,7 @@ public class ApiRoundTripTest {
             }
             var answer = dispatcher.dispatch(new ApiRequest(method, cut >= 0 ? path.substring(0, cut) : path, query,
                     headers::get, body == null ? new byte[0] : body, "127.0.0.1"));
-            return new Response(answer.status(), answer.contentType(), answer.body());
+            return new Response(answer.status(), answer.contentType(), answer.body(), answer.headers());
         }
     }
 

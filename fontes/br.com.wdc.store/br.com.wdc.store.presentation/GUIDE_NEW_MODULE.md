@@ -112,6 +112,7 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
         // The new list requests the redraw (the view will be marked dirty and sent to the frontend)
         this.scope.items.set(new WishlistQuery()
                 .run(this.app.getSession())
+                .entries()
                 .stream()
                 .map(WishlistItem::of)
                 .toList());
@@ -137,17 +138,22 @@ package br.com.wdc.store.api.wishlist;
 public class WishlistQuery {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<WishlistQuery, List<WishlistEntry>>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<WishlistQuery, Outcome>> RUN = new AtomicReference<>(
             WishlistQuery::remote);
 
+    /** What it answers: the entries, and how long the call took. */
+    public record Outcome(List<WishlistEntry> entries, ApiTiming timing) {
+    }
+
     @Operation(summary = "The wishlist of the signed-in user")
-    public List<WishlistEntry> run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static List<WishlistEntry> remote(WishlistQuery action, ApiSession session) {
-        return HttpCall.current().get("/wishlist")
+    private static Outcome remote(WishlistQuery action, ApiSession session) {
+        var reply = HttpCall.current().get("/wishlist")
                 .call(session, Codecs.listOf(WishlistEntry.CODEC));
+        return new Outcome(reply.body(), reply.timing());
     }
 }
 ```

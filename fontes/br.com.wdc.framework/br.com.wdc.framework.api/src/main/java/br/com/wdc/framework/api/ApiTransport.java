@@ -1,5 +1,8 @@
 package br.com.wdc.framework.api;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -30,8 +33,22 @@ public interface ApiTransport {
      * @param status      the HTTP status
      * @param contentType the content type, without parameters; {@code null} when there is no body
      * @param body        the body; empty when there is none
+     * @param headers     the headers, one value each; kept by lower-case name
      */
-    record Response(int status, String contentType, byte[] body) {
+    record Response(int status, String contentType, byte[] body, Map<String, String> headers) {
+
+        public Response {
+            var named = new LinkedHashMap<String, String>();
+            if (headers != null) {
+                headers.forEach((name, value) -> named.putIfAbsent(name.toLowerCase(Locale.ROOT), value));
+            }
+            headers = Collections.unmodifiableMap(named);
+        }
+
+        /** An answer with no headers but its content type. */
+        public Response(int status, String contentType, byte[] body) {
+            this(status, contentType, body, Map.of());
+        }
     }
 
 }

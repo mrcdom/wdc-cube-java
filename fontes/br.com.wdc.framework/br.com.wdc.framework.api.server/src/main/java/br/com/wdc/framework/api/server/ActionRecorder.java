@@ -16,8 +16,10 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiError;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.JsonCodec;
 import br.com.wdc.framework.api.Public;
@@ -117,11 +119,23 @@ public final class ActionRecorder {
     }
 
     private static Method runMethodOf(Class<?> type) {
+        Method run;
         try {
-            return type.getMethod("run", ApiSession.class);
+            run = type.getMethod("run", ApiSession.class);
         } catch (NoSuchMethodException e) {
             throw refused(type, "it has no public run(ApiSession)");
         }
+        var outcome = run.getReturnType();
+        var components = outcome.isRecord() ? outcome.getRecordComponents() : new RecordComponent[0];
+        var timed = false;
+        for (var component : components) {
+            timed |= component.getType() == ApiTiming.class;
+        }
+        if (!timed) {
+            throw refused(type, "its run(ApiSession) does not answer an Outcome: a record whose first component is "
+                    + "the answer's body (none for an answer without one) and which holds the call's ApiTiming");
+        }
+        return run;
     }
 
     private static Object newInstance(Class<?> type) {
@@ -311,11 +325,11 @@ public final class ActionRecorder {
         }
 
         @Override
-        public <R> R call(ApiSession session, JsonCodec<R> answer) {
+        public <R> ApiReply<R> call(ApiSession session, JsonCodec<R> answer) {
             this.session = session;
             this.answer = Objects.requireNonNull(answer, "answer");
             this.made = true;
-            return null;
+            return new ApiReply<>(null, ApiTiming.NONE, Map.of());
         }
     }
 

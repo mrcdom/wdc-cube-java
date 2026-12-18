@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.JsonCodec;
@@ -19,8 +20,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class PurchasesPageQuery {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<PurchasesPageQuery, PurchasePage>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<PurchasesPageQuery, Outcome>> RUN = new AtomicReference<>(
             PurchasesPageQuery::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param page   the page of purchases
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(PurchasePage page, ApiTiming timing) {
+    }
 
     @Schema(description = "The page, from 0", minimum = "0")
     private Integer page;
@@ -49,15 +59,16 @@ public class PurchasesPageQuery {
     }
 
     @Operation(summary = "Lists the signed-in user's purchases")
-    public PurchasePage run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static PurchasePage remote(PurchasesPageQuery action, ApiSession session) {
-        return HttpCall.current().get("/purchases")
+    private static Outcome remote(PurchasesPageQuery action, ApiSession session) {
+        var reply = HttpCall.current().get("/purchases")
                 .query("page", action.page)
                 .query("pageSize", action.pageSize)
                 .call(session, PurchasePage.CODEC);
+        return new Outcome(reply.body(), reply.timing());
     }
 
     /**

@@ -247,7 +247,8 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
             try {
                 var product = new ProductQuery()
                         .withProductId(entry.getKey())
-                        .run(this.app.getSession());
+                        .run(this.app.getSession())
+                        .product();
                 this.cart.addProduct(ProductInfo.of(product), entry.getValue());
             } catch (ApiException caught) {
                 if (caught.is(Api.Error.SESSION_EXPIRED)) {
@@ -337,11 +338,13 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
                 .withPageSize(panel.pageSize.get());
         var session = this.app.getSession();
         this.purchasesLoad.start(() -> {
-            var result = call.run(session);
+            var result = call.run(session)
+                    .page();
             // A page past the last one: the last page
             if (result.items().isEmpty() && result.totalPages() > 0) {
                 result = call.withPage(result.totalPages() - 1)
-                        .run(session);
+                        .run(session)
+                        .page();
             }
             return result;
         });
@@ -365,6 +368,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         this.productsLoad.start(() -> new ProductListQuery()
                 .withLimit(1000)
                 .run(session)
+                .products()
                 .stream()
                 .map(ProductInfo::of)
                 .toList());

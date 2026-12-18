@@ -20,6 +20,7 @@ import org.junit.Test;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.Public;
@@ -147,7 +148,7 @@ public class StoreActionTest extends BaseBusinessTest {
         assertEquals("the user must be the administrator", DBReset.ADMIN_ID, signedIn.user().id());
         assertEquals("the user's name did not match", "John Smith", signedIn.user().name());
 
-        var products = new ProductListQuery().run(session);
+        var products = new ProductListQuery().run(session).products();
         assertEquals(4, products.size());
         var names = products.stream().map(ProductItem::name).toList();
         assertEquals("the list is ordered by name", names.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(),
@@ -159,7 +160,8 @@ public class StoreActionTest extends BaseBusinessTest {
 
             var sameProduct = new ProductQuery()
                     .withProductId(product.id())
-                    .run(session);
+                    .run(session)
+                    .product();
             assertEquals(product.id(), sameProduct.id());
             assertEquals(product.name(), sameProduct.name());
             assertEquals(product.price(), sameProduct.price(), 0.001);
@@ -177,7 +179,8 @@ public class StoreActionTest extends BaseBusinessTest {
         var purchaseId = new PurchaseCreate()
                 .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1),
                         new PurchaseLine(DBReset.THREAD_SEAL_TAPE_ID, 2)))
-                .run(session);
+                .run(session)
+                .purchaseId();
         assertEquals(Long.valueOf(DBReset.ADMIN_SECOND_PURCHASE_ID + 1), purchaseId);
 
         purchases = purchasesOf(session);
@@ -190,7 +193,8 @@ public class StoreActionTest extends BaseBusinessTest {
 
         var receipt = new ReceiptQuery()
                 .withPurchaseId(purchaseId)
-                .run(session);
+                .run(session)
+                .receipt();
         assertNotNull(receipt);
         assertEquals(21.34, receipt.total(), 0.001);
         assertEquals(2, receipt.items().size());
@@ -205,7 +209,8 @@ public class StoreActionTest extends BaseBusinessTest {
         var notHers = assertThrows("another user's purchase is not found", ApiException.class,
                 () -> new ReceiptQuery()
                         .withPurchaseId(purchaseId)
-                        .run(anotherUser));
+                        .run(anotherUser)
+                        .receipt());
         assertTrue(notHers.is(PurchaseStructs.Error.NOT_FOUND));
     }
 
@@ -215,7 +220,8 @@ public class StoreActionTest extends BaseBusinessTest {
         var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
         var failure = assertThrows(ApiException.class, () -> new PurchaseCreate()
                 .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1), new PurchaseLine(-1L, 1)))
-                .run(session));
+                .run(session)
+                .purchaseId());
         assertTrue(failure.is(PurchaseStructs.Error.PRODUCT_NOT_FOUND));
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
     }
@@ -225,18 +231,23 @@ public class StoreActionTest extends BaseBusinessTest {
     /** A write that records a purchase and only then fails. */
     public static class FailingWrite {
 
-        public static final AtomicReference<ApiRun<FailingWrite, Long>> RUN = new AtomicReference<>(
+        public static final AtomicReference<ApiRun<FailingWrite, Outcome>> RUN = new AtomicReference<>(
                 FailingWrite::remote);
 
+        /** What it answers. */
+        public record Outcome(Long purchaseId, ApiTiming timing) {
+        }
+
         @Public
-        public Long run(ApiSession session) {
+        public Outcome run(ApiSession session) {
             return RUN.get().run(this, session);
         }
 
-        private static Long remote(FailingWrite action, ApiSession session) {
-            return HttpCall.current()
+        private static Outcome remote(FailingWrite action, ApiSession session) {
+            var reply = HttpCall.current()
                     .post("/failing-write")
                     .call(session, Codecs.LONG);
+            return new Outcome(reply.body(), reply.timing());
         }
 
     }
@@ -269,6 +280,7 @@ public class StoreActionTest extends BaseBusinessTest {
                 .withPage(0)
                 .withPageSize(100)
                 .run(session)
+                .page()
                 .items();
     }
 

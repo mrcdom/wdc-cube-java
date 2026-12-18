@@ -9,7 +9,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -28,7 +27,6 @@ import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteHostModule;
-import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.test.util.RemoteChannelListener;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
@@ -81,7 +79,7 @@ public class RemoteDeliveriesTest {
         var products = ProductListQuery.RUN.get();
         var loadStarted = new CountDownLatch(1);
         var letLoad = new CountDownLatch(1);
-        ApiRun<ProductListQuery, List<ProductItem>> held = (action, session) -> {
+        ApiRun<ProductListQuery, ProductListQuery.Outcome> held = (action, session) -> {
             loadStarted.countDown();
             try {
                 letLoad.await(10, TimeUnit.SECONDS);

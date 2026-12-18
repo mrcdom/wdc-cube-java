@@ -16,7 +16,7 @@ public interface ApiRun<A, R> {
      *
      * @param action  the action, with the values of its request
      * @param session the session of whoever calls; {@link ApiSession#ANONYMOUS} when there is none
-     * @return the answer of the action
+     * @return the action's {@code Outcome}: its answer, how long it took, and what else the answer's headers tell
      */
     R run(A action, ApiSession session);
 

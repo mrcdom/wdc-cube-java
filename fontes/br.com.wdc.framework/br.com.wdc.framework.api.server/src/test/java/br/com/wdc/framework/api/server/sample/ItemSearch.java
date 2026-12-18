@@ -5,13 +5,23 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 
 public class ItemSearch {
 
-    public static final AtomicReference<ApiRun<ItemSearch, List<Item>>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<ItemSearch, Outcome>> RUN = new AtomicReference<>(
             ItemSearch::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param items  the items found
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(List<Item> items, ApiTiming timing) {
+    }
 
     private String name;
     private List<String> tag = List.of();
@@ -44,16 +54,17 @@ public class ItemSearch {
         return limit;
     }
 
-    public List<Item> run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static List<Item> remote(ItemSearch action, ApiSession session) {
-        return HttpCall.current().get("/items")
+    private static Outcome remote(ItemSearch action, ApiSession session) {
+        var reply = HttpCall.current().get("/items")
                 .query("name", action.name)
                 .query("tag", action.tag)
                 .query("limit", action.limit)
                 .call(session, Codecs.listOf(Item.CODEC));
+        return new Outcome(reply.body(), reply.timing());
     }
 
 }

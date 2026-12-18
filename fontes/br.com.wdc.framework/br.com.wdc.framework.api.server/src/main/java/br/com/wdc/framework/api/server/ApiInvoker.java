@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -41,13 +42,13 @@ public final class ApiInvoker {
      * @param action        the action, with the values of its request
      * @param session       the session of the call
      * @param clientAddress the address of whoever called over REST; {@code null} in the same process
-     * @return the answer
+     * @return the answer: its body, the headers the implementation put, and how long it took
      * @throws ApiException an expected failure; {@link Api.Error#UNAVAILABLE} when the database does not answer
      *                      ({@link OfflineException}); {@link Api.Error#FORBIDDEN} for an {@link AccessDeniedException};
      *                      {@link Api.Error#INVALID_INPUT} for a request the domain refuses
      *                      ({@link InvalidRequestException}); {@link Api.Error#INTERNAL} for any other
      */
-    public Object invoke(ActionModel model, Object action, ApiSession session, String clientAddress) {
+    public Answer invoke(ActionModel model, Object action, ApiSession session, String clientAddress) {
         var token = session == null ? null : session.accessToken();
         var user = token == null ? null : authenticator.resolve(token);
         if (user == null && !model.isPublic()) {
@@ -58,11 +59,15 @@ public final class ApiInvoker {
 
         var previous = SecurityContext.CURRENT.get();
         SecurityContext.CURRENT.set(user);
+        var started = System.nanoTime();
         try {
+            Object body;
             if (model.isWrite() && !(implementation instanceof ApiImpl.OwnTransactions)) {
-                return transactions.get().requiredCall(tx -> implementation.run(action, context));
+                body = transactions.get().requiredCall(tx -> implementation.run(action, context));
+            } else {
+                body = implementation.run(action, context);
             }
-            return implementation.run(action, context);
+            return new Answer(body, Map.copyOf(context.answerHeaders()), Duration.ofNanos(System.nanoTime() - started));
         } catch (ApiException failure) {
             if (!model.declares(failure.error())) {
                 LOG.warn("{} answered {}, which it does not declare", model.describe(), failure.code());
@@ -83,6 +88,16 @@ public final class ApiInvoker {
         } finally {
             SecurityContext.CURRENT.set(previous);
         }
+    }
+
+    /**
+     * What a run of an implementation gave.
+     *
+     * @param body    the answer's body
+     * @param headers the headers the implementation put ({@link ApiContext#header})
+     * @param time    how long the implementation took, its transaction included
+     */
+    public record Answer(Object body, Map<String, String> headers, Duration time) {
     }
 
 }

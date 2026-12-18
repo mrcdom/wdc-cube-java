@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.JsonCodec;
@@ -21,7 +22,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class SignIn {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<SignIn, SignedIn>> RUN = new AtomicReference<>(SignIn::remote);
+    public static final AtomicReference<ApiRun<SignIn, Outcome>> RUN = new AtomicReference<>(SignIn::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param signedIn the session started, with its tokens
+     * @param timing   how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(SignedIn signedIn, ApiTiming timing) {
+    }
 
     @Schema(description = "The answer to the challenge")
     private Credentials credentials;
@@ -38,15 +48,16 @@ public class SignIn {
 
     @Operation(summary = "Ends a sign-in")
     @Public
-    public SignedIn run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static SignedIn remote(SignIn action, ApiSession session) {
-        return HttpCall.current().post("/auth/login")
+    private static Outcome remote(SignIn action, ApiSession session) {
+        var reply = HttpCall.current().post("/auth/login")
                 .body(action.credentials, Credentials.CODEC)
                 .errors(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS)
                 .call(session, SignedIn.CODEC);
+        return new Outcome(reply.body(), reply.timing());
     }
 
     /**

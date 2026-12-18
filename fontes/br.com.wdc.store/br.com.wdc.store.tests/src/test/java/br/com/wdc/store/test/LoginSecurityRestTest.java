@@ -182,7 +182,8 @@ public class LoginSecurityRestTest {
     public void thePersistentToken_doesNotOpenTheApi() {
         var persistent = AuthenticationService.BEAN.get().createPersistentToken(DBReset.ADMIN_ID, "admin");
         var e = assertThrows(ApiException.class, () -> new SessionQuery()
-                .run(ApiSession.bearer(persistent)));
+                .run(ApiSession.bearer(persistent))
+                .user());
         assertTrue(e.code(), e.is(Api.Error.SESSION_EXPIRED));
 
         // and an access token is not a persistent one
@@ -196,7 +197,8 @@ public class LoginSecurityRestTest {
     private static AuthenticationService.ChallengeResult challenge(String userName) {
         var challenge = new SignInChallenge()
                 .withUser(new UserName(userName))
-                .run(ApiSession.ANONYMOUS);
+                .run(ApiSession.ANONYMOUS)
+                .challenge();
         return new AuthenticationService.ChallengeResult(challenge.nonce(), challenge.salt(), challenge.iterations(),
                 Instant.parse(challenge.expiresAt()));
     }

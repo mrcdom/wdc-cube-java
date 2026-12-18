@@ -263,7 +263,8 @@ public class StoreWorkflowTest extends BasePresentationTest {
         admin.signIn("admin", "admin");
         var receipt = new ReceiptQuery()
                 .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID)
-                .run(admin);
+                .run(admin)
+                .receipt();
 
         var ids = receipt.items()
                 .stream()
@@ -284,7 +285,8 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
         var failure = Assert.assertThrows(ApiException.class, () -> new PurchaseCreate()
                 .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0)))
-                .run(admin));
+                .run(admin)
+                .purchaseId());
         Assert.assertTrue(failure.is(PurchaseStructs.Error.INVALID_ITEM));
 
         Assert.assertEquals(before, PurchaseRepository.BEAN.get()

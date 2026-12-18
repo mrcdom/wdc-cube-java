@@ -30,7 +30,8 @@ public class ProductImageRestTest {
     public void anyoneReadsAnImage() {
         var image = new ProductImageQuery()
                 .withProductId(DBReset.THREAD_SEAL_TAPE_ID)
-                .run(ApiSession.ANONYMOUS);
+                .run(ApiSession.ANONYMOUS)
+                .image();
 
         assertTrue(image.length > 0);
         assertEquals("the bytes as stored", (byte) 0x89, image[0]);
@@ -41,7 +42,8 @@ public class ProductImageRestTest {
         try {
             new ProductImageQuery()
                     .withProductId(999_999L)
-                    .run(ApiSession.ANONYMOUS);
+                    .run(ApiSession.ANONYMOUS)
+                    .image();
             fail("no product, no image");
         } catch (ApiException expected) {
             assertTrue(expected.code(), expected.is(ProductStructs.Error.NOT_FOUND));

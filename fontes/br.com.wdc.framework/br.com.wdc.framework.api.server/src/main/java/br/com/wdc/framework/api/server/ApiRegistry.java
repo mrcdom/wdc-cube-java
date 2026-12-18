@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,9 +10,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.JsonCodec;
 import br.com.wdc.framework.domain.transaction.TransactionService;
 
 /**
@@ -122,11 +128,19 @@ public final class ApiRegistry {
         });
     }
 
-    /** The {@code RUN} of an action bound to its implementation. */
+    /**
+     * The {@code RUN} of an action bound to its implementation. It runs the action's own {@code remote}, so that the
+     * {@code Outcome} is made in one place whichever way the action goes; its one call reaches the implementation with
+     * the action itself, with nothing written or read.
+     */
     private record LocalRun(ActionModel model, ApiInvoker invoker) implements ApiRun<Object, Object> {
 
         @Override
         public Object run(Object action, ApiSession session) {
+            return HttpCall.using(new LocalCall(this, action), () -> model.remote().run(action, session));
+        }
+
+        ApiInvoker.Answer invoke(Object action, ApiSession session) {
             var token = session == null ? null : session.accessToken();
             try {
                 return invoker.invoke(model, action, session, null);
@@ -136,6 +150,67 @@ public final class ApiRegistry {
                 }
                 throw failure;
             }
+        }
+    }
+
+    /**
+     * The one call of an action's {@code remote} in the same process: the route, its values and the body are the
+     * action's own, already in hand, so it only hands the action to its implementation and times it.
+     */
+    private record LocalCall(LocalRun run, Object action) implements HttpCall, HttpCall.Request {
+
+        @Override
+        public Request get(String route) {
+            return this;
+        }
+
+        @Override
+        public Request post(String route) {
+            return this;
+        }
+
+        @Override
+        public Request put(String route) {
+            return this;
+        }
+
+        @Override
+        public Request patch(String route) {
+            return this;
+        }
+
+        @Override
+        public Request delete(String route) {
+            return this;
+        }
+
+        @Override
+        public Request path(String name, Object value) {
+            return this;
+        }
+
+        @Override
+        public Request query(String name, Object value) {
+            return this;
+        }
+
+        @Override
+        public <T> Request body(T value, JsonCodec<T> codec) {
+            return this;
+        }
+
+        @Override
+        public Request errors(ApiError... errors) {
+            return this;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <R> ApiReply<R> call(ApiSession session, JsonCodec<R> answer) {
+            var started = System.nanoTime();
+            var done = run.invoke(action, session);
+            var total = Duration.ofNanos(System.nanoTime() - started);
+            return new ApiReply<>((R) done.body(), new ApiTiming(done.time(), total), done.headers());
         }
     }
 

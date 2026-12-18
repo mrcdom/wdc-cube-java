@@ -68,7 +68,8 @@ public class ResourceCatalog {
         try {
             return new ProductImageQuery()
                     .withProductId(productId)
-                    .run(ApiSession.ANONYMOUS);
+                    .run(ApiSession.ANONYMOUS)
+                    .image();
         } catch (ApiException caught) {
             if (caught.is(ProductStructs.Error.NOT_FOUND)) {
                 return null;

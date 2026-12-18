@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.JsonCodec;
@@ -19,8 +20,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class ReceiptQuery {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<ReceiptQuery, Receipt>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<ReceiptQuery, Outcome>> RUN = new AtomicReference<>(
             ReceiptQuery::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param receipt the receipt
+     * @param timing  how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Receipt receipt, ApiTiming timing) {
+    }
 
     @Schema(description = "The purchase")
     private Long purchaseId;
@@ -36,15 +46,16 @@ public class ReceiptQuery {
     }
 
     @Operation(summary = "Reads the receipt of a purchase")
-    public Receipt run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static Receipt remote(ReceiptQuery action, ApiSession session) {
-        return HttpCall.current().get("/purchases/{purchaseId}/receipt")
+    private static Outcome remote(ReceiptQuery action, ApiSession session) {
+        var reply = HttpCall.current().get("/purchases/{purchaseId}/receipt")
                 .path("purchaseId", action.purchaseId)
                 .errors(PurchaseStructs.Error.NOT_FOUND)
                 .call(session, Receipt.CODEC);
+        return new Outcome(reply.body(), reply.timing());
     }
 
     /**
