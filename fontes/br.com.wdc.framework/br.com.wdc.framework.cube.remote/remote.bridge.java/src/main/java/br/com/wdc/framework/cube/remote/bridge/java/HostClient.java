@@ -59,6 +59,10 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
  *       view comes back whole; navigate (history): the same with event {@code -2}, to a signed {@code uri}</li>
  *   <li>Submit: {@code {"requestId": N, "event": ["instanceId:eventCode"], "instanceId": {formData}}}</li>
  * </ol>
+ * <p>
+ * A navigation whose loads are still pending (protocol §9.3) is held until they are answered, for at most a second:
+ * its message, and those after it, reach the scopes and the waits ({@link #awaitResponseFor}, {@link #awaitUntil})
+ * together, once the last load is answered.
  */
 public final class HostClient implements AutoCloseable {
 
@@ -362,6 +366,11 @@ public final class HostClient implements AutoCloseable {
                 throw new TimeoutException("Condition not met within " + timeout.toMillis() + "ms");
             }
         }
+    }
+
+    /** The messages read from the connection after the handshake, held ones included. */
+    long messagesRead() {
+        return session.messagesRead();
     }
 
     // :: Scope access

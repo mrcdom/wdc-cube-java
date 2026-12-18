@@ -35,7 +35,7 @@ import com.codename1.ui.CN;
  *
  * <p>
  * Each connection starts with the handshake of protocol {@value #PROTOCOL} ({@link Cn1Crypto}): the first message
- * is {@code {"protocol":1,"clientKey":…}} and nothing else goes out until the host answers with its
+ * is {@code {"protocol":2,"clientKey":…}} and nothing else goes out until the host answers with its
  * {@code serverKey}; both ends then hold the connection's AES-256 key, which ciphers the storage values and
  * sensitive parameters (e.g. the password). Messages submitted meanwhile wait, and go out after the bootstrap
  * message. A host that refuses the version ({@code unsupported-protocol}, close {@value #CLOSE_UNSUPPORTED_PROTOCOL})
@@ -52,6 +52,13 @@ import com.codename1.ui.CN;
  * Once the handshake is done, the keep-alive ({@code {"ping":true}}) goes every {@link #PING_INTERVAL_MS}: the server
  * extends the session's life and answers with the views it released ({@code releasedViews}) and, now and then, the
  * snapshot of every live one ({@code activeViews}), which the shell reconciles with the views it has mounted.
+ * </p>
+ *
+ * <p>
+ * A navigation whose loads are still pending (§9.3) is held ({@link NavigationHold}): its message and those after it
+ * are applied together, in one EDT task, once the last load is answered or a second passed — the user sees the screen
+ * they were on, then the new one with its data. When the connection drops, what is held is applied (it arrived whole,
+ * and the reconnection writes every scope again); when the session stops for good, it is dropped.
  * </p>
  */
 public final class BridgeSession {
@@ -137,6 +144,20 @@ public final class BridgeSession {
     private String uri = "";
     private long requestCounter = 0;
     private Timer pinger;
+    /** A navigation held while its loads are pending (EDT): each message with the key that deciphers its storage. */
+    private final NavigationHold<Received> hold = new NavigationHold<>(BridgeSession::scheduleOnEdt,
+            received -> applyMessage(received.message, received.key));
+
+    /** A server message as it arrived: parsed, with the key of the connection it came on. */
+    private static final class Received {
+        final Map<String, Object> message;
+        final Cn1Crypto key;
+
+        Received(Map<String, Object> message, Cn1Crypto key) {
+            this.message = message;
+            this.key = key;
+        }
+    }
 
     public BridgeSession(String base, Listener listener, Runnable onOutdated, ConnectionListener connectionListener) {
         this.base = base;
@@ -229,7 +250,10 @@ public final class BridgeSession {
         attempts++;
         final int attempt = attempts;
         final long delay = Math.min(2000L * attempt, 120000L);
-        CN.callSerially(() -> connectionListener.onDisconnected(attempt, delay));
+        CN.callSerially(() -> {
+            hold.release(); // after the messages already on their way to the EDT
+            connectionListener.onDisconnected(attempt, delay);
+        });
         retry = new Timer();
         retry.schedule(new TimerTask() {
             @Override
@@ -321,6 +345,7 @@ public final class BridgeSession {
         stopPinging();
         CN.callSerially(() -> {
             pending.clear();
+            hold.drop();
             if (onOutdated != null) {
                 onOutdated.run();
             }
@@ -385,8 +410,8 @@ public final class BridgeSession {
     }
 
     /**
-     * A server message (on the WebSocket's thread): parsed here, then applied on the EDT — the scopes, the address and
-     * the storage delta — in the same task that hands it to the shell.
+     * A server message (on the WebSocket's thread): parsed here, then, on the EDT, applied — the scopes, the address and
+     * the storage delta — in the same task that hands it to the shell, or held with a pending navigation.
      */
     private void handleMessage(String msg) {
         final Map<String, Object> resp;
@@ -395,8 +420,21 @@ public final class BridgeSession {
         } catch (RuntimeException malformed) {
             return; // malformed message — ignored; the previous scopes remain
         }
-        final Cn1Crypto key = crypto;
-        CN.callSerially(() -> applyMessage(resp, key));
+        final Received received = new Received(resp, crypto);
+        CN.callSerially(() -> hold.offer(received, NavigationHold.isPending(resp), NavigationHold.isNavigation(resp)));
+    }
+
+    /** Runs a task on the EDT after a delay; what it returns cancels it. */
+    private static Runnable scheduleOnEdt(final Runnable task, long delayMs) {
+        final Timer timer = new Timer();
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                timer.cancel();
+                CN.callSerially(task);
+            }
+        }, delayMs);
+        return timer::cancel;
     }
 
     /** Applies a server message on the EDT and notifies the shell; {@code key} deciphers its storage delta. */

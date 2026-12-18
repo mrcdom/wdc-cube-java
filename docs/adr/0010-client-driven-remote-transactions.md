@@ -1,7 +1,7 @@
 # 0010. Client-driven remote transactions over REST
 
 - **Date:** 2026-06-19 (begin/commit/rollback over REST); 2026-06-23 (atomicity guard and lifecycle hardening)
-- **Status:** Accepted; the owner rule is superseded by [0031](0031-remote-transaction-owned-by-user-and-client.md), the `begin` (the server naming the transaction) by [0032](0032-a-call-is-carried-out-once.md), and the lifecycle limits by [0033](0033-one-remote-transaction-per-user-at-a-time.md)
+- **Status:** Superseded by [0041](0041-presenters-reach-the-server-through-actions.md)
 
 ## Context
 
@@ -24,4 +24,4 @@ The client demarcates; the server keeps the physical transaction alive across re
 - A client must serialize the requests of one transaction, and every transport must send `X-Tx-Id` on every call — including byte uploads and reads (fixed on 2026-11-26, commit `97d7974f`).
 - Ownership is per user, so a second tab of the same user writing outside the transaction gets a 409; keying by client context is a proposal, not implemented.
 
-See [data-layer.md → Client-Driven Remote Transactions](../data-layer.md#client-driven-remote-transactions-over-rest) and [remote-transaction-identity-and-ownership.md](../remote-transaction-identity-and-ownership.md).
+The mechanism was removed with [0041](0041-presenters-reach-the-server-through-actions.md); its documentation is in the repository's history.

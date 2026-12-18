@@ -13,7 +13,7 @@ import br.com.wdc.store.view.swt.impl.ReceiptViewSwt;
 
 class ReceiptViewSwtRemote extends ReceiptViewSwt {
 	
-	public static final String CID = ReceiptScope.CLASS_ID;
+	public static final String CID = StoreViewContract.ReceiptScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -27,7 +27,7 @@ class ReceiptViewSwtRemote extends ReceiptViewSwt {
 	}
 
 	private void callOnOpenProducts() {
-		this.ctx.submitEvent(this.vsid, 1, Map.of());
+		this.ctx.submitEvent(this.vsid, StoreViewContract.ReceiptScope.ON_OPEN_PRODUCTS, Map.of());
 	}
 
 	private ReceiptScope scopeSupplierImpl() {

@@ -9,15 +9,14 @@ import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.receipt.ReceiptSharedView;
 
 public class ReceiptView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = ReceiptScope.CLASS_ID;
-
-    private static final int ON_BACK = 1;
+    public static final String VIEW_ID = StoreViewContract.ReceiptScope.CLASS_ID;
 
     private final ReceiptSharedView shared;
     private final ReceiptScope adaptedScope = new ReceiptScope();
@@ -27,7 +26,7 @@ public class ReceiptView extends AbstractRemoteView {
 
         this.shared = new ReceiptSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onBack = () -> submit(ON_BACK);
+        this.shared.onBack = () -> submit(StoreViewContract.ReceiptScope.ON_OPEN_PRODUCTS);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt;
 
 import br.com.wdc.framework.cube.Action;
+import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm;
@@ -13,6 +14,7 @@ public class ReceiptScope extends Scope {
     public final Prop<Boolean> notifySuccess = prop(false);
     public final Prop<ReceiptForm> receipt = prop();
 
+    @Event(1)
     public Action onOpenProducts = Action.NOOP;
 
 }

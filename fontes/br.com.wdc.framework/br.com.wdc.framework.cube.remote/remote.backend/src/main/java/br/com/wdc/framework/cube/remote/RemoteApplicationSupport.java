@@ -111,6 +111,9 @@ public class RemoteApplicationSupport {
      * in the other writer's, which a client could read before the reference.
      */
     private final ReentrantLock writeLock = new ReentrantLock();
+
+    /** The last message told the client that more is coming ({@code "pending": true}). */
+    private volatile boolean pendingAnnounced;
     private final AtomicBoolean dirtyQueued = new AtomicBoolean(false);
     private volatile long lastWakeupNanos;
     private volatile boolean processingSubmit;
@@ -507,7 +510,7 @@ public class RemoteApplicationSupport {
     public boolean flushDirtyViewsFromRegistry() {
         this.dirtyQueued.set(false);
 
-        if (this.dirtyViewMap.isEmpty() || this.wsSession == null) {
+        if ((this.dirtyViewMap.isEmpty() && !this.settleDue()) || this.wsSession == null) {
             return true;
         }
 
@@ -533,6 +536,28 @@ public class RemoteApplicationSupport {
             host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
         }
         return true;
+    }
+
+    // :: Deliveries
+
+    /**
+     * Every load the application started off the turn has been answered: when the client was told more is coming, the
+     * next flush tells it nothing is, even with no view changed.
+     */
+    public void deliveriesSettled() {
+        if (this.pendingAnnounced) {
+            host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
+        }
+    }
+
+    /** The client was told more is coming, and nothing is any more. */
+    private boolean settleDue() {
+        return this.pendingAnnounced && this.deliveriesPending() == 0;
+    }
+
+    private int deliveriesPending() {
+        var cubeApp = host.getCubeApp();
+        return cubeApp != null ? cubeApp.deliveriesPending() : 0;
     }
 
     // :: Registry coordination
@@ -614,8 +639,8 @@ public class RemoteApplicationSupport {
             }
             this.commitComputedState();
             var dirtyViews = this.drainDirtyViews();
-            if (requestId == null && dirtyViews.isEmpty() && !this.historyDirty) {
-                return; // outside a request, only what changed goes: views, or the address
+            if (requestId == null && dirtyViews.isEmpty() && !this.historyDirty && !this.settleDue()) {
+                return; // outside a request, only what changed goes: views, the address, or that nothing more is coming
             }
             this.writeAndSendResponse(requestId, dirtyViews);
         } finally {
@@ -799,6 +824,15 @@ public class RemoteApplicationSupport {
         {
             if (requestId != null) {
                 json.name("requestId").value(requestId);
+            }
+
+            // Loads still on their way (the screen's Delivery calls): more is coming, then the message that says not
+            if (this.deliveriesPending() > 0) {
+                json.name("pending").value(true);
+                this.pendingAnnounced = true;
+            } else if (this.pendingAnnounced) {
+                json.name("pending").value(false);
+                this.pendingAnnounced = false;
             }
 
             // Client storage deltas

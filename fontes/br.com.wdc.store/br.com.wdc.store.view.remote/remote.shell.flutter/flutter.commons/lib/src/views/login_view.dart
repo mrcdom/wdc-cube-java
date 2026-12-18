@@ -3,18 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 import '../design_tokens.dart';
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../widgets/error_banner.dart';
 
-
-/// Actions
-const _onLogin = 1;
 
 /// LoginView — login form with user/password fields.
 class LoginView extends BaseView {
   const LoginView({super.key, required super.vsid});
 
-  static const viewId = 'c677cda52d14';
+  static const viewId = LoginScope.classId;
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -276,9 +274,9 @@ class _LoginViewState extends BaseViewState<LoginView> {
   void _emitLogin() {
     final userName = _userController.text;
     final password = _passController.text;
-    setFormField('p.userName', userName);
+    setFormField(LoginScope.pUserName, userName);
     // Ciphered with the connection key when the request goes out.
-    setSecretFormField('p.password', password);
-    submit(_onLogin);
+    setSecretFormField(LoginScope.pPassword, password);
+    submit(LoginScope.onEnter);
   }
 }

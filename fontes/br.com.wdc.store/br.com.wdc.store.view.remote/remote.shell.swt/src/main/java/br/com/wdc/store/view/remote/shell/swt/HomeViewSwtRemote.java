@@ -9,7 +9,7 @@ import br.com.wdc.store.view.swt.impl.HomeViewSwt;
 
 class HomeViewSwtRemote extends HomeViewSwt {
 	
-	public static final String CID = HomeScope.CLASS_ID;
+	public static final String CID = StoreViewContract.HomeScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -24,11 +24,11 @@ class HomeViewSwtRemote extends HomeViewSwt {
 	}
 
 	private void callOnExit() {
-		this.ctx.submitEvent(this.vsid, 1, Map.of());
+		this.ctx.submitEvent(this.vsid, StoreViewContract.HomeScope.ON_EXIT, Map.of());
 	}
 
 	private void callOnOpenCart() {
-		this.ctx.submitEvent(this.vsid, 2, Map.of());
+		this.ctx.submitEvent(this.vsid, StoreViewContract.HomeScope.ON_OPEN_CART, Map.of());
 	}
 
 	private HomeScope scopeSupplierImpl() {

@@ -1,12 +1,14 @@
 # WDC Store — Presentation
 
-Presentation layer of the WDC Store system, implemented with the **Cube MVP** pattern. It contains the presenters, scopes, calls, DTOs and the navigation system. This layer is view-technology agnostic — it does not depend on React, Javalin or any UI framework.
+Presentation layer of the WDC Store system, implemented with the **Cube MVP** pattern. It contains the presenters, scopes, the API session, DTOs and the navigation system; it reaches the server only through the actions of `br.com.wdc.store.api`. This layer is view-technology agnostic — it does not depend on React, Javalin or any UI framework.
 
 ## Dependencies
 
 | Artifact | Role |
 |----------|-------|
-| `br.com.wdc.store.domain` | Entities, repositories, criteria |
+| `br.com.wdc.store.api` | The actions (and, through it, `framework-api`) |
+| `br.com.wdc.store.i18n` | The UI texts (`Messages`) |
+| `framework-domain` | `Scram` (the client side of the sign-in), `AuthenticationService` |
 | `framework-cube` | Cube MVP engine (presenters, scopes, views, navigation) |
 | `jsr305` | `@Nullable` annotations (scope provided) |
 
@@ -19,9 +21,10 @@ graph TD
     root["br.com.wdc.store.presentation"]
     root --> StoreApp["StoreApplication.java"]
     root --> StorageKeys["StorageKeys.java"]
+    root --> StoreSession["StoreSession.java"]
+    root --> ApiErrorMessages["ApiErrorMessages.java"]
 
     root --> exception["exception/"]
-    exception --> WrongParams["WrongParametersException.java"]
     exception --> ProductNotFound["ProductNotFoundException.java"]
     exception --> PurchaseNotFound["PurchaseNotFoundException.java"]
 
@@ -35,7 +38,6 @@ graph TD
     open --> login["login/"]
     login --> LoginP["LoginPresenter.java, LoginKeys.java"]
     login --> LoginS["LoginScope.java"]
-    login --> CredentialsChecks["calls/CredentialsCheck.java"]
     login --> LoginStructs["structs/Subject.java"]
 
     presenter --> restricted["restricted/"]
@@ -44,25 +46,21 @@ graph TD
     home --> HomeP["HomePresenter.java, HomeKeys.java"]
     home --> HomeS["HomeScope.java (with ProductsPanelScope and PurchasesPanelScope)"]
     home --> HomeStructs["structs/PurchaseInfo.java"]
-    home --> HomeCalls["calls/PurchasesPageQuery.java"]
 
     restricted --> products["products/"]
     products --> ProductP["ProductPresenter.java, ProductKeys.java"]
     products --> ProductS["ProductScope.java"]
-    products --> ProductCalls["calls/ProductQuery.java, ProductListQuery.java"]
     products --> ProductStructs["structs/ProductInfo.java"]
 
     restricted --> cart["cart/"]
     cart --> CartP["CartPresenter.java, CartKeys.java"]
     cart --> CartS["CartScope.java (with CartItemScope)"]
     cart --> CartMgr["CartManager.java"]
-    cart --> CartCalls["calls/PurchaseCreate.java, ProductPricesQuery.java"]
     cart --> CartStructs["structs/CartItem.java"]
 
     restricted --> receipt["receipt/"]
     receipt --> ReceiptP["ReceiptPresenter.java, ReceiptKeys.java"]
     receipt --> ReceiptS["ReceiptScope.java"]
-    receipt --> ReceiptCalls["calls/ReceiptQuery.java"]
     receipt --> ReceiptStructs["structs/ReceiptForm.java, ReceiptItem.java"]
 ```
 
@@ -109,7 +107,7 @@ graph TD
     RootP --> OpenP["OpenPresenter<br/><small>Guard: redirects if authenticated</small>"]
     RootP --> RestrictedP["RestrictedPresenter<br/><small>Guard: redirects if not authenticated</small>"]
 
-    OpenP --> LoginP["LoginPresenter<br/><small>Authentication<br/>Scope: LoginScope<br/>Call: CredentialsCheck</small>"]
+    OpenP --> LoginP["LoginPresenter<br/><small>Authentication<br/>Scope: LoginScope<br/>StoreSession.signIn</small>"]
 
     RestrictedP --> HomeP["HomePresenter<br/><small>contentSlot + panels (segments) + CartManager<br/>Scope: HomeScope ⊃ ProductsPanelScope, PurchasesPanelScope</small>"]
 
@@ -132,14 +130,15 @@ graph TD
 Abstract class that extends `CubeApplication`. Holds the global state:
 
 - `subject` — authenticated user (`Subject`)
+- `session` — the API session every action goes with (`StoreSession`)
 - `cart` — shopping cart (`CartManager`)
 - `go(String)` / `go(CubeIntent)` — programmatic navigation (from `CubeApplication`)
 - `PLACES` — the list of all places
 - `alertUnexpectedError(...)` — error display via `RootPresenter`
 
-### Repositories and authorization
+### The server and authorization
 
-Each call reaches the repositories it needs through the domain's service locator, read on each use (`ProductRepository.BEAN.get()`); the transaction of a write is opened by `ResourceWrite`, the base of the write verbs. Authorization (RBAC) sits at the trust boundary: in the REST endpoints (a data access policy per entity), which teavm.web goes through, since its presenters run in the browser. In the hosts where the presenters run on the server (Vaadin, local SWT, remote host), the client only triggers actions and the presenter decides each query.
+The presenters never reach the repositories: each thing they ask of the server is an action ([below](#actions)), run with the application's `StoreSession`. Authorization (RBAC) lives in each action's implementation, on the server, the same whether the presenter runs in the server's process (Vaadin, SWT, remote host) or in the browser (teavm.web): a purchase is the session user's, a receipt is found only for its buyer. Details: [security-architecture.md](../../../docs/security-architecture.md#authorization-per-action).
 
 ### Scope
 
@@ -177,49 +176,70 @@ A `Message` (`br.com.wdc.store.i18n`) is written as an object with its key and a
 { "#": "view-instance-id", "product": {...}, "errorCode": 3, "errorMessage": { "key": "error.home.productNotFound", "args": {} } }
 ```
 
-### Calls
+An argument is a string — a number, a date and a date-time as a plain decimal, an ISO date and an ISO instant, which the client formats in the user's language — or a message of its own, written the same way: `{ "key": "error.unexpectedWithCause", "args": { "cause": { "key": "...", "args": {...} } } }` ([ADR 0042](../../../docs/adr/0042-message-arguments-are-typed.md)).
 
-Each operation the presenter requests from the repositories is a class in the module's `calls/` package (sibling of `structs/`), named by a verb as the suffix, in the spirit of the HTTP methods (table below). The request accumulates on the instance through fluent `withXxx(...)` setters and `run()` answers it; a new instance for each use:
+### Actions
+
+Whatever a presenter asks of the server is an **action** of the API contract, `br.com.wdc.store.api` (a package per subject: `product`, `purchase`, `session`; [ADR 0041](../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). The request accumulates on the instance through fluent `withXxx(...)` setters and `run(session)` answers it, with the application's session; a new instance for each use:
 
 ```java
 var product = new ProductQuery()
         .withProductId(id)
-        .run();
+        .run(this.app.getSession());
 ```
 
-The bases are generic and come from the framework (`br.com.wdc.framework.domain.resource`). The root is `ResourceCall<R>`, which only declares `run()`; each call reaches the repositories it uses itself, through their `BEAN` (`ProductRepository.BEAN.get()`). Below it:
+The presenter does not know where the action runs. Where the presenters run on the server (Vaadin, SWT, the remote host), `StoreApiImpls.start(...)` bound each action's `RUN` to its implementation, and the call never leaves the process; in teavm.web it is one REST call (`RestHttpCall`). Either way the server runs the same implementation, which decides who may take it, and a write runs in one transaction of its own: the presenter opens none.
 
-| Suffix | HTTP | Safe | Idempotent | Base | The call implements |
-|--------|------|------|------------|------|---------------------|
-| `Query` | `GET` / `QUERY` | yes | yes | `ResourceQuery<R>` | `run()` |
-| `Create` | `POST` | no | no | `ResourceCreate<R>` | `create()` |
-| `Save` | `PUT` | no | yes | `ResourceSave<R>` | `save()` |
-| `Update` | `PATCH` | no | not in general | `ResourceUpdate<R>` | `update()` |
-| `Delete` | `DELETE` | no | yes | `ResourceDelete<R>` | `delete()` |
+The name says the subject and the verb; the HTTP method of its route says what it guarantees:
 
-*Safe* means it changes nothing; *idempotent*, that running the same request again leaves the same state — what tells whether a call may be repeated (a `Create` never is: each run creates another record). A read has no transaction of its own (it reads in the caller's, if there is one). The four write verbs extend `ResourceWrite<R>`, whose final `run()` opens the transaction (or joins the caller's) and hands over to the verb's method, so no write is left outside one; its constructor is package-private, which keeps the list of write verbs closed. A write call hands over the transaction service of its module in the constructor, read when it runs: `super(StoreTransactions.BEAN::get)`.
+| Method | Safe | Idempotent | Transaction | Store actions |
+|--------|------|------------|-------------|---------------|
+| `GET` | yes | yes | none of its own | `ProductQuery`, `ProductListQuery`, `ProductPricesQuery`, `ProductImageQuery`, `PurchasesPageQuery`, `ReceiptQuery`, `SessionQuery` |
+| `POST` | no | no — but the same call sent again (same `X-Request-Id`) is carried out once | one, opened by the server | `PurchaseCreate`; the sign-in actions (`SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew`, `SignOut`), which keep their own |
 
-What fits none of the verbs gets a verb of its own that says what it does, and extends `ResourceCall<R>` directly: `CredentialsCheck` authenticates the login (it checks the credentials, and also issues the auto-login token).
+`PUT`, `PATCH` and `DELETE` are there for the actions that need them, with the guarantees of the verb. The answers are records of the contract (`ProductItem`, `PurchasePage`, `Receipt`...); the presenter turns them into its structs (`ProductInfo.of(item)`).
 
-The response is an existing type; or a module struct (`structs/`), when other calls or the scope also use it; or an inner class of the call itself, when it only carries the response back to the caller (`CredentialsCheck.Result`).
+| Action | Request | Response |
+|--------|---------|----------|
+| `ProductQuery` | `withProductId` | `ProductItem` (`product.NOT_FOUND` when there is none) |
+| `ProductListQuery` | `withLimit` | `List<ProductItem>` (without description) |
+| `ProductPricesQuery` | `withProductId` (a list) | `List<ProductPrice>` (the current price of each product; a product gone is absent) |
+| `PurchasesPageQuery` | `withPage`, `withPageSize` | `PurchasePage` of the signed-in user (most recent first) |
+| `ReceiptQuery` | `withPurchaseId` | `Receipt` (`purchase.NOT_FOUND` for another user's purchase) |
+| `PurchaseCreate` | `withLines` (product id and quantity) | `Long` (purchase id), bought by the session's user at the products' current prices |
+| `SessionQuery` | — | `SessionUser` (`api.SESSION_EXPIRED` when the session ended) |
 
-| Call | Request | Response |
-|---------|------------|----------|
-| `CredentialsCheck` | `withUserName`, `withPassword` | `CredentialsCheck.Result` (SCRAM-SHA-256 exchange via `AuthenticationService`, checking the server's signature; without it, the password against the stored verifier) |
-| `ProductQuery` | `withProductId` | `ProductInfo` |
-| `ProductListQuery` | `withLimit` | `List<ProductInfo>` (without description) |
-| `PurchasesPageQuery` | `withUserId`, `withPage`, `withPageSize` | `Page<PurchaseInfo>` (most recent first) |
-| `ReceiptQuery` | `withPurchaseId` | `ReceiptForm` |
-| `ProductPricesQuery` | `withProductIds` | `Map<Long, Double>` (current price by product id; a product gone is absent) |
-| `PurchaseCreate` | `withUserId`, `withItems` | `Long` (purchase id) |
+The sign-in actions are not called by the presenters one by one: **`StoreSession`** (`app.getSession()`) is the application's API session. `signIn(userName, password)` runs the SCRAM-SHA-256 exchange (`SignInChallenge`, then `SignIn`, checking the server's signature); `resume(persistentToken)` signs in again with the "remember me" token; `signOut()` ends the session. It renews the access token once when the server refuses it as expired, and the call is made again.
+
+**Failures.** An action fails with an `ApiException` that carries an item of an error enum: the subject's (`ProductError`, `PurchaseError`, `SessionError`) or `Api.Error` (`SESSION_EXPIRED`, `FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, `UNAVAILABLE`, `INTERNAL`...). The presenter handles the ones its screen has a message for, by `caught.is(item)`, and lets the others go: the action guard shows them as an unexpected error, by the text the catalog has for their code (`ApiErrorMessages`: `purchase.INVALID_ITEM` is `apiError.purchase.invalidItem`).
+
+```java
+try {
+    purchaseId = this.cart.commit(this.app.getSession());
+} catch (ApiException caught) {
+    if (caught.is(PurchaseError.PRODUCT_NOT_FOUND)) {
+        this.alertProductNotFound();
+        return;
+    }
+    throw caught;
+}
+```
+
+#### Adding an action
+
+1. **The action**, in `br.com.wdc.store.api.<subject>`: private request fields with `@Schema`, fluent `withXxx(...)` setters and `xxx()` readers; `run(ApiSession)` with `@Operation` (and `@Public` only for what an anonymous user may take); a static `RUN` (`AtomicReference<ApiRun<Xxx, R>>`) that starts as `Xxx::remote`; and `remote`, one straight-line `HttpCall.current()` call — the method, the route, `.path(...)`/`.query(...)` or `.body(value, codec)`, `.errors(...)` with the subject's items it may answer, and `.call(session, answerCodec)`. No branch may change any of these: the server records the call once to learn the route.
+2. **Its records**, in the same package, each with its `JsonCodec` (`CODEC`), written by hand over `ExtensibleObjectOutput/Input` — the contract compiles to TeaVM, so no reflection.
+3. **An error item**, if the action has a failure of its own: a new item in the subject's enum (`PurchaseError`), with its HTTP status and message, and its text in the catalog of every language (`apiError.<subject>.<name>`, then `GenerateMessages`; `ApiErrorTextsTest` fails without it).
+4. **The implementation**, `XxxImpl implements ApiImpl<Xxx, R>` in `br.com.wdc.store.api.impl.<subject>`: it takes the user from `ApiContext` (`context.requireUser()`), never from the request, scopes every id it receives to that user, reaches the repositories through their `BEAN`, and throws `ApiException(item)` for an expected failure. Register it in `StoreApiImpls.registry(...)`: the start refuses an action without an implementation, and an implementation without an action.
+5. **The contract**: run `GenerateOpenApi` (`store.scripts`) to write `docs/openapi.json` again; `OpenApiSpecTest` fails while the committed document differs from the actions.
+6. **A test** of the action (`StoreActionTest`), in the process and over REST.
 
 ### DTOs (structs)
 
 `Serializable` objects used to transfer data between layers:
 
 - **Public fields** (no getters/setters) — except `Subject`, which keeps its fields private behind getters
-- **`projection()`** (static, in the DTOs built from an entity: `Subject`, `ProductInfo`, `ReceiptItem`) — returns an entity instance indicating which fields to load
-- **`create(...)`** (static) — factory that converts from the entity (or, for `CartItem`, from a `ProductInfo` and a quantity) to the DTO
+- **`of(...)`** (static) — factory that converts from the action's answer (`ProductInfo.of(ProductItem)`, `Subject.of(SessionUser)`, `ReceiptForm.of(Receipt)`); `CartItem.create(ProductInfo, quantity)` builds a cart row
 
 | DTO | Package | Main fields |
 |-----|--------|------------------|
@@ -243,7 +263,7 @@ In-memory cart manager with an event system, kept across page reloads through a 
 - `modifyProductQuantity(productId, quantity)` — changes the quantity, within the same bound; `null` when the product is not in the cart
 - `reprice(prices)` — takes the current prices and drops the products gone, before a purchase ([ADR 0038](../../../docs/adr/0038-the-cart-buys-at-the-total-it-shows.md))
 - `removeProduct(productId)` — removes an item
-- `commit(Subject)` — persists the purchase through `PurchaseCreate` (one transaction) and returns its id
+- `commit(ApiSession)` — buys what the cart holds through `PurchaseCreate` (one action, one transaction on the server) and returns the purchase id
 - `addCommitListener(ThrowingRunnable)` / `addChangeListener(ThrowingRunnable)` — listeners to reload panels
 - `snapshot(userId)` / `Snapshot.parse(text)` — the kept form of the cart (`userId|productId:quantity,...`; names and prices are read again from the products on restore)
 
@@ -257,8 +277,6 @@ graph TD
     feature["presenter/restricted/&lt;feature&gt;/"]
     feature --> Presenter["&lt;Feature&gt;Presenter.java"]
     feature --> Scope["&lt;Feature&gt;Scope.java"]
-    feature --> calls["calls/ (optional)"]
-    calls --> Call["&lt;Thing&gt;Query.java, &lt;Thing&gt;Save.java"]
     feature --> structs["structs/ (optional)"]
     structs --> DTO["&lt;FeatureDTO&gt;.java"]
 ```
@@ -284,9 +302,28 @@ public class XxxPresenter extends AbstractCubePresenter<StoreApplication, XxxSco
 }
 ```
 
+### Loads off the turn of the actions
+
+A load the screen need not wait for is a `Delivery` (ADR 0044): the presenter makes it once, in a field, with what to do with the answer and with a failure, and starts it as often as the screen needs. The Home loads its products and its purchases so:
+
+```java
+private final Delivery<PurchasePage> purchasesLoad = delivery(this::showPurchases,
+        caught -> loadFailed("purchases", caught));
+
+private void loadPurchases() {
+    var call = new PurchasesPageQuery()
+            .withPage(panel.page.get())
+            .withPageSize(panel.pageSize.get());
+    var session = this.app.getSession();
+    this.purchasesLoad.start(() -> call.run(session));
+}
+```
+
+The call runs off the turn: the Home keeps answering clicks and Back while it runs. Its answer comes in a turn of its own, guarded as an action is; only the last start's answer is shown (the page asked last), none once the presenter is released, and a start inside a navigation waits for the navigation to be accepted. The call reads nothing of the scope: what it needs is read before `start`, in the turn.
+
 ### Error pattern
 
-Presenters do not throw exceptions to the view. Instead, they use `errorCode` + `errorMessage` in the Scope — and `set` already requests the redraw. The message is a `Message` (a catalog key and its arguments), made by the generated factories of `Messages` ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)); the presenter carries no text, and each view shows it in the user's language:
+Presenters do not throw exceptions to the view. Instead, they use `errorCode` + `errorMessage` in the Scope — and `set` already requests the redraw. The message is a `Message` (a catalog key and its arguments), made by the generated factories of `Messages` ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), typed by the placeholders (`Messages.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY)` takes a `Number`); the presenter carries no text, and each view shows it in the user's language, numbers and dates formatted:
 
 ```java
 private void alertProductNotFound() {
@@ -301,20 +338,23 @@ Unexpected errors do not need `try/catch`: actions are guarded. Each action is a
 // CartScope.java
 public class CartScope extends Scope {
     // ...
+    @Event(1)
     public Action onBuy = Action.NOOP;
+    @Event(3)
     public Action onOpenProducts = Action.NOOP;
 }
 
 public CartPresenter(StoreApplication app) {
-    super(app);
+    super(app, new CartScope());
     this.cart = app.getCart();
-    this.scope.onBuy = action(1, this::buy);   // buy() only handles InvalidCartItemException and OfflineException
+    this.scope.onBuy = action(1, this::buy);   // buy() handles only the ApiException items it has a message for
     this.scope.onOpenProducts = action(3, () -> new HomeKeys(this.app).flip());
 }
 
-// a row (segment) gets its own actions, reading the formData
+// a row (segment) gets its own actions, reading the formData; CartItemScope declares
+// @Event(value = 2, params = "p.quantity") on onModifyQuantity
 row.onModifyQuantity = actionOf(row, 2, FormParam.asInteger("p.quantity"),
         quantity -> this.modifyQuantity(productId, quantity));
 ```
 
-The view triggers the action through the scope it draws (`scope.onBuy.run()`), and the scope's remote skeleton (`scope.skeleton(CLASS_ID)`) maps the event code to it; a scope that reads form fields on sync does it with `scope.onSync(formData -> ...)` in the constructor (`LoginPresenter`).
+The view triggers the action through the scope it draws (`scope.onBuy.run()`), and the scope's remote skeleton (`scope.skeleton(CLASS_ID)`) maps the event code to it; a scope that reads form fields on sync does it with `scope.onSync(formData -> ...)` in the constructor (`LoginPresenter`), and marks the prop `@FormField`. The scope declares each code and its form data names (`@Event`), and a binding that does not match fails when the presenter is made; the remote clients' constants are generated from these declarations (`GenerateViewContract`: `StoreViewContract`, `view-contract.ts`, `view_contract.dart`, checked by `ViewContractTest`; ADR 0043).

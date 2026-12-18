@@ -91,16 +91,10 @@
 			<scope>test</scope>
 		</dependency>
 
-		<!-- REST API server + client for integration tests -->
+		<!-- The store's actions, in this process and over HTTP -->
 		<dependency>
 			<groupId>${project.groupId}</groupId>
-			<artifactId>persistence.rest</artifactId>
-			<version>${project.version}</version>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>${project.groupId}</groupId>
-			<artifactId>persistence.client</artifactId>
+			<artifactId>br.com.wdc.store.api.impl</artifactId>
 			<version>${project.version}</version>
 			<scope>test</scope>
 		</dependency>

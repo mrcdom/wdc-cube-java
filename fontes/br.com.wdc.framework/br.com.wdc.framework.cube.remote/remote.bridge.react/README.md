@@ -19,7 +19,8 @@ src/
     ClientStorage.ts          # ClientStorage contract + InMemoryClientStorage; secure entries use the "sec." prefix
     EncryptedLocalStorage.ts  # localStorage entries under "<syncNamespace>sec.", encrypted at rest
     FlushRequestContext.ts    # Connection lifecycle (handshake, bootstrap, refusal of the version), serialization
-                              # and delivery of events to the host
+                              # and delivery of events to the host, the host's messages applied in order (and held
+                              # while a navigation's loads are pending)
     ReconnectController.ts    # Linear backoff on WS reconnection: min(2000·n, 120000) ms
     ViewGarbageCollector.ts   # Cleanup of deallocated views
     types.ts                  # Shared types (BrowserScope, ViewProps, ...)
@@ -51,6 +52,10 @@ bridge.setFormField(vsid, "p.userName", userName)
 bridge.setSecretFormField(vsid, "p.password", password) // ciphered when its request goes out
 bridge.submit(vsid, 1)
 ```
+
+## Pending Loads
+
+A navigation whose loads are still on their way comes in a message with `uri` and `"pending": true` ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md) §9.3). The bridge holds it, with every message after it, until one comes without `"pending": true`, or `PENDING_HOLD_MS` (1000 ms) pass; then it applies them all, in order, in one drawing: the user keeps seeing the screen they were on, then sees the new one with its data. Everything in a held message waits — scopes, `uri`, storage, released views, the requests it answers (the "submitting" indicator stays meanwhile). A message with `"pending": true` and no `uri` is applied at once. When the connection ends, what is held is applied then, with the key of the connection it came on: the host counts it as delivered — its storage and the requests it answered must not be lost.
 
 ## Security
 

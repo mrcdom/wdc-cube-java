@@ -13,7 +13,7 @@ if [[ "$1" == "--full" ]]; then
 
     JAVA_HOME=$JAVA25_HOME mvn -f "$FRAMEWORK_DIR/pom.xml" clean install -DskipTests -q
     JAVA_HOME=$JAVA25_HOME mvn -f "$STORE_DIR/pom.xml" clean install \
-        -pl br.com.wdc.store.domain,br.com.wdc.store.persistence,:persistence.client,br.com.wdc.store.presentation \
+        -pl br.com.wdc.store.presentation -am \
         -DskipTests -q
     echo "=== Dependencies installed ==="
 fi

@@ -13,7 +13,8 @@ graph TD
     root --> codegen["codegen/"]
     codegen --> Gen["GenerateJooqSchema.java<br/><small>Generates the jOOQ classes from DBCreate</small>"]
     codegen --> GenTokens["GenerateDesignTokens.java, GenerateMessages.java<br/><small>The tokens and the UI texts for every view technology</small>"]
-    codegen --> GenApi["GenerateOpenApi.java<br/><small>The REST API's contract, docs/openapi.json</small>"]
+    codegen --> GenApi["GenerateOpenApi.java<br/><small>The actions' contract, docs/openapi.json</small>"]
+    codegen --> GenView["GenerateViewContract.java<br/><small>The remote views' contract, for every client</small>"]
 ```
 
 ## DBCreate — the schema
@@ -77,13 +78,22 @@ mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
     -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateMessages"
 ```
 
-## GenerateOpenApi — the REST API's contract
+## GenerateOpenApi — the API's contract
 
-`GenerateOpenApi` writes the OpenAPI document of the REST API (`RepositoryApiDocs`, in `persistence.rest`) to `docs/openapi.json`, at the repository's root. The file is the API's contract, committed: a change to the API, including a field removed from the domain and from its documentation at once, shows there as a diff. `OpenApiSpecTest` fails while the file does not match the code; after reviewing the change, generate it again from `fontes/`:
+`GenerateOpenApi` writes the OpenAPI document of the store's actions (the registry of `StoreApiImpls`, written by `OpenApiWriter`) to `docs/openapi.json`, at the repository's root. The file is the API's contract, committed: a change to an action — its route, its request, its answer, the errors it declares — shows there as a diff. `OpenApiSpecTest` fails while the file does not match the code; after reviewing the change, generate it again from `fontes/`:
 
 ```bash
 mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
     -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateOpenApi"
+```
+
+## GenerateViewContract — the remote views' contract
+
+`GenerateViewContract` reads the presentation's scopes: for each one with a `CLASS_ID`, the class id, the event code of each action a client fires and the form data names it reads (`@Event`), and the props the client writes back (`@FormField`). It writes one group of constants per scope (`CartItemScope.CLASS_ID`, `ON_MODIFY_QUANTITY`, `P_QUANTITY`) to `view-contract.ts` (React), `view_contract.dart` (Flutter) and a `StoreViewContract` in Java 8 syntax for the TeaVM, SWT, Codename One and probe clients. The files are committed; `ViewContractTest` fails while they do not match the scopes. After changing a scope's events, generate them again from `fontes/`:
+
+```bash
+mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
+    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateViewContract"
 ```
 
 ## Dependencies
@@ -91,9 +101,9 @@ mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
 | Artifact | Role |
 |----------|------|
 | `persistence.impl` | Generated jOOQ classes, `StoreDSLContext`, repositories used by `DBReset`, seed images |
-| `persistence.rest` | `RepositoryApiDocs`, the OpenAPI document `GenerateOpenApi` writes |
+| `br.com.wdc.store.api.impl` | `StoreApiImpls`, whose actions `GenerateOpenApi` documents (and, through it, `framework-api-server`'s `OpenApiWriter`) |
 | `framework-jooq` | `JsonDialect` |
 | `jooq-codegen` | Code generator used by `GenerateJooqSchema` |
 | `h2` | Database driver (in-memory database of the generator, local database) |
 | `logback-classic` | Logging |
-| `br.com.wdc.store.presentation` | Declared in the pom; no class of this module imports it |
+| `br.com.wdc.store.presentation` | The scopes `GenerateViewContract` reads |

@@ -19,6 +19,7 @@ import com.codename1.ui.plaf.RoundRectBorder;
 import com.codename1.ui.util.UITimer;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.PurchasesPanelScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -30,19 +31,16 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Json;
 import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 
 /**
- * Purchase history panel (classId {@value #CLASS_ID}) — header, paginated purchase list
+ * Purchase history panel (classId {@value PurchasesPanelScope#CLASS_ID}) — header, paginated purchase list
  * (each item opens the receipt) and page navigation. The server only loads the data after the view
- * reports how many items fit in the available height ({@value #EVT_PAGE_SIZE}); that measurement is
- * redone on every resize and the notification is <b>debounced</b> so as not to flood the backend.
+ * reports how many items fit in the available height
+ * ({@value PurchasesPanelScope#ON_ITEM_SIZE_CAPACITY_CHANGED}); that measurement is redone on every resize and the
+ * notification is <b>debounced</b> so as not to flood the backend.
  */
 public class PurchasesPanelCn1View extends AbstractCn1View {
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
-    public static final String CLASS_ID = "b3c4d5e6f7a8";
-    private static final int EVT_OPEN_RECEIPT = 1;
-    private static final int EVT_PAGE_CHANGE = 2;
-    private static final int EVT_PAGE_SIZE = 3;
 
     /** Estimated height (mm) of an item before measuring the first rendered one — density-independent. */
     private static final float DEFAULT_ITEM_H_MM = 15f;
@@ -275,8 +273,8 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
         if (capacity != lastCapacity) {
             lastCapacity = capacity;
             Map<String, Object> form = new HashMap<>();
-            form.put("p.capacity", capacity);
-            submit(EVT_PAGE_SIZE, form);
+            form.put(PurchasesPanelScope.P_CAPACITY, capacity);
+            submit(PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED, form);
         }
     }
 
@@ -287,13 +285,13 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
             return;
         }
         Map<String, Object> form = new HashMap<>();
-        form.put("p.page", target);
-        submit(EVT_PAGE_CHANGE, form);
+        form.put(PurchasesPanelScope.P_PAGE, target);
+        submit(PurchasesPanelScope.ON_PAGE_CHANGE, form);
     }
 
     private void openReceipt(long purchaseId) {
         Map<String, Object> form = new HashMap<>();
-        form.put("p.purchaseId", purchaseId);
-        submit(EVT_OPEN_RECEIPT, form);
+        form.put(PurchasesPanelScope.P_PURCHASE_ID, purchaseId);
+        submit(PurchasesPanelScope.ON_OPEN_RECEIPT, form);
     }
 }

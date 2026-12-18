@@ -8,15 +8,14 @@ import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.home.ProductsPanelSharedView;
 
 public class ProductsPanelView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = HomeScope.ProductsPanelScope.CLASS_ID;
-
-    private static final int ON_OPEN_PRODUCT = 1;
+    public static final String VIEW_ID = StoreViewContract.ProductsPanelScope.CLASS_ID;
 
     private final ProductsPanelSharedView shared;
     private final HomeScope.ProductsPanelScope adaptedScope = new HomeScope.ProductsPanelScope();
@@ -27,8 +26,8 @@ public class ProductsPanelView extends AbstractRemoteView {
         this.shared = new ProductsPanelSharedView();
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.onOpenProduct = id -> {
-            setFormField("p.productId", id);
-            submit(ON_OPEN_PRODUCT);
+            setFormField(StoreViewContract.ProductsPanelScope.P_PRODUCT_ID, id);
+            submit(StoreViewContract.ProductsPanelScope.ON_OPEN_PRODUCT);
         };
     }
 

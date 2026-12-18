@@ -13,6 +13,7 @@ import com.codename1.ui.layouts.FlowLayout;
 import com.codename1.ui.plaf.RoundBorder;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.CartScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -27,7 +28,7 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.BackButton;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * Cart (classId {@value #CLASS_ID}) — mirrors React: card with header and, depending on the state,
+ * Cart (classId {@value CartScope#CLASS_ID}) — mirrors React: card with header and, depending on the state,
  * the <b>empty state</b> (round icon + "Your cart is empty" + "View products") or the <b>item list</b>
  * (name | stepper | subtotal | remove), with total and actions (Continue shopping / Checkout).
  */
@@ -35,9 +36,6 @@ public class CartCn1View extends AbstractCn1View {
 
     private static final CartSel sel = CartSel.INSTANCE;
 
-    public static final String CLASS_ID = "7eb485e5f843";
-    private static final int EVT_BUY = 1;
-    private static final int EVT_BACK = 3;
 
     /** Side (mm) of the empty state's round icon — density-independent (see util.Px). */
     private static final float EMPTY_ICON_MM = 20f;
@@ -97,7 +95,7 @@ public class CartCn1View extends AbstractCn1View {
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.CART_VIEW_PRODUCTS));
-                    b.addActionListener(e -> submit(EVT_BACK));
+                    b.addActionListener(e -> submit(CartScope.ON_OPEN_PRODUCTS));
                     FontImage.setMaterialIcon(b, FontImage.MATERIAL_VIEW_MODULE, 3.5f);
                 });
             });
@@ -122,11 +120,12 @@ public class CartCn1View extends AbstractCn1View {
             // the text; when expanded they sit side by side. Same pattern as ProductCn1View's actions.
             dom.container(new FlowLayout(Component.CENTER, Component.CENTER), null, actions -> {
                 actions.setUIID(sel.CART_ACTIONS);
-                dom.add(new BackButton(Texts.text(StoreMessages.CART_CONTINUE_SHOPPING), () -> submit(EVT_BACK)), null);
+                dom.add(new BackButton(Texts.text(StoreMessages.CART_CONTINUE_SHOPPING),
+                        () -> submit(CartScope.ON_OPEN_PRODUCTS)), null);
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.CART_CHECKOUT));
-                    b.addActionListener(e -> submit(EVT_BUY));
+                    b.addActionListener(e -> submit(CartScope.ON_BUY));
                     FontImage.setMaterialIcon(b, FontImage.MATERIAL_CHECK_CIRCLE, 3.5f);
                 });
             });

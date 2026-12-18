@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_commons/flutter_commons.dart';
+import 'package:flutter_commons/src/generated/messages.dart' as messages;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -44,6 +45,63 @@ void main() {
     StoreI18n.init('en-US');
     expect(StoreI18n.message(wire), 'Too many failed sign-ins. Try again in 30 s.');
     expect(StoreI18n.message(null), '');
+  });
+
+  test('a number argument is grouped with the separators of each language', () {
+    expect(messages.numberText('en-US', '1234567.25'), '1,234,567.25');
+    expect(messages.numberText('pt-BR', '1234567.25'), '1.234.567,25');
+    expect(messages.numberText('en-US', '-3'), '-3');
+    expect(messages.numberText('pt-BR', '999'), '999');
+    StoreI18n.init('pt-BR');
+    expect(StoreI18n.text(MessageKeys.errorCartQuantityAboveMaximum, {'max': '9999'}), contains('máximo 9.999 de'));
+    StoreI18n.init('en-US');
+    expect(StoreI18n.text(MessageKeys.errorCartQuantityAboveMaximum, {'max': '9999'}), contains('at most 9,999 of'));
+  });
+
+  test('date and date-time arguments follow the patterns of each language', () {
+    expect(messages.dateText('en-US', '2026-12-18'), '12/18/2026');
+    expect(messages.dateText('pt-BR', '2026-12-18'), '18/12/2026');
+
+    // the date-time shows in the device's time zone
+    final local = DateTime.utc(2026, 12, 18, 13, 40).toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final amPm = local.hour < 12 ? 'AM' : 'PM';
+    expect(messages.dateTimeText('en-US', '2026-12-18T13:40:00Z'),
+        '${two(local.month)}/${two(local.day)}/${local.year} $hour12:${two(local.minute)} $amPm');
+    expect(messages.dateTimeText('pt-BR', '2026-12-18T10:40:00.250-03:00'),
+        '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}');
+  });
+
+  test('a value that does not read as its type shows as it is', () {
+    expect(messages.numberText('en-US', '12a'), '12a');
+    expect(messages.numberText('en-US', '1e3'), '1e3');
+    expect(messages.dateText('en-US', '2026-02-30'), '2026-02-30');
+    expect(messages.dateText('en-US', '18/12/2026'), '18/12/2026');
+    expect(messages.dateTimeText('en-US', '2026-12-18 13:40'), '2026-12-18 13:40');
+    StoreI18n.init('en-US');
+    expect(StoreI18n.message({
+      'key': MessageKeys.errorSigninTooManySeconds,
+      'args': {'seconds': 'soon'},
+    }), 'Too many failed sign-ins. Try again in soon s.');
+  });
+
+  test('a nested message is shown in the same language', () {
+    final wire = {
+      'key': MessageKeys.errorUnexpectedWithCause,
+      'args': {
+        'cause': {
+          'key': MessageKeys.errorSigninTooManySeconds,
+          'args': {'seconds': '1500'},
+        },
+      },
+    };
+    StoreI18n.init('en-US');
+    expect(StoreI18n.message(wire), 'An unexpected error occurred: Too many failed sign-ins. Try again in 1,500 s.');
+    StoreI18n.init('pt-BR');
+    expect(StoreI18n.message(wire),
+        'Ocorreu um erro inesperado: Muitas tentativas de entrada sem sucesso. Tente de novo em 1.500 s.');
+    expect(StoreI18n.message({'key': MessageKeys.errorAccessDenied, 'args': {'reason': null}}), 'Acesso negado: ');
   });
 
   testWidgets('a status banner draws the error tokens and the translated OK', (tester) async {

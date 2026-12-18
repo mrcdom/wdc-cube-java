@@ -1,0 +1,185 @@
+package br.com.wdc.framework.cube;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.Test;
+
+public class DeliveryTest {
+
+    /** Holds each call until the test runs it, in the order the test chooses. */
+    static class HeldApp extends GuardedActionTest.RecordingApp {
+        final List<Runnable> held = new ArrayList<>();
+        int settled;
+
+        @Override
+        protected void startOffTurn(Runnable call) {
+            held.add(call);
+        }
+
+        @Override
+        protected void deliveriesSettled() {
+            settled++;
+        }
+    }
+
+    static class PagePresenter extends AbstractCubePresenter<HeldApp, EmptyScope> {
+        final List<String> shown = new ArrayList<>();
+        final Delivery<String> page = delivery(shown::add, failure -> shown.add("failed: " + failure.getMessage()));
+
+        PagePresenter(HeldApp app) {
+            super(app, new EmptyScope());
+        }
+
+        void ask(String answer) {
+            app.runExclusively(() -> page.start(() -> answer));
+        }
+    }
+
+    @Test
+    public void theAnswerComesInATurnOfItsOwn_guarded_andTheCountFollowsIt() {
+        var app = new HeldApp();
+        var p = new PagePresenter(app);
+
+        p.ask("page 1");
+        assertEquals("Started, not answered", 1, app.deliveriesPending());
+        assertEquals(List.of(), p.shown);
+
+        app.held.get(0).run();
+        assertEquals(List.of("page 1"), p.shown);
+        assertEquals(0, app.deliveriesPending());
+        assertEquals(1, app.settled);
+        assertEquals("An answer republishes the address, as an action does", 1, app.historyUpdates);
+    }
+
+    @Test
+    public void onlyTheLastStartsAnswerIsApplied() {
+        var app = new HeldApp();
+        var p = new PagePresenter(app);
+        p.ask("page 1");
+        p.ask("page 2");
+        assertEquals(2, app.deliveriesPending());
+
+        app.held.get(1).run();
+        app.held.get(0).run();
+        assertEquals("The page asked last, not the one that came last", List.of("page 2"), p.shown);
+        assertEquals(0, app.deliveriesPending());
+        assertEquals(1, app.settled);
+    }
+
+    @Test
+    public void aCancelledStart_isNotApplied() {
+        var app = new HeldApp();
+        var p = new PagePresenter(app);
+        p.ask("page 1");
+        p.page.cancel();
+        app.held.get(0).run();
+        assertEquals(List.of(), p.shown);
+        assertEquals(0, app.deliveriesPending());
+    }
+
+    @Test
+    public void aReleasedPresenter_getsNoAnswer() {
+        var app = new HeldApp();
+        var p = new PagePresenter(app);
+        p.ask("page 1");
+        p.markReleased();
+        app.held.get(0).run();
+        assertEquals(List.of(), p.shown);
+        assertEquals(0, app.deliveriesPending());
+    }
+
+    @Test
+    public void aFailedCall_goesToFailed_andWhatFailedDoesNotHandle_toTheApplication() {
+        var theApp = new HeldApp();
+        var shown = new ArrayList<String>();
+        class Failing extends AbstractCubePresenter<HeldApp, EmptyScope> {
+            final Delivery<String> load = delivery(shown::add, failure -> {
+                throw new IllegalStateException("not handled");
+            });
+
+            Failing() {
+                super(theApp, new EmptyScope());
+            }
+        }
+        var p = new Failing();
+        theApp.runExclusively(() -> p.load.start(() -> {
+            throw new java.io.IOException("offline");
+        }));
+        theApp.held.get(0).run();
+        assertEquals(List.of(), shown);
+        assertEquals(1, theApp.failures.size());
+        assertEquals("not handled", theApp.failures.get(0).getMessage());
+        assertEquals(0, theApp.deliveriesPending());
+    }
+
+    @Test
+    public void theScreenKeepsAnswering_whileTheCallRuns() throws Exception {
+        var theApp = new GuardedActionTest.RecordingApp();
+        var inCall = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var answered = new CountDownLatch(1);
+        var shown = new ArrayList<String>();
+        class Slow extends AbstractCubePresenter<GuardedActionTest.RecordingApp, EmptyScope> {
+            final Delivery<String> load = delivery(value -> {
+                shown.add(value);
+                answered.countDown();
+            }, failure -> { });
+
+            Slow() {
+                super(theApp, new EmptyScope());
+            }
+        }
+        var p = new Slow();
+        theApp.runExclusively(() -> p.load.start(() -> {
+            inCall.countDown();
+            release.await();
+            return "loaded";
+        }));
+        assertTrue(inCall.await(5, TimeUnit.SECONDS));
+        // another action runs while the call waits
+        theApp.runExclusively(() -> shown.add("clicked"));
+        release.countDown();
+        assertTrue(answered.await(5, TimeUnit.SECONDS));
+        assertEquals(List.of("clicked", "loaded"), shown);
+    }
+
+    @Test
+    public void atMostSoManyCallsRunAtOnce() throws Exception {
+        var theApp = new GuardedActionTest.RecordingApp();
+        var running = new AtomicInteger();
+        var most = new AtomicInteger();
+        int calls = CubeApplication.MAX_DELIVERIES_RUNNING * 3;
+        var done = new CountDownLatch(calls);
+        class Many extends AbstractCubePresenter<GuardedActionTest.RecordingApp, EmptyScope> {
+            Many() {
+                super(theApp, new EmptyScope());
+            }
+
+            void startOne() {
+                delivery(value -> done.countDown(), failure -> done.countDown()).start(() -> {
+                    most.accumulateAndGet(running.incrementAndGet(), Math::max);
+                    Thread.sleep(20);
+                    running.decrementAndGet();
+                    return "x";
+                });
+            }
+        }
+        var p = new Many();
+        theApp.runExclusively(() -> {
+            for (int i = 0; i < calls; i++) {
+                p.startOne();
+            }
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        assertTrue("at most " + CubeApplication.MAX_DELIVERIES_RUNNING + ", saw " + most.get(),
+                most.get() <= CubeApplication.MAX_DELIVERIES_RUNNING);
+        assertEquals(0, theApp.deliveriesPending());
+    }
+}

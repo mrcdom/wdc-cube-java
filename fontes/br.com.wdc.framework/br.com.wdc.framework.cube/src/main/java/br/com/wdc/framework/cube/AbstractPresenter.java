@@ -21,7 +21,8 @@ import br.com.wdc.framework.commons.function.ThrowingRunnable;
  * <p>
  * An action a remote client fires is bound with its <b>event code</b>, and with how to read its values from the form
  * data ({@link FormParam}): {@code actionOf(2, FormParam.asLong("p.productId"), this::removeProduct)}. The code is the
- * contract with the client; the scope's skeleton ({@link Scope#skeleton}) dispatches by it.
+ * contract with the client: the scope declares it on the action field ({@link Event}), and binding a code the scope does
+ * not declare, or with other values, fails here. The scope's skeleton ({@link Scope#skeleton}) dispatches by it.
  * <p>
  * The presenter is made with its scope, typed: {@code super(app, new CartScope())}. It is there from the first line of
  * the subclass's constructor, bound to the application (while a navigation runs, its changes go to the navigation's
@@ -33,6 +34,8 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     /** The actions a remote client fires, by event code. */
     private final Map<Integer, Consumer<Map<String, Object>>> events = new HashMap<>();
+
+    private volatile boolean released;
 
     /** The scope this presenter shows, given when it is made: the actions bound with an event code go to it. */
     public final S scope;
@@ -92,12 +95,14 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     // :: Actions a remote client fires, by event code
 
     protected final Action action(int eventCode, ThrowingRunnable fn) {
+        DeclaredEvents.check(scope.getClass(), eventCode);
         var action = action(fn);
         onEvent(eventCode, formData -> action.run());
         return action;
     }
 
     protected final <T> ActionOf<T> actionOf(int eventCode, FormParam<T> param, ThrowingConsumer<T> fn) {
+        DeclaredEvents.check(scope.getClass(), eventCode, param);
         var action = actionOf(fn);
         onEvent(eventCode, formData -> action.run(param.read(formData)));
         return action;
@@ -105,6 +110,7 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     protected final <T, U> ActionOf2<T, U> actionOf2(int eventCode, FormParam<T> first, FormParam<U> second,
             ThrowingBiConsumer<T, U> fn) {
+        DeclaredEvents.check(scope.getClass(), eventCode, first, second);
         var action = actionOf2(fn);
         onEvent(eventCode, formData -> action.run(first.read(formData), second.read(formData)));
         return action;
@@ -117,12 +123,14 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     // :: Actions of a segment (a scope inside the presenter's scope), by event code
 
     protected final Action action(Scope target, int eventCode, ThrowingRunnable fn) {
+        DeclaredEvents.check(target.getClass(), eventCode);
         var action = action(fn);
         target.onEvent(eventCode, formData -> action.run(), target.getClass().getSimpleName());
         return action;
     }
 
     protected final <T> ActionOf<T> actionOf(Scope target, int eventCode, FormParam<T> param, ThrowingConsumer<T> fn) {
+        DeclaredEvents.check(target.getClass(), eventCode, param);
         var action = actionOf(fn);
         target.onEvent(eventCode, formData -> action.run(param.read(formData)), target.getClass().getSimpleName());
         return action;
@@ -130,10 +138,40 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     protected final <T, U> ActionOf2<T, U> actionOf2(Scope target, int eventCode, FormParam<T> first,
             FormParam<U> second, ThrowingBiConsumer<T, U> fn) {
+        DeclaredEvents.check(target.getClass(), eventCode, first, second);
         var action = actionOf2(fn);
         target.onEvent(eventCode, formData -> action.run(first.read(formData), second.read(formData)),
                 target.getClass().getSimpleName());
         return action;
+    }
+
+    // :: Calls off the turn of the actions
+
+    /**
+     * A call whose answer comes back later, off the turn of the actions ({@link Delivery}): {@code done} gets the
+     * answer, {@code failed} the failure, each guarded as an action is.
+     */
+    protected final <T> Delivery<T> delivery(ThrowingConsumer<T> done, ThrowingConsumer<Exception> failed) {
+        return new Delivery<>(this, done, failed);
+    }
+
+    /** Whether the navigation let go of this presenter: an answer that comes after it is not applied. */
+    public final boolean isReleased() {
+        return this.released;
+    }
+
+    final void markReleased() {
+        this.released = true;
+    }
+
+    /** Runs {@code body} in a turn of the actions, as an action does: guarded, then the address republished. */
+    final void guarded(ThrowingRunnable body) {
+        try {
+            body.runThrows();
+        } catch (Exception caught) {
+            this.onActionFailure(caught);
+        }
+        this.afterAction();
     }
 
     /** A failure the action did not handle. */

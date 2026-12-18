@@ -7,10 +7,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
-import br.com.wdc.store.domain.exception.InvalidCartItemException;
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
-import br.com.wdc.store.presentation.presenter.restricted.cart.calls.PurchaseCreate;
+import br.com.wdc.store.api.purchase.PurchaseCreate;
+import br.com.wdc.store.api.purchase.PurchaseLine;
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 
@@ -195,11 +195,18 @@ public class CartManager {
         return modified;
     }
 
-    public Long commit(Subject subject) throws InvalidCartItemException {
+    /**
+     * Buys what the cart holds, as the session's user, and empties it. Each item costs what its product costs when the
+     * purchase is recorded: the cart's price is what the screen showed, not what is charged.
+     */
+    public Long commit(ApiSession session) {
+        var lines = new ArrayList<PurchaseLine>();
+        for (var item : this.cart) {
+            lines.add(new PurchaseLine(item.id, item.quantity));
+        }
         var purchaseId = new PurchaseCreate()
-                .withUserId(subject.getId())
-                .withItems(this.cart)
-                .run();
+                .withLines(lines)
+                .run(session);
         this.clear();
 
         for (var listener : new ArrayList<>(this.changeListenerMap.values())) {

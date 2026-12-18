@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../widgets/page_card.dart';
@@ -9,14 +10,11 @@ import '../widgets/status_banner.dart';
 import '../widgets/view_header.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 
-/// Actions
-const _onOpenProducts = 1;
-
 /// ReceiptView — purchase receipt display.
 class ReceiptView extends BaseView {
   const ReceiptView({super.key, required super.vsid});
 
-  static const viewId = 'e8d0bd8ae3bc';
+  static const viewId = ReceiptScope.classId;
 
   @override
   State<ReceiptView> createState() => _ReceiptViewState();
@@ -157,6 +155,6 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
   }
 
   void _emitOpenProducts() {
-    submit(_onOpenProducts);
+    submit(ReceiptScope.onOpenProducts);
   }
 }

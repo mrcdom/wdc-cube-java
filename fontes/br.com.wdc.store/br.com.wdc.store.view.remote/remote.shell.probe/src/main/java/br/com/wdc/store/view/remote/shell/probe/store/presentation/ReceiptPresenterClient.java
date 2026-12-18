@@ -9,25 +9,21 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.ReceiptScope;
 
 /**
- * Client mirror of {@code ReceiptPresenter} (classId {@value #CLASS_ID}).
- *
- * <pre>
- * Events:
- *   1 → onOpenProducts()   no params
- * </pre>
+ * Client mirror of {@code ReceiptPresenter} (classId {@value ReceiptScope#CLASS_ID}).
+ * <p>
+ * Events: {@link ReceiptScope}.
  */
 public class ReceiptPresenterClient extends AbstractPresenterClient {
 
-    public static final String CLASS_ID = "e8d0bd8ae3bc";
-
     public static Optional<ReceiptPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(CLASS_ID, ReceiptPresenterClient.class);
+        return client.firstPresenterByClass(ReceiptScope.CLASS_ID, ReceiptPresenterClient.class);
     }
 
     public static List<ReceiptPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(CLASS_ID, ReceiptPresenterClient.class);
+        return client.presentersByClass(ReceiptScope.CLASS_ID, ReceiptPresenterClient.class);
     }
 
     public ReceiptPresenterClient(HostClient client, String vsid) {
@@ -38,7 +34,7 @@ public class ReceiptPresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code ReceiptPresenter.onOpenProducts()}. */
     public HostResponse onOpenProducts() throws InterruptedException, TimeoutException {
-        return submit(1);
+        return submit(ReceiptScope.ON_OPEN_PRODUCTS);
     }
 
     // :: Scope accessors

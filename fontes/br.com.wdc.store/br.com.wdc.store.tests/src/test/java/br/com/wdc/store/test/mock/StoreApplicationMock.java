@@ -61,6 +61,12 @@ public class StoreApplicationMock extends StoreApplication {
         });
     }
 
+    /** A load off the turn runs at once, on the caller's thread: the tests see its answer when the action returns. */
+    @Override
+    protected void startOffTurn(Runnable call) {
+        call.run();
+    }
+
     @Override
     protected Map<Integer, CubePresenter> createPresenterMap() {
         return new ConcurrentHashMap<>();

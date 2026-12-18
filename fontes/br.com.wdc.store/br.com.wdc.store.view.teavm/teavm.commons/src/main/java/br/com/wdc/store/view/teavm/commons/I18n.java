@@ -1,7 +1,6 @@
 package br.com.wdc.store.view.teavm.commons;
 
 import java.util.LinkedHashMap;
-import java.util.Map;
 
 import org.teavm.jso.JSBody;
 
@@ -55,20 +54,11 @@ public final class I18n {
     }
 
     /**
-     * The message that travels over the bridge as {@code {"key": ..., "args": {...}}}; {@code null} when the value is
-     * not one.
+     * The message that travels over the bridge as {@code {"key": ..., "args": {...}}}, its nested messages alike;
+     * {@code null} when the value is not one.
      */
     public static Message message(Object wire) {
-        if (!(wire instanceof Map<?, ?> map) || !(map.get("key") instanceof String key) || key.isEmpty()) {
-            return null;
-        }
-        var args = new LinkedHashMap<String, String>();
-        if (map.get("args") instanceof Map<?, ?> wireArgs) {
-            for (var entry : wireArgs.entrySet()) {
-                args.put(String.valueOf(entry.getKey()), entry.getValue() != null ? String.valueOf(entry.getValue()) : "");
-            }
-        }
-        return new Message(key, args);
+        return Message.fromWire(wire);
     }
 
     /** A price in US dollars, the same in every language (the currency is a fact of the data): {@code $1,234.56}. */

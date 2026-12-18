@@ -2,7 +2,6 @@ package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertThrows;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,19 +17,16 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
-import br.com.wdc.framework.domain.exception.TransactionConflictException;
-import br.com.wdc.framework.domain.transaction.UnknownTransactionException;
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinator;
-import br.com.wdc.store.domain.product.ProductCriteria;
-import br.com.wdc.store.domain.product.ProductRepository;
-import br.com.wdc.store.persistence.rest.RemoteTransactions;
+import br.com.wdc.store.domain.purchase.PurchaseCriteria;
+import br.com.wdc.store.domain.purchase.PurchaseRepository;
+import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
+import br.com.wdc.store.test.util.RestSession;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
- * A write runs once per request id ({@code X-Request-Id}), method and address, however many times the request arrives — as when a browser
- * sends a call again on its own after the connection it reused dropped — and a remote transaction is opened under the
- * id its client chose, so that a begin whose answer was lost can be rolled back by it.
+ * A write runs once per request id ({@code X-Request-Id}), requester, method and address, however many times the
+ * request arrives — as when a browser sends a call again on its own after the connection it reused dropped.
  */
 public class IdempotentWritesRestTest {
 
@@ -42,38 +38,33 @@ public class IdempotentWritesRestTest {
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
+    private static final String ONE_COFFEE_MAKER = "[{\"productId\":" + DBReset.COFFEE_MAKER_ID
+            + ",\"quantity\":1}]";
+
     private record Answer(int status, String body) {
     }
 
-    private static Answer post(String path, String body, String clientId, String requestId, String txId)
-            throws Exception {
-        var request = HttpRequest.newBuilder(URI.create(env.baseUrl() + path))
+    private static Answer post(String path, String body, RestSession session, String requestId) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(env.baseUrl() + "/api" + path))
                 .header("Content-Type", "application/json")
-                .header("X-Client-Id", clientId);
+                .header("Authorization", "Bearer " + session.session()
+                        .accessToken());
         if (requestId != null) {
             request.header("X-Request-Id", requestId);
-        }
-        if (txId != null) {
-            request.header("X-Tx-Id", txId);
         }
         var response = HTTP.send(request.POST(HttpRequest.BodyPublishers.ofString(body))
                 .build(), HttpResponse.BodyHandlers.ofString());
         return new Answer(response.statusCode(), response.body());
     }
 
-    private static Answer insert(String name, String clientId, String requestId) throws Exception {
-        return insert(name, clientId, requestId, null);
+    private static Answer buy(RestSession session, String requestId) throws Exception {
+        return post("/purchases", ONE_COFFEE_MAKER, session, requestId);
     }
 
-    private static Answer insert(String name, String clientId, String requestId, String txId) throws Exception {
-        return post("/api/repo/product/insert", "{\"name\":\"" + name + "\",\"price\":1.5,\"description\":\"d\"}",
-                clientId, requestId, txId);
-    }
-
-    private static int count(String name) {
-        return ProductRepository.BEAN.get()
-                .count(new ProductCriteria()
-                        .withName(name));
+    private static int purchasesOf(RestSession session) {
+        return PurchaseRepository.BEAN.get()
+                .count(new PurchaseCriteria()
+                        .withUserId(session.userId()));
     }
 
     private static String newId() {
@@ -83,65 +74,81 @@ public class IdempotentWritesRestTest {
 
     @Test
     public void theSameRequestTwice_writesOnce_andAnswersTheSame() throws Exception {
-        var client = newId();
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
         var request = newId();
-        var first = insert("idem-twice", client, request);
-        var again = insert("idem-twice", client, request);
-        assertEquals(2, first.status() / 100);
+        var first = buy(jdoe, request);
+        var again = buy(jdoe, request);
+        assertEquals(200, first.status());
         assertEquals(first, again);
-        assertEquals(1, count("idem-twice"));
+        assertEquals(before + 1, purchasesOf(jdoe));
     }
 
     @Test
     public void anotherRequestId_isAnotherWrite() throws Exception {
-        var client = newId();
-        insert("idem-other", client, newId());
-        insert("idem-other", client, newId());
-        assertEquals(2, count("idem-other"));
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
+        buy(jdoe, newId());
+        buy(jdoe, newId());
+        assertEquals(before + 2, purchasesOf(jdoe));
     }
 
     @Test
-    public void theSameIdFromAnotherClient_isAnotherWrite() throws Exception {
+    public void aRequestWithoutAnId_isCarriedOutEachTime() throws Exception {
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
+        buy(jdoe, null);
+        buy(jdoe, null);
+        assertEquals(before + 2, purchasesOf(jdoe));
+    }
+
+    @Test
+    public void theSameIdFromAnotherSession_isAnotherWrite() throws Exception {
+        var mine = RestSession.signIn("jdoe");
+        var theirs = RestSession.signIn("jdoe");
+        var before = purchasesOf(mine);
         var request = newId();
-        var mine = insert("idem-owner", newId(), request);
-        var theirs = insert("idem-owner", newId(), request);
-        assertNotEquals(mine.body(), theirs.body());
-        assertEquals(2, count("idem-owner"));
+        var first = buy(mine, request);
+        var second = buy(theirs, request);
+        assertNotEquals(first.body(), second.body());
+        assertEquals(before + 2, purchasesOf(mine));
     }
 
     @Test
     public void theSameIdOnAnotherAddress_isAnotherWrite() throws Exception {
-        var client = newId();
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
         var request = newId();
-        var body = "{\"name\":\"idem-address\",\"price\":1.5,\"description\":\"d\"}";
-        var first = post("/api/repo/product/insert", body, client, request, null);
-        var withQuery = post("/api/repo/product/insert?again=1", body, client, request, null);
-        assertEquals(2, first.status() / 100);
-        assertEquals(2, withQuery.status() / 100);
+        var first = post("/purchases", ONE_COFFEE_MAKER, jdoe, request);
+        var withQuery = post("/purchases?again=1", ONE_COFFEE_MAKER, jdoe, request);
+        assertEquals(200, first.status());
+        assertEquals(200, withQuery.status());
         assertNotEquals(first.body(), withQuery.body());
-        assertEquals(2, count("idem-address"));
+        assertEquals(before + 2, purchasesOf(jdoe));
     }
 
     @Test
     public void aRequestThatFailed_isCarriedOutAgain() throws Exception {
-        var client = newId();
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
         var request = newId();
-        var broken = post("/api/repo/product/insert", "{\"name\":\"idem-fail\",\"price\":\"x\"}", client, request,
-                null);
+        var broken = post("/purchases", "[{\"productId\":" + DBReset.COFFEE_MAKER_ID + ",\"quantity\":0}]", jdoe,
+                request);
         assertEquals(400, broken.status());
-        var fixed = insert("idem-fail", client, request);
-        assertEquals(2, fixed.status() / 100);
-        assertEquals(1, count("idem-fail"));
+        var fixed = buy(jdoe, request);
+        assertEquals(200, fixed.status());
+        assertEquals(before + 1, purchasesOf(jdoe));
     }
 
     @Test
     public void copiesArrivingTogether_writeOnce() throws Exception {
-        var client = newId();
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
         var request = newId();
         try (var pool = Executors.newFixedThreadPool(8)) {
             var copies = new ArrayList<Callable<Answer>>();
             for (int i = 0; i < 8; i++) {
-                copies.add(() -> insert("idem-together", client, request));
+                copies.add(() -> buy(jdoe, request));
             }
             var answers = new ArrayList<Answer>();
             for (var f : pool.invokeAll(copies)) {
@@ -149,74 +156,7 @@ public class IdempotentWritesRestTest {
             }
             answers.forEach(a -> assertEquals(answers.getFirst(), a));
         }
-        assertEquals(1, count("idem-together"));
+        assertEquals(before + 1, purchasesOf(jdoe));
     }
 
-    @Test
-    public void inARemoteTransaction_theRepeatJoinsItOnce() throws Exception {
-        var client = newId();
-        var txId = newId();
-        assertEquals(200, post("/api/tx/begin", "{\"txId\":\"" + txId + "\"}", client, null, null).status());
-        var request = newId();
-        insert("idem-tx", client, request, txId);
-        insert("idem-tx", client, request, txId);
-        assertEquals(200, post("/api/tx/commit", "{}", client, null, txId).status());
-        assertEquals(1, count("idem-tx"));
-    }
-
-    // :: Transactions under the client's id
-
-    private static RemoteTransactionCoordinator coordinator() {
-        return RemoteTransactions.COORDINATOR.get();
-    }
-
-    @Test
-    public void theSameBeginTwice_isTheSameTransaction() throws Exception {
-        var client = newId();
-        var txId = newId();
-        var first = post("/api/tx/begin", "{\"txId\":\"" + txId + "\"}", client, null, null);
-        var again = post("/api/tx/begin", "{\"txId\":\"" + txId + "\"}", client, null, null);
-        assertEquals(first, again);
-        assertEquals(200, post("/api/tx/rollback", "{}", client, null, txId).status());
-        assertEquals("rolledback", coordinator().status(txId, "anon:" + client));
-    }
-
-    @Test
-    public void anIdAnotherClientHolds_isRefused() throws Exception {
-        var txId = newId();
-        var holder = newId();
-        assertEquals(200, post("/api/tx/begin", "{\"txId\":\"" + txId + "\"}", holder, null, null).status());
-        assertEquals(409, post("/api/tx/begin", "{\"txId\":\"" + txId + "\"}", newId(), null, null).status());
-        assertEquals(200, post("/api/tx/rollback", "{}", holder, null, txId).status());
-    }
-
-    @Test
-    public void aRollbackBeforeTheBegin_refusesTheBeginArrivingLate() throws Exception {
-        var client = newId();
-        var txId = newId();
-        // the client lost the begin's answer and rolled it back; the begin had not arrived
-        assertEquals(200, post("/api/tx/rollback", "{}", client, null, txId).status());
-        assertEquals(409, post("/api/tx/begin", "{\"txId\":\"" + txId + "\"}", client, null, null).status());
-        assertEquals("rolledback", coordinator().status(txId, "anon:" + client));
-    }
-
-    @Test
-    public void aBeginWithoutAnId_orWithAnOddOne_isRefused() throws Exception {
-        assertEquals(400, post("/api/tx/begin", "{}", newId(), null, null).status());
-        assertEquals(400, post("/api/tx/begin", "{\"txId\":\"a b\"}", newId(), null, null).status());
-        assertEquals(400, post("/api/tx/begin", "{\"txId\":\"" + "x".repeat(65) + "\"}", newId(), null, null)
-                .status());
-    }
-
-    @Test
-    public void aCommitOfAnIdNeverBegun_isStillUnknown() {
-        assertThrows(UnknownTransactionException.class,
-                () -> coordinator().commit(newId(), "anon:" + newId()));
-        assertThrows(TransactionConflictException.class, () -> {
-            var client = "anon:" + newId();
-            var txId = newId();
-            coordinator().rollback(txId, client);
-            coordinator().commit(txId, client);
-        });
-    }
 }

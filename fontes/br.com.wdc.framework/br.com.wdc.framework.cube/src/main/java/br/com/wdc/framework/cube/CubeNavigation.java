@@ -255,6 +255,9 @@ public class CubeNavigation<T extends CubeApplication> {
         for (var presenterId : presenterIds) {
             var presenter = presenterInstanceMap.remove(presenterId);
             if (presenter != null) {
+                if (presenter instanceof AbstractPresenter<?, ?> released) {
+                    released.markReleased();
+                }
                 try {
                     presenter.release();
                 } catch (Exception caught) {

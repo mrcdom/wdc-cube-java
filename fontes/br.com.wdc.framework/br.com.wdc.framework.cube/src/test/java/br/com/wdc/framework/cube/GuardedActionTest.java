@@ -78,6 +78,21 @@ public class GuardedActionTest {
 
     static class FormScope extends Scope {
         public static final String CLASS_ID = "abc123";
+
+        @Event(1)
+        public Action onBuy = Action.NOOP;
+
+        @Event(value = 2, params = "p.id")
+        public ActionOf<Long> onRemove = ActionOf.noop();
+
+        @Event(value = 3, params = { "p.id", "p.qty" })
+        public ActionOf2<Long, Integer> onModify = ActionOf2.noop();
+
+        @Event(value = 4, params = "p.secret")
+        public ActionOf<String> onSecret = ActionOf.noop();
+
+        @FormField
+        public final Prop<String> name = prop();
     }
 
     static class RemotePresenter extends AbstractCubePresenter<RecordingApp, FormScope> {
@@ -131,15 +146,78 @@ public class GuardedActionTest {
     public void aCodeBoundTwiceFailsWhenThePresenterIsBuilt() {
         // The fields exist only to bind the same code twice
         @SuppressWarnings("unused")
-        class Twice extends AbstractCubePresenter<RecordingApp, EmptyScope> {
+        class Twice extends AbstractCubePresenter<RecordingApp, FormScope> {
             final Action a = action(1, () -> { });
             final Action b = action(1, () -> { });
 
             Twice() {
-                super(new RecordingApp(), new EmptyScope());
+                super(new RecordingApp(), new FormScope());
             }
         }
         assertThrows(IllegalStateException.class, Twice::new);
+    }
+
+    // ── The scope declares the contract ────────────────────────────────
+
+    @Test
+    public void theScopeDeclaresItsEvents_inTheOrderOfItsFields() {
+        var declared = DeclaredEvents.of(FormScope.class);
+        assertEquals(List.of(1, 2, 3, 4), List.copyOf(declared.keySet()));
+        assertEquals(new DeclaredEvents.Declared("onModify", 3, List.of("p.id", "p.qty")), declared.get(3));
+    }
+
+    @Test
+    public void bindingACodeTheScopeDoesNotDeclare_failsWhenThePresenterIsBuilt() {
+        @SuppressWarnings("unused")
+        class Undeclared extends AbstractCubePresenter<RecordingApp, FormScope> {
+            final Action a = action(9, () -> { });
+
+            Undeclared() {
+                super(new RecordingApp(), new FormScope());
+            }
+        }
+        var failure = assertThrows(IllegalStateException.class, Undeclared::new);
+        assertEquals("FormScope declares no @Event(9): bind only the codes the scope declares", failure.getMessage());
+    }
+
+    @Test
+    public void bindingWithOtherValues_failsWhenThePresenterIsBuilt() {
+        @SuppressWarnings("unused")
+        class OtherName extends AbstractCubePresenter<RecordingApp, FormScope> {
+            final ActionOf<Long> a = actionOf(2, FormParam.asLong("p.productId"), id -> { });
+
+            OtherName() {
+                super(new RecordingApp(), new FormScope());
+            }
+        }
+        var failure = assertThrows(IllegalStateException.class, OtherName::new);
+        assertEquals("FormScope.onRemove declares @Event(2) with [p.id], bound with [p.productId]",
+                failure.getMessage());
+    }
+
+    static class TwoOnOneCode extends Scope {
+        @Event(1)
+        public Action a = Action.NOOP;
+
+        @Event(1)
+        public Action b = Action.NOOP;
+    }
+
+    static class WrongArity extends Scope {
+        @Event(1)
+        public ActionOf<Long> a = ActionOf.noop();
+    }
+
+    static class NotAnAction extends Scope {
+        @Event(1)
+        public Runnable a = () -> { };
+    }
+
+    @Test
+    public void aDeclarationThatContradictsItself_isRefused() {
+        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(TwoOnOneCode.class));
+        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(WrongArity.class));
+        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(NotAnAction.class));
     }
 
     @Test

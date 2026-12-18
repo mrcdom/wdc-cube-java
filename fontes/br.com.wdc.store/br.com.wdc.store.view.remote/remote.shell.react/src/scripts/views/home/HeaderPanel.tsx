@@ -5,11 +5,7 @@ import { BasePanelClass } from "@root/utils/ViewUtils"
 import { Theme, ActionButton } from "@root/swc"
 import Sel from "./home-sel"
 import { t } from "@root/utils/I18n"
-
-// :: Actions
-
-const ON_EXIT = 1
-const ON_OPEN_CART = 2
+import * as Contract from "@root/generated/view-contract"
 
 // :: Panel
 
@@ -79,12 +75,12 @@ class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
 
   readonly emitOpenCart = () => {
     const { vsid } = this
-    bridge.submit(vsid, ON_OPEN_CART)
+    bridge.submit(vsid, Contract.HomeScope.ON_OPEN_CART)
   }
 
   readonly emitExit = () => {
     const { vsid } = this
-    bridge.submit(vsid, ON_EXIT)
+    bridge.submit(vsid, Contract.HomeScope.ON_EXIT)
   }
 }
 

@@ -3,8 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.products.structs;
 import java.io.Serializable;
 import java.util.Optional;
 
-import br.com.wdc.framework.domain.projection.ProjectionValues;
-import br.com.wdc.store.domain.product.Product;
+import br.com.wdc.store.api.product.ProductItem;
 
 public class ProductInfo implements Serializable {
 
@@ -16,18 +15,8 @@ public class ProductInfo implements Serializable {
     public String description;
     public double price;
     
-    public static Product projection() {
-        var pv = ProjectionValues.INSTANCE;
-
-        var prj = new Product()
-                .withId(pv.i64)
-                .withName(pv.str)
-                .withPrice(pv.f64)
-                .withDescription(pv.str);
-        return prj;
-    }
-
-    public static ProductInfo create(Product product) {
+    /** The product as the screens show it; {@code description} is {@code null} when it was not read (the lists). */
+    public static ProductInfo of(ProductItem product) {
         if (product == null) {
             return null;
         }
@@ -36,8 +25,9 @@ public class ProductInfo implements Serializable {
         item.id = Optional.ofNullable(product.id()).orElse(-1L);
         item.name = product.name();
         item.price = Optional.ofNullable(product.price()).orElse(0.0);
-        item.description = product.description(); // null when not read (the products panel does not read it)
+        item.description = product.description();
         item.image = "image/product/" + item.id + ".png";
         return item;
     }
+
 }

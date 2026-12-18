@@ -5,10 +5,7 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, FieldLabel, Textfield } from "@root/swc"
 import { type Message, t, tm } from "@root/utils/I18n"
 import Sel from "./login-sel"
-
-// :: Actions
-
-const ON_LOGIN = 1
+import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
@@ -181,12 +178,12 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
 
     const userName = userEl.value || ""
     const password = passEl.value || ""
-    bridge.setFormField(vsid, "p.userName", userName)
+    bridge.setFormField(vsid, Contract.LoginScope.P_USER_NAME, userName)
     // ciphered with the connection key when its request goes out
-    bridge.setSecretFormField(vsid, "p.password", password)
-    bridge.submit(vsid, ON_LOGIN)
+    bridge.setSecretFormField(vsid, Contract.LoginScope.P_PASSWORD, password)
+    bridge.submit(vsid, Contract.LoginScope.ON_ENTER)
     passEl.value = ""
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, "c677cda52d14")
+export default BaseViewClass.FC(LoginViewClass, Contract.LoginScope.CLASS_ID)

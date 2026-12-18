@@ -207,4 +207,96 @@ void main() {
     );
     host.coordinator.onStop();
   });
+
+  test(
+    'a navigation held for its pending loads is applied when they take longer than the hold',
+    () async {
+      final host = _Host();
+      final navigated = <String>[];
+      host.coordinator.onUriChanged = navigated.add;
+      host.coordinator.onStart();
+      await pumpEventQueue();
+      await host.answerHandshake();
+      await host.nextSent();
+
+      host.channel.receive(
+        jsonEncode({
+          'uri': 'home',
+          'pending': true,
+          'scopes': [
+            {'#': 'aaaaaaaaaaaa:1', 'name': 'A'},
+          ],
+        }),
+      );
+      host.channel.receive(
+        jsonEncode({
+          'pending': true,
+          'scopes': [
+            {'#': 'aaaaaaaaaaaa:1', '~': true, 'quantity': 1},
+          ],
+        }),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(host.coordinator.viewMap['aaaaaaaaaaaa:1'], isNull);
+      expect(navigated, isEmpty);
+
+      await Future<void>.delayed(pendingHold);
+      expect(host.coordinator.viewMap['aaaaaaaaaaaa:1']!.values, {
+        '#': 'aaaaaaaaaaaa:1',
+        'name': 'A',
+        'quantity': 1,
+      });
+      expect(navigated, ['home']);
+
+      // The hold is over: what comes while the loads are still pending is
+      // applied at once.
+      host.channel.receive(
+        jsonEncode({
+          'pending': true,
+          'scopes': [
+            {'#': 'aaaaaaaaaaaa:1', '~': true, 'quantity': 2},
+          ],
+        }),
+      );
+      await pumpEventQueue();
+      expect(host.coordinator.viewMap['aaaaaaaaaaaa:1']!.values['quantity'], 2);
+      host.coordinator.onStop();
+    },
+  );
+
+  test(
+    'what is held when the connection drops is applied, its storage included',
+    () async {
+      final host = _Host();
+      final navigated = <String>[];
+      host.coordinator.onUriChanged = navigated.add;
+      host.coordinator.onStart();
+      await pumpEventQueue();
+      await host.answerHandshake();
+      await host.nextSent();
+
+      host.channel.receive(
+        jsonEncode({
+          'uri': 'home',
+          'pending': true,
+          'scopes': [
+            {'#': 'aaaaaaaaaaaa:1', 'name': 'A'},
+          ],
+          'storage': {
+            'persistent': {'token': ChannelCrypto.cipher(host.key!, 't-1')},
+          },
+        }),
+      );
+      await pumpEventQueue();
+      expect(host.coordinator.viewMap['aaaaaaaaaaaa:1'], isNull);
+      expect(host.persistent.get('token'), isNull);
+
+      host.channel.serverClose(1006);
+      await pumpEventQueue();
+      expect(host.persistent.get('token'), 't-1');
+      expect(host.coordinator.viewMap['aaaaaaaaaaaa:1']!.values['name'], 'A');
+      expect(navigated, ['home']);
+      host.coordinator.onStop();
+    },
+  );
 }

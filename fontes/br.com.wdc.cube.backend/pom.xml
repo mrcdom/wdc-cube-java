@@ -72,10 +72,10 @@
             <version>${store.version}</version>
         </dependency>
 
-        <!-- WDC Store application: repository REST API -->
+        <!-- WDC Store application: the implementation of its actions, published over REST -->
         <dependency>
             <groupId>br.com.wdc.store</groupId>
-            <artifactId>persistence.rest</artifactId>
+            <artifactId>br.com.wdc.store.api.impl</artifactId>
             <version>${store.version}</version>
         </dependency>
 

@@ -7,31 +7,24 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.HomeScope;
 
 /**
- * Client mirror of {@code HomePresenter} (classId {@value #CLASS_ID}).
- *
- * <pre>
- * Events:
- *   1 → onExit()        no params
- *   2 → onOpenCart()    no params
- * </pre>
- *
- * Note: {@code onOpenProduct} and {@code onOpenReceipt} are NOT in this skeleton —
+ * Client mirror of {@code HomePresenter} (classId {@value HomeScope#CLASS_ID}).
+ * <p>
+ * Events: {@link HomeScope}. Note: {@code onOpenProduct} and {@code onOpenReceipt} are NOT in this skeleton —
  * they are triggered via {@link ProductsPanelPresenterClient#onOpenProduct(long)}
  * and {@link PurchasesPanelPresenterClient#onOpenReceipt(long)} respectively,
  * which delegate internally to the Home presenter on the server.
  */
 public class HomePresenterClient extends AbstractPresenterClient {
 
-    public static final String CLASS_ID = "473dbdd7a36a";
-
     public static Optional<HomePresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(CLASS_ID, HomePresenterClient.class);
+        return client.firstPresenterByClass(HomeScope.CLASS_ID, HomePresenterClient.class);
     }
 
     public static List<HomePresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(CLASS_ID, HomePresenterClient.class);
+        return client.presentersByClass(HomeScope.CLASS_ID, HomePresenterClient.class);
     }
 
     public HomePresenterClient(HostClient client, String vsid) {
@@ -42,12 +35,12 @@ public class HomePresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code HomePresenter.onExit()}. */
     public HostResponse onExit() throws InterruptedException, TimeoutException {
-        return submit(1);
+        return submit(HomeScope.ON_EXIT);
     }
 
     /** Triggers {@code HomePresenter.onOpenCart()}. */
     public HostResponse onOpenCart() throws InterruptedException, TimeoutException {
-        return submit(2);
+        return submit(HomeScope.ON_OPEN_CART);
     }
 
     // :: Scope accessors

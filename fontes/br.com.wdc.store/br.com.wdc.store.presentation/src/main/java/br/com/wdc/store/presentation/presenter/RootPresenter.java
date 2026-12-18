@@ -1,16 +1,20 @@
 package br.com.wdc.store.presentation.presenter;
 
+import java.util.Objects;
+
 import org.apache.commons.lang3.StringUtils;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.store.domain.user.UserCriteria;
-import br.com.wdc.store.domain.user.UserRepository;
+import br.com.wdc.store.api.session.SessionQuery;
+import br.com.wdc.store.api.session.SessionUser;
 import br.com.wdc.store.i18n.Messages;
+import br.com.wdc.store.presentation.ApiErrorMessages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
@@ -62,9 +66,9 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
     }
 
     /**
-     * Attempts auto-login using a persistent token stored as app attribute.
-     * Called once during initialization. If the token is valid, sets the Subject
-     * so the user skips the login screen.
+     * Signs in with the token a sign-in left to be remembered, if there is one: the user skips the login screen. Called
+     * once, when the application starts. A token no longer good is forgotten; a server that cannot be reached leaves
+     * it for the next start.
      */
     private void tryAutoLogin() {
         var token = this.app.clientPersistentStore().secure().get(StorageKeys.AUTH_TOKEN);
@@ -72,64 +76,56 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
             return;
         }
 
-        var authService = AuthenticationService.BEAN.get();
-        if (authService == null) {
+        SessionUser user;
+        try {
+            user = this.app.getSession().resume(token);
+        } catch (RuntimeException caught) {
+            LOG.warn("Auto-login failed: {}", caught.toString());
             return;
         }
-
-        var authResult = authService.loginWithPersistentToken(token);
-        if (authResult == null) {
+        if (user == null) {
             LOG.info("Auto-login failed: invalid or expired token");
             this.app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
             return;
         }
-
-        // Fetch user and set Subject
-        var users = UserRepository.BEAN.get().fetch(
-                new UserCriteria()
-                        .withUserId(authResult.userId())
-                        .withProjection(Subject.projection()),
-                0, 1);
-        if (!authService.holdsSession()) {
-            authService.logout(authResult.refreshToken()); // presenters in the server keep no session of the API
-        }
-        if (!users.isEmpty()) {
-            var subject = Subject.create(users.get(0));
-            subject.setStamp(authResult.userStamp());
-            this.app.setSubject(subject);
-            LOG.info("Auto-login successful for user: {}", authResult.userId());
-        }
+        this.app.setSubject(Subject.of(user));
+        LOG.info("Auto-login successful for user: {}", user.id());
     }
 
     // :: The user changed
 
     /**
-     * Signs the user out unless they are still what they signed in as ({@code Subject.stamp} against
-     * {@link AuthenticationService#userStamp}): for when the user's sessions were ended — the password, the roles or
-     * the login changed, or the user was deleted — or such a notice may have been missed. A user that cannot be checked
-     * is signed out. Without an authentication service there are no sessions, and nothing to check.
+     * Signs the user out unless their session still stands, as the same user: for when the user's sessions were ended —
+     * the password, the roles or the login changed, or the user was deleted — or such a notice may have been missed. A
+     * server that cannot be reached leaves the user signed in: the next action tells.
      */
     public void signOutIfChanged() {
         var subject = this.app.getSubject();
-        var authService = AuthenticationService.BEAN.get();
-        if (subject == null || authService == null) {
+        if (subject == null) {
             return;
         }
-        String now;
+        SessionUser now;
         try {
-            now = authService.userStamp(subject.getId());
-        } catch (RuntimeException e) {
-            LOG.warn("The signed-in user could not be checked: {}", e.getMessage());
+            now = new SessionQuery()
+                    .run(this.app.getSession());
+        } catch (ApiException refused) {
+            if (!refused.is(Api.Error.SESSION_EXPIRED)) {
+                LOG.warn("The signed-in user could not be checked: {}", refused.getMessage());
+                return;
+            }
             now = null;
+        } catch (RuntimeException unreachable) {
+            LOG.warn("The signed-in user could not be checked: {}", unreachable.toString());
+            return;
         }
-        if (now == null || !now.equals(subject.getStamp())) {
+        if (now == null || !Objects.equals(now.id(), subject.getId())) {
             expireSession();
         }
     }
 
     /**
-     * The user is no longer what they signed in as: forgotten — with the cart and the persistent token — and the login
-     * shown, saying their account changed. What a client app does when the server refuses its session.
+     * The session ended: the user is forgotten — with the cart and the persistent token — and the login shown, saying
+     * so. What a client app does when the server refuses its session.
      */
     public void expireSession() {
         this.app.clientSessionStore()
@@ -138,11 +134,12 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
                 .secure()
                 .remove(StorageKeys.AUTH_TOKEN);
         this.app.setSubject(null);
+        this.app.getSession().signOut();
         new LoginKeys(this.app).flip();
         this.scope.errorMessage.set(Messages.errorSigninSessionEnded());
         // the same message again is still a new alert: the prop alone would not redraw
         this.update();
-        LOG.info("Signed out: the user changed since signing in");
+        LOG.info("Signed out: the session ended");
     }
 
     @Override
@@ -160,11 +157,21 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
     }
 
     /**
-     * Shows an unexpected error: the user sees its cause, translated by the view ({@code error.unexpectedWithCause});
-     * {@code message}, the code's own description of what failed, goes to the log only.
+     * Shows an unexpected error: an action's failure by the text of its code ({@link ApiErrorMessages}), any other by
+     * its cause ({@code error.unexpectedWithCause}), translated by the view; {@code message}, the code's own
+     * description of what failed, goes to the log only. An action refused because the session ended signs out.
      */
     public void alertUnexpectedError(Log logger, String message, Throwable caught) {
-        if (StringUtils.isBlank(caught.getMessage())) {
+        var failure = apiFailureOf(caught);
+        if (failure != null && failure.is(Api.Error.SESSION_EXPIRED)) {
+            // the session ended (its user changed, or it was signed out elsewhere): sign out, whatever was asked
+            (logger != null ? logger : LOG).info("{}: the session ended", message);
+            this.expireSession();
+            return;
+        }
+        if (failure != null) {
+            this.scope.errorMessage.set(ApiErrorMessages.of(failure));
+        } else if (StringUtils.isBlank(caught.getMessage())) {
             this.scope.errorMessage.set(Messages.errorUnexpected());
         } else {
             this.scope.errorMessage.set(Messages.errorUnexpectedWithCause(caught.getMessage()));
@@ -172,6 +179,16 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
         // The same message again is still a new error: the count tells the view to show it again
         this.scope.errorSeq.set(this.scope.errorSeq.get() + 1);
         (logger != null ? logger : LOG).error(message, caught);
+    }
+
+    /** The action's failure behind {@code caught}, or {@code null} when it is none. */
+    private static ApiException apiFailureOf(Throwable caught) {
+        for (var cause = caught; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ApiException failure) {
+                return failure;
+            }
+        }
+        return null;
     }
 
     // :: Slots

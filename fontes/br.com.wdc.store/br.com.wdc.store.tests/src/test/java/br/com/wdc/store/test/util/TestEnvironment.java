@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.util;
 
+import java.net.URI;
 import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.util.function.UnaryOperator;
@@ -9,29 +10,26 @@ import javax.sql.DataSource;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.rules.ExternalResource;
 
+import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.JdkApiTransport;
+import br.com.wdc.framework.api.RestHttpCall;
+import br.com.wdc.framework.api.server.ApiDispatcher;
+import br.com.wdc.framework.api.server.ApiRegistry;
+import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
+import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.domain.security.CryptoProvider;
 import br.com.wdc.framework.domain.security.JceCryptoProvider;
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinatorImpl;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
-import br.com.wdc.store.domain.product.ProductCodec;
 import br.com.wdc.store.domain.product.ProductRepository;
-import br.com.wdc.store.domain.purchase.PurchaseCodec;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemCodec;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository;
-import br.com.wdc.store.domain.user.UserCodec;
 import br.com.wdc.store.domain.user.UserRepository;
-import br.com.wdc.store.persistence.client.HttpProductRepository;
-import br.com.wdc.store.persistence.client.HttpPurchaseItemRepository;
-import br.com.wdc.store.persistence.client.HttpPurchaseRepository;
-import br.com.wdc.store.persistence.client.HttpUserRepository;
-import br.com.wdc.store.persistence.client.OkHttpTransport;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
-import br.com.wdc.store.persistence.rest.RemoteTransactions;
-import br.com.wdc.store.persistence.rest.RepositoryApiRoutes;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
+
 import io.agroal.api.AgroalDataSource;
 import io.agroal.api.configuration.supplier.AgroalDataSourceConfigurationSupplier;
 import io.agroal.api.security.NamePrincipal;
@@ -39,8 +37,10 @@ import io.agroal.api.security.SimplePassword;
 import io.javalin.Javalin;
 
 /**
- * Reusable test environment via {@code @ClassRule}. It can run in LOCAL mode (direct persistence) or REST mode (via
- * embedded Javalin).
+ * Reusable test environment via {@code @ClassRule}, a host like the others: the database, the authentication service
+ * and the store's actions. In LOCAL mode the actions run in this process, as where the presenters run on the server;
+ * in REST mode an embedded web server publishes them, and the actions called here go over HTTP to it, as from
+ * teavm.web. The repositories are the server's, in both modes: what a test arranges and checks directly.
  */
 public class TestEnvironment extends ExternalResource {
 
@@ -48,8 +48,10 @@ public class TestEnvironment extends ExternalResource {
         LOCAL, REST
     }
 
+    /** The secret the environment signs the sessions with. */
+    public static final String JWT_SECRET = "test-jwt-secret-of-the-store-test-environment";
+
     private final Mode mode;
-    private boolean security;
     private int authRequestsPerMinute;
     private UnaryOperator<DataSource> dataSourceWrapper = UnaryOperator.identity();
 
@@ -57,7 +59,7 @@ public class TestEnvironment extends ExternalResource {
     private AgroalDataSource datasource;
     private ScheduledExecutorForTest executor;
     private Javalin javalin;
-    private OkHttpTransport transport;
+    private ApiRegistry registry;
 
     private UserRepository userRepo;
     private ProductRepository productRepo;
@@ -66,15 +68,6 @@ public class TestEnvironment extends ExternalResource {
 
     public TestEnvironment(Mode mode) {
         this.mode = mode;
-    }
-
-    /**
-     * Turns authentication on, as the backend does when it has a JWT secret: the REST endpoints then require a token
-     * and apply the data policies. Each test logs in with its own transport (see {@link #baseUrl()}).
-     */
-    public TestEnvironment withSecurity() {
-        this.security = true;
-        return this;
     }
 
     /**
@@ -92,9 +85,14 @@ public class TestEnvironment extends ExternalResource {
         return this;
     }
 
-    /** Address of the embedded REST server (REST mode). */
+    /** Address of the embedded web server (REST mode); the actions answer at {@code <baseUrl>/api}. */
     public String baseUrl() {
         return "http://127.0.0.1:" + javalin.port();
+    }
+
+    /** The registry of the store's actions, started. */
+    public ApiRegistry registry() {
+        return registry;
     }
 
     // :: Accessors
@@ -115,12 +113,7 @@ public class TestEnvironment extends ExternalResource {
         return purchaseItemRepo;
     }
 
-    /** HTTP transport used by the repositories in REST mode (to create a remote TransactionService in the test). */
-    public OkHttpTransport transport() {
-        return transport;
-    }
-
-    /** The database the environment runs on (the server's side, in REST mode). */
+    /** The database the environment runs on. */
     public AgroalDataSource dataSource() {
         return datasource;
     }
@@ -192,49 +185,39 @@ public class TestEnvironment extends ExternalResource {
 
         var used = dataSourceWrapper.apply(ds);
         StoreRepositoryBootstrap.initialize(used, cleanUp);
-        if (security) {
-            var limitBefore = StoreConfig.getAuthRequestsPerMinute();
-            StoreConfig.Internals.setAuthRequestsPerMinute(authRequestsPerMinute);
-            cleanUp.push(() -> StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore));
-            StoreRepositoryBootstrap.initializeSecurity("test-jwt-secret-of-the-store-test-environment", cleanUp);
-        }
+        var limitBefore = StoreConfig.getAuthRequestsPerMinute();
+        StoreConfig.Internals.setAuthRequestsPerMinute(authRequestsPerMinute);
+        cleanUp.push(() -> StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore));
+        StoreRepositoryBootstrap.initializeSecurity(JWT_SECRET, cleanUp);
+
+        userRepo = UserRepository.BEAN.get();
+        productRepo = ProductRepository.BEAN.get();
+        purchaseRepo = PurchaseRepository.BEAN.get();
+        purchaseItemRepo = PurchaseItemRepository.BEAN.get();
 
         if (mode == Mode.LOCAL) {
-            userRepo = UserRepository.BEAN.get();
-            productRepo = ProductRepository.BEAN.get();
-            purchaseRepo = PurchaseRepository.BEAN.get();
-            purchaseItemRepo = PurchaseItemRepository.BEAN.get();
+            registry = StoreApiImpls.start(cleanUp);
         } else {
-            // Remote transaction coordinator: the test REST server is a composition root of its own
-            // (it does not go through BusinessContext), so it wires the coordinator here, as the backend does.
-            var coordinator = new RemoteTransactionCoordinatorImpl(() -> used);
-            RemoteTransactions.COORDINATOR.set(coordinator);
-            cleanUp.push(() -> RemoteTransactions.COORDINATOR.set(null));
-            // and sweeps what clients abandon, as the backend does
-            var sweeper = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform()
-                    .daemon()
-                    .name("remote-tx-sweep")
-                    .factory());
-            var reaper = coordinator.startReaper(sweeper);
-            cleanUp.push(() -> {
-                reaper.close();
-                sweeper.shutdownNow();
+            // the server's side: the actions published over HTTP, as the backend does
+            registry = StoreApiImpls.registry(token -> {
+                var service = AuthenticationService.BEAN.get();
+                return service == null ? null : service.resolveToken(token);
             });
-
+            registry.start();
+            var dispatcher = new ApiDispatcher(registry);
             javalin = Javalin.create(config -> {
                 config.http.maxRequestSize = 10_000_000L;
-                RepositoryApiRoutes.configure(config, "");
+                JavalinApiRoutes.configure(config, "", registry, dispatcher);
             }).start("127.0.0.1", 0);
             cleanUp.push(() -> {
                 javalin.stop();
                 javalin = null;
             });
 
-            this.transport = new OkHttpTransport("http://127.0.0.1:" + javalin.port());
-            userRepo = new HttpUserRepository(transport, new UserCodec());
-            productRepo = new HttpProductRepository(transport, new ProductCodec());
-            purchaseRepo = new HttpPurchaseRepository(transport, new PurchaseCodec());
-            purchaseItemRepo = new HttpPurchaseItemRepository(transport, new PurchaseItemCodec());
+            // the client's side: each action called here goes over HTTP
+            var before = HttpCall.BEAN.get();
+            HttpCall.BEAN.set(new RestHttpCall(new JdkApiTransport(URI.create(baseUrl() + "/api"))));
+            cleanUp.push(() -> HttpCall.BEAN.set(before));
         }
     }
 

@@ -12,10 +12,9 @@ graph TD
     main["Main.java<br/><small>Entry point</small>"]
     app["app/StoreTeaVMApplication.java<br/><small>view catalog, live views, render loop, navigation</small>"]
     views["views/<br/><small>AbstractViewTeaVM · AbstractVDomView<br/>RootView · LoginView · HomeView · ProductsPanelView · PurchasesPanelView<br/>ProductView · CartView · CartItemView · ReceiptView</small>"]
-    infra["infra/<br/><small>FetchHttpTransport · BrowserCryptoProvider · IntentSigner<br/>BrowserLocalStorage · BrowserSessionStorage · EncryptedLocalStorage<br/>ScheduledExecutorBrowser</small>"]
-    repo["repo/<br/><small>TeaVMRepositoryBootstrap · TeaVMAuthenticationService</small>"]
+    infra["infra/<br/><small>FetchApiTransport · BrowserCryptoProvider · IntentSigner<br/>BrowserLocalStorage · BrowserSessionStorage · EncryptedLocalStorage<br/>ScheduledExecutorBrowser</small>"]
     commons["teavm.commons<br/><small>VNode/VDom, Swc, Sel*, interop, XxxSharedView</small>"]
-    client["persistence.client<br/><small>Http*Repository, RestTransactionService</small>"]
+    presentation["presentation + store.api<br/><small>presenters, StoreSession, the actions (RestHttpCall)</small>"]
 
     browser --> indexHtml
     browser --> appJs
@@ -23,9 +22,8 @@ graph TD
     appJs --> app
     appJs --> views
     appJs --> infra
-    appJs --> repo
     views --> commons
-    repo --> client
+    app --> presentation
 ```
 
 The presenters run in the browser. Each view extends `AbstractVDomView<XxxScope>` and delegates rendering to a shared view from `teavm.commons` (`XxxSharedView`), which `remote.shell.teavm` also uses; the view supplies the scope and wraps each action in `safeAction(...)`.
@@ -86,7 +84,7 @@ This lets you write `Sel.ROOT` instead of `SelUtility.PAGE_SCROLL_ROOT`, keeping
 
 ## Communication with the Server
 
-The repositories are the HTTP clients of `persistence.client` (`HttpProductRepository`, `HttpUserRepository`, ...), registered in the domain BEANs by `TeaVMRepositoryBootstrap`, over `FetchHttpTransport` (asynchronous `XMLHttpRequest` through TeaVM coroutines). The sign-in is SCRAM-SHA-256 (`Scram`), with `BrowserCryptoProvider` (MD5 in JavaScript; SHA-256 and HMAC-SHA256 in Java compiled by TeaVM), handled by `TeaVMAuthenticationService`. Every call carries `X-Client-Id`, this tab's id (a UUID from `crypto.getRandomValues`, kept in the tab's `sessionStorage`): with the user, the owner of the tab's remote transactions; transactions spanning several REST calls go through `RestTransactionService`.
+The presenters reach the server through the store's actions (`br.com.wdc.store.api`), each one a REST call: `StoreTeaVMApplication` sets `HttpCall.BEAN` to a `RestHttpCall` over `FetchApiTransport` (asynchronous `XMLHttpRequest` through TeaVM coroutines), at `<apiBaseUrl>/api`. The browser holds no repository and no transaction: a write is one action, recorded in one transaction on the server, which also decides what the user may do ([ADR 0041](../../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). The sign-in is SCRAM-SHA-256 (`Scram`, run by the presentation's `StoreSession`), with `BrowserCryptoProvider` (MD5 in JavaScript; SHA-256 and HMAC-SHA256 in Java compiled by TeaVM); the session renews its access token once when the server refuses it as expired.
 
 Client storage: `BrowserSessionStorage` (session scope), `BrowserLocalStorage` (persistent scope) and `EncryptedLocalStorage` (the persistent scope's `secure()` view: AES-GCM with a non-extractable key kept in IndexedDB, entries under the `<shellId>:sec.` prefix and kept out of the plain scope).
 
@@ -106,7 +104,7 @@ JAVA25_HOME=<path-to-jdk-25> ./build.sh --full
 
 Besides Maven, the build needs Node: `build.sh` bundles the Spectrum Web Components (`@spectrum-web-components/bundle`, pinned in `package.json`) with esbuild into `js/swc-elements.js` (`npm run build:swc`).
 
-TeaVM compiles against the JARs in `~/.m2`, not against the reactor: without reinstalling `presentation`/`persistence.client` first, the app silently ships the previous version of the domain. `build-frontends.sh` reinstalls them by default.
+TeaVM compiles against the JARs in `~/.m2`, not against the reactor: without reinstalling `presentation`/`store.api` first, the app silently ships the previous version of the actions. `build-frontends.sh` reinstalls them by default.
 
 ### Output
 
@@ -150,7 +148,6 @@ graph TD
     main["Main.java"]
     app["app/<br/><small>StoreTeaVMApplication</small>"]
     infra["infra/<br/><small>HTTP transport, crypto, storage, intent signing, scheduler</small>"]
-    repo["repo/<br/><small>TeaVMRepositoryBootstrap, TeaVMAuthenticationService</small>"]
     views["views/<br/><small>AbstractViewTeaVM, AbstractVDomView + 9 views</small>"]
     scss["scss/app.scss<br/><small>Imports the teavm.commons partials</small>"]
     webapp["webapp/<br/><small>index.html, context.html, favicon.ico, js/boot.js, js/crypto-compat.js, css/app.css (generated)</small>"]
@@ -166,7 +163,6 @@ graph TD
     java --> main
     java --> app
     java --> infra
-    java --> repo
     java --> views
 ```
 

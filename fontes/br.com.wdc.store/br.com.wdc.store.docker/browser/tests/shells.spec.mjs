@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test"
 
 // Each web frontend through nginx: sign in, and where the screen allows it, buy a product and see the receipt.
-// The remote shells' socket is routed by its session id; teavm.web's REST calls by X-Client-Id.
+// The remote shells' socket is routed by its session id; teavm.web's REST calls by their session's Authorization header.
 
 const RECEIPT = "Purchase completed successfully!"
 

@@ -7,10 +7,7 @@ import * as NumberUtils from "@root/utils/NumberUtils"
 import * as DateUtils from "@root/utils/DateUtils"
 import Sel from "./receipt-sel"
 import { t } from "@root/utils/I18n"
-
-// :: Actions
-
-const ON_OPEN_PRODUCTS = 1
+import * as Contract from "@root/generated/view-contract"
 
 // :: Types
 
@@ -114,8 +111,8 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
 
   readonly emitOpenProducts = () => {
     const { vsid } = this
-    bridge.submit(vsid, ON_OPEN_PRODUCTS)
+    bridge.submit(vsid, Contract.ReceiptScope.ON_OPEN_PRODUCTS)
   }
 }
 
-export default BaseViewClass.FC(ReceiptViewClass, "e8d0bd8ae3bc")
+export default BaseViewClass.FC(ReceiptViewClass, Contract.ReceiptScope.CLASS_ID)

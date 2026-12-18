@@ -73,25 +73,10 @@ public final class Texts {
     }
 
     /**
-     * The text of a presenter message as it travels on the bridge — a map {@code {"key": ..., "args": {...}}};
-     * {@code ""} when there is none.
+     * The text of a presenter message as it travels on the bridge — a map {@code {"key": ..., "args": {...}}}, an
+     * argument a nested map alike; {@code ""} when there is none.
      */
     public static String message(Object wire) {
-        if (!(wire instanceof Map)) {
-            return "";
-        }
-        Map<?, ?> map = (Map<?, ?>) wire;
-        Object key = map.get("key");
-        if (key == null || String.valueOf(key).isEmpty()) {
-            return "";
-        }
-        Map<String, String> args = new HashMap<>();
-        Object rawArgs = map.get("args");
-        if (rawArgs instanceof Map) {
-            for (Map.Entry<?, ?> e : ((Map<?, ?>) rawArgs).entrySet()) {
-                args.put(String.valueOf(e.getKey()), e.getValue() == null ? "" : String.valueOf(e.getValue()));
-            }
-        }
-        return StoreMessages.format(language, String.valueOf(key), args);
+        return StoreMessages.message(language, wire);
     }
 }

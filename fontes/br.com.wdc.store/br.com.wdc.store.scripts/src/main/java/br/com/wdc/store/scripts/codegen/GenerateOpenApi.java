@@ -1,14 +1,19 @@
 package br.com.wdc.store.scripts.codegen;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
-import br.com.wdc.store.persistence.rest.doc.RepositoryApiDocs;
+import br.com.wdc.framework.api.server.ActionModel;
+import br.com.wdc.framework.api.server.OpenApiWriter;
+import br.com.wdc.store.api.impl.StoreApiImpls;
+
+import io.swagger.v3.oas.models.info.Info;
 
 /**
- * Writes the REST API's OpenAPI document ({@link RepositoryApiDocs}) to {@code docs/openapi.json}: the contract of the
- * API, committed, so that every change to it — a field removed from the domain and from its documentation at once
- * included — shows in a diff and is accepted on purpose. {@code OpenApiSpecTest} fails while the file does not match
+ * Writes the OpenAPI document of the store's actions ({@link StoreApiImpls}, by {@link OpenApiWriter}) to
+ * {@code docs/openapi.json}: the contract of the API, committed, so that every change to it — an action, a field, a
+ * failure — shows in a diff and is accepted on purpose. {@code OpenApiSpecTest} fails while the file does not match
  * what the code describes.
  *
  * <pre>
@@ -31,8 +36,32 @@ public final class GenerateOpenApi {
         }
     }
 
-    /** The document (path relative to {@code fontes/} → content), for the backend, which serves the API at the root. */
+    /** The document (path relative to {@code fontes/} → content), for the backend, which serves the API at /api. */
     public static Map<Path, String> render(Path fontes) {
-        return Map.of(TARGET, RepositoryApiDocs.toJson("") + "\n");
+        return Map.of(TARGET, toJson(StoreApiImpls.registry(token -> null)
+                .start(), "/api") + "\n");
     }
+
+    /** The document of the actions, published at {@code server} ({@code /api}). */
+    public static String toJson(List<ActionModel> models, String server) {
+        return OpenApiWriter.toJson(models, INFO, server);
+    }
+
+    private static final Info INFO = new Info()
+            .title("WDC Store API")
+            .version("1.0.0")
+            .description("""
+                    The actions of the WDC Store: each one a route, with what it takes and what it gives back. The \
+                    presenters call the same actions, in the server's process or over this API.
+
+                    **Session**: sign in with `POST /auth/challenge` and then `POST /auth/login` (SCRAM-SHA-256: the \
+                    password never leaves the client), and send the access token as `Authorization: Bearer`. When \
+                    the server refuses it as expired (`401`, `api.SESSION_EXPIRED`), renew it with `POST /auth/refresh`.
+
+                    **Failures**: every failure answers its status and an `ApiErrorBody`, whose `code` (`subject.NAME`) \
+                    says what failed.
+
+                    **Writes**: a write that carries `X-Request-Id` is carried out once per id, however many times it \
+                    arrives.
+                    """);
 }

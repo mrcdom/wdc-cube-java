@@ -23,6 +23,8 @@ Provide the connectivity infrastructure for any Java client that needs to talk t
 | `clientSessionStore()` | `InMemoryClientStorage` | Lasts as long as the connection exists |
 | `clientPersistentStore()` | `InMemoryClientStorage` by default (via `connect(url)`); customizable via `connect(url, storage)` | Configurable |
 
+A navigation's message that says more is coming — `uri` with `"pending": true` (protocol §9.3) — is held by `HostClientSession`, together with every message after it, until one arrives without `"pending": true` or 1000 ms pass; then the held messages are applied in order, at once (scopes, `uri`, released views), and reach the waits (`awaitResponse`, `awaitResponseFor`, `awaitUntil`) together. A held answer is therefore at most a second late: the default waits (10 s) cover it. A message with `"pending": true` and no `uri` is applied at once. When the connection ends, what is held is applied.
+
 The persistent storage is bootstrapped to the server at `connect()` time — it lets the server restore the previous session's state (e.g. auto-login via refresh token).
 
 ### Models

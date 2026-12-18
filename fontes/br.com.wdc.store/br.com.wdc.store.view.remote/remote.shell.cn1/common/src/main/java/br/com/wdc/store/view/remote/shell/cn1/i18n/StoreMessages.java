@@ -6,9 +6,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The UI texts of the WDC Store in each language, by key, and their formatting: {@code {name}} placeholders
- * are replaced by the arguments of the same name. A language is chosen from a tag ({@code pt-BR}, {@code pt},
- * {@code en}); a key a language lacks falls back to the default language's text, then to the key itself.
+ * The UI texts of the WDC Store in each language, by key, and their formatting: placeholders are replaced by
+ * the arguments of the same name, formatted by the type they declare. A language is chosen from a tag
+ * ({@code pt-BR}, {@code pt}, {@code en}); a key a language lacks falls back to the default language's text, then
+ * to the key itself.
  */
 public final class StoreMessages {
 
@@ -20,6 +21,19 @@ public final class StoreMessages {
 
     public static final String ALERT_OK = "alert.ok";
     public static final String ALERT_TITLE = "alert.title";
+    public static final String API_ERROR_API_FORBIDDEN = "apiError.api.forbidden";
+    public static final String API_ERROR_API_INTERNAL = "apiError.api.internal";
+    public static final String API_ERROR_API_INVALID_INPUT = "apiError.api.invalidInput";
+    public static final String API_ERROR_API_METHOD_NOT_ALLOWED = "apiError.api.methodNotAllowed";
+    public static final String API_ERROR_API_NOT_FOUND = "apiError.api.notFound";
+    public static final String API_ERROR_API_SESSION_EXPIRED = "apiError.api.sessionExpired";
+    public static final String API_ERROR_API_TOO_MANY_REQUESTS = "apiError.api.tooManyRequests";
+    public static final String API_ERROR_API_UNAVAILABLE = "apiError.api.unavailable";
+    public static final String API_ERROR_PRODUCT_NOT_FOUND = "apiError.product.notFound";
+    public static final String API_ERROR_PURCHASE_INVALID_ITEM = "apiError.purchase.invalidItem";
+    public static final String API_ERROR_PURCHASE_NOT_FOUND = "apiError.purchase.notFound";
+    public static final String API_ERROR_PURCHASE_PRODUCT_NOT_FOUND = "apiError.purchase.productNotFound";
+    public static final String API_ERROR_SESSION_INVALID_CREDENTIALS = "apiError.session.invalidCredentials";
     public static final String APP_BY_WEDOCODE = "app.byWedocode";
     public static final String APP_NAME = "app.name";
     public static final String APP_STORE = "app.store";
@@ -70,6 +84,8 @@ public final class StoreMessages {
     public static final String FORMAT_DATE = "format.date";
     public static final String FORMAT_DATE_TIME = "format.dateTime";
     public static final String FORMAT_DATE_UNAVAILABLE = "format.dateUnavailable";
+    public static final String FORMAT_DECIMAL_SEPARATOR = "format.decimalSeparator";
+    public static final String FORMAT_GROUP_SEPARATOR = "format.groupSeparator";
     public static final String HOME_HISTORY = "home.history";
     public static final String HOME_HISTORY_HINT = "home.historyHint";
     public static final String HOME_MISSING_CONTENT = "home.missingContent";
@@ -106,7 +122,6 @@ public final class StoreMessages {
     public static final String RECEIPT_TITLE = "receipt.title";
     public static final String RECEIPT_TOTAL = "receipt.total";
     public static final String SWT_REMOTE_WINDOW_TITLE = "swt.remoteWindowTitle";
-    public static final String TEAVM_SESSION_ENDED = "teavm.sessionEnded";
     public static final String VAADIN_ACCOUNT_ACCESS = "vaadin.accountAccess";
     public static final String VAADIN_DESCRIPTION = "vaadin.description";
     public static final String VAADIN_GO_SHOPPING = "vaadin.goShopping";
@@ -123,6 +138,19 @@ public final class StoreMessages {
         Map<String, String> enus = new HashMap<String, String>();
         enus.put(ALERT_OK, "OK");
         enus.put(ALERT_TITLE, "Warning!");
+        enus.put(API_ERROR_API_FORBIDDEN, "You may not do this.");
+        enus.put(API_ERROR_API_INTERNAL, "Something went wrong on the server.");
+        enus.put(API_ERROR_API_INVALID_INPUT, "The request has an invalid value.");
+        enus.put(API_ERROR_API_METHOD_NOT_ALLOWED, "The server does not take this request this way.");
+        enus.put(API_ERROR_API_NOT_FOUND, "The server does not know this request.");
+        enus.put(API_ERROR_API_SESSION_EXPIRED, "Your session ended. Sign in again to continue.");
+        enus.put(API_ERROR_API_TOO_MANY_REQUESTS, "Too many requests. Try again in {seconds,number} s.");
+        enus.put(API_ERROR_API_UNAVAILABLE, "The service is unavailable now. Try again in a moment.");
+        enus.put(API_ERROR_PRODUCT_NOT_FOUND, "This product does not exist.");
+        enus.put(API_ERROR_PURCHASE_INVALID_ITEM, "A line of the purchase has no product, or a quantity under 1.");
+        enus.put(API_ERROR_PURCHASE_NOT_FOUND, "This purchase was not found.");
+        enus.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "A product of the purchase does not exist.");
+        enus.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "The user name or the password is wrong.");
         enus.put(APP_BY_WEDOCODE, "By WeDoCode");
         enus.put(APP_NAME, "WDC Store");
         enus.put(APP_STORE, "Store");
@@ -142,8 +170,8 @@ public final class StoreMessages {
         enus.put(CONNECTION_NOT_CONNECTED, "Not connected.");
         enus.put(CONNECTION_OUTDATED_APP, "This app is out of date. Please update it to connect to the server.");
         enus.put(CONNECTION_OUTDATED_PAGE, "This page is out of date. Reload it to continue.");
-        enus.put(CONNECTION_RECONNECTING_IN_MINUTES, "Reconnecting in {minutes}m {seconds}s...");
-        enus.put(CONNECTION_RECONNECTING_IN_SECONDS, "Reconnecting in {seconds}s...");
+        enus.put(CONNECTION_RECONNECTING_IN_MINUTES, "Reconnecting in {minutes,number}m {seconds,number}s...");
+        enus.put(CONNECTION_RECONNECTING_IN_SECONDS, "Reconnecting in {seconds,number}s...");
         enus.put(CONNECTION_RECONNECTING_NOW, "Reconnecting now...");
         enus.put(CONNECTION_REPLACED_APP, "This session was opened somewhere else. Restart the app to continue here.");
         enus.put(CONNECTION_REPLACED_PAGE, "This page was opened in another tab or window. Reload it to continue here.");
@@ -152,7 +180,7 @@ public final class StoreMessages {
         enus.put(ERROR_CART_EMPTY_PURCHASE, "The cart must have at least one item to complete a purchase.");
         enus.put(ERROR_CART_PRICES_CHANGED, "The prices have changed. Check the new total and buy again to confirm.");
         enus.put(ERROR_CART_PRODUCT_NOT_FOUND, "Product not found in the database.");
-        enus.put(ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "A cart holds at most {max} of each product: the quantity was kept at that.");
+        enus.put(ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "A cart holds at most {max,number} of each product: the quantity was kept at that.");
         enus.put(ERROR_CART_QUANTITY_AT_LEAST_ONE, "The quantity of items in the cart must be at least 1 (one).");
         enus.put(ERROR_CART_QUANTITY_BELOW_ONE, "Some products have a quantity of less than one item. Unable to purchase.");
         enus.put(ERROR_CART_QUANTITY_MALFORMED, "The quantity value is malformed.");
@@ -164,15 +192,17 @@ public final class StoreMessages {
         enus.put(ERROR_HOME_RECEIPT_NOT_FOUND, "Receipt code not found.");
         enus.put(ERROR_HOME_RECEIPT_REQUIRED, "Receipt code is a required argument.");
         enus.put(ERROR_NOT_ANUMBER, "The given value is not a number!");
-        enus.put(ERROR_SIGNIN_SESSION_ENDED, "Your account was changed. Sign in again to continue.");
+        enus.put(ERROR_SIGNIN_SESSION_ENDED, "Your session ended. Sign in again to continue.");
         enus.put(ERROR_SIGNIN_TOO_MANY, "Too many failed sign-ins. Try again later.");
-        enus.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Too many failed sign-ins. Try again in {seconds} s.");
+        enus.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Too many failed sign-ins. Try again in {seconds,number} s.");
         enus.put(ERROR_SIGNIN_UNRECOGNIZED, "Username or password not recognized!");
         enus.put(ERROR_UNEXPECTED, "An unexpected error occurred");
         enus.put(ERROR_UNEXPECTED_WITH_CAUSE, "An unexpected error occurred: {cause}");
         enus.put(FORMAT_DATE, "MM/dd/yyyy");
         enus.put(FORMAT_DATE_TIME, "MM/dd/yyyy h:mm a");
         enus.put(FORMAT_DATE_UNAVAILABLE, "Date unavailable");
+        enus.put(FORMAT_DECIMAL_SEPARATOR, ".");
+        enus.put(FORMAT_GROUP_SEPARATOR, ",");
         enus.put(HOME_HISTORY, "History");
         enus.put(HOME_HISTORY_HINT, "Tap for details");
         enus.put(HOME_MISSING_CONTENT, "Missing content for the home page");
@@ -209,7 +239,6 @@ public final class StoreMessages {
         enus.put(RECEIPT_TITLE, "Purchase Receipt");
         enus.put(RECEIPT_TOTAL, "TOTAL:");
         enus.put(SWT_REMOTE_WINDOW_TITLE, "{name} (Remote)");
-        enus.put(TEAVM_SESSION_ENDED, "Your server session has ended. You will be redirected to sign in.");
         enus.put(VAADIN_ACCOUNT_ACCESS, "Account access");
         enus.put(VAADIN_DESCRIPTION, "Description");
         enus.put(VAADIN_GO_SHOPPING, "Let's go shopping!");
@@ -223,6 +252,19 @@ public final class StoreMessages {
         Map<String, String> ptbr = new HashMap<String, String>();
         ptbr.put(ALERT_OK, "OK");
         ptbr.put(ALERT_TITLE, "Aten\u00e7\u00e3o!");
+        ptbr.put(API_ERROR_API_FORBIDDEN, "Voc\u00ea n\u00e3o tem permiss\u00e3o para isso.");
+        ptbr.put(API_ERROR_API_INTERNAL, "Algo deu errado no servidor.");
+        ptbr.put(API_ERROR_API_INVALID_INPUT, "A requisi\u00e7\u00e3o tem um valor inv\u00e1lido.");
+        ptbr.put(API_ERROR_API_METHOD_NOT_ALLOWED, "O servidor n\u00e3o atende esta requisi\u00e7\u00e3o desta forma.");
+        ptbr.put(API_ERROR_API_NOT_FOUND, "O servidor n\u00e3o conhece esta requisi\u00e7\u00e3o.");
+        ptbr.put(API_ERROR_API_SESSION_EXPIRED, "Sua sess\u00e3o terminou. Entre de novo para continuar.");
+        ptbr.put(API_ERROR_API_TOO_MANY_REQUESTS, "Muitas requisi\u00e7\u00f5es. Tente de novo em {seconds,number} s.");
+        ptbr.put(API_ERROR_API_UNAVAILABLE, "O servi\u00e7o est\u00e1 indispon\u00edvel agora. Tente de novo em instantes.");
+        ptbr.put(API_ERROR_PRODUCT_NOT_FOUND, "Este produto n\u00e3o existe.");
+        ptbr.put(API_ERROR_PURCHASE_INVALID_ITEM, "Uma linha da compra n\u00e3o tem produto, ou tem quantidade menor que 1.");
+        ptbr.put(API_ERROR_PURCHASE_NOT_FOUND, "Esta compra n\u00e3o foi encontrada.");
+        ptbr.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "Um produto da compra n\u00e3o existe.");
+        ptbr.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "O usu\u00e1rio ou a senha est\u00e1 errado.");
         ptbr.put(APP_BY_WEDOCODE, "Por WeDoCode");
         ptbr.put(APP_NAME, "WDC Store");
         ptbr.put(APP_STORE, "Loja");
@@ -242,8 +284,8 @@ public final class StoreMessages {
         ptbr.put(CONNECTION_NOT_CONNECTED, "Sem conex\u00e3o.");
         ptbr.put(CONNECTION_OUTDATED_APP, "Este aplicativo est\u00e1 desatualizado. Atualize-o para se conectar ao servidor.");
         ptbr.put(CONNECTION_OUTDATED_PAGE, "Esta p\u00e1gina est\u00e1 desatualizada. Recarregue-a para continuar.");
-        ptbr.put(CONNECTION_RECONNECTING_IN_MINUTES, "Reconectando em {minutes}min {seconds}s...");
-        ptbr.put(CONNECTION_RECONNECTING_IN_SECONDS, "Reconectando em {seconds}s...");
+        ptbr.put(CONNECTION_RECONNECTING_IN_MINUTES, "Reconectando em {minutes,number}min {seconds,number}s...");
+        ptbr.put(CONNECTION_RECONNECTING_IN_SECONDS, "Reconectando em {seconds,number}s...");
         ptbr.put(CONNECTION_RECONNECTING_NOW, "Reconectando agora...");
         ptbr.put(CONNECTION_REPLACED_APP, "Esta sess\u00e3o foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.");
         ptbr.put(CONNECTION_REPLACED_PAGE, "Esta p\u00e1gina foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.");
@@ -252,7 +294,7 @@ public final class StoreMessages {
         ptbr.put(ERROR_CART_EMPTY_PURCHASE, "O carrinho precisa ter pelo menos um item para concluir a compra.");
         ptbr.put(ERROR_CART_PRICES_CHANGED, "Os pre\u00e7os mudaram. Confira o novo total e compre de novo para confirmar.");
         ptbr.put(ERROR_CART_PRODUCT_NOT_FOUND, "Produto n\u00e3o encontrado no banco de dados.");
-        ptbr.put(ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "Um carrinho leva no m\u00e1ximo {max} de cada produto: a quantidade ficou nesse valor.");
+        ptbr.put(ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "Um carrinho leva no m\u00e1ximo {max,number} de cada produto: a quantidade ficou nesse valor.");
         ptbr.put(ERROR_CART_QUANTITY_AT_LEAST_ONE, "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).");
         ptbr.put(ERROR_CART_QUANTITY_BELOW_ONE, "Alguns produtos t\u00eam quantidade menor que um item. N\u00e3o \u00e9 poss\u00edvel comprar.");
         ptbr.put(ERROR_CART_QUANTITY_MALFORMED, "O valor da quantidade est\u00e1 mal formado.");
@@ -264,15 +306,17 @@ public final class StoreMessages {
         ptbr.put(ERROR_HOME_RECEIPT_NOT_FOUND, "C\u00f3digo de recibo n\u00e3o encontrado.");
         ptbr.put(ERROR_HOME_RECEIPT_REQUIRED, "O c\u00f3digo do recibo \u00e9 obrigat\u00f3rio.");
         ptbr.put(ERROR_NOT_ANUMBER, "O valor informado n\u00e3o \u00e9 um n\u00famero!");
-        ptbr.put(ERROR_SIGNIN_SESSION_ENDED, "Sua conta foi alterada. Entre de novo para continuar.");
+        ptbr.put(ERROR_SIGNIN_SESSION_ENDED, "Sua sess\u00e3o terminou. Entre de novo para continuar.");
         ptbr.put(ERROR_SIGNIN_TOO_MANY, "Muitas tentativas de entrada sem sucesso. Tente mais tarde.");
-        ptbr.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds} s.");
+        ptbr.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.");
         ptbr.put(ERROR_SIGNIN_UNRECOGNIZED, "Usu\u00e1rio ou senha n\u00e3o reconhecidos!");
         ptbr.put(ERROR_UNEXPECTED, "Ocorreu um erro inesperado");
         ptbr.put(ERROR_UNEXPECTED_WITH_CAUSE, "Ocorreu um erro inesperado: {cause}");
         ptbr.put(FORMAT_DATE, "dd/MM/yyyy");
         ptbr.put(FORMAT_DATE_TIME, "dd/MM/yyyy HH:mm");
         ptbr.put(FORMAT_DATE_UNAVAILABLE, "Data indispon\u00edvel");
+        ptbr.put(FORMAT_DECIMAL_SEPARATOR, ",");
+        ptbr.put(FORMAT_GROUP_SEPARATOR, ".");
         ptbr.put(HOME_HISTORY, "Hist\u00f3rico");
         ptbr.put(HOME_HISTORY_HINT, "Toque para ver os detalhes");
         ptbr.put(HOME_MISSING_CONTENT, "Falta o conte\u00fado da p\u00e1gina inicial");
@@ -309,7 +353,6 @@ public final class StoreMessages {
         ptbr.put(RECEIPT_TITLE, "Recibo da compra");
         ptbr.put(RECEIPT_TOTAL, "TOTAL:");
         ptbr.put(SWT_REMOTE_WINDOW_TITLE, "{name} (Remoto)");
-        ptbr.put(TEAVM_SESSION_ENDED, "Sua sess\u00e3o no servidor terminou. Voc\u00ea ser\u00e1 redirecionado para entrar novamente.");
         ptbr.put(VAADIN_ACCOUNT_ACCESS, "Acesso \u00e0 conta");
         ptbr.put(VAADIN_DESCRIPTION, "Descri\u00e7\u00e3o");
         ptbr.put(VAADIN_GO_SHOPPING, "Vamos \u00e0s compras!");
@@ -355,8 +398,16 @@ public final class StoreMessages {
         return text != null ? text : key;
     }
 
-    /** The text of {@code key} in the language of {@code tag}, each {@code {name}} replaced by its argument. */
-    public static String format(String tag, String key, Map<String, String> args) {
+    /**
+     * The text of {@code key} in the language of {@code tag}, each placeholder replaced by its argument, formatted
+     * by the type the placeholder declares: {@code {name}} as it is, {@code {name,number}} a plain decimal with the
+     * language's separators, {@code {name,date}} an ISO local date with {@code format.date},
+     * {@code {name,datetime}} an ISO instant with {@code format.dateTime} in the default time zone,
+     * {@code {name,message}} a message of its own in the same language. An argument is a string, or a nested
+     * message as it travels ({@code {"key": ..., "args": {...}}}); a {@code null} shows as nothing, and a value that
+     * does not read as its type shows as it is. A placeholder without an argument stays as it is.
+     */
+    public static String format(String tag, String key, Map<String, ?> args) {
         String text = text(tag, key);
         if (args == null || args.isEmpty() || text.indexOf('{') < 0) {
             return text;
@@ -368,9 +419,14 @@ public final class StoreMessages {
             int close = c == '{' ? text.indexOf('}', i) : -1;
             if (close > i) {
                 String name = text.substring(i + 1, close);
+                String type = "";
+                int comma = name.indexOf(',');
+                if (comma >= 0) {
+                    type = name.substring(comma + 1);
+                    name = name.substring(0, comma);
+                }
                 if (args.containsKey(name)) {
-                    String value = args.get(name);
-                    out.append(value != null ? value : "");
+                    out.append(argument(tag, type, args.get(name)));
                     i = close + 1;
                     continue;
                 }
@@ -379,5 +435,258 @@ public final class StoreMessages {
             i++;
         }
         return out.toString();
+    }
+
+    /**
+     * The text of a message as it travels ({@code {"key": ..., "args": {...}}}, its nested messages alike) in
+     * the language of {@code tag}; empty for a value that is not one.
+     */
+    public static String message(String tag, Object wire) {
+        if (!(wire instanceof Map)) {
+            return "";
+        }
+        Map<?, ?> map = (Map<?, ?>) wire;
+        Object key = map.get("key");
+        if (!(key instanceof String) || ((String) key).length() == 0) {
+            return "";
+        }
+        Map<String, Object> args = new HashMap<String, Object>();
+        Object wireArgs = map.get("args");
+        if (wireArgs instanceof Map) {
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) wireArgs).entrySet()) {
+                args.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
+        return format(tag, (String) key, args);
+    }
+
+    private static String argument(String tag, String type, Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof Map) {
+            return message(tag, value);
+        }
+        String text = String.valueOf(value);
+        if ("number".equals(type)) {
+            return numberText(tag, text);
+        }
+        if ("date".equals(type)) {
+            return dateText(tag, text);
+        }
+        if ("datetime".equals(type)) {
+            return dateTimeText(tag, text);
+        }
+        return text;
+    }
+
+    /**
+     * A plain decimal ({@code -1234.5}) with the separators of the language of {@code tag} ({@code -1,234.5},
+     * {@code -1.234,5}), its decimals as they are; anything else as it is.
+     */
+    public static String numberText(String tag, String value) {
+        int start = value.startsWith("-") ? 1 : 0;
+        int dot = value.indexOf('.');
+        int end = dot < 0 ? value.length() : dot;
+        if (!digits(value, start, end) || dot >= 0 && !digits(value, dot + 1, value.length())) {
+            return value;
+        }
+        String group = text(tag, FORMAT_GROUP_SEPARATOR);
+        StringBuilder out = new StringBuilder(value.length() + 8);
+        if (start > 0) {
+            out.append('-');
+        }
+        for (int i = start; i < end; i++) {
+            if (i > start && (end - i) % 3 == 0) {
+                out.append(group);
+            }
+            out.append(value.charAt(i));
+        }
+        if (dot >= 0) {
+            out.append(text(tag, FORMAT_DECIMAL_SEPARATOR)).append(value.substring(dot + 1));
+        }
+        return out.toString();
+    }
+
+    /** An ISO local date ({@code 2026-12-18}) with the {@code format.date} of the language of {@code tag}; anything else as it is. */
+    public static String dateText(String tag, String value) {
+        int[] date = isoDate(value);
+        if (date == null || value.length() != 10) {
+            return value;
+        }
+        return pattern(text(tag, FORMAT_DATE), date[0], date[1], date[2], 0, 0, 0);
+    }
+
+    /**
+     * An ISO instant ({@code 2026-12-18T13:40:00Z}, or with an offset such as {@code -03:00}) with the
+     * {@code format.dateTime} of the language of {@code tag}, in the default time zone (the device's, the
+     * browser's under TeaVM, the server's on the JVM); anything else as it is.
+     */
+    public static String dateTimeText(String tag, String value) {
+        long millis = isoInstant(value);
+        if (millis == Long.MIN_VALUE) {
+            return value;
+        }
+        java.util.Calendar local = java.util.Calendar.getInstance();
+        local.setTime(new java.util.Date(millis));
+        return pattern(text(tag, FORMAT_DATE_TIME), local.get(java.util.Calendar.YEAR),
+                local.get(java.util.Calendar.MONTH) + 1, local.get(java.util.Calendar.DAY_OF_MONTH),
+                local.get(java.util.Calendar.HOUR_OF_DAY), local.get(java.util.Calendar.MINUTE),
+                local.get(java.util.Calendar.SECOND));
+    }
+
+    /**
+     * Formats with a pattern of the catalog: {@code yyyy}/{@code yy} year, {@code MM}/{@code M} month,
+     * {@code dd}/{@code d} day, {@code HH}/{@code H} hour of the day, {@code hh}/{@code h} hour on the 12-hour
+     * clock, {@code mm}/{@code m} minute, {@code ss}/{@code s} second, {@code a} AM/PM; any other character as it is.
+     */
+    public static String pattern(String pattern, int year, int month, int day, int hour, int minute, int second) {
+        StringBuilder out = new StringBuilder(pattern.length() + 8);
+        int i = 0;
+        while (i < pattern.length()) {
+            char c = pattern.charAt(i);
+            int run = 1;
+            while (i + run < pattern.length() && pattern.charAt(i + run) == c) {
+                run++;
+            }
+            switch (c) {
+            case 'y':
+                out.append(run == 2 ? pad(year % 100, 2) : pad(year, run));
+                break;
+            case 'M':
+                out.append(pad(month, run));
+                break;
+            case 'd':
+                out.append(pad(day, run));
+                break;
+            case 'H':
+                out.append(pad(hour, run));
+                break;
+            case 'h':
+                out.append(pad(hour % 12 == 0 ? 12 : hour % 12, run));
+                break;
+            case 'm':
+                out.append(pad(minute, run));
+                break;
+            case 's':
+                out.append(pad(second, run));
+                break;
+            case 'a':
+                out.append(hour < 12 ? "AM" : "PM");
+                break;
+            default:
+                out.append(pattern.substring(i, i + run));
+                break;
+            }
+            i += run;
+        }
+        return out.toString();
+    }
+
+    private static String pad(int value, int width) {
+        String text = Integer.toString(value);
+        StringBuilder out = new StringBuilder(width);
+        for (int n = text.length(); n < width; n++) {
+            out.append('0');
+        }
+        return out.append(text).toString();
+    }
+
+    private static boolean digits(String value, int from, int to) {
+        if (from >= to) {
+            return false;
+        }
+        for (int i = from; i < to; i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int number(String value, int from, int to) {
+        return digits(value, from, to) ? Integer.parseInt(value.substring(from, to)) : -1;
+    }
+
+    /** Year, month and day of the {@code yyyy-MM-dd} the value starts with; {@code null} when it does not. */
+    private static int[] isoDate(String value) {
+        if (value.length() < 10 || value.charAt(4) != '-' || value.charAt(7) != '-') {
+            return null;
+        }
+        int year = number(value, 0, 4);
+        int month = number(value, 5, 7);
+        int day = number(value, 8, 10);
+        if (year < 0 || month < 1 || month > 12 || day < 1 || day > daysIn(year, month)) {
+            return null;
+        }
+        return new int[] { year, month, day };
+    }
+
+    private static int daysIn(int year, int month) {
+        if (month == 2) {
+            return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28;
+        }
+        return month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;
+    }
+
+    /**
+     * The epoch milliseconds of {@code yyyy-MM-ddTHH:mm[:ss[.fraction]]} followed by {@code Z} or an offset
+     * {@code ±HH:mm}; {@link Long#MIN_VALUE} when the value is not one.
+     */
+    private static long isoInstant(String value) {
+        int[] date = isoDate(value);
+        if (date == null || value.length() < 17 || value.charAt(10) != 'T' || value.charAt(13) != ':') {
+            return Long.MIN_VALUE;
+        }
+        int hour = number(value, 11, 13);
+        int minute = number(value, 14, 16);
+        int second = 0;
+        int millis = 0;
+        int i = 16;
+        if (value.charAt(i) == ':') {
+            second = number(value, i + 1, Math.min(i + 3, value.length()));
+            i += 3;
+            if (i < value.length() && value.charAt(i) == '.') {
+                int from = ++i;
+                while (i < value.length() && value.charAt(i) >= '0' && value.charAt(i) <= '9') {
+                    i++;
+                }
+                if (i == from) {
+                    return Long.MIN_VALUE;
+                }
+                String fraction = (value.substring(from, i) + "00").substring(0, 3);
+                millis = Integer.parseInt(fraction);
+            }
+        }
+        if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59 || i >= value.length()) {
+            return Long.MIN_VALUE;
+        }
+        int offset;
+        char zone = value.charAt(i);
+        if (zone == 'Z' && i + 1 == value.length()) {
+            offset = 0;
+        } else if ((zone == '+' || zone == '-') && i + 6 == value.length() && value.charAt(i + 3) == ':') {
+            int hours = number(value, i + 1, i + 3);
+            int minutes = number(value, i + 4, i + 6);
+            if (hours < 0 || hours > 18 || minutes < 0 || minutes > 59) {
+                return Long.MIN_VALUE;
+            }
+            offset = (zone == '-' ? -1 : 1) * (hours * 60 + minutes);
+        } else {
+            return Long.MIN_VALUE;
+        }
+        long days = epochDay(date[0], date[1], date[2]);
+        return ((days * 24 + hour) * 60 + minute - offset) * 60000L + second * 1000L + millis;
+    }
+
+    /** Days from 1970-01-01 to a date of the proleptic Gregorian calendar. */
+    private static long epochDay(int year, int month, int day) {
+        int y = month <= 2 ? year - 1 : year;
+        int era = (y >= 0 ? y : y - 399) / 400;
+        int yearOfEra = y - era * 400;
+        int dayOfYear = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+        int dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+        return era * 146097L + dayOfEra - 719468;
     }
 }

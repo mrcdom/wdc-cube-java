@@ -21,13 +21,13 @@ import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
- * {@code EN_USER.PASSWORD} holds verifiers only. The REST API takes the password and stores its verifier; the
- * repository takes the verifier, and refuses anything else.
+ * {@code EN_USER.PASSWORD} holds verifiers only: the repository takes the verifier ({@code PasswordVerifiers}), and
+ * refuses anything else.
  */
 public class PasswordStorageTest {
 
     @ClassRule
-    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST);
+    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.LOCAL);
 
     @Rule
     public ExternalResource resetDb = new ResetDatabaseRule(env);
@@ -81,19 +81,6 @@ public class PasswordStorageTest {
                 .withRoles(old.roles()), old));
 
         assertEquals(before, stored(DBReset.JOHN_DOE_ID));
-    }
-
-    @Test
-    public void theApi_storesTheVerifierOfThePassword() {
-        var user = user("secret");
-        assertTrue(env.userRepo().insert(user));
-        assertTrue(ScramVerifier.parse(stored(user.id())) != null);
-    }
-
-    @Test
-    public void theApi_refusesABlankPassword() {
-        assertThrows(InvalidRequestException.class, () -> env.userRepo().insert(user("")));
-        assertThrows(InvalidRequestException.class, () -> env.userRepo().insert(user("   ")));
     }
 
     /**

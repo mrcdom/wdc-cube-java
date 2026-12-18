@@ -11,6 +11,7 @@ import com.codename1.ui.layouts.BorderLayout;
 import com.codename1.ui.layouts.BoxLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.CartItemScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
@@ -23,7 +24,7 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.QtyStepper;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * Cart row (classId {@value #CLASS_ID}): name | stepper (− qty +) | subtotal | remove (×). It is a view of
+ * Cart row (classId {@value CartItemScope#CLASS_ID}): name | stepper (− qty +) | subtotal | remove (×). It is a view of
  * its own, whose actions are the row's — the item is the row, no product id goes back to the server; the cart
  * only arranges the row elements in its order.
  *
@@ -37,9 +38,6 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  */
 public class CartItemCn1View extends AbstractCn1View {
 
-    public static final String CLASS_ID = "c8a1f0e2b7d4";
-    private static final int EVT_REMOVE = 1;
-    private static final int EVT_MODIFY = 2;
 
     private static final CartSel sel = CartSel.INSTANCE;
 
@@ -79,7 +77,7 @@ public class CartItemCn1View extends AbstractCn1View {
         subtotal = Guard.text(subtotalComp);
 
         removeComp = new IconButton(sel.CART_REMOVE_BTN, FontImage.MATERIAL_CLOSE, 3f, Px.mm(REMOVE_BTN_MM),
-                () -> submit(EVT_REMOVE));
+                () -> submit(CartItemScope.ON_REMOVE));
 
         shell = new Slot();
         return shell;
@@ -136,7 +134,7 @@ public class CartItemCn1View extends AbstractCn1View {
 
     private void modifyQuantity(int quantity) {
         Map<String, Object> form = new HashMap<>();
-        form.put("p.quantity", quantity);
-        submit(EVT_MODIFY, form);
+        form.put(CartItemScope.P_QUANTITY, quantity);
+        submit(CartItemScope.ON_MODIFY_QUANTITY, form);
     }
 }

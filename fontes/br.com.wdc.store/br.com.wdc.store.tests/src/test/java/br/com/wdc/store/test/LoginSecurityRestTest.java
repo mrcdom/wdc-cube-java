@@ -13,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
@@ -22,38 +23,37 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
-import br.com.wdc.framework.domain.exception.BusinessException;
-import br.com.wdc.framework.domain.exception.InvalidRequestException;
-import br.com.wdc.framework.domain.exception.TooManyRequestsException;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.domain.security.JceCryptoProvider;
 import br.com.wdc.framework.domain.security.Scram;
 import br.com.wdc.framework.domain.security.ScramVerifier;
+import br.com.wdc.store.api.session.SessionError;
+import br.com.wdc.store.api.session.SessionQuery;
+import br.com.wdc.store.api.session.SignInChallenge;
+import br.com.wdc.store.api.session.UserName;
 import br.com.wdc.store.domain.user.User;
-import br.com.wdc.store.domain.user.UserCodec;
-import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
-import br.com.wdc.store.persistence.client.AuthJson;
-import br.com.wdc.store.persistence.client.HttpUserRepository;
-import br.com.wdc.store.persistence.client.OkHttpTransport;
-import br.com.wdc.store.persistence.client.RestAuthClient;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
 import br.com.wdc.store.persistence.impl.scheme.Tables;
+import br.com.wdc.store.presentation.StoreSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.RestSession;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
- * The SCRAM-SHA-256 sign-in over {@code /api/auth}, with security on: the exchange, what a refusal tells (nothing),
+ * The SCRAM-SHA-256 sign-in through the session actions, over REST ({@code /api/auth}): the exchange, what a refusal tells (nothing),
  * the single-use nonce bound to its user, the wait after too many failures, and the session each access token is
  * bound to.
  */
 public class LoginSecurityRestTest {
 
     @ClassRule
-    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST).withSecurity();
+    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.REST);
 
     @Rule
     public ExternalResource resetDb = new ResetDatabaseRule(env);
@@ -68,9 +68,9 @@ public class LoginSecurityRestTest {
         assertNotNull(stored, verifier);
         assertEquals(ScramVerifier.DEFAULT_ITERATIONS, verifier.iterations());
 
-        // RestAuthClient.login refuses a server whose signature does not match
-        var session = RestSession.signIn(env, "jdoe");
-        assertNotNull(session.auth().accessToken());
+        // StoreSession.signIn refuses a server whose signature does not match
+        var session = RestSession.signIn("jdoe");
+        assertNotNull(session.session().accessToken());
     }
 
     @Test
@@ -102,9 +102,9 @@ public class LoginSecurityRestTest {
     public void aNonceIsGoodOnce_andForItsUserOnly() throws Exception {
         var challenge = challenge("jdoe");
         var proof = scram.respond("jdoe", "jdoe", challenge).proof();
-        assertEquals(200, post("/api/auth/login", AuthJson.loginRequest("jdoe", proof, challenge.nonce())).statusCode());
+        assertEquals(200, post("/api/auth/login", loginJson("jdoe", proof, challenge.nonce())).statusCode());
         assertEquals("used once", 401,
-                post("/api/auth/login", AuthJson.loginRequest("jdoe", proof, challenge.nonce())).statusCode());
+                post("/api/auth/login", loginJson("jdoe", proof, challenge.nonce())).statusCode());
 
         // A proof jdoe's verifier accepts (jdoe's salt and iterations), on a nonce issued for jroe: only the nonce is
         // wrong, and it alone must refuse the sign-in
@@ -114,11 +114,10 @@ public class LoginSecurityRestTest {
                 forJdoe.iterations(), forJroe.expiresAt());
         var validProof = scram.respond("jdoe", "jdoe", onJroesNonce).proof();
         assertEquals("someone else's nonce", 401,
-                post("/api/auth/login", AuthJson.loginRequest("jdoe", validProof, forJroe.nonce())).statusCode());
+                post("/api/auth/login", loginJson("jdoe", validProof, forJroe.nonce())).statusCode());
         // and jdoe's own nonce, unused by that attempt, still signs in
         var ownProof = scram.respond("jdoe", "jdoe", forJdoe).proof();
-        assertEquals(200, post("/api/auth/login", AuthJson.loginRequest("jdoe", ownProof, forJdoe.nonce()))
-                .statusCode());
+        assertEquals(200, post("/api/auth/login", loginJson("jdoe", ownProof, forJdoe.nonce())).statusCode());
     }
 
     @Test
@@ -132,16 +131,15 @@ public class LoginSecurityRestTest {
                 .where(Tables.EN_AUTH_NONCE.NONCE.eq(challenge.nonce()))
                 .execute();
         var proof = scram.respond("jdoe", "jdoe", challenge).proof();
-        assertEquals(401, post("/api/auth/login", AuthJson.loginRequest("jdoe", proof, challenge.nonce()))
-                .statusCode());
+        assertEquals(401, post("/api/auth/login", loginJson("jdoe", proof, challenge.nonce())).statusCode());
     }
 
     @Test
     public void aWrongPassword_isRefused_andTheServerSeesNoPassword() {
-        var auth = new RestAuthClient(new OkHttpTransport(env.baseUrl()));
-        var e = assertThrows(BusinessException.class, () -> auth.login("jdoe", "not-jdoe"));
-        assertTrue(e.getMessage(), e.getMessage().contains("401"));
-        assertFalse(auth.isAuthenticated());
+        var session = new StoreSession();
+        var e = assertThrows(ApiException.class, () -> session.signIn("jdoe", "not-jdoe"));
+        assertTrue(e.code(), e.is(SessionError.INVALID_CREDENTIALS));
+        assertFalse(session.isOpen());
     }
 
     /** A sign-in that succeeds starts the count again: a later mistake is a first one, not the sixth. */
@@ -168,59 +166,43 @@ public class LoginSecurityRestTest {
         assertEquals(429, refused.statusCode());
         var retryAfter = Long.parseLong(refused.headers().firstValue("Retry-After").orElseThrow());
         assertTrue("about 30 s: " + retryAfter, retryAfter > 0 && retryAfter <= 30);
-        assertTrue(refused.body(), refused.body().contains("\"retryAfter\""));
+        assertTrue(refused.body(), refused.body().contains("\"seconds\""));
 
-        // a REST client gets it as the exception, with the wait
-        var auth = new RestAuthClient(new OkHttpTransport(env.baseUrl()));
-        var e = assertThrows(TooManyRequestsException.class, () -> auth.login("jroe", "jroe"));
-        assertNotNull(e.retryAfterSeconds());
-        assertTrue("a wait to tell: " + e.retryAfterSeconds(), e.retryAfterSeconds() > 0);
+        // a client gets it as the failure, with the wait
+        var e = assertThrows(ApiException.class, () -> new StoreSession().signIn("jroe", "jroe"));
+        assertTrue(e.code(), e.is(Api.Error.TOO_MANY_REQUESTS));
+        var seconds = Long.parseLong(e.params().get("seconds"));
+        assertTrue("a wait to tell: " + seconds, seconds > 0);
 
         // another account is not affected
-        assertNotNull(RestSession.signIn(env, "jdoe").auth().accessToken());
-    }
-
-    @Test
-    public void eachSessionOfAUser_hasItsOwnKey() {
-        var first = RestSession.signIn(env, "admin");
-        var second = RestSession.signIn(env, "admin");
-        assertNotEquals(first.auth().publicKeyBase64(), second.auth().publicKeyBase64());
-
-        // a password encrypted with one session's key is read by that session only
-        var encrypted = first.auth().encryptPassword("secret");
-        assertThrows(InvalidRequestException.class, () -> second.users().insert(newUser("other", encrypted)));
-        assertTrue(first.users().insert(newUser("mine", encrypted)));
-        assertNotNull(RestSession.signIn(env, "mine", "secret").auth().accessToken());
+        assertNotNull(RestSession.signIn("jdoe").session().accessToken());
     }
 
     @Test
     public void thePersistentToken_doesNotOpenTheApi() {
         var persistent = AuthenticationService.BEAN.get().createPersistentToken(DBReset.ADMIN_ID, "admin");
-        var transport = new OkHttpTransport(env.baseUrl());
-        transport.setAccessTokenSupplier(() -> persistent);
-        var users = new HttpUserRepository(transport, new UserCodec());
-        var e = assertThrows(BusinessException.class, () -> users.fetch(new UserCriteria(), 0, 1));
-        assertTrue(e.getMessage(), e.getMessage().contains("401"));
+        var e = assertThrows(ApiException.class, () -> new SessionQuery()
+                .run(ApiSession.bearer(persistent)));
+        assertTrue(e.code(), e.is(Api.Error.SESSION_EXPIRED));
 
         // and an access token is not a persistent one
-        var access = RestSession.signIn(env, "admin").auth().accessToken();
+        var access = RestSession.signIn("admin").session().accessToken();
         assertNull(AuthenticationService.BEAN.get().loginWithPersistentToken(access));
         assertNotNull(AuthenticationService.BEAN.get().loginWithPersistentToken(persistent));
     }
 
     // :: Helpers
 
-    private static User newUser(String userName, String password) {
-        return new User()
-                .withUserName(userName)
-                .withPassword(password)
-                .withName("A New User")
-                .withRoles("CUSTOMER");
+    private static AuthenticationService.ChallengeResult challenge(String userName) {
+        var challenge = new SignInChallenge()
+                .withUser(new UserName(userName))
+                .run(ApiSession.ANONYMOUS);
+        return new AuthenticationService.ChallengeResult(challenge.nonce(), challenge.salt(), challenge.iterations(),
+                Instant.parse(challenge.expiresAt()));
     }
 
-    private static AuthenticationService.ChallengeResult challenge(String userName) {
-        var transport = new OkHttpTransport(env.baseUrl());
-        return AuthJson.readChallenge(transport.postJsonPublic("/api/auth/challenge", AuthJson.challengeRequest(userName)));
+    private static String loginJson(String userName, String proof, String nonce) {
+        return "{\"userName\":\"" + userName + "\",\"proof\":\"" + proof + "\",\"nonce\":\"" + nonce + "\"}";
     }
 
     /** A whole sign-in by hand, the answer of the login as it came. */
@@ -228,7 +210,7 @@ public class LoginSecurityRestTest {
         try {
             var challenge = challenge(userName);
             var proof = scram.respond(userName, password, challenge).proof();
-            return post("/api/auth/login", AuthJson.loginRequest(userName, proof, challenge.nonce()));
+            return post("/api/auth/login", loginJson(userName, proof, challenge.nonce()));
         } catch (Exception e) {
             throw new AssertionError(e);
         }

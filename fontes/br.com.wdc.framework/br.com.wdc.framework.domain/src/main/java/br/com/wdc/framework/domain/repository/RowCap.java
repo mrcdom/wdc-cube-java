@@ -5,8 +5,7 @@ import java.util.List;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 
 /**
- * The most rows a query of a repository returns, and the slices it accepts — part of the repository's contract, the
- * same in-process and through the REST API.
+ * The most rows a query of a repository returns, and the slices it accepts — part of the repository's contract.
  *
  * <p>
  * A negative {@code offset} or {@code limit} is refused, and so is a {@code limit} or page size above the cap. A
@@ -24,7 +23,7 @@ public final class RowCap {
     }
 
     /**
-     * Checks the slice of a {@code fetch}, as the client of a remote repository does before sending it.
+     * Checks the slice of a {@code fetch}.
      *
      * @throws InvalidRequestException if the offset or the limit is negative, or the limit is above the cap
      */

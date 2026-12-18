@@ -9,7 +9,7 @@
 | Artifact | Role |
 |----------|------|
 | `br.com.wdc.framework.domain` | `TransactionService` / `TransactionContext` contract and exceptions |
-| `br.com.wdc.framework.commons` | `Log` (remote coordinator logging) |
+| `br.com.wdc.framework.commons` | Utilities |
 | `jakarta.transaction:jakarta.transaction-api` | JTA interfaces (vendor-neutral) |
 
 **Does not depend** on Agroal, Narayana or XA drivers — those live in the host (e.g. `br.com.wdc.cube.backend`).
@@ -22,11 +22,6 @@
   - **JTA**: delegates to the `TransactionManager`; the connection, coming from a JTA-aware `DataSource`, enlists as an XA resource.
   - Reentrancy (`required`): a participant shares the *owner*'s connection; only the *owner* finishes it.
 - **`JtaTransactionManager`** — static holder (`AtomicReference<jakarta.transaction.TransactionManager>`), populated by the host's JTA bootstrap.
-- **`RemoteTransactionCoordinator`** / **`RemoteTransactionCoordinatorImpl`** — server-side SPI and implementation of the client-driven remote transaction: keeps, per `txId`, a suspended `TransactionScope` that the REST requests carrying `X-Tx-Id` resume and suspend; owner check, caps, idle/lifetime reaper (on every `begin`, and periodically once the host calls `startReaper`), idempotent `commit`/`rollback` and `status`; a transaction is never finished under a request using it.
-- **`RemoteTransactionOptions`** — the coordinator's timeouts, outcome retention, caps and sweep interval; `fromConfig` reads them from `database.remoteTransaction.*` in `application.toml`, falling back to the `DEFAULT_*` values of the implementation.
-- **`RemoteTransactionStats`** — snapshot returned by the coordinator's `stats()` (open transactions/owners and cumulative counters).
-
-Details of the remote transaction: [docs/data-layer.md → Client-Driven Remote Transactions](../../../docs/data-layer.md#client-driven-remote-transactions-over-rest).
 
 ## Usage
 
@@ -36,7 +31,7 @@ There is no global holder: each module exposes its own (e.g. `StoreTransactions`
 // Registered by the module bootstrap, bound to the module's DataSource:
 StoreTransactions.BEAN.set(new TransactionServiceImpl(() -> moduleDataSource));
 
-// In the use case (service layer / handler / presenter):
+// In the use case (an action's implementation, a service of the server):
 StoreTransactions.BEAN.get().required(tx -> {
     repositoryA.insert(x);
     repositoryB.update(y);   // commits together, or rolls everything back

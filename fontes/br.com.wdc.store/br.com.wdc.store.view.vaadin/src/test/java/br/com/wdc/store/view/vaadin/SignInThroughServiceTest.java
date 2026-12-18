@@ -1,8 +1,11 @@
 package br.com.wdc.store.view.vaadin;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -13,18 +16,20 @@ import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
-import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.domain.security.CryptoProvider;
 import br.com.wdc.framework.domain.security.JceCryptoProvider;
+import br.com.wdc.store.api.impl.StoreApiImpls;
+import br.com.wdc.store.api.session.SessionError;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
-import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck;
+import br.com.wdc.store.presentation.StoreSession;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 
 /**
- * The sign-in as the Vaadin host wires it ({@link StoreVaadinMain}): through the authentication service, with its
+ * The sign-in as the Vaadin host wires it ({@link StoreVaadinMain}): through the actions, in the same process, with its
  * remember-me token and its sign-out.
  */
 public class SignInThroughServiceTest {
@@ -57,6 +62,7 @@ public class SignInThroughServiceTest {
         });
         var secret = StoreConfig.requireJwtSecret("vaadin-test-jwt-secret-of-the-sign-in-test");
         StoreRepositoryBootstrap.initializeSecurity(secret, cleanUp);
+        StoreApiImpls.start(cleanUp);
     }
 
     @AfterClass
@@ -66,31 +72,26 @@ public class SignInThroughServiceTest {
 
     @Test
     public void signInRememberMeAndSignOut() {
-        var authService = AuthenticationService.BEAN.get();
-        assertNotNull(authService);
+        var session = new StoreSession();
+        var signedIn = session.signIn("admin", "admin");
+        assertTrue(session.isOpen());
+        assertNotNull(signedIn.persistentToken());
 
-        var result = new CredentialsCheck()
-                .withUserName("admin")
-                .withPassword("admin")
-                .run();
-        assertNotNull(result);
-        assertNotNull(result.subject());
-        // only the service path hands a remember-me token
-        assertNotNull(result.persistentToken());
+        var again = new StoreSession();
+        var user = again.resume(signedIn.persistentToken());
+        assertNotNull(user);
+        assertEquals(signedIn.user().id(), user.id());
 
-        var again = authService.loginWithPersistentToken(result.persistentToken());
-        assertNotNull(again);
-        assertEquals(result.subject().getId(), again.userId());
-
-        authService.logout(again.refreshToken());
+        again.signOut();
+        assertFalse(again.isOpen());
+        session.signOut();
     }
 
     @Test
     public void aWrongPasswordIsRefused() {
-        var result = new CredentialsCheck()
-                .withUserName("admin")
-                .withPassword("wrong")
-                .run();
-        assertNull(result);
+        var session = new StoreSession();
+        var failure = assertThrows(ApiException.class, () -> session.signIn("admin", "wrong"));
+        assertTrue(failure.is(SessionError.INVALID_CREDENTIALS));
+        assertFalse(session.isOpen());
     }
 }

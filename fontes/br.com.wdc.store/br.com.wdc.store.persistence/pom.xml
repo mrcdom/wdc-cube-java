@@ -16,7 +16,5 @@
 
 	<modules>
 		<module>persistence.impl</module>
-		<module>persistence.client</module>
-		<module>persistence.rest</module>
 	</modules>
 </project>

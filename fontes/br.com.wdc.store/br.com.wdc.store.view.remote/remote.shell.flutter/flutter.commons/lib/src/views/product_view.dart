@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../utils/url_utils.dart';
@@ -10,15 +11,11 @@ import '../widgets/html_text.dart';
 import '../widgets/page_card.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 
-/// Actions
-const _onOpenProducts = 1;
-const _onAddToCart = 2;
-
 /// ProductView — single product detail with add-to-cart.
 class ProductView extends BaseView {
   const ProductView({super.key, required super.vsid});
 
-  static const viewId = '48b693f67410';
+  static const viewId = ProductScope.classId;
 
   @override
   State<ProductView> createState() => _ProductViewState();
@@ -191,11 +188,11 @@ class _ProductViewState extends BaseViewState<ProductView> {
   }
 
   void _emitAddToCart() {
-    setFormField('p.quantity', _localQuantity);
-    submit(_onAddToCart);
+    setFormField(ProductScope.pQuantity, _localQuantity);
+    submit(ProductScope.onAddToCart);
   }
 
   void _emitGoHome() {
-    submit(_onOpenProducts);
+    submit(ProductScope.onOpenProducts);
   }
 }

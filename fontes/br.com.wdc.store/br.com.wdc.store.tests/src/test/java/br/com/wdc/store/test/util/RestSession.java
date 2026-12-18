@@ -1,43 +1,38 @@
 package br.com.wdc.store.test.util;
 
-import br.com.wdc.store.domain.product.ProductCodec;
-import br.com.wdc.store.domain.product.ProductRepository;
-import br.com.wdc.store.domain.purchase.PurchaseCodec;
-import br.com.wdc.store.domain.purchase.PurchaseRepository;
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemCodec;
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository;
-import br.com.wdc.store.domain.user.UserCodec;
-import br.com.wdc.store.domain.user.UserRepository;
-import br.com.wdc.store.persistence.client.HttpProductRepository;
-import br.com.wdc.store.persistence.client.HttpPurchaseItemRepository;
-import br.com.wdc.store.persistence.client.HttpPurchaseRepository;
-import br.com.wdc.store.persistence.client.HttpUserRepository;
-import br.com.wdc.store.persistence.client.OkHttpTransport;
-import br.com.wdc.store.persistence.client.RestAuthClient;
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.store.api.session.SignedIn;
+import br.com.wdc.store.presentation.StoreSession;
 
 /**
- * A signed-in client of the REST API, for tests with security on ({@link TestEnvironment#withSecurity()}): its own
- * transport, carrying its token, and the HTTP repositories over it.
+ * A signed-in client of the store's actions: in a {@link TestEnvironment} in REST mode, each action it calls goes over
+ * HTTP with the session's access token, renewed when the server refuses it as expired.
+ *
+ * @param session  the session, to call the actions with
+ * @param signedIn what the sign-in answered
  */
-public record RestSession(OkHttpTransport transport, RestAuthClient auth, UserRepository users,
-        ProductRepository products, PurchaseRepository purchases, PurchaseItemRepository items) {
+public record RestSession(StoreSession session, SignedIn signedIn) {
 
-    /** Logs in through the REST API — the seed's passwords are the logins. */
-    public static RestSession signIn(TestEnvironment env, String userName) {
-        return signIn(env, userName, userName);
+    /** Signs in — the seed's passwords are the logins. */
+    public static RestSession signIn(String userName) {
+        return signIn(userName, userName);
     }
 
-    /** Logs in through the REST API with SCRAM-SHA-256: the password does not leave the client. */
-    public static RestSession signIn(TestEnvironment env, String userName, String password) {
-        var transport = new OkHttpTransport(env.baseUrl());
-        var auth = new RestAuthClient(transport);
-        auth.login(userName, password);
-        transport.setAccessTokenSupplier(auth::accessToken);
-        transport.setSessionRenewer(auth::renew);
-        return new RestSession(transport, auth,
-                new HttpUserRepository(transport, new UserCodec()),
-                new HttpProductRepository(transport, new ProductCodec()),
-                new HttpPurchaseRepository(transport, new PurchaseCodec()),
-                new HttpPurchaseItemRepository(transport, new PurchaseItemCodec()));
+    /** Signs in with SCRAM-SHA-256: the password does not leave the client. */
+    public static RestSession signIn(String userName, String password) {
+        var session = new StoreSession();
+        var signedIn = session.signIn(userName, password);
+        return new RestSession(session, signedIn);
     }
+
+    /** The session, as the actions take it. */
+    public ApiSession api() {
+        return session;
+    }
+
+    /** The id of the user who signed in. */
+    public Long userId() {
+        return signedIn.user().id();
+    }
+
 }

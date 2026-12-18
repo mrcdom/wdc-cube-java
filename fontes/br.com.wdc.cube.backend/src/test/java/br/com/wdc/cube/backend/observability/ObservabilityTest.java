@@ -50,7 +50,6 @@ public class ObservabilityTest {
         assertTrue("the JVM", body.contains("jvm_memory_used_bytes"));
         assertTrue("what the lower layers count in the global registry", body.contains("store_test_counted_total 1"));
         assertTrue(body.contains("store_remote_sessions"));
-        assertTrue(body.contains("store_remote_transactions_total{event=\"begun\"}"));
     }
 
     @Test
@@ -81,7 +80,7 @@ public class ObservabilityTest {
     // :: Helpers
 
     private int start(String token) {
-        var observability = new Observability(token, () -> dataSource, () -> null, () -> null, () -> null);
+        var observability = new Observability(token, () -> dataSource, () -> null, () -> null);
         var app = Javalin.create(config -> {
             observability.configure(config);
             config.routes.get("/items/{id}", ctx -> ctx.result("item " + ctx.pathParam("id")));

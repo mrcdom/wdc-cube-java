@@ -79,7 +79,9 @@ public class BuyProductScenario {
         // The sign-in answers at once and navigates once the credentials are checked: wait for the Home
         client.awaitUntil(() -> {
             var pageId = root.contentViewId();
-            var page = pageId != null && pageId.startsWith(HomePresenterClient.CLASS_ID) ? client.scope(pageId) : null;
+            var page = pageId != null && pageId.startsWith(StoreViewContract.HomeScope.CLASS_ID)
+                    ? client.scope(pageId)
+                    : null;
             return page != null && page.getString("productsPanelViewId") != null;
         });
 

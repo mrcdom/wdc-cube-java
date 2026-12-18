@@ -10,23 +10,26 @@ import br.com.wdc.cube.backend.cluster.ClusterMesh;
 import br.com.wdc.cube.backend.cluster.StoreCluster;
 import br.com.wdc.cube.backend.supports.JtaSupport;
 import br.com.wdc.cube.backend.supports.SqlDataSourceSupport;
+import br.com.wdc.framework.api.server.ApiDispatcher;
+import br.com.wdc.framework.api.server.ApiRegistry;
+import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Defer;
+import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.domain.security.CryptoProvider;
 import br.com.wdc.framework.domain.security.JceCryptoProvider;
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinatorImpl;
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionOptions;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.persistence.impl.concurrent.ScheduledExecutorAdapter;
+import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
 import br.com.wdc.store.persistence.impl.security.SessionEvents;
-import br.com.wdc.store.persistence.rest.RemoteTransactions;
 import br.com.wdc.store.presentation.presenter.open.login.LoginPresenter;
+import br.com.wdc.store.scripts.codegen.GenerateOpenApi;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
-import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
-import br.com.wdc.framework.domain.security.AuthenticationService;
+
 import io.javalin.config.JavalinConfig;
 
 public class BusinessContext {
@@ -34,6 +37,10 @@ public class BusinessContext {
     private static final Log LOG = Log.getLogger(BusinessContext.class);
 
     private DataSource dataSource;
+
+    private volatile ApiRegistry apiRegistry;
+
+    private volatile ApiDispatcher apiDispatcher;
 
     private volatile StoreCluster cluster;
 
@@ -43,6 +50,17 @@ public class BusinessContext {
     /** The module's DataSource, once {@link #configure} ran; {@code null} before. */
     public DataSource dataSource() {
         return dataSource;
+    }
+
+    /**
+     * Publishes the store's actions at {@code <prefix>/api}, and their OpenAPI document at
+     * {@code <prefix>/openapi.json}; after {@link #configure}.
+     */
+    public void configureApi(JavalinConfig config, String prefix) {
+        JavalinApiRoutes.configure(config, prefix, apiRegistry, apiDispatcher);
+        var document = GenerateOpenApi.toJson(apiRegistry.models(), prefix + "/api");
+        config.routes.get(prefix + "/openapi.json", ctx -> ctx.contentType("application/json")
+                .result(document));
     }
 
     public void configure(Defer cleanUp) {
@@ -94,33 +112,22 @@ public class BusinessContext {
                 command.run();
             }
 
-            // Remote transaction coordinator (REST server): client-driven transactions over HTTP,
-            // bound to this module's DataSource. It lives in the host (composition root), not in the shared bootstrap
-            // — only the REST server needs it (local views/tests do not).
-            var coordinator = new RemoteTransactionCoordinatorImpl(() -> dataSource,
-                    RemoteTransactionOptions.fromConfig(config, dbPrefix));
-            RemoteTransactions.COORDINATOR.set(coordinator);
-            cleanUp.push(() -> RemoteTransactions.COORDINATOR.set(null));
-            // sweeps the transactions clients abandoned, also when no one opens another
-            var reaper = coordinator.startReaper(scheduledExecutor);
-            cleanUp.push(reaper::close);
+            // The store's actions: what the web server publishes at /api and what the presenters here call
+            this.apiRegistry = StoreApiImpls.start(cleanUp);
+            this.apiDispatcher = new ApiDispatcher(apiRegistry);
+            cleanUp.push(() -> {
+                this.apiRegistry = null;
+                this.apiDispatcher = null;
+            });
 
-            var jwtSecret = StoreConfig.getJwtSecret();
-            var insecure = config.getBoolean("security.insecure", false);
-            if (insecure && (jwtSecret == null || jwtSecret.isBlank())) {
-                LOG.warn("security.insecure: the REST API answers without authentication or data policy");
-            } else {
-                // without the secret there is no sign-in and no data policy: the API would serve anyone everything;
-                // with a weak one, anyone could make tokens (security.insecure = true lifts this for a local run only)
-                StoreConfig.requireJwtSecret(jwtSecret);
-            }
+            // without the secret there is no sign-in, and no action but the public ones answers; with a weak one,
+            // anyone could make tokens
+            var jwtSecret = StoreConfig.requireJwtSecret(StoreConfig.getJwtSecret());
             this.peers = config.getList("cluster.peers");
             var cluster = createCluster(jwtSecret, cleanUp);
-            if (jwtSecret != null && !jwtSecret.isBlank()) {
-                StoreRepositoryBootstrap.initializeSecurity(jwtSecret,
-                        cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
-                followUsersFromRemoteViews(cleanUp);
-            }
+            StoreRepositoryBootstrap.initializeSecurity(jwtSecret,
+                    cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
+            followUsersFromRemoteViews(cleanUp);
 
             LoginPresenter.simulateSlowLogin(config.getBoolean("simulation.slowLogin", false));
         } catch (Exception e) {

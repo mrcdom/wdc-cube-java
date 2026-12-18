@@ -175,23 +175,23 @@ public class StoreCn1RemoteApp extends Lifecycle {
     private AbstractCn1View create(String vsid) {
         String classId = BridgeSession.classIdOf(vsid);
         switch (classId) {
-            case RootCn1View.CLASS_ID:
+            case StoreViewContract.RootScope.CLASS_ID:
                 return new RootCn1View(vsid, session, this);
-            case LoginCn1View.CLASS_ID:
+            case StoreViewContract.LoginScope.CLASS_ID:
                 return new LoginCn1View(vsid, session, this);
-            case HomeCn1View.CLASS_ID:
+            case StoreViewContract.HomeScope.CLASS_ID:
                 return new HomeCn1View(vsid, session, this);
-            case ProductsPanelCn1View.CLASS_ID:
+            case StoreViewContract.ProductsPanelScope.CLASS_ID:
                 return new ProductsPanelCn1View(vsid, session, this);
-            case PurchasesPanelCn1View.CLASS_ID:
+            case StoreViewContract.PurchasesPanelScope.CLASS_ID:
                 return new PurchasesPanelCn1View(vsid, session, this);
-            case ProductCn1View.CLASS_ID:
+            case StoreViewContract.ProductScope.CLASS_ID:
                 return new ProductCn1View(vsid, session, this);
-            case CartCn1View.CLASS_ID:
+            case StoreViewContract.CartScope.CLASS_ID:
                 return new CartCn1View(vsid, session, this);
-            case CartItemCn1View.CLASS_ID:
+            case StoreViewContract.CartItemScope.CLASS_ID:
                 return new CartItemCn1View(vsid, session, this);
-            case ReceiptCn1View.CLASS_ID:
+            case StoreViewContract.ReceiptScope.CLASS_ID:
                 return new ReceiptCn1View(vsid, session, this);
             default:
                 com.codename1.io.Log.p("CN1 shell: no view for classId=" + classId + " (vsid=" + vsid + ")");

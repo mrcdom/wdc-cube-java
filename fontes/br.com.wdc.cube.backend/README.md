@@ -8,8 +8,8 @@ The server:
 - Serves each web frontend found under the work directory's `frontend/<name>` at its own context (`/<name>/...`), with a landing page at `/` listing them
 - Redirects in-context paths that are not static files to the context's `index.html` (SPA routing)
 - Hosts the application sessions of the remote frontends (React, Flutter) through `remote.host`
-- Exposes the REST API (`/api/auth/*`, `/api/repo/*`, `/api/tx/*`) at the root and under each frontend context
-- Wires the persistence (`BusinessContext`): DataSource (Agroal), JTA (Narayana) when configured, repositories, transactions, schema creation and the remote transaction coordinator
+- Publishes the store's actions under `/api` (`/api/auth/*`, `/api/products/*`, `/api/purchases/*`, `/api/session`), at the root and under each frontend context, with their OpenAPI document next to them
+- Wires the persistence and the actions (`BusinessContext`): DataSource (Agroal), JTA (Narayana) when configured, repositories, transactions, schema creation, and `StoreApiImpls.start(...)`, which binds each action to its implementation for the presenters that run here
 
 ## Building
 
@@ -50,17 +50,15 @@ After starting the server:
 - **Landing page**: http://localhost:8080/ — links to each frontend context
 - **Health**: http://localhost:8080/health/live (the process answers; `/health` is the same) and http://localhost:8080/health/ready (the database answers too; 503 when it does not)
 - **Metrics**: http://localhost:8080/metrics — Prometheus format, only when `[management] token` is set, with `Authorization: Bearer <token>` (see [Observability](#observability))
-- **Auth Challenge**: http://localhost:8080/api/auth/challenge (POST `{userName}`)
-- **Auth Login**: http://localhost:8080/api/auth/login (POST)
-- **Repository API**: http://localhost:8080/api/repo/* (Bearer JWT required)
-- **Remote transactions**: http://localhost:8080/api/tx/* (Bearer JWT required)
+- **Sign-in**: http://localhost:8080/api/auth/challenge (POST `{userName}`), then http://localhost:8080/api/auth/login (POST)
+- **The actions**: http://localhost:8080/api/* (Bearer JWT required, but for the sign-in actions and the product images) — the list is [docs/openapi.json](../../docs/openapi.json)
 - **OpenAPI**: http://localhost:8080/openapi.json
-- **Product Images**: http://localhost:8080/api/repo/product/{id}/image and http://localhost:8080/image/product/{id}.png (public, no auth)
+- **Product Images**: http://localhost:8080/api/products/{productId}/image and http://localhost:8080/image/product/{productId}.png (public, no auth)
 
 ## Features
 
 ### Static Asset Serving
-Each subdirectory of the work directory's `frontend/` (filled by `./work/bin/build-frontends.sh`) is registered as an external static file source at `/<subdir>`, together with the REST routes under `/<subdir>/api/...`. Images packaged in the classpath (`/META-INF/resources/images`) are served at `/images`.
+Each subdirectory of the work directory's `frontend/` (filled by `./work/bin/build-frontends.sh`) is registered as an external static file source at `/<subdir>`, together with the actions under `/<subdir>/api/...`. Images packaged in the classpath (`/META-INF/resources/images`) are served at `/images`.
 
 ### SPA Routing
 A before-handler redirects a request at `/<context>/...` to `/<context>/index.html` when its path is not a static file (judged by the extension), does not contain `/api/` and does not start with `/ws/`, `/health`, `/dispatcher`, `/web-cache/` or `/__dev/`.
@@ -95,14 +93,13 @@ SLF4J + Logback. `LogBootstrap` loads the work directory's `config/logback.xml`,
 | Meter | What |
 |-------|------|
 | `jvm_*`, `process_*`, `system_*` | memory, GC, threads, classes, CPU, uptime |
-| `http_server_requests_seconds{method,route,status}` | every HTTP request, labeled by the route **as declared** (`/api/repo/product/{id}/image`); requests that match no route (static files, redirects, 404s) share `unmatched` |
+| `http_server_requests_seconds{method,route,status}` | every HTTP request, labeled by the route **as declared** (`/api/products/{productId}/image`); requests that match no route (static files, redirects, 404s) share `unmatched` |
 | `store_signins_total{outcome}` | sign-ins: `ok`; `refused` (wrong password, unknown user, bad nonce); `throttled` (refused while the account must wait) |
 | `store_sessions_live`, `store_sessions_renewed_total`, `store_sessions_changed_elsewhere_total` | user sessions held in memory; sessions renewed by refresh token; copies dropped because another instance renewed or ended them |
 | `store_cluster_peers`, `store_cluster_links_ready`, `store_cluster_messages_{sent,received}_total{type}`, `store_cluster_connections_total` | with `[cluster] peers`: other instances connected here; connections from here, ready; the mesh's messages; connections made |
 | `store_remote_sessions`, `store_remote_messages_seconds{outcome}` | remote view sessions alive; each client message the host handled, `ok` or `failed` |
-| `store_remote_transactions_open`, `store_remote_transactions_total{event}` | the REST API's remote transactions: open now; `begun`, `committed`, `rolledback`, `reaped`, `refused` |
 
-The framework modules take no metrics library: the backend reads what they expose (`RemoteTransactionCoordinator.stats()`, `RemoteApplicationRegistry.onMessage`), and `persistence.impl` counts the sign-ins in the global registry. The health checks are open: `/health/live` and `/health/ready`; with the mesh, `/health/ready` also says how many other instances are connected (`cluster.peers`, `cluster.links`), without failing on it.
+The framework modules take no metrics library: the backend reads what they expose (`RemoteApplicationRegistry.onMessage`), and `persistence.impl` counts the sign-ins in the global registry. The health checks are open: `/health/live` and `/health/ready`; with the mesh, `/health/ready` also says how many other instances are connected (`cluster.peers`, `cluster.links`), without failing on it.
 
 ## Technical Details
 
@@ -115,7 +112,7 @@ The framework modules take no metrics library: the backend reads what they expos
 
 Core dependencies:
 - `remote.host` - Remote host (WebSocket), views of the remote frontends
-- `persistence.rest` - REST API (Javalin controllers)
+- `br.com.wdc.store.api.impl` - The actions' implementations (and, through it, the contract, the domain and `framework-api-server`)
 - `br.com.wdc.store.scripts` - Schema and seed (`DBCreate`, `DBReset`)
 - Javalin 7.2.4 - Web framework
 - Agroal + Narayana - Connection pool and JTA transaction manager (in `supports/`)
@@ -142,7 +139,7 @@ Environment="SERVER_PORT=8080"
 
 ## Security
 
-When `jwt.secret` is set in the `[security]` section of `application.toml`, the server enables authentication on the REST API:
+`[security] jwt.secret` is required: the backend does not start without it (`StoreConfig.requireJwtSecret`), and every action but the public ones needs a session.
 
 ### Authentication Flow
 
@@ -151,19 +148,18 @@ The sign-in is SCRAM-SHA-256 ([security-architecture.md](../../docs/security-arc
 1. Client sends `POST /api/auth/challenge` with `{userName}` and gets a single-use nonce, the salt and the iterations of the user's verifier
 2. Client derives the key (`Scram`: PBKDF2-HMAC-SHA256 over the password's MD5 digest) and computes its proof
 3. Client sends `POST /api/auth/login` with `{userName, proof, nonce}`
-4. Server checks the proof against the stored verifier and returns `{userId, accessToken, refreshToken, publicKey, expiresAt, serverSignature}`; the client checks the server's signature
-5. All subsequent `/api/repo/*` and `/api/tx/*` requests must include `Authorization: Bearer <accessToken>`
+4. Server checks the proof against the stored verifier and returns `{user, accessToken, refreshToken, expiresAt, serverSignature, persistentToken}`; the client checks the server's signature
+5. Every other action must carry `Authorization: Bearer <accessToken>`
 
-Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), counted in `EN_LOGIN_FAILURE`; `/api/auth` takes at most `[security] auth.requestsPerMinute` requests (default 60) per client address. Both answer 429 with `Retry-After`.
+Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), counted in `EN_LOGIN_FAILURE`; the sign-in actions take at most `[security] auth.requestsPerMinute` requests (default 60) per client address. Both answer 429 `api.TOO_MANY_REQUESTS` with `Retry-After`.
 
-### SecurityFilter
+### Who may take each action
 
-`SecurityFilter` intercepts the `/api/repo/*` and `/api/tx/*` requests:
-- Validates the JWT Bearer token
-- Populates `SecurityContext.CURRENT` with the user's context (userId, userName, permissions)
-- Public routes (ending in `/image`) bypass authentication
-- Returns 401 for missing/invalid tokens; an `AccessDeniedException` raised by the endpoints becomes 403
+`ApiDispatcher` (`framework.api.server`, adapted to Javalin by `JavalinApiRoutes`) answers every request under `/api`:
+- Reads the Bearer token; an action that is not public is refused without one — 401 `api.SESSION_EXPIRED` — before its request is read
+- `ApiInvoker` resolves the token to its session's user, populates `SecurityContext.CURRENT` while the implementation runs, and opens the transaction of a write
+- Each implementation (`store.api.impl`) decides who may take it ([security-architecture.md](../../docs/security-architecture.md#authorization-per-action)); an `AccessDeniedException` becomes 403 `api.FORBIDDEN`, the database out of reach 503 `api.UNAVAILABLE`
 
 ### Startup Order
 
-`BackendServer.start()` calls `BusinessContext.configure()` **before** `createJavalinApp()`, so `AuthenticationService.BEAN` is already populated when `RepositoryApiRoutes` decides whether to register the auth routes and the security filter. `BusinessContext.start()` runs after the app is created, and the server starts listening last; then the mesh, if any, connects to its peers, so that each instance can reach its own address in the list.
+`BackendServer.start()` calls `BusinessContext.configure()` **before** `createJavalinApp()`, so the actions are registered (`StoreApiImpls.start`) when `configureApi` publishes them. `BusinessContext.start()` runs after the app is created, and the server starts listening last; then the mesh, if any, connects to its peers, so that each instance can reach its own address in the list.

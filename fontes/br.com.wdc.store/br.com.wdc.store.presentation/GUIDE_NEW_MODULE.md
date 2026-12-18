@@ -4,11 +4,12 @@ This document explains, step by step, how to add a new feature to the WDC Store 
 
 ## Overview
 
-Creating a new module involves changes in **3 layers**:
+Creating a new module involves changes in **3 layers**, and a fourth when it needs data of its own:
 
 | Layer | Maven module | What to create |
 |--------|-------------|-------------|
-| **Presentation** | `br.com.wdc.store.presentation` | Presenter, Scope, Calls, DTOs |
+| **API** (if it needs data) | `br.com.wdc.store.api`, `br.com.wdc.store.api.impl` | The actions, their records and errors; their implementations on the server |
+| **Presentation** | `br.com.wdc.store.presentation` | Presenter, Scope, DTOs |
 | **Skeleton** (remote contract) | `br.com.wdc.store.presentation` | `CLASS_ID` in the Scope + an event code on each action (`remote.host` registers nothing) |
 | **React Client** (frontend) | `remote.shell.react` | React component + registration |
 
@@ -23,8 +24,6 @@ presenter/restricted/wishlist/
 ├── WishlistPresenter.java
 ├── WishlistScope.java
 ├── WishlistKeys.java
-├── calls/
-│   └── WishlistQuery.java     (if you need to access data)
 └── structs/
     └── WishlistItem.java         (DTOs, if any)
 ```
@@ -109,8 +108,10 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
     private void loadItems() {
         // The new list requests the redraw (the view will be marked dirty and sent to the frontend)
         this.scope.items.set(new WishlistQuery()
-                .withUserId(this.app.getSubject().getId())
-                .run());
+                .run(this.app.getSession())
+                .stream()
+                .map(WishlistItem::of)
+                .toList());
     }
 }
 ```
@@ -122,34 +123,35 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
 - Actions are scope fields (`Action`, `ActionOf<T>`, `ActionOf2<T, U>`) bound in the constructor with `action(...)`/`actionOf(...)`/`actionOf2(...)`. The guard sends any unhandled failure to `app.alertUnexpectedError()` and, at the end, republishes the address — the body has no generic `try/catch`, it only handles the expected failures
 - Validation errors use `errorCode` + `errorMessage` in the scope; the message comes from a generated factory (`this.scope.errorMessage.set(Messages.errorWishlistItemNotFound())`), never a text: each key goes in the catalog of **every** language ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), and the views translate it
 
-### 1.4 Create the calls (optional)
+### 1.4 Create the actions (optional)
 
-Each operation on the repositories is a class in `calls/`: the request accumulates in fluent `withXxx(...)` setters and `run()` answers it. The suffix is a verb, as in the HTTP methods: a read is `XxxQuery extends ResourceQuery<R>`; a write extends the verb that fits it — `ResourceCreate` (`create()`, a new record), `ResourceSave` (`save()`, the record whole), `ResourceUpdate` (`update()`, some fields) or `ResourceDelete` (`delete()`) — and the base class's `run()` opens the transaction of the module the call names in its constructor (`super(StoreTransactions.BEAN::get)`). The bases come from the framework (`br.com.wdc.framework.domain.resource`). The verbs and their guarantees are in the [presentation README](README.md#calls). The call reaches the repositories it uses through their `BEAN` (`WishlistRepository.BEAN.get()`).
+The presenter reaches the server only through actions ([presentation README → Actions](README.md#actions)). If the wishlist needs data, add its actions to the API contract, in a package of its own, `br.com.wdc.store.api.wishlist`:
 
 ```java
-package br.com.wdc.store.presentation.presenter.restricted.wishlist.calls;
+package br.com.wdc.store.api.wishlist;
 
-/** The wishlist items of a user. */
-public class WishlistQuery extends ResourceQuery<List<WishlistItem>> {
+/** The wishlist of the signed-in user. */
+public class WishlistQuery {
 
-    private Long userId;
+    /** What runs it: the call over REST, or, on the server, its implementation. */
+    public static final AtomicReference<ApiRun<WishlistQuery, List<WishlistEntry>>> RUN = new AtomicReference<>(
+            WishlistQuery::remote);
 
-    public WishlistQuery withUserId(Long userId) {
-        this.userId = userId;
-        return this;
+    @Operation(summary = "The wishlist of the signed-in user")
+    public List<WishlistEntry> run(ApiSession session) {
+        return RUN.get().run(this, session);
     }
 
-    @Override
-    public List<WishlistItem> run() {
-        return WishlistRepository.BEAN.get()
-                .fetch(new WishlistCriteria()
-                        .withUserId(userId))
-                .stream().map(WishlistItem::create).toList();
+    private static List<WishlistEntry> remote(WishlistQuery action, ApiSession session) {
+        return HttpCall.current().get("/wishlist")
+                .call(session, Codecs.listOf(WishlistEntry.CODEC));
     }
 }
 ```
 
-The response is an existing type; or a struct in `structs/`, when other calls or the scope also use it; or an inner class of the call, when it only carries the response back to the caller.
+The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it in `StoreApiImpls.registry(...)` and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
+
+The presenter turns the answer into its structs (`WishlistItem.of(entry)`), in `structs/`.
 
 ---
 
@@ -356,11 +358,15 @@ And in the frontend, add a button or link that emits the corresponding event.
 
 ## Summary — Checklist
 
+- [ ] **API** (if the module needs data)
+  - [ ] The action in `br.com.wdc.store.api.<subject>` (`RUN`, `run(session)`, a straight-line `remote`), its records with their codecs, and an error item with its catalog text if it has a failure of its own
+  - [ ] The implementation in `br.com.wdc.store.api.impl.<subject>`, registered in `StoreApiImpls.registry(...)`
+  - [ ] `GenerateOpenApi`, to write `docs/openapi.json` again
+
 - [ ] **Presentation**
   - [ ] Create `WishlistScope extends Scope` (`Prop` fields, created with `prop(...)`)
   - [ ] Create `WishlistPresenter extends AbstractCubePresenter<StoreApplication, WishlistScope>`
-  - [ ] Create the calls in `calls/` (`XxxQuery extends ResourceQuery<R>`, or the write verb: `XxxCreate`/`XxxSave`/`XxxUpdate`/`XxxDelete`) if you need data
-  - [ ] Create DTOs in `structs/` with `projection()` + `create()`
+  - [ ] Create DTOs in `structs/` with `of(...)` from the action's answer
   - [ ] Create `WishlistKeys extends HomeKeys` (unique prefix, `PLACE = HomeKeys.PLACE.child(...)`)
   - [ ] Register `WishlistKeys.PLACE` in `StoreApplication.PLACES`
 

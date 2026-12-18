@@ -13,7 +13,7 @@ import br.com.wdc.store.view.swt.impl.PurchasesPanelViewSwt;
 
 class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 	
-	public static final String CID = HomeScope.PurchasesPanelScope.CLASS_ID;
+	public static final String CID = StoreViewContract.PurchasesPanelScope.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -29,15 +29,18 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 	}
 
 	private void callOnOpenReceipt(long id) {
-		this.ctx.submitEvent(this.vsid, 1, Map.of("p.purchaseId", id));
+		this.ctx.submitEvent(this.vsid, StoreViewContract.PurchasesPanelScope.ON_OPEN_RECEIPT,
+				Map.of(StoreViewContract.PurchasesPanelScope.P_PURCHASE_ID, id));
 	}
 
 	private void callOnPageChange(int pg) {
-		this.ctx.submitEvent(this.vsid, 2, Map.of("p.page", pg));
+		this.ctx.submitEvent(this.vsid, StoreViewContract.PurchasesPanelScope.ON_PAGE_CHANGE,
+				Map.of(StoreViewContract.PurchasesPanelScope.P_PAGE, pg));
 	}
 
 	private void callOnItemSizeCapacityChanged(int cap) {
-		this.ctx.submitEvent(this.vsid, 3, Map.of("p.capacity", cap));
+		this.ctx.submitEvent(this.vsid, StoreViewContract.PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED,
+				Map.of(StoreViewContract.PurchasesPanelScope.P_CAPACITY, cap));
 	}
 
 	private HomeScope.PurchasesPanelScope scopeSupplierImpl() {

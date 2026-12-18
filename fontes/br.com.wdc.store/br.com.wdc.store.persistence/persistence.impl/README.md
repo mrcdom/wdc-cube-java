@@ -27,7 +27,7 @@ graph TD
     root --> concurrent["concurrent/"]
     concurrent --> SchedAdapter["ScheduledExecutorAdapter.java"]
 
-    root --> security["security/ — authentication (authorization lives in the REST endpoints)"]
+    root --> security["security/ — authentication (authorization lives in the actions)"]
     security --> AccessCtx["AccessContext"]
     security --> AccessCache["AccessContextCache<br/><small>Sessions held in memory once read</small>"]
     security --> SessionStore["SessionStore<br/><small>EN_USER_SESSION, private key encrypted</small>"]
@@ -239,7 +239,7 @@ StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cluster.sessionEvents(), 
 
 The `logSql` setting enables `Settings.withExecuteLogging(true)` in jOOQ, which logs every executed SQL statement via `org.jooq.tools.LoggerListener` at DEBUG level. With `POSTGRES`, schema rendering is turned off and names are rendered in lowercase.
 
-`initializeSecurity()` only sets up authentication (`AuthenticationServiceImpl`). Authorization — permission checks and restricting non-admins to their own userId — is done in the REST endpoints (`persistence.rest`), not in the repositories.
+`initializeSecurity()` only sets up authentication (`AuthenticationServiceImpl`). Authorization — who may take an action, and restricting a user to their own purchases — is done in each action's implementation (`br.com.wdc.store.api.impl`), not in the repositories.
 
 ### jOOQ Tables (Generated)
 

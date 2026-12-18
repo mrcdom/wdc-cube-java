@@ -7,11 +7,7 @@ import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./product-sel"
 import { type Message, t, tm } from "@root/utils/I18n"
-
-// :: Actions
-
-const ON_OPEN_PRODUCTS = 1
-const ON_ADD_TO_CART = 2
+import * as Contract from "@root/generated/view-contract"
 
 // :: Types
 
@@ -107,13 +103,13 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
 
   readonly emitAddToCart = () => {
     const { vsid, scope } = this
-    bridge.setFormField(vsid, "p.quantity", scope.quantity)
-    bridge.submit(vsid, ON_ADD_TO_CART)
+    bridge.setFormField(vsid, Contract.ProductScope.P_QUANTITY, scope.quantity)
+    bridge.submit(vsid, Contract.ProductScope.ON_ADD_TO_CART)
   }
 
   readonly emitGoHome = () => {
     const { vsid } = this
-    bridge.submit(vsid, ON_OPEN_PRODUCTS)
+    bridge.submit(vsid, Contract.ProductScope.ON_OPEN_PRODUCTS)
   }
 
   readonly emitIncrement = () => {
@@ -134,4 +130,4 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   }
 }
 
-export default BaseViewClass.FC(ProductViewClass, "48b693f67410")
+export default BaseViewClass.FC(ProductViewClass, Contract.ProductScope.CLASS_ID)

@@ -19,8 +19,8 @@ import net.jqwik.api.lifecycle.AfterContainer;
 import net.jqwik.api.lifecycle.BeforeContainer;
 
 /**
- * The sign-in endpoints called with bodies no client sends, and the repository API called with tokens nobody issued:
- * never a server failure (5xx), and a forged token never reads anything.
+ * The sign-in actions called with bodies no client sends, and an action that needs a session called with tokens nobody
+ * issued: never a server failure (5xx), and a forged token reads nothing.
  */
 class AuthHostileInputProperties {
 
@@ -31,8 +31,7 @@ class AuthHostileInputProperties {
     static void start() {
         // without the per-address limit (the environment's default): under it, most calls would be a 429 that never
         // reads the body
-        env = new TestEnvironment(TestEnvironment.Mode.REST)
-                .withSecurity();
+        env = new TestEnvironment(TestEnvironment.Mode.REST);
         env.start();
         env.resetDatabase();
     }
@@ -66,12 +65,12 @@ class AuthHostileInputProperties {
 
     @Property(tries = 300)
     void aForgedToken_readsNothing(@ForAll("authorizations") String authorization) throws Exception {
-        var response = HTTP.send(HttpRequest.newBuilder(URI.create(env.baseUrl() + "/api/repo/user/fetch"))
-                .header("Content-Type", "application/json")
+        var response = HTTP.send(HttpRequest.newBuilder(URI.create(env.baseUrl() + "/api/purchases"))
                 .header("Authorization", authorization)
-                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .GET()
                 .build(), HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() >= 500 || response.statusCode() == 200) {
+        // refused: as no session (401), or before that, as a header too large for the server
+        if (response.statusCode() >= 500 || response.statusCode() / 100 == 2) {
             throw new AssertionError("Authorization: " + authorization + "\n  -> " + response.statusCode() + " "
                     + response.body());
         }

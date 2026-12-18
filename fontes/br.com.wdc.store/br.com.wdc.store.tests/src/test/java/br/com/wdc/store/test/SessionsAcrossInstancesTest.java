@@ -231,14 +231,28 @@ public class SessionsAcrossInstancesTest {
         assertNotNull(instance(SessionEvents.NONE).refresh(renewed.refreshToken()));
     }
 
-    /** A renewal carries the roles the user has now, not the ones signed in with. */
+    /** A change of the roles through the repository ends the user's sessions: nothing renews. */
     @Test
-    public void aRenewal_carriesTheUsersRolesAsTheyAreNow() {
+    public void aChangeOfTheRoles_endsTheSessions() {
         var signedIn = signIn(a, a);
         UserRepository.BEAN.get()
                 .update(new User()
                         .withId(DBReset.JOHN_DOE_ID)
                         .withRoles("MANAGER"));
+
+        assertNull(instance(SessionEvents.NONE).resolveToken(signedIn.accessToken()));
+        assertNull(a.refresh(signedIn.refreshToken()));
+    }
+
+    /** A renewal carries the roles the user has now, even when the row changed past the repository. */
+    @Test
+    public void aRenewal_carriesTheUsersRolesAsTheyAreNow() {
+        var signedIn = signIn(a, a);
+        StoreDSLContext.BEAN.get()
+                .update(Tables.EN_USER)
+                .set(Tables.EN_USER.ROLES, "MANAGER")
+                .where(Tables.EN_USER.ID.eq(DBReset.JOHN_DOE_ID))
+                .execute();
 
         var renewed = a.refresh(signedIn.refreshToken());
         assertEquals(Set.of("MANAGER"), a.resolveToken(renewed.accessToken())

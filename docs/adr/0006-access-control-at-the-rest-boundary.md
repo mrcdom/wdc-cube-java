@@ -1,7 +1,7 @@
 # 0006. Access control lives at the REST boundary, as a data policy per entity
 
 - **Date:** 2026-05-31 (no secured repositories); 2026-11-24 (data policies)
-- **Status:** Accepted
+- **Status:** Superseded by [0041](0041-presenters-reach-the-server-through-actions.md)
 
 ## Context
 
@@ -32,4 +32,4 @@ There are **no secured repositories**. Where presenters run on the server, they 
 - **Secured repository decorators** (`SecuredXxxRepository`). Replaced on 2026-05-31: they guarded nothing reachable inside the server.
 - **Permission checks per controller** (`entity:operation`). Replaced on 2026-11-24: they cannot express rows and fields.
 
-See [security-architecture.md](../security-architecture.md#authorization-at-the-rest-api--data-access-policies) and [its section on server-side presenters](../security-architecture.md#authorization-where-the-presenters-run-on-the-server).
+See [security-architecture.md](../security-architecture.md#authorization-per-action) and [its section on server-side presenters](../security-architecture.md#authorization-where-the-presenters-run-on-the-server).

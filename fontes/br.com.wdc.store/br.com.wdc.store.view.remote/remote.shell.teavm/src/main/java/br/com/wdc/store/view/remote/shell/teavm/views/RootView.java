@@ -4,7 +4,7 @@ import static br.com.wdc.store.view.teavm.commons.Swc.spTheme;
 import static br.com.wdc.store.view.teavm.commons.VNode.clsx;
 import static br.com.wdc.store.view.teavm.commons.VNode.slot;
 
-import br.com.wdc.store.presentation.presenter.RootScope;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.teavm.commons.I18n;
 import br.com.wdc.store.view.teavm.commons.SelUtility;
@@ -17,7 +17,7 @@ import br.com.wdc.store.view.teavm.commons.VNode;
  */
 public class RootView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = RootScope.CLASS_ID;
+    public static final String VIEW_ID = StoreViewContract.RootScope.CLASS_ID;
 
     @SuppressWarnings({ "java:S1214", "static-access" })
     private interface Sel {

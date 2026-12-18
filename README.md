@@ -6,8 +6,7 @@ This project serves as an **architectural reference** for new projects, demonstr
 
 📄 [Cube MVP — Multiplatform Presentation Architecture in Java](docs/cube-mvp-multiplatform-architecture.md)  
 📄 [Data Layer — Domain, Persistence and REST API](docs/data-layer.md)  
-📄 [Remote Transaction — Client Identity and Transaction Ownership](docs/remote-transaction-identity-and-ownership.md)  
-📄 [Security Architecture — Trust Boundaries, Authentication and Data Access Policies](docs/security-architecture.md)  
+📄 [Security Architecture — Trust Boundaries, Authentication and Authorization per Action](docs/security-architecture.md)  
 📄 [Bridge/Skeleton Protocol — the remote views on the wire](docs/bridge-skeleton-protocol.md)  
 📄 [Running Several Instances — what they share, what each keeps, how to route them](docs/running-several-instances.md)  
 📄 [Throughput and Memory Analysis](docs/throughput-and-memory-analysis.md)  
@@ -29,7 +28,7 @@ graph TD
 
     subgraph Core["Shared Layers"]
         P["Presentation<br/><small>Presenters + Scopes + Navigation</small>"]
-        SEC["Security · RBAC<br/><small>SCRAM + JWT + Data Policies</small>"]
+        SEC["Actions · RBAC<br/><small>SCRAM + JWT + authorization per action</small>"]
         PER["Persistence<br/><small>Repositories + jOOQ (type-safe SQL)</small>"]
         DOM["Domain<br/><small>Models + Contracts + Config</small>"]
         DB[("H2 Database")]
@@ -49,7 +48,7 @@ graph TD
 | **Mobile/Desktop/Web** | Flutter 3 + Material Design | WebSocket (JSON delta) | `view.remote` |
 | **Web (SSR)** | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
 | **Native Desktop** | Eclipse SWT 3.135.0 | Direct, in memory | `view.swt` |
-| **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (OkHttp → JS) | `view.teavm` |
+| **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (the actions, `RestHttpCall`) | `view.teavm` |
 
 **Key features:**
 
@@ -76,8 +75,8 @@ graph TD
     subgraph Store["br.com.wdc.store"]
         domain["domain<br/><small>Models, repositories, criteria</small>"]
         persistence["persistence<br/><small>H2 + jOOQ + generated classes</small>"]
-        persistRest["persistence.rest<br/><small>REST controllers (Javalin)</small>"]
-        persistClient["persistence.client<br/><small>REST client (OkHttp + Gson)</small>"]
+        api["api<br/><small>The actions: contract, codecs, OpenAPI annotations</small>"]
+        apiImpl["api.impl<br/><small>The actions' implementations (server)</small>"]
         presentation["presentation<br/><small>Presenters, Scopes, navigation</small>"]
         scripts["scripts<br/><small>DDL (DBCreate, DBReset), code generators</small>"]
         design["design<br/><small>Design tokens (tokens.json)</small>"]
@@ -108,9 +107,11 @@ graph TD
 |--------|-----------|
 | **framework.commons** | Functional interfaces with checked exceptions (`ThrowingFunction`, `ThrowingConsumer`, etc.), extensible serialization, SQL abstractions (`SqlDataSource`), utilities (`CoerceUtils`, `DateUtil`, `Defer`), cryptography (`ChannelCrypto` for the remote channel, `Base62`), multiplatform logging (`Log` — a lightweight facade with JUL and SLF4J backends), concurrency (`ScheduledExecutor`) |
 | **framework.cube** | Engine of the Cube MVP pattern: `CubeApplication`, `CubePresenter`, `AbstractCubePresenter`, `Scope`/`Prop`/`ScopeSlot`, `CubePlace`, `CubeIntent`, `CubeNavigation` — no view concept: drawing a scope is up to each rendering technology |
-| **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `ModelCodec`, `Criteria`/`Criterion`, `Projection*`, base exceptions (`BusinessException`, `AccessDeniedException`, ...), security contracts (`SecurityContext`, `AuthenticationService`), the data access policy (`security.policy`: `DataPolicy`, `DataGrant`, `RowScope`, `Mask`), `AppConfig`, `TransactionService` |
+| **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `ModelCodec`, `Criteria`/`Criterion`, `Projection*`, base exceptions (`BusinessException`, `AccessDeniedException`, ...), security contracts (`SecurityContext`, `AuthenticationService`), `AppConfig`, `TransactionService` |
+| **framework.api** | The contract of the actions ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md)): `ApiRun`, `ApiSession`, `ApiError`/`ApiException`, `HttpCall` and its REST implementation `RestHttpCall`, `JsonCodec`/`Codecs` — no reflection, so it compiles to TeaVM |
+| **framework.api.server** | Runs the actions on the server: `ApiRegistry` (records each action's call, binds `RUN` to its implementation), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP), `JavalinApiRoutes`, `OpenApiWriter` |
 | **framework.jooq** | JSON query helpers over jOOQ (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
-| **framework.persistence** | CMT-style transactions in dual JTA/JDBC mode (`TransactionServiceImpl`, `TransactionScope`), `RemoteTransactionCoordinator` SPI |
+| **framework.persistence** | CMT-style transactions in dual JTA/JDBC mode (`TransactionServiceImpl`, `TransactionScope`) |
 | **framework.cube.remote** | Remote protocol of the Cube MVP engine: WebSocket backend (`ScopeSerializer`, `RemoteViewImpl`) and client bridges (Java, TeaVM, React, Flutter) |
 | **framework.dependencies** | BOM-type POM for centralized management of dependency versions |
 
@@ -118,11 +119,13 @@ graph TD
 
 | Module | Description |
 |--------|-----------|
-| **domain** | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the fluent entity, its `Criterion`-based criteria, codec and repository interface; `InvalidCartItemException`, `Role` (the list of roles), `StoreConfig`, `StoreTransactions` |
-| **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the H2 schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring —, `persistence.rest` (Javalin API; authorization by a data policy per entity — `UserDataPolicy`, `ProductDataPolicy`, `PurchaseDataPolicy`, `PurchaseItemDataPolicy`) and `persistence.client` (HTTP repositories over OkHttp) |
+| **domain** | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the fluent entity, its `Criterion`-based criteria, codec and repository interface; `Role` (the list of roles), `StoreConfig`, `StoreTransactions` |
+| **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the H2 schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring. Server-only: nothing outside the server reaches the repositories |
+| **api** | The actions the presenters take, a package per subject (`product`, `purchase`, `session`): each one a class with its request, its `run(session)` and its REST call, the records it answers with their codecs, and an error enum per subject (`ProductError`, `PurchaseError`, `SessionError`) |
+| **api.impl** | One implementation per action (`XxxImpl`), registered in `StoreApiImpls`: it decides who may do what for its use and reaches the repositories directly; the per-address limit of the sign-in actions |
 | **design** | The design tokens (W3C `tokens.json`): the palette, spacing, radii and type, generated for every view technology (`GenerateDesignTokens`) — [ADR 0027](docs/adr/0027-design-tokens.md) |
 | **i18n** | The UI texts, one catalog per language (en-US, pt-BR); presenters put a `Message` (key + args) in the scopes and each view translates it — [ADR 0028](docs/adr/0028-ui-texts-in-one-catalog.md) |
-| **presentation** | `StoreApplication` (subject, cart, `PLACES`), presenter hierarchy (Root → Open/Restricted guards → Login \| Home → Product/Cart/Receipt, with the Products/Purchases panels as segments of Home), scopes with observed `Prop`s, calls named by verb (`XxxQuery`, `XxxCreate`/`XxxSave`/`XxxUpdate`/`XxxDelete`, or a verb of their own like `CredentialsCheck`) over the repositories, `CartManager`, places with `XxxKeys` and navigation by intents |
+| **presentation** | `StoreApplication` (subject, cart, `PLACES`), presenter hierarchy (Root → Open/Restricted guards → Login \| Home → Product/Cart/Receipt, with the Products/Purchases panels as segments of Home), scopes with observed `Prop`s, the `StoreSession` the presenters call the actions with, `CartManager`, places with `XxxKeys` and navigation by intents |
 
 ### Store — Frontend (View Implementations)
 
@@ -134,13 +137,11 @@ graph TD
 | **view.remote / remote.shell.react** | SPA in React 19 + TypeScript + Spectrum Web Components (`@swc-react`), bundled with Parcel. Bidirectional WebSocket communication, reconnection management, client-side security |
 | **view.remote / remote.shell.flutter** | Flutter 3 + Material Design for iOS, Android, Desktop (macOS) and Web. Bidirectional WebSocket communication, same protocol as React — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/README.md) |
 | **view.remote / remote.shell.teavm** | TeaVM frontend that communicates with the server over WebSocket |
-| **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, REST controllers; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~41 MB) |
+| **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~41 MB) |
 | **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which writes the signing key (`[remote] signingKey`) into `application.local.toml` when absent. The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
 | **view.vaadin** | Server-side web view with Vaadin 25 + Lumo theme + embedded Jetty 12 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin/README.md) |
 | **view.swt** | Native desktop view with Eclipse SWT 3.135.0 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.swt/README.md) |
 | **view.teavm** | Multiplatform (Web + Desktop + Android + iOS) with TeaVM 0.16 + Tauri 2 + Bootstrap 5 — Java compiled to JS — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.teavm/README.md) |
-| **persistence.rest** | REST controllers (Javalin) that expose repositories as HTTP endpoints, JWT security filter (`SecurityFilter`), authentication endpoints (`AuthApiController`) |
-| **persistence.client** | REST client (OkHttp + Gson) that implements the repository interfaces and `AuthenticationService` over HTTP, with an automatic Bearer token |
 
 ## Prerequisites
 
@@ -195,7 +196,7 @@ without Flutter on the PATH, the other three are still generated.
 | `teavm.shell` | `view.remote/remote.shell.teavm` | Maven + `JAVA25_HOME` | `work/frontend/remote.shell.teavm` |
 | `teavm.web` | `view.teavm/teavm.web` | Maven + `JAVA25_HOME` | `work/frontend/teavm.web` |
 
-`work/frontend/api.docs` and `work/frontend/openapi` are static pages — they have no build.
+`work/frontend/openapi` is a static page — it has no build.
 
 For development, each module also has its own watch mode
 (`npm run watch` in React, `watch.sh` in the two TeaVM modules and in `flutter.web`), which
@@ -319,7 +320,7 @@ Every Java host starts from an explicit **work directory**, given by `--workdir=
 ## Operations
 
 - **Health:** `GET /health/live` (the process answers; `/health` is the same) and `GET /health/ready` (the database answers too; 503 when it does not, so a load balancer takes the instance out). Both open.
-- **Metrics:** `GET /metrics`, Prometheus format, only when `[management] token` is set and with `Authorization: Bearer <token>`: the JVM, every HTTP request by route as declared, sign-ins by outcome, sessions, remote view sessions and messages, remote transactions. Details in the [backend README](fontes/br.com.wdc.cube.backend/README.md#observability).
+- **Metrics:** `GET /metrics`, Prometheus format, only when `[management] token` is set and with `Authorization: Bearer <token>`: the JVM, every HTTP request by route as declared, sign-ins by outcome, sessions, remote view sessions and messages. Details in the [backend README](fontes/br.com.wdc.cube.backend/README.md#observability).
 - **Several instances:** user sessions and sign-in challenges are in the database, so any instance answers for any session; with `[cluster] peers` the instances keep a WebSocket mesh and tell each other the sessions, product images and remote view sessions that change. What they share and how to route them: [running-several-instances.md](docs/running-several-instances.md); a compose setup with two instances, PostgreSQL, nginx and Prometheus: [`br.com.wdc.store.docker`](fontes/br.com.wdc.store/br.com.wdc.store.docker/README.md).
 
 ## Security (RBAC)
@@ -348,32 +349,24 @@ Client                                     Server
   │  checks serverSignature: the server      │
   │  holds the user's verifier               │
   │                                          │
-  │──── Bearer token on /api/repo/* ───────→│  SecurityFilter resolves the JWT's session
+  │──── Bearer token on the actions ───────→│  ApiDispatcher resolves the JWT's session
 ```
 
-The password never travels, and the database holds only SCRAM-SHA-256 verifiers, from which no one can sign in. Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), and `/api/auth` is limited per client address; both answer 429 with `Retry-After`. Details: [security-architecture.md](docs/security-architecture.md#sign-in-with-scram-sha-256).
+The password never travels, and the database holds only SCRAM-SHA-256 verifiers, from which no one can sign in. Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), and the sign-in actions are limited per client address; both answer 429 with `Retry-After`. Details: [security-architecture.md](docs/security-architecture.md#sign-in-with-scram-sha-256).
 
-### Authorization — Roles and Permissions
+### Authorization — per action
 
-Each entity has a **data access policy** (`persistence.rest`, `XxxDataPolicy`): per role, the rows reached, the fields read (as they are or masked) and the fields written.
+Each action decides who may take it, for its one use, in its implementation ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md)): no action is open without a session but the sign-in ones and the product images; a purchase is recorded for the user of the session, whatever the request says; a receipt and the list of purchases are only the signed-in user's own. The same rule holds wherever the presenter runs, since the server runs the same implementation for a presenter in the process and for a call over REST. The repositories are not reachable from outside the server.
 
-| Role | Users | Products | Purchases and their items |
-|-------|-----------|-----------|-----------|
-| **ADMIN** | Every user: reads login, name and roles; creates, updates and deletes | Reads and writes | Every purchase: reads, creates, updates and deletes |
-| **CUSTOMER** | Its own user | Reads | Its own: reads and creates — a purchase is a receipt; the price of an item comes from its product |
-| **MANAGER** | Its own user in full; the others by name, with the login masked (`j***`) | Reads and writes | Its own: reads |
-
-**Allow-wins** model: a user gets everything each of its roles allows, with the fields decided per row, by the grants that reach that row; what a request asks inside a relation (`purchase.user`, `purchase.items`) goes through the policy of that entity. Details: [docs/security-architecture.md](docs/security-architecture.md).
+A change of a user's login, password or roles, or the user's deletion, ends the user's sessions on every instance; the next action of a presentation signed in as that user answers `SESSION_EXPIRED`, and it signs out. Roles: ADMIN, CUSTOMER, MANAGER. Details: [docs/security-architecture.md](docs/security-architecture.md).
 
 ### Security Layers
 
 | Layer | Component | Responsibility |
 |--------|-----------|-----------------|
-| **HTTP** | `SecurityFilter` | Validates the Bearer JWT, populates `SecurityContext.CURRENT` |
-| **REST endpoint** | `XxxDataPolicy` + `*ApiController` | The entity's data policy checks each request (projected, filtered and written fields, rows reached) and shapes each returned row; `SecurityEnforcer.requireAuthenticated()` gives it the requester |
+| **HTTP** | `ApiDispatcher` (`framework.api.server`) | Resolves the Bearer JWT to its session, refuses an action that is not public without one, answers each failure by its code |
+| **Action** | `XxxImpl` (`store.api.impl`) | Decides who may take the action for its use, and what it reaches |
 | **Transport** | `RemoteAppSecurity` / `RemoteDataSecurity` (`framework.cube.remote`), `ChannelCrypto` (`framework.commons`) | A key per connection (ECDH P-256, HKDF), AES-256-GCM per value; HMAC-SHA256 signatures |
-
-In the hosts where the presenters run on the server (Vaadin, local SWT, remote host), the client only triggers actions and the presenter decides each query; the repositories are used directly.
 
 ### Configuration
 
@@ -382,7 +375,7 @@ In the hosts where the presenters run on the server (Vaadin, local SWT, remote h
 jwt.secret = "your-secret-key-here"
 ```
 
-If `jwt.secret` is not configured, the API runs without authentication (development/local test mode).
+`jwt.secret` is required: the backend does not start without it.
 
 ## Cube MVP Pattern
 

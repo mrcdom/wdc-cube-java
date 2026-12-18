@@ -8,26 +8,21 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.ProductScope;
 
 /**
- * Client mirror of {@code ProductPresenter} (classId {@value #CLASS_ID}).
- *
- * <pre>
- * Events:
- *   1 → onOpenProducts()            no params
- *   2 → onAddToCart(quantity)       param: p.quantity
- * </pre>
+ * Client mirror of {@code ProductPresenter} (classId {@value ProductScope#CLASS_ID}).
+ * <p>
+ * Events: {@link ProductScope}.
  */
 public class ProductPresenterClient extends AbstractPresenterClient {
 
-    public static final String CLASS_ID = "48b693f67410";
-
     public static Optional<ProductPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(CLASS_ID, ProductPresenterClient.class);
+        return client.firstPresenterByClass(ProductScope.CLASS_ID, ProductPresenterClient.class);
     }
 
     public static List<ProductPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(CLASS_ID, ProductPresenterClient.class);
+        return client.presentersByClass(ProductScope.CLASS_ID, ProductPresenterClient.class);
     }
 
     public ProductPresenterClient(HostClient client, String vsid) {
@@ -42,13 +37,13 @@ public class ProductPresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code ProductPresenter.onOpenProducts()}. */
     public HostResponse onOpenProducts() throws InterruptedException, TimeoutException {
-        return submit(1);
+        return submit(ProductScope.ON_OPEN_PRODUCTS);
     }
 
     /** Triggers {@code ProductPresenter.onAddToCart(quantity)}. */
     public HostResponse onAddToCart(int quantity) throws InterruptedException, TimeoutException {
-        param("quantity", quantity);
-        return submit(2);
+        field(ProductScope.P_QUANTITY, quantity);
+        return submit(ProductScope.ON_ADD_TO_CART);
     }
 
     // :: Scope accessors

@@ -20,9 +20,9 @@ rendering layer changes.
   (`ws://host/dispatcher/{appId}`), `JSONParser`. See `bridge/BridgeSession`.
 - **Channel crypto, remote protocol 2** (`bridge/Cn1Crypto`, `bridge/P256`, spec in
   `docs/bridge-skeleton-protocol.md` §6): `/api/session/init` gives only the `appId`. On every
-  WebSocket open, the first and only message is `{"protocol":1,"clientKey":…}` (Base64
+  WebSocket open, the first and only message is `{"protocol":2,"clientKey":…}` (Base64
   SubjectPublicKeyInfo of an ephemeral P-256 key); nothing else goes out — no ping, no request —
-  until the host answers `{"protocol":1,"serverKey":…}`. Both ends derive the connection key with
+  until the host answers `{"protocol":2,"serverKey":…}`. Both ends derive the connection key with
   HKDF-SHA256 (ECDH x-coordinate, salt = `appId`, info = `wdc-cube-remote/aes-256-gcm/v1`). Then the
   bootstrap message (`{"event":[]}` + storage), the requests that waited, and the 15 s keep-alive.
   Storage values and the password travel as `Base64(IV ‖ AES-256-GCM ciphertext ‖ tag)`, a random
@@ -36,6 +36,11 @@ rendering layer changes.
   `min(2000·n, 120000)` ms for the n-th attempt in a row, on the same session (the host resends every
   scope); the splash says "Reconnecting" meanwhile. A close `4001` (the host no longer accepts the
   session id) first asks `/api/session/init` for a new one, and the app drops the old session's views.
+- **Pending navigation** (`bridge/NavigationHold`, spec §9.3): a navigation's message that says more is
+  coming — `uri` with `"pending": true` — is held with every message after it until one arrives without
+  `"pending": true` or 1000 ms pass; then they are applied in order in one EDT task, so the coalesced
+  flush draws once. A pending message with no `uri` is applied at once. A dropped connection applies
+  what is held (the reconnection then resends every scope); a session that stops for good drops it.
 - **Own P-256** (`bridge/P256`): Codename One has AES-GCM (`Cipher`), `Hmac` and `SecureRandom`, but
   no ECDH or HKDF. `P256` does key generation, scalar multiplication (Jacobian coordinates,
   fixed 256-step Montgomery ladder), SPKI encoding/decoding with point validation and ECDH on CN1's
@@ -60,7 +65,7 @@ rendering layer changes.
 ### Why it does not reuse the shared core
 
 Unlike the "fat" frontends (SWT/Vaadin/TeaVM), this shell does **not** depend on
-`presentation`/`domain`/`persistence.client` — like the React and Flutter shells, it
+`presentation`/`store.api` — like the React and Flutter shells, it
 reimplements the protocol with CN1 APIs, keeping the classpath light and compatible with
 Codename One's restricted VM.
 

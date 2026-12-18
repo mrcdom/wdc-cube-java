@@ -34,14 +34,15 @@ import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
- * A view whose presenters run in the server follows its user: signed out when the user is no longer what they signed
- * in as — told when the user's sessions end, after the change commits —, kept when they still are. Its sign-in keeps
- * no session of the API, and a persistent token made before the change no longer signs in.
+ * A view whose presenters run in the server follows its user: its sign-in holds a session of the API, as any client's
+ * does; a change to the user (the login, the password, the roles) ends that session — told after the change commits —,
+ * and the view is signed out; a view whose session stands stays signed in. A persistent token made before the change
+ * no longer signs in.
  */
 public class RemoteViewFollowsTheUserTest {
 
     @ClassRule
-    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.LOCAL).withSecurity();
+    public static TestEnvironment env = new TestEnvironment(TestEnvironment.Mode.LOCAL);
 
     @Rule
     public ExternalResource resetDb = new ResetDatabaseRule(env);
@@ -84,10 +85,10 @@ public class RemoteViewFollowsTheUserTest {
     }
 
     @Test
-    public void aSignInInTheServer_keepsNoSessionOfTheApi() {
+    public void aSignInInTheServer_holdsASessionOfTheApi() {
         signIn("jdoe");
 
-        assertEquals(0, apiSessionsOf(DBReset.JOHN_DOE_ID));
+        assertEquals(1, apiSessionsOf(DBReset.JOHN_DOE_ID));
     }
 
     @Test
@@ -104,14 +105,25 @@ public class RemoteViewFollowsTheUserTest {
     }
 
     @Test
-    public void aViewWhoseUserIsUnchanged_staysSignedIn() {
+    public void aViewWhoseSessionStands_staysSignedIn() {
         signIn("jdoe");
-        auth().endSessionsOf(DBReset.JOHN_DOE_ID); // ended, but the user did not change: a late notice
+        auth().endSessionsOf(DBReset.JANE_ROE_ID); // another user's
 
         app.getRootPresenter()
                 .signOutIfChanged();
 
         assertNotNull(app.getSubject());
+    }
+
+    @Test
+    public void aViewWhoseSessionEnded_isSignedOut() {
+        signIn("jdoe");
+        auth().endSessionsOf(DBReset.JOHN_DOE_ID);
+
+        app.getRootPresenter()
+                .signOutIfChanged();
+
+        assertNull(app.getSubject());
     }
 
     @Test

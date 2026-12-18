@@ -2,7 +2,7 @@ package br.com.wdc.store.view.remote.shell.teavm.views.home;
 
 import org.teavm.jso.JSBody;
 
-import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.home.HomeSharedView;
@@ -10,10 +10,7 @@ import br.com.wdc.store.view.teavm.commons.views.home.HomeSharedView.HomeViewDat
 
 public class HomeView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = HomeScope.CLASS_ID;
-
-    private static final int ON_EXIT = 1;
-    private static final int ON_OPEN_CART = 2;
+    public static final String VIEW_ID = StoreViewContract.HomeScope.CLASS_ID;
 
     private final HomeSharedView shared;
     private final HomeViewData viewData = new HomeViewData();
@@ -24,8 +21,8 @@ public class HomeView extends AbstractRemoteView {
         this.shared = new HomeSharedView();
         this.shared.scopeSupplier = this::buildViewData;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onExit = () -> submit(ON_EXIT);
-        this.shared.onOpenCart = () -> submit(ON_OPEN_CART);
+        this.shared.onExit = () -> submit(StoreViewContract.HomeScope.ON_EXIT);
+        this.shared.onOpenCart = () -> submit(StoreViewContract.HomeScope.ON_OPEN_CART);
         this.shared.onNavigateBack = HomeView::historyBack;
         this.shared.onPurchasesPanelVisible = () -> {
             var purchasesVsid = scope().getString("purchasesPanelViewId");

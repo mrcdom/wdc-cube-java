@@ -27,7 +27,7 @@
         <dependency>
             <groupId>${project.groupId}</groupId>
             <version>${project.version}</version>
-            <artifactId>persistence.rest</artifactId>
+            <artifactId>br.com.wdc.store.api.impl</artifactId>
         </dependency>
 
         <dependency>

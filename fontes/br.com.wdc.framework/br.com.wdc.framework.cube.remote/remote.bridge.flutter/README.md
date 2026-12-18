@@ -21,7 +21,8 @@ lib/
                                     # HKDF-SHA256, AES-256-GCM values (Base64(IV ‖ ciphertext ‖ tag))
       DataSecurity                  # The current connection's key: begin/complete handshake, cipher
       FlushRequestContext           # Handshake on every connection, then serializes and sends
-                                    # events to the host (requests made meanwhile wait)
+                                    # events to the host (requests made meanwhile wait); applies
+                                    # the host's messages, held while a navigation's loads are pending
       ReconnectController           # Linear backoff for WebSocket reconnection: min(2000·n, 120000) ms
       ViewGarbageCollector          # Cleanup of ViewScopes of views removed by the host
       types.dart                    # Shared types (CoordinatorConfig, SecretValue, ...)
@@ -34,7 +35,8 @@ lib/
 test/
   channel_crypto_test.dart          # Primitives: RFC 5869 HKDF vector, JDK interop vector, SPKI, GCM
   conformance_test.dart             # Runs ../conformance/client/*.json over a fake WebSocket
-  channel_lifecycle_test.dart       # Secret fields, reconnection with a new key, close 4002
+  channel_lifecycle_test.dart       # Secret fields, reconnection with a new key, close 4002,
+                                    # the hold of a pending navigation (its time limit, a drop)
 ```
 
 ## Dependencies
@@ -92,6 +94,10 @@ class _LoginViewState extends BaseViewState<LoginView> {
   }
 }
 ```
+
+## Pending loads
+
+A navigation whose loads are still on their way comes in a message with `uri` and `"pending": true` ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md) §9.3). The bridge holds it, with every message after it, until one comes without `"pending": true`, or `pendingHold` (1000 ms) passes; then it applies them all, in order, before the next frame: the user keeps seeing the screen they were on, then sees the new one with its data. Everything in a held message waits — scopes, `uri`, storage, released views, the requests it answers (the "submitting" state stays meanwhile). A message with `"pending": true` and no `uri` is applied at once. When the connection ends, what is held is applied then, with the key of the connection it came on: the host counts it as delivered — its storage and the requests it answered must not be lost.
 
 ## Security — protocol version 2
 

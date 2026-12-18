@@ -12,9 +12,11 @@ graph TD
 
     deps["dependencies<br/><small>BOM — centralized versions</small>"]
     commons["commons<br/><small>Utilities, FP, serialization, logging, crypto</small>"]
-    domain["domain<br/><small>Repository, criteria, transactions, resource calls</small>"]
+    domain["domain<br/><small>Repository, criteria, transactions, security</small>"]
     persistence["persistence<br/><small>Transactions over DataSource/JTA</small>"]
     jooq["jooq<br/><small>JOOQ query builder + JSON projection</small>"]
+    api["api<br/><small>The actions' contract (compiles to TeaVM)</small>"]
+    apiServer["api.server<br/><small>Runs the actions on the server</small>"]
     cube["cube<br/><small>Cube MVP engine (presenters, scopes, navigation)</small>"]
     cubeRemote["cube.remote<br/><small>Remote protocol (backend + bridges)</small>"]
 
@@ -23,11 +25,16 @@ graph TD
     fw --> domain
     fw --> persistence
     fw --> jooq
+    fw --> api
+    fw --> apiServer
     fw --> cube
     fw --> cubeRemote
     domain --> commons
     persistence --> domain
     jooq --> persistence
+    api --> commons
+    apiServer --> api
+    apiServer --> domain
     cube --> commons
     cubeRemote --> cube
 ```
@@ -36,9 +43,11 @@ graph TD
 |--------|---------|
 | [`dependencies`](br.com.wdc.framework.dependencies/) | BOM POM — centralizes the versions of all external dependencies |
 | [`commons`](br.com.wdc.framework.commons/) | Functional interfaces, cross-platform logging, extensible serialization, SQL, crypto, utilities |
-| [`domain`](br.com.wdc.framework.domain/) | Generic domain abstractions — `Repository`, `Page`, criteria, projections, `TransactionService`, security, and the resource calls (`ResourceQuery`, `ResourceCreate`/`Save`/`Update`/`Delete`: an action on a resource as an object, named by an HTTP-like verb) |
-| [`persistence`](br.com.wdc.framework.persistence/) | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`/`TransactionScope` (JTA or plain JDBC) and the server side of client-driven remote transactions (`RemoteTransactionCoordinator`) |
+| [`domain`](br.com.wdc.framework.domain/) | Generic domain abstractions — `Repository`, `Page`, criteria, projections, `TransactionService`, security |
+| [`persistence`](br.com.wdc.framework.persistence/) | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`/`TransactionScope` (JTA or plain JDBC) |
 | [`jooq`](br.com.wdc.framework.jooq/) | Declarative query builder over JOOQ with JSON projection and multi-database dialects |
+| [`api`](br.com.wdc.framework.api/) | The contract of an application's actions — what its presenters ask of the server: `ApiRun`, `ApiSession`, `ApiError`/`ApiException`, `Api.Error`, `HttpCall` and its REST implementation `RestHttpCall`, `JsonCodec`/`Codecs`; no reflection, so it compiles to TeaVM |
+| [`api.server`](br.com.wdc.framework.api.server/) | Runs the actions on the server: `ApiRegistry` (records each action's call, binds its `RUN` to the implementation), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP, a write carried out once per `X-Request-Id`), `JavalinApiRoutes` (Javalin optional), `OpenApiWriter` |
 | [`cube`](br.com.wdc.framework.cube/) | Cube MVP pattern engine — hierarchical presenters, scopes, slots, intent-based navigation; no view concept (drawing a scope is up to each rendering technology) |
 | [`cube.remote`](br.com.wdc.framework.cube.remote/) | Remote communication protocol — server (Javalin/WebSocket) and bridges for the clients (Java, React, TeaVM, Flutter) |
 
@@ -53,7 +62,7 @@ graph TD
 
 ## Security
 
-[Securing an Application with the WDC Framework](docs/security-guide.md) — authenticating users, deciding per role what your REST API returns and accepts (data access policies), and what to take care of where the presenters run on the server.
+[Securing an Application with the WDC Framework](docs/security-guide.md) — authenticating users, deciding in each action who may take it, and what to take care of where the presenters run on the server.
 
 ## Build
 
@@ -87,6 +96,8 @@ The modules are published as `io.github.mrcdom.wdc.java:framework-*` (namespace 
 | `br.com.wdc.framework.domain` | `framework-domain` |
 | `br.com.wdc.framework.persistence` | `framework-persistence` |
 | `br.com.wdc.framework.jooq` | `framework-jooq` |
+| `br.com.wdc.framework.api` | `framework-api` |
+| `br.com.wdc.framework.api.server` | `framework-api-server` |
 | `br.com.wdc.framework.cube` | `framework-cube` |
 | `br.com.wdc.framework.cube.remote/remote.backend` | `framework-cube-remote-backend` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.java` | `framework-cube-remote-bridge-java` |

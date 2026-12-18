@@ -135,7 +135,7 @@ if $needs_maven_modules && ! $SKIP_INSTALL; then
         # clean: an IDE that builds into the same target/ may have left class files with compile errors there
         JAVA_HOME=$JAVA25_HOME mvn -f "$FONTES/br.com.wdc.framework/pom.xml" clean install -DskipTests -q || exit 1
         JAVA_HOME=$JAVA25_HOME mvn -f "$FONTES/br.com.wdc.store/pom.xml" clean install \
-            -pl br.com.wdc.store.domain,br.com.wdc.store.persistence,:persistence.client,br.com.wdc.store.presentation \
+            -pl br.com.wdc.store.presentation -am \
             -DskipTests -q || exit 1
     fi
 elif $needs_maven_modules; then

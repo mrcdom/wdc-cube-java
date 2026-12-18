@@ -9,27 +9,21 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.PurchasesPanelScope;
 
 /**
- * Client mirror of {@code PurchasesPanelPresenter} (classId {@value #CLASS_ID}).
- *
- * <pre>
- * Events:
- *   1 → onOpenReceipt(purchaseId)          param: p.purchaseId
- *   2 → onPageChange(page)                 param: p.page
- *   3 → onItemSizeCapacityChanged(cap)     param: p.capacity
- * </pre>
+ * Client mirror of {@code PurchasesPanelPresenter} (classId {@value PurchasesPanelScope#CLASS_ID}).
+ * <p>
+ * Events: {@link PurchasesPanelScope}.
  */
 public class PurchasesPanelPresenterClient extends AbstractPresenterClient {
 
-    public static final String CLASS_ID = "b3c4d5e6f7a8";
-
     public static Optional<PurchasesPanelPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(CLASS_ID, PurchasesPanelPresenterClient.class);
+        return client.firstPresenterByClass(PurchasesPanelScope.CLASS_ID, PurchasesPanelPresenterClient.class);
     }
 
     public static List<PurchasesPanelPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(CLASS_ID, PurchasesPanelPresenterClient.class);
+        return client.presentersByClass(PurchasesPanelScope.CLASS_ID, PurchasesPanelPresenterClient.class);
     }
 
     public PurchasesPanelPresenterClient(HostClient client, String vsid) {
@@ -40,14 +34,14 @@ public class PurchasesPanelPresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code PurchasesPanelPresenter.onOpenReceipt(purchaseId)}. */
     public HostResponse onOpenReceipt(long purchaseId) throws InterruptedException, TimeoutException {
-        param("purchaseId", purchaseId);
-        return submit(1);
+        field(PurchasesPanelScope.P_PURCHASE_ID, purchaseId);
+        return submit(PurchasesPanelScope.ON_OPEN_RECEIPT);
     }
 
     /** Triggers {@code PurchasesPanelPresenter.onPageChange(page)}. */
     public HostResponse onPageChange(int page) throws InterruptedException, TimeoutException {
-        param("page", page);
-        return submit(2);
+        field(PurchasesPanelScope.P_PAGE, page);
+        return submit(PurchasesPanelScope.ON_PAGE_CHANGE);
     }
 
     /**
@@ -56,8 +50,8 @@ public class PurchasesPanelPresenterClient extends AbstractPresenterClient {
      */
     public HostResponse onItemSizeCapacityChanged(int capacity)
             throws InterruptedException, TimeoutException {
-        param("capacity", capacity);
-        return submit(3);
+        field(PurchasesPanelScope.P_CAPACITY, capacity);
+        return submit(PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED);
     }
 
     // :: Scope accessors

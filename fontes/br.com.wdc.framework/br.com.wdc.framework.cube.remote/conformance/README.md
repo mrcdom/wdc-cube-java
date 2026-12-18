@@ -1,6 +1,6 @@
 # Remote protocol: conformance fixtures
 
-Language-neutral fixtures that a host or a client of the remote protocol runs in its tests, to show it speaks **version 2**. The protocol itself is specified in [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md); the fixtures cover what changed with the versions: the handshake that agrees on each connection's key (§6), the refusal of another version, the ciphered values, and the scopes sent as patches (§11.1).
+Language-neutral fixtures that a host or a client of the remote protocol runs in its tests, to show it speaks **version 2**. The protocol itself is specified in [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md); the fixtures cover what changed with the versions: the handshake that agrees on each connection's key (§6), the refusal of another version, the ciphered values, the scopes sent as patches (§11.1), and the navigation held while loads are pending (§9.3).
 
 Who runs them:
 

@@ -1,15 +1,23 @@
 package br.com.wdc.store.presentation.presenter.restricted.home;
 
+import java.util.List;
 import java.util.Objects;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
+import br.com.wdc.framework.cube.Delivery;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductListQuery;
+import br.com.wdc.store.api.product.ProductQuery;
+import br.com.wdc.store.api.purchase.PurchasePage;
+import br.com.wdc.store.api.purchase.PurchasesPageQuery;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -18,10 +26,9 @@ import br.com.wdc.store.presentation.exception.PurchaseNotFoundException;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager;
-import br.com.wdc.store.presentation.presenter.restricted.home.calls.PurchasesPageQuery;
+import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys;
-import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductListQuery;
-import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductQuery;
+import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys;
 
 public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeScope> {
@@ -49,6 +56,10 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     private final HomeScope.PurchasesPanelScope purchasesPanel = new HomeScope.PurchasesPanelScope();
     private ThrowingRunnable onCartCommitListenerRemover;
     private ThrowingRunnable onCartChangeListenerRemover;
+    private final Delivery<PurchasePage> purchasesLoad = delivery(this::showPurchases,
+            caught -> loadFailed("purchases", caught));
+    private final Delivery<List<ProductInfo>> productsLoad = delivery(this.productsPanel.products::set,
+            caught -> loadFailed("products", caught));
 
     // :: Constructor
 
@@ -162,12 +173,20 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
             try {
                 var product = new ProductQuery()
                         .withProductId(entry.getKey())
-                        .run();
-                this.cart.addProduct(product, entry.getValue());
-            } catch (ProductNotFoundException caught) {
-                LOG.info("restoreCart: product {} is no longer available", entry.getKey());
+                        .run(this.app.getSession());
+                this.cart.addProduct(ProductInfo.of(product), entry.getValue());
+            } catch (ApiException caught) {
+                if (caught.is(Api.Error.SESSION_EXPIRED)) {
+                    throw caught;
+                }
+                if (caught.is(ProductError.NOT_FOUND)) {
+                    LOG.info("restoreCart: product {} is no longer available", entry.getKey());
+                } else {
+                    // the cart is a convenience: a product that cannot be read now does not keep the user out of
+                    // the Home
+                    LOG.warn("restoreCart: product {} could not be read: {}", entry.getKey(), caught.code());
+                }
             } catch (RuntimeException caught) {
-                // the cart is a convenience: a product that cannot be read now does not keep the user out of the Home
                 LOG.warn("restoreCart: product {} could not be read: {}", entry.getKey(), caught.toString());
             }
         }
@@ -231,15 +250,9 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         this.app.setSubject(null);
         this.setContent(null);
 
-        // Remove the persistent token from secure storage
+        // The sign-in is no longer remembered, and its session ends
         this.app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
-
-        // Logout through AuthenticationService (clears the tokens from ClientStorage)
-        var authService = AuthenticationService.BEAN.get();
-        if (authService != null) {
-            var refreshToken = this.app.clientPersistentStore().secure().get(StorageKeys.AUTH_REFRESH_TOKEN);
-            authService.logout(refreshToken);
-        }
+        this.app.getSession().signOut();
 
         new LoginKeys(this.app).flip();
     }
@@ -317,46 +330,58 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     /**
      * The purchases page, once the panel told how many fit ({@link #changeItemSizeCapacity}); before that there is no
-     * page to load, and the panel's first measure loads it.
+     * page to load, and the panel's first measure loads it. It loads off the turn of the actions: the Home keeps
+     * answering, and only the page asked last is shown.
      */
     private void loadPurchases() {
-        if (this.purchasesPanel.pageSize.get() <= 0) {
+        var panel = this.purchasesPanel;
+        if (panel.pageSize.get() <= 0 || this.app.getSubject() == null) {
             return;
         }
-        try {
-            var subject = this.app.getSubject();
-            if (subject != null) {
-                var panel = this.purchasesPanel;
-                var call = new PurchasesPageQuery()
-                        .withUserId(subject.getId())
-                        .withPage(panel.page.get())
-                        .withPageSize(panel.pageSize.get());
-                var result = call.run();
-
-                // If requested page exceeds total, clamp to last page and refetch
-                if (result.items().isEmpty() && result.totalPages() > 0) {
-                    result = call.withPage(result.totalPages() - 1).run();
-                }
-
-                panel.page.set(result.page());
-                panel.totalCount.set(result.totalItems());
-                panel.purchases.set(result.items());
+        var call = new PurchasesPageQuery()
+                .withPage(panel.page.get())
+                .withPageSize(panel.pageSize.get());
+        var session = this.app.getSession();
+        this.purchasesLoad.start(() -> {
+            var result = call.run(session);
+            // A page past the last one: the last page
+            if (result.items().isEmpty() && result.totalPages() > 0) {
+                result = call.withPage(result.totalPages() - 1)
+                        .run(session);
             }
-        } catch (Exception caught) {
-            LOG.error("Failed to load purchases", caught);
-        }
+            return result;
+        });
+    }
+
+    private void showPurchases(PurchasePage result) {
+        var panel = this.purchasesPanel;
+        panel.page.set(result.page());
+        panel.totalCount.set((int) Math.min(result.totalItems(), Integer.MAX_VALUE));
+        panel.purchases.set(result.items()
+                .stream()
+                .map(PurchaseInfo::of)
+                .toList());
     }
 
     // :: Products panel
 
+    /** The products, off the turn of the actions: the Home shows up, and the list once it comes. */
     private void loadProducts() {
-        try {
-            this.productsPanel.products.set(new ProductListQuery()
-                    .withLimit(1000)
-                    .run());
-        } catch (Exception caught) {
-            LOG.error("Failed to load products", caught);
+        var session = this.app.getSession();
+        this.productsLoad.start(() -> new ProductListQuery()
+                .withLimit(1000)
+                .run(session)
+                .stream()
+                .map(ProductInfo::of)
+                .toList());
+    }
+
+    /** A load that failed leaves the panel as it was; an expired session still signs the user out. */
+    private static void loadFailed(String what, Exception caught) throws Exception {
+        if (caught instanceof ApiException failure && failure.is(Api.Error.SESSION_EXPIRED)) {
+            throw failure;
         }
+        LOG.error("Failed to load " + what, caught);
     }
 
 }

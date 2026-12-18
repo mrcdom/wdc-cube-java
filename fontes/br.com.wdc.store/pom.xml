@@ -52,6 +52,8 @@
 		<module>br.com.wdc.store.design</module>
 		<module>br.com.wdc.store.i18n</module>
 		<module>br.com.wdc.store.domain</module>
+		<module>br.com.wdc.store.api</module>
+		<module>br.com.wdc.store.api.impl</module>
 		<module>br.com.wdc.store.persistence</module>
 
 		<module>br.com.wdc.store.presentation</module>

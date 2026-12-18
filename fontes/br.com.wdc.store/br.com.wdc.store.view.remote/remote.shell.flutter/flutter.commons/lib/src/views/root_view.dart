@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../generated/messages.dart' show MessageKeys;
+import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../widgets/error_banner.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
@@ -12,7 +13,7 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class RootView extends BaseView {
   const RootView({super.key, required super.vsid});
 
-  static const viewId = 'f2d345c4a610';
+  static const viewId = RootScope.classId;
 
   @override
   State<RootView> createState() => _RootViewState();

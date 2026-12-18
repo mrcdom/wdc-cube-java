@@ -1,0 +1,57 @@
+package br.com.wdc.store.api.impl.product;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.server.ApiContext;
+import br.com.wdc.framework.api.server.ApiImpl;
+import br.com.wdc.framework.domain.projection.ProjectionValues;
+import br.com.wdc.framework.domain.repository.RowCap;
+import br.com.wdc.store.api.product.ProductPrice;
+import br.com.wdc.store.api.product.ProductPricesQuery;
+import br.com.wdc.store.domain.product.Product;
+import br.com.wdc.store.domain.product.ProductCriteria;
+import br.com.wdc.store.domain.product.ProductRepository;
+
+/** The catalog is for every signed-in user. */
+public final class ProductPricesQueryImpl implements ApiImpl<ProductPricesQuery, List<ProductPrice>> {
+
+    @Override
+    public List<ProductPrice> run(ProductPricesQuery action, ApiContext context) {
+        var ids = new LinkedHashSet<Long>();
+        for (var id : action.productId()) {
+            if (id != null) {
+                ids.add(id);
+            }
+        }
+        if (ids.size() > RowCap.MAX_ROWS) {
+            throw new ApiException(Api.Error.INVALID_INPUT, "At most " + RowCap.MAX_ROWS + " products", Map.of());
+        }
+        return pricesOf(ids);
+    }
+
+    /** What the products cost now; one that does not exist is left out. */
+    public static List<ProductPrice> pricesOf(java.util.Collection<Long> ids) {
+        var prices = new ArrayList<ProductPrice>();
+        if (ids.isEmpty()) {
+            return prices;
+        }
+        var pv = ProjectionValues.INSTANCE;
+        var criteria = new ProductCriteria()
+                .withProjection(new Product()
+                        .withId(pv.i64)
+                        .withPrice(pv.f64));
+        criteria.productId().in(List.copyOf(ids));
+        for (var product : ProductRepository.BEAN.get().fetch(criteria, 0, ids.size())) {
+            if (product.id() != null && product.price() != null) {
+                prices.add(new ProductPrice(product.id(), product.price()));
+            }
+        }
+        return prices;
+    }
+
+}

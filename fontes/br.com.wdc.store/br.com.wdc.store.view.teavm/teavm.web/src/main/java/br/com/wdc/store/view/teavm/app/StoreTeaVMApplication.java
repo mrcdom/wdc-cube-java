@@ -10,22 +10,18 @@ import java.util.function.BiFunction;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.browser.Window;
 
+import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.RestHttpCall;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
-import br.com.wdc.framework.commons.http.HttpTransport;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
-import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.domain.security.AuthenticationService.AuthResult;
 import br.com.wdc.framework.domain.security.CryptoProvider;
-import br.com.wdc.store.domain.user.UserCriteria;
-import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.RootScope;
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope;
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
@@ -34,11 +30,9 @@ import br.com.wdc.store.view.teavm.commons.interop.Console;
 import br.com.wdc.store.view.teavm.infra.BrowserCryptoProvider;
 import br.com.wdc.store.view.teavm.infra.BrowserLocalStorage;
 import br.com.wdc.store.view.teavm.infra.BrowserSessionStorage;
-import br.com.wdc.store.view.teavm.infra.FetchHttpTransport;
+import br.com.wdc.store.view.teavm.infra.FetchApiTransport;
 import br.com.wdc.store.view.teavm.infra.IntentSigner;
 import br.com.wdc.store.view.teavm.infra.ScheduledExecutorBrowser;
-import br.com.wdc.store.view.teavm.repo.TeaVMAuthenticationService;
-import br.com.wdc.store.view.teavm.repo.TeaVMRepositoryBootstrap;
 import br.com.wdc.store.view.teavm.views.AbstractViewTeaVM;
 import br.com.wdc.store.view.teavm.views.RootView;
 import br.com.wdc.store.view.teavm.views.cart.CartItemView;
@@ -95,11 +89,9 @@ public class StoreTeaVMApplication extends StoreApplication {
         // Sets up the browser ScheduledExecutor
         ScheduledExecutor.BEAN.set(new ScheduledExecutorBrowser());
 
-        // Sets up the HTTP transport and registers the repositories.
-        // Auth tokens (accessToken, refreshToken) are persisted in localStorage
-        // so the session survives closing and reopening the browser.
-        HttpTransport transport = new FetchHttpTransport(apiBaseUrl);
-        TeaVMRepositoryBootstrap.initialize(transport, persistentStore);
+        // The presenters reach the server through the store's actions, over REST. A reload resumes the session with
+        // the token the sign-in left in the secure storage
+        HttpCall.BEAN.set(new RestHttpCall(new FetchApiTransport(apiBaseUrl + "/api")));
 
         // Listens to popstate (browser Back/Forward)
         Window.current().addEventListener("popstate", evt -> onPopState());
@@ -230,8 +222,8 @@ public class StoreTeaVMApplication extends StoreApplication {
     }
 
     /**
-     * Starts the application. Tries to restore the previous session through the refresh token.
-     * If it succeeds, navigates straight to home; otherwise, goes to login.
+     * Starts the application: navigates to the address of the page, or to the root, which resumes a remembered sign-in
+     * and goes to the home, or to the login.
      * <p>
      * As an action of the application, one at a time with the others: the restore and the first navigation wait on the
      * network, and a click meanwhile waits for them instead of running in the middle of the navigation, whose journal
@@ -243,22 +235,6 @@ public class StoreTeaVMApplication extends StoreApplication {
     }
 
     private void restoreAndNavigate() {
-        try {
-            var authService = (TeaVMAuthenticationService) AuthenticationService.BEAN.get();
-            AuthResult restored = authService.tryRestore();
-            if (restored != null && restored.userId() != null) {
-                // Restore the subject
-                var users = UserRepository.BEAN.get().fetch(new UserCriteria()
-                        .withUserId(restored.userId())
-                        .withProjection(Subject.projection()), 0, 1);
-                if (!users.isEmpty()) {
-                    setSubject(Subject.create(users.get(0)));
-                }
-            }
-        } catch (Exception e) {
-            LOG.warn("Session restore failed: " + e.getMessage());
-        }
-
         // Navigate to the URL hash if present, otherwise to root
         var hash = getLocationHash();
         if (hash != null && hash.startsWith("#") && hash.length() > 1) {

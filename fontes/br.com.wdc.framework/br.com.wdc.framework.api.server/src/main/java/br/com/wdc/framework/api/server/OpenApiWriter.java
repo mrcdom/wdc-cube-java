@@ -1,0 +1,296 @@
+package br.com.wdc.framework.api.server;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiError;
+import io.swagger.v3.core.util.Json;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.Paths;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.BinarySchema;
+import io.swagger.v3.oas.models.media.BooleanSchema;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MapSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.NumberSchema;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.parameters.Parameter;
+import io.swagger.v3.oas.models.parameters.PathParameter;
+import io.swagger.v3.oas.models.parameters.QueryParameter;
+import io.swagger.v3.oas.models.parameters.RequestBody;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
+import io.swagger.v3.oas.models.tags.Tag;
+
+/**
+ * The OpenAPI document of the actions a registry publishes, made from what the recording of each one learned (its
+ * method, route, parameters, body, answer and failures) and from its annotations: the {@code @Operation} of its
+ * {@code run} and the {@code @Schema} of its fields and of the types it takes and gives.
+ * <p>
+ * Every failure goes as its status and an {@code ApiErrorBody}; each status lists the codes that answer with it. A
+ * public action needs no session; the others take the access token as {@code Authorization: Bearer}.
+ */
+public final class OpenApiWriter {
+
+    private static final String JSON = "application/json";
+    private static final String BEARER = "bearer";
+    private static final String ERROR_BODY = "ApiErrorBody";
+
+    private OpenApiWriter() {
+        // prevent instantiation
+    }
+
+    /**
+     * The document, as JSON.
+     *
+     * @param models the actions, as {@link ApiRegistry#start()} gives them
+     * @param info   the title, description and version of the API
+     * @param server where the API answers ({@code /api})
+     */
+    public static String toJson(List<ActionModel> models, Info info, String server) {
+        try {
+            return Json.pretty(document(models, info, server));
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("The OpenAPI document could not be written", e);
+        }
+    }
+
+    /** The document. */
+    public static OpenAPI document(List<ActionModel> models, Info info, String server) {
+        var components = new Components()
+                .addSecuritySchemes(BEARER, new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")
+                        .description("The access token of a sign-in"))
+                .addSchemas(ERROR_BODY, errorBodySchema());
+        var schemas = new TreeMap<String, Schema<?>>();
+        var paths = new TreeMap<String, PathItem>();
+        var tags = new TreeMap<String, Tag>();
+
+        var ordered = new ArrayList<>(models);
+        ordered.sort(Comparator.comparing((ActionModel model) -> model.route().route())
+                .thenComparing(ActionModel::method));
+        for (var model : ordered) {
+            var subject = subjectOf(model.type());
+            tags.putIfAbsent(subject, new Tag().name(subject));
+            var item = paths.computeIfAbsent(model.route().route(), route -> new PathItem());
+            item.operation(PathItem.HttpMethod.valueOf(model.method()), operationOf(model, subject, schemas));
+        }
+        schemas.forEach(components::addSchemas);
+
+        var api = new OpenAPI()
+                .info(info)
+                .addServersItem(new Server().url(server))
+                .components(components)
+                .tags(List.copyOf(tags.values()));
+        var all = new Paths();
+        paths.forEach(all::addPathItem);
+        return api.paths(all);
+    }
+
+    // :: Operations
+
+    private static Operation operationOf(ActionModel model, String subject, Map<String, Schema<?>> schemas) {
+        var operation = new Operation()
+                .operationId(model.type().getSimpleName())
+                .addTagsItem(subject);
+        var annotation = model.run().getAnnotation(io.swagger.v3.oas.annotations.Operation.class);
+        if (annotation != null) {
+            operation.summary(blankToNull(annotation.summary()));
+            operation.description(blankToNull(annotation.description()));
+        }
+
+        for (var path : model.pathFields().entrySet()) {
+            operation.addParametersItem(parameterOf(new PathParameter(), path.getKey(), path.getValue(), schemas)
+                    .required(true));
+        }
+        for (var query : model.queryFields().entrySet()) {
+            operation.addParametersItem(parameterOf(new QueryParameter(), query.getKey(), query.getValue(), schemas));
+        }
+        if (model.bodyField() != null) {
+            var body = model.bodyField();
+            operation.requestBody(new RequestBody()
+                    .required(true)
+                    .description(descriptionOf(body))
+                    .content(new Content().addMediaType(JSON, new MediaType()
+                            .schema(schemaOf(body.getGenericType(), schemas)))));
+        }
+
+        var responses = new ApiResponses();
+        var answer = model.run().getGenericReturnType();
+        if (answer == Void.class || answer == void.class) {
+            responses.addApiResponse("204", new ApiResponse().description("Done; no answer"));
+        } else if (answer == byte[].class) {
+            responses.addApiResponse("200", new ApiResponse()
+                    .description("The bytes")
+                    .content(new Content().addMediaType("application/octet-stream", new MediaType()
+                            .schema(new BinarySchema()))));
+        } else {
+            responses.addApiResponse("200", new ApiResponse()
+                    .description("The answer")
+                    .content(new Content().addMediaType(JSON, new MediaType()
+                            .schema(schemaOf(answer, schemas)))));
+        }
+        failuresOf(model).forEach((status, errors) -> responses.addApiResponse(Integer.toString(status),
+                new ApiResponse()
+                        .description(describe(errors))
+                        .content(new Content().addMediaType(JSON, new MediaType()
+                                .schema(new Schema<>().$ref(ERROR_BODY))))));
+        operation.responses(responses);
+
+        if (!model.isPublic()) {
+            operation.addSecurityItem(new SecurityRequirement().addList(BEARER));
+        }
+        return operation;
+    }
+
+    private static Parameter parameterOf(Parameter parameter, String name, Field field,
+            Map<String, Schema<?>> schemas) {
+        parameter.name(name)
+                .description(descriptionOf(field))
+                .schema(schemaOf(field.getGenericType(), schemas));
+        return parameter;
+    }
+
+    /** The failures the action may answer with, by status. */
+    private static Map<Integer, List<ApiError>> failuresOf(ActionModel model) {
+        var errors = new ArrayList<ApiError>();
+        if (!model.isPublic()) {
+            errors.add(Api.Error.SESSION_EXPIRED);
+        }
+        if (!model.pathFields().isEmpty() || !model.queryFields().isEmpty() || model.bodyField() != null) {
+            errors.add(Api.Error.INVALID_INPUT);
+        }
+        for (var error : model.errors()) {
+            if (!errors.contains(error)) {
+                errors.add(error);
+            }
+        }
+        errors.add(Api.Error.UNAVAILABLE);
+        errors.add(Api.Error.INTERNAL);
+        var byStatus = new TreeMap<Integer, List<ApiError>>();
+        for (var error : errors) {
+            byStatus.computeIfAbsent(error.status(), status -> new ArrayList<>()).add(error);
+        }
+        return byStatus;
+    }
+
+    private static String describe(Collection<ApiError> errors) {
+        var text = new StringBuilder();
+        for (var error : errors) {
+            if (!text.isEmpty()) {
+                text.append("\n\n");
+            }
+            text.append('`').append(error.code()).append("`: ").append(error.message());
+        }
+        return text.toString();
+    }
+
+    // :: Schemas
+
+    private static Schema<?> schemaOf(Type type, Map<String, Schema<?>> schemas) {
+        if (type instanceof ParameterizedType parameterized
+                && parameterized.getRawType() instanceof Class<?> raw
+                && Collection.class.isAssignableFrom(raw)) {
+            return new ArraySchema().items(schemaOf(parameterized.getActualTypeArguments()[0], schemas));
+        }
+        if (type == String.class) {
+            return new StringSchema();
+        }
+        if (type == Long.class || type == long.class) {
+            return new IntegerSchema().format("int64");
+        }
+        if (type == Integer.class || type == int.class) {
+            return new IntegerSchema();
+        }
+        if (type == Double.class || type == double.class) {
+            return new NumberSchema().format("double");
+        }
+        if (type == Boolean.class || type == boolean.class) {
+            return new BooleanSchema();
+        }
+        if (type instanceof Class<?> enumType && enumType.isEnum()) {
+            var schema = new StringSchema();
+            for (var constant : enumType.getEnumConstants()) {
+                schema.addEnumItem(((Enum<?>) constant).name());
+            }
+            return schema;
+        }
+        if (type instanceof Class<?> record && record.isRecord()) {
+            var name = record.getSimpleName();
+            if (!schemas.containsKey(name)) {
+                var schema = new ObjectSchema();
+                schemas.put(name, schema); // before its components, so a type that holds itself ends
+                var annotation = record.getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+                if (annotation != null) {
+                    schema.description(blankToNull(annotation.description()));
+                }
+                for (var component : record.getRecordComponents()) {
+                    var property = schemaOf(component.getGenericType(), schemas);
+                    var described = component.getAccessor()
+                            .getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+                    if (described == null) {
+                        described = component.getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+                    }
+                    if (described != null && blankToNull(described.description()) != null) {
+                        property = property.get$ref() != null
+                                ? new Schema<>().addAllOfItem(property).description(described.description())
+                                : property.description(described.description());
+                    }
+                    schema.addProperty(component.getName(), property);
+                }
+            }
+            return new Schema<>().$ref(name);
+        }
+        throw new IllegalArgumentException("No schema for " + type.getTypeName()
+                + ": an action takes and gives text, numbers, booleans, enums, records and collections of them");
+    }
+
+    private static Schema<?> errorBodySchema() {
+        return new ObjectSchema()
+                .description("A failure: its code (`subject.NAME`), a message, and the values the message speaks of")
+                .addRequiredItem("code")
+                .addProperty("code", new StringSchema().description("The failure, as `subject.NAME`"))
+                .addProperty("message", new StringSchema().description("What failed, for a person"))
+                .addProperty("params", new MapSchema()
+                        .additionalProperties(new StringSchema())
+                        .description("The values the message speaks of, by name"));
+    }
+
+    private static String descriptionOf(Field field) {
+        var schema = field.getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+        return schema == null ? null : blankToNull(schema.description());
+    }
+
+    /** The subject of the action: the last part of its package ({@code product}). */
+    private static String subjectOf(Class<?> type) {
+        var name = type.getPackageName();
+        return name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text;
+    }
+
+}

@@ -13,12 +13,12 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Json;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * App root (classId {@value #CLASS_ID}) — mounts the content view (login or home) and shows each unexpected error of
- * the presenters ({@code errorMessage}) as a toast over it.
+ * App root (classId {@value br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.RootScope#CLASS_ID}) — mounts
+ * the content view (login or home) and shows each unexpected error of the presenters ({@code errorMessage}) as a toast
+ * over it.
  */
 public class RootCn1View extends AbstractCn1View {
 
-    public static final String CLASS_ID = "f2d345c4a610";
 
     private Slot slot;
 

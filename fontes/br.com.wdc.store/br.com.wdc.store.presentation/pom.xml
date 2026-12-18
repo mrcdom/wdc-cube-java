@@ -21,8 +21,12 @@
 		</dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
+            <artifactId>br.com.wdc.store.api</artifactId>
             <version>${project.version}</version>
-            <artifactId>br.com.wdc.store.domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.mrcdom.wdc.java</groupId>
+            <artifactId>framework-domain</artifactId>
         </dependency>
 
         <dependency>

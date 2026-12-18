@@ -24,8 +24,6 @@ import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.config.AppConfig;
 import br.com.wdc.store.domain.StoreConfig;
-import br.com.wdc.store.persistence.rest.RemoteTransactions;
-import br.com.wdc.store.persistence.rest.RepositoryApiRoutes;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
@@ -86,7 +84,7 @@ public class BackendServer {
         this.corsSettings = corsSettings;
         var config = StoreConfig.getConfig();
         this.observability = new Observability(config == null ? null : config.get("management.token"),
-                businessContext::dataSource, RemoteHostBootstrap::registry, RemoteTransactions.COORDINATOR::get,
+                businessContext::dataSource, RemoteHostBootstrap::registry,
                 businessContext::cluster);
     }
 
@@ -161,8 +159,8 @@ public class BackendServer {
         ImageController.configure(config);
         WebCacheController.configure(config);
 
-        // Repository REST API for Android (and other REST clients)
-        RepositoryApiRoutes.configure(config, "");
+        // The store's actions over REST (teavm.web, the SWT remote shell, any other client)
+        businessContext.configureApi(config, "");
 
         // Landing page: lists available frontend contexts
         LandingPageController.configure(config);
@@ -256,7 +254,7 @@ public class BackendServer {
                     staticFileConfig.precompressMaxSize = 0;
                 });
                 // Register API routes under this context: /<context>/api/...
-                RepositoryApiRoutes.configure(config, contextPrefix);
+                businessContext.configureApi(config, contextPrefix);
                 LOG.info("Serving frontend context '{}' from: {} (with API at {}/api/)", contextName, dirPath,
                         contextPrefix);
             });

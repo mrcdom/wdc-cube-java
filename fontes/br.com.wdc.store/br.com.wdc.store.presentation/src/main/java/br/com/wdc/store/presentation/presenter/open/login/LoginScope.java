@@ -1,6 +1,8 @@
 package br.com.wdc.store.presentation.presenter.open.login;
 
 import br.com.wdc.framework.cube.ActionOf2;
+import br.com.wdc.framework.cube.Event;
+import br.com.wdc.framework.cube.FormField;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.i18n.Message;
@@ -10,11 +12,13 @@ public class LoginScope extends Scope {
 
     public static final String CLASS_ID = "c677cda52d14";
 
+    @FormField
     public final Prop<String> userName = prop();
     public final Prop<Integer> errorCode = prop(0);
     public final Prop<Message> errorMessage = prop();
     public final Prop<Boolean> loading = prop(false);
 
+    @Event(value = 1, params = { "p.userName", "p.password" })
     public ActionOf2<String, String> onEnter = ActionOf2.noop();
 
 }
