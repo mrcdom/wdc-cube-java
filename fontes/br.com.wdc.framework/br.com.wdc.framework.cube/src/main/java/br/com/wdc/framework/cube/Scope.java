@@ -113,7 +113,7 @@ public abstract class Scope {
 
     /**
      * An action a remote client fires, with no values: {@code public final Event onBuy = event(1);}. The presenter
-     * binds it ({@code scope.onBuy.bind(this::buy)}).
+     * binds it ({@code scope.onBuy.bind(this::onBuy)}).
      */
     protected final Event event(int code) {
         return declare(new Event(this, code));

@@ -379,7 +379,7 @@ A client **holds** a navigation's message that says more is coming — one with 
 | `1` | `onAlertOk()` | Confirms/dismisses the current alert. |
 | `2` | `onKeepAlive()` | Extends the session's life. (Alternative to the `{ping:true}` message.) |
 
-Events of regular views use codes `>= 0` defined by each view. Negative eventCodes are reserved for the protocol. On the server, each code is that of an event the scope declares as the value of a final field, with the form data names it reads (`public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));`), and the presenter binds on the field itself (`purchases.onOpenReceipt.bind(this::openReceipt)`); a code the scope does not declare, an event no presenter bound, or a value that does not decode is an error of the client. An application may generate its clients' constants from these declarations (the store does: `GenerateViewContract`).
+Events of regular views use codes `>= 0` defined by each view. Negative eventCodes are reserved for the protocol. On the server, each code is that of an event the scope declares as the value of a final field, with the form data names it reads (`public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));`), and the presenter binds on the field itself (`purchases.onOpenReceipt.bind(this::onOpenReceipt)`); a code the scope does not declare, an event no presenter bound, or a value that does not decode is an error of the client. An application may generate its clients' constants from these declarations (the store does: `GenerateViewContract`).
 
 ### 10.2 Alerts (Browser View Fields)
 

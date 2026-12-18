@@ -293,11 +293,11 @@ public class XxxPresenter extends AbstractCubePresenter<StoreApplication, XxxSco
     //    observed fields are Props; serialization via reflection)
     private ScopeSlot ownerSlot;
 
-    // 3. Constructor: made with its scope, then binds the scope's actions with their bridge event codes
+    // 3. Constructor: made with its scope, then binds each event the scope declares (scope.onXxx.bind(this::onXxx))
     public XxxPresenter(StoreApplication app) { super(app, new XxxScope()); }
 
-    // 4. Cube API (applyParameters — ends with ownerSlot.setScope(this.scope) —, publishParameters)
-    // 5. User Actions (onXxx)
+    // 4. Events (onXxx, each named like its event)
+    // 5. Cube API (applyParameters — ends with ownerSlot.setScope(this.scope) —, publishParameters)
     // 6. Messages (alertXxx, errorXxx)
 }
 ```
@@ -345,7 +345,7 @@ public class CartScope extends Scope {
 public CartPresenter(StoreApplication app) {
     super(app, new CartScope());
     this.cart = app.getCart();
-    this.scope.onBuy.bind(this::buy);   // buy() handles only the ApiException items it has a message for
+    this.scope.onBuy.bind(this::onBuy);   // onBuy() handles only the ApiException items it has a message for
     this.scope.onOpenProducts.bind(this::onOpenProducts);
 }
 

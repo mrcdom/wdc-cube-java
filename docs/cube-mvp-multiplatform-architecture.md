@@ -229,7 +229,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         super(app, new CartScope());
         // Bound once, on the field itself; the event guards itself: it runs in a turn of the actions, sends unhandled
         // failures to the app and republishes the address at the end. The scope's skeleton dispatches event 1 to it
-        this.scope.onBuy.bind(this::buy);
+        this.scope.onBuy.bind(this::onBuy);
         this.scope.onOpenProducts.bind(this::onOpenProducts);
     }
 
@@ -249,7 +249,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     }
 
     // Action body: handles only the expected failures, no generic try/catch
-    private void buy() {
+    private void onBuy() {
         // business logic...
         this.scope.errorCode.set(0);   // the change already requests the redraw
     }
@@ -275,7 +275,7 @@ public class HomeScope extends Scope {
 }
 ```
 
-The `HomePresenter` binds the segment's events (`productsPanel.onOpenProduct.bind(this::openProduct)`) and only puts it into the scope (`scope.productsPanel.set(productsPanel)`). The rendering technology chooses the view: the Home view requests the panel's view with its own `viewOf(scope)` while it draws, which creates it the first time from the technology's catalog. From then on, a change in the segment redraws only its own view (until then, it redraws the owner). When the Home view draws without it — the segment left the `Prop`, or the Home view itself was let go — the technology releases it. The remote host registers nothing: `RemoteViewImpl.forScope` makes a remote view for any scope, using its `CLASS_ID`. The view never knows the Presenter — it only reads the scope and fires its actions —, so one Presenter can orchestrate several segments without a class per segment.
+The `HomePresenter` binds the segment's events (`productsPanel.onOpenProduct.bind(this::onOpenProduct)`) and only puts it into the scope (`scope.productsPanel.set(productsPanel)`). The rendering technology chooses the view: the Home view requests the panel's view with its own `viewOf(scope)` while it draws, which creates it the first time from the technology's catalog. From then on, a change in the segment redraws only its own view (until then, it redraws the owner). When the Home view draws without it — the segment left the `Prop`, or the Home view itself was let go — the technology releases it. The remote host registers nothing: `RemoteViewImpl.forScope` makes a remote view for any scope, using its `CLASS_ID`. The view never knows the Presenter — it only reads the scope and fires its actions —, so one Presenter can orchestrate several segments without a class per segment.
 
 In remote mode the segment is a view like any other: it has its own `classId`, its own skeleton (the code-based dispatch of the events it declares), and the parent references it by the view id (`"productsPanelViewId"`).
 

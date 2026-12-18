@@ -44,7 +44,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     // :: Public Instance Fields
 
-
     // :: Internal Instance Fields
 
     private final ScopeSlot contentSlot;
@@ -68,17 +67,94 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         this.onCartCommitListenerRemover = ThrowingRunnable.noop();
         this.onCartChangeListenerRemover = ThrowingRunnable.noop();
 
-        this.scope.onExit.bind(this::exit);
-        this.scope.onOpenCart.bind(this::openCart);
+        this.scope.onExit.bind(this::onExit);
+        this.scope.onOpenCart.bind(this::onOpenCart);
 
         // The segments' actions: same codes as when each panel had a presenter, now on the segment's own view
         var products = this.productsPanel;
-        products.onOpenProduct.bind(this::openProduct);
+        products.onOpenProduct.bind(this::onOpenProduct);
 
         var purchases = this.purchasesPanel;
-        purchases.onOpenReceipt.bind(this::openReceipt);
-        purchases.onPageChange.bind(this::turnPage);
-        purchases.onItemSizeCapacityChanged.bind(this::changeItemSizeCapacity);
+        purchases.onOpenReceipt.bind(this::onOpenReceipt);
+        purchases.onPageChange.bind(this::onPageChange);
+        purchases.onItemSizeCapacityChanged.bind(this::onItemSizeCapacityChanged);
+    }
+
+    // :: Events
+
+    private void onOpenCart() {
+        this.clearError();
+        new CartKeys(this.app).flip();
+    }
+
+    private void onOpenReceipt(Long purchaseId) {
+        this.clearError();
+        if (purchaseId == null || purchaseId < 0) {
+            this.alertPurchaseIdRequired();
+            LOG.warn("onOpenReceipt: {}", this.scope.errorMessage.get());
+            return;
+        }
+
+        try {
+            new ReceiptKeys(this.app)
+                    .withPurchaseId(purchaseId)
+                    .flip();
+        } catch (PurchaseNotFoundException caught) {
+            this.alertPurchaseNotFound();
+            LOG.warn("{}: purchaseId={}", this.scope.errorMessage.get(), purchaseId);
+        }
+    }
+
+    private void onOpenProduct(Long productId) {
+        this.clearError();
+        if (productId == null || productId < 0) {
+            this.alertProductIdRequired();
+            LOG.warn("onOpenProduct: {}", this.scope.errorMessage.get());
+            return;
+        }
+
+        try {
+            new ProductKeys(this.app)
+                    .withProductId(productId)
+                    .flip();
+        } catch (ProductNotFoundException caught) {
+            this.alertProductNotFound();
+            LOG.warn("{}: productId={}", this.scope.errorMessage.get(), productId);
+        }
+    }
+
+    private void onExit() {
+        this.clearError();
+        this.cart.clear();
+        this.app.clientSessionStore().remove(StorageKeys.CART);
+        this.app.setSubject(null);
+        this.setContent(null);
+
+        // The sign-in is no longer remembered, and its session ends
+        this.app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
+        this.app.getSession().signOut();
+
+        new LoginKeys(this.app).flip();
+    }
+
+    private void onPageChange(Integer page) {
+        this.clearError();
+        this.changePage(page);
+    }
+
+    /**
+     * The view tells how many items fit without scrolling. Only reloads when the capacity actually changed.
+     */
+    private void onItemSizeCapacityChanged(Integer capacity) {
+        if (capacity == null) {
+            return;
+        }
+        int newPageSize = Math.max(1, Math.min(capacity, MAX_PAGE_SIZE));
+        if (newPageSize != this.purchasesPanel.pageSize.get()) {
+            this.purchasesPanel.pageSize.set(newPageSize);
+            this.purchasesPanel.page.set(0);
+            this.loadPurchases();
+        }
     }
 
     // :: Cube API
@@ -149,7 +225,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         this.scope.cartItemCount.set(newCartItemCount);
     }
 
-    // :: User Actions
+    // :: Cart
 
     private void onCartCommited() {
         this.loadProducts();
@@ -200,61 +276,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         }
     }
 
-    private void openCart() {
-        this.clearError();
-        new CartKeys(this.app).flip();
-    }
-
-    private void openReceipt(Long purchaseId) {
-        this.clearError();
-        if (purchaseId == null || purchaseId < 0) {
-            this.alertPurchaseIdRequired();
-            LOG.warn("openReceipt: {}", this.scope.errorMessage.get());
-            return;
-        }
-
-        try {
-            new ReceiptKeys(this.app)
-                    .withPurchaseId(purchaseId)
-                    .flip();
-        } catch (PurchaseNotFoundException caught) {
-            this.alertPurchaseNotFound();
-            LOG.warn("{}: purchaseId={}", this.scope.errorMessage.get(), purchaseId);
-        }
-    }
-
-    private void openProduct(Long productId) {
-        this.clearError();
-        if (productId == null || productId < 0) {
-            this.alertProductIdRequired();
-            LOG.warn("openProduct: {}", this.scope.errorMessage.get());
-            return;
-        }
-
-        try {
-            new ProductKeys(this.app)
-                    .withProductId(productId)
-                    .flip();
-        } catch (ProductNotFoundException caught) {
-            this.alertProductNotFound();
-            LOG.warn("{}: productId={}", this.scope.errorMessage.get(), productId);
-        }
-    }
-
-    private void exit() {
-        this.clearError();
-        this.cart.clear();
-        this.app.clientSessionStore().remove(StorageKeys.CART);
-        this.app.setSubject(null);
-        this.setContent(null);
-
-        // The sign-in is no longer remembered, and its session ends
-        this.app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
-        this.app.getSession().signOut();
-
-        new LoginKeys(this.app).flip();
-    }
-
     // :: Messages
 
     /** What the last action complained about is over when the user does something else. */
@@ -298,11 +319,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     // :: Purchases panel
 
-    private void turnPage(Integer page) {
-        this.clearError();
-        this.changePage(page);
-    }
-
     private void changePage(Integer page) {
         if (page == null) {
             return;
@@ -312,22 +328,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     }
 
     /**
-     * The view tells how many items fit without scrolling. Only reloads when the capacity actually changed.
-     */
-    private void changeItemSizeCapacity(Integer capacity) {
-        if (capacity == null) {
-            return;
-        }
-        int newPageSize = Math.max(1, Math.min(capacity, MAX_PAGE_SIZE));
-        if (newPageSize != this.purchasesPanel.pageSize.get()) {
-            this.purchasesPanel.pageSize.set(newPageSize);
-            this.purchasesPanel.page.set(0);
-            this.loadPurchases();
-        }
-    }
-
-    /**
-     * The purchases page, once the panel told how many fit ({@link #changeItemSizeCapacity}); before that there is no
+     * The purchases page, once the panel told how many fit ({@link #onItemSizeCapacityChanged}); before that there is no
      * page to load, and the panel's first measure loads it. It loads off the turn of the actions: the Home keeps
      * answering, and only the page asked last is shown.
      */

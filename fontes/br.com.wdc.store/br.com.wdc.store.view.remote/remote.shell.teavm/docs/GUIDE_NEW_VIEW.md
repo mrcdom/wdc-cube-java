@@ -299,7 +299,7 @@ The scope's event states its code and how to read the field, and the Presenter b
 public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
 
 // WishlistPresenter, in the constructor
-this.scope.onRemoveItem.bind(this::removeItem);
+this.scope.onRemoveItem.bind(this::onRemoveItem);
 ```
 
 ---

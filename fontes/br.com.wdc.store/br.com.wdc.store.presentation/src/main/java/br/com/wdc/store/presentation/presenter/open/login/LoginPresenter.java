@@ -32,7 +32,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     // :: Public Instance Fields
 
-
     // :: Internal Instance Fields
 
     private ScopeSlot ownerSlot;
@@ -41,7 +40,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     public LoginPresenter(StoreApplication app) {
         super(app, new LoginScope());
-        this.scope.onEnter.bind(this::enter);
+        this.scope.onEnter.bind(this::onEnter);
         this.scope.onSync(formData -> {
             // The client already shows what it sends: no redraw to echo it back
             if (formData.containsKey("userName")) {
@@ -50,63 +49,9 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         });
     }
 
-    // :: Cube API
+    // :: Events
 
-    @Override
-    public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
-        // read on every navigation: a presenter reused by place may be offered another slot
-        ownerSlot = new LoginKeys(app, intent).parentSlot();
-        ownerSlot.setScope(this.scope);
-
-        return true;
-    }
-
-    // :: Messages
-
-    private void alertUserOrPasswordNotRecognize() {
-        scope.errorCode.set(1);
-        scope.errorMessage.set(Messages.errorSigninUnrecognized());
-    }
-
-    private void alertDatabaseIsOffline() {
-        scope.errorCode.set(4);
-        scope.errorMessage.set(Messages.errorDatabaseOffline());
-    }
-
-    private void alertAccessDenied(ApiException caught) {
-        scope.errorCode.set(6);
-        scope.errorMessage.set(Messages.errorAccessDenied(caught.getMessage()));
-
-        LOG.warn("Access denied: {}", caught.getMessage());
-    }
-
-    private void alertTooManySignIns(ApiException caught) {
-        scope.errorCode.set(7);
-        var seconds = secondsOf(caught);
-        scope.errorMessage.set(seconds != null
-                ? Messages.errorSigninTooManySeconds(seconds)
-                : Messages.errorSigninTooMany());
-    }
-
-    /** The credentials were right, but what follows the sign-in failed: an unexpected error, not a connection one. */
-    private void alertSignInFailed(Throwable caught) {
-        scope.errorCode.set(8);
-        scope.errorMessage.set(StringUtils.isBlank(caught.getMessage())
-                ? Messages.errorUnexpected()
-                : Messages.errorUnexpectedWithCause(caught.getMessage()));
-        LOG.error("enter: the Home could not open after the sign-in", caught);
-    }
-
-    private void alertConnectionError(Throwable caught) {
-        scope.errorCode.set(5);
-        scope.errorMessage.set(Messages.errorConnection());
-
-        LOG.error("Could not reach the server", caught);
-    }
-
-    // :: User Actions
-
-    private void enter(String userName, String password) {
+    private void onEnter(String userName, String password) {
         scope.userName.set(userName);
         scope.loading.set(true);
         scope.errorCode.set(0);
@@ -160,6 +105,60 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
             this.undoSignIn();
             throw broken;
         }
+    }
+
+    // :: Cube API
+
+    @Override
+    public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
+        // read on every navigation: a presenter reused by place may be offered another slot
+        ownerSlot = new LoginKeys(app, intent).parentSlot();
+        ownerSlot.setScope(this.scope);
+
+        return true;
+    }
+
+    // :: Messages
+
+    private void alertUserOrPasswordNotRecognize() {
+        scope.errorCode.set(1);
+        scope.errorMessage.set(Messages.errorSigninUnrecognized());
+    }
+
+    private void alertDatabaseIsOffline() {
+        scope.errorCode.set(4);
+        scope.errorMessage.set(Messages.errorDatabaseOffline());
+    }
+
+    private void alertAccessDenied(ApiException caught) {
+        scope.errorCode.set(6);
+        scope.errorMessage.set(Messages.errorAccessDenied(caught.getMessage()));
+
+        LOG.warn("Access denied: {}", caught.getMessage());
+    }
+
+    private void alertTooManySignIns(ApiException caught) {
+        scope.errorCode.set(7);
+        var seconds = secondsOf(caught);
+        scope.errorMessage.set(seconds != null
+                ? Messages.errorSigninTooManySeconds(seconds)
+                : Messages.errorSigninTooMany());
+    }
+
+    /** The credentials were right, but what follows the sign-in failed: an unexpected error, not a connection one. */
+    private void alertSignInFailed(Throwable caught) {
+        scope.errorCode.set(8);
+        scope.errorMessage.set(StringUtils.isBlank(caught.getMessage())
+                ? Messages.errorUnexpected()
+                : Messages.errorUnexpectedWithCause(caught.getMessage()));
+        LOG.error("onEnter: the Home could not open after the sign-in", caught);
+    }
+
+    private void alertConnectionError(Throwable caught) {
+        scope.errorCode.set(5);
+        scope.errorMessage.set(Messages.errorConnection());
+
+        LOG.error("Could not reach the server", caught);
     }
 
     private void undoSignIn() {

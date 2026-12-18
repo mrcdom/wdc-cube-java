@@ -9,7 +9,7 @@ import br.com.wdc.framework.commons.log.Log;
 /**
  * An action of a scope that a remote client fires ({@link Event}, {@link EventOf}, {@link EventOf2}, {@link EventOf3}): the scope declares
  * it in its field, with its event code and the values it reads from the form data, and the presenter binds it to what
- * it does ({@code scope.onOpenReceipt.bind(this::openReceipt)}). The declaration is the whole contract with the client,
+ * it does ({@code scope.onOpenReceipt.bind(this::onOpenReceipt)}). The declaration is the whole contract with the client,
  * and the clients' side is generated from it. For the view it is an action as any other: {@code run(...)}.
  * <p>
  * It runs guarded, in a turn of the actions of the application its scope belongs to ({@link CubeApplication#runExclusively}):

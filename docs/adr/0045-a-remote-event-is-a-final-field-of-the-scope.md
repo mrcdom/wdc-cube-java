@@ -18,7 +18,7 @@ public final EventOf2<String, String> onEnter = eventOf2(1, FormParam.asString("
         FormParam.ciphered("p.password"));
 ```
 
-**The presenter binds the event to what it does**, once: `scope.onOpenReceipt.bind(this::openReceipt)`. There is no code and no name in the presenter. Binding twice fails.
+**The presenter binds the event to what it does**, once: `scope.onOpenReceipt.bind(this::onOpenReceipt)`. There is no code and no name in the presenter. Binding twice fails.
 
 **The event guards itself.** It runs in a turn of the actions of the application its scope belongs to, found up the scope's owners when it runs (a row or a segment may be bound before it is set into a prop): a failure the body did not handle goes to `alertUnexpectedError`, and the address is republished at the end, as an action bound with `action(...)` is guarded ([0004](0004-actions-are-guarded-scope-fields.md)). For the view it is an action as any other: `Event` is an `Action`, `EventOf` an `ActionOf`, `EventOf2` an `ActionOf2`, `EventOf3` an `ActionOf3` (one, two or three values: `eventOf`, `eventOf2`, `eventOf3`).
 
@@ -39,4 +39,4 @@ public final EventOf2<String, String> onEnter = eventOf2(1, FormParam.asString("
 ## Alternatives considered
 
 - **Keep the `@Event` annotation and dispatch to the field by reflection**, with the presenter binding the field as any action: one place too, but the dispatch reads fields and their generic types by reflection, and the declaration and the object the view runs stay two things.
-- **Bind through the presenter** (`bind(scope.onOpenReceipt, this::openReceipt)`): keeps the guard in the presenter, but the binding reads backwards from the field it binds.
+- **Bind through the presenter** (`bind(scope.onOpenReceipt, this::onOpenReceipt)`): keeps the guard in the presenter, but the binding reads backwards from the field it binds.

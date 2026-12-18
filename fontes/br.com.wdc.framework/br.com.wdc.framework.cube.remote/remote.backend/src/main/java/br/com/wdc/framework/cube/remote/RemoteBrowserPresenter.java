@@ -62,10 +62,10 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         super((CubeApplication) app, new BrowserScope());
         this.remoteApp = app;
 
-        this.scope.onAlertOk.bind(this::alertOk);
-        this.scope.onKeepAlive.bind(app::extendLife);
-        this.scope.onStart.bind(this::start);
-        this.scope.onHistoryChanged.bind(this::historyChanged);
+        this.scope.onAlertOk.bind(this::onAlertOk);
+        this.scope.onKeepAlive.bind(this::onKeepAlive);
+        this.scope.onStart.bind(this::onStart);
+        this.scope.onHistoryChanged.bind(this::onHistoryChanged);
 
         // The entry point: drawn by its own view, with the fixed id, not through the catalog
         this.view = new RemoteViewImpl(app, this.scope, BrowserScope.CLASS_ID, BROWSER_VSID);
@@ -130,9 +130,9 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.update();
     }
 
-    // :: Actions
+    // :: Events
 
-    private void alertOk() throws Exception {
+    private void onAlertOk() throws Exception {
         try {
             this.scope.alertId.set(0);
             this.scope.alertArgs.set(Collections.emptyList());
@@ -143,7 +143,11 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         }
     }
 
-    private void start(String path) {
+    private void onKeepAlive() {
+        this.remoteApp.extendLife();
+    }
+
+    private void onStart(String path) {
         try {
             this.remoteApp.safeGo(path);
         } catch (Exception caught) {
@@ -152,7 +156,7 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.remoteApp.updateAllViews();
     }
 
-    private void historyChanged(String path) {
+    private void onHistoryChanged(String path) {
         try {
             this.remoteApp.safeGo(path);
         } catch (Exception caught) {

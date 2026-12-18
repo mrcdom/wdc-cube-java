@@ -8,7 +8,7 @@ import br.com.wdc.framework.commons.function.ThrowingConsumer;
 /**
  * An action with one value that a remote client fires:
  * {@code public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));} in the scope,
- * {@code scope.onOpenReceipt.bind(this::openReceipt)} in the presenter. See {@link ScopeEvent}.
+ * {@code scope.onOpenReceipt.bind(this::onOpenReceipt)} in the presenter. See {@link ScopeEvent}.
  */
 public final class EventOf<T> extends ScopeEvent implements ActionOf<T> {
 

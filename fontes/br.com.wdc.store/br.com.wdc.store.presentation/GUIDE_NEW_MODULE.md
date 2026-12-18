@@ -77,8 +77,15 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
         // Made with its scope — read by the view (local or remote); its skeleton dispatches the events it declares
         super(app, new WishlistScope());
         // Each event the scope declares is bound once, on the field itself, to a method of the presenter
-        this.scope.onRemoveItem.bind(this::removeItem);
+        this.scope.onRemoveItem.bind(this::onRemoveItem);
         this.scope.onOpenProducts.bind(this::onOpenProducts);
+    }
+
+    // :: Events — the methods the constructor binds, each named like its event
+
+    private void onRemoveItem(Long itemId) {
+        // business logic...
+        this.loadItems();
     }
 
     private void onOpenProducts() {
@@ -98,13 +105,6 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
         // The parent puts the scope in its Prop<Scope> content; the parent's view requests this scope's view
         this.ownerSlot.setScope(this.scope);
         return true;
-    }
-
-    // :: User Actions — bodies of the actions bound in the constructor
-
-    private void removeItem(Long itemId) {
-        // business logic...
-        this.loadItems();
     }
 
     // :: Data load
@@ -214,7 +214,7 @@ A 12-character hexadecimal identifier, unique among scopes (e.g. `"d1e2f3a4b5c6"
 
 ### 3.2 Give each action an event code
 
-The code goes in the event's declaration in the scope (Step 1.2), along with how to read the values from the `formData` the client sends: `public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));`. The presenter binds it on the field (`this.scope.onRemoveItem.bind(this::removeItem)`, Step 1.3).
+The code goes in the event's declaration in the scope (Step 1.2), along with how to read the values from the `formData` the client sends: `public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));`. The presenter binds it on the field (`this.scope.onRemoveItem.bind(this::onRemoveItem)`, Step 1.3).
 
 - `FormParam.asLong/asInteger/asString(name)` cover the common cases; `FormParam.of(name, conversion)` covers a value with a conversion of its own; `FormParam.ciphered(name)` covers a text the client ciphers with its connection's key (the login password: `eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))`).
 - The code is the contract with the remote clients: the shells use the constants generated from the scope (`GenerateViewContract`). A code declared twice fails when the scope is made; a code the scope does not declare, an event no presenter bound, or a value that does not decode is the client's mistake (`ClientInputException`). Each event is the value of a final field: `DeclaredEvents` fails on a non-final one (ADR 0045).
@@ -256,7 +256,7 @@ import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import { type Message, t, tm } from "@root/utils/I18n" // over the generated messages.ts
 
-// :: Actions (must match the event codes the scope declares)
+// :: Events (must match the event codes the scope declares)
 
 const ON_REMOVE_ITEM = 1
 const ON_OPEN_PRODUCTS = 2
@@ -411,7 +411,7 @@ public class HomeScope extends Scope {
 }
 
 // In HomePresenter: in the constructor, the segment's events (dispatched by the segment's skeleton)
-wishlistPanel.onRemoveItem.bind(this::removeItem);
+wishlistPanel.onRemoveItem.bind(this::onRemoveItem);
 
 // On initialization: just put it in the Home scope
 this.scope.wishlistPanel.set(this.wishlistPanel);

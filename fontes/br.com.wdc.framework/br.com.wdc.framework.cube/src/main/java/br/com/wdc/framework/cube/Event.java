@@ -7,7 +7,7 @@ import br.com.wdc.framework.commons.function.ThrowingRunnable;
 
 /**
  * An action with no values that a remote client fires: {@code public final Event onBuy = event(1);} in the scope,
- * {@code scope.onBuy.bind(this::buy)} in the presenter. See {@link ScopeEvent}.
+ * {@code scope.onBuy.bind(this::onBuy)} in the presenter. See {@link ScopeEvent}.
  */
 public final class Event extends ScopeEvent implements Action {
 

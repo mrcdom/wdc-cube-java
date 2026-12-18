@@ -20,7 +20,7 @@ import br.com.wdc.framework.commons.function.ThrowingTriConsumer;
  * <p>
  * An action a remote client fires is declared by the scope, with its event code and the values it reads from the form
  * data ({@code public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"))}), and the
- * presenter binds it: {@code scope.onOpenReceipt.bind(this::openReceipt)}, guarded as an action is ({@link ScopeEvent}).
+ * presenter binds it: {@code scope.onOpenReceipt.bind(this::onOpenReceipt)}, guarded as an action is ({@link ScopeEvent}).
  * The scope's skeleton ({@link Scope#skeleton}) dispatches each event to it.
  * <p>
  * The presenter is made with its scope, typed: {@code super(app, new CartScope())}. It is there from the first line of

@@ -30,7 +30,6 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
     // :: Public Instance Fields
 
-
     // :: Internal Instance Fields
 
     private CartManager cart;
@@ -45,11 +44,89 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     public CartPresenter(StoreApplication app) {
         super(app, new CartScope());
         this.cart = app.getCart();
-        this.scope.onBuy.bind(this::buy);
+        this.scope.onBuy.bind(this::onBuy);
         this.scope.onOpenProducts.bind(this::onOpenProducts);
     }
 
     // :: Events
+
+    private void onBuy() {
+        if (this.cart.getSize() == 0) {
+            this.alertPurchaseOfEmptyCart();
+            LOG.warn("onBuy: {}", this.scope.errorMessage.get());
+            return;
+        }
+
+        // The total the user confirmed is the one bought: the prices are read again, and a change is shown, not bought
+        var shown = cents(this.scope.total.get());
+        var prices = new HashMap<Long, Double>();
+        try {
+            var read = new ProductPricesQuery()
+                    .withProductId(this.cart.getCartItems()
+                            .stream()
+                            .map(item -> item.id)
+                            .toList())
+                    .run(this.app.getSession());
+            for (var price : read) {
+                if (price.productId() != null && price.price() != null) {
+                    prices.put(price.productId(), price.price());
+                }
+            }
+        } catch (ApiException caught) {
+            if (!caught.is(Api.Error.UNAVAILABLE)) {
+                throw caught;
+            }
+            this.alertDatabaseOffline();
+            LOG.error("onBuy.alertDatabaseOffline: {}", this.scope.errorMessage.get(), caught);
+            return;
+        }
+        var gone = this.cart.reprice(prices);
+        this.syncRows();
+        if (!gone.isEmpty()) {
+            this.alertProductNotFound();
+            LOG.warn("onBuy.alertProductNotFound: {} (products {})", this.scope.errorMessage.get(), gone);
+            return;
+        }
+        if (cents(this.scope.total.get()) != shown) {
+            this.alertPricesChanged();
+            LOG.info("onBuy.alertPricesChanged: the total went from {} to {} cents", shown,
+                    cents(this.scope.total.get()));
+            return;
+        }
+
+        Long purchaseId;
+        try {
+            purchaseId = this.cart.commit(this.app.getSession());
+        } catch (ApiException caught) {
+            if (caught.is(PurchaseError.INVALID_ITEM)) {
+                this.alertThereIsItemWhichValueIsLessThanOne();
+                LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", this.scope.errorMessage.get(), caught);
+                return;
+            }
+            if (caught.is(PurchaseError.PRODUCT_NOT_FOUND)) {
+                this.alertProductNotFound();
+                LOG.warn("onBuy.alertProductNotFound: {}", this.scope.errorMessage.get());
+                return;
+            }
+            if (caught.is(Api.Error.UNAVAILABLE)) {
+                this.alertDatabaseOffline();
+                LOG.error("onBuy.alertDatabaseOffline: {}", this.scope.errorMessage.get(), caught);
+                return;
+            }
+            throw caught;
+        }
+
+        // The purchase is made. From here on nothing may tell the user to try again: the rows follow the cart, now
+        // empty, even if the receipt cannot be shown (that failure is the application's unexpected-error alert)
+        try {
+            new ReceiptKeys(this.app)
+                    .withPurchaseId(purchaseId)
+                    .withPurchaseMade(true)
+                    .flip();
+        } finally {
+            this.syncRows();
+        }
+    }
 
     private void onOpenProducts() {
         new HomeKeys(this.app).flip();
@@ -74,7 +151,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         return true;
     }
 
-    // :: User Actions
+    // :: Rows
 
     private void modifyQuantity(long productId, Integer quantity) {
         if (quantity == null) {
@@ -116,8 +193,6 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
             }
         }
     }
-
-    // :: Rows
 
     /**
      * Brings the rows in line with the cart: a new item gets a row (the view layer draws it), a row whose item stays
@@ -175,84 +250,6 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
         void onModifyQuantity(Integer quantity) {
             modifyQuantity(productId, quantity);
-        }
-    }
-
-    private void buy() {
-        if (this.cart.getSize() == 0) {
-            this.alertPurchaseOfEmptyCart();
-            LOG.warn("buy: {}", this.scope.errorMessage.get());
-            return;
-        }
-
-        // The total the user confirmed is the one bought: the prices are read again, and a change is shown, not bought
-        var shown = cents(this.scope.total.get());
-        var prices = new HashMap<Long, Double>();
-        try {
-            var read = new ProductPricesQuery()
-                    .withProductId(this.cart.getCartItems()
-                            .stream()
-                            .map(item -> item.id)
-                            .toList())
-                    .run(this.app.getSession());
-            for (var price : read) {
-                if (price.productId() != null && price.price() != null) {
-                    prices.put(price.productId(), price.price());
-                }
-            }
-        } catch (ApiException caught) {
-            if (!caught.is(Api.Error.UNAVAILABLE)) {
-                throw caught;
-            }
-            this.alertDatabaseOffline();
-            LOG.error("buy.alertDatabaseOffline: {}", this.scope.errorMessage.get(), caught);
-            return;
-        }
-        var gone = this.cart.reprice(prices);
-        this.syncRows();
-        if (!gone.isEmpty()) {
-            this.alertProductNotFound();
-            LOG.warn("buy.alertProductNotFound: {} (products {})", this.scope.errorMessage.get(), gone);
-            return;
-        }
-        if (cents(this.scope.total.get()) != shown) {
-            this.alertPricesChanged();
-            LOG.info("buy.alertPricesChanged: the total went from {} to {} cents", shown,
-                    cents(this.scope.total.get()));
-            return;
-        }
-
-        Long purchaseId;
-        try {
-            purchaseId = this.cart.commit(this.app.getSession());
-        } catch (ApiException caught) {
-            if (caught.is(PurchaseError.INVALID_ITEM)) {
-                this.alertThereIsItemWhichValueIsLessThanOne();
-                LOG.error("buy.alertThereIsItemWhichValueIsLessThanOne: {}", this.scope.errorMessage.get(), caught);
-                return;
-            }
-            if (caught.is(PurchaseError.PRODUCT_NOT_FOUND)) {
-                this.alertProductNotFound();
-                LOG.warn("buy.alertProductNotFound: {}", this.scope.errorMessage.get());
-                return;
-            }
-            if (caught.is(Api.Error.UNAVAILABLE)) {
-                this.alertDatabaseOffline();
-                LOG.error("buy.alertDatabaseOffline: {}", this.scope.errorMessage.get(), caught);
-                return;
-            }
-            throw caught;
-        }
-
-        // The purchase is made. From here on nothing may tell the user to try again: the rows follow the cart, now
-        // empty, even if the receipt cannot be shown (that failure is the application's unexpected-error alert)
-        try {
-            new ReceiptKeys(this.app)
-                    .withPurchaseId(purchaseId)
-                    .withPurchaseMade(true)
-                    .flip();
-        } finally {
-            this.syncRows();
         }
     }
 

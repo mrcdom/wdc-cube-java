@@ -8,7 +8,7 @@ import br.com.wdc.framework.commons.function.ThrowingBiConsumer;
 /**
  * An action with two values that a remote client fires:
  * {@code public final EventOf2<Long, Integer> onModify = eventOf2(2, FormParam.asLong("p.id"), FormParam.asInteger("p.qty"));}
- * in the scope, {@code scope.onModify.bind(this::modify)} in the presenter. See {@link ScopeEvent}.
+ * in the scope, {@code scope.onModify.bind(this::onModify)} in the presenter. See {@link ScopeEvent}.
  */
 public final class EventOf2<T, U> extends ScopeEvent implements ActionOf2<T, U> {
 
