@@ -37,7 +37,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0029](0029-sessions-in-the-database-and-a-mesh-between-instances.md) | Sessions in the database, held in memory once read; the instances tell each other over a WebSocket mesh | Accepted |
 | [0030](0030-compose-setup-with-two-instances.md) | A compose setup with two instances, its image made from what Maven built | Accepted |
 | [0031](0031-remote-transaction-owned-by-user-and-client.md) | A remote transaction belongs to the user's client context, not to the user alone | Superseded by 0041 |
-| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041 |
+| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052 |
 | [0033](0033-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Superseded by 0041 |
 | [0034](0034-a-login-is-unique-whatever-its-case.md) | A login is unique whatever its case | Accepted |
 | [0035](0035-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted; amended by 0041 |
@@ -57,5 +57,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0049](0049-an-action-answers-its-outcome.md) | An action answers its `Outcome`: the body, the timing and what the headers carry | Accepted |
 | [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) | An action for some roles declares them and checks them in its implementation | Accepted |
 | [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) | The generated view contract sends each event and types each scope's state | Accepted |
+| [0052](0052-a-purchase-is-made-once-per-checkout.md) | A purchase is made once per checkout | Accepted; amends 0032 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

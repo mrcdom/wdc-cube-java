@@ -621,9 +621,9 @@ public class PurchaseCreate {
     public record Outcome(Long purchaseId, ApiTiming timing) {
     }
 
-    private List<PurchaseLine> lines = List.of();
+    private Checkout checkout = new Checkout(null, List.of());
 
-    // withLines(...), lines()
+    // withCheckoutId(...), checkoutId(), withLines(...), lines()
 
     @Operation(summary = "Records a purchase of the signed-in user")
     public Outcome run(ApiSession session) {
@@ -632,7 +632,7 @@ public class PurchaseCreate {
 
     private static Outcome remote(PurchaseCreate action, ApiSession session) {
         var reply = HttpCall.current().post("/purchases")
-                .body(action.lines, Codecs.listOf(PurchaseLine.CODEC))
+                .body(action.checkout, Checkout.CODEC)
                 .errors(PurchaseStructs.Error.INVALID_ITEM, PurchaseStructs.Error.PRODUCT_NOT_FOUND)
                 .call(session, Codecs.LONG);
         return new Outcome(reply.body(), reply.timing());

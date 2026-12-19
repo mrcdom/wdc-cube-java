@@ -112,6 +112,7 @@ public class DBCreate {
 		productNameAsWritten();
 		indexForeignKeys();
 		widenSessionLogin();
+		purchaseCheckoutId();
 		// a user written without roles is a customer — also in a database created before the default
 		dsl.execute("ALTER TABLE EN_USER ALTER COLUMN ROLES SET DEFAULT 'CUSTOMER'");
 
@@ -310,6 +311,19 @@ public class DBCreate {
 		}
 	}
 
+	/**
+	 * A purchase keeps the id of the checkout that made it, unique per user: a checkout sent again, when the client did
+	 * not get the answer of the first, finds the purchase it made. A database from before has no such column; its
+	 * purchases keep none.
+	 */
+	private void purchaseCheckoutId() {
+		if (column("EN_PURCHASE", "CHECKOUT_ID") == null) {
+			dsl.execute("ALTER TABLE EN_PURCHASE ADD COLUMN CHECKOUT_ID VARCHAR(64)");
+			dsl.execute("ALTER TABLE EN_PURCHASE ADD CONSTRAINT UK_PURCHASE_CHECKOUT UNIQUE (USERID, CHECKOUT_ID)");
+			LOG.info("EN_PURCHASE: CHECKOUT_ID added");
+		}
+	}
+
 	/** The column of the table as the database has it now; {@code null} when there is no such column. */
 	private Field<?> column(String tableName, String columnName) {
 		var table = dsl.meta()
@@ -375,8 +389,10 @@ public class DBCreate {
 				    ID BIGINT NOT NULL,
 				    USERID BIGINT NOT NULL,
 				    BUYDATE TIMESTAMP NOT NULL,
+				    CHECKOUT_ID VARCHAR(64),
 				    CONSTRAINT PK_PURCHASE PRIMARY KEY (ID),
-				    CONSTRAINT FK_PURCHASE_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
+				    CONSTRAINT FK_PURCHASE_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID),
+				    CONSTRAINT UK_PURCHASE_CHECKOUT UNIQUE (USERID, CHECKOUT_ID)
 				)""");
 		dsl.execute("CREATE SEQUENCE SQ_PURCHASE START WITH 1 INCREMENT BY 1");
 		// Supports MOST_RECENT_PURCHASE_FIRST and EARLIEST_PURCHASE_FIRST of PurchaseCriteria.

@@ -12,11 +12,15 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Test;
 
+import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
@@ -177,6 +181,7 @@ public class StoreActionTest extends BaseBusinessTest {
         assertEquals(1, purchases.get(1).items().size());
 
         var purchaseId = new PurchaseCreate()
+                .withCheckoutId("checkout-1")
                 .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1),
                         new PurchaseLine(DBReset.THREAD_SEAL_TAPE_ID, 2)))
                 .run(session)
@@ -219,11 +224,87 @@ public class StoreActionTest extends BaseBusinessTest {
         var session = signIn("admin");
         var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
         var failure = assertThrows(ApiException.class, () -> new PurchaseCreate()
+                .withCheckoutId("checkout-1")
                 .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1), new PurchaseLine(-1L, 1)))
                 .run(session)
                 .purchaseId());
         assertTrue(failure.is(PurchaseStructs.Error.PRODUCT_NOT_FOUND));
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
+    }
+
+    // :: A purchase is made once per checkout
+
+    @Test
+    public void aCheckoutSentAgain_answersThePurchaseItMade_andBuysNothingMore() {
+        var session = signIn("jdoe");
+        var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
+        var first = buy(session, "lost-answer", DBReset.FLASH_DRIVE_2GB_ID);
+
+        var again = buy(session, "lost-answer", DBReset.FLASH_DRIVE_2GB_ID);
+
+        assertEquals("the purchase the first one made", first, again);
+        assertEquals("one purchase", before + 1, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
+        var another = buy(session, "another-checkout", DBReset.FLASH_DRIVE_2GB_ID);
+        assertNotEquals("another checkout is another purchase", first, another);
+    }
+
+    @Test
+    public void copiesOfACheckoutArrivingTogether_makeOnePurchase() throws Exception {
+        var session = signIn("jdoe");
+        var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
+        var start = new CountDownLatch(1);
+        var ids = new ArrayList<Future<Long>>();
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 8; i++) {
+                ids.add(pool.submit(() -> {
+                    start.await();
+                    return buy(session, "together", DBReset.FLASH_DRIVE_2GB_ID);
+                }));
+            }
+            start.countDown();
+            for (var id : ids) {
+                assertEquals("each copy answers the one purchase", ids.getFirst().get(), id.get());
+            }
+        }
+        assertEquals("one purchase", before + 1, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
+        assertEquals("with its one item", 1, PurchaseItemRepository.BEAN.get()
+                .count(new PurchaseItemCriteria()
+                        .withPurchaseId(ids.getFirst().get())));
+    }
+
+    @Test
+    public void aCheckoutId_isTheUsers_ownOne() {
+        var mine = buy(signIn("jdoe"), "shared-id", DBReset.FLASH_DRIVE_2GB_ID);
+
+        var hers = buy(signIn("jroe"), "shared-id", DBReset.FLASH_DRIVE_2GB_ID);
+
+        assertNotEquals("each user's checkout makes their own purchase", mine, hers);
+        var purchases = PurchaseRepository.BEAN.get();
+        assertNotEquals("bought by each one", purchases.fetchById(mine, null)
+                .user()
+                .id(), purchases.fetchById(hers, null)
+                        .user()
+                        .id());
+    }
+
+    @Test
+    public void aPurchaseWithoutAValidCheckoutId_isRefused_andWritesNothing() {
+        var session = signIn("jdoe");
+        var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
+        for (var checkoutId : new String[] { null, "", "has space", "x".repeat(65) }) {
+            var failure = assertThrows(String.valueOf(checkoutId), ApiException.class,
+                    () -> buy(session, checkoutId, DBReset.FLASH_DRIVE_2GB_ID));
+            assertTrue(String.valueOf(checkoutId), failure.is(Api.Error.INVALID_INPUT));
+        }
+        assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
+    }
+
+    private static Long buy(ApiSession session, String checkoutId, long productId) {
+        return new PurchaseCreate()
+                .withCheckoutId(checkoutId)
+                .withLines(List.of(new PurchaseLine(productId, 1)))
+                .run(session)
+                .purchaseId();
     }
 
     // :: A write runs in its transaction

@@ -34,7 +34,8 @@ new DBCreate()
 2. creates each data table that does not exist yet — `EN_USER`, `EN_PRODUCT`, `EN_PURCHASE`, `EN_PURCHASEITEM` — with its sequence (`SQ_USER`, `SQ_PRODUCT`, `SQ_PURCHASE`, `SQ_PURCHASEITEM`) and its indexes;
 3. creates each security table that does not exist yet, without seeding: `EN_LOGIN_FAILURE` (failed sign-ins per account), `EN_USER_SESSION` (the users' sessions) and `EN_AUTH_NONCE` (the sign-in challenges in flight);
 4. converts the passwords an older database stored as MD5 digests into SCRAM-SHA-256 verifiers of the same password (widening the column if needed), so every user keeps signing in; a stored value that is neither a verifier nor a digest is left as it is, with a warning, and the start goes on;
-5. runs `DBReset` when it created any data table or `withReset()` was requested — unless `withSkipReset()` was called.
+5. adds to an older `EN_PURCHASE` the `CHECKOUT_ID` of the checkout that made each purchase, unique per user (ADR 0052);
+6. runs `DBReset` when it created any data table or `withReset()` was requested — unless `withSkipReset()` was called.
 
 Each index sits next to its table with a comment naming the `OrderBy` of the criteria it serves (e.g. `IX_PRODUCT_PRICE` for `CHEAPEST_FIRST` and `MOST_EXPENSIVE_FIRST`): a new ordering comes in together with the index that supports it.
 

@@ -48,5 +48,20 @@ public interface PurchaseRepository extends Repository<Purchase, PurchaseCriteri
         return found.isEmpty() ? null : found.get(0);
     }
 
+    /**
+     * The purchase the user's checkout {@code checkoutId} made, if it made one.
+     *
+     * @return the purchase's id; {@code null} when no purchase of the user has that checkout id
+     */
+    Long idOfCheckout(long userId, String checkoutId);
+
+    /**
+     * Records the purchase, with its items, as the one its user's checkout {@code checkoutId} made (the checkout id is
+     * unique per user). When that checkout made a purchase meanwhile (the same checkout sent again, recorded by another
+     * transaction while this one ran), it records nothing and answers that purchase.
+     *
+     * @return the id of the checkout's purchase: the one recorded here, or the one that was there
+     */
+    long insertForCheckout(Purchase purchase, String checkoutId);
 
 }
