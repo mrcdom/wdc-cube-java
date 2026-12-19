@@ -232,6 +232,22 @@ public class QueryStringParserTest {
 		assertEquals("val", intent.getParameterValue("key"));
 	}
 
+	// ── Percent sign that encodes nothing ──────────────────────────────
+
+	@Test
+	public void percentAtTheEnd_standsForItself() {
+		assertEquals("%", parseQuery("a=%").getParameterValue("a"));
+		assertEquals("caf%C", parseQuery("a=caf%C").getParameterValue("a"));
+	}
+
+	@Test
+	public void percentNotFollowedByTwoHexDigits_standsForItself() {
+		var intent = parseQuery("a=100%&b=50%+off&c=%zz%41");
+		assertEquals("100%", intent.getParameterValue("a"));
+		assertEquals("50% off", intent.getParameterValue("b"));
+		assertEquals("%zzA", intent.getParameterValue("c"));
+	}
+
 	// ── Round trip with the builder ────────────────────────────────────
 
 	@Test

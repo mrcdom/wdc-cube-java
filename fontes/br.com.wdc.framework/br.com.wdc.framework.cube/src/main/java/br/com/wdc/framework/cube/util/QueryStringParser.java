@@ -73,6 +73,7 @@ public final class QueryStringParser {
      * Convert a byte character value to hex-decimal digit value.
      *
      * @param b the character value byte
+     * @return the value, or {@code -1} if the character is not a hexadecimal digit
      */
     private static byte convertHexDigit(final byte b) {
         if (b >= '0' && b <= '9') {
@@ -84,7 +85,7 @@ public final class QueryStringParser {
         if (b >= 'A' && b <= 'F') {
             return (byte) (b - 'A' + 10);
         }
-        return 0;
+        return -1;
     }
 
     private static Object castValueTo(final String value, final Class<?> clazz) {
@@ -188,7 +189,12 @@ public final class QueryStringParser {
                 }
             }
             case '+' -> data[ox++] = (byte) ' ';
-            case '%' -> data[ox++] = (byte) (((convertHexDigit(data[ix++]) & 0xFF) << 4) | (convertHexDigit(data[ix++]) & 0xFF));
+            case '%' -> {
+                // Not followed by two digits, as in an address typed by hand or cut short, it stands for itself
+                var encoded = ix + 1 < data.length && convertHexDigit(data[ix]) >= 0
+                        && convertHexDigit(data[ix + 1]) >= 0;
+                data[ox++] = encoded ? (byte) (convertHexDigit(data[ix++]) << 4 | convertHexDigit(data[ix++])) : c;
+            }
             default -> data[ox++] = c;
             }
         }
