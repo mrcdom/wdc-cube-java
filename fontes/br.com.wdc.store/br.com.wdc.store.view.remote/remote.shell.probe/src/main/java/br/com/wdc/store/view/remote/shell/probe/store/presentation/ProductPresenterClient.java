@@ -46,6 +46,12 @@ public class ProductPresenterClient extends AbstractPresenterClient {
         return submit(ProductScope.ON_ADD_TO_CART);
     }
 
+    /** Triggers {@code ProductPresenter.onChangePrice(price)}, with the price as the user typed it. */
+    public HostResponse onChangePrice(String price) throws InterruptedException, TimeoutException {
+        field(ProductScope.P_PRICE, price);
+        return submit(ProductScope.ON_CHANGE_PRICE);
+    }
+
     // :: Scope accessors
 
     /** The current product map ({@code id}, {@code name}, {@code description}, etc.). */

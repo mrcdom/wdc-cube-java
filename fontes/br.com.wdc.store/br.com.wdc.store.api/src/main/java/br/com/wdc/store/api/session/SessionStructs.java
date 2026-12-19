@@ -1,5 +1,8 @@
 package br.com.wdc.store.api.session;
 
+import java.util.Collection;
+import java.util.List;
+
 import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.JsonCodec;
@@ -60,11 +63,26 @@ public final class SessionStructs {
      *
      * @param id the user
      * @param name the name the user goes by
+     * @param roles the names of the user's roles, in order: what the screens offer depends on them; each action
+     *              still checks them on the server
      */
     @Schema(description = "The signed-in user, as the screens greet them.")
     public record SessionUser(
             @Schema(description = "The user") Long id,
-            @Schema(description = "The name the user goes by") String name) {
+            @Schema(description = "The name the user goes by") String name,
+            @Schema(description = "The names of the user's roles, in order: what the screens offer depends on them; "
+                    + "each action still checks them on the server") List<String> roles) {
+
+        public SessionUser {
+            roles = roles == null ? List.of() : List.copyOf(roles);
+        }
+
+        /** Whether the user holds any of these roles. */
+        public boolean holdsAny(Collection<String> wanted) {
+            return wanted.stream().anyMatch(roles::contains);
+        }
+
+        private static final JsonCodec<List<String>> ROLES = Codecs.listOf(Codecs.STRING);
 
         public static final JsonCodec<SessionUser> CODEC = new JsonCodec<>() {
             @Override
@@ -78,6 +96,8 @@ public final class SessionStructs {
                 Codecs.LONG.write(out, value.id);
                 out.name("name");
                 Codecs.STRING.write(out, value.name);
+                out.name("roles");
+                ROLES.write(out, value.roles);
                 out.endObject();
             }
 
@@ -88,16 +108,18 @@ public final class SessionStructs {
                 }
                 Long id = null;
                 String name = null;
+                List<String> roles = null;
                 in.beginObject();
                 while (in.hasNext()) {
                     switch (in.nextName()) {
                         case "id" -> id = Codecs.LONG.read(in);
                         case "name" -> name = Codecs.STRING.read(in);
+                        case "roles" -> roles = ROLES.read(in);
                         default -> in.skipValue();
                     }
                 }
                 in.endObject();
-                return new SessionUser(id, name);
+                return new SessionUser(id, name, roles);
             }
         };
 

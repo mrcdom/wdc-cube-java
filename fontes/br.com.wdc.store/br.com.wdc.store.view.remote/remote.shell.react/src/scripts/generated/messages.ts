@@ -19,6 +19,7 @@ export type MessageKey =
   | "apiError.api.sessionExpired"
   | "apiError.api.tooManyRequests"
   | "apiError.api.unavailable"
+  | "apiError.product.invalidPrice"
   | "apiError.product.notFound"
   | "apiError.purchase.invalidItem"
   | "apiError.purchase.notFound"
@@ -65,6 +66,7 @@ export type MessageKey =
   | "error.home.receiptNotFound"
   | "error.home.receiptRequired"
   | "error.notANumber"
+  | "error.product.priceMalformed"
   | "error.signin.sessionEnded"
   | "error.signin.tooMany"
   | "error.signin.tooManySeconds"
@@ -102,6 +104,8 @@ export type MessageKey =
   | "login.welcome"
   | "product.addToCart"
   | "product.back"
+  | "product.changePrice"
+  | "product.newPrice"
   | "product.noDescription"
   | "receipt.backToProducts"
   | "receipt.completed"
@@ -143,6 +147,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "apiError.api.sessionExpired": "Your session ended. Sign in again to continue.",
     "apiError.api.tooManyRequests": "Too many requests. Try again in {seconds,number} s.",
     "apiError.api.unavailable": "The service is unavailable now. Try again in a moment.",
+    "apiError.product.invalidPrice": "The price must be more than zero, at most one million dollars, in whole cents.",
     "apiError.product.notFound": "This product does not exist.",
     "apiError.purchase.invalidItem": "A line of the purchase has no product, or a quantity under 1.",
     "apiError.purchase.notFound": "This purchase was not found.",
@@ -189,6 +194,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "error.home.receiptNotFound": "Receipt code not found.",
     "error.home.receiptRequired": "Receipt code is a required argument.",
     "error.notANumber": "The given value is not a number!",
+    "error.product.priceMalformed": "Enter the price as a number, such as 19.99.",
     "error.signin.sessionEnded": "Your session ended. Sign in again to continue.",
     "error.signin.tooMany": "Too many failed sign-ins. Try again later.",
     "error.signin.tooManySeconds": "Too many failed sign-ins. Try again in {seconds,number} s.",
@@ -226,6 +232,8 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "login.welcome": "Welcome",
     "product.addToCart": "Add to Cart",
     "product.back": "Back",
+    "product.changePrice": "Change price",
+    "product.newPrice": "New price",
     "product.noDescription": "No description.",
     "receipt.backToProducts": "Back to products",
     "receipt.completed": "Purchase completed successfully!",
@@ -257,6 +265,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "apiError.api.sessionExpired": "Sua sessão terminou. Entre de novo para continuar.",
     "apiError.api.tooManyRequests": "Muitas requisições. Tente de novo em {seconds,number} s.",
     "apiError.api.unavailable": "O serviço está indisponível agora. Tente de novo em instantes.",
+    "apiError.product.invalidPrice": "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
     "apiError.product.notFound": "Este produto não existe.",
     "apiError.purchase.invalidItem": "Uma linha da compra não tem produto, ou tem quantidade menor que 1.",
     "apiError.purchase.notFound": "Esta compra não foi encontrada.",
@@ -303,6 +312,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "error.home.receiptNotFound": "Código de recibo não encontrado.",
     "error.home.receiptRequired": "O código do recibo é obrigatório.",
     "error.notANumber": "O valor informado não é um número!",
+    "error.product.priceMalformed": "Informe o preço como número, por exemplo 19.99.",
     "error.signin.sessionEnded": "Sua sessão terminou. Entre de novo para continuar.",
     "error.signin.tooMany": "Muitas tentativas de entrada sem sucesso. Tente mais tarde.",
     "error.signin.tooManySeconds": "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.",
@@ -340,6 +350,8 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "login.welcome": "Boas-vindas",
     "product.addToCart": "Adicionar ao carrinho",
     "product.back": "Voltar",
+    "product.changePrice": "Alterar preço",
+    "product.newPrice": "Novo preço",
     "product.noDescription": "Sem descrição.",
     "receipt.backToProducts": "Voltar aos produtos",
     "receipt.completed": "Compra concluída com sucesso!",

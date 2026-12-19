@@ -11,6 +11,7 @@ import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.component.textfield.TextField;
 
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
@@ -31,6 +32,8 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
     private Span priceElm;
     private double priceOldValue;
     private IntegerField quantityElm;
+    private Div priceEditElm;
+    private TextField newPriceElm;
     private Div descriptionElm;
     private String descriptionOldValue;
 
@@ -50,6 +53,8 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
         this.priceElm = null;
         this.priceOldValue = 0;
         this.quantityElm = null;
+        this.priceEditElm = null;
+        this.newPriceElm = null;
         this.descriptionElm = null;
         this.descriptionOldValue = null;
     }
@@ -75,7 +80,11 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
         if (this.priceOldValue != this.scope.product.get().price) {
             this.priceElm.setText(I18n.price(this.scope.product.get().price));
             this.priceOldValue = this.scope.product.get().price;
+            // A new price is the change made: the field starts empty again
+            this.newPriceElm.clear();
         }
+
+        this.priceEditElm.setVisible(Boolean.TRUE.equals(this.scope.priceEditable.get()));
 
         if (!Objects.equals(this.descriptionOldValue, this.scope.product.get().description)) {
             this.descriptionElm.getElement().setProperty("innerHTML",
@@ -132,6 +141,29 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
             this.priceElm.setText(I18n.price(this.scope.product.get().price));
             this.priceOldValue = this.scope.product.get().price;
             infoPanel.add(this.priceElm);
+
+            this.priceEditElm = new Div();
+            this.priceEditElm.addClassName("price-edit-row");
+            this.priceEditElm.getStyle()
+                    .set("display", "flex")
+                    .set("flex-direction", "row")
+                    .set("align-items", "baseline")
+                    .set("gap", "var(--lumo-space-s)")
+                    .set("margin-top", "var(--lumo-space-s)");
+            this.priceEditElm.setVisible(Boolean.TRUE.equals(this.scope.priceEditable.get()));
+            infoPanel.add(this.priceEditElm);
+
+            this.newPriceElm = new TextField();
+            this.newPriceElm.setPlaceholder(text(StoreMessages.PRODUCT_NEW_PRICE));
+            this.newPriceElm.addClassName("fld-new-price");
+            this.newPriceElm.setId("product-new-price");
+            this.priceEditElm.add(this.newPriceElm);
+
+            var changePriceBtn = new com.vaadin.flow.component.button.Button(
+                    text(StoreMessages.PRODUCT_CHANGE_PRICE));
+            changePriceBtn.setId("product-change-price");
+            changePriceBtn.addClickListener(e -> safeAction("Change price", this::emitChangePrice));
+            this.priceEditElm.add(changePriceBtn);
 
             var actionRow = new com.vaadin.flow.component.orderedlayout.HorizontalLayout();
             actionRow.setAlignItems(FlexComponent.Alignment.BASELINE);
@@ -205,5 +237,9 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
             quantity = 1;
         }
         this.scope.onAddToCart.run(quantity);
+    }
+
+    private void emitChangePrice() {
+        this.scope.onChangePrice.run(this.newPriceElm.getValue());
     }
 }

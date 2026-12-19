@@ -15,6 +15,7 @@ public final class ProductApiImpls {
                 .register(br.com.wdc.store.api.product.ProductListQuery.class, new ProductListQueryImpl())
                 .register(br.com.wdc.store.api.product.ProductQuery.class, new ProductQueryImpl())
                 .register(br.com.wdc.store.api.product.ProductPricesQuery.class, new ProductPricesQueryImpl())
+                .register(br.com.wdc.store.api.product.ProductPriceUpdate.class, new ProductPriceUpdateImpl())
                 .register(br.com.wdc.store.api.product.ProductImageQuery.class, new ProductImageQueryImpl());
     }
 

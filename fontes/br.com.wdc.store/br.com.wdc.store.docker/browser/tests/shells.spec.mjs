@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test"
 
-// Each web frontend through nginx: sign in, and where the screen allows it, buy a product and see the receipt.
+// Each web frontend through nginx: sign in, and where the screen allows it, buy a product and see the receipt; on React,
+// a change of price offered to the administrator only.
 // The remote shells' socket is routed by its session id; teavm.web's REST calls by their session's Authorization header.
 
 const RECEIPT = "Purchase completed successfully!"
@@ -39,6 +40,37 @@ test("React: signs in, buys a product and sees the receipt", async ({ page }) =>
   await page.getByText("Add to Cart").click()
   await page.getByText("Checkout").click()
   await expect(page.getByText(RECEIPT)).toBeVisible()
+})
+
+// A price only a role that may change it is offered, and the server checks it again (a customer's attempt over REST is
+// refused with 403 in check.py). The test puts the price back, so the other tests see the seeded one.
+async function signInReact(page, user) {
+  await page.goto("/remote.shell.react/")
+  await page.getByRole("textbox", { name: "Username" }).fill(user)
+  await page.getByRole("textbox", { name: "Password" }).fill(user)
+  await page.getByRole("button", { name: "Sign in" }).click()
+}
+
+async function changePriceReact(page, price) {
+  await page.locator("#product-new-price input").fill(price)
+  await page.locator("#product-change-price").click()
+}
+
+test("React: an administrator is offered a change of price and makes it", async ({ page }) => {
+  await signInReact(page, "admin")
+  await page.getByText("Wilson Ball").first().click()
+  await changePriceReact(page, "12.34")
+  await expect(page.getByText("$12.34")).toBeVisible()
+  await changePriceReact(page, "45.30")
+  await expect(page.getByText("$45.30")).toBeVisible()
+})
+
+test("React: a customer is not offered a change of price", async ({ page }) => {
+  await signInReact(page, "jdoe")
+  await expect(page.getByText("John Doe")).toBeVisible()
+  await page.getByText("Wilson Ball").first().click()
+  await expect(page.getByText("Add to Cart")).toBeVisible()
+  await expect(page.locator("#product-change-price")).toHaveCount(0)
 })
 
 // The Spectrum Web Components of the TeaVM frontends take their values and clicks from their own elements: the

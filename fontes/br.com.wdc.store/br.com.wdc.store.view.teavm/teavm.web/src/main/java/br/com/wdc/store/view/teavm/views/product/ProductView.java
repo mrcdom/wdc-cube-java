@@ -19,6 +19,7 @@ public class ProductView extends AbstractVDomView<ProductScope> {
         this.shared.requestUpdate = this::update;
         this.shared.onBack = () -> safeAction("Back", scope.onOpenProducts::run);
         this.shared.onAddToCart = qty -> safeAction("AddToCart", () -> scope.onAddToCart.run(qty));
+        this.shared.onChangePrice = price -> safeAction("ChangePrice", () -> scope.onChangePrice.run(price));
     }
 
     @Override

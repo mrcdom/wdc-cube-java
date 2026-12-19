@@ -29,6 +29,7 @@ public final class StoreMessages {
     public static final String API_ERROR_API_SESSION_EXPIRED = "apiError.api.sessionExpired";
     public static final String API_ERROR_API_TOO_MANY_REQUESTS = "apiError.api.tooManyRequests";
     public static final String API_ERROR_API_UNAVAILABLE = "apiError.api.unavailable";
+    public static final String API_ERROR_PRODUCT_INVALID_PRICE = "apiError.product.invalidPrice";
     public static final String API_ERROR_PRODUCT_NOT_FOUND = "apiError.product.notFound";
     public static final String API_ERROR_PURCHASE_INVALID_ITEM = "apiError.purchase.invalidItem";
     public static final String API_ERROR_PURCHASE_NOT_FOUND = "apiError.purchase.notFound";
@@ -75,6 +76,7 @@ public final class StoreMessages {
     public static final String ERROR_HOME_RECEIPT_NOT_FOUND = "error.home.receiptNotFound";
     public static final String ERROR_HOME_RECEIPT_REQUIRED = "error.home.receiptRequired";
     public static final String ERROR_NOT_ANUMBER = "error.notANumber";
+    public static final String ERROR_PRODUCT_PRICE_MALFORMED = "error.product.priceMalformed";
     public static final String ERROR_SIGNIN_SESSION_ENDED = "error.signin.sessionEnded";
     public static final String ERROR_SIGNIN_TOO_MANY = "error.signin.tooMany";
     public static final String ERROR_SIGNIN_TOO_MANY_SECONDS = "error.signin.tooManySeconds";
@@ -112,6 +114,8 @@ public final class StoreMessages {
     public static final String LOGIN_WELCOME = "login.welcome";
     public static final String PRODUCT_ADD_TO_CART = "product.addToCart";
     public static final String PRODUCT_BACK = "product.back";
+    public static final String PRODUCT_CHANGE_PRICE = "product.changePrice";
+    public static final String PRODUCT_NEW_PRICE = "product.newPrice";
     public static final String PRODUCT_NO_DESCRIPTION = "product.noDescription";
     public static final String RECEIPT_BACK_TO_PRODUCTS = "receipt.backToProducts";
     public static final String RECEIPT_COMPLETED = "receipt.completed";
@@ -146,6 +150,7 @@ public final class StoreMessages {
         enus.put(API_ERROR_API_SESSION_EXPIRED, "Your session ended. Sign in again to continue.");
         enus.put(API_ERROR_API_TOO_MANY_REQUESTS, "Too many requests. Try again in {seconds,number} s.");
         enus.put(API_ERROR_API_UNAVAILABLE, "The service is unavailable now. Try again in a moment.");
+        enus.put(API_ERROR_PRODUCT_INVALID_PRICE, "The price must be more than zero, at most one million dollars, in whole cents.");
         enus.put(API_ERROR_PRODUCT_NOT_FOUND, "This product does not exist.");
         enus.put(API_ERROR_PURCHASE_INVALID_ITEM, "A line of the purchase has no product, or a quantity under 1.");
         enus.put(API_ERROR_PURCHASE_NOT_FOUND, "This purchase was not found.");
@@ -192,6 +197,7 @@ public final class StoreMessages {
         enus.put(ERROR_HOME_RECEIPT_NOT_FOUND, "Receipt code not found.");
         enus.put(ERROR_HOME_RECEIPT_REQUIRED, "Receipt code is a required argument.");
         enus.put(ERROR_NOT_ANUMBER, "The given value is not a number!");
+        enus.put(ERROR_PRODUCT_PRICE_MALFORMED, "Enter the price as a number, such as 19.99.");
         enus.put(ERROR_SIGNIN_SESSION_ENDED, "Your session ended. Sign in again to continue.");
         enus.put(ERROR_SIGNIN_TOO_MANY, "Too many failed sign-ins. Try again later.");
         enus.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Too many failed sign-ins. Try again in {seconds,number} s.");
@@ -229,6 +235,8 @@ public final class StoreMessages {
         enus.put(LOGIN_WELCOME, "Welcome");
         enus.put(PRODUCT_ADD_TO_CART, "Add to Cart");
         enus.put(PRODUCT_BACK, "Back");
+        enus.put(PRODUCT_CHANGE_PRICE, "Change price");
+        enus.put(PRODUCT_NEW_PRICE, "New price");
         enus.put(PRODUCT_NO_DESCRIPTION, "No description.");
         enus.put(RECEIPT_BACK_TO_PRODUCTS, "Back to products");
         enus.put(RECEIPT_COMPLETED, "Purchase completed successfully!");
@@ -260,6 +268,7 @@ public final class StoreMessages {
         ptbr.put(API_ERROR_API_SESSION_EXPIRED, "Sua sess\u00e3o terminou. Entre de novo para continuar.");
         ptbr.put(API_ERROR_API_TOO_MANY_REQUESTS, "Muitas requisi\u00e7\u00f5es. Tente de novo em {seconds,number} s.");
         ptbr.put(API_ERROR_API_UNAVAILABLE, "O servi\u00e7o est\u00e1 indispon\u00edvel agora. Tente de novo em instantes.");
+        ptbr.put(API_ERROR_PRODUCT_INVALID_PRICE, "O pre\u00e7o deve ser maior que zero, no m\u00e1ximo um milh\u00e3o de d\u00f3lares, em centavos inteiros.");
         ptbr.put(API_ERROR_PRODUCT_NOT_FOUND, "Este produto n\u00e3o existe.");
         ptbr.put(API_ERROR_PURCHASE_INVALID_ITEM, "Uma linha da compra n\u00e3o tem produto, ou tem quantidade menor que 1.");
         ptbr.put(API_ERROR_PURCHASE_NOT_FOUND, "Esta compra n\u00e3o foi encontrada.");
@@ -306,6 +315,7 @@ public final class StoreMessages {
         ptbr.put(ERROR_HOME_RECEIPT_NOT_FOUND, "C\u00f3digo de recibo n\u00e3o encontrado.");
         ptbr.put(ERROR_HOME_RECEIPT_REQUIRED, "O c\u00f3digo do recibo \u00e9 obrigat\u00f3rio.");
         ptbr.put(ERROR_NOT_ANUMBER, "O valor informado n\u00e3o \u00e9 um n\u00famero!");
+        ptbr.put(ERROR_PRODUCT_PRICE_MALFORMED, "Informe o pre\u00e7o como n\u00famero, por exemplo 19.99.");
         ptbr.put(ERROR_SIGNIN_SESSION_ENDED, "Sua sess\u00e3o terminou. Entre de novo para continuar.");
         ptbr.put(ERROR_SIGNIN_TOO_MANY, "Muitas tentativas de entrada sem sucesso. Tente mais tarde.");
         ptbr.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.");
@@ -343,6 +353,8 @@ public final class StoreMessages {
         ptbr.put(LOGIN_WELCOME, "Boas-vindas");
         ptbr.put(PRODUCT_ADD_TO_CART, "Adicionar ao carrinho");
         ptbr.put(PRODUCT_BACK, "Voltar");
+        ptbr.put(PRODUCT_CHANGE_PRICE, "Alterar pre\u00e7o");
+        ptbr.put(PRODUCT_NEW_PRICE, "Novo pre\u00e7o");
         ptbr.put(PRODUCT_NO_DESCRIPTION, "Sem descri\u00e7\u00e3o.");
         ptbr.put(RECEIPT_BACK_TO_PRODUCTS, "Voltar aos produtos");
         ptbr.put(RECEIPT_COMPLETED, "Compra conclu\u00edda com sucesso!");

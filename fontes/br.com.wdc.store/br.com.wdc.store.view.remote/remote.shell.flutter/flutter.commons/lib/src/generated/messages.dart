@@ -20,6 +20,7 @@ abstract final class MessageKeys {
   static const String apiErrorApiSessionExpired = 'apiError.api.sessionExpired';
   static const String apiErrorApiTooManyRequests = 'apiError.api.tooManyRequests';
   static const String apiErrorApiUnavailable = 'apiError.api.unavailable';
+  static const String apiErrorProductInvalidPrice = 'apiError.product.invalidPrice';
   static const String apiErrorProductNotFound = 'apiError.product.notFound';
   static const String apiErrorPurchaseInvalidItem = 'apiError.purchase.invalidItem';
   static const String apiErrorPurchaseNotFound = 'apiError.purchase.notFound';
@@ -66,6 +67,7 @@ abstract final class MessageKeys {
   static const String errorHomeReceiptNotFound = 'error.home.receiptNotFound';
   static const String errorHomeReceiptRequired = 'error.home.receiptRequired';
   static const String errorNotANumber = 'error.notANumber';
+  static const String errorProductPriceMalformed = 'error.product.priceMalformed';
   static const String errorSigninSessionEnded = 'error.signin.sessionEnded';
   static const String errorSigninTooMany = 'error.signin.tooMany';
   static const String errorSigninTooManySeconds = 'error.signin.tooManySeconds';
@@ -103,6 +105,8 @@ abstract final class MessageKeys {
   static const String loginWelcome = 'login.welcome';
   static const String productAddToCart = 'product.addToCart';
   static const String productBack = 'product.back';
+  static const String productChangePrice = 'product.changePrice';
+  static const String productNewPrice = 'product.newPrice';
   static const String productNoDescription = 'product.noDescription';
   static const String receiptBackToProducts = 'receipt.backToProducts';
   static const String receiptCompleted = 'receipt.completed';
@@ -136,6 +140,7 @@ const Map<String, Map<String, String>> _texts = {
     'apiError.api.sessionExpired': 'Your session ended. Sign in again to continue.',
     'apiError.api.tooManyRequests': 'Too many requests. Try again in {seconds,number} s.',
     'apiError.api.unavailable': 'The service is unavailable now. Try again in a moment.',
+    'apiError.product.invalidPrice': 'The price must be more than zero, at most one million dollars, in whole cents.',
     'apiError.product.notFound': 'This product does not exist.',
     'apiError.purchase.invalidItem': 'A line of the purchase has no product, or a quantity under 1.',
     'apiError.purchase.notFound': 'This purchase was not found.',
@@ -182,6 +187,7 @@ const Map<String, Map<String, String>> _texts = {
     'error.home.receiptNotFound': 'Receipt code not found.',
     'error.home.receiptRequired': 'Receipt code is a required argument.',
     'error.notANumber': 'The given value is not a number!',
+    'error.product.priceMalformed': 'Enter the price as a number, such as 19.99.',
     'error.signin.sessionEnded': 'Your session ended. Sign in again to continue.',
     'error.signin.tooMany': 'Too many failed sign-ins. Try again later.',
     'error.signin.tooManySeconds': 'Too many failed sign-ins. Try again in {seconds,number} s.',
@@ -219,6 +225,8 @@ const Map<String, Map<String, String>> _texts = {
     'login.welcome': 'Welcome',
     'product.addToCart': 'Add to Cart',
     'product.back': 'Back',
+    'product.changePrice': 'Change price',
+    'product.newPrice': 'New price',
     'product.noDescription': 'No description.',
     'receipt.backToProducts': 'Back to products',
     'receipt.completed': 'Purchase completed successfully!',
@@ -250,6 +258,7 @@ const Map<String, Map<String, String>> _texts = {
     'apiError.api.sessionExpired': 'Sua sessão terminou. Entre de novo para continuar.',
     'apiError.api.tooManyRequests': 'Muitas requisições. Tente de novo em {seconds,number} s.',
     'apiError.api.unavailable': 'O serviço está indisponível agora. Tente de novo em instantes.',
+    'apiError.product.invalidPrice': 'O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.',
     'apiError.product.notFound': 'Este produto não existe.',
     'apiError.purchase.invalidItem': 'Uma linha da compra não tem produto, ou tem quantidade menor que 1.',
     'apiError.purchase.notFound': 'Esta compra não foi encontrada.',
@@ -296,6 +305,7 @@ const Map<String, Map<String, String>> _texts = {
     'error.home.receiptNotFound': 'Código de recibo não encontrado.',
     'error.home.receiptRequired': 'O código do recibo é obrigatório.',
     'error.notANumber': 'O valor informado não é um número!',
+    'error.product.priceMalformed': 'Informe o preço como número, por exemplo 19.99.',
     'error.signin.sessionEnded': 'Sua sessão terminou. Entre de novo para continuar.',
     'error.signin.tooMany': 'Muitas tentativas de entrada sem sucesso. Tente mais tarde.',
     'error.signin.tooManySeconds': 'Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.',
@@ -333,6 +343,8 @@ const Map<String, Map<String, String>> _texts = {
     'login.welcome': 'Boas-vindas',
     'product.addToCart': 'Adicionar ao carrinho',
     'product.back': 'Voltar',
+    'product.changePrice': 'Alterar preço',
+    'product.newPrice': 'Novo preço',
     'product.noDescription': 'Sem descrição.',
     'receipt.backToProducts': 'Voltar aos produtos',
     'receipt.completed': 'Compra concluída com sucesso!',

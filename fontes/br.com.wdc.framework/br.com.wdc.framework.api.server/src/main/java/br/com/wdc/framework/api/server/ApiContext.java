@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -39,6 +40,19 @@ public record ApiContext(SecurityContext user, ApiSession session, String client
             throw new br.com.wdc.framework.api.ApiException(br.com.wdc.framework.api.Api.Error.SESSION_EXPIRED);
         }
         return user;
+    }
+
+    /**
+     * The signed-in user, who must hold one of these roles: {@link br.com.wdc.framework.api.Api.Error#SESSION_EXPIRED}
+     * when there is no user, {@link br.com.wdc.framework.api.Api.Error#FORBIDDEN} when the user holds none of them.
+     */
+    public SecurityContext requireRole(Collection<String> roles) {
+        var signedIn = requireUser();
+        var held = signedIn.roles();
+        if (held == null || roles.stream().noneMatch(held::contains)) {
+            throw new br.com.wdc.framework.api.ApiException(br.com.wdc.framework.api.Api.Error.FORBIDDEN);
+        }
+        return signedIn;
     }
 
 }

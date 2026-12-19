@@ -4,6 +4,7 @@ import static br.com.wdc.store.view.swt.util.GridDataUtils.*;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
@@ -14,6 +15,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Text;
 
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
@@ -31,11 +33,14 @@ public class ProductViewSwt extends AbstractViewSwt {
     public Supplier<ProductScope> scopeSupplier;
     public Runnable onOpenProducts;
     public IntConsumer onAddToCart;
+    /** Sends the typed new price; by default, to the scope's own event (the presenter runs in this process). */
+    public Consumer<String> onChangePrice;
 
     /** What the page was drawn from (the product's fields); {@code null} before the first drawing. */
     private List<Object> drawnProduct;
     private int quantity = 1;
     private Label qtyLabel;
+    private Text newPriceField;
     private ErrorBanner errorBanner;
 
     public ProductViewSwt(SwtApp app) {
@@ -46,8 +51,9 @@ public class ProductViewSwt extends AbstractViewSwt {
     public void doUpdate() {
         var current = this.scopeSupplier != null ? this.scopeSupplier.get() : null;
         var product = current != null ? current.product.get() : null;
+        var priceEditable = current != null && Boolean.TRUE.equals(current.priceEditable.get());
         var shown = product != null
-                ? Arrays.<Object>asList(product.id, product.name, product.description, product.price)
+                ? Arrays.<Object>asList(product.id, product.name, product.description, product.price, priceEditable)
                 : List.<Object>of();
         if (!shown.equals(this.drawnProduct)) {
             // Another product (or the same one changed): the page is drawn again, from a quantity of one
@@ -57,6 +63,7 @@ public class ProductViewSwt extends AbstractViewSwt {
                 child.dispose();
             }
             this.quantity = 1;
+            this.newPriceField = null;
             this.errorBanner = null;
             render();
             if (redraw) {
@@ -90,6 +97,7 @@ public class ProductViewSwt extends AbstractViewSwt {
         String description = product != null ? product.description : "";
         double price = product != null ? product.price : 0;
         long productId = product != null ? product.id : -1;
+        boolean priceEditable = scope != null && Boolean.TRUE.equals(scope.priceEditable.get());
 
         SwtDom.render(this.element, (dom, _root) -> {
             dom.scrolledPage(page -> {
@@ -208,6 +216,44 @@ public class ProductViewSwt extends AbstractViewSwt {
                                 });
                             });
                         });
+
+                        // New price (only for who may change it)
+                        if (priceEditable) {
+                            page.row(2, priceRow -> {
+                                priceRow.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
+                                priceRow.setBackground(Theme.BG_PAGE);
+                                var priceLayout = (GridLayout) priceRow.getLayout();
+                                priceLayout.horizontalSpacing = 10;
+
+                                page.col(SWT.DOUBLE_BUFFERED, borderComp -> {
+                                    var borderGd = new GridData(SWT.CENTER, SWT.CENTER, false, false);
+                                    gdWidth(borderGd, 140);
+                                    gdHeight(borderGd, 36);
+                                    borderComp.setLayoutData(borderGd);
+                                    borderComp.setBackground(Theme.BG_PAGE);
+                                    var borderLayout = (GridLayout) borderComp.getLayout();
+                                    borderLayout.marginWidth = 10;
+                                    borderLayout.marginHeight = 0;
+                                    borderComp.addPaintListener(Surface.borderedField(borderComp::getClientArea));
+
+                                    this.newPriceField = page.text(SWT.SINGLE, txt -> {
+                                        if (Theme.IS_WIN32) {
+                                            txt.setData("org.eclipse.swt.internal.win32.use_WS_BORDER", Boolean.FALSE);
+                                        }
+                                        txt.setMessage(I18n.text(StoreMessages.PRODUCT_NEW_PRICE));
+                                        txt.setBackground(Theme.BG_WHITE);
+                                        txt.setForeground(Theme.FG_TEXT_DARK);
+                                        txt.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, true));
+                                        txt.addListener(SWT.DefaultSelection, evt -> emitChangePrice());
+                                    });
+                                });
+
+                                page.actionButton(Theme.ICON_CHECK2_SQUARE, I18n.text(StoreMessages.PRODUCT_CHANGE_PRICE), Theme.BG_PAGE, btn -> {
+                                    btn.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
+                                    btn.addListener(SWT.MouseUp, evt -> emitChangePrice());
+                                });
+                            });
+                        }
                     });
 
                     // Right column: image
@@ -248,6 +294,11 @@ public class ProductViewSwt extends AbstractViewSwt {
                 this.errorBanner = page.errorBanner(12, false, eb -> {});
             });
         });
+    }
+
+    private void emitChangePrice() {
+        var typed = this.newPriceField != null && !this.newPriceField.isDisposed() ? this.newPriceField.getText() : "";
+        safeAction("product.onChangePrice", () -> { if (onChangePrice != null) onChangePrice.accept(typed); });
     }
 
     private String[] parseDescription(String desc) {

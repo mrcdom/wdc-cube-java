@@ -19,6 +19,8 @@ const ProductSel = {
   priceCol: "wdc-product__price-col",
   priceBadge: "wdc-product__price-badge",
   qtyRow: "wdc-product__qty-row",
+  priceEditRow: "wdc-product__price-edit-row",
+  priceField: "wdc-product__price-field",
   qtyLabel: "wdc-product__qty-label",
   qtyValue: "wdc-product__qty-value",
   imageBox: "wdc-product__image-box",

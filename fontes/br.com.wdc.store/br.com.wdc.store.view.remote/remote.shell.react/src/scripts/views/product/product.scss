@@ -61,6 +61,16 @@
     gap: 10px;
   }
 
+  &__price-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__price-field {
+    width: 120px;
+  }
+
   &__qty-label {
     font-size: 0.85rem;
     color: var(--app-text-secondary);

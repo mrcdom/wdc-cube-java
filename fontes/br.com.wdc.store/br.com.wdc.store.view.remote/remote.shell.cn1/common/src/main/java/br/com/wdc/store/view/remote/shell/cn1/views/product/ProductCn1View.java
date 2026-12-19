@@ -8,6 +8,8 @@ import com.codename1.ui.Component;
 import com.codename1.ui.Container;
 import com.codename1.ui.FontImage;
 import com.codename1.ui.Label;
+import com.codename1.ui.TextArea;
+import com.codename1.ui.TextField;
 import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
@@ -31,7 +33,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 /**
  * Product detail (classId {@value ProductScope#CLASS_ID}) — mirrors the React design: title + divider,
  * description card, a row with price/quantity on the left and image on the right, and the action bar
- * (Back / Add to Cart). The quantity is controlled locally (stepper − value +).
+ * (Back / Add to Cart). The quantity is controlled locally (stepper − value +). Below the quantity, for whoever
+ * may change it ({@code priceEditable}), a "New price" field and a "Change price" button.
  */
 public class ProductCn1View extends AbstractCn1View {
 
@@ -47,6 +50,8 @@ public class ProductCn1View extends AbstractCn1View {
     private Consumer<String> price;
     private Label image;
     private QtyStepper stepper;
+    private Container priceEdit;
+    private TextField newPrice;
     private HtmlText description;
     private Slot rowSlot;
     private Container priceQty;
@@ -135,7 +140,7 @@ public class ProductCn1View extends AbstractCn1View {
         });
     }
 
-    /** Price badge + "Qty: − value +" row. The qty uses BoxLayout.x (centers vertically, like the
+    /** Price badge + "Qty: − value +" row + the price editor (hidden unless {@code priceEditable}). The qty uses BoxLayout.x (centers vertically, like the
      *  cart stepper); the outer FlowLayout centers it horizontally. */
     private Container buildPriceQty() {
         return Cn1Dom.render(new FlowLayout(Component.CENTER, Component.CENTER), (dom, priceWrap) -> {
@@ -154,6 +159,21 @@ public class ProductCn1View extends AbstractCn1View {
                                 () -> changeQty(-1), () -> changeQty(1)), null);
                     });
                 });
+                priceEdit = dom.container(new FlowLayout(Component.CENTER, Component.CENTER), null, editWrap -> {
+                    dom.boxX(editRow -> {
+                        newPrice = dom.textField(tf -> {
+                            tf.setHint(Texts.text(StoreMessages.PRODUCT_NEW_PRICE));
+                            tf.setConstraint(TextArea.DECIMAL);
+                            tf.setDoneListener(e -> changePrice()); // Enter in the field changes the price
+                        });
+                        dom.button(b -> {
+                            b.setUIID(sel.PRIMARY_BUTTON);
+                            b.setText(Texts.text(StoreMessages.PRODUCT_CHANGE_PRICE));
+                            b.addActionListener(e -> changePrice());
+                        });
+                    });
+                });
+                Guard.visible(priceEdit, false);
             });
         });
     }
@@ -176,6 +196,12 @@ public class ProductCn1View extends AbstractCn1View {
         submit(ProductScope.ON_ADD_TO_CART, form);
     }
 
+    private void changePrice() {
+        Map<String, Object> form = new HashMap<>();
+        form.put(ProductScope.P_PRICE, newPrice.getText());
+        submit(ProductScope.ON_CHANGE_PRICE, form);
+    }
+
     @Override
     public void doUpdate() {
         showError(); // the presenter's error, if any, as a toast
@@ -189,6 +215,7 @@ public class ProductCn1View extends AbstractCn1View {
         }
         name.accept(Json.str(p, "name"));
         price.accept(Money.format(Json.doubleOf(p, "price")));
+        Guard.visible(priceEdit, Json.boolOf(scope(), "priceEditable"));
         String html = Json.str(p, "description");
         if (!html.equals(lastHtml)) {
             lastHtml = html;

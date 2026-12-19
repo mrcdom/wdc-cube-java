@@ -754,6 +754,117 @@
         }
       }
     },
+    "/products/{productId}/price" : {
+      "put" : {
+        "tags" : [ "product" ],
+        "summary" : "Changes the price of a product (roles ADMIN or MANAGER)",
+        "operationId" : "ProductPriceUpdate",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "description" : "The product",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "description" : "The new price",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPrice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The answer",
+            "headers" : {
+              "Server-Timing" : {
+                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductItem"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "`api.INVALID_INPUT`: The request has an invalid value.\n\n`product.INVALID_PRICE`: The price must be more than zero, at most one million dollars, in whole cents.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "`api.SESSION_EXPIRED`: The session is over. Sign in again to go on.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "`api.FORBIDDEN`: You may not do this.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "`product.NOT_FOUND`: No such product.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "`api.INTERNAL`: Something went wrong on the server.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "`api.UNAVAILABLE`: The service is unavailable now. Try again in a moment.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/purchases" : {
       "get" : {
         "tags" : [ "purchase" ],
@@ -1152,6 +1263,19 @@
         },
         "description" : "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client."
       },
+      "NewPrice" : {
+        "type" : "object",
+        "properties" : {
+          "price" : {
+            "maximum" : 1000000,
+            "minimum" : 0.01,
+            "type" : "number",
+            "description" : "In US dollars: more than zero, at most 1000000, in whole cents",
+            "format" : "double"
+          }
+        },
+        "description" : "A product's new price."
+      },
       "ProductItem" : {
         "type" : "object",
         "properties" : {
@@ -1339,6 +1463,13 @@
           "name" : {
             "type" : "string",
             "description" : "The name the user goes by"
+          },
+          "roles" : {
+            "type" : "array",
+            "description" : "The names of the user's roles, in order: what the screens offer depends on them; each action still checks them on the server",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
         "description" : "The signed-in user, as the screens greet them."
