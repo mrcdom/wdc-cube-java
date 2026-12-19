@@ -1,0 +1,88 @@
+package br.com.wdc.store.test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
+import br.com.wdc.store.scripts.sgbd.DBReset;
+import br.com.wdc.store.test.mock.viewimpl.HomeViewMock;
+import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
+import br.com.wdc.store.test.mock.viewimpl.ProductViewMock;
+import br.com.wdc.store.test.util.BasePresentationTest;
+
+/**
+ * The product screen offers a change of price only to a role that may make it, and a client that asks anyway is
+ * refused by the server and stops being offered it.
+ */
+public class ProductPriceEditingTest extends BasePresentationTest {
+
+    private ProductViewMock openProductAs(String userName) {
+        new LoginKeys(this.app).flip();
+        var rootView = this.app.getRootView();
+        LoginViewMock.cast(this.app.viewOf(rootView.scope.content.get())).scope.onEnter.run(userName, userName);
+
+        var homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
+        homeView.getProductsPanelScope().onOpenProduct.run(DBReset.FLASH_DRIVE_2GB_ID);
+
+        homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
+        return ProductViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
+    }
+
+    @Test
+    public void anAdministrator_isOfferedTheChange_andMakesIt() {
+        var productView = openProductAs("admin");
+        assertTrue("offered to the administrator", productView.scope.priceEditable.get());
+
+        productView.scope.onChangePrice.run("12.34");
+
+        assertNull("no error: " + productView.scope.error.message(), productView.scope.error.get());
+        assertEquals(12.34, productView.scope.product.get().price, 0.0);
+    }
+
+    @Test
+    public void aPriceThatIsNotANumber_isTold() {
+        var productView = openProductAs("admin");
+
+        productView.scope.onChangePrice.run("twelve");
+
+        assertEquals(4, productView.scope.error.code());
+        assertEquals("error.product.priceMalformed", productView.scope.error.message().key());
+        assertEquals(16.0, productView.scope.product.get().price, 0.0);
+    }
+
+    @Test
+    public void aPriceTheServerRefuses_isTold() {
+        var productView = openProductAs("admin");
+
+        productView.scope.onChangePrice.run("0");
+
+        assertEquals(5, productView.scope.error.code());
+        assertEquals("apiError.product.invalidPrice", productView.scope.error.message().key());
+        assertTrue("still offered", productView.scope.priceEditable.get());
+    }
+
+    @Test
+    public void aCustomer_isNotOfferedTheChange() {
+        var productView = openProductAs("jdoe");
+
+        assertFalse(productView.scope.priceEditable.get());
+    }
+
+    @Test
+    public void aCustomerWhoAsksAnyway_isForbidden_andStopsBeingOffered() {
+        // A remote client sends whatever events it likes: the screen not offering it decides nothing
+        var productView = openProductAs("jdoe");
+
+        productView.scope.onChangePrice.run("0.01");
+
+        assertEquals(5, productView.scope.error.code());
+        assertEquals("apiError.api.forbidden", productView.scope.error.message().key());
+        assertFalse(productView.scope.priceEditable.get());
+        assertEquals("the price stays", 16.0, productView.scope.product.get().price, 0.0);
+    }
+
+}

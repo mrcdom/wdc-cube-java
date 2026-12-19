@@ -78,7 +78,10 @@ public final class ProductStructs {
     public enum Error implements ApiError {
 
         /** No such product. */
-        NOT_FOUND(404, "No such product.");
+        NOT_FOUND(404, "No such product."),
+
+        /** A price that is missing, not more than zero, above the highest one, or with a fraction of a cent. */
+        INVALID_PRICE(400, "The price must be more than zero, at most one million dollars, in whole cents.");
 
         private final int status;
         private final String message;

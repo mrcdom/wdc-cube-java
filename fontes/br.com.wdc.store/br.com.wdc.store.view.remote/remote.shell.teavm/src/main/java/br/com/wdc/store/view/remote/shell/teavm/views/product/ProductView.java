@@ -30,6 +30,10 @@ public class ProductView extends AbstractRemoteView {
             setFormField(StoreViewContract.ProductScope.P_QUANTITY, qty);
             submit(StoreViewContract.ProductScope.ON_ADD_TO_CART);
         };
+        this.shared.onChangePrice = price -> {
+            setFormField(StoreViewContract.ProductScope.P_PRICE, price);
+            submit(StoreViewContract.ProductScope.ON_CHANGE_PRICE);
+        };
     }
 
     @Override
@@ -41,6 +45,7 @@ public class ProductView extends AbstractRemoteView {
         ViewScope scope = scope();
         adaptedScope.error.set(getError("error"));
         adaptedScope.product.set(adaptProduct(scope));
+        adaptedScope.priceEditable.set(scope.getBoolean("priceEditable"));
         return adaptedScope;
     }
 

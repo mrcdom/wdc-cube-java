@@ -2,6 +2,7 @@ package br.com.wdc.store.view.vaadin;
 
 import static org.junit.Assert.assertEquals;
 
+import java.lang.ref.Reference;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 
@@ -37,14 +38,20 @@ public class ClientAddressTest {
     }
 
     private static String clientIpWith(Map<String, String> headers) {
-        CurrentInstance.set(VaadinRequest.class, (VaadinRequest) Proxy.newProxyInstance(
+        var request = (VaadinRequest) Proxy.newProxyInstance(
                 VaadinRequest.class.getClassLoader(),
                 new Class<?>[] { VaadinRequest.class },
                 (proxy, method, args) -> switch (method.getName()) {
                 case "getHeader" -> headers.get(args[0]);
                 case "getRemoteAddr" -> CONNECTION;
                 default -> throw new UnsupportedOperationException(method.getName());
-                }));
-        return new StoreVaadinApplication(null).getClientIp();
+                });
+        CurrentInstance.set(VaadinRequest.class, request);
+        try {
+            return new StoreVaadinApplication(null).getClientIp();
+        } finally {
+            // Vaadin holds the current instance by a weak reference: this one must stay reachable until it is read
+            Reference.reachabilityFence(request);
+        }
     }
 }

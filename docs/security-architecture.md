@@ -151,6 +151,7 @@ The access token travels as `Authorization: Bearer <token>` on every action over
 |--------|------|
 | `ProductListQuery`, `ProductQuery`, `ProductPricesQuery` | Any signed-in user; a list is sliced within the row cap |
 | `ProductImageQuery` | Public — the catalog's pictures |
+| `ProductPriceUpdate` | Only a user with one of its `ROLES` — ADMIN or MANAGER ([ADR 0050](adr/0050-an-action-for-some-roles-declares-and-checks-them.md)): checked first, so a customer learns nothing about the product (403 even for one that does not exist); a price is more than zero, at most one million dollars, in whole cents (`product.INVALID_PRICE`) |
 | `PurchaseCreate` | Records a purchase **for the user of the session**: the request names no user. It carries product ids and quantities only — no date (the server's) and no price: each item costs what its product costs when it is recorded, read by the repository in the `INSERT` itself |
 | `PurchasesPageQuery`, `ReceiptQuery` | Only the signed-in user's own purchases: a receipt is looked up by id **and** buyer, so another user's is "not found" (`purchase.NOT_FOUND`) |
 | `SessionQuery` | The user of the session, as the database has it now |
@@ -158,7 +159,7 @@ The access token travels as `Authorization: Bearer <token>` on every action over
 
 What the data must be holds whoever writes: a line has at least one unit; a product's description keeps only lists, paragraphs, emphasis and http(s) links (`ProductDescriptions`, sanitized on write) — every client draws it as markup, so whatever would run in a buyer's browser is dropped before it is stored.
 
-`Role` is only the list of roles — ADMIN, CUSTOMER, MANAGER —, parsed from the user's `roles` column and carried by the session; an action that is not for every signed-in user checks them in its implementation.
+`Role` is only the list of roles — ADMIN, CUSTOMER, MANAGER —, parsed from the user's `roles` column and carried by the session; an action that is not for every signed-in user declares the roles that may run it (`ProductPriceUpdate.ROLES`) and checks them first in its implementation, `context.requireRole(ProductPriceUpdate.ROLES)`: 403 `api.FORBIDDEN` for a user holding none of them. The session tells the client the user's roles (`SessionUser.roles`), so a screen offers only what the user may do (`ProductScope.priceEditable`); the server checks again whatever the client sends.
 
 **The JWT secret is required.** The backend does not start without `security.jwt.secret`, nor with a secret shorter than 32 bytes, or with the text an example configuration once carried (`StoreConfig.requireJwtSecret`): the tokens, the sessions' keys and the mesh's key all derive from it. No committed configuration carries one; it is kept in `application.local.toml`, where `work/bin/start-server.sh` writes a random one on the first start. The SWT desktop, a single-user host with no configuration of its own, makes a random one at each start when none is configured.
 
@@ -168,6 +169,8 @@ What the data must be holds whoever writes: a line has at least one unit; a prod
 |---------|--------|
 | An action that is not public, with no token or a token whose session ended | 401 `api.SESSION_EXPIRED` |
 | A customer asks for another user's receipt | 404 `purchase.NOT_FOUND` |
+| A customer changes a product's price (any product, even one that does not exist) | 403 `api.FORBIDDEN` |
+| A price that is not more than zero, above one million dollars, or with a fraction of a cent | 400 `product.INVALID_PRICE` |
 | A purchase with no lines, a line with no product, or a quantity under 1 | 400 `purchase.INVALID_ITEM` |
 | Too many sign-in requests from one address | 429 `api.TOO_MANY_REQUESTS`, with `Retry-After` |
 
@@ -224,7 +227,7 @@ The reference implementation favors clarity over a hardened deployment. Before p
 | Where authorization lives | In the implementation of each action, the same for a presenter in the process and for a call over REST |
 | What crosses the network | The actions the screens use, each with its request values; no criteria, no projections, no repository API |
 | Session | Required for every action but the sign-in ones and the product image; refused before the request is read |
-| Roles | ADMIN, CUSTOMER, MANAGER; a role carries no permissions — an action that needs one checks it |
+| Roles | ADMIN, CUSTOMER, MANAGER; a role carries no permissions — an action that needs one declares it and checks it (`context.requireRole`) |
 | Expected failures | An item of an `ApiError` enum, with its status and code (`purchase.INVALID_ITEM`); anything else is `api.INTERNAL`, detail only in the log |
 | Purchases | Recorded for the user of the session; read only by their buyer |
 | Price of an item | Decided by the server, from the product, in the `INSERT` |

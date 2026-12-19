@@ -9,6 +9,7 @@ import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionStructs.SessionUser;
+import br.com.wdc.store.domain.security.Role;
 import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
@@ -37,8 +38,15 @@ final class Sessions {
                         .withUserId(userId)
                         .withProjection(new User()
                                 .withId(pv.i64)
-                                .withName(pv.str)), 0, 1);
-        return users.isEmpty() ? null : new SessionUser(users.get(0).id(), users.get(0).name());
+                                .withName(pv.str)
+                                .withRoles(pv.str)), 0, 1);
+        if (users.isEmpty()) {
+            return null;
+        }
+        var user = users.get(0);
+        return new SessionUser(user.id(), user.name(), Role.names(Role.parse(user.roles())).stream()
+                .sorted()
+                .toList());
     }
 
     /** The answer for a session that started or was renewed; a user that is gone ends it at once. */

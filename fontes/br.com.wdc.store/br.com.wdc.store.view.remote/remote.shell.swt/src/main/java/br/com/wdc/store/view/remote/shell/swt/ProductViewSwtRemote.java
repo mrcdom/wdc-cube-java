@@ -22,6 +22,7 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onOpenProducts = this::callOnOpenProducts;
 		this.onAddToCart = this::callOnAddToCart;
+		this.onChangePrice = this::callOnChangePrice;
 	}
 
 	private void callOnOpenProducts() {
@@ -32,6 +33,10 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductScope.ON_ADD_TO_CART, Map.of(StoreViewContract.ProductScope.P_QUANTITY, qty));
 	}
 
+	private void callOnChangePrice(String price) {
+		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductScope.ON_CHANGE_PRICE, Map.of(StoreViewContract.ProductScope.P_PRICE, price));
+	}
+
 	private ProductScope scopeSupplierImpl() {
 		var s = this.ctx.scope(this.vsid);
 		if (s == null) {
@@ -39,6 +44,7 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		}
 		var scope = new ProductScope();
 		scope.error.set(WireMessages.errorOf(s, "error"));
+		scope.priceEditable.set(Boolean.TRUE.equals(s.getBoolean("priceEditable")));
 		var raw = s.getMap("product");
 		if (raw != null) {
 			var p = new ProductInfo();

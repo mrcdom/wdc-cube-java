@@ -46,14 +46,15 @@ It needs only Python's standard library, and prints PASS or FAIL for each check.
 4. After a sign-out on one instance, both instances refuse the token.
 5. A challenge asked of one instance is answered on the other.
 6. A product image changed on one instance is served changed by the other.
-7. nginx answers 429 to a burst on `/api/auth`.
-8. Prometheus scrapes both instances.
+7. A customer may not change a product's price (403 `api.FORBIDDEN`); the administrator changes it on one instance, and the other reads the new price.
+8. nginx answers 429 to a burst on `/api/auth`.
+9. Prometheus scrapes both instances.
 
 The addresses can be changed with `STORE_NGINX`, `STORE_A`, `STORE_B` and `STORE_PROMETHEUS`.
 
 ## Browser checks
 
-[`browser/`](browser) opens the web frontends in Chromium through nginx, with Playwright: React signs in, buys a product and sees the receipt; the TeaVM remote shell signs in and shows Home; teavm.web signs in, buys and sees the receipt; the OpenAPI page signs in, shows the access token, and its protected calls carry it until it signs out. With the setup up:
+[`browser/`](browser) opens the web frontends in Chromium through nginx, with Playwright: React signs in, buys a product and sees the receipt, and offers a change of price to the administrator, who makes it, but not to a customer; the TeaVM remote shell signs in and shows Home; teavm.web signs in, buys and sees the receipt; the OpenAPI page signs in, shows the access token, and its protected calls carry it until it signs out. With the setup up:
 
 ```bash
 cd browser

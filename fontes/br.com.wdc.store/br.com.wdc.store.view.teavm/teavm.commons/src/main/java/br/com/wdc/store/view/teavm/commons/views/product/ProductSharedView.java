@@ -3,6 +3,7 @@ package br.com.wdc.store.view.teavm.commons.views.product;
 import static br.com.wdc.store.view.teavm.commons.Swc.spActionButton;
 import static br.com.wdc.store.view.teavm.commons.Swc.spButton;
 import static br.com.wdc.store.view.teavm.commons.Swc.spDivider;
+import static br.com.wdc.store.view.teavm.commons.Swc.spTextField;
 import static br.com.wdc.store.view.teavm.commons.VNode.clsx;
 import static br.com.wdc.store.view.teavm.commons.VNode.div;
 import static br.com.wdc.store.view.teavm.commons.VNode.h5;
@@ -15,6 +16,7 @@ import java.util.function.UnaryOperator;
 
 import org.teavm.jso.dom.events.Event;
 import org.teavm.jso.dom.events.EventListener;
+import org.teavm.jso.dom.html.HTMLInputElement;
 
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
@@ -49,6 +51,8 @@ public class ProductSharedView extends SharedVDomView {
         String QTY_ROW = "product-qty-row";
         String QTY_LABEL = "product-qty-label";
         String QTY_VALUE = "product-qty-value";
+        String PRICE_EDIT_ROW = "product-price-edit-row";
+        String PRICE_FIELD = "product-price-field";
         String IMAGE_BOX = "product-image-box";
         String IMAGE = "product-image";
         String ACTIONS_ROW = "product-actions-row";
@@ -63,6 +67,8 @@ public class ProductSharedView extends SharedVDomView {
     public Supplier<ProductScope> scopeSupplier;
     public Runnable onBack;
     public Consumer<Integer> onAddToCart;
+    /** Sends the typed new price. */
+    public Consumer<String> onChangePrice;
     public UnaryOperator<String> imageResolver = path -> "/" + path;
     public Runnable requestUpdate;
 
@@ -70,6 +76,9 @@ public class ProductSharedView extends SharedVDomView {
 
     private int quantity = 1;
     private String currentDescription = "";
+    private HTMLInputElement newPriceField;
+    /** The price the new-price field was last seen with: a different one is the change made, and empties it. */
+    private double fieldPrice = Double.NaN;
 
     // -- Stable event listeners --
 
@@ -85,6 +94,8 @@ public class ProductSharedView extends SharedVDomView {
     };
     private final EventListener<Event> backListener = evt -> onBack.run();
     private final EventListener<Event> addToCartListener = evt -> onAddToCart.accept(this.quantity);
+    private final EventListener<Event> changePriceListener = evt -> onChangePrice
+            .accept(this.newPriceField != null ? this.newPriceField.getValue() : "");
 
     // -- Render --
 
@@ -107,6 +118,12 @@ public class ProductSharedView extends SharedVDomView {
         }
 
         final String descRef = description;
+        final double priceValue = scope.product.get() != null ? scope.product.get().price : 0;
+        var priceEditable = Boolean.TRUE.equals(scope.priceEditable.get());
+        if (!priceEditable) {
+            this.newPriceField = null;
+            this.fieldPrice = Double.NaN;
+        }
 
         // @formatter:off
         return div(Sel.ROOT).children(
@@ -134,7 +151,25 @@ public class ProductSharedView extends SharedVDomView {
                   span(Sel.QTY_VALUE).text(String.valueOf(this.quantity)),
                   spActionButton("s")
                     .children(span(SelIcons.PLUS))
-                    .on("click", onIncrement))),
+                    .on("click", onIncrement)),
+                div(Sel.PRICE_EDIT_ROW).children(
+                  spTextField(I18n.text(StoreMessages.PRODUCT_NEW_PRICE))
+                    .attr("id", "product-new-price")
+                    .cls(Sel.PRICE_FIELD)
+                    .ref(el -> {
+                        this.newPriceField = (HTMLInputElement) el;
+                        if (this.fieldPrice != priceValue) {
+                            if (!Double.isNaN(this.fieldPrice)) {
+                                this.newPriceField.setValue("");
+                            }
+                            this.fieldPrice = priceValue;
+                        }
+                    }),
+                  spButton("secondary", "m")
+                    .attr("id", "product-change-price")
+                    .children(span().text(I18n.text(StoreMessages.PRODUCT_CHANGE_PRICE)))
+                    .on("click", changePriceListener))
+                  .when(priceEditable)),
               div(Sel.IMAGE_BOX).children(
                 img().attr("alt", name).attr("src", image).cls(Sel.IMAGE))),
             // Action buttons row

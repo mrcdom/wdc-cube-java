@@ -31,7 +31,9 @@ abstract final class ProductScope {
   static const classId = '48b693f67410';
   static const onOpenProducts = 1;
   static const onAddToCart = 2;
+  static const onChangePrice = 3;
   static const pQuantity = 'p.quantity';
+  static const pPrice = 'p.price';
 }
 
 abstract final class ProductsPanelScope {

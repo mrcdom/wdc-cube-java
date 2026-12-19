@@ -46,7 +46,9 @@ public final class StoreViewContract {
         public static final String CLASS_ID = "48b693f67410";
         public static final int ON_OPEN_PRODUCTS = 1;
         public static final int ON_ADD_TO_CART = 2;
+        public static final int ON_CHANGE_PRICE = 3;
         public static final String P_QUANTITY = "p.quantity";
+        public static final String P_PRICE = "p.price";
 
         private ProductScope() {
         }

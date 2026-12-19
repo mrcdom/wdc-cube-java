@@ -63,6 +63,11 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_API_UNAVAILABLE);
     }
 
+    /** The price must be more than zero, at most one million dollars, in whole cents. */
+    public static Message apiErrorProductInvalidPrice() {
+        return Message.of(StoreMessages.API_ERROR_PRODUCT_INVALID_PRICE);
+    }
+
     /** This product does not exist. */
     public static Message apiErrorProductNotFound() {
         return Message.of(StoreMessages.API_ERROR_PRODUCT_NOT_FOUND);
@@ -293,6 +298,11 @@ public final class Messages {
         return Message.of(StoreMessages.ERROR_NOT_ANUMBER);
     }
 
+    /** Enter the price as a number, such as 19.99. */
+    public static Message errorProductPriceMalformed() {
+        return Message.of(StoreMessages.ERROR_PRODUCT_PRICE_MALFORMED);
+    }
+
     /** Your session ended. Sign in again to continue. */
     public static Message errorSigninSessionEnded() {
         return Message.of(StoreMessages.ERROR_SIGNIN_SESSION_ENDED);
@@ -476,6 +486,16 @@ public final class Messages {
     /** Back */
     public static Message productBack() {
         return Message.of(StoreMessages.PRODUCT_BACK);
+    }
+
+    /** Change price */
+    public static Message productChangePrice() {
+        return Message.of(StoreMessages.PRODUCT_CHANGE_PRICE);
+    }
+
+    /** New price */
+    public static Message productNewPrice() {
+        return Message.of(StoreMessages.PRODUCT_NEW_PRICE);
     }
 
     /** No description. */

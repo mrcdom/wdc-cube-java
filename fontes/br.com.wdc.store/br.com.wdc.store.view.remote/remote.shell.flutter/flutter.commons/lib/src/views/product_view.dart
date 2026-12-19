@@ -24,6 +24,13 @@ class ProductView extends BaseView {
 class _ProductViewState extends BaseViewState<ProductView> {
   int _localQuantity = 1;
   dynamic _lastProductId;
+  final _priceController = TextEditingController();
+
+  @override
+  void dispose() {
+    _priceController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +39,7 @@ class _ProductViewState extends BaseViewState<ProductView> {
     final description = product['description'] as String? ?? '';
     final price = (product['price'] as num?)?.toDouble() ?? 0.0;
     final productId = product['id'];
+    final priceEditable = scope['priceEditable'] as bool? ?? false;
     final message = StoreI18n.error(scope['error']);
     final errorMessage = message.isEmpty ? null : message;
 
@@ -117,6 +125,37 @@ class _ProductViewState extends BaseViewState<ProductView> {
                     ),
                   ],
                 ),
+                // New price + Change price, for whoever may change it
+                if (priceEditable) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 120,
+                        child: TextField(
+                          controller: _priceController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: StoreI18n.text(MessageKeys.productNewPrice),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onSubmitted: (_) => _emitChangePrice(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: _emitChangePrice,
+                        child: Text(
+                          StoreI18n.text(MessageKeys.productChangePrice),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
             const SizedBox(width: 16),
@@ -190,6 +229,11 @@ class _ProductViewState extends BaseViewState<ProductView> {
   void _emitAddToCart() {
     setFormField(ProductScope.pQuantity, _localQuantity);
     submit(ProductScope.onAddToCart);
+  }
+
+  void _emitChangePrice() {
+    setFormField(ProductScope.pPrice, _priceController.text);
+    submit(ProductScope.onChangePrice);
   }
 
   void _emitGoHome() {

@@ -654,6 +654,7 @@ Either way the implementation runs through `ApiInvoker`: it resolves the user of
 | `POST` | `/auth/challenge`, `/auth/login`, `/auth/logout`, `/auth/refresh`, `/auth/resume` | `SignInChallenge`, `SignIn`, `SignOut`, `SessionRenew`, `SessionResume` |
 | `GET` | `/products`, `/products/prices`, `/products/{productId}`, `/products/{productId}/image` | `ProductListQuery`, `ProductPricesQuery`, `ProductQuery`, `ProductImageQuery` |
 | `GET` / `POST` | `/purchases` | `PurchasesPageQuery` / `PurchaseCreate` |
+| `PUT` | `/products/{productId}/price` | `ProductPriceUpdate` (ADMIN or MANAGER) |
 | `GET` | `/purchases/{purchaseId}/receipt` | `ReceiptQuery` |
 | `GET` | `/session` | `SessionQuery` |
 

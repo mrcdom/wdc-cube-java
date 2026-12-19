@@ -114,6 +114,7 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		var productView = app.onUiThread((ProductScope s) -> {
 			var v = new ProductViewSwt(app); v.scopeSupplier = () -> s;
 			v.onOpenProducts = s.onOpenProducts::run; v.onAddToCart = s.onAddToCart::run;
+			v.onChangePrice = s.onChangePrice::run;
 			return v; });
 		var receiptView = app.onUiThread((ReceiptScope s) -> {
 			var v = new ReceiptViewSwt(app); v.scopeSupplier = () -> s;

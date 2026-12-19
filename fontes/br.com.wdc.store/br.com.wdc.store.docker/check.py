@@ -2,8 +2,8 @@
 """
 Checks the compose setup end to end, from outside, with nothing but Python's standard library: both instances ready
 and connected on their mesh, a sign-in through nginx whose token works on both instances, a session ended on one
-instance refused by the other, a product's image served by both, nginx's limit on /api/auth, the mesh's path kept off
-nginx, and Prometheus scraping both instances.
+instance refused by the other, a product's image served by both, a price change refused to a customer (403) and made by
+the administrator, nginx's limit on /api/auth, the mesh's path kept off nginx, and Prometheus scraping both instances.
 Run it after `docker compose up -d --wait`. Each check prints PASS or FAIL; the exit code is 1 when any failed.
 """
 import base64
@@ -140,6 +140,19 @@ if check("admin signs in on A", admin is not None):
     _, image_a = call(STORE_A, image_path)
     _, image_b = call(STORE_B, image_path)
     check("a product's image is served by both instances", image_a[:4] == b"\x89PNG" and image_a == image_b)
+
+    product = json.loads(products)[0]
+    price_path = f"/api/products/{product['id']}/price"
+    customer = sign_in(STORE_B, USER, PASSWORD)
+    if check(f"{USER} signs in on B", customer is not None):
+        status, body = call(STORE_B, price_path, {"price": 0.01}, token=customer["accessToken"], method="PUT")
+        check(f"a customer may not change a price: 403 api.FORBIDDEN (got {status})",
+              status == 403 and json.loads(body).get("code") == "api.FORBIDDEN")
+    status, body = call(STORE_A, price_path, {"price": 12.34}, token=admin["accessToken"], method="PUT")
+    check(f"admin changes a price on A (got {status})", status == 200 and json.loads(body).get("price") == 12.34)
+    _, seen = call(STORE_B, f"/api/products/{product['id']}", token=admin["accessToken"])
+    check("and B reads the new price", json.loads(seen).get("price") == 12.34)
+    call(STORE_A, price_path, {"price": product["price"]}, token=admin["accessToken"], method="PUT")
 
 statuses = [call(NGINX, "/api/auth/challenge", {"userName": "nobody"})[0] for _ in range(100)]
 check(f"nginx limits /api/auth per address ({statuses.count(429)} of 100 answered 429)", 429 in statuses)

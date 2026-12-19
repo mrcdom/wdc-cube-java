@@ -31,7 +31,9 @@ export const ProductScope = {
   CLASS_ID: "48b693f67410",
   ON_OPEN_PRODUCTS: 1,
   ON_ADD_TO_CART: 2,
+  ON_CHANGE_PRICE: 3,
   P_QUANTITY: "p.quantity",
+  P_PRICE: "p.price",
 } as const
 
 export const ProductsPanelScope = {
