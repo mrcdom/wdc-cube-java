@@ -102,9 +102,13 @@ public class RemoteSessionLifecycleTest {
         return "http://127.0.0.1:" + javalin.port();
     }
 
-    private static Socket open(String appId) {
+    private static Socket open(String appId, String... headers) {
         var listener = new Socket();
-        listener.ws = HTTP.newWebSocketBuilder()
+        var builder = HTTP.newWebSocketBuilder();
+        for (int i = 0; i < headers.length; i += 2) {
+            builder.header(headers[i], headers[i + 1]);
+        }
+        listener.ws = builder
                 .buildAsync(URI.create(base().replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
                 .join();
         return listener;
@@ -292,6 +296,29 @@ public class RemoteSessionLifecycleTest {
             };
             finish.countDown();
         }
+    }
+
+    /**
+     * The client's address is the one the proxy in front saw ({@code X-Real-IP}), or the connection's own; never what
+     * the client wrote in {@code X-Forwarded-For}, to which a proxy only appends.
+     */
+    @Test
+    public void theClientAddress_isNotTheOneTheClientChose() throws Exception {
+        assertEquals("with no proxy", "127.0.0.1", clientIpWith("X-Forwarded-For", "203.0.113.9"));
+        assertEquals("through a proxy", "198.51.100.7", clientIpWith("X-Forwarded-For", "203.0.113.9, 198.51.100.7",
+                "X-Real-IP", "198.51.100.7"));
+    }
+
+    private static String clientIpWith(String... headers) throws Exception {
+        var appId = newSessionId();
+        var tab = open(appId, headers);
+        tab.handshake();
+        tab.send("{\"requestId\":0,\"event\":[]}");
+        assertNotNull("the session is made", tab.next(m -> m.has("requestId")));
+        var clientIp = registry.get(appId)
+                .getClientIp();
+        tab.close();
+        return clientIp;
     }
 
     /**

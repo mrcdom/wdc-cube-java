@@ -339,9 +339,11 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         if (request == null) {
             return "127.0.0.1";
         }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+        // X-Real-IP, which the proxy in front overwrites with the address that connected to it. The first item of
+        // X-Forwarded-For will not do: a proxy appends to what the client sent, so the client chooses it.
+        String realIp = request.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
         }
         return request.getRemoteAddr();
     }

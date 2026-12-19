@@ -65,6 +65,7 @@ public interface RemoteApplication {
         return getSupport().detachWsSession(wsSessionId);
     }
 
+    /** The client's address: the {@code X-Real-IP} the proxy in front sets or, with none, the connection's own. */
     default String getClientIp() {
         return getSupport().getClientIp();
     }

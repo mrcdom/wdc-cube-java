@@ -910,11 +910,11 @@ public class RemoteApplicationSupport {
     }
     
     private static String resolveClientIp(WsContext ctx) {
-        var fwd = ctx.header("X-Forwarded-For");
-        if (StringUtils.isNotBlank(fwd)) {
-            // X-Forwarded-For may come as "client, proxy1, proxy2" — the first one is kept.
-            int comma = fwd.indexOf(',');
-            return comma > 0 ? fwd.substring(0, comma).trim() : fwd.trim();
+        // X-Real-IP, which the proxy in front overwrites with the address that connected to it. The first item of
+        // X-Forwarded-For will not do: a proxy appends to what the client sent, so the client chooses it.
+        var realIp = ctx.header("X-Real-IP");
+        if (StringUtils.isNotBlank(realIp)) {
+            return realIp.trim();
         }
         try {
             // Jetty 12 (websocket-jetty-api 12.x): getRemoteSocketAddress(), not getRemoteAddress().
