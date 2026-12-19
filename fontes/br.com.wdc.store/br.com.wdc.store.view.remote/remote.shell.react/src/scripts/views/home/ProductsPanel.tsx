@@ -1,15 +1,19 @@
 import React, { ReactNode } from "react"
 import clsx from "clsx"
-import { type ViewProps } from "@root/bridge"
+import type { ViewProps } from "@root/bridge"
 import { BaseViewClass, BasePanelClass } from "@root/utils/ViewUtils"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./home-sel"
-import * as Contract from "@root/generated/view-contract"
+import {
+  ProductsPanelEmitter,
+  type ProductsPanelState,
+} from "@root/generated/contract/presenter/restricted/home/HomeScope"
+import type { ProductInfo } from "@root/generated/contract/presenter/restricted/products/structs/ProductInfo"
 
 // :: View
 
-class ProductPanelClass extends BaseViewClass<ViewProps, Contract.ProductsPanelScopeState> {
+class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelState> {
   override render({ className }: ViewProps): React.ReactNode {
     const { vsid, scope } = this
 
@@ -28,18 +32,20 @@ class ProductPanelClass extends BaseViewClass<ViewProps, Contract.ProductsPanelS
     )
   }
 }
-export default BaseViewClass.FC(ProductPanelClass, Contract.ProductsPanelScope.CLASS_ID)
+export default BaseViewClass.FC(ProductPanelClass, ProductsPanelEmitter.CLASS_ID)
 
 // :: Internal - ProductCard
 
 type ProductCardProps = {
   vsid: string
-  product: Contract.ProductInfo
+  product: ProductInfo
 }
 
 class ProductCardClass extends BasePanelClass<ProductCardProps> {
+  readonly send = new ProductsPanelEmitter(this)
+
   vsid!: string
-  product!: Contract.ProductInfo
+  product!: ProductInfo
 
   override render({ vsid, product }: ProductCardProps): React.ReactNode {
     this.vsid = vsid
@@ -61,8 +67,8 @@ class ProductCardClass extends BasePanelClass<ProductCardProps> {
   // :: Emissors
 
   emitOpenProduct = () => {
-    const { vsid, product } = this
-    Contract.ProductsPanelScope.onOpenProduct(vsid, product.id)
+    const { product } = this
+    this.send.onOpenProduct(product.id)
   }
 }
 

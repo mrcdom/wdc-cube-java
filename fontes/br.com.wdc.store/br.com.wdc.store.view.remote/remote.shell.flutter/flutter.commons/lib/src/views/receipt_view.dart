@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/receipt/receipt_scope.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../widgets/page_card.dart';
@@ -14,16 +14,18 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class ReceiptView extends BaseView {
   const ReceiptView({super.key, required super.vsid});
 
-  static const viewId = ReceiptScope.classId;
+  static const viewId = ReceiptEmitter.classId;
 
   @override
   State<ReceiptView> createState() => _ReceiptViewState();
 }
 
 class _ReceiptViewState extends BaseViewState<ReceiptView> {
+  late final send = ReceiptEmitter(this);
+
   @override
   Widget build(BuildContext context) {
-    final state = ReceiptScopeState(scope);
+    final state = ReceiptState(scope);
     final receipt = state.receipt;
     final notifySuccess = state.notifySuccess == true;
     final items = receipt?.items ?? [];
@@ -156,6 +158,6 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
   }
 
   void _emitOpenProducts() {
-    ReceiptScope.onOpenProducts(this);
+    send.onOpenProducts();
   }
 }

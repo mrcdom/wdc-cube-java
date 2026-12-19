@@ -15,9 +15,10 @@ import org.junit.Test;
 import br.com.wdc.store.scripts.codegen.GenerateViewContract;
 
 /**
- * The remote views' contract each client compiles against ({@code StoreViewContract}, {@code view-contract.ts},
- * {@code view_contract.dart}) is the one the presentation's scopes declare. When a scope changes its events, their
- * values or its class id, run {@code GenerateViewContract} and commit what it writes.
+ * The remote views' contract each client compiles against is the one the presentation's scopes declare: one file per
+ * top-level scope and per structure, under {@code generated/contract} (React, Flutter) and {@code <client>.contract}
+ * (the Java clients). When a scope changes its events, their values, its fields or its class id, run
+ * {@code GenerateViewContract} and commit what it writes.
  */
 public class ViewContractTest {
 
@@ -25,10 +26,25 @@ public class ViewContractTest {
 
     @Test
     public void theCommittedContractMatchesTheScopes() throws IOException {
-        for (var file : GenerateViewContract.render(FONTES).entrySet()) {
-            var onDisk = Files.readString(FONTES.resolve(file.getKey()), StandardCharsets.UTF_8);
+        var output = GenerateViewContract.render(FONTES);
+        for (var file : output.files().entrySet()) {
+            var path = FONTES.resolve(file.getKey());
+            assertTrue(file.getKey() + " is missing: run GenerateViewContract", Files.isRegularFile(path));
+            var onDisk = Files.readString(path, StandardCharsets.UTF_8);
             assertEquals(file.getKey() + " is stale: run GenerateViewContract", file.getValue(), onDisk);
         }
+        assertEquals("No scope makes these files any more: run GenerateViewContract, which deletes them",
+                java.util.List.of(), GenerateViewContract.leftOvers(FONTES, output));
+    }
+
+    @Test
+    public void eachTopLevelScope_isAFileOfItsOwn_withTheScopesNestedInIt() {
+        var files = GenerateViewContract.render(FONTES).files().keySet().stream().map(Path::toString).toList();
+        var cart = "presenter/restricted/cart/";
+        assertTrue(files.stream().anyMatch(f -> f.endsWith("generated/contract/" + cart + "CartScope.ts")));
+        assertTrue(files.stream().anyMatch(f -> f.endsWith("generated/contract/" + cart + "cart_scope.dart")));
+        assertTrue(files.stream().anyMatch(f -> f.endsWith("/contract/" + cart + "CartScopeContract.java")));
+        assertFalse("the cart row goes in its owner's file", files.stream().anyMatch(f -> f.contains("CartItemScope")));
     }
 
     @Test

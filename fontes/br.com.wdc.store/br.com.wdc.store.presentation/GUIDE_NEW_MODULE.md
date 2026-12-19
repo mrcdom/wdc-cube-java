@@ -222,7 +222,7 @@ A 12-character hexadecimal identifier, unique among scopes (e.g. `"d1e2f3a4b5c6"
 The code goes in the event's declaration in the scope (Step 1.2), along with how to read the values from the `formData` the client sends: `public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));`. The presenter binds it on the field (`this.scope.onRemoveItem.bind(this::onRemoveItem)`, Step 1.3).
 
 - `FormParam.asLong/asInteger/asString(name)` cover the common cases; `FormParam.of(name, conversion)` covers a value with a conversion of its own; `FormParam.ciphered(name)` covers a text the client ciphers with its connection's key (the login password: `eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))`).
-- The code is the contract with the remote clients: the shells send it with the sender generated from the scope (`GenerateViewContract`, ADR 0051): `CartScope.onRemoveItem(vsid, itemId)` in React, `CartScope.onRemoveItem(this, itemId)` in Flutter, `StoreViewContract.CartScope.onRemoveItem(sink, itemId)` in the Java shells, and read the scope through its generated state type (`CartScopeState`, `StoreViewContract.CartScope.State`). Run the generator after declaring the event. A code declared twice fails when the scope is made; a code the scope does not declare, an event no presenter bound, or a value that does not decode is the client's mistake (`ClientInputException`). Each event is the value of a final field: `DeclaredEvents` fails on a non-final one (ADR 0045).
+- The code is the contract with the remote clients: the shells send it with the sender generated from the scope (`GenerateViewContract`, ADR 0051): `CartEvents.onRemoveItem(vsid, itemId)` in React, `CartEvents.onRemoveItem(this, itemId)` in Flutter, `CartScopeContract.CartEvents.onRemoveItem(sink, itemId)` in the Java shells, and read the scope through its generated state type (`CartState`, `CartScopeContract.CartState`), each from the file generated for the scope (`generated/contract/presenter/restricted/cart/CartScope.ts`). Run the generator after declaring the event. A code declared twice fails when the scope is made; a code the scope does not declare, an event no presenter bound, or a value that does not decode is the client's mistake (`ClientInputException`). Each event is the value of a final field: `DeclaredEvents` fails on a non-final one (ADR 0045).
 - The local views (Vaadin, SWT, teavm.web) do not use the code: they call `scope.onRemoveItem.run(id)` directly.
 
 ### 3.3 The skeleton
@@ -260,13 +260,15 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import { t, tm } from "@root/utils/I18n" // over the generated messages.ts
-import { WishlistScope, type WishlistScopeState } from "@root/generated/view-contract"
+import { WishlistEmitter, type WishlistState } from "@root/generated/contract/presenter/restricted/wishlist/WishlistScope"
 
 // :: View
 
-class WishlistViewClass extends BaseViewClass<ViewProps, WishlistScopeState> {
+class WishlistViewClass extends BaseViewClass<ViewProps, WishlistState> {
+  readonly send = new WishlistEmitter(this)
+
   override render({ className }: ViewProps) {
-    const { scope, vsid } = this
+    const { scope, send } = this
 
     return (
       <div className={className}>
@@ -279,13 +281,13 @@ class WishlistViewClass extends BaseViewClass<ViewProps, WishlistScopeState> {
             <span>
               {item.name} — {NumberUtils.formatCurrency(item.price)}
             </span>
-            <ActionButton quiet size="s" onClick={() => WishlistScope.onRemoveItem(vsid, item.id)}>
+            <ActionButton quiet size="s" onClick={() => send.onRemoveItem(item.id)}>
               {t("wishlist.remove")}
             </ActionButton>
           </div>
         ))}
 
-        <Button variant="accent" onClick={() => WishlistScope.onOpenProducts(vsid)}>
+        <Button variant="accent" onClick={() => send.onOpenProducts()}>
           {t("wishlist.back")}
         </Button>
       </div>
@@ -293,13 +295,13 @@ class WishlistViewClass extends BaseViewClass<ViewProps, WishlistScopeState> {
   }
 }
 
-export default BaseViewClass.FC(WishlistViewClass, WishlistScope.CLASS_ID)
+export default BaseViewClass.FC(WishlistViewClass, WishlistEmitter.CLASS_ID)
 ```
 
 **Important rules:**
-- Run `GenerateViewContract` after declaring the scope (Step 1.2): it writes `WishlistScopeState` (the fields the `ScopeSerializer` writes, typed, with their javadoc; `items` typed by its structure) and `WishlistScope`, with the class id and a sender per event.
-- An event goes with its sender, `WishlistScope.onRemoveItem(vsid, itemId)`: it sets the form data under the names the `FormParam`s read (`"p.itemId"`), ciphered where the scope says so, and submits the code. A view never names a code or a form data name.
-- The view registers under `WishlistScope.CLASS_ID`, never a literal.
+- Run `GenerateViewContract` after declaring the scope (Step 1.2): it writes `WishlistState` (the fields the `ScopeSerializer` writes, typed, with their javadoc; `items` typed by its structure) and `WishlistEmitter`, with the class id and a sender per event.
+- The view makes its emitter once, bound to itself (`readonly send = new WishlistEmitter(this)`), and an event goes with its sender, `send.onRemoveItem(itemId)`: it sets the form data of the view's scope under the names the `FormParam`s read (`"p.itemId"`), ciphered where the scope says so, and submits the code. A view never names a code or a form data name.
+- The view registers under `WishlistEmitter.CLASS_ID`, never a literal.
 - Texts come from the catalog (`t(key)`, `tm(message)`), with each key in every language of [`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md), and colors from the design tokens of [`br.com.wdc.store.design`](../br.com.wdc.store.design/README.md) (the generated `_tokens.scss`), never literals
 
 ### 4.2 Register the view

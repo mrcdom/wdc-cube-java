@@ -5,9 +5,9 @@ import com.codename1.ui.Container;
 import com.codename1.ui.layouts.BorderLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.RootScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.RootScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Json;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
@@ -43,7 +43,7 @@ public class RootCn1View extends AbstractCn1View {
      */
     @Override
     public void doUpdate() {
-        RootScope.State state = new RootScope.State(scope());
+        RootScopeContract.RootState state = new RootScopeContract.RootState(scope());
         int errorSeq = Json.intOf(state.errorSeq());
         if (errorSeq != shownErrorSeq) {
             shownErrorSeq = errorSeq;

@@ -9,9 +9,10 @@ import com.codename1.ui.layouts.BorderLayout;
 import com.codename1.ui.layouts.BoxLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.CartItemScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.cart.CartScopeContract.CartItemEmitter;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.cart.CartScopeContract.CartItemState;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Guard;
 import br.com.wdc.store.view.remote.shell.cn1.util.Json;
@@ -35,6 +36,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * </p>
  */
 public class CartItemCn1View extends AbstractCn1View {
+
+    private final CartItemEmitter send = new CartItemEmitter(sink);
 
 
     private static final CartSel sel = CartSel.INSTANCE;
@@ -75,7 +78,7 @@ public class CartItemCn1View extends AbstractCn1View {
         subtotal = Guard.text(subtotalComp);
 
         removeComp = new IconButton(sel.CART_REMOVE_BTN, FontImage.MATERIAL_CLOSE, 3f, Px.mm(REMOVE_BTN_MM),
-                () -> CartItemScope.onRemove(sink));
+                () -> send.onRemove());
 
         shell = new Slot();
         return shell;
@@ -123,7 +126,7 @@ public class CartItemCn1View extends AbstractCn1View {
     @Override
     public void doUpdate() {
         layout();
-        CartItemScope.State state = new CartItemScope.State(scope());
+        CartItemState state = new CartItemState(scope());
         currentQty = Json.intOf(state.quantity());
         name.accept(Json.text(state.name()));
         stepper.setValue(currentQty);
@@ -131,6 +134,6 @@ public class CartItemCn1View extends AbstractCn1View {
     }
 
     private void modifyQuantity(int quantity) {
-        CartItemScope.onModifyQuantity(sink, quantity);
+        send.onModifyQuantity(quantity);
     }
 }

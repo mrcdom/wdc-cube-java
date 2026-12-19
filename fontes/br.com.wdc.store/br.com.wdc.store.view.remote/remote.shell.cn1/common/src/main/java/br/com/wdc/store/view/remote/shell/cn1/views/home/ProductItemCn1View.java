@@ -9,8 +9,8 @@ import com.codename1.ui.geom.Dimension;
 import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractItemCn1View;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.products.structs.ProductInfoContract;
 import br.com.wdc.store.view.remote.shell.cn1.util.Clickable;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Guard;
@@ -20,7 +20,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Money;
 import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 
 /** Product card: image (gradient background) + name + price; the whole card opens the detail. */
-public class ProductItemCn1View extends AbstractItemCn1View<Structs.ProductInfo> {
+public class ProductItemCn1View extends AbstractItemCn1View<ProductInfoContract> {
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 

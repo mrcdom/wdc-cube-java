@@ -13,9 +13,9 @@ import com.codename1.ui.layouts.FlowLayout;
 import com.codename1.ui.plaf.RoundBorder;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.CartScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.cart.CartScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Colors;
@@ -33,6 +33,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * (name | stepper | subtotal | remove), with total and actions (Continue shopping / Checkout).
  */
 public class CartCn1View extends AbstractCn1View {
+
+    private final CartScopeContract.CartEmitter send = new CartScopeContract.CartEmitter(sink);
 
     private static final CartSel sel = CartSel.INSTANCE;
 
@@ -95,7 +97,7 @@ public class CartCn1View extends AbstractCn1View {
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.CART_VIEW_PRODUCTS));
-                    b.addActionListener(e -> CartScope.onOpenProducts(sink));
+                    b.addActionListener(e -> send.onOpenProducts());
                     FontImage.setMaterialIcon(b, FontImage.MATERIAL_VIEW_MODULE, 3.5f);
                 });
             });
@@ -121,11 +123,11 @@ public class CartCn1View extends AbstractCn1View {
             dom.container(new FlowLayout(Component.CENTER, Component.CENTER), null, actions -> {
                 actions.setUIID(sel.CART_ACTIONS);
                 dom.add(new BackButton(Texts.text(StoreMessages.CART_CONTINUE_SHOPPING),
-                        () -> CartScope.onOpenProducts(sink)), null);
+                        () -> send.onOpenProducts()), null);
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.CART_CHECKOUT));
-                    b.addActionListener(e -> CartScope.onBuy(sink));
+                    b.addActionListener(e -> send.onBuy());
                     FontImage.setMaterialIcon(b, FontImage.MATERIAL_CHECK_CIRCLE, 3.5f);
                 });
             });
@@ -134,7 +136,7 @@ public class CartCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        CartScope.State state = new CartScope.State(scope());
+        CartScopeContract.CartState state = new CartScopeContract.CartState(scope());
         showError(state.error()); // the presenter's error, if any, as a toast
         // The rows are views of their own (CartItemCn1View), referenced by id in cart order
         List<String> rowIds = state.rowsViewIds();

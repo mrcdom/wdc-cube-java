@@ -14,9 +14,9 @@ import com.codename1.ui.layouts.LayeredLayout;
 import com.codename1.ui.plaf.RoundBorder;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.HomeScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Colors;
@@ -37,6 +37,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * </ul>
  */
 public class HomeCn1View extends AbstractCn1View {
+
+    private final HomeScopeContract.HomeEmitter send = new HomeScopeContract.HomeEmitter(sink);
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
@@ -82,7 +84,7 @@ public class HomeCn1View extends AbstractCn1View {
                 dom.container(new FlowLayout(Component.LEFT, Component.CENTER), BorderLayout.WEST, west -> {
                     dom.button(b -> {
                         b.setUIID(sel.APP_BAR_BTN);
-                        b.addActionListener(e -> HomeScope.onExit(sink));
+                        b.addActionListener(e -> send.onExit());
                         FontImage.setMaterialIcon(b, FontImage.MATERIAL_LOGOUT, 5f);
                     });
                     greetBox = dom.boxY(greet -> {
@@ -128,7 +130,7 @@ public class HomeCn1View extends AbstractCn1View {
                     dom.container(new LayeredLayout(), null, wrap -> {
                         Button cartBtn = dom.button(b -> {
                             b.setUIID(sel.APP_BAR_BTN);
-                            b.addActionListener(e -> HomeScope.onOpenCart(sink));
+                            b.addActionListener(e -> send.onOpenCart());
                             FontImage.setMaterialIcon(b, FontImage.MATERIAL_SHOPPING_CART, 5f);
                         });
                         cartText = Guard.text(cartBtn); // Button is-a Label
@@ -201,7 +203,7 @@ public class HomeCn1View extends AbstractCn1View {
         refreshTabs();
         // local interaction (no server round trip): marks dirty only the panel that became visible
         // — e.g.: the history recomputes its capacity now that it has a height.
-        HomeScope.State state = new HomeScope.State(scope());
+        HomeScopeContract.HomeState state = new HomeScopeContract.HomeState(scope());
         AbstractCn1View panel = childView(Json.text(products ? state.productsPanelViewId() : state.purchasesPanelViewId()));
         if (panel != null) {
             app.markDirty(panel);
@@ -220,7 +222,7 @@ public class HomeCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        HomeScope.State state = new HomeScope.State(scope());
+        HomeScopeContract.HomeState state = new HomeScopeContract.HomeState(scope());
         showError(state.error()); // the presenter's error, if any, as a toast
         boolean wide = app.isExpanded();
         layoutSplit();                       // rebuilds the split if the mode changed

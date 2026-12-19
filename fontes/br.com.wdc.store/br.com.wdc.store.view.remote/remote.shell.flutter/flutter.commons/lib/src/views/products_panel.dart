@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/home/home_scope.dart';
+import '../generated/contract/presenter/restricted/products/structs/product_info.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../utils/url_utils.dart';
@@ -13,16 +14,18 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class ProductsPanel extends BaseView {
   const ProductsPanel({super.key, required super.vsid});
 
-  static const viewId = ProductsPanelScope.classId;
+  static const viewId = ProductsPanelEmitter.classId;
 
   @override
   State<ProductsPanel> createState() => _ProductsPanelState();
 }
 
 class _ProductsPanelState extends BaseViewState<ProductsPanel> {
+  late final send = ProductsPanelEmitter(this);
+
   @override
   Widget build(BuildContext context) {
-    final products = ProductsPanelScopeState(scope).products ?? [];
+    final products = ProductsPanelState(scope).products ?? [];
 
     if (products.isEmpty) {
       return Center(child: Text(StoreI18n.text(MessageKeys.homeNoProducts)));
@@ -56,7 +59,7 @@ class _ProductsPanelState extends BaseViewState<ProductsPanel> {
   }
 
   void _emitOpenProduct(ProductInfo product) {
-    ProductsPanelScope.onOpenProduct(this, product.id);
+    send.onOpenProduct(product.id);
   }
 }
 

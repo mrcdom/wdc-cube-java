@@ -6,11 +6,13 @@ import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
 import { t, tm } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { CartEmitter, type CartState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 
 // :: View
 
-class CartViewClass extends BaseViewClass<ViewProps, Contract.CartScopeState> {
+class CartViewClass extends BaseViewClass<ViewProps, CartState> {
+  readonly send = new CartEmitter(this)
+
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -106,12 +108,12 @@ class CartViewClass extends BaseViewClass<ViewProps, Contract.CartScopeState> {
   // :: Emissors
 
   readonly emitBack = () => {
-    Contract.CartScope.onOpenProducts(this.vsid)
+    this.send.onOpenProducts()
   }
 
   readonly emitBuy = () => {
-    Contract.CartScope.onBuy(this.vsid)
+    this.send.onBuy()
   }
 }
 
-export default BaseViewClass.FC(CartViewClass, Contract.CartScope.CLASS_ID)
+export default BaseViewClass.FC(CartViewClass, CartEmitter.CLASS_ID)

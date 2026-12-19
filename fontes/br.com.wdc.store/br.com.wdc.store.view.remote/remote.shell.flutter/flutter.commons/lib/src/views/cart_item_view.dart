@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
-import '../generated/view_contract.dart';
+import '../generated/contract/presenter/restricted/cart/cart_scope.dart';
 import '../utils/format_utils.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 
@@ -10,16 +10,18 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class CartItemView extends BaseView {
   const CartItemView({super.key, required super.vsid});
 
-  static const viewId = CartItemScope.classId;
+  static const viewId = CartItemEmitter.classId;
 
   @override
   State<CartItemView> createState() => _CartItemViewState();
 }
 
 class _CartItemViewState extends BaseViewState<CartItemView> {
+  late final send = CartItemEmitter(this);
+
   @override
   Widget build(BuildContext context) {
-    final state = CartItemScopeState(scope);
+    final state = CartItemState(scope);
     final name = state.name ?? '';
     final price = state.price ?? 0.0;
     final quantity = state.quantity ?? 0;
@@ -61,8 +63,8 @@ class _CartItemViewState extends BaseViewState<CartItemView> {
   }
 
   void _emitModifyQuantity(int quantity) {
-    CartItemScope.onModifyQuantity(this, quantity);
+    send.onModifyQuantity(quantity);
   }
 
-  void _emitRemove() => CartItemScope.onRemove(this);
+  void _emitRemove() => send.onRemove();
 }

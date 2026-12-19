@@ -7,22 +7,23 @@ import java.util.concurrent.TimeoutException;
 
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.ProductsPanelScope;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.Structs;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.home.HomeScopeContract.ProductsPanelEmitter;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.home.HomeScopeContract.ProductsPanelState;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.products.structs.ProductInfoContract;
 
 /**
- * Client mirror of {@code ProductsPanelPresenter} (classId {@value ProductsPanelScope#CLASS_ID}).
+ * Client mirror of {@code ProductsPanelPresenter} (classId {@value ProductsPanelEmitter#CLASS_ID}).
  * <p>
- * Events: {@link ProductsPanelScope}.
+ * Events: {@link ProductsPanelEmitter}.
  */
 public class ProductsPanelPresenterClient extends StorePresenterClient {
 
     public static Optional<ProductsPanelPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(ProductsPanelScope.CLASS_ID, ProductsPanelPresenterClient.class);
+        return client.firstPresenterByClass(ProductsPanelEmitter.CLASS_ID, ProductsPanelPresenterClient.class);
     }
 
     public static List<ProductsPanelPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(ProductsPanelScope.CLASS_ID, ProductsPanelPresenterClient.class);
+        return client.presentersByClass(ProductsPanelEmitter.CLASS_ID, ProductsPanelPresenterClient.class);
     }
 
     public ProductsPanelPresenterClient(HostClient client, String vsid) {
@@ -33,13 +34,13 @@ public class ProductsPanelPresenterClient extends StorePresenterClient {
 
     /** Triggers {@code ProductsPanelPresenter.onOpenProduct(productId)}. */
     public HostResponse onOpenProduct(long productId) throws InterruptedException, TimeoutException {
-        return send(sink -> ProductsPanelScope.onOpenProduct(sink, productId));
+        return send(sink -> new ProductsPanelEmitter(sink).onOpenProduct(productId));
     }
 
     // :: Scope accessors
 
-    public List<Structs.ProductInfo> products() {
-        var products = new ProductsPanelScope.State(values()).products();
+    public List<ProductInfoContract> products() {
+        var products = new ProductsPanelState(values()).products();
         return products != null ? products : Collections.emptyList();
     }
 }

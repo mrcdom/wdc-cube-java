@@ -4,8 +4,8 @@ import static br.com.wdc.store.view.teavm.commons.Swc.spTheme;
 import static br.com.wdc.store.view.teavm.commons.VNode.clsx;
 import static br.com.wdc.store.view.teavm.commons.VNode.slot;
 
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.RootScopeContract;
 import br.com.wdc.store.view.teavm.commons.I18n;
 import br.com.wdc.store.view.teavm.commons.SelUtility;
 import br.com.wdc.store.view.teavm.commons.Toast;
@@ -17,7 +17,7 @@ import br.com.wdc.store.view.teavm.commons.VNode;
  */
 public class RootView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.RootScope.CLASS_ID;
+    public static final String VIEW_ID = RootScopeContract.RootEmitter.CLASS_ID;
 
     @SuppressWarnings({ "java:S1214", "static-access" })
     private interface Sel {
@@ -40,7 +40,7 @@ public class RootView extends AbstractRemoteView {
 
     @Override
     protected VNode render() {
-        var state = new StoreViewContract.RootScope.State(scope().getValues());
+        var state = new RootScopeContract.RootState(scope().getValues());
         var contentEl = getChildViewElement(state.contentViewId());
         // An unexpected error: a toast over the content, once per error (the count tells a new one)
         var errorSeqValue = state.errorSeq();

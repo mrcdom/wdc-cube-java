@@ -13,9 +13,9 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.LoginScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.open.login.LoginScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Colors;
@@ -32,6 +32,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * banner, "Welcome", labels and hints on the inputs and the demo access hint.
  */
 public class LoginCn1View extends AbstractCn1View {
+
+    private final LoginScopeContract.LoginEmitter send = new LoginScopeContract.LoginEmitter(sink);
 
     private static final LoginSel sel = LoginSel.INSTANCE;
 
@@ -215,13 +217,13 @@ public class LoginCn1View extends AbstractCn1View {
 
     private void doLogin() {
         // the password goes ciphered with the connection key when the message goes out
-        LoginScope.onEnter(sink, user.getText(), pass.getText());
+        send.onEnter(user.getText(), pass.getText());
     }
 
     @Override
     public void doUpdate() {
         layout(); // adapts the structure to the current mode (re-mounts only on a switch)
-        LoginScope.State state = new LoginScope.State(scope());
+        LoginScopeContract.LoginState state = new LoginScopeContract.LoginState(scope());
         Guard.visible(loading, Json.isTrue(state.loading()));
         // the presenter's message ({"key", "args"} on the wire), in the UI language
         String message = errorMessageOf(state.error());

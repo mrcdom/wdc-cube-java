@@ -6,14 +6,16 @@ import java.util.List;
 import org.teavm.jso.dom.html.HTMLElement;
 
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope;
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.cart.CartScopeContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.cart.CartSharedView;
 
 public class CartView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.CartScope.CLASS_ID;
+    public static final String VIEW_ID = CartScopeContract.CartEmitter.CLASS_ID;
+
+    private final CartScopeContract.CartEmitter send = new CartScopeContract.CartEmitter(sink);
 
     private final CartSharedView shared;
     private final CartScope adaptedScope = new CartScope();
@@ -23,8 +25,8 @@ public class CartView extends AbstractRemoteView {
 
         this.shared = new CartSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onBack = () -> StoreViewContract.CartScope.onOpenProducts(sink);
-        this.shared.onBuy = () -> StoreViewContract.CartScope.onBuy(sink);
+        this.shared.onBack = send::onOpenProducts;
+        this.shared.onBuy = send::onBuy;
         // The rows are views of their own (CartItemView), referred to by id in the cart's order
         this.shared.rowElements = this::rowElements;
     }
@@ -56,7 +58,7 @@ public class CartView extends AbstractRemoteView {
         return result;
     }
 
-    private StoreViewContract.CartScope.State state() {
-        return new StoreViewContract.CartScope.State(scope().getValues());
+    private CartScopeContract.CartState state() {
+        return new CartScopeContract.CartState(scope().getValues());
     }
 }

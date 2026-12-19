@@ -5,11 +5,13 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, FieldLabel, Textfield } from "@root/swc"
 import { t, tm } from "@root/utils/I18n"
 import Sel from "./login-sel"
-import * as Contract from "@root/generated/view-contract"
+import { LoginEmitter, type LoginState } from "@root/generated/contract/presenter/open/login/LoginScope"
 
 // :: View
 
-class LoginViewClass extends BaseViewClass<ViewProps, Contract.LoginScopeState> {
+class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
+  readonly send = new LoginEmitter(this)
+
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -167,16 +169,15 @@ class LoginViewClass extends BaseViewClass<ViewProps, Contract.LoginScopeState> 
   // :: Emissors
 
   readonly emitLogin = () => {
-    const { vsid } = this
     const userEl = this.userEl! as HTMLInputElement
     const passEl = this.passEl! as HTMLInputElement
 
     const userName = userEl.value || ""
     const password = passEl.value || ""
     // the password is ciphered with the connection key when its request goes out
-    Contract.LoginScope.onEnter(vsid, userName, password)
+    this.send.onEnter(userName, password)
     passEl.value = ""
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, Contract.LoginScope.CLASS_ID)
+export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)

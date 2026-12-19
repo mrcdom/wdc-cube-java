@@ -7,22 +7,23 @@ import java.util.concurrent.TimeoutException;
 
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.PurchasesPanelScope;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.Structs;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.home.HomeScopeContract.PurchasesPanelEmitter;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.home.HomeScopeContract.PurchasesPanelState;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.home.structs.PurchaseInfoContract;
 
 /**
- * Client mirror of {@code PurchasesPanelPresenter} (classId {@value PurchasesPanelScope#CLASS_ID}).
+ * Client mirror of {@code PurchasesPanelPresenter} (classId {@value PurchasesPanelEmitter#CLASS_ID}).
  * <p>
- * Events: {@link PurchasesPanelScope}.
+ * Events: {@link PurchasesPanelEmitter}.
  */
 public class PurchasesPanelPresenterClient extends StorePresenterClient {
 
     public static Optional<PurchasesPanelPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(PurchasesPanelScope.CLASS_ID, PurchasesPanelPresenterClient.class);
+        return client.firstPresenterByClass(PurchasesPanelEmitter.CLASS_ID, PurchasesPanelPresenterClient.class);
     }
 
     public static List<PurchasesPanelPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(PurchasesPanelScope.CLASS_ID, PurchasesPanelPresenterClient.class);
+        return client.presentersByClass(PurchasesPanelEmitter.CLASS_ID, PurchasesPanelPresenterClient.class);
     }
 
     public PurchasesPanelPresenterClient(HostClient client, String vsid) {
@@ -33,12 +34,12 @@ public class PurchasesPanelPresenterClient extends StorePresenterClient {
 
     /** Triggers {@code PurchasesPanelPresenter.onOpenReceipt(purchaseId)}. */
     public HostResponse onOpenReceipt(long purchaseId) throws InterruptedException, TimeoutException {
-        return send(sink -> PurchasesPanelScope.onOpenReceipt(sink, purchaseId));
+        return send(sink -> new PurchasesPanelEmitter(sink).onOpenReceipt(purchaseId));
     }
 
     /** Triggers {@code PurchasesPanelPresenter.onPageChange(page)}. */
     public HostResponse onPageChange(int page) throws InterruptedException, TimeoutException {
-        return send(sink -> PurchasesPanelScope.onPageChange(sink, page));
+        return send(sink -> new PurchasesPanelEmitter(sink).onPageChange(page));
     }
 
     /**
@@ -47,12 +48,12 @@ public class PurchasesPanelPresenterClient extends StorePresenterClient {
      */
     public HostResponse onItemSizeCapacityChanged(int capacity)
             throws InterruptedException, TimeoutException {
-        return send(sink -> PurchasesPanelScope.onItemSizeCapacityChanged(sink, capacity));
+        return send(sink -> new PurchasesPanelEmitter(sink).onItemSizeCapacityChanged(capacity));
     }
 
     // :: Scope accessors
 
-    public List<Structs.PurchaseInfo> purchases() {
+    public List<PurchaseInfoContract> purchases() {
         var purchases = state().purchases();
         return purchases != null ? purchases : Collections.emptyList();
     }
@@ -72,7 +73,7 @@ public class PurchasesPanelPresenterClient extends StorePresenterClient {
         return v != null ? v : 0;
     }
 
-    private PurchasesPanelScope.State state() {
-        return new PurchasesPanelScope.State(values());
+    private PurchasesPanelState state() {
+        return new PurchasesPanelState(values());
     }
 }

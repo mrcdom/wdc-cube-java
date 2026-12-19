@@ -2,15 +2,17 @@ package br.com.wdc.store.view.remote.shell.teavm.views.home;
 
 import org.teavm.jso.JSBody;
 
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.home.HomeScopeContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
-import br.com.wdc.store.view.teavm.commons.views.home.HomeSharedView;
 import br.com.wdc.store.view.teavm.commons.views.home.HomeSharedView.HomeViewData;
+import br.com.wdc.store.view.teavm.commons.views.home.HomeSharedView;
 
 public class HomeView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.HomeScope.CLASS_ID;
+    public static final String VIEW_ID = HomeScopeContract.HomeEmitter.CLASS_ID;
+
+    private final HomeScopeContract.HomeEmitter send = new HomeScopeContract.HomeEmitter(sink);
 
     private final HomeSharedView shared;
     private final HomeViewData viewData = new HomeViewData();
@@ -21,8 +23,8 @@ public class HomeView extends AbstractRemoteView {
         this.shared = new HomeSharedView();
         this.shared.scopeSupplier = this::buildViewData;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onExit = () -> StoreViewContract.HomeScope.onExit(sink);
-        this.shared.onOpenCart = () -> StoreViewContract.HomeScope.onOpenCart(sink);
+        this.shared.onExit = send::onExit;
+        this.shared.onOpenCart = send::onOpenCart;
         this.shared.onNavigateBack = HomeView::historyBack;
         this.shared.onPurchasesPanelVisible = () -> {
             var purchasesVsid = state().purchasesPanelViewId();
@@ -52,8 +54,8 @@ public class HomeView extends AbstractRemoteView {
         return viewData;
     }
 
-    private StoreViewContract.HomeScope.State state() {
-        return new StoreViewContract.HomeScope.State(scope().getValues());
+    private HomeScopeContract.HomeState state() {
+        return new HomeScopeContract.HomeState(scope().getValues());
     }
 
     @JSBody(params = {}, script = "history.back();")

@@ -53,8 +53,8 @@ public final class ViewContractModel {
     public record MapOf(WireType value) implements WireType {
     }
 
-    /** A JSON object of a known structure. */
-    public record StructRef(String name) implements WireType {
+    /** A JSON object of a known structure, by the name of its Java class ({@link Class#getName()}). */
+    public record StructRef(String javaName) implements WireType {
     }
 
     /** What the wire cannot tell. */
@@ -73,12 +73,17 @@ public final class ViewContractModel {
     }
 
     /** A structure the scopes carry: a record or a class with public fields. */
-    public record Struct(String name, String doc, List<WireField> fields) {
+    public record Struct(Class<?> type, String doc, List<WireField> fields) {
+
+        /** Its simple name, which the clients give it. */
+        public String name() {
+            return type.getSimpleName();
+        }
     }
 
     private final SourceDocs docs;
 
-    /** The structures met, by name, in the order met. */
+    /** The structures met, by the name of their Java class, in the order met. */
     final Map<String, Struct> structs = new LinkedHashMap<>();
 
     private final Map<String, Type> structTypes = new HashMap<>();
@@ -275,12 +280,12 @@ public final class ViewContractModel {
             }
             resolved = new Resolved(raw, concrete);
         }
-        var name = raw.getSimpleName();
+        var name = raw.getName();
         var known = structTypes.get(name);
         if (known != null) {
             if (!sameType(known, resolved)) {
                 throw new IllegalStateException("The structure " + name + " goes out as two types (" + known.getTypeName()
-                        + ", " + resolved.getTypeName() + "): the contract names each structure by its simple name");
+                        + ", " + resolved.getTypeName() + "): the contract gives each class one type");
             }
             return new StructRef(name);
         }
@@ -302,7 +307,7 @@ public final class ViewContractModel {
                         field.getType().isPrimitive(), docOf(field.getDeclaringClass(), field.getName())));
             }
         }
-        structs.put(name, new Struct(name, docOf(raw), List.copyOf(fields)));
+        structs.put(name, new Struct(raw, docOf(raw), List.copyOf(fields)));
         return new StructRef(name);
     }
 

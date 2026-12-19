@@ -3,6 +3,7 @@ package br.com.wdc.store.view.remote.shell.swt;
 import br.com.wdc.framework.cube.Scope;
 
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
 import br.com.wdc.store.view.swt.AbstractViewSwt;
 
 /**
@@ -23,9 +24,8 @@ interface RemoteViewContext {
 	<S extends Scope> S drawnBy(S scope, String vsid);
 
 	/**
-	 * Where the events of the view of the given vsid go: the generated senders of {@link StoreViewContract} write to
-	 * it.
+	 * Where the events of the view of the given vsid go: the generated senders of the view contract write to it.
 	 */
-	StoreViewContract.EventSink sink(String vsid);
+	ViewContract.EventSink sink(String vsid);
 
 }

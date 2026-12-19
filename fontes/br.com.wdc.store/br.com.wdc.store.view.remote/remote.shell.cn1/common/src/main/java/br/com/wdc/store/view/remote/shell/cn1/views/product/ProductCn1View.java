@@ -12,18 +12,18 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.ProductScope;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.products.ProductScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.products.structs.ProductInfoContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Guard;
 import br.com.wdc.store.view.remote.shell.cn1.util.Images;
 import br.com.wdc.store.view.remote.shell.cn1.util.Json;
-import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 import br.com.wdc.store.view.remote.shell.cn1.util.Money;
+import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.BackButton;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.HtmlText;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.QtyStepper;
@@ -36,6 +36,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * may change it ({@code priceEditable}), a "New price" field and a "Change price" button.
  */
 public class ProductCn1View extends AbstractCn1View {
+
+    private final ProductScopeContract.ProductEmitter send = new ProductScopeContract.ProductEmitter(sink);
 
     private static final ProductSel sel = ProductSel.INSTANCE;
 
@@ -92,7 +94,7 @@ public class ProductCn1View extends AbstractCn1View {
             // actions: Back + Add to Cart
             dom.container(new FlowLayout(Component.CENTER, Component.CENTER), null, actions -> {
                 dom.add(new BackButton(Texts.text(StoreMessages.PRODUCT_BACK),
-                        () -> ProductScope.onOpenProducts(sink)), null);
+                        () -> send.onOpenProducts()), null);
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.PRODUCT_ADD_TO_CART));
@@ -190,20 +192,20 @@ public class ProductCn1View extends AbstractCn1View {
     }
 
     private void addToCart() {
-        ProductScope.onAddToCart(sink, quantity);
+        send.onAddToCart(quantity);
     }
 
     private void changePrice() {
-        ProductScope.onChangePrice(sink, newPrice.getText());
+        send.onChangePrice(newPrice.getText());
     }
 
     @Override
     public void doUpdate() {
-        ProductScope.State state = new ProductScope.State(scope());
+        ProductScopeContract.ProductState state = new ProductScopeContract.ProductState(scope());
         showError(state.error()); // the presenter's error, if any, as a toast
         layout(); // adapts the price/image arrangement to the mode (re-mounts only on a switch)
 
-        Structs.ProductInfo p = state.product();
+        ProductInfoContract p = state.product();
         long id = p != null ? p.id() : 0L;
         if (id != currentId) {
             currentId = id;

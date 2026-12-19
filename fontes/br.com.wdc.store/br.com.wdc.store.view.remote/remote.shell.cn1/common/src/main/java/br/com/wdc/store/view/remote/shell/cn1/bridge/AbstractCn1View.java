@@ -9,8 +9,9 @@ import com.codename1.components.ToastBar;
 import com.codename1.ui.Container;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.EventSink;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
+import br.com.wdc.store.view.remote.shell.cn1.contract.ViewContract.EventSink;
+import br.com.wdc.store.view.remote.shell.cn1.contract.br.com.wdc.framework.cube.ScopeErrorContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.br.com.wdc.store.i18n.MessageContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 
 /**
@@ -20,8 +21,8 @@ import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
  *
  * <p>
  * Being a <b>remote</b> shell, the scope comes from the bridge as JSON ({@link #scope()}, read through the
- * {@code State} that {@code StoreViewContract} generates for it) and events go through the bridge by the
- * generated senders, given {@link #sink}. Parent views mount children by vsid via {@code Slot} (passing
+ * {@code State} that its generated {@code <Scope>Contract} holds) and events go through the bridge by the
+ * scope's generated emitter, built over {@link #sink}. Parent views mount children by vsid via {@code Slot} (passing
  * {@link #childElement(String)}).
  * </p>
  */
@@ -32,7 +33,7 @@ public abstract class AbstractCn1View {
     protected final StoreCn1RemoteApp app;
 
     /**
-     * Where the generated senders put this view's events: the bridge, a ciphered value as a {@link SecretValue} that
+     * Where the generated emitters put this view's events: the bridge, a ciphered value as a {@link SecretValue} that
      * the bridge ciphers with the key of the connection the message goes out on.
      */
     protected final EventSink sink = new EventSink() {
@@ -100,16 +101,16 @@ public abstract class AbstractCn1View {
         return s != null ? s : Collections.emptyMap();
     }
 
-    /** The presenter's message last shown by {@link #showError(Structs.ScopeError)}, so that a redraw does not show it again. */
+    /** The presenter's message last shown by {@link #showError(ScopeErrorContract)}, so that a redraw does not show it again. */
     private String shownError = "";
 
     /** The text of a presenter message ({@code {"key", "args"}} on the wire), in the UI language; empty when there is none. */
-    protected static String textOf(Structs.Message message) {
+    protected static String textOf(MessageContract message) {
         return Texts.message(message != null ? message.json() : null);
     }
 
     /** The message of the presenter's error ({@code {"code", "message"}} on the wire), in the UI language; empty when there is none. */
-    protected static String errorMessageOf(Structs.ScopeError error) {
+    protected static String errorMessageOf(ScopeErrorContract error) {
         return error != null ? textOf(error.message()) : "";
     }
 
@@ -117,7 +118,7 @@ public abstract class AbstractCn1View {
      * Shows the presenter's error ({@code error}, {@code {"code", "message"}} on the wire, the message {@code {"key", "args"}})
      * as a toast, in the UI language: once per message, again after the presenter clears it.
      */
-    protected void showError(Structs.ScopeError error) {
+    protected void showError(ScopeErrorContract error) {
         String message = errorMessageOf(error);
         if (!message.isEmpty() && !message.equals(shownError)) {
             ToastBar.showErrorMessage(message);

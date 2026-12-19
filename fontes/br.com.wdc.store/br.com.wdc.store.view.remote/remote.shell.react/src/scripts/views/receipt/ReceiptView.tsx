@@ -7,11 +7,13 @@ import * as NumberUtils from "@root/utils/NumberUtils"
 import * as DateUtils from "@root/utils/DateUtils"
 import Sel from "./receipt-sel"
 import { t } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { ReceiptEmitter, type ReceiptState } from "@root/generated/contract/presenter/restricted/receipt/ReceiptScope"
 
 // :: View
 
-class ReceiptViewClass extends BaseViewClass<ViewProps, Contract.ReceiptScopeState> {
+class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptState> {
+  readonly send = new ReceiptEmitter(this)
+
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -91,9 +93,8 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, Contract.ReceiptScopeSta
   // :: Emissors
 
   readonly emitOpenProducts = () => {
-    const { vsid } = this
-    Contract.ReceiptScope.onOpenProducts(vsid)
+    this.send.onOpenProducts()
   }
 }
 
-export default BaseViewClass.FC(ReceiptViewClass, Contract.ReceiptScope.CLASS_ID)
+export default BaseViewClass.FC(ReceiptViewClass, ReceiptEmitter.CLASS_ID)

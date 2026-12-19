@@ -599,13 +599,15 @@ public class CartView extends AbstractVDomView<CartScope> {
 }
 ```
 
-**view.remote / remote.shell.react** — React shell in TypeScript. Each view is a `BaseViewClass` registered under the scope's `CLASS_ID`; it renders the scope received over WebSocket, typed by the generated contract (`view-contract.ts`), and sends events back through the senders the contract generates for them. A row is a view of its own, created from its vsid:
+**view.remote / remote.shell.react** — React shell in TypeScript. Each view is a `BaseViewClass` registered under the scope's `CLASS_ID`; it renders the scope received over WebSocket, typed by the generated contract (one file per scope, `generated/contract/...`), and sends events back through the emitter the contract generates for its scope, which it holds bound to itself. A row is a view of its own, created from its vsid:
 
 ```tsx
-import * as Contract from "@root/generated/view-contract"
+import { CartEmitter, type CartState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 
-// Contract.CartScopeState: rowsViewIds, total, error ({code, message}, translated with tm(...))
-class CartViewClass extends BaseViewClass<ViewProps, Contract.CartScopeState> {
+// CartState: rowsViewIds, total, error ({code, message}, translated with tm(...))
+class CartViewClass extends BaseViewClass<ViewProps, CartState> {
+  readonly send = new CartEmitter(this)
+
   override render({ className }: ViewProps) {
     const rows = this.scope.rowsViewIds ?? []
     // ... header, error banner, empty state ...
@@ -619,30 +621,32 @@ class CartViewClass extends BaseViewClass<ViewProps, Contract.CartScopeState> {
     )
   }
 
-  readonly emitBack = () => Contract.CartScope.onOpenProducts(this.vsid)
+  readonly emitBack = () => this.send.onOpenProducts()
 
-  readonly emitBuy = () => Contract.CartScope.onBuy(this.vsid)
+  readonly emitBuy = () => this.send.onBuy()
 }
 
-export default BaseViewClass.FC(CartViewClass, Contract.CartScope.CLASS_ID)
+export default BaseViewClass.FC(CartViewClass, CartEmitter.CLASS_ID)
 ```
 
-**view.remote / remote.shell.flutter** — Flutter shell in Dart. The same WebSocket protocol, but with Flutter widgets for rendering; each view is a `BaseView` whose `State` reads the `scope` map through the generated state class and sends events through the generated senders:
+**view.remote / remote.shell.flutter** — Flutter shell in Dart. The same WebSocket protocol, but with Flutter widgets for rendering; each view is a `BaseView` whose `State` reads the `scope` map through the generated state class and sends events through the generated emitter:
 
 ```dart
 class CartView extends BaseView {
   const CartView({super.key, required super.vsid});
 
-  static const viewId = CartScope.classId;
+  static const viewId = CartEmitter.classId;
 
   @override
   State<CartView> createState() => _CartViewState();
 }
 
 class _CartViewState extends BaseViewState<CartView> {
+  late final send = CartEmitter(this);
+
   @override
   Widget build(BuildContext context) {
-    final state = CartScopeState(scope);
+    final state = CartState(scope);
     final rows = state.rowsViewIds ?? const <String>[];
     final total = state.total ?? 0.0;
     return PageCard(
@@ -653,8 +657,8 @@ class _CartViewState extends BaseViewState<CartView> {
     );
   }
 
-  void _emitBack() => CartScope.onOpenProducts(this);
-  void _emitBuy() => CartScope.onBuy(this);
+  void _emitBack() => send.onOpenProducts();
+  void _emitBuy() => send.onBuy();
 }
 ```
 

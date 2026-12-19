@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 import '../design_tokens.dart';
+import '../generated/contract/presenter/open/login/login_scope.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../widgets/error_banner.dart';
 
@@ -12,13 +12,15 @@ import '../widgets/error_banner.dart';
 class LoginView extends BaseView {
   const LoginView({super.key, required super.vsid});
 
-  static const viewId = LoginScope.classId;
+  static const viewId = LoginEmitter.classId;
 
   @override
   State<LoginView> createState() => _LoginViewState();
 }
 
 class _LoginViewState extends BaseViewState<LoginView> {
+  late final send = LoginEmitter(this);
+
   final _userController = TextEditingController();
   final _passController = TextEditingController();
 
@@ -31,7 +33,7 @@ class _LoginViewState extends BaseViewState<LoginView> {
 
   @override
   Widget build(BuildContext context) {
-    final state = LoginScopeState(scope);
+    final state = LoginState(scope);
     final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
     final loading = state.loading == true;
@@ -276,6 +278,6 @@ class _LoginViewState extends BaseViewState<LoginView> {
     final userName = _userController.text;
     final password = _passController.text;
     // The password is ciphered with the connection key when the request goes out.
-    LoginScope.onEnter(this, userName, password);
+    send.onEnter(userName, password);
   }
 }

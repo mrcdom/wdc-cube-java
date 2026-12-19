@@ -6,22 +6,22 @@ import java.util.concurrent.TimeoutException;
 
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.ProductScope;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.Structs;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.products.ProductScopeContract;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.products.structs.ProductInfoContract;
 
 /**
- * Client mirror of {@code ProductPresenter} (classId {@value ProductScope#CLASS_ID}).
+ * Client mirror of {@code ProductPresenter} (classId {@value ProductScopeContract.ProductEmitter#CLASS_ID}).
  * <p>
- * Events: {@link ProductScope}.
+ * Events: {@link ProductScopeContract.ProductEmitter}.
  */
 public class ProductPresenterClient extends StorePresenterClient {
 
     public static Optional<ProductPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(ProductScope.CLASS_ID, ProductPresenterClient.class);
+        return client.firstPresenterByClass(ProductScopeContract.ProductEmitter.CLASS_ID, ProductPresenterClient.class);
     }
 
     public static List<ProductPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(ProductScope.CLASS_ID, ProductPresenterClient.class);
+        return client.presentersByClass(ProductScopeContract.ProductEmitter.CLASS_ID, ProductPresenterClient.class);
     }
 
     public ProductPresenterClient(HostClient client, String vsid) {
@@ -36,24 +36,24 @@ public class ProductPresenterClient extends StorePresenterClient {
 
     /** Triggers {@code ProductPresenter.onOpenProducts()}. */
     public HostResponse onOpenProducts() throws InterruptedException, TimeoutException {
-        return send(sink -> ProductScope.onOpenProducts(sink));
+        return send(sink -> new ProductScopeContract.ProductEmitter(sink).onOpenProducts());
     }
 
     /** Triggers {@code ProductPresenter.onAddToCart(quantity)}. */
     public HostResponse onAddToCart(int quantity) throws InterruptedException, TimeoutException {
-        return send(sink -> ProductScope.onAddToCart(sink, quantity));
+        return send(sink -> new ProductScopeContract.ProductEmitter(sink).onAddToCart(quantity));
     }
 
     /** Triggers {@code ProductPresenter.onChangePrice(price)}, with the price as the user typed it. */
     public HostResponse onChangePrice(String price) throws InterruptedException, TimeoutException {
-        return send(sink -> ProductScope.onChangePrice(sink, price));
+        return send(sink -> new ProductScopeContract.ProductEmitter(sink).onChangePrice(price));
     }
 
     // :: Scope accessors
 
     /** The current product ({@code id}, {@code name}, {@code description}, etc.), or {@code null} when there is none. */
-    public Structs.ProductInfo product() {
-        return new ProductScope.State(values()).product();
+    public ProductInfoContract product() {
+        return new ProductScopeContract.ProductState(values()).product();
     }
 
     public Long productId() {

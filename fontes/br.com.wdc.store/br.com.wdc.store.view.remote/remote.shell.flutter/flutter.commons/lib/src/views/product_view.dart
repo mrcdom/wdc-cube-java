@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/products/product_scope.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../utils/url_utils.dart';
@@ -15,13 +15,15 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class ProductView extends BaseView {
   const ProductView({super.key, required super.vsid});
 
-  static const viewId = ProductScope.classId;
+  static const viewId = ProductEmitter.classId;
 
   @override
   State<ProductView> createState() => _ProductViewState();
 }
 
 class _ProductViewState extends BaseViewState<ProductView> {
+  late final send = ProductEmitter(this);
+
   int _localQuantity = 1;
   int? _lastProductId;
   final _priceController = TextEditingController();
@@ -34,7 +36,7 @@ class _ProductViewState extends BaseViewState<ProductView> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ProductScopeState(scope);
+    final state = ProductState(scope);
     final product = state.product;
     final name = product?.name ?? '';
     final description = product?.description ?? '';
@@ -228,14 +230,14 @@ class _ProductViewState extends BaseViewState<ProductView> {
   }
 
   void _emitAddToCart() {
-    ProductScope.onAddToCart(this, _localQuantity);
+    send.onAddToCart(_localQuantity);
   }
 
   void _emitChangePrice() {
-    ProductScope.onChangePrice(this, _priceController.text);
+    send.onChangePrice(_priceController.text);
   }
 
   void _emitGoHome() {
-    ProductScope.onOpenProducts(this);
+    send.onOpenProducts();
   }
 }

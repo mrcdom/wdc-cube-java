@@ -2,12 +2,13 @@ package br.com.wdc.store.view.remote.shell.swt;
 
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.presentation.presenter.RootScope;
+import br.com.wdc.store.view.remote.shell.swt.contract.presenter.RootScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.impl.RootViewSwt;
 
 class RootViewSwtRemote extends RootViewSwt {
 
-	public static final String CID = StoreViewContract.RootScope.CLASS_ID;
+	public static final String CID = RootScopeContract.RootEmitter.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
@@ -24,7 +25,7 @@ class RootViewSwtRemote extends RootViewSwt {
 		if (s == null) {
 			return null;
 		}
-		var state = new StoreViewContract.RootScope.State(s.values());
+		var state = new RootScopeContract.RootState(s.values());
 		var scope = new RootScope();
 		var contentId = state.contentViewId();
 		if (contentId != null) {

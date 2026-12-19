@@ -4,9 +4,9 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import GlobalSel from "@root/global-sel"
 import { t, tm } from "@root/utils/I18n"
 import { showErrorToast } from "@root/utils/Toast"
-import * as Contract from "@root/generated/view-contract"
+import { RootEmitter, type RootState } from "@root/generated/contract/presenter/RootScope"
 
-class RootViewClass extends BaseViewClass<ViewProps, Contract.RootScopeState> {
+class RootViewClass extends BaseViewClass<ViewProps, RootState> {
   /** The count of the last unexpected error shown. */
   private shownErrorSeq = 0
 
@@ -40,4 +40,4 @@ class RootViewClass extends BaseViewClass<ViewProps, Contract.RootScopeState> {
   }
 }
 
-export default BaseViewClass.FC(RootViewClass, Contract.RootScope.CLASS_ID)
+export default BaseViewClass.FC(RootViewClass, RootEmitter.CLASS_ID)

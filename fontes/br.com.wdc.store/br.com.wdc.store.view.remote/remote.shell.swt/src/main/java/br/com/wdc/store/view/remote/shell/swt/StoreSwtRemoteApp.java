@@ -29,6 +29,7 @@ import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
 import br.com.wdc.store.i18n.StoreMessages;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
 import br.com.wdc.store.view.swt.AbstractViewSwt;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.util.I18n;
@@ -313,8 +314,8 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	}
 
 	@Override
-	public StoreViewContract.EventSink sink(String vsid) {
-		return new StoreViewContract.EventSink() {
+	public ViewContract.EventSink sink(String vsid) {
+		return new ViewContract.EventSink() {
 
 			@Override
 			public void send(int code, Map<String, Object> form) {

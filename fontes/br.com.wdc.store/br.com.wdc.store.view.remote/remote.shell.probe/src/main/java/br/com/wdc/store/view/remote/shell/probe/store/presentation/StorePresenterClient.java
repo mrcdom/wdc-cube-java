@@ -7,12 +7,11 @@ import java.util.function.Consumer;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.EventSink;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.ViewContract.EventSink;
 
 /**
- * Base of the clients of the store's scopes: each event goes through the sender {@link StoreViewContract} generates
- * for it, over the form and the submit of this client, and the scope is read through the generated {@code State}.
+ * Base of the clients of the store's scopes: each event goes through the emitter its generated {@code <Scope>Contract}
+ * has for the scope, over the form and the submit of this client, and the scope is read through the generated {@code State}.
  */
 public abstract class StorePresenterClient extends AbstractPresenterClient {
 
@@ -21,14 +20,14 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
     }
 
     /**
-     * Sends the event the generated sender gives the sink, with its form data, and waits for the answer; a value the
+     * Sends the event the generated emitter gives the sink, with its form data, and waits for the answer; a value the
      * client ciphers goes ciphered with the key of the connection.
      */
     protected HostResponse send(Consumer<EventSink> sender) throws InterruptedException, TimeoutException {
         var sink = new FormSink(client);
         sender.accept(sink);
         if (sink.code == null) {
-            throw new IllegalStateException("The sender sent no event");
+            throw new IllegalStateException("The emitter sent no event");
         }
         sink.form.forEach(this::field);
         return submit(sink.code);
@@ -40,7 +39,7 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
         return s != null ? s.values() : null;
     }
 
-    /** The sink of one send: keeps the event the sender gives it, for {@link #send} to submit. */
+    /** The sink of one send: keeps the event the emitter gives it, for {@link #send} to submit. */
     private static final class FormSink implements EventSink {
 
         private final HostClient client;

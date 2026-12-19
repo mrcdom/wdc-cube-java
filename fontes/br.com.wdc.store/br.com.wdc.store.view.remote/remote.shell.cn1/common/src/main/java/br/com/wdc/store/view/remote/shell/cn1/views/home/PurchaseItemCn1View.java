@@ -7,8 +7,8 @@ import com.codename1.ui.Container;
 import com.codename1.ui.layouts.BorderLayout;
 import com.codename1.ui.layouts.BoxLayout;
 
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractItemCn1View;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.structs.PurchaseInfoContract;
 import br.com.wdc.store.view.remote.shell.cn1.util.Clickable;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Dates;
@@ -17,7 +17,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Json;
 import br.com.wdc.store.view.remote.shell.cn1.util.Money;
 
 /** History item: line 1 (#id + date) and line 2 (items + total); the card opens the receipt. */
-public class PurchaseItemCn1View extends AbstractItemCn1View<Structs.PurchaseInfo> {
+public class PurchaseItemCn1View extends AbstractItemCn1View<PurchaseInfoContract> {
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 

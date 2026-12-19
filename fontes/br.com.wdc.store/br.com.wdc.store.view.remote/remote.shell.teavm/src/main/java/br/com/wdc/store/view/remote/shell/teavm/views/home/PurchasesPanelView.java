@@ -5,14 +5,17 @@ import java.util.List;
 
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo;
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.home.HomeScopeContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.home.structs.PurchaseInfoContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.home.PurchasesPanelSharedView;
 
 public class PurchasesPanelView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.PurchasesPanelScope.CLASS_ID;
+    public static final String VIEW_ID = HomeScopeContract.PurchasesPanelEmitter.CLASS_ID;
+
+    private final HomeScopeContract.PurchasesPanelEmitter send = new HomeScopeContract.PurchasesPanelEmitter(sink);
 
     private final PurchasesPanelSharedView shared;
     private final HomeScope.PurchasesPanelScope adaptedScope = new HomeScope.PurchasesPanelScope();
@@ -23,10 +26,9 @@ public class PurchasesPanelView extends AbstractRemoteView {
         this.shared = new PurchasesPanelSharedView();
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onOpenReceipt = id -> StoreViewContract.PurchasesPanelScope.onOpenReceipt(sink, id);
-        this.shared.onPageChange = page -> StoreViewContract.PurchasesPanelScope.onPageChange(sink, page);
-        this.shared.onPageSizeChanged = capacity -> StoreViewContract.PurchasesPanelScope
-                .onItemSizeCapacityChanged(sink, capacity);
+        this.shared.onOpenReceipt = send::onOpenReceipt;
+        this.shared.onPageChange = send::onPageChange;
+        this.shared.onPageSizeChanged = send::onItemSizeCapacityChanged;
     }
 
     @Override
@@ -41,7 +43,7 @@ public class PurchasesPanelView extends AbstractRemoteView {
     }
 
     private HomeScope.PurchasesPanelScope adaptScope() {
-        var state = new StoreViewContract.PurchasesPanelScope.State(scope().getValues());
+        var state = new HomeScopeContract.PurchasesPanelState(scope().getValues());
         adaptedScope.purchases.set(purchases(state.purchases()));
         adaptedScope.page.set(orZero(state.page()));
         adaptedScope.pageSize.set(orZero(state.pageSize()));
@@ -49,7 +51,7 @@ public class PurchasesPanelView extends AbstractRemoteView {
         return adaptedScope;
     }
 
-    private static List<PurchaseInfo> purchases(List<StoreViewContract.Structs.PurchaseInfo> wire) {
+    private static List<PurchaseInfo> purchases(List<PurchaseInfoContract> wire) {
         if (wire == null) {
             return List.of();
         }
@@ -60,7 +62,7 @@ public class PurchasesPanelView extends AbstractRemoteView {
         return result;
     }
 
-    private static PurchaseInfo purchaseInfo(StoreViewContract.Structs.PurchaseInfo wire) {
+    private static PurchaseInfo purchaseInfo(PurchaseInfoContract wire) {
         var info = new PurchaseInfo();
         info.id = wire.id();
         info.date = wire.date();

@@ -92,13 +92,16 @@ graph TD
 Views extend `AbstractRemoteView` and implement `render()`, returning a `VNode` tree. Most of them delegate to a shared view, after adapting the JSON scope into the presentation scope type (`CartView`):
 
 ```java
+// The generated emitter sends each of the scope's events through the view's sink
+private final CartScopeContract.CartEmitter send = new CartScopeContract.CartEmitter(sink);
+
 public CartView(String vsid) {
     super(vsid);
 
     this.shared = new CartSharedView();
     this.shared.scopeSupplier = this::adaptScope;
-    this.shared.onBack = () -> StoreViewContract.CartScope.onOpenProducts(sink);
-    this.shared.onBuy = () -> StoreViewContract.CartScope.onBuy(sink);
+    this.shared.onBack = send::onOpenProducts;
+    this.shared.onBuy = send::onBuy;
     this.shared.rowElements = this::rowElements;
 }
 
@@ -108,9 +111,9 @@ protected VNode render() {
 }
 
 private CartScope adaptScope() {
-    var state = state(); // StoreViewContract.CartScope.State: the scope as the wire carries it, typed
+    var state = state(); // CartScopeContract.CartState (contract.presenter.restricted.cart): the scope as the wire carries it, typed
     var total = state.total();
-    adaptedScope.error.set(error(state.error())); // Structs.ScopeError → ScopeError<Message>
+    adaptedScope.error.set(error(state.error())); // ScopeErrorContract → ScopeError<Message>
     adaptedScope.total.set(total != null ? total : 0.0);
     return adaptedScope;
 }

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/home/home_scope.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../widgets/error_banner.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
@@ -11,18 +11,20 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class HomeView extends BaseView {
   const HomeView({super.key, required super.vsid});
 
-  static const viewId = HomeScope.classId;
+  static const viewId = HomeEmitter.classId;
 
   @override
   State<HomeView> createState() => _HomeViewState();
 }
 
 class _HomeViewState extends BaseViewState<HomeView> {
+  late final send = HomeEmitter(this);
+
   bool _showingProducts = true;
 
   @override
   Widget build(BuildContext context) {
-    final state = HomeScopeState(scope);
+    final state = HomeState(scope);
     final nickName = state.nickName ?? '';
     final cartItemCount = state.cartItemCount ?? 0;
     final message = StoreI18n.error(state.error?.json);
@@ -36,8 +38,8 @@ class _HomeViewState extends BaseViewState<HomeView> {
         _HeaderPanel(
           nickName: nickName,
           cartItemCount: cartItemCount,
-          onExit: () => HomeScope.onExit(this),
-          onOpenCart: () => HomeScope.onOpenCart(this),
+          onExit: send.onExit,
+          onOpenCart: send.onOpenCart,
         ),
         if (errorMessage != null)
           Padding(

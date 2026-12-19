@@ -2,14 +2,17 @@ package br.com.wdc.store.view.remote.shell.teavm.views.product;
 
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.products.ProductScopeContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.products.structs.ProductInfoContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.product.ProductSharedView;
 
 public class ProductView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.ProductScope.CLASS_ID;
+    public static final String VIEW_ID = ProductScopeContract.ProductEmitter.CLASS_ID;
+
+    private final ProductScopeContract.ProductEmitter send = new ProductScopeContract.ProductEmitter(sink);
 
     private final ProductSharedView shared;
     private final ProductScope adaptedScope = new ProductScope();
@@ -21,9 +24,9 @@ public class ProductView extends AbstractRemoteView {
         this.shared = new ProductSharedView();
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onBack = () -> StoreViewContract.ProductScope.onOpenProducts(sink);
-        this.shared.onAddToCart = qty -> StoreViewContract.ProductScope.onAddToCart(sink, qty);
-        this.shared.onChangePrice = price -> StoreViewContract.ProductScope.onChangePrice(sink, price);
+        this.shared.onBack = send::onOpenProducts;
+        this.shared.onAddToCart = send::onAddToCart;
+        this.shared.onChangePrice = send::onChangePrice;
     }
 
     @Override
@@ -32,14 +35,14 @@ public class ProductView extends AbstractRemoteView {
     }
 
     private ProductScope adaptScope() {
-        var state = new StoreViewContract.ProductScope.State(scope().getValues());
+        var state = new ProductScopeContract.ProductState(scope().getValues());
         adaptedScope.error.set(error(state.error()));
         adaptedScope.product.set(adaptProduct(state.product()));
         adaptedScope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));
         return adaptedScope;
     }
 
-    private ProductInfo adaptProduct(StoreViewContract.Structs.ProductInfo wire) {
+    private ProductInfo adaptProduct(ProductInfoContract wire) {
         if (wire == null) {
             adaptedProduct.id = -1;
             adaptedProduct.name = "";

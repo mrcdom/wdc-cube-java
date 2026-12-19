@@ -5,28 +5,32 @@ import java.util.Collections;
 
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
+import br.com.wdc.store.view.remote.shell.swt.contract.presenter.restricted.home.HomeScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.impl.ProductsPanelViewSwt;
 
 class ProductsPanelViewSwtRemote extends ProductsPanelViewSwt {
 	
-	public static final String CID = StoreViewContract.ProductsPanelScope.CLASS_ID;
+	public static final String CID = HomeScopeContract.ProductsPanelEmitter.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
-	final StoreViewContract.EventSink sink;
+	final ViewContract.EventSink sink;
+	final HomeScopeContract.ProductsPanelEmitter send;
 
 	ProductsPanelViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
 		this.sink = ctx.sink(vsid);
+		this.send = new HomeScopeContract.ProductsPanelEmitter(this.sink);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onOpenProduct = this::callOnOpenProduct;
 	}
 
 	private void callOnOpenProduct(long id) {
-		StoreViewContract.ProductsPanelScope.onOpenProduct(this.sink, id);
+		this.send.onOpenProduct(id);
 	}
 
 	private HomeScope.ProductsPanelScope scopeSupplierImpl() {
@@ -34,7 +38,7 @@ class ProductsPanelViewSwtRemote extends ProductsPanelViewSwt {
 		if (s == null) {
 			return null;
 		}
-		var state = new StoreViewContract.ProductsPanelScope.State(s.values());
+		var state = new HomeScopeContract.ProductsPanelState(s.values());
 		var scope = new HomeScope.ProductsPanelScope();
 		var rawList = state.products();
 		if (rawList != null && !rawList.isEmpty()) {

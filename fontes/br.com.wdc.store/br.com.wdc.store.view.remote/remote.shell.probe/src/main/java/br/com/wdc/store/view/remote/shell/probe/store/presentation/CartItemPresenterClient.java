@@ -4,13 +4,14 @@ import java.util.concurrent.TimeoutException;
 
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.CartItemScope;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.cart.CartScopeContract.CartItemEmitter;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.cart.CartScopeContract.CartItemState;
 
 /**
- * Client mirror of a cart row ({@code CartScope.CartItemScope}, classId {@value CartItemScope#CLASS_ID}): a view of
+ * Client mirror of a cart row ({@code CartScope.CartItemScope}, classId {@value CartItemEmitter#CLASS_ID}): a view of
  * its own, whose actions are the row's — no product id goes back.
  * <p>
- * Events: {@link CartItemScope}.
+ * Events: {@link CartItemEmitter}.
  */
 public class CartItemPresenterClient extends StorePresenterClient {
 
@@ -21,11 +22,11 @@ public class CartItemPresenterClient extends StorePresenterClient {
     // :: Events
 
     public HostResponse onRemove() throws InterruptedException, TimeoutException {
-        return send(sink -> CartItemScope.onRemove(sink));
+        return send(sink -> new CartItemEmitter(sink).onRemove());
     }
 
     public HostResponse onModifyQuantity(int quantity) throws InterruptedException, TimeoutException {
-        return send(sink -> CartItemScope.onModifyQuantity(sink, quantity));
+        return send(sink -> new CartItemEmitter(sink).onModifyQuantity(quantity));
     }
 
     // :: Scope accessors
@@ -40,7 +41,7 @@ public class CartItemPresenterClient extends StorePresenterClient {
         return v != null ? v : 0L;
     }
 
-    private CartItemScope.State state() {
-        return new CartItemScope.State(values());
+    private CartItemState state() {
+        return new CartItemState(values());
     }
 }

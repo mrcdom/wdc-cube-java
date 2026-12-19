@@ -7,7 +7,7 @@ import {
   text,
   translate,
 } from "@root/generated/messages"
-import type { Message as WireMessage } from "@root/generated/view-contract"
+import type { Message as WireMessage } from "@root/generated/contract/br/com/wdc/store/i18n/Message"
 
 /** The language of the shell, taken once from the browser at startup. */
 export const LANGUAGE: Language = languageOf(typeof navigator !== "undefined" ? navigator.language : undefined)

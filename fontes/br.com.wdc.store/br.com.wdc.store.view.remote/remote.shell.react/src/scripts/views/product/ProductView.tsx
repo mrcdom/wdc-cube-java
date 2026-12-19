@@ -7,11 +7,12 @@ import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./product-sel"
 import { t, tm } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { ProductEmitter, type ProductState } from "@root/generated/contract/presenter/restricted/products/ProductScope"
+import type { ProductInfo } from "@root/generated/contract/presenter/restricted/products/structs/ProductInfo"
 
 // :: Types
 
-const DefaultProduct: Contract.ProductInfo = {
+const DefaultProduct: ProductInfo = {
   id: -1,
   name: "",
   description: "",
@@ -21,9 +22,11 @@ const DefaultProduct: Contract.ProductInfo = {
 // :: View
 
 /** The scope as the server sends it, and the quantity the user picks, kept on it by this view. */
-type ProductScope = Contract.ProductScopeState & { quantity?: number }
+type ProductViewState = ProductState & { quantity?: number }
 
-class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
+class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
+  readonly send = new ProductEmitter(this)
+
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -106,8 +109,8 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   // :: Emissors
 
   readonly emitAddToCart = () => {
-    const { vsid, scope } = this
-    Contract.ProductScope.onAddToCart(vsid, scope.quantity ?? 1)
+    const { scope } = this
+    this.send.onAddToCart(scope.quantity ?? 1)
   }
 
   private priceField: HTMLElement | null = null
@@ -117,14 +120,12 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   }
 
   readonly emitChangePrice = () => {
-    const { vsid } = this
     const typed = (this.priceField as HTMLInputElement | null)?.value ?? ""
-    Contract.ProductScope.onChangePrice(vsid, typed)
+    this.send.onChangePrice(typed)
   }
 
   readonly emitGoHome = () => {
-    const { vsid } = this
-    Contract.ProductScope.onOpenProducts(vsid)
+    this.send.onOpenProducts()
   }
 
   readonly emitIncrement = () => {
@@ -145,4 +146,4 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   }
 }
 
-export default BaseViewClass.FC(ProductViewClass, Contract.ProductScope.CLASS_ID)
+export default BaseViewClass.FC(ProductViewClass, ProductEmitter.CLASS_ID)

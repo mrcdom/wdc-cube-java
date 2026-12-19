@@ -2,33 +2,37 @@ package br.com.wdc.store.view.remote.shell.swt;
 
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
+import br.com.wdc.store.view.remote.shell.swt.contract.presenter.restricted.home.HomeScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.impl.HomeViewSwt;
 
 class HomeViewSwtRemote extends HomeViewSwt {
 	
-	public static final String CID = StoreViewContract.HomeScope.CLASS_ID;
+	public static final String CID = HomeScopeContract.HomeEmitter.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
-	final StoreViewContract.EventSink sink;
+	final ViewContract.EventSink sink;
+	final HomeScopeContract.HomeEmitter send;
 
 	HomeViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
 		this.sink = ctx.sink(vsid);
+		this.send = new HomeScopeContract.HomeEmitter(this.sink);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onExit = this::callOnExit;
 		this.onOpenCart = this::callOnOpenCart;
 	}
 
 	private void callOnExit() {
-		StoreViewContract.HomeScope.onExit(this.sink);
+		this.send.onExit();
 	}
 
 	private void callOnOpenCart() {
-		StoreViewContract.HomeScope.onOpenCart(this.sink);
+		this.send.onOpenCart();
 	}
 
 	private HomeScope scopeSupplierImpl() {
@@ -36,7 +40,7 @@ class HomeViewSwtRemote extends HomeViewSwt {
 		if (s == null) {
 			return null;
 		}
-		var state = new StoreViewContract.HomeScope.State(s.values());
+		var state = new HomeScopeContract.HomeState(s.values());
 		var scope = new HomeScope();
 		var contentId = state.contentViewId();
 		if (contentId != null) {

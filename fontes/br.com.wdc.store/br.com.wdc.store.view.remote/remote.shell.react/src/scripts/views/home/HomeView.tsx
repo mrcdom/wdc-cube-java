@@ -5,11 +5,11 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import HeaderPanel from "./HeaderPanel"
 import Sel from "./home-sel"
 import { t, tm } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { HomeEmitter, type HomeState } from "@root/generated/contract/presenter/restricted/home/HomeScope"
 
 // :: View
 
-class HomeViewClass extends BaseViewClass<ViewProps, Contract.HomeScopeState> {
+class HomeViewClass extends BaseViewClass<ViewProps, HomeState> {
   private showingProducts = true
 
   // :: Renderes
@@ -102,4 +102,4 @@ class HomeViewClass extends BaseViewClass<ViewProps, Contract.HomeScopeState> {
   }
 }
 
-export default BaseViewClass.FC(HomeViewClass, Contract.HomeScope.CLASS_ID)
+export default BaseViewClass.FC(HomeViewClass, HomeEmitter.CLASS_ID)

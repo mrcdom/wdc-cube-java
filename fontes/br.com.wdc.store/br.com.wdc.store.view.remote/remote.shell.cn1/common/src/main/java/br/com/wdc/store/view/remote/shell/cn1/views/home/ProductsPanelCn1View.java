@@ -8,9 +8,10 @@ import com.codename1.ui.Container;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.ProductsPanelScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract.ProductsPanelEmitter;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract.ProductsPanelState;
 
 /**
  * Product panel/catalog (classId {@value ProductsPanelScope#CLASS_ID}) — fluid card grid: each card has a fixed
@@ -19,6 +20,8 @@ import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 
  */
 public class ProductsPanelCn1View extends AbstractCn1View {
+
+    private final ProductsPanelEmitter send = new ProductsPanelEmitter(sink);
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
@@ -40,10 +43,10 @@ public class ProductsPanelCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        syncList(grid, new ProductsPanelScope.State(scope()).products(), items, () -> new ProductItemCn1View(this::openProduct));
+        syncList(grid, new ProductsPanelState(scope()).products(), items, () -> new ProductItemCn1View(this::openProduct));
     }
 
     private void openProduct(long productId) {
-        ProductsPanelScope.onOpenProduct(sink, productId);
+        send.onOpenProduct(productId);
     }
 }

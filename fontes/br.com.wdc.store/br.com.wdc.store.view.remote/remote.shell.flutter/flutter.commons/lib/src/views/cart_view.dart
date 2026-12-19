@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/cart/cart_scope.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../widgets/error_banner.dart';
@@ -14,17 +14,19 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class CartView extends BaseView {
   const CartView({super.key, required super.vsid});
 
-  static const viewId = CartScope.classId;
+  static const viewId = CartEmitter.classId;
 
   @override
   State<CartView> createState() => _CartViewState();
 }
 
 class _CartViewState extends BaseViewState<CartView> {
+  late final send = CartEmitter(this);
+
   @override
   Widget build(BuildContext context) {
     // The rows are views of their own (CartItemView), referred to by id in the cart's order
-    final state = CartScopeState(scope);
+    final state = CartState(scope);
     final rows = state.rowsViewIds ?? [];
     final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
@@ -115,6 +117,6 @@ class _CartViewState extends BaseViewState<CartView> {
     );
   }
 
-  void _emitBack() => CartScope.onOpenProducts(this);
-  void _emitBuy() => CartScope.onBuy(this);
+  void _emitBack() => send.onOpenProducts();
+  void _emitBuy() => send.onBuy();
 }

@@ -4,7 +4,7 @@ import { BasePanelClass } from "@root/utils/ViewUtils"
 import { Theme, ActionButton } from "@root/swc"
 import Sel from "./home-sel"
 import { t } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { HomeEmitter } from "@root/generated/contract/presenter/restricted/home/HomeScope"
 
 // :: Panel
 
@@ -15,6 +15,8 @@ type HeaderPanelProps = {
 }
 
 class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
+  readonly send = new HomeEmitter(this)
+
   vsid!: string
 
   override render({ vsid, nickName, cartItemCount }: HeaderPanelProps) {
@@ -73,13 +75,11 @@ class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
   // :: Emissors
 
   readonly emitOpenCart = () => {
-    const { vsid } = this
-    Contract.HomeScope.onOpenCart(vsid)
+    this.send.onOpenCart()
   }
 
   readonly emitExit = () => {
-    const { vsid } = this
-    Contract.HomeScope.onExit(vsid)
+    this.send.onExit()
   }
 }
 

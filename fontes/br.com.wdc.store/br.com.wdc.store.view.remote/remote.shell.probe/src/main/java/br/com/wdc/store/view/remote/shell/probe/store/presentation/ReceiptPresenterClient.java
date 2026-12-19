@@ -6,22 +6,22 @@ import java.util.concurrent.TimeoutException;
 
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.ReceiptScope;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.Structs;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.receipt.ReceiptScopeContract;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.receipt.structs.ReceiptFormContract;
 
 /**
- * Client mirror of {@code ReceiptPresenter} (classId {@value ReceiptScope#CLASS_ID}).
+ * Client mirror of {@code ReceiptPresenter} (classId {@value ReceiptScopeContract.ReceiptEmitter#CLASS_ID}).
  * <p>
- * Events: {@link ReceiptScope}.
+ * Events: {@link ReceiptScopeContract.ReceiptEmitter}.
  */
 public class ReceiptPresenterClient extends StorePresenterClient {
 
     public static Optional<ReceiptPresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(ReceiptScope.CLASS_ID, ReceiptPresenterClient.class);
+        return client.firstPresenterByClass(ReceiptScopeContract.ReceiptEmitter.CLASS_ID, ReceiptPresenterClient.class);
     }
 
     public static List<ReceiptPresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(ReceiptScope.CLASS_ID, ReceiptPresenterClient.class);
+        return client.presentersByClass(ReceiptScopeContract.ReceiptEmitter.CLASS_ID, ReceiptPresenterClient.class);
     }
 
     public ReceiptPresenterClient(HostClient client, String vsid) {
@@ -32,7 +32,7 @@ public class ReceiptPresenterClient extends StorePresenterClient {
 
     /** Triggers {@code ReceiptPresenter.onOpenProducts()}. */
     public HostResponse onOpenProducts() throws InterruptedException, TimeoutException {
-        return send(sink -> ReceiptScope.onOpenProducts(sink));
+        return send(sink -> new ReceiptScopeContract.ReceiptEmitter(sink).onOpenProducts());
     }
 
     // :: Scope accessors
@@ -42,11 +42,11 @@ public class ReceiptPresenterClient extends StorePresenterClient {
     }
 
     /** The receipt ({@code purchaseId}, {@code items}, {@code total}, etc.), or {@code null} when there is none. */
-    public Structs.ReceiptForm receipt() {
+    public ReceiptFormContract receipt() {
         return state().receipt();
     }
 
-    private ReceiptScope.State state() {
-        return new ReceiptScope.State(values());
+    private ReceiptScopeContract.ReceiptState state() {
+        return new ReceiptScopeContract.ReceiptState(values());
     }
 }

@@ -5,22 +5,26 @@ import java.util.Collections;
 
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
+import br.com.wdc.store.view.remote.shell.swt.contract.presenter.restricted.home.HomeScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.impl.PurchasesPanelViewSwt;
 
 class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 	
-	public static final String CID = StoreViewContract.PurchasesPanelScope.CLASS_ID;
+	public static final String CID = HomeScopeContract.PurchasesPanelEmitter.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
-	final StoreViewContract.EventSink sink;
+	final ViewContract.EventSink sink;
+	final HomeScopeContract.PurchasesPanelEmitter send;
 
 	PurchasesPanelViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
 		this.sink = ctx.sink(vsid);
+		this.send = new HomeScopeContract.PurchasesPanelEmitter(this.sink);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onOpenReceipt = this::callOnOpenReceipt;
 		this.onPageChange = this::callOnPageChange;
@@ -28,15 +32,15 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 	}
 
 	private void callOnOpenReceipt(long id) {
-		StoreViewContract.PurchasesPanelScope.onOpenReceipt(this.sink, id);
+		this.send.onOpenReceipt(id);
 	}
 
 	private void callOnPageChange(int pg) {
-		StoreViewContract.PurchasesPanelScope.onPageChange(this.sink, pg);
+		this.send.onPageChange(pg);
 	}
 
 	private void callOnItemSizeCapacityChanged(int cap) {
-		StoreViewContract.PurchasesPanelScope.onItemSizeCapacityChanged(this.sink, cap);
+		this.send.onItemSizeCapacityChanged(cap);
 	}
 
 	private HomeScope.PurchasesPanelScope scopeSupplierImpl() {
@@ -44,7 +48,7 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 		if (s == null) {
 			return null;
 		}
-		var state = new StoreViewContract.PurchasesPanelScope.State(s.values());
+		var state = new HomeScopeContract.PurchasesPanelState(s.values());
 		var scope = new HomeScope.PurchasesPanelScope();
 		var pageNum = state.page();
 		scope.page.set(pageNum != null ? pageNum : 0);

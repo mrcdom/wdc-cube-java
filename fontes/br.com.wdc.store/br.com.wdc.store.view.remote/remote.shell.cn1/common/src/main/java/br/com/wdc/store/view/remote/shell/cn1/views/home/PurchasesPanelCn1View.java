@@ -17,9 +17,10 @@ import com.codename1.ui.plaf.RoundRectBorder;
 import com.codename1.ui.util.UITimer;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.PurchasesPanelScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract.PurchasesPanelEmitter;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract.PurchasesPanelState;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Colors;
@@ -32,10 +33,12 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Px;
  * Purchase history panel (classId {@value PurchasesPanelScope#CLASS_ID}) — header, paginated purchase list
  * (each item opens the receipt) and page navigation. The server only loads the data after the view
  * reports how many items fit in the available height
- * ({@value PurchasesPanelScope#ON_ITEM_SIZE_CAPACITY_CHANGED}); that measurement is redone on every resize and the
+ * ({@link PurchasesPanelEmitter#onItemSizeCapacityChanged}); that measurement is redone on every resize and the
  * notification is <b>debounced</b> so as not to flood the backend.
  */
 public class PurchasesPanelCn1View extends AbstractCn1View {
+
+    private final PurchasesPanelEmitter send = new PurchasesPanelEmitter(sink);
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
@@ -186,7 +189,7 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        PurchasesPanelScope.State state = new PurchasesPanelScope.State(scope());
+        PurchasesPanelState state = new PurchasesPanelState(scope());
         syncList(list, state.purchases(), items, () -> new PurchaseItemCn1View(this::openReceipt));
 
         int page = Json.intOf(state.page());
@@ -269,20 +272,20 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
         int capacity = Math.max(1, h / itemH);
         if (capacity != lastCapacity) {
             lastCapacity = capacity;
-            PurchasesPanelScope.onItemSizeCapacityChanged(sink, capacity);
+            send.onItemSizeCapacityChanged(capacity);
         }
     }
 
     private void changePage(int delta) {
-        int page = Json.intOf(new PurchasesPanelScope.State(scope()).page());
+        int page = Json.intOf(new PurchasesPanelState(scope()).page());
         int target = page + delta;
         if (target < 0 || target > totalPages - 1) {
             return;
         }
-        PurchasesPanelScope.onPageChange(sink, target);
+        send.onPageChange(target);
     }
 
     private void openReceipt(long purchaseId) {
-        PurchasesPanelScope.onOpenReceipt(sink, purchaseId);
+        send.onOpenReceipt(purchaseId);
     }
 }

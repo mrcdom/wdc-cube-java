@@ -5,12 +5,14 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
-import * as Contract from "@root/generated/view-contract"
+import { CartItemEmitter, type CartItemState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 
 // :: View
 
 /** A row of the cart: a view of its own, whose actions are the row's — no product id goes back. */
-class CartItemViewClass extends BaseViewClass<ViewProps, Contract.CartItemScopeState> {
+class CartItemViewClass extends BaseViewClass<ViewProps, CartItemState> {
+  readonly send = new CartItemEmitter(this)
+
   override render() {
     const { scope } = this
     const price = scope.price ?? 0
@@ -53,12 +55,12 @@ class CartItemViewClass extends BaseViewClass<ViewProps, Contract.CartItemScopeS
   // :: Emissors
 
   readonly emitModifyQuantity = (quantity: number) => {
-    Contract.CartItemScope.onModifyQuantity(this.vsid, quantity)
+    this.send.onModifyQuantity(quantity)
   }
 
   readonly emitRemove = () => {
-    Contract.CartItemScope.onRemove(this.vsid)
+    this.send.onRemove()
   }
 }
 
-export default BaseViewClass.FC(CartItemViewClass, Contract.CartItemScope.CLASS_ID)
+export default BaseViewClass.FC(CartItemViewClass, CartItemEmitter.CLASS_ID)

@@ -7,12 +7,12 @@ import java.util.concurrent.TimeoutException;
 import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
-import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.HomeScope;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.home.HomeScopeContract;
 
 /**
- * Client mirror of {@code HomePresenter} (classId {@value HomeScope#CLASS_ID}).
+ * Client mirror of {@code HomePresenter} (classId {@value HomeScopeContract.HomeEmitter#CLASS_ID}).
  * <p>
- * Events: {@link HomeScope}. Note: {@code onOpenProduct} and {@code onOpenReceipt} are NOT in this skeleton —
+ * Events: {@link HomeScopeContract.HomeEmitter}. Note: {@code onOpenProduct} and {@code onOpenReceipt} are NOT in this skeleton —
  * they are triggered via {@link ProductsPanelPresenterClient#onOpenProduct(long)}
  * and {@link PurchasesPanelPresenterClient#onOpenReceipt(long)} respectively,
  * which delegate internally to the Home presenter on the server.
@@ -20,11 +20,11 @@ import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.HomeScop
 public class HomePresenterClient extends StorePresenterClient {
 
     public static Optional<HomePresenterClient> getFirst(HostClient client) {
-        return client.firstPresenterByClass(HomeScope.CLASS_ID, HomePresenterClient.class);
+        return client.firstPresenterByClass(HomeScopeContract.HomeEmitter.CLASS_ID, HomePresenterClient.class);
     }
 
     public static List<HomePresenterClient> getAll(HostClient client) {
-        return client.presentersByClass(HomeScope.CLASS_ID, HomePresenterClient.class);
+        return client.presentersByClass(HomeScopeContract.HomeEmitter.CLASS_ID, HomePresenterClient.class);
     }
 
     public HomePresenterClient(HostClient client, String vsid) {
@@ -35,12 +35,12 @@ public class HomePresenterClient extends StorePresenterClient {
 
     /** Triggers {@code HomePresenter.onExit()}. */
     public HostResponse onExit() throws InterruptedException, TimeoutException {
-        return send(sink -> HomeScope.onExit(sink));
+        return send(sink -> new HomeScopeContract.HomeEmitter(sink).onExit());
     }
 
     /** Triggers {@code HomePresenter.onOpenCart()}. */
     public HostResponse onOpenCart() throws InterruptedException, TimeoutException {
-        return send(sink -> HomeScope.onOpenCart(sink));
+        return send(sink -> new HomeScopeContract.HomeEmitter(sink).onOpenCart());
     }
 
     // :: Scope accessors
@@ -95,13 +95,13 @@ public class HomePresenterClient extends StorePresenterClient {
         return client.presenterByInstanceId(id, type);
     }
 
-    private HomeScope.State state() {
-        return new HomeScope.State(values());
+    private HomeScopeContract.HomeState state() {
+        return new HomeScopeContract.HomeState(values());
     }
 
-    private HomeScope.State requiredState() {
+    private HomeScopeContract.HomeState requiredState() {
         var values = values();
         if (values == null) throw new IllegalStateException("HomePresenter scope not available");
-        return new HomeScope.State(values);
+        return new HomeScopeContract.HomeState(values);
     }
 }

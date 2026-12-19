@@ -2,22 +2,26 @@ package br.com.wdc.store.view.remote.shell.swt;
 
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
+import br.com.wdc.store.view.remote.shell.swt.contract.presenter.restricted.products.ProductScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.impl.ProductViewSwt;
 
 class ProductViewSwtRemote extends ProductViewSwt {
 	
-	public static final String CID = StoreViewContract.ProductScope.CLASS_ID;
+	public static final String CID = ProductScopeContract.ProductEmitter.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
-	final StoreViewContract.EventSink sink;
+	final ViewContract.EventSink sink;
+	final ProductScopeContract.ProductEmitter send;
 
 	ProductViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
 		this.sink = ctx.sink(vsid);
+		this.send = new ProductScopeContract.ProductEmitter(this.sink);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onOpenProducts = this::callOnOpenProducts;
 		this.onAddToCart = this::callOnAddToCart;
@@ -25,15 +29,15 @@ class ProductViewSwtRemote extends ProductViewSwt {
 	}
 
 	private void callOnOpenProducts() {
-		StoreViewContract.ProductScope.onOpenProducts(this.sink);
+		this.send.onOpenProducts();
 	}
 
 	private void callOnAddToCart(int qty) {
-		StoreViewContract.ProductScope.onAddToCart(this.sink, qty);
+		this.send.onAddToCart(qty);
 	}
 
 	private void callOnChangePrice(String price) {
-		StoreViewContract.ProductScope.onChangePrice(this.sink, price);
+		this.send.onChangePrice(price);
 	}
 
 	private ProductScope scopeSupplierImpl() {
@@ -41,7 +45,7 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		if (s == null) {
 			return null;
 		}
-		var state = new StoreViewContract.ProductScope.State(s.values());
+		var state = new ProductScopeContract.ProductState(s.values());
 		var scope = new ProductScope();
 		scope.error.set(WireMessages.errorOf(state.error()));
 		scope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));

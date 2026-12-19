@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../generated/contract/presenter/root_scope.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../widgets/error_banner.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
@@ -13,7 +13,7 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class RootView extends BaseView {
   const RootView({super.key, required super.vsid});
 
-  static const viewId = RootScope.classId;
+  static const viewId = RootEmitter.classId;
 
   @override
   State<RootView> createState() => _RootViewState();
@@ -36,7 +36,7 @@ class _RootViewState extends BaseViewState<RootView> {
 
   @override
   Widget build(BuildContext context) {
-    final state = RootScopeState(scope);
+    final state = RootState(scope);
     final contentViewId = state.contentViewId;
 
     // An unexpected error: a toast over the content, once per error (the count tells a new one). The action that

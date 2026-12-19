@@ -18,6 +18,12 @@ import com.codename1.ui.layouts.BorderLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.RootScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.open.login.LoginScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.cart.CartScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.products.ProductScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.receipt.ReceiptScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.util.Images;
@@ -175,23 +181,23 @@ public class StoreCn1RemoteApp extends Lifecycle {
     private AbstractCn1View create(String vsid) {
         String classId = BridgeSession.classIdOf(vsid);
         switch (classId) {
-            case StoreViewContract.RootScope.CLASS_ID:
+            case RootScopeContract.RootEmitter.CLASS_ID:
                 return new RootCn1View(vsid, session, this);
-            case StoreViewContract.LoginScope.CLASS_ID:
+            case LoginScopeContract.LoginEmitter.CLASS_ID:
                 return new LoginCn1View(vsid, session, this);
-            case StoreViewContract.HomeScope.CLASS_ID:
+            case HomeScopeContract.HomeEmitter.CLASS_ID:
                 return new HomeCn1View(vsid, session, this);
-            case StoreViewContract.ProductsPanelScope.CLASS_ID:
+            case HomeScopeContract.ProductsPanelEmitter.CLASS_ID:
                 return new ProductsPanelCn1View(vsid, session, this);
-            case StoreViewContract.PurchasesPanelScope.CLASS_ID:
+            case HomeScopeContract.PurchasesPanelEmitter.CLASS_ID:
                 return new PurchasesPanelCn1View(vsid, session, this);
-            case StoreViewContract.ProductScope.CLASS_ID:
+            case ProductScopeContract.ProductEmitter.CLASS_ID:
                 return new ProductCn1View(vsid, session, this);
-            case StoreViewContract.CartScope.CLASS_ID:
+            case CartScopeContract.CartEmitter.CLASS_ID:
                 return new CartCn1View(vsid, session, this);
-            case StoreViewContract.CartItemScope.CLASS_ID:
+            case CartScopeContract.CartItemEmitter.CLASS_ID:
                 return new CartItemCn1View(vsid, session, this);
-            case StoreViewContract.ReceiptScope.CLASS_ID:
+            case ReceiptScopeContract.ReceiptEmitter.CLASS_ID:
                 return new ReceiptCn1View(vsid, session, this);
             default:
                 com.codename1.io.Log.p("CN1 shell: no view for classId=" + classId + " (vsid=" + vsid + ")");

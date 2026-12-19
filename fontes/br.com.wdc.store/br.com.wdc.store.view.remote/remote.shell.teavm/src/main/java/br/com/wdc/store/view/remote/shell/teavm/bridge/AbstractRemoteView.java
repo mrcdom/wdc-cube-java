@@ -18,7 +18,9 @@ import br.com.wdc.framework.cube.remote.bridge.teavm.SecretValue;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsRunnable;
 import br.com.wdc.store.i18n.Message;
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.ViewContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.br.com.wdc.framework.cube.ScopeErrorContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.br.com.wdc.store.i18n.MessageContract;
 import br.com.wdc.store.view.teavm.commons.I18n;
 import br.com.wdc.store.view.teavm.commons.VDom;
 import br.com.wdc.store.view.teavm.commons.VNode;
@@ -37,8 +39,8 @@ public abstract class AbstractRemoteView implements RemoteView {
     private VNode prevTree;
     private boolean updateScheduled = false;
 
-    /** Where this view's events go: the generated senders of {@link StoreViewContract} write to it. */
-    protected final StoreViewContract.EventSink sink = new Sink();
+    /** Where this view's events go: the generated senders of the view contract write to it. */
+    protected final ViewContract.EventSink sink = new Sink();
 
     // Listener memoization: stable references across renders
     private Map<String, EventListener<? extends Event>> listenerCache = new HashMap<>();
@@ -121,12 +123,12 @@ public abstract class AbstractRemoteView implements RemoteView {
     }
 
     /** The message as the views show it; {@code null} for none. */
-    protected static Message message(StoreViewContract.Structs.Message wire) {
+    protected static Message message(MessageContract wire) {
         return wire != null ? I18n.message(wire.json()) : null;
     }
 
     /** The error as the views show it; {@code null} when there is none. */
-    protected static ScopeError<Message> error(StoreViewContract.Structs.ScopeError wire) {
+    protected static ScopeError<Message> error(ScopeErrorContract wire) {
         return wire != null ? new ScopeError<>(wire.code(), message(wire.message())) : null;
     }
 
@@ -142,7 +144,7 @@ public abstract class AbstractRemoteView implements RemoteView {
      * The event sink over the coordinator: each value of the form goes in a form field of this view, a secret ciphered
      * with the key of the connection it goes on, and the event is submitted.
      */
-    private final class Sink implements StoreViewContract.EventSink {
+    private final class Sink implements ViewContract.EventSink {
 
         @Override
         public void send(int code, Map<String, Object> form) {

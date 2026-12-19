@@ -6,14 +6,18 @@ import java.util.List;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem;
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.receipt.ReceiptScopeContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.receipt.structs.ReceiptFormContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.receipt.structs.ReceiptItemContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.receipt.ReceiptSharedView;
 
 public class ReceiptView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.ReceiptScope.CLASS_ID;
+    public static final String VIEW_ID = ReceiptScopeContract.ReceiptEmitter.CLASS_ID;
+
+    private final ReceiptScopeContract.ReceiptEmitter send = new ReceiptScopeContract.ReceiptEmitter(sink);
 
     private final ReceiptSharedView shared;
     private final ReceiptScope adaptedScope = new ReceiptScope();
@@ -23,7 +27,7 @@ public class ReceiptView extends AbstractRemoteView {
 
         this.shared = new ReceiptSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onBack = () -> StoreViewContract.ReceiptScope.onOpenProducts(sink);
+        this.shared.onBack = send::onOpenProducts;
     }
 
     @Override
@@ -32,13 +36,13 @@ public class ReceiptView extends AbstractRemoteView {
     }
 
     private ReceiptScope adaptScope() {
-        var state = new StoreViewContract.ReceiptScope.State(scope().getValues());
+        var state = new ReceiptScopeContract.ReceiptState(scope().getValues());
         adaptedScope.notifySuccess.set(Boolean.TRUE.equals(state.notifySuccess()));
         adaptedScope.receipt.set(adaptReceipt(state.receipt()));
         return adaptedScope;
     }
 
-    private static ReceiptForm adaptReceipt(StoreViewContract.Structs.ReceiptForm wire) {
+    private static ReceiptForm adaptReceipt(ReceiptFormContract wire) {
         if (wire == null) {
             return null;
         }
@@ -58,7 +62,7 @@ public class ReceiptView extends AbstractRemoteView {
         return form;
     }
 
-    private static ReceiptItem receiptItem(StoreViewContract.Structs.ReceiptItem wire) {
+    private static ReceiptItem receiptItem(ReceiptItemContract wire) {
         var item = new ReceiptItem();
         var description = wire.description();
         item.description = description != null ? description : "";

@@ -13,10 +13,10 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.ReceiptScope;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.receipt.ReceiptScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.receipt.structs.ReceiptFormContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Fonts;
@@ -34,6 +34,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.BackButton;
  * items and TOTAL), plus the "Back to products" link.
  */
 public class ReceiptCn1View extends AbstractCn1View {
+
+    private final ReceiptScopeContract.ReceiptEmitter send = new ReceiptScopeContract.ReceiptEmitter(sink);
 
     private static final ReceiptSel sel = ReceiptSel.INSTANCE;
 
@@ -150,7 +152,7 @@ public class ReceiptCn1View extends AbstractCn1View {
                 // back
                 dom.container(new FlowLayout(Component.LEFT, Component.CENTER), null, actions -> {
                     dom.add(new BackButton(Texts.text(StoreMessages.RECEIPT_BACK_TO_PRODUCTS),
-                            () -> ReceiptScope.onOpenProducts(sink)), null);
+                            () -> send.onOpenProducts()), null);
                 });
             });
         });
@@ -158,10 +160,10 @@ public class ReceiptCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        ReceiptScope.State state = new ReceiptScope.State(scope());
+        ReceiptScopeContract.ReceiptState state = new ReceiptScopeContract.ReceiptState(scope());
         Guard.visible(successAlert, Json.isTrue(state.notifySuccess()));
 
-        Structs.ReceiptForm receipt = state.receipt();
+        ReceiptFormContract receipt = state.receipt();
         dateValue.accept(Dates.formatDateTime(receipt != null ? Json.longOf(receipt.date()) : 0L));
         total.accept(Money.format(receipt != null ? Json.doubleOf(receipt.total()) : 0.0));
 
