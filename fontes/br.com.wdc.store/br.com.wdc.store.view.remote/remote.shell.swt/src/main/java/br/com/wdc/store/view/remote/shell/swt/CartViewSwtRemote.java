@@ -2,7 +2,6 @@ package br.com.wdc.store.view.remote.shell.swt;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope;
 import br.com.wdc.store.view.swt.AbstractViewSwt;
@@ -15,11 +14,13 @@ class CartViewSwtRemote extends CartViewSwt {
 
 	final String vsid;
 	final RemoteViewContext ctx;
+	final StoreViewContract.EventSink sink;
 
 	CartViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
+		this.sink = ctx.sink(vsid);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onBuy = this::callOnBuy;
 		this.onOpenProducts = this::callOnOpenProducts;
@@ -28,11 +29,11 @@ class CartViewSwtRemote extends CartViewSwt {
 	}
 
 	private void callOnBuy() {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.CartScope.ON_BUY, Map.of());
+		StoreViewContract.CartScope.onBuy(this.sink);
 	}
 
 	private void callOnOpenProducts() {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.CartScope.ON_OPEN_PRODUCTS, Map.of());
+		StoreViewContract.CartScope.onOpenProducts(this.sink);
 	}
 
 	private CartScope scopeSupplierImpl() {
@@ -40,9 +41,10 @@ class CartViewSwtRemote extends CartViewSwt {
 		if (s == null) {
 			return null;
 		}
+		var state = new StoreViewContract.CartScope.State(s.values());
 		var scope = new CartScope();
-		scope.error.set(WireMessages.errorOf(s, "error"));
-		var total = s.getDouble("total");
+		scope.error.set(WireMessages.errorOf(state.error()));
+		var total = state.total();
 		scope.total.set(total != null ? total : 0.0);
 		return scope;
 	}
@@ -50,9 +52,10 @@ class CartViewSwtRemote extends CartViewSwt {
 	private List<AbstractViewSwt> rowViewsImpl() {
 		var s = this.ctx.scope(this.vsid);
 		var result = new ArrayList<AbstractViewSwt>();
-		if (s != null && s.values().get("rowsViewIds") instanceof List<?> ids) {
+		var ids = s != null ? new StoreViewContract.CartScope.State(s.values()).rowsViewIds() : null;
+		if (ids != null) {
 			for (var id : ids) {
-				var row = this.ctx.viewLookup(String.valueOf(id));
+				var row = this.ctx.viewLookup(id);
 				if (row != null) {
 					result.add(row);
 				}

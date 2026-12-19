@@ -40,14 +40,14 @@ public class RootView extends AbstractRemoteView {
 
     @Override
     protected VNode render() {
-        var scope = scope();
-        var contentVsid = scope.getString("contentViewId");
-        var contentEl = getChildViewElement(contentVsid);
+        var state = new StoreViewContract.RootScope.State(scope().getValues());
+        var contentEl = getChildViewElement(state.contentViewId());
         // An unexpected error: a toast over the content, once per error (the count tells a new one)
-        var errorSeq = scope.getInt("errorSeq");
+        var errorSeqValue = state.errorSeq();
+        int errorSeq = errorSeqValue != null ? errorSeqValue : 0;
         if (errorSeq != this.shownErrorSeq) {
             this.shownErrorSeq = errorSeq;
-            Toast.error(I18n.text(getMessage("errorMessage")));
+            Toast.error(I18n.text(message(state.errorMessage())));
         }
 
         // @formatter:off

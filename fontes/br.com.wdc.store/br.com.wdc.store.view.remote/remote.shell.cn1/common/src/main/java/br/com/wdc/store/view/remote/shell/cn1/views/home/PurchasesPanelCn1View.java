@@ -1,9 +1,7 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.home;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import com.codename1.ui.Component;
 import com.codename1.ui.Container;
@@ -188,13 +186,12 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        Map<String, Object> scope = scope();
-        List<Object> purchases = Json.asList(scope.get("purchases"));
-        syncList(list, purchases, items, () -> new PurchaseItemCn1View(this::openReceipt));
+        PurchasesPanelScope.State state = new PurchasesPanelScope.State(scope());
+        syncList(list, state.purchases(), items, () -> new PurchaseItemCn1View(this::openReceipt));
 
-        int page = Json.intOf(scope, "page");
-        int pageSize = Math.max(1, Json.intOf(scope, "pageSize"));
-        int totalCount = Json.intOf(scope, "totalCount");
+        int page = Json.intOf(state.page());
+        int pageSize = Math.max(1, Json.intOf(state.pageSize()));
+        int totalCount = Json.intOf(state.totalCount());
         totalPages = Math.max(1, (totalCount + pageSize - 1) / pageSize);
 
         pageInfo.setText((page + 1) + " / " + totalPages);
@@ -272,26 +269,20 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
         int capacity = Math.max(1, h / itemH);
         if (capacity != lastCapacity) {
             lastCapacity = capacity;
-            Map<String, Object> form = new HashMap<>();
-            form.put(PurchasesPanelScope.P_CAPACITY, capacity);
-            submit(PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED, form);
+            PurchasesPanelScope.onItemSizeCapacityChanged(sink, capacity);
         }
     }
 
     private void changePage(int delta) {
-        int page = Json.intOf(scope(), "page");
+        int page = Json.intOf(new PurchasesPanelScope.State(scope()).page());
         int target = page + delta;
         if (target < 0 || target > totalPages - 1) {
             return;
         }
-        Map<String, Object> form = new HashMap<>();
-        form.put(PurchasesPanelScope.P_PAGE, target);
-        submit(PurchasesPanelScope.ON_PAGE_CHANGE, form);
+        PurchasesPanelScope.onPageChange(sink, target);
     }
 
     private void openReceipt(long purchaseId) {
-        Map<String, Object> form = new HashMap<>();
-        form.put(PurchasesPanelScope.P_PURCHASE_ID, purchaseId);
-        submit(PurchasesPanelScope.ON_OPEN_RECEIPT, form);
+        PurchasesPanelScope.onOpenReceipt(sink, purchaseId);
     }
 }

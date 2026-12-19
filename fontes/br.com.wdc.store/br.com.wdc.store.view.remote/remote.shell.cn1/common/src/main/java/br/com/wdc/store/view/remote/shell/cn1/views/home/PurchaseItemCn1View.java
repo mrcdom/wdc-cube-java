@@ -1,13 +1,13 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.home;
 
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Container;
 import com.codename1.ui.layouts.BorderLayout;
 import com.codename1.ui.layouts.BoxLayout;
 
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractItemCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.util.Clickable;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
@@ -17,7 +17,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Json;
 import br.com.wdc.store.view.remote.shell.cn1.util.Money;
 
 /** History item: line 1 (#id + date) and line 2 (items + total); the card opens the receipt. */
-public class PurchaseItemCn1View extends AbstractItemCn1View<Object> {
+public class PurchaseItemCn1View extends AbstractItemCn1View<Structs.PurchaseInfo> {
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
@@ -65,17 +65,19 @@ public class PurchaseItemCn1View extends AbstractItemCn1View<Object> {
 
     @Override
     protected void doUpdate() {
-        Map<String, Object> m = Json.asMap(data);
-        currentId = Json.longOf(m, "id");
+        currentId = data.id();
         idLabel.accept("#" + currentId);
-        dateLabel.accept(Dates.formatDate(Json.longOf(m, "date")));
-        itemsLabel.accept(joinItems(Json.asList(m.get("items"))));
-        totalLabel.accept(Money.format(Json.doubleOf(m, "total")));
+        dateLabel.accept(Dates.formatDate(data.date()));
+        itemsLabel.accept(joinItems(data.items()));
+        totalLabel.accept(Money.format(data.total()));
     }
 
-    private static String joinItems(List<Object> items) {
+    private static String joinItems(List<String> items) {
+        if (items == null) {
+            return "";
+        }
         StringBuilder sb = new StringBuilder();
-        for (Object o : items) {
+        for (String o : items) {
             if (sb.length() > 0) {
                 sb.append(", ");
             }

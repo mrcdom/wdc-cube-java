@@ -1,7 +1,5 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.cart;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Container;
@@ -77,7 +75,7 @@ public class CartItemCn1View extends AbstractCn1View {
         subtotal = Guard.text(subtotalComp);
 
         removeComp = new IconButton(sel.CART_REMOVE_BTN, FontImage.MATERIAL_CLOSE, 3f, Px.mm(REMOVE_BTN_MM),
-                () -> submit(CartItemScope.ON_REMOVE));
+                () -> CartItemScope.onRemove(sink));
 
         shell = new Slot();
         return shell;
@@ -125,16 +123,14 @@ public class CartItemCn1View extends AbstractCn1View {
     @Override
     public void doUpdate() {
         layout();
-        Map<String, Object> m = scope();
-        currentQty = Json.intOf(m, "quantity");
-        name.accept(Json.str(m, "name"));
+        CartItemScope.State state = new CartItemScope.State(scope());
+        currentQty = Json.intOf(state.quantity());
+        name.accept(Json.text(state.name()));
         stepper.setValue(currentQty);
-        subtotal.accept(Money.format(Json.doubleOf(m, "price") * currentQty));
+        subtotal.accept(Money.format(Json.doubleOf(state.price()) * currentQty));
     }
 
     private void modifyQuantity(int quantity) {
-        Map<String, Object> form = new HashMap<>();
-        form.put(CartItemScope.P_QUANTITY, quantity);
-        submit(CartItemScope.ON_MODIFY_QUANTITY, form);
+        CartItemScope.onModifyQuantity(sink, quantity);
     }
 }

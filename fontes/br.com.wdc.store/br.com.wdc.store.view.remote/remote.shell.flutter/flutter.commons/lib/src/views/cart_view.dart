@@ -24,11 +24,12 @@ class _CartViewState extends BaseViewState<CartView> {
   @override
   Widget build(BuildContext context) {
     // The rows are views of their own (CartItemView), referred to by id in the cart's order
-    final rows = (scope['rowsViewIds'] as List?)?.cast<String>() ?? [];
-    final message = StoreI18n.error(scope['error']);
+    final state = CartScopeState(scope);
+    final rows = state.rowsViewIds ?? [];
+    final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
     final empty = rows.isEmpty;
-    final total = (scope['total'] as num?)?.toDouble() ?? 0.0;
+    final total = state.total ?? 0.0;
 
     return PageCard(
       children: [
@@ -114,6 +115,6 @@ class _CartViewState extends BaseViewState<CartView> {
     );
   }
 
-  void _emitBack() => submit(CartScope.onOpenProducts);
-  void _emitBuy() => submit(CartScope.onBuy);
+  void _emitBack() => CartScope.onOpenProducts(this);
+  void _emitBuy() => CartScope.onBuy(this);
 }

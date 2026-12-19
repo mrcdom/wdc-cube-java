@@ -1,6 +1,5 @@
 import React from "react"
 import clsx from "clsx"
-import bridge from "@root/bridge"
 import { BasePanelClass } from "@root/utils/ViewUtils"
 import { Theme, ActionButton } from "@root/swc"
 import Sel from "./home-sel"
@@ -11,8 +10,8 @@ import * as Contract from "@root/generated/view-contract"
 
 type HeaderPanelProps = {
   vsid: string
-  nickName: string
-  cartItemCount: number
+  nickName?: string
+  cartItemCount?: number
 }
 
 class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
@@ -75,12 +74,12 @@ class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
 
   readonly emitOpenCart = () => {
     const { vsid } = this
-    bridge.submit(vsid, Contract.HomeScope.ON_OPEN_CART)
+    Contract.HomeScope.onOpenCart(vsid)
   }
 
   readonly emitExit = () => {
     const { vsid } = this
-    bridge.submit(vsid, Contract.HomeScope.ON_EXIT)
+    Contract.HomeScope.onExit(vsid)
   }
 }
 

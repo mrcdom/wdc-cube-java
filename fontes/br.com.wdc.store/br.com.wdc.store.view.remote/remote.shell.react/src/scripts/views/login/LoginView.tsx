@@ -1,20 +1,15 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, FieldLabel, Textfield } from "@root/swc"
-import { type ScopeError, t, tm } from "@root/utils/I18n"
+import { t, tm } from "@root/utils/I18n"
 import Sel from "./login-sel"
 import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
-export type LoginScope = {
-  error?: ScopeError
-  loading?: boolean
-}
-
-class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
+class LoginViewClass extends BaseViewClass<ViewProps, Contract.LoginScopeState> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -178,10 +173,8 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
 
     const userName = userEl.value || ""
     const password = passEl.value || ""
-    bridge.setFormField(vsid, Contract.LoginScope.P_USER_NAME, userName)
-    // ciphered with the connection key when its request goes out
-    bridge.setSecretFormField(vsid, Contract.LoginScope.P_PASSWORD, password)
-    bridge.submit(vsid, Contract.LoginScope.ON_ENTER)
+    // the password is ciphered with the connection key when its request goes out
+    Contract.LoginScope.onEnter(vsid, userName, password)
     passEl.value = ""
   }
 }

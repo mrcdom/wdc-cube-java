@@ -1,12 +1,11 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.receipt;
 
-import java.util.Map;
-
 import java.util.function.Consumer;
 
 import com.codename1.ui.Container;
 import com.codename1.ui.layouts.BorderLayout;
 
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractItemCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Fonts;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
@@ -16,7 +15,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Money;
 import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 
 /** Receipt (slip) row: description | quantity | price, aligned with the table header. */
-public class ReceiptItemCn1View extends AbstractItemCn1View<Object> {
+public class ReceiptItemCn1View extends AbstractItemCn1View<Structs.ReceiptItem> {
 
     private static final ReceiptSel sel = ReceiptSel.INSTANCE;
 
@@ -53,9 +52,8 @@ public class ReceiptItemCn1View extends AbstractItemCn1View<Object> {
 
     @Override
     protected void doUpdate() {
-        Map<String, Object> m = Json.asMap(data);
-        desc.accept(Json.str(m, "description"));
-        qty.accept(String.valueOf(Json.intOf(m, "quantity")));
-        value.accept(Money.format(Json.doubleOf(m, "value")));
+        desc.accept(Json.text(data.description()));
+        qty.accept(String.valueOf(data.quantity()));
+        value.accept(Money.format(data.value()));
     }
 }

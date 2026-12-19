@@ -31,9 +31,10 @@ class _LoginViewState extends BaseViewState<LoginView> {
 
   @override
   Widget build(BuildContext context) {
-    final message = StoreI18n.error(scope['error']);
+    final state = LoginScopeState(scope);
+    final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
-    final loading = scope['loading'] == true;
+    final loading = state.loading == true;
 
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= breakpointMd;
@@ -274,9 +275,7 @@ class _LoginViewState extends BaseViewState<LoginView> {
   void _emitLogin() {
     final userName = _userController.text;
     final password = _passController.text;
-    setFormField(LoginScope.pUserName, userName);
-    // Ciphered with the connection key when the request goes out.
-    setSecretFormField(LoginScope.pPassword, password);
-    submit(LoginScope.onEnter);
+    // The password is ciphered with the connection key when the request goes out.
+    LoginScope.onEnter(this, userName, password);
   }
 }

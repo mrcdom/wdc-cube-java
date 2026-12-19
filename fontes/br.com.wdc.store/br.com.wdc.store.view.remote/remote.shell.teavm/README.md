@@ -97,8 +97,8 @@ public CartView(String vsid) {
 
     this.shared = new CartSharedView();
     this.shared.scopeSupplier = this::adaptScope;
-    this.shared.onBack = () -> submit(ON_BACK);
-    this.shared.onBuy = () -> submit(ON_BUY);
+    this.shared.onBack = () -> StoreViewContract.CartScope.onOpenProducts(sink);
+    this.shared.onBuy = () -> StoreViewContract.CartScope.onBuy(sink);
     this.shared.rowElements = this::rowElements;
 }
 
@@ -108,9 +108,10 @@ protected VNode render() {
 }
 
 private CartScope adaptScope() {
-    ViewScope scope = scope();
-    adaptedScope.error.set(getError("error")); // {"code", "message"} → ScopeError<Message>
-    adaptedScope.total.set(scope.getDouble("total"));
+    var state = state(); // StoreViewContract.CartScope.State: the scope as the wire carries it, typed
+    var total = state.total();
+    adaptedScope.error.set(error(state.error())); // Structs.ScopeError → ScopeError<Message>
+    adaptedScope.total.set(total != null ? total : 0.0);
     return adaptedScope;
 }
 ```
@@ -120,8 +121,8 @@ private CartScope adaptScope() {
 ```java
 @Override
 protected VNode render() {
-    var scope = scope();
-    var contentEl = getChildViewElement(scope.getString("contentViewId"));
+    var state = state();
+    var contentEl = getChildViewElement(state.contentViewId());
     return spTheme("light", "medium", "spectrum").cls(Sel.ROOT).children(
       slot(contentEl).cls(Sel.CONTENT));
 }

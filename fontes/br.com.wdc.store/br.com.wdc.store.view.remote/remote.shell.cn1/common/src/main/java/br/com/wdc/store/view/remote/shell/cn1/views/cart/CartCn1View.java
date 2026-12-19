@@ -95,7 +95,7 @@ public class CartCn1View extends AbstractCn1View {
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.CART_VIEW_PRODUCTS));
-                    b.addActionListener(e -> submit(CartScope.ON_OPEN_PRODUCTS));
+                    b.addActionListener(e -> CartScope.onOpenProducts(sink));
                     FontImage.setMaterialIcon(b, FontImage.MATERIAL_VIEW_MODULE, 3.5f);
                 });
             });
@@ -121,11 +121,11 @@ public class CartCn1View extends AbstractCn1View {
             dom.container(new FlowLayout(Component.CENTER, Component.CENTER), null, actions -> {
                 actions.setUIID(sel.CART_ACTIONS);
                 dom.add(new BackButton(Texts.text(StoreMessages.CART_CONTINUE_SHOPPING),
-                        () -> submit(CartScope.ON_OPEN_PRODUCTS)), null);
+                        () -> CartScope.onOpenProducts(sink)), null);
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.CART_CHECKOUT));
-                    b.addActionListener(e -> submit(CartScope.ON_BUY));
+                    b.addActionListener(e -> CartScope.onBuy(sink));
                     FontImage.setMaterialIcon(b, FontImage.MATERIAL_CHECK_CIRCLE, 3.5f);
                 });
             });
@@ -134,23 +134,24 @@ public class CartCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        showError(); // the presenter's error, if any, as a toast
+        CartScope.State state = new CartScope.State(scope());
+        showError(state.error()); // the presenter's error, if any, as a toast
         // The rows are views of their own (CartItemCn1View), referenced by id in cart order
-        List<Object> rowIds = Json.asList(scope().get("rowsViewIds"));
-        boolean empty = rowIds.isEmpty();
+        List<String> rowIds = state.rowsViewIds();
+        boolean empty = rowIds == null || rowIds.isEmpty();
 
         body.mount(empty ? emptySection : itemsSection); // swaps only on transition (reference comparison)
 
         if (!empty) {
             List<Container> rows = new ArrayList<>();
-            for (Object id : rowIds) {
-                Container row = childElement(String.valueOf(id));
+            for (String id : rowIds) {
+                Container row = childElement(id);
                 if (row != null) {
                     rows.add(row);
                 }
             }
             syncRows(rows);
-            total.accept(Money.format(Json.doubleOf(scope(), "total")));
+            total.accept(Money.format(Json.doubleOf(state.total())));
         }
     }
 

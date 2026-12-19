@@ -4,21 +4,12 @@ import bridge, { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import HeaderPanel from "./HeaderPanel"
 import Sel from "./home-sel"
-import { type ScopeError, t, tm } from "@root/utils/I18n"
+import { t, tm } from "@root/utils/I18n"
 import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
-export type HomeScope = {
-  nickName: string
-  cartItemCount: number
-  productsPanelViewId?: string
-  purchasesPanelViewId?: string
-  contentViewId?: string
-  error?: ScopeError
-}
-
-class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
+class HomeViewClass extends BaseViewClass<ViewProps, Contract.HomeScopeState> {
   private showingProducts = true
 
   // :: Renderes

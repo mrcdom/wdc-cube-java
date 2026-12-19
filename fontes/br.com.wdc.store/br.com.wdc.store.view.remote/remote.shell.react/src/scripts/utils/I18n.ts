@@ -7,6 +7,7 @@ import {
   text,
   translate,
 } from "@root/generated/messages"
+import type { Message as WireMessage } from "@root/generated/view-contract"
 
 /** The language of the shell, taken once from the browser at startup. */
 export const LANGUAGE: Language = languageOf(typeof navigator !== "undefined" ? navigator.language : undefined)
@@ -17,11 +18,8 @@ export function t(key: MessageKey, args?: Record<string, MessageArg>): string {
 }
 
 /** The text of a message from the presentation (`{key, args}` on the wire) in the shell's language. */
-/** An error a screen shows: its code and its message (`{"code", "message"}` on the wire). */
-export type ScopeError = { code: number; message: Message }
-
-export function tm(message: Message | null | undefined): string {
-  return translate(LANGUAGE, message)
+export function tm(message: Message | WireMessage | null | undefined): string {
+  return translate(LANGUAGE, message as Message | null | undefined)
 }
 
 export type { Message, MessageArg }

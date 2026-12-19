@@ -5,7 +5,6 @@ import java.util.List;
 
 import org.teavm.jso.dom.html.HTMLElement;
 
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope;
 import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
@@ -24,8 +23,8 @@ public class CartView extends AbstractRemoteView {
 
         this.shared = new CartSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onBack = () -> submit(StoreViewContract.CartScope.ON_OPEN_PRODUCTS);
-        this.shared.onBuy = () -> submit(StoreViewContract.CartScope.ON_BUY);
+        this.shared.onBack = () -> StoreViewContract.CartScope.onOpenProducts(sink);
+        this.shared.onBuy = () -> StoreViewContract.CartScope.onBuy(sink);
         // The rows are views of their own (CartItemView), referred to by id in the cart's order
         this.shared.rowElements = this::rowElements;
     }
@@ -36,22 +35,28 @@ public class CartView extends AbstractRemoteView {
     }
 
     private CartScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.error.set(getError("error"));
-        adaptedScope.total.set(scope.getDouble("total"));
+        var state = state();
+        var total = state.total();
+        adaptedScope.error.set(error(state.error()));
+        adaptedScope.total.set(total != null ? total : 0.0);
         return adaptedScope;
     }
 
     private List<HTMLElement> rowElements() {
         var result = new ArrayList<HTMLElement>();
-        if (scope().getValues().get("rowsViewIds") instanceof List<?> ids) {
+        var ids = state().rowsViewIds();
+        if (ids != null) {
             for (var id : ids) {
-                var element = getChildViewElement(String.valueOf(id));
+                var element = getChildViewElement(id);
                 if (element != null) {
                     result.add(element);
                 }
             }
         }
         return result;
+    }
+
+    private StoreViewContract.CartScope.State state() {
+        return new StoreViewContract.CartScope.State(scope().getValues());
     }
 }

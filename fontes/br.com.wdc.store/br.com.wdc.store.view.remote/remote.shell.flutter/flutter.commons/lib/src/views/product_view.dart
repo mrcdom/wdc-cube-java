@@ -23,7 +23,7 @@ class ProductView extends BaseView {
 
 class _ProductViewState extends BaseViewState<ProductView> {
   int _localQuantity = 1;
-  dynamic _lastProductId;
+  int? _lastProductId;
   final _priceController = TextEditingController();
 
   @override
@@ -34,19 +34,20 @@ class _ProductViewState extends BaseViewState<ProductView> {
 
   @override
   Widget build(BuildContext context) {
-    final product = scope['product'] as Map<String, dynamic>? ?? {};
-    final name = product['name'] as String? ?? '';
-    final description = product['description'] as String? ?? '';
-    final price = (product['price'] as num?)?.toDouble() ?? 0.0;
-    final productId = product['id'];
-    final priceEditable = scope['priceEditable'] as bool? ?? false;
-    final message = StoreI18n.error(scope['error']);
+    final state = ProductScopeState(scope);
+    final product = state.product;
+    final name = product?.name ?? '';
+    final description = product?.description ?? '';
+    final price = product?.price ?? 0.0;
+    final productId = product?.id;
+    final priceEditable = state.priceEditable ?? false;
+    final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
 
     // Re-sync quantity when product changes
     if (productId != _lastProductId) {
       _lastProductId = productId;
-      _localQuantity = (scope['quantity'] as num?)?.toInt() ?? 1;
+      _localQuantity = 1;
     }
 
     return PageCard(
@@ -227,16 +228,14 @@ class _ProductViewState extends BaseViewState<ProductView> {
   }
 
   void _emitAddToCart() {
-    setFormField(ProductScope.pQuantity, _localQuantity);
-    submit(ProductScope.onAddToCart);
+    ProductScope.onAddToCart(this, _localQuantity);
   }
 
   void _emitChangePrice() {
-    setFormField(ProductScope.pPrice, _priceController.text);
-    submit(ProductScope.onChangePrice);
+    ProductScope.onChangePrice(this, _priceController.text);
   }
 
   void _emitGoHome() {
-    submit(ProductScope.onOpenProducts);
+    ProductScope.onOpenProducts(this);
   }
 }

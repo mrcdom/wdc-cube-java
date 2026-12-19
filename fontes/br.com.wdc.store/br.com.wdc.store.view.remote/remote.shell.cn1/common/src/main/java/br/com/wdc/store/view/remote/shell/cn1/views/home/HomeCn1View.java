@@ -1,6 +1,5 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.home;
 
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Button;
@@ -83,7 +82,7 @@ public class HomeCn1View extends AbstractCn1View {
                 dom.container(new FlowLayout(Component.LEFT, Component.CENTER), BorderLayout.WEST, west -> {
                     dom.button(b -> {
                         b.setUIID(sel.APP_BAR_BTN);
-                        b.addActionListener(e -> submit(HomeScope.ON_EXIT));
+                        b.addActionListener(e -> HomeScope.onExit(sink));
                         FontImage.setMaterialIcon(b, FontImage.MATERIAL_LOGOUT, 5f);
                     });
                     greetBox = dom.boxY(greet -> {
@@ -129,7 +128,7 @@ public class HomeCn1View extends AbstractCn1View {
                     dom.container(new LayeredLayout(), null, wrap -> {
                         Button cartBtn = dom.button(b -> {
                             b.setUIID(sel.APP_BAR_BTN);
-                            b.addActionListener(e -> submit(HomeScope.ON_OPEN_CART));
+                            b.addActionListener(e -> HomeScope.onOpenCart(sink));
                             FontImage.setMaterialIcon(b, FontImage.MATERIAL_SHOPPING_CART, 5f);
                         });
                         cartText = Guard.text(cartBtn); // Button is-a Label
@@ -202,8 +201,8 @@ public class HomeCn1View extends AbstractCn1View {
         refreshTabs();
         // local interaction (no server round trip): marks dirty only the panel that became visible
         // — e.g.: the history recomputes its capacity now that it has a height.
-        Map<String, Object> scope = scope();
-        AbstractCn1View panel = childView(Json.str(scope, products ? "productsPanelViewId" : "purchasesPanelViewId"));
+        HomeScope.State state = new HomeScope.State(scope());
+        AbstractCn1View panel = childView(Json.text(products ? state.productsPanelViewId() : state.purchasesPanelViewId()));
         if (panel != null) {
             app.markDirty(panel);
         }
@@ -221,28 +220,28 @@ public class HomeCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        showError(); // the presenter's error, if any, as a toast
+        HomeScope.State state = new HomeScope.State(scope());
+        showError(state.error()); // the presenter's error, if any, as a toast
         boolean wide = app.isExpanded();
         layoutSplit();                       // rebuilds the split if the mode changed
         Guard.visible(greetBox, wide);       // greeting / "By WeDoCode" / cart text: only when expanded
         Guard.visible(brandSub, wide);
         cartText.accept(wide ? Texts.text(StoreMessages.CART_TITLE) : "");
 
-        Map<String, Object> scope = scope();
-        nick.accept(Json.str(scope, "nickName"));
-        int cartCount = Json.intOf(scope, "cartItemCount");
+        nick.accept(Json.text(state.nickName()));
+        int cartCount = Json.intOf(state.cartItemCount());
         cartBadge.setText(String.valueOf(cartCount));
         Guard.visible(cartBadge, cartCount > 0); // badge hides when the cart is empty (convention)
 
-        String content = Json.str(scope, "contentViewId");
+        String content = Json.text(state.contentViewId());
         if (!content.isEmpty()) {
             // nested screen (product/cart/receipt) fills everything — hides the tabs
             bodySlot.mount(childElement(content));
         } else {
             // products + history split (side by side when expanded, tabs when compact)
             bodySlot.mount(splitPane);
-            productsSlot.mount(childElement(Json.str(scope, "productsPanelViewId")));
-            purchasesSlot.mount(childElement(Json.str(scope, "purchasesPanelViewId")));
+            productsSlot.mount(childElement(Json.text(state.productsPanelViewId())));
+            purchasesSlot.mount(childElement(Json.text(state.purchasesPanelViewId())));
         }
         // the children's doUpdate (content/panels) is dispatched by the bridge (scope received)
 

@@ -1,6 +1,6 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
@@ -9,15 +9,8 @@ import * as Contract from "@root/generated/view-contract"
 
 // :: View
 
-export type CartItemScope = {
-  id?: number
-  name?: string
-  price?: number
-  quantity?: number
-}
-
 /** A row of the cart: a view of its own, whose actions are the row's — no product id goes back. */
-class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
+class CartItemViewClass extends BaseViewClass<ViewProps, Contract.CartItemScopeState> {
   override render() {
     const { scope } = this
     const price = scope.price ?? 0
@@ -60,12 +53,11 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
   // :: Emissors
 
   readonly emitModifyQuantity = (quantity: number) => {
-    bridge.setFormField(this.vsid, Contract.CartItemScope.P_QUANTITY, quantity)
-    bridge.submit(this.vsid, Contract.CartItemScope.ON_MODIFY_QUANTITY)
+    Contract.CartItemScope.onModifyQuantity(this.vsid, quantity)
   }
 
   readonly emitRemove = () => {
-    bridge.submit(this.vsid, Contract.CartItemScope.ON_REMOVE)
+    Contract.CartItemScope.onRemove(this.vsid)
   }
 }
 

@@ -36,14 +36,15 @@ class _RootViewState extends BaseViewState<RootView> {
 
   @override
   Widget build(BuildContext context) {
-    final contentViewId = scope['contentViewId'] as String?;
+    final state = RootScopeState(scope);
+    final contentViewId = state.contentViewId;
 
     // An unexpected error: a toast over the content, once per error (the count tells a new one). The action that
     // failed changed nothing, so the content stays on the screen
-    final errorSeq = (scope['errorSeq'] as num?)?.toInt() ?? 0;
+    final errorSeq = state.errorSeq ?? 0;
     if (errorSeq != _shownErrorSeq) {
       _shownErrorSeq = errorSeq;
-      final errorMessage = StoreI18n.message(scope['errorMessage']);
+      final errorMessage = StoreI18n.message(state.errorMessage?.json);
       if (errorMessage.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _showToast(errorMessage));
       }

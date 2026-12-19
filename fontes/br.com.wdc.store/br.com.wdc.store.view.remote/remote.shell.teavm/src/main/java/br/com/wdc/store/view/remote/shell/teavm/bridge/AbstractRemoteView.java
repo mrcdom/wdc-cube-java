@@ -13,10 +13,12 @@ import org.teavm.jso.dom.html.HTMLElement;
 
 import br.com.wdc.framework.cube.ScopeError;
 import br.com.wdc.framework.cube.remote.bridge.teavm.RemoteView;
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ScopeCoordinator;
+import br.com.wdc.framework.cube.remote.bridge.teavm.SecretValue;
+import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsRunnable;
 import br.com.wdc.store.i18n.Message;
+import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.teavm.commons.I18n;
 import br.com.wdc.store.view.teavm.commons.VDom;
 import br.com.wdc.store.view.teavm.commons.VNode;
@@ -34,6 +36,9 @@ public abstract class AbstractRemoteView implements RemoteView {
     private final HTMLElement element;
     private VNode prevTree;
     private boolean updateScheduled = false;
+
+    /** Where this view's events go: the generated senders of {@link StoreViewContract} write to it. */
+    protected final StoreViewContract.EventSink sink = new Sink();
 
     // Listener memoization: stable references across renders
     private Map<String, EventListener<? extends Event>> listenerCache = new HashMap<>();
@@ -115,31 +120,42 @@ public abstract class AbstractRemoteView implements RemoteView {
         return scope;
     }
 
-    /** The message of a scope field that travels as {@code {"key": ..., "args": {...}}}; {@code null} for none. */
-    protected Message getMessage(String field) {
-        return I18n.message(scope().getValues().get(field));
+    /** The message as the views show it; {@code null} for none. */
+    protected static Message message(StoreViewContract.Structs.Message wire) {
+        return wire != null ? I18n.message(wire.json()) : null;
     }
 
-    /** The error in {@code field} ({@code {"code", "message"}} on the wire); {@code null} when there is none. */
-    protected ScopeError<Message> getError(String field) {
-        return ScopeError.fromWire(scope().getValues().get(field), I18n::message);
+    /** The error as the views show it; {@code null} when there is none. */
+    protected static ScopeError<Message> error(StoreViewContract.Structs.ScopeError wire) {
+        return wire != null ? new ScopeError<>(wire.code(), message(wire.message())) : null;
     }
 
     protected void submit(int eventId) {
         ScopeCoordinator.INSTANCE.submit(vsid, eventId);
     }
 
-    protected void setFormField(String fieldName, Object value) {
-        ScopeCoordinator.INSTANCE.setFormField(vsid, fieldName, value);
-    }
-
-    /** A value that goes out ciphered with the key of the connection it goes on (a password). */
-    protected void setSecretFormField(String fieldName, String value) {
-        ScopeCoordinator.INSTANCE.setSecretFormField(vsid, fieldName, value);
-    }
-
     protected HTMLElement getChildViewElement(String childVsid) {
         return ScopeCoordinator.INSTANCE.getViewElement(childVsid);
+    }
+
+    /**
+     * The event sink over the coordinator: each value of the form goes in a form field of this view, a secret ciphered
+     * with the key of the connection it goes on, and the event is submitted.
+     */
+    private final class Sink implements StoreViewContract.EventSink {
+
+        @Override
+        public void send(int code, Map<String, Object> form) {
+            for (var entry : form.entrySet()) {
+                ScopeCoordinator.INSTANCE.setFormField(vsid, entry.getKey(), entry.getValue());
+            }
+            submit(code);
+        }
+
+        @Override
+        public Object secret(String clearText) {
+            return new SecretValue(clearText);
+        }
     }
 
     @JSBody(params = {"callback"}, script = "requestAnimationFrame(callback);")

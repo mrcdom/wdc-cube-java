@@ -2,10 +2,7 @@ package br.com.wdc.store.view.remote.shell.teavm.views.receipt;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
-import br.com.wdc.framework.commons.lang.CoerceUtils;
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem;
@@ -26,7 +23,7 @@ public class ReceiptView extends AbstractRemoteView {
 
         this.shared = new ReceiptSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onBack = () -> submit(StoreViewContract.ReceiptScope.ON_OPEN_PRODUCTS);
+        this.shared.onBack = () -> StoreViewContract.ReceiptScope.onOpenProducts(sink);
     }
 
     @Override
@@ -35,30 +32,24 @@ public class ReceiptView extends AbstractRemoteView {
     }
 
     private ReceiptScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.notifySuccess.set(scope.getBoolean("notifySuccess"));
-        adaptedScope.receipt.set(adaptReceipt(scope));
+        var state = new StoreViewContract.ReceiptScope.State(scope().getValues());
+        adaptedScope.notifySuccess.set(Boolean.TRUE.equals(state.notifySuccess()));
+        adaptedScope.receipt.set(adaptReceipt(state.receipt()));
         return adaptedScope;
     }
 
-    @SuppressWarnings("unchecked")
-    private ReceiptForm adaptReceipt(ViewScope scope) {
-        Map<String, Object> map = scope.getMap("receipt");
-        if (map.isEmpty()) return null;
-
+    private static ReceiptForm adaptReceipt(StoreViewContract.Structs.ReceiptForm wire) {
+        if (wire == null) {
+            return null;
+        }
         var form = new ReceiptForm();
-        var dateVal = CoerceUtils.asNumber(map.get("date"));
-        form.date = dateVal != null ? dateVal.longValue() : null;
-        var totalVal = CoerceUtils.asNumber(map.get("total"));
-        form.total = totalVal != null ? totalVal.doubleValue() : null;
-
-        var itemsObj = map.get("items");
-        if (itemsObj instanceof List<?> list) {
+        form.date = wire.date();
+        form.total = wire.total();
+        var wireItems = wire.items();
+        if (wireItems != null) {
             var items = new ArrayList<ReceiptItem>();
-            for (var item : list) {
-                if (item instanceof Map<?, ?> m) {
-                    items.add(mapToReceiptItem((Map<String, Object>) m));
-                }
+            for (var wireItem : wireItems) {
+                items.add(receiptItem(wireItem));
             }
             form.items = items;
         } else {
@@ -67,12 +58,12 @@ public class ReceiptView extends AbstractRemoteView {
         return form;
     }
 
-    private ReceiptItem mapToReceiptItem(Map<String, Object> m) {
+    private static ReceiptItem receiptItem(StoreViewContract.Structs.ReceiptItem wire) {
         var item = new ReceiptItem();
-        item.description = CoerceUtils.asString(m.get("description"), "");
-        item.quantity = CoerceUtils.asInteger(m.get("quantity"), 1);
-        var valObj = CoerceUtils.asNumber(m.get("value"));
-        item.value = valObj != null ? valObj.doubleValue() : 0;
+        var description = wire.description();
+        item.description = description != null ? description : "";
+        item.quantity = wire.quantity();
+        item.value = wire.value();
         return item;
     }
 }

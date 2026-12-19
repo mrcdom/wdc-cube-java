@@ -59,26 +59,26 @@ graph TD
 1. **Bootstrap** (`index.tsx`): Calls `bridge.configure("~rr:")`, registers all views with `bridge.registerComponents(...)` and renders `bridge.createBrowserView()` inside the Spectrum `<Theme>`
 2. **Connection** (`BrowserView`): On mount, calls `bridge.onStart()`, which opens the WebSocket
 3. **Receiving scopes**: The backend sends serialized scopes over WebSocket → `applyScopes()` updates the `ViewScope`s → React re-renders
-4. **Sending events**: User actions call `bridge.submit(vsid, eventId)`, which sends the event to the corresponding presenter on the backend over WebSocket
+4. **Sending events**: User actions call the sender the contract generates for the event (`LoginScope.onEnter(vsid, userName, password)`, from `generated/view-contract.ts`), which sets the form data and calls `bridge.submit(vsid, eventId)`, sending the event to the corresponding presenter on the backend over WebSocket
 
 ### View Pattern
 
 Each view is a class that extends `BaseViewClass<Props, Scope>` and is converted into a Functional Component via `BaseViewClass.FC()`:
 
 ```typescript
-class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
+class LoginViewClass extends BaseViewClass<ViewProps, Contract.LoginScopeState> {
   override render({ className }: ViewProps) {
     const { scope } = this
     // ... rendering based on the scope received from the backend
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, "c677cda52d14")
+export default BaseViewClass.FC(LoginViewClass, Contract.LoginScope.CLASS_ID)
 ```
 
 - The **scope** (`this.scope`) comes from the backend (presenter); it is not managed locally
-- **Events** are sent to the backend via `bridge.submit(vsid, eventId)`
-- **Form data** is attached via `bridge.setFormField(vsid, field, value)` before the submit
+- The scope's type (`Contract.LoginScopeState`) and the structures it carries are generated from the presentation's scope (`GenerateViewContract`), with each field's doc
+- **Events** go through the generated senders (`Contract.LoginScope.onEnter(vsid, userName, password)`), which set the form data (ciphering the values the scope ciphers) and submit the event's code; a view never names a code or a form data name
 - Each view is identified by its **VIEW_ID**, the `CLASS_ID` of the scope it draws on the backend
 
 ### WebSocket Communication

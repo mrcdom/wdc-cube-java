@@ -1,27 +1,15 @@
 import React, { ReactNode } from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import { type ViewProps } from "@root/bridge"
 import { BaseViewClass, BasePanelClass } from "@root/utils/ViewUtils"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./home-sel"
 import * as Contract from "@root/generated/view-contract"
 
-// :: Types
-
-export type Product = {
-  id: number
-  name: string
-  price: number
-}
-
-type ProductsPanelScope = {
-  products?: Product[]
-}
-
 // :: View
 
-class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelScope> {
+class ProductPanelClass extends BaseViewClass<ViewProps, Contract.ProductsPanelScopeState> {
   override render({ className }: ViewProps): React.ReactNode {
     const { vsid, scope } = this
 
@@ -46,12 +34,12 @@ export default BaseViewClass.FC(ProductPanelClass, Contract.ProductsPanelScope.C
 
 type ProductCardProps = {
   vsid: string
-  product: Product
+  product: Contract.ProductInfo
 }
 
 class ProductCardClass extends BasePanelClass<ProductCardProps> {
   vsid!: string
-  product!: Product
+  product!: Contract.ProductInfo
 
   override render({ vsid, product }: ProductCardProps): React.ReactNode {
     this.vsid = vsid
@@ -74,8 +62,7 @@ class ProductCardClass extends BasePanelClass<ProductCardProps> {
 
   emitOpenProduct = () => {
     const { vsid, product } = this
-    bridge.setFormField(vsid, Contract.ProductsPanelScope.P_PRODUCT_ID, product.id)
-    bridge.submit(vsid, Contract.ProductsPanelScope.ON_OPEN_PRODUCT)
+    Contract.ProductsPanelScope.onOpenProduct(vsid, product.id)
   }
 }
 

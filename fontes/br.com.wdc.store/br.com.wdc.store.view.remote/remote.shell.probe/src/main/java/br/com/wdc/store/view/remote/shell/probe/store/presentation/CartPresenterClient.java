@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 
-import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.CartScope;
@@ -17,7 +16,7 @@ import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.CartScop
  * Events: {@link CartScope}. The rows are views of their own ({@link CartItemPresenterClient}), referred to by
  * {@code rowsViewIds}.
  */
-public class CartPresenterClient extends AbstractPresenterClient {
+public class CartPresenterClient extends StorePresenterClient {
 
     public static Optional<CartPresenterClient> getFirst(HostClient client) {
         return client.firstPresenterByClass(CartScope.CLASS_ID, CartPresenterClient.class);
@@ -35,25 +34,25 @@ public class CartPresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code CartPresenter.onBuy()}. */
     public HostResponse onBuy() throws InterruptedException, TimeoutException {
-        return submit(CartScope.ON_BUY);
+        return send(sink -> CartScope.onBuy(sink));
     }
 
     /** Triggers {@code CartPresenter.onOpenProducts()}. */
     public HostResponse onOpenProducts() throws InterruptedException, TimeoutException {
-        return submit(CartScope.ON_OPEN_PRODUCTS);
+        return send(sink -> CartScope.onOpenProducts(sink));
     }
 
     // :: Scope accessors
 
     /** The rows, in the cart's order: each one a view of its own. */
     public List<CartItemPresenterClient> rows() {
-        var s = scope();
-        if (s == null || !(s.values().get("rowsViewIds") instanceof List<?> ids)) {
+        var ids = state().rowsViewIds();
+        if (ids == null) {
             return Collections.emptyList();
         }
         var rows = new ArrayList<CartItemPresenterClient>(ids.size());
         for (var id : ids) {
-            rows.add(client.presenterByInstanceId(String.valueOf(id), CartItemPresenterClient.class));
+            rows.add(client.presenterByInstanceId(id, CartItemPresenterClient.class));
         }
         return rows;
     }
@@ -63,8 +62,11 @@ public class CartPresenterClient extends AbstractPresenterClient {
     }
 
     public double total() {
-        var s = scope();
-        var v = s != null ? s.getDouble("total") : null;
+        var v = state().total();
         return v != null ? v : 0.0;
+    }
+
+    private CartScope.State state() {
+        return new CartScope.State(values());
     }
 }

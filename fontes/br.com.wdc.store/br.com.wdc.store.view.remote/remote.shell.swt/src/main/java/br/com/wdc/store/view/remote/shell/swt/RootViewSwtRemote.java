@@ -24,15 +24,16 @@ class RootViewSwtRemote extends RootViewSwt {
 		if (s == null) {
 			return null;
 		}
+		var state = new StoreViewContract.RootScope.State(s.values());
 		var scope = new RootScope();
-		var contentId = s.getString("contentViewId");
+		var contentId = state.contentViewId();
 		if (contentId != null) {
 			scope.content.set(this.ctx.drawnBy(new Scope() {
 			}, contentId));
 		}
-		scope.errorMessage.set(WireMessages.messageOf(s, "errorMessage"));
-		var errorSeq = s.getLong("errorSeq");
-		scope.errorSeq.set(errorSeq != null ? errorSeq.intValue() : 0);
+		scope.errorMessage.set(WireMessages.messageOf(state.errorMessage()));
+		var errorSeq = state.errorSeq();
+		scope.errorSeq.set(errorSeq != null ? errorSeq : 0);
 		return scope;
 	}
 }

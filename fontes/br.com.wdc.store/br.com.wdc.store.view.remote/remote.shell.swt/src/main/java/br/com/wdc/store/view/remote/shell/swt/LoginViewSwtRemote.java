@@ -10,17 +10,20 @@ class LoginViewSwtRemote extends LoginViewSwt {
 
 	final String vsid;
 	final RemoteViewContext ctx;
+	final StoreViewContract.EventSink sink;
 
 	LoginViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
+		this.sink = ctx.sink(vsid);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onEnter = this::callOnEnter;
 	}
 
+	/** The password goes out ciphered with the key of the connection. */
 	private void callOnEnter(String user, String pass) {
-		this.ctx.submitLogin(this.vsid, user, pass);
+		StoreViewContract.LoginScope.onEnter(this.sink, user, pass);
 	}
 
 	private LoginScope scopeSupplierImpl() {
@@ -28,10 +31,11 @@ class LoginViewSwtRemote extends LoginViewSwt {
 		if (s == null) {
 			return null;
 		}
+		var state = new StoreViewContract.LoginScope.State(s.values());
 		var scope = new LoginScope();
-		scope.userName.set(s.getString(StoreViewContract.LoginScope.F_USER_NAME));
-		scope.error.set(WireMessages.errorOf(s, "error"));
-		scope.loading.set(Boolean.TRUE.equals(s.getBoolean("loading")));
+		scope.userName.set(state.userName());
+		scope.error.set(WireMessages.errorOf(state.error()));
+		scope.loading.set(Boolean.TRUE.equals(state.loading()));
 		return scope;
 	}
 }

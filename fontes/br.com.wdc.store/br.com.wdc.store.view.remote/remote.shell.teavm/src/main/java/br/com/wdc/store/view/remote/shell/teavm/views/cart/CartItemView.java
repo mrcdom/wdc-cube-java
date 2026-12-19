@@ -1,6 +1,5 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.cart;
 
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope;
 import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
@@ -20,11 +19,8 @@ public class CartItemView extends AbstractRemoteView {
 
         this.shared = new CartItemSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onModifyQuantity = qty -> {
-            setFormField(StoreViewContract.CartItemScope.P_QUANTITY, qty);
-            submit(StoreViewContract.CartItemScope.ON_MODIFY_QUANTITY);
-        };
-        this.shared.onRemove = () -> submit(StoreViewContract.CartItemScope.ON_REMOVE);
+        this.shared.onModifyQuantity = qty -> StoreViewContract.CartItemScope.onModifyQuantity(sink, qty);
+        this.shared.onRemove = () -> StoreViewContract.CartItemScope.onRemove(sink);
     }
 
     @Override
@@ -33,10 +29,12 @@ public class CartItemView extends AbstractRemoteView {
     }
 
     private CartScope.CartItemScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.name.set(scope.getString("name"));
-        adaptedScope.price.set(scope.getDouble("price"));
-        adaptedScope.quantity.set(scope.getInt("quantity"));
+        var state = new StoreViewContract.CartItemScope.State(scope().getValues());
+        var price = state.price();
+        var quantity = state.quantity();
+        adaptedScope.name.set(state.name());
+        adaptedScope.price.set(price != null ? price : 0.0);
+        adaptedScope.quantity.set(quantity != null ? quantity : 0);
         return adaptedScope;
     }
 }

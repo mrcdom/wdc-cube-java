@@ -2,9 +2,7 @@ package br.com.wdc.store.view.remote.shell.swt;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Map;
 
-import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 import br.com.wdc.store.view.swt.SwtApp;
@@ -16,18 +14,19 @@ class ProductsPanelViewSwtRemote extends ProductsPanelViewSwt {
 
 	final String vsid;
 	final RemoteViewContext ctx;
+	final StoreViewContract.EventSink sink;
 
 	ProductsPanelViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
+		this.sink = ctx.sink(vsid);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onOpenProduct = this::callOnOpenProduct;
 	}
 
 	private void callOnOpenProduct(long id) {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductsPanelScope.ON_OPEN_PRODUCT,
-				Map.of(StoreViewContract.ProductsPanelScope.P_PRODUCT_ID, id));
+		StoreViewContract.ProductsPanelScope.onOpenProduct(this.sink, id);
 	}
 
 	private HomeScope.ProductsPanelScope scopeSupplierImpl() {
@@ -35,16 +34,17 @@ class ProductsPanelViewSwtRemote extends ProductsPanelViewSwt {
 		if (s == null) {
 			return null;
 		}
+		var state = new StoreViewContract.ProductsPanelScope.State(s.values());
 		var scope = new HomeScope.ProductsPanelScope();
-		var rawList = s.getList("products");
-		if (!rawList.isEmpty()) {
+		var rawList = state.products();
+		if (rawList != null && !rawList.isEmpty()) {
 			var products = new ArrayList<ProductInfo>(rawList.size());
 			for (var raw : rawList) {
 				var p = new ProductInfo();
-				p.id = CoerceUtils.asLong(raw.get("id"), 0L);
-				p.name = (String) raw.get("name");
-				p.price = CoerceUtils.asDouble(raw.get("price"), 0.0);
-				p.image = (String) raw.get("image");
+				p.id = raw.id();
+				p.name = raw.name();
+				p.price = raw.price();
+				p.image = raw.image();
 				products.add(p);
 			}
 			scope.products.set(products);

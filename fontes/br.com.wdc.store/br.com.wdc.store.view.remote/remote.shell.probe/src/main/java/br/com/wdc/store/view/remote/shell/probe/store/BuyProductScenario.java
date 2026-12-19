@@ -3,7 +3,6 @@ package br.com.wdc.store.view.remote.shell.probe.store;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
@@ -82,7 +81,7 @@ public class BuyProductScenario {
             var page = pageId != null && pageId.startsWith(StoreViewContract.HomeScope.CLASS_ID)
                     ? client.scope(pageId)
                     : null;
-            return page != null && page.getString("productsPanelViewId") != null;
+            return page != null && new StoreViewContract.HomeScope.State(page.values()).productsPanelViewId() != null;
         });
 
         // -- [2] Open product 2GB Flash Drive --
@@ -171,13 +170,9 @@ public class BuyProductScenario {
                 home.contentViewId());
     }
 
-    // :: Map accessors for cart/receipt item fields
-
-    @SuppressWarnings("unchecked")
-    private static List<Object> itemsOf(Map<String, Object> receiptMap) {
-        var v = receiptMap.get("items");
-        return v instanceof List<?> l
-                ? (List<Object>) l
-                : Collections.emptyList();
+    /** The items of the receipt; none when it carries no list. */
+    private static List<StoreViewContract.Structs.ReceiptItem> itemsOf(StoreViewContract.Structs.ReceiptForm receipt) {
+        var items = receipt.items();
+        return items != null ? items : Collections.emptyList();
     }
 }

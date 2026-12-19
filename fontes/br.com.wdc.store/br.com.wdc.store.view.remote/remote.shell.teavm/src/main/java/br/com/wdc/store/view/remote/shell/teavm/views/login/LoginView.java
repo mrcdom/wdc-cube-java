@@ -1,6 +1,5 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.login;
 
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope;
 import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
@@ -23,11 +22,8 @@ public class LoginView extends AbstractRemoteView {
 
         this.shared = new LoginSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onEnter = (userName, password) -> {
-            setFormField(StoreViewContract.LoginScope.P_USER_NAME, userName);
-            setSecretFormField(StoreViewContract.LoginScope.P_PASSWORD, password); // ciphered with the connection key when it goes out
-            submit(StoreViewContract.LoginScope.ON_ENTER);
-        };
+        // The password goes out ciphered with the key of the connection it goes on
+        this.shared.onEnter = (userName, password) -> StoreViewContract.LoginScope.onEnter(sink, userName, password);
     }
 
     @Override
@@ -36,10 +32,10 @@ public class LoginView extends AbstractRemoteView {
     }
 
     private LoginScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.loading.set(scope.getBoolean("loading"));
-        adaptedScope.error.set(getError("error"));
-        adaptedScope.userName.set(scope.getString(StoreViewContract.LoginScope.F_USER_NAME));
+        var state = new StoreViewContract.LoginScope.State(scope().getValues());
+        adaptedScope.loading.set(Boolean.TRUE.equals(state.loading()));
+        adaptedScope.error.set(error(state.error()));
+        adaptedScope.userName.set(state.userName());
         return adaptedScope;
     }
 }

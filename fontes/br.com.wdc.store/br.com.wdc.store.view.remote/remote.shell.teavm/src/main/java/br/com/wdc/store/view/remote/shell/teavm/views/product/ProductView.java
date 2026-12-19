@@ -1,9 +1,5 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.product;
 
-import java.util.Map;
-
-import br.com.wdc.framework.commons.lang.CoerceUtils;
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
@@ -25,15 +21,9 @@ public class ProductView extends AbstractRemoteView {
         this.shared = new ProductSharedView();
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onBack = () -> submit(StoreViewContract.ProductScope.ON_OPEN_PRODUCTS);
-        this.shared.onAddToCart = qty -> {
-            setFormField(StoreViewContract.ProductScope.P_QUANTITY, qty);
-            submit(StoreViewContract.ProductScope.ON_ADD_TO_CART);
-        };
-        this.shared.onChangePrice = price -> {
-            setFormField(StoreViewContract.ProductScope.P_PRICE, price);
-            submit(StoreViewContract.ProductScope.ON_CHANGE_PRICE);
-        };
+        this.shared.onBack = () -> StoreViewContract.ProductScope.onOpenProducts(sink);
+        this.shared.onAddToCart = qty -> StoreViewContract.ProductScope.onAddToCart(sink, qty);
+        this.shared.onChangePrice = price -> StoreViewContract.ProductScope.onChangePrice(sink, price);
     }
 
     @Override
@@ -42,16 +32,15 @@ public class ProductView extends AbstractRemoteView {
     }
 
     private ProductScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.error.set(getError("error"));
-        adaptedScope.product.set(adaptProduct(scope));
-        adaptedScope.priceEditable.set(scope.getBoolean("priceEditable"));
+        var state = new StoreViewContract.ProductScope.State(scope().getValues());
+        adaptedScope.error.set(error(state.error()));
+        adaptedScope.product.set(adaptProduct(state.product()));
+        adaptedScope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));
         return adaptedScope;
     }
 
-    private ProductInfo adaptProduct(ViewScope scope) {
-        Map<String, Object> map = scope.getMap("product");
-        if (map.isEmpty()) {
+    private ProductInfo adaptProduct(StoreViewContract.Structs.ProductInfo wire) {
+        if (wire == null) {
             adaptedProduct.id = -1;
             adaptedProduct.name = "";
             adaptedProduct.image = "";
@@ -59,13 +48,15 @@ public class ProductView extends AbstractRemoteView {
             adaptedProduct.description = "";
             return adaptedProduct;
         }
-        adaptedProduct.id = CoerceUtils.asLong(map.get("id"));
-        adaptedProduct.name = CoerceUtils.asString(map.get("name"), "");
-        var rawImage = CoerceUtils.asString(map.get("image"));
-        adaptedProduct.image = rawImage != null ? rawImage : "";
-        var priceVal = CoerceUtils.asNumber(map.get("price"));
-        adaptedProduct.price = priceVal != null ? priceVal.doubleValue() : 0;
-        adaptedProduct.description = CoerceUtils.asString(map.get("description"), "");
+        adaptedProduct.id = wire.id();
+        adaptedProduct.name = orEmpty(wire.name());
+        adaptedProduct.image = orEmpty(wire.image());
+        adaptedProduct.price = wire.price();
+        adaptedProduct.description = orEmpty(wire.description());
         return adaptedProduct;
+    }
+
+    private static String orEmpty(String text) {
+        return text != null ? text : "";
     }
 }

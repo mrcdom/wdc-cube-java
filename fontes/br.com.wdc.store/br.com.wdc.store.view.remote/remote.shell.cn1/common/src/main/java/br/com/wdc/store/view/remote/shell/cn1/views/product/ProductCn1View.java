@@ -1,7 +1,5 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.product;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Component;
@@ -15,6 +13,7 @@ import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
 import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.ProductScope;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -93,7 +92,7 @@ public class ProductCn1View extends AbstractCn1View {
             // actions: Back + Add to Cart
             dom.container(new FlowLayout(Component.CENTER, Component.CENTER), null, actions -> {
                 dom.add(new BackButton(Texts.text(StoreMessages.PRODUCT_BACK),
-                        () -> submit(ProductScope.ON_OPEN_PRODUCTS)), null);
+                        () -> ProductScope.onOpenProducts(sink)), null);
                 dom.button(b -> {
                     b.setUIID(sel.PRIMARY_BUTTON);
                     b.setText(Texts.text(StoreMessages.PRODUCT_ADD_TO_CART));
@@ -191,32 +190,29 @@ public class ProductCn1View extends AbstractCn1View {
     }
 
     private void addToCart() {
-        Map<String, Object> form = new HashMap<>();
-        form.put(ProductScope.P_QUANTITY, quantity);
-        submit(ProductScope.ON_ADD_TO_CART, form);
+        ProductScope.onAddToCart(sink, quantity);
     }
 
     private void changePrice() {
-        Map<String, Object> form = new HashMap<>();
-        form.put(ProductScope.P_PRICE, newPrice.getText());
-        submit(ProductScope.ON_CHANGE_PRICE, form);
+        ProductScope.onChangePrice(sink, newPrice.getText());
     }
 
     @Override
     public void doUpdate() {
-        showError(); // the presenter's error, if any, as a toast
+        ProductScope.State state = new ProductScope.State(scope());
+        showError(state.error()); // the presenter's error, if any, as a toast
         layout(); // adapts the price/image arrangement to the mode (re-mounts only on a switch)
 
-        Map<String, Object> p = Json.asMap(scope().get("product"));
-        long id = Json.longOf(p, "id");
+        Structs.ProductInfo p = state.product();
+        long id = p != null ? p.id() : 0L;
         if (id != currentId) {
             currentId = id;
             image.setIcon(Images.product(id, Px.mm(DETAIL_MM)));
         }
-        name.accept(Json.str(p, "name"));
-        price.accept(Money.format(Json.doubleOf(p, "price")));
-        Guard.visible(priceEdit, Json.boolOf(scope(), "priceEditable"));
-        String html = Json.str(p, "description");
+        name.accept(p != null ? Json.text(p.name()) : "");
+        price.accept(Money.format(p != null ? p.price() : 0.0));
+        Guard.visible(priceEdit, Json.isTrue(state.priceEditable()));
+        String html = p != null ? Json.text(p.description()) : "";
         if (!html.equals(lastHtml)) {
             lastHtml = html;
             description.setHtml(html);

@@ -21,11 +21,11 @@ public class HomeView extends AbstractRemoteView {
         this.shared = new HomeSharedView();
         this.shared.scopeSupplier = this::buildViewData;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onExit = () -> submit(StoreViewContract.HomeScope.ON_EXIT);
-        this.shared.onOpenCart = () -> submit(StoreViewContract.HomeScope.ON_OPEN_CART);
+        this.shared.onExit = () -> StoreViewContract.HomeScope.onExit(sink);
+        this.shared.onOpenCart = () -> StoreViewContract.HomeScope.onOpenCart(sink);
         this.shared.onNavigateBack = HomeView::historyBack;
         this.shared.onPurchasesPanelVisible = () -> {
-            var purchasesVsid = scope().getString("purchasesPanelViewId");
+            var purchasesVsid = state().purchasesPanelViewId();
             if (purchasesVsid != null && !purchasesVsid.isEmpty()) {
                 // The purchases panel will re-render on next server push
             }
@@ -38,20 +38,22 @@ public class HomeView extends AbstractRemoteView {
     }
 
     private HomeViewData buildViewData() {
-        var scope = scope();
-        viewData.nickName = scope.getString("nickName", "");
-        viewData.cartCount = String.valueOf(scope.getInt("cartItemCount"));
-        var error = getError("error");
+        var state = state();
+        var nickName = state.nickName();
+        var cartItemCount = state.cartItemCount();
+        viewData.nickName = nickName != null ? nickName : "";
+        viewData.cartCount = String.valueOf(cartItemCount != null ? cartItemCount : 0);
+        var error = error(state.error());
         viewData.errorMessage = error != null ? error.message() : null;
 
-        var productsPanelVsid = scope.getString("productsPanelViewId");
-        var purchasesPanelVsid = scope.getString("purchasesPanelViewId");
-        var contentVsid = scope.getString("contentViewId");
-
-        viewData.productsPanelEl = getChildViewElement(productsPanelVsid);
-        viewData.purchasesPanelEl = getChildViewElement(purchasesPanelVsid);
-        viewData.contentViewEl = getChildViewElement(contentVsid);
+        viewData.productsPanelEl = getChildViewElement(state.productsPanelViewId());
+        viewData.purchasesPanelEl = getChildViewElement(state.purchasesPanelViewId());
+        viewData.contentViewEl = getChildViewElement(state.contentViewId());
         return viewData;
+    }
+
+    private StoreViewContract.HomeScope.State state() {
+        return new StoreViewContract.HomeScope.State(scope().getValues());
     }
 
     @JSBody(params = {}, script = "history.back();")

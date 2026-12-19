@@ -22,21 +22,22 @@ class _HomeViewState extends BaseViewState<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final nickName = scope['nickName'] as String? ?? '';
-    final cartItemCount = (scope['cartItemCount'] as num?)?.toInt() ?? 0;
-    final message = StoreI18n.error(scope['error']);
+    final state = HomeScopeState(scope);
+    final nickName = state.nickName ?? '';
+    final cartItemCount = state.cartItemCount ?? 0;
+    final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
-    final contentViewId = scope['contentViewId'] as String?;
-    final productsPanelViewId = scope['productsPanelViewId'] as String?;
-    final purchasesPanelViewId = scope['purchasesPanelViewId'] as String?;
+    final contentViewId = state.contentViewId;
+    final productsPanelViewId = state.productsPanelViewId;
+    final purchasesPanelViewId = state.purchasesPanelViewId;
 
     return Column(
       children: [
         _HeaderPanel(
           nickName: nickName,
           cartItemCount: cartItemCount,
-          onExit: () => submit(HomeScope.onExit),
-          onOpenCart: () => submit(HomeScope.onOpenCart),
+          onExit: () => HomeScope.onExit(this),
+          onOpenCart: () => HomeScope.onOpenCart(this),
         ),
         if (errorMessage != null)
           Padding(

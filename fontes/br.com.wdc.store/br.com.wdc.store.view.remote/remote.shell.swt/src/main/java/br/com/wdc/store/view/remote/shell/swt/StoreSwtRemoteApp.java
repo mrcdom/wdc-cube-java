@@ -306,20 +306,30 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 		}
 	}
 
-	@Override
-	public void submitEvent(String vsid, int eventCode, Map<String, Object> form) {
+	private void submitEvent(String vsid, int eventCode, Map<String, Object> form) {
 		if (this.hostClient != null) {
 			this.hostClient.submit(vsid, eventCode, form);
 		}
 	}
 
 	@Override
-	public void submitLogin(String vsid, String userName, String password) {
-		if (this.hostClient != null) {
-			String ciphered = this.hostClient.channelKey().encipher(password);
-			this.hostClient.submit(vsid, StoreViewContract.LoginScope.ON_ENTER,
-					Map.of(StoreViewContract.LoginScope.P_USER_NAME, userName, StoreViewContract.LoginScope.P_PASSWORD, ciphered));
-		}
+	public StoreViewContract.EventSink sink(String vsid) {
+		return new StoreViewContract.EventSink() {
+
+			@Override
+			public void send(int code, Map<String, Object> form) {
+				submitEvent(vsid, code, form);
+			}
+
+			/**
+			 * The text ciphered with the key of the connection; {@code null} with no connection, when nothing is sent.
+			 */
+			@Override
+			public Object secret(String clearText) {
+				var client = StoreSwtRemoteApp.this.hostClient;
+				return client != null ? client.channelKey().encipher(clearText) : null;
+			}
+		};
 	}
 
 	@Override

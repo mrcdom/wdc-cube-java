@@ -2,7 +2,6 @@ package br.com.wdc.store.view.remote.shell.cn1.views.receipt;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Component;
@@ -15,6 +14,7 @@ import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
 import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.ReceiptScope;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.Structs;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -150,7 +150,7 @@ public class ReceiptCn1View extends AbstractCn1View {
                 // back
                 dom.container(new FlowLayout(Component.LEFT, Component.CENTER), null, actions -> {
                     dom.add(new BackButton(Texts.text(StoreMessages.RECEIPT_BACK_TO_PRODUCTS),
-                            () -> submit(ReceiptScope.ON_OPEN_PRODUCTS)), null);
+                            () -> ReceiptScope.onOpenProducts(sink)), null);
                 });
             });
         });
@@ -158,14 +158,13 @@ public class ReceiptCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        Map<String, Object> scope = scope();
-        Guard.visible(successAlert, Json.boolOf(scope, "notifySuccess"));
+        ReceiptScope.State state = new ReceiptScope.State(scope());
+        Guard.visible(successAlert, Json.isTrue(state.notifySuccess()));
 
-        Map<String, Object> receipt = Json.asMap(scope.get("receipt"));
-        dateValue.accept(Dates.formatDateTime(Json.longOf(receipt, "date")));
-        total.accept(Money.format(Json.doubleOf(receipt, "total")));
+        Structs.ReceiptForm receipt = state.receipt();
+        dateValue.accept(Dates.formatDateTime(receipt != null ? Json.longOf(receipt.date()) : 0L));
+        total.accept(Money.format(receipt != null ? Json.doubleOf(receipt.total()) : 0.0));
 
-        List<Object> receiptItems = Json.asList(receipt != null ? receipt.get("items") : null);
-        syncList(list, receiptItems, items, ReceiptItemCn1View::new);
+        syncList(list, receipt != null ? receipt.items() : null, items, ReceiptItemCn1View::new);
     }
 }

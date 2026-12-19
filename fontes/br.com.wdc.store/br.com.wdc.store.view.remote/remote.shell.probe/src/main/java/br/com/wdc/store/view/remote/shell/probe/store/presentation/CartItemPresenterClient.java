@@ -2,7 +2,6 @@ package br.com.wdc.store.view.remote.shell.probe.store.presentation;
 
 import java.util.concurrent.TimeoutException;
 
-import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.CartItemScope;
@@ -13,7 +12,7 @@ import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.CartItem
  * <p>
  * Events: {@link CartItemScope}.
  */
-public class CartItemPresenterClient extends AbstractPresenterClient {
+public class CartItemPresenterClient extends StorePresenterClient {
 
     public CartItemPresenterClient(HostClient client, String vsid) {
         super(vsid, client);
@@ -22,25 +21,26 @@ public class CartItemPresenterClient extends AbstractPresenterClient {
     // :: Events
 
     public HostResponse onRemove() throws InterruptedException, TimeoutException {
-        return submit(CartItemScope.ON_REMOVE);
+        return send(sink -> CartItemScope.onRemove(sink));
     }
 
     public HostResponse onModifyQuantity(int quantity) throws InterruptedException, TimeoutException {
-        field(CartItemScope.P_QUANTITY, quantity);
-        return submit(CartItemScope.ON_MODIFY_QUANTITY);
+        return send(sink -> CartItemScope.onModifyQuantity(sink, quantity));
     }
 
     // :: Scope accessors
 
     public long id() {
-        var s = scope();
-        var v = s != null ? s.getLong("id") : null;
+        var v = state().id();
         return v != null ? v : -1L;
     }
 
     public long quantity() {
-        var s = scope();
-        var v = s != null ? s.getLong("quantity") : null;
+        var v = state().quantity();
         return v != null ? v : 0L;
+    }
+
+    private CartItemScope.State state() {
+        return new CartItemScope.State(values());
     }
 }

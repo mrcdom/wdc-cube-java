@@ -19,9 +19,10 @@ class CartItemView extends BaseView {
 class _CartItemViewState extends BaseViewState<CartItemView> {
   @override
   Widget build(BuildContext context) {
-    final name = scope['name'] as String? ?? '';
-    final price = (scope['price'] as num?)?.toDouble() ?? 0.0;
-    final quantity = (scope['quantity'] as num?)?.toInt() ?? 0;
+    final state = CartItemScopeState(scope);
+    final name = state.name ?? '';
+    final price = state.price ?? 0.0;
+    final quantity = state.quantity ?? 0;
     final subtotal = price * quantity;
 
     return Container(
@@ -60,9 +61,8 @@ class _CartItemViewState extends BaseViewState<CartItemView> {
   }
 
   void _emitModifyQuantity(int quantity) {
-    setFormField(CartItemScope.pQuantity, quantity);
-    submit(CartItemScope.onModifyQuantity);
+    CartItemScope.onModifyQuantity(this, quantity);
   }
 
-  void _emitRemove() => submit(CartItemScope.onRemove);
+  void _emitRemove() => CartItemScope.onRemove(this);
 }

@@ -2,21 +2,20 @@ package br.com.wdc.store.view.remote.shell.probe.store.presentation;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 
-import br.com.wdc.framework.cube.remote.bridge.java.AbstractPresenterClient;
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.ProductsPanelScope;
+import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.Structs;
 
 /**
  * Client mirror of {@code ProductsPanelPresenter} (classId {@value ProductsPanelScope#CLASS_ID}).
  * <p>
  * Events: {@link ProductsPanelScope}.
  */
-public class ProductsPanelPresenterClient extends AbstractPresenterClient {
+public class ProductsPanelPresenterClient extends StorePresenterClient {
 
     public static Optional<ProductsPanelPresenterClient> getFirst(HostClient client) {
         return client.firstPresenterByClass(ProductsPanelScope.CLASS_ID, ProductsPanelPresenterClient.class);
@@ -34,16 +33,13 @@ public class ProductsPanelPresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code ProductsPanelPresenter.onOpenProduct(productId)}. */
     public HostResponse onOpenProduct(long productId) throws InterruptedException, TimeoutException {
-        field(ProductsPanelScope.P_PRODUCT_ID, productId);
-        return submit(ProductsPanelScope.ON_OPEN_PRODUCT);
+        return send(sink -> ProductsPanelScope.onOpenProduct(sink, productId));
     }
 
     // :: Scope accessors
 
-    public List<Map<String, Object>> products() {
-        var s = scope();
-        if (s == null)
-            return Collections.emptyList();
-        return s.getList("products");
+    public List<Structs.ProductInfo> products() {
+        var products = new ProductsPanelScope.State(values()).products();
+        return products != null ? products : Collections.emptyList();
     }
 }

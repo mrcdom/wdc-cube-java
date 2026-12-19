@@ -1,6 +1,6 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
@@ -9,28 +9,9 @@ import Sel from "./receipt-sel"
 import { t } from "@root/utils/I18n"
 import * as Contract from "@root/generated/view-contract"
 
-// :: Types
-
-type ReceiptItem = {
-  description: string
-  value: number
-  quantity: number
-}
-
-type ReceiptForm = {
-  date: number
-  items: ReceiptItem[]
-  total: number
-}
-
 // :: View
 
-export type ReceiptScope = {
-  receipt: ReceiptForm
-  notifySuccess?: boolean
-}
-
-class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
+class ReceiptViewClass extends BaseViewClass<ViewProps, Contract.ReceiptScopeState> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -111,7 +92,7 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
 
   readonly emitOpenProducts = () => {
     const { vsid } = this
-    bridge.submit(vsid, Contract.ReceiptScope.ON_OPEN_PRODUCTS)
+    Contract.ReceiptScope.onOpenProducts(vsid)
   }
 }
 

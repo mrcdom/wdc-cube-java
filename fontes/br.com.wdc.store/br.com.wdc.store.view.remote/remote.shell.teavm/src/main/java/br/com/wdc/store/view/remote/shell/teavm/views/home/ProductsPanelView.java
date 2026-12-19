@@ -2,10 +2,7 @@ package br.com.wdc.store.view.remote.shell.teavm.views.home;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
-import br.com.wdc.framework.commons.lang.CoerceUtils;
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
@@ -25,10 +22,7 @@ public class ProductsPanelView extends AbstractRemoteView {
 
         this.shared = new ProductsPanelSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onOpenProduct = id -> {
-            setFormField(StoreViewContract.ProductsPanelScope.P_PRODUCT_ID, id);
-            submit(StoreViewContract.ProductsPanelScope.ON_OPEN_PRODUCT);
-        };
+        this.shared.onOpenProduct = id -> StoreViewContract.ProductsPanelScope.onOpenProduct(sink, id);
     }
 
     @Override
@@ -37,34 +31,33 @@ public class ProductsPanelView extends AbstractRemoteView {
     }
 
     private HomeScope.ProductsPanelScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.products.set(getProducts(scope));
+        var state = new StoreViewContract.ProductsPanelScope.State(scope().getValues());
+        adaptedScope.products.set(products(state.products()));
         return adaptedScope;
     }
 
-    private List<ProductInfo> getProducts(ViewScope scope) {
-        if (scope == null) return List.of();
-        var v = scope.getValues().get("products");
-        if (v instanceof List<?> list) {
-            var result = new ArrayList<ProductInfo>();
-            for (var item : list) {
-                if (item instanceof Map<?, ?> m && m.containsKey("id")) {
-                    result.add(mapToProductInfo(m));
-                }
-            }
-            return result;
+    private static List<ProductInfo> products(List<StoreViewContract.Structs.ProductInfo> wire) {
+        if (wire == null) {
+            return List.of();
         }
-        return List.of();
+        var result = new ArrayList<ProductInfo>();
+        for (var item : wire) {
+            result.add(productInfo(item));
+        }
+        return result;
     }
 
-    private ProductInfo mapToProductInfo(Map<?, ?> map) {
+    private static ProductInfo productInfo(StoreViewContract.Structs.ProductInfo wire) {
         var info = new ProductInfo();
-        info.id = CoerceUtils.asLong(map.get("id"), 0L);
-        info.name = CoerceUtils.asString(map.get("name"), "");
-        info.image = CoerceUtils.asString(map.get("image"), "");
-        var priceVal = CoerceUtils.asNumber(map.get("price"));
-        info.price = priceVal != null ? priceVal.doubleValue() : 0;
-        info.description = CoerceUtils.asString(map.get("description"), "");
+        info.id = wire.id();
+        info.name = orEmpty(wire.name());
+        info.image = orEmpty(wire.image());
+        info.price = wire.price();
+        info.description = orEmpty(wire.description());
         return info;
+    }
+
+    private static String orEmpty(String text) {
+        return text != null ? text : "";
     }
 }

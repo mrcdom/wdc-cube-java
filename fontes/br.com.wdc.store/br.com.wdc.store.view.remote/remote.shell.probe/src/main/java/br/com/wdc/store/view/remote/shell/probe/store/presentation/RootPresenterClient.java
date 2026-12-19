@@ -51,7 +51,7 @@ public class RootPresenterClient extends AbstractPresenterClient {
      */
     public String contentViewId() {
         var s = scope();
-        return s != null ? s.getString("contentViewId") : null;
+        return new RootScope.State(s != null ? s.values() : null).contentViewId();
     }
 
     /**

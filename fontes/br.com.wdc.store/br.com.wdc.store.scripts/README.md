@@ -89,7 +89,13 @@ mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
 
 ## GenerateViewContract — the remote views' contract
 
-`GenerateViewContract` reads the presentation's scopes: for each one with a `CLASS_ID`, the class id, the event code of each event a client fires and the form data names it reads (the scope's final `Event`/`EventOf`/`EventOf2` fields, read by `DeclaredEvents`), and the props the client writes back (`@FormField`). It writes one group of constants per scope (`CartItemScope.CLASS_ID`, `ON_MODIFY_QUANTITY`, `P_QUANTITY`) to `view-contract.ts` (React), `view_contract.dart` (Flutter) and a `StoreViewContract` in Java 8 syntax for the TeaVM, SWT, Codename One and probe clients. The files are committed; `ViewContractTest` fails while they do not match the scopes. After changing a scope's events, generate them again from `fontes/`:
+`GenerateViewContract` reads the presentation's scopes: for each one with a `CLASS_ID`, the class id, each event a client fires with its code, the form data names it reads, their types and which are ciphered (the scope's final `Event`/`EventOf`/`EventOf2`/`EventOf3` fields, read by `DeclaredEvents`), the props the client writes back (`@FormField`), and the scope's fields as the wire carries them (`ScopeSerializer`), with their types and the javadoc read from the sources (`SourceDocs`); the structures those fields carry (records, classes with public fields) are read the same way (`ViewContractModel`). For each scope it writes:
+
+- a sender per event, named after its field and typed by it, that sets the form data (ciphered where the scope says so) and submits the code: `ProductScope.onAddToCart(vsid, quantity)`; the Java senders take a `StoreViewContract.EventSink`, which each Java client implements once over its bridge;
+- the scope's state, typed: `ProductScopeState` (TypeScript, Dart), `StoreViewContract.ProductScope.State` (Java), and a type per structure (`ProductInfo`, `Message`, `ScopeError`);
+- the constants: `CLASS_ID`, each event's code (`ON_MODIFY_QUANTITY`; in Dart `onModifyQuantityCode`), each form data name (`P_QUANTITY`), each form field (`F_USER_NAME`).
+
+It writes them to `view-contract.ts` (React), `view_contract.dart` (Flutter) and a `StoreViewContract` in Java 8 syntax for the TeaVM, SWT, Codename One and probe clients (ADRs 0043, 0051). The files are committed; `ViewContractTest` fails while they do not match the scopes, their docs included. After changing a scope's events, fields or their docs, generate them again from `fontes/`:
 
 ```bash
 mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \

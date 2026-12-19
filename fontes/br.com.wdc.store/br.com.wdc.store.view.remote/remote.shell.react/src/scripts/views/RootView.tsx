@@ -2,19 +2,11 @@ import React from "react"
 import bridge, { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import GlobalSel from "@root/global-sel"
-import { type Message, t, tm } from "@root/utils/I18n"
+import { t, tm } from "@root/utils/I18n"
 import { showErrorToast } from "@root/utils/Toast"
 import * as Contract from "@root/generated/view-contract"
 
-export type RootScope = {
-  contentViewId?: string
-  /** What the last unexpected error says. */
-  errorMessage?: Message
-  /** Counts the unexpected errors: a new count is a new toast; the scope sent again for another reason is not. */
-  errorSeq?: number
-}
-
-class RootViewClass extends BaseViewClass<ViewProps, RootScope> {
+class RootViewClass extends BaseViewClass<ViewProps, Contract.RootScopeState> {
   /** The count of the last unexpected error shown. */
   private shownErrorSeq = 0
 

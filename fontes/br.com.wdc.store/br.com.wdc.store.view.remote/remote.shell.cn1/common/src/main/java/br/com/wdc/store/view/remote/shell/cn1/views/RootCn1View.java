@@ -5,15 +5,15 @@ import com.codename1.ui.Container;
 import com.codename1.ui.layouts.BorderLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
+import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.RootScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
-import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Json;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * App root (classId {@value br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.RootScope#CLASS_ID}) — mounts
+ * App root (classId {@value RootScope#CLASS_ID}) — mounts
  * the content view (login or home) and shows each unexpected error of the presenters ({@code errorMessage}) as a toast
  * over it.
  */
@@ -43,14 +43,15 @@ public class RootCn1View extends AbstractCn1View {
      */
     @Override
     public void doUpdate() {
-        int errorSeq = Json.intOf(scope(), "errorSeq");
+        RootScope.State state = new RootScope.State(scope());
+        int errorSeq = Json.intOf(state.errorSeq());
         if (errorSeq != shownErrorSeq) {
             shownErrorSeq = errorSeq;
-            String message = Texts.message(scope().get("errorMessage"));
+            String message = textOf(state.errorMessage());
             if (!message.isEmpty()) {
                 ToastBar.showErrorMessage(message);
             }
         }
-        slot.mount(childElement(Json.str(scope(), "contentViewId")));
+        slot.mount(childElement(Json.text(state.contentViewId())));
     }
 }

@@ -6,19 +6,12 @@ import { Button, ActionButton, Divider, Textfield } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./product-sel"
-import { type ScopeError, t, tm } from "@root/utils/I18n"
+import { t, tm } from "@root/utils/I18n"
 import * as Contract from "@root/generated/view-contract"
 
 // :: Types
 
-type Product = {
-  id: number
-  name: string
-  description: string
-  price: number
-}
-
-const DefaultProduct: Product = {
+const DefaultProduct: Contract.ProductInfo = {
   id: -1,
   name: "",
   description: "",
@@ -27,12 +20,8 @@ const DefaultProduct: Product = {
 
 // :: View
 
-export type ProductScope = {
-  product: Product
-  quantity: number
-  priceEditable?: boolean
-  error?: ScopeError
-}
+/** The scope as the server sends it, and the quantity the user picks, kept on it by this view. */
+type ProductScope = Contract.ProductScopeState & { quantity?: number }
 
 class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   // :: Renderes
@@ -51,7 +40,7 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
 
           {/* Description card */}
           <div className={Sel.descCard}>
-            <div className={Sel.descText} dangerouslySetInnerHTML={{ __html: product.description }} />
+            <div className={Sel.descText} dangerouslySetInnerHTML={{ __html: product.description ?? "" }} />
           </div>
 
           {/* Price + Image row */}
@@ -118,8 +107,7 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
 
   readonly emitAddToCart = () => {
     const { vsid, scope } = this
-    bridge.setFormField(vsid, Contract.ProductScope.P_QUANTITY, scope.quantity)
-    bridge.submit(vsid, Contract.ProductScope.ON_ADD_TO_CART)
+    Contract.ProductScope.onAddToCart(vsid, scope.quantity ?? 1)
   }
 
   private priceField: HTMLElement | null = null
@@ -131,13 +119,12 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   readonly emitChangePrice = () => {
     const { vsid } = this
     const typed = (this.priceField as HTMLInputElement | null)?.value ?? ""
-    bridge.setFormField(vsid, Contract.ProductScope.P_PRICE, typed)
-    bridge.submit(vsid, Contract.ProductScope.ON_CHANGE_PRICE)
+    Contract.ProductScope.onChangePrice(vsid, typed)
   }
 
   readonly emitGoHome = () => {
     const { vsid } = this
-    bridge.submit(vsid, Contract.ProductScope.ON_OPEN_PRODUCTS)
+    Contract.ProductScope.onOpenProducts(vsid)
   }
 
   readonly emitIncrement = () => {

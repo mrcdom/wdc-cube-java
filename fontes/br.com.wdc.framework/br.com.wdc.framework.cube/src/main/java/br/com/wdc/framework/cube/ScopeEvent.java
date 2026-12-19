@@ -31,7 +31,7 @@ public abstract class ScopeEvent {
     ScopeEvent(Scope owner, int code, List<FormParam<?>> params) {
         this.owner = owner;
         this.code = code;
-        this.params = params;
+        this.params = List.copyOf(params);
     }
 
     /** The event code, unique in the scope. */
@@ -42,6 +42,11 @@ public abstract class ScopeEvent {
     /** The form data names the action reads, in the order it takes them. */
     public final List<String> params() {
         return params.stream().map(FormParam::name).toList();
+    }
+
+    /** The values it reads from the form data, in order: each with its name and whether the client ciphers it. */
+    public final List<FormParam<?>> formParams() {
+        return params;
     }
 
     /** Whether a presenter bound it: one no presenter bound does nothing but leave a trace. */

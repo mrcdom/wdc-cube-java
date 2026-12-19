@@ -17,7 +17,7 @@ import br.com.wdc.store.view.remote.shell.probe.store.StoreViewContract.HomeScop
  * and {@link PurchasesPanelPresenterClient#onOpenReceipt(long)} respectively,
  * which delegate internally to the Home presenter on the server.
  */
-public class HomePresenterClient extends AbstractPresenterClient {
+public class HomePresenterClient extends StorePresenterClient {
 
     public static Optional<HomePresenterClient> getFirst(HostClient client) {
         return client.firstPresenterByClass(HomeScope.CLASS_ID, HomePresenterClient.class);
@@ -35,26 +35,23 @@ public class HomePresenterClient extends AbstractPresenterClient {
 
     /** Triggers {@code HomePresenter.onExit()}. */
     public HostResponse onExit() throws InterruptedException, TimeoutException {
-        return submit(HomeScope.ON_EXIT);
+        return send(sink -> HomeScope.onExit(sink));
     }
 
     /** Triggers {@code HomePresenter.onOpenCart()}. */
     public HostResponse onOpenCart() throws InterruptedException, TimeoutException {
-        return submit(HomeScope.ON_OPEN_CART);
+        return send(sink -> HomeScope.onOpenCart(sink));
     }
 
     // :: Scope accessors
 
     public String nickName() {
-        var s = scope();
-        return s != null ? s.getString("nickName") : null;
+        return state().nickName();
     }
 
     public int cartItemCount() {
-        var s = scope();
-        if (s == null) return 0;
-        var v = s.getLong("cartItemCount");
-        return v != null ? v.intValue() : 0;
+        var v = state().cartItemCount();
+        return v != null ? v : 0;
     }
 
     /**
@@ -62,8 +59,7 @@ public class HomePresenterClient extends AbstractPresenterClient {
      * or {@code null} when the home screen has no active sub-view open.
      */
     public String contentViewId() {
-        var s = scope();
-        return s != null ? s.getString("contentViewId") : null;
+        return state().contentViewId();
     }
 
     /**
@@ -71,9 +67,7 @@ public class HomePresenterClient extends AbstractPresenterClient {
      * {@code productsPanelViewId} from this presenter's scope.
      */
     public ProductsPanelPresenterClient productPanel() {
-        var s = scope();
-        if (s == null) throw new IllegalStateException("HomePresenter scope not available");
-        var id = s.getString("productsPanelViewId");
+        var id = requiredState().productsPanelViewId();
         if (id == null) throw new IllegalStateException("productsPanelViewId not present in HomePresenter scope");
         return client.presenterByInstanceId(id, ProductsPanelPresenterClient.class);
     }
@@ -83,9 +77,7 @@ public class HomePresenterClient extends AbstractPresenterClient {
      * {@code purchasesPanelViewId} from this presenter's scope.
      */
     public PurchasesPanelPresenterClient purchasesPanel() {
-        var s = scope();
-        if (s == null) throw new IllegalStateException("HomePresenter scope not available");
-        var id = s.getString("purchasesPanelViewId");
+        var id = requiredState().purchasesPanelViewId();
         if (id == null) throw new IllegalStateException("purchasesPanelViewId not present in HomePresenter scope");
         return client.presenterByInstanceId(id, PurchasesPanelPresenterClient.class);
     }
@@ -96,10 +88,20 @@ public class HomePresenterClient extends AbstractPresenterClient {
      *
      * @throws IllegalStateException if no content view is currently active
      */
-    public <T extends AbstractPresenterClient> T contentViewAs(Class<T> type) {
+    public <T extends StorePresenterClient> T contentViewAs(Class<T> type) {
         var id = contentViewId();
         if (id == null) throw new IllegalStateException(
                 "No active contentView in HomePresenter — the home screen has no sub-view open");
         return client.presenterByInstanceId(id, type);
+    }
+
+    private HomeScope.State state() {
+        return new HomeScope.State(values());
+    }
+
+    private HomeScope.State requiredState() {
+        var values = values();
+        if (values == null) throw new IllegalStateException("HomePresenter scope not available");
+        return new HomeScope.State(values);
     }
 }

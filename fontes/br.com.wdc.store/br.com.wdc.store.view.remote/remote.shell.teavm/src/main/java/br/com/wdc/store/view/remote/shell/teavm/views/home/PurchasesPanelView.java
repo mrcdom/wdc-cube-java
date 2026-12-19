@@ -2,10 +2,7 @@ package br.com.wdc.store.view.remote.shell.teavm.views.home;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
-import br.com.wdc.framework.commons.lang.CoerceUtils;
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo;
 import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
@@ -26,18 +23,10 @@ public class PurchasesPanelView extends AbstractRemoteView {
         this.shared = new PurchasesPanelSharedView();
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.requestUpdate = this::forceUpdate;
-        this.shared.onOpenReceipt = id -> {
-            setFormField(StoreViewContract.PurchasesPanelScope.P_PURCHASE_ID, id);
-            submit(StoreViewContract.PurchasesPanelScope.ON_OPEN_RECEIPT);
-        };
-        this.shared.onPageChange = page -> {
-            setFormField(StoreViewContract.PurchasesPanelScope.P_PAGE, page);
-            submit(StoreViewContract.PurchasesPanelScope.ON_PAGE_CHANGE);
-        };
-        this.shared.onPageSizeChanged = capacity -> {
-            setFormField(StoreViewContract.PurchasesPanelScope.P_CAPACITY, capacity);
-            submit(StoreViewContract.PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED);
-        };
+        this.shared.onOpenReceipt = id -> StoreViewContract.PurchasesPanelScope.onOpenReceipt(sink, id);
+        this.shared.onPageChange = page -> StoreViewContract.PurchasesPanelScope.onPageChange(sink, page);
+        this.shared.onPageSizeChanged = capacity -> StoreViewContract.PurchasesPanelScope
+                .onItemSizeCapacityChanged(sink, capacity);
     }
 
     @Override
@@ -52,43 +41,36 @@ public class PurchasesPanelView extends AbstractRemoteView {
     }
 
     private HomeScope.PurchasesPanelScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.purchases.set(getPurchases(scope));
-        adaptedScope.page.set(scope.getInt("page"));
-        adaptedScope.pageSize.set(scope.getInt("pageSize"));
-        adaptedScope.totalCount.set(scope.getInt("totalCount"));
+        var state = new StoreViewContract.PurchasesPanelScope.State(scope().getValues());
+        adaptedScope.purchases.set(purchases(state.purchases()));
+        adaptedScope.page.set(orZero(state.page()));
+        adaptedScope.pageSize.set(orZero(state.pageSize()));
+        adaptedScope.totalCount.set(orZero(state.totalCount()));
         return adaptedScope;
     }
 
-    @SuppressWarnings("unchecked")
-    private List<PurchaseInfo> getPurchases(ViewScope scope) {
-        if (scope == null) return List.of();
-        var v = scope.getValues().get("purchases");
-        if (v instanceof List<?> list) {
-            var result = new ArrayList<PurchaseInfo>();
-            for (var item : list) {
-                if (item instanceof Map<?, ?> m && m.containsKey("id")) {
-                    result.add(mapToPurchaseInfo((Map<String, Object>) m));
-                }
-            }
-            return result;
+    private static List<PurchaseInfo> purchases(List<StoreViewContract.Structs.PurchaseInfo> wire) {
+        if (wire == null) {
+            return List.of();
         }
-        return List.of();
+        var result = new ArrayList<PurchaseInfo>();
+        for (var item : wire) {
+            result.add(purchaseInfo(item));
+        }
+        return result;
     }
 
-    private PurchaseInfo mapToPurchaseInfo(Map<String, Object> m) {
+    private static PurchaseInfo purchaseInfo(StoreViewContract.Structs.PurchaseInfo wire) {
         var info = new PurchaseInfo();
-        info.id = CoerceUtils.asLong(m.get("id"), 0L);
-        var dateVal = CoerceUtils.asNumber(m.get("date"));
-        info.date = dateVal != null ? dateVal.longValue() : 0L;
-        var totalVal = CoerceUtils.asNumber(m.get("total"));
-        info.total = totalVal != null ? totalVal.doubleValue() : 0;
-        var itemsObj = m.get("items");
-        if (itemsObj instanceof List<?> il) {
-            info.items = il.stream().map(Object::toString).toList();
-        } else {
-            info.items = List.of();
-        }
+        info.id = wire.id();
+        info.date = wire.date();
+        info.total = wire.total();
+        var items = wire.items();
+        info.items = items != null ? items : List.of();
         return info;
+    }
+
+    private static int orZero(Integer value) {
+        return value != null ? value : 0;
     }
 }

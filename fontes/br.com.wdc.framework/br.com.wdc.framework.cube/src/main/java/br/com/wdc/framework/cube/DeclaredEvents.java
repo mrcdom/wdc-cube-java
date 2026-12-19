@@ -5,8 +5,10 @@ import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -16,8 +18,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class DeclaredEvents {
 
-    /** One declared event: the field that holds the action, its code and the names of its values. */
-    public record Declared(String field, int code, List<String> params) {
+    /**
+     * One declared event: the field that holds the action, its code, the names of its values, and the names of those the
+     * client ciphers.
+     */
+    public record Declared(String field, int code, List<String> params, Set<String> ciphered) {
     }
 
     private static final Map<Class<?>, Map<Integer, Declared>> BY_CLASS = new ConcurrentHashMap<>();
@@ -73,7 +78,13 @@ public final class DeclaredEvents {
                 throw new IllegalStateException(scopeClass.getSimpleName() + " declares the event code "
                         + event.code() + " in no field");
             }
-            out.put(event.code(), new Declared(field, event.code(), event.params()));
+            var ciphered = new LinkedHashSet<String>();
+            for (var param : event.formParams()) {
+                if (param.ciphered()) {
+                    ciphered.add(param.name());
+                }
+            }
+            out.put(event.code(), new Declared(field, event.code(), event.params(), Collections.unmodifiableSet(ciphered)));
         }
         return Collections.unmodifiableMap(out);
     }

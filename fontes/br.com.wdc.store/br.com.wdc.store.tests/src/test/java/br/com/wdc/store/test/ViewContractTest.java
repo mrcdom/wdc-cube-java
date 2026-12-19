@@ -25,7 +25,7 @@ public class ViewContractTest {
 
     @Test
     public void theCommittedContractMatchesTheScopes() throws IOException {
-        for (var file : GenerateViewContract.render().entrySet()) {
+        for (var file : GenerateViewContract.render(FONTES).entrySet()) {
             var onDisk = Files.readString(FONTES.resolve(file.getKey()), StandardCharsets.UTF_8);
             assertEquals(file.getKey() + " is stale: run GenerateViewContract", file.getValue(), onDisk);
         }
@@ -33,7 +33,7 @@ public class ViewContractTest {
 
     @Test
     public void everyScopeHasItsOwnClassId_andEveryCodeIsOnce() {
-        var scopes = GenerateViewContract.scopes();
+        var scopes = GenerateViewContract.contract(FONTES).scopes();
         assertFalse(scopes.isEmpty());
         var classIds = new HashSet<String>();
         for (var scope : scopes) {
@@ -47,12 +47,43 @@ public class ViewContractTest {
 
     @Test
     public void aCartRow_declaresWhatItsViewsSend() {
-        var row = GenerateViewContract.scopes().stream()
+        var row = GenerateViewContract.contract(FONTES).scopes().stream()
                 .filter(scope -> scope.name().equals("CartItemScope"))
                 .findFirst()
                 .orElseThrow();
         assertEquals("c8a1f0e2b7d4", row.classId());
-        assertEquals(new GenerateViewContract.EventContract("onModifyQuantity", 2, java.util.List.of("p.quantity")),
-                row.events().get(1));
+        var modify = row.events().get(1);
+        assertEquals("onModifyQuantity", modify.field());
+        assertEquals(2, modify.code());
+        assertEquals(java.util.List.of("p.quantity"), modify.params());
+        assertEquals("quantity", modify.values().get(0).argument());
+    }
+
+    @Test
+    public void everyValueAndEveryField_hasATypeTheClientsRead() {
+        var contract = GenerateViewContract.contract(FONTES);
+        for (var scope : contract.scopes()) {
+            for (var event : scope.events()) {
+                for (var value : event.values()) {
+                    assertFalse(scope.name() + "." + event.field() + " sends " + value.name() + " of no known type",
+                            value.type() instanceof br.com.wdc.store.scripts.codegen.ViewContractModel.Unknown);
+                }
+            }
+            for (var field : scope.state()) {
+                assertFalse(scope.name() + "." + field.name() + " is of no known type",
+                        field.type() instanceof br.com.wdc.store.scripts.codegen.ViewContractModel.Unknown);
+            }
+        }
+    }
+
+    @Test
+    public void thePassword_goesCiphered() {
+        var login = GenerateViewContract.contract(FONTES).scopes().stream()
+                .filter(scope -> scope.name().equals("LoginScope"))
+                .findFirst()
+                .orElseThrow();
+        var values = login.events().get(0).values();
+        assertTrue(values.stream().anyMatch(value -> value.name().equals("p.password") && value.ciphered()));
+        assertTrue(values.stream().anyMatch(value -> value.name().equals("p.userName") && !value.ciphered()));
     }
 }
