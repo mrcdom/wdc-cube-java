@@ -1,9 +1,13 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
+
+import javax.sql.DataSource;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
@@ -129,6 +133,24 @@ public class TransactionServiceJtaTest {
         });
 
         assertEquals(java.util.List.of("committed"), ran);
+    }
+
+    /** A failure that is not a SQLException, while the transaction takes its connection, leaves the thread free. */
+    @Test
+    public void aTransactionThatCannotStart_doesNotStayOnTheThread() throws Exception {
+        var failure = new IllegalStateException("no connection");
+        var broken = (DataSource) Proxy.newProxyInstance(DataSource.class.getClassLoader(),
+                new Class<?>[] { DataSource.class }, (self, method, args) -> {
+                    throw failure;
+                });
+        try {
+            TransactionScope.begin(broken);
+            fail("the transaction should not have started");
+        } catch (IllegalStateException thrown) {
+            assertSame(failure, thrown);
+        }
+        tx().required(t -> insert(6));
+        assertEquals(1, count(6));
     }
 
     @Test

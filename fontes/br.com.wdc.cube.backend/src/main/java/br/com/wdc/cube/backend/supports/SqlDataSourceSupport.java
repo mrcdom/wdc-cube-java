@@ -21,6 +21,7 @@ import io.agroal.api.configuration.AgroalConnectionPoolConfiguration.ExceptionSo
 import io.agroal.api.configuration.supplier.AgroalConnectionFactoryConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalConnectionPoolConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalDataSourceConfigurationSupplier;
+import io.agroal.api.exceptionsorter.PostgreSQLExceptionSorter;
 import io.agroal.api.security.NamePrincipal;
 import io.agroal.api.security.SimplePassword;
 import io.agroal.narayana.NarayanaTransactionIntegration;
@@ -103,7 +104,11 @@ public class SqlDataSourceSupport {
                 .connectionValidator(ConnectionValidator.defaultValidator())
                 .idleValidationTimeout(Duration.ofSeconds(60))
                 .reapTimeout(Duration.ofMinutes(10))
-                .exceptionSorter(ExceptionSorter.defaultExceptionSorter())
+                // The default sorter treats no error as fatal: a connection the network killed would go back to the
+                // pool as good, and be lent again.
+                .exceptionSorter(dialect == SQLDialect.POSTGRES
+                        ? new PostgreSQLExceptionSorter()
+                        : ExceptionSorter.defaultExceptionSorter())
                 .connectionFactoryConfiguration(factoryConfig);
         if (maxLifetimeMin > 0) {
             poolConfig.maxLifetime(Duration.ofMinutes(maxLifetimeMin));
