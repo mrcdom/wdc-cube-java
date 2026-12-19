@@ -150,7 +150,7 @@ public final class RemoteHostBootstrap {
             var table = Pattern.compile("(?m)^\\[remote\\][ \\t]*$").matcher(text);
             if (table.find()) {
                 var rest = table.end() < text.length() ? text.substring(table.end() + 1) : "";
-                text = text.substring(0, table.end()) + "\n" + line + rest;
+                text = text.substring(0, table.end()) + "\n" + line + withoutSigningKey(rest);
             } else {
                 text = text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + "\n[remote]\n" + line;
             }
@@ -160,6 +160,18 @@ public final class RemoteHostBootstrap {
             LOG.error("Failed to write the remote signing key into {}; it lasts until the server stops", localToml, e);
         }
         return key;
+    }
+
+    /**
+     * What follows the {@code [remote]} header, without any {@code signingKey} of that table: none of them was in force,
+     * or no key would be missing, and one that came after the new key would win over it on the next start.
+     */
+    private static String withoutSigningKey(String rest) {
+        var nextTable = Pattern.compile("(?m)^[ \\t]*\\[").matcher(rest);
+        var end = nextTable.find() ? nextTable.start() : rest.length();
+        var table = rest.substring(0, end);
+        return table.replaceAll("(?m)^[ \\t]*signingKey[ \\t]*=[^\\r\\n]*(\\R|\\z)", "")
+                + rest.substring(end);
     }
 
     private static String[] discoverFrontendContextPaths() {

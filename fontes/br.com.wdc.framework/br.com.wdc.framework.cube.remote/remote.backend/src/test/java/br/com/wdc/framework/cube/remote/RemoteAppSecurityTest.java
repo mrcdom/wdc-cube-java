@@ -3,6 +3,8 @@ package br.com.wdc.framework.cube.remote;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.HashSet;
@@ -60,6 +62,28 @@ public class RemoteAppSecurityTest {
         assertFalse(security.verifyAddress("receipt?purchaseId=5&made=true", ""));
         assertFalse(security.verifyAddress("receipt?purchaseId=5&made=true", null));
         assertFalse(security.verifyAddress(null, signature));
+    }
+
+    /** A key written with the other Base64 alphabet, or too short, stops the start saying which setting is wrong. */
+    @Test
+    public void aConfiguredKeyThatIsNoKey_isRefusedByName_withoutShowingIt() {
+        for (var invalid : new String[] { "+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=", "dG9vLXNob3J0" }) {
+            var refused = assertThrows(IllegalStateException.class, () -> fromConfigured(invalid));
+            assertTrue(refused.getMessage(), refused.getMessage()
+                    .contains(RemoteAppSecurity.SIGNING_KEY_PROPERTY));
+            assertFalse(refused.getMessage(), refused.getMessage()
+                    .contains(invalid));
+        }
+        assertNotNull(fromConfigured(RemoteAppSecurity.newEncodedKey()));
+    }
+
+    private static RemoteAppSecurity fromConfigured(String encoded) {
+        System.setProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY, encoded);
+        try {
+            return RemoteAppSecurity.fromSystemProperty();
+        } finally {
+            System.clearProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY);
+        }
     }
 
     /** What the host signed as an address never passes for a session id: one valid id, the same for everyone. */
