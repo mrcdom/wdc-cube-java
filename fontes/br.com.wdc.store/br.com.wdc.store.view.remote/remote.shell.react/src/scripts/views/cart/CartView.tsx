@@ -5,19 +5,14 @@ import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
-import { type ScopeError, t, tm } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { t, tm } from "@root/utils/I18n"
+import { CartEmitter, type CartState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 
 // :: View
 
-export type CartScope = {
-  /** The rows: each one a view of its own (CartItemView), in the cart's order. */
-  rowsViewIds?: string[]
-  total?: number
-  error?: ScopeError
-}
+class CartViewClass extends BaseViewClass<ViewProps, CartState> {
+  readonly send = new CartEmitter(this)
 
-class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -113,12 +108,12 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
   // :: Emissors
 
   readonly emitBack = () => {
-    bridge.submit(this.vsid, Contract.CartScope.ON_OPEN_PRODUCTS)
+    this.send.onOpenProducts()
   }
 
   readonly emitBuy = () => {
-    bridge.submit(this.vsid, Contract.CartScope.ON_BUY)
+    this.send.onBuy()
   }
 }
 
-export default BaseViewClass.FC(CartViewClass, Contract.CartScope.CLASS_ID)
+export default BaseViewClass.FC(CartViewClass, CartEmitter.CLASS_ID)

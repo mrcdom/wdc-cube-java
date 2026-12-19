@@ -1,21 +1,22 @@
 import React from "react"
 import clsx from "clsx"
-import bridge from "@root/bridge"
 import { BasePanelClass } from "@root/utils/ViewUtils"
 import { Theme, ActionButton } from "@root/swc"
 import Sel from "./home-sel"
 import { t } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { HomeEmitter } from "@root/generated/contract/presenter/restricted/home/HomeScope"
 
 // :: Panel
 
 type HeaderPanelProps = {
   vsid: string
-  nickName: string
-  cartItemCount: number
+  nickName?: string
+  cartItemCount?: number
 }
 
 class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
+  readonly send = new HomeEmitter(this)
+
   vsid!: string
 
   override render({ vsid, nickName, cartItemCount }: HeaderPanelProps) {
@@ -74,13 +75,11 @@ class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
   // :: Emissors
 
   readonly emitOpenCart = () => {
-    const { vsid } = this
-    bridge.submit(vsid, Contract.HomeScope.ON_OPEN_CART)
+    this.send.onOpenCart()
   }
 
   readonly emitExit = () => {
-    const { vsid } = this
-    bridge.submit(vsid, Contract.HomeScope.ON_EXIT)
+    this.send.onExit()
   }
 }
 

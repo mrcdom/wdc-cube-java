@@ -1,7 +1,5 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.cart;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Container;
@@ -11,9 +9,10 @@ import com.codename1.ui.layouts.BorderLayout;
 import com.codename1.ui.layouts.BoxLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.CartItemScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.cart.CartScopeContract.CartItemEmitter;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.cart.CartScopeContract.CartItemState;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Guard;
 import br.com.wdc.store.view.remote.shell.cn1.util.Json;
@@ -37,6 +36,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * </p>
  */
 public class CartItemCn1View extends AbstractCn1View {
+
+    private final CartItemEmitter send = new CartItemEmitter(sink);
 
 
     private static final CartSel sel = CartSel.INSTANCE;
@@ -77,7 +78,7 @@ public class CartItemCn1View extends AbstractCn1View {
         subtotal = Guard.text(subtotalComp);
 
         removeComp = new IconButton(sel.CART_REMOVE_BTN, FontImage.MATERIAL_CLOSE, 3f, Px.mm(REMOVE_BTN_MM),
-                () -> submit(CartItemScope.ON_REMOVE));
+                () -> send.onRemove());
 
         shell = new Slot();
         return shell;
@@ -125,16 +126,14 @@ public class CartItemCn1View extends AbstractCn1View {
     @Override
     public void doUpdate() {
         layout();
-        Map<String, Object> m = scope();
-        currentQty = Json.intOf(m, "quantity");
-        name.accept(Json.str(m, "name"));
+        CartItemState state = new CartItemState(scope());
+        currentQty = Json.intOf(state.quantity());
+        name.accept(Json.text(state.name()));
         stepper.setValue(currentQty);
-        subtotal.accept(Money.format(Json.doubleOf(m, "price") * currentQty));
+        subtotal.accept(Money.format(Json.doubleOf(state.price()) * currentQty));
     }
 
     private void modifyQuantity(int quantity) {
-        Map<String, Object> form = new HashMap<>();
-        form.put(CartItemScope.P_QUANTITY, quantity);
-        submit(CartItemScope.ON_MODIFY_QUANTITY, form);
+        send.onModifyQuantity(quantity);
     }
 }

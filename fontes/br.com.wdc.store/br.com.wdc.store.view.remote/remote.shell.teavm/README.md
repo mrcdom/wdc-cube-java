@@ -92,13 +92,16 @@ graph TD
 Views extend `AbstractRemoteView` and implement `render()`, returning a `VNode` tree. Most of them delegate to a shared view, after adapting the JSON scope into the presentation scope type (`CartView`):
 
 ```java
+// The generated emitter sends each of the scope's events through the view's sink
+private final CartScopeContract.CartEmitter send = new CartScopeContract.CartEmitter(sink);
+
 public CartView(String vsid) {
     super(vsid);
 
     this.shared = new CartSharedView();
     this.shared.scopeSupplier = this::adaptScope;
-    this.shared.onBack = () -> submit(ON_BACK);
-    this.shared.onBuy = () -> submit(ON_BUY);
+    this.shared.onBack = send::onOpenProducts;
+    this.shared.onBuy = send::onBuy;
     this.shared.rowElements = this::rowElements;
 }
 
@@ -108,9 +111,10 @@ protected VNode render() {
 }
 
 private CartScope adaptScope() {
-    ViewScope scope = scope();
-    adaptedScope.error.set(getError("error")); // {"code", "message"} → ScopeError<Message>
-    adaptedScope.total.set(scope.getDouble("total"));
+    var state = state(); // CartScopeContract.CartState (contract.presenter.restricted.cart): the scope as the wire carries it, typed
+    var total = state.total();
+    adaptedScope.error.set(error(state.error())); // ScopeErrorContract → ScopeError<Message>
+    adaptedScope.total.set(total != null ? total : 0.0);
     return adaptedScope;
 }
 ```
@@ -120,8 +124,8 @@ private CartScope adaptScope() {
 ```java
 @Override
 protected VNode render() {
-    var scope = scope();
-    var contentEl = getChildViewElement(scope.getString("contentViewId"));
+    var state = state();
+    var contentEl = getChildViewElement(state.contentViewId());
     return spTheme("light", "medium", "spectrum").cls(Sel.ROOT).children(
       slot(contentEl).cls(Sel.CONTENT));
 }

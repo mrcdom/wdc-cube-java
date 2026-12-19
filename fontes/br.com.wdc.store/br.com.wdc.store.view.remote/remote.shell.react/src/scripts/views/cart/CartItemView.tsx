@@ -1,23 +1,18 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
-import * as Contract from "@root/generated/view-contract"
+import { CartItemEmitter, type CartItemState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 
 // :: View
 
-export type CartItemScope = {
-  id?: number
-  name?: string
-  price?: number
-  quantity?: number
-}
-
 /** A row of the cart: a view of its own, whose actions are the row's — no product id goes back. */
-class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
+class CartItemViewClass extends BaseViewClass<ViewProps, CartItemState> {
+  readonly send = new CartItemEmitter(this)
+
   override render() {
     const { scope } = this
     const price = scope.price ?? 0
@@ -60,13 +55,12 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
   // :: Emissors
 
   readonly emitModifyQuantity = (quantity: number) => {
-    bridge.setFormField(this.vsid, Contract.CartItemScope.P_QUANTITY, quantity)
-    bridge.submit(this.vsid, Contract.CartItemScope.ON_MODIFY_QUANTITY)
+    this.send.onModifyQuantity(quantity)
   }
 
   readonly emitRemove = () => {
-    bridge.submit(this.vsid, Contract.CartItemScope.ON_REMOVE)
+    this.send.onRemove()
   }
 }
 
-export default BaseViewClass.FC(CartItemViewClass, Contract.CartItemScope.CLASS_ID)
+export default BaseViewClass.FC(CartItemViewClass, CartItemEmitter.CLASS_ID)

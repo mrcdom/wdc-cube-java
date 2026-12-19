@@ -1,24 +1,27 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
-import java.util.Map;
-
-import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
+import br.com.wdc.store.view.remote.shell.swt.contract.presenter.restricted.products.ProductScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.impl.ProductViewSwt;
 
 class ProductViewSwtRemote extends ProductViewSwt {
 	
-	public static final String CID = StoreViewContract.ProductScope.CLASS_ID;
+	public static final String CID = ProductScopeContract.ProductEmitter.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
+	final ViewContract.EventSink sink;
+	final ProductScopeContract.ProductEmitter send;
 
 	ProductViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
+		this.sink = ctx.sink(vsid);
+		this.send = new ProductScopeContract.ProductEmitter(this.sink);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onOpenProducts = this::callOnOpenProducts;
 		this.onAddToCart = this::callOnAddToCart;
@@ -26,15 +29,15 @@ class ProductViewSwtRemote extends ProductViewSwt {
 	}
 
 	private void callOnOpenProducts() {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductScope.ON_OPEN_PRODUCTS, Map.of());
+		this.send.onOpenProducts();
 	}
 
 	private void callOnAddToCart(int qty) {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductScope.ON_ADD_TO_CART, Map.of(StoreViewContract.ProductScope.P_QUANTITY, qty));
+		this.send.onAddToCart(qty);
 	}
 
 	private void callOnChangePrice(String price) {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.ProductScope.ON_CHANGE_PRICE, Map.of(StoreViewContract.ProductScope.P_PRICE, price));
+		this.send.onChangePrice(price);
 	}
 
 	private ProductScope scopeSupplierImpl() {
@@ -42,19 +45,21 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		if (s == null) {
 			return null;
 		}
+		var state = new ProductScopeContract.ProductState(s.values());
 		var scope = new ProductScope();
-		scope.error.set(WireMessages.errorOf(s, "error"));
-		scope.priceEditable.set(Boolean.TRUE.equals(s.getBoolean("priceEditable")));
-		var raw = s.getMap("product");
+		scope.error.set(WireMessages.errorOf(state.error()));
+		scope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));
+		// A product is drawn even when the host sent none: one with no fields
+		var raw = state.product();
+		var p = new ProductInfo();
 		if (raw != null) {
-			var p = new ProductInfo();
-			p.id = CoerceUtils.asLong(raw.get("id"), 0L);
-			p.name = CoerceUtils.asString(raw.get("name"));
-			p.description = CoerceUtils.asString(raw.get("description"));
-			p.price = CoerceUtils.asDouble(raw.get("price"), 0.0);
-			p.image = CoerceUtils.asString(raw.get("image"));
-			scope.product.set(p);
+			p.id = raw.id();
+			p.name = raw.name();
+			p.description = raw.description();
+			p.price = raw.price();
+			p.image = raw.image();
 		}
+		scope.product.set(p);
 		return scope;
 	}
 }

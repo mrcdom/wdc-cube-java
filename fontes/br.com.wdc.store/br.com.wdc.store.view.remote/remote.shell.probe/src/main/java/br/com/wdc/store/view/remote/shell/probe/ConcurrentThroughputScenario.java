@@ -285,7 +285,7 @@ public class ConcurrentThroughputScenario {
         if (products.isEmpty()) {
             throw new IllegalStateException("the products panel has no products");
         }
-        panel.onOpenProduct(((Number) products.get(0).get("id")).longValue());
+        panel.onOpenProduct(products.get(0).id());
     }
 
     private static HomePresenterClient home(HostClient client) {

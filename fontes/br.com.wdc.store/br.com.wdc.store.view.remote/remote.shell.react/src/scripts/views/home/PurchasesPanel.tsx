@@ -1,34 +1,24 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import type { ViewProps } from "@root/bridge"
 import { BaseViewClass, BasePanelClass } from "@root/utils/ViewUtils"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as DateUtils from "@root/utils/DateUtils"
 import Sel from "./home-sel"
 import { t } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import {
+  PurchasesPanelEmitter,
+  type PurchasesPanelState,
+} from "@root/generated/contract/presenter/restricted/home/HomeScope"
+import type { PurchaseInfo } from "@root/generated/contract/presenter/restricted/home/structs/PurchaseInfo"
 
 const ITEM_HEIGHT_PX = 56
 
-// :: Types
-
-export type Purchase = {
-  id: number
-  date: number
-  total: number
-  items: string[]
-}
-
-type PurchasesPanelScope = {
-  purchases?: Purchase[]
-  page: number
-  pageSize: number
-  totalCount: number
-}
-
 // :: View
 
-class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> {
+class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelState> {
+  readonly send = new PurchasesPanelEmitter(this)
+
   totalPages!: number
   private resizeHandler: (() => void) | null = null
   private resizeTimer: number | null = null
@@ -50,9 +40,7 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
     }
     const capacity = Math.max(1, Math.floor(containerHeight / itemHeight))
     if (capacity === this.scope.pageSize) return
-    const { vsid } = this
-    bridge.setFormField(vsid, Contract.PurchasesPanelScope.P_CAPACITY, capacity)
-    bridge.submit(vsid, Contract.PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED)
+    this.send.onItemSizeCapacityChanged(capacity)
   }
 
   private onResize = () => {
@@ -128,9 +116,7 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
   // :: Emissors
 
   readonly emitPageChange = (page: number) => {
-    const { vsid } = this
-    bridge.setFormField(vsid, Contract.PurchasesPanelScope.P_PAGE, page)
-    bridge.submit(vsid, Contract.PurchasesPanelScope.ON_PAGE_CHANGE)
+    this.send.onPageChange(page)
   }
 
   readonly emitNextPage = () => {
@@ -144,23 +130,25 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
   }
 }
 
-export default BaseViewClass.FC(PurchasesPanelClass, Contract.PurchasesPanelScope.CLASS_ID)
+export default BaseViewClass.FC(PurchasesPanelClass, PurchasesPanelEmitter.CLASS_ID)
 
 // :: Internal - PurchaseItemRow
 
 type PurchaseItemRowProps = {
   vsid: string
-  purchase: Purchase
+  purchase: PurchaseInfo
 }
 
-function formatItems(items: string[]): string {
+function formatItems(items?: string[]): string {
   if (!items || items.length === 0) return ""
   return items.join(", ")
 }
 
 class PurchaseItemRowClass extends BasePanelClass<PurchaseItemRowProps> {
+  readonly send = new PurchasesPanelEmitter(this)
+
   vsid!: string
-  purchase!: Purchase
+  purchase!: PurchaseInfo
 
   override render({ vsid, purchase }: PurchaseItemRowProps): React.ReactNode {
     this.vsid = vsid
@@ -183,9 +171,8 @@ class PurchaseItemRowClass extends BasePanelClass<PurchaseItemRowProps> {
   }
 
   readonly emitOpenReceipt = () => {
-    const { vsid, purchase } = this
-    bridge.setFormField(vsid, Contract.PurchasesPanelScope.P_PURCHASE_ID, purchase.id)
-    bridge.submit(vsid, Contract.PurchasesPanelScope.ON_OPEN_RECEIPT)
+    const { purchase } = this
+    this.send.onOpenReceipt(purchase.id)
   }
 }
 

@@ -1,27 +1,23 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
 import br.com.wdc.framework.cube.ScopeError;
-import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
 import br.com.wdc.store.i18n.Message;
+import br.com.wdc.store.view.remote.shell.swt.contract.br.com.wdc.framework.cube.ScopeErrorContract;
+import br.com.wdc.store.view.remote.shell.swt.contract.br.com.wdc.store.i18n.MessageContract;
 
-/** The messages of the host's scopes: each travels as {@code {"key": ..., "args": {...}}}. */
+/** The messages of the host's scopes, from the structures the contract reads them as. */
 final class WireMessages {
 
 	private WireMessages() {
 	}
 
-	/** The message in {@code field} of {@code snapshot}; {@code null} when there is none. */
-	static Message messageOf(ScopeSnapshot snapshot, String field) {
-		return messageOf(snapshot.values().get(field));
+	/** The message as the views show it (its nested messages alike); {@code null} for none. */
+	static Message messageOf(MessageContract wire) {
+		return wire != null ? Message.fromWire(wire.json()) : null;
 	}
 
-	/** The error in {@code field} of {@code snapshot} ({@code {"code", "message"}}); {@code null} when there is none. */
-	static ScopeError<Message> errorOf(ScopeSnapshot snapshot, String field) {
-		return ScopeError.fromWire(snapshot.values().get(field), WireMessages::messageOf);
-	}
-
-	/** The message of a wire value ({@code {"key", "args"}}, its nested messages alike); {@code null} when it is not one. */
-	static Message messageOf(Object wire) {
-		return Message.fromWire(wire);
+	/** The error as the views show it; {@code null} when there is none. */
+	static ScopeError<Message> errorOf(ScopeErrorContract wire) {
+		return wire != null ? new ScopeError<>(wire.code(), messageOf(wire.message())) : null;
 	}
 }

@@ -1,20 +1,17 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, FieldLabel, Textfield } from "@root/swc"
-import { type ScopeError, t, tm } from "@root/utils/I18n"
+import { t, tm } from "@root/utils/I18n"
 import Sel from "./login-sel"
-import * as Contract from "@root/generated/view-contract"
+import { LoginEmitter, type LoginState } from "@root/generated/contract/presenter/open/login/LoginScope"
 
 // :: View
 
-export type LoginScope = {
-  error?: ScopeError
-  loading?: boolean
-}
+class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
+  readonly send = new LoginEmitter(this)
 
-class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -172,18 +169,15 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
   // :: Emissors
 
   readonly emitLogin = () => {
-    const { vsid } = this
     const userEl = this.userEl! as HTMLInputElement
     const passEl = this.passEl! as HTMLInputElement
 
     const userName = userEl.value || ""
     const password = passEl.value || ""
-    bridge.setFormField(vsid, Contract.LoginScope.P_USER_NAME, userName)
-    // ciphered with the connection key when its request goes out
-    bridge.setSecretFormField(vsid, Contract.LoginScope.P_PASSWORD, password)
-    bridge.submit(vsid, Contract.LoginScope.ON_ENTER)
+    // the password is ciphered with the connection key when its request goes out
+    this.send.onEnter(userName, password)
     passEl.value = ""
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, Contract.LoginScope.CLASS_ID)
+export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)

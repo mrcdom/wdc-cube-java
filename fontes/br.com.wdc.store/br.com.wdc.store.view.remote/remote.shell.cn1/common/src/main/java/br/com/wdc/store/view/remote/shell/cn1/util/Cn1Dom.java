@@ -39,7 +39,7 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * Cn1Dom.render(root, (dom, r) -> {
  *     dom.boxX(BorderLayout.NORTH, header -> {
  *         nick    = dom.label(l -> {});
- *         cartBtn = dom.button(b -> b.addActionListener(e -> submit(HomeScope.ON_OPEN_CART)));
+ *         cartBtn = dom.button(b -> b.addActionListener(e -> send.onOpenCart()));
  *     });
  *     content = dom.border(BorderLayout.CENTER, c -> {});
  * });

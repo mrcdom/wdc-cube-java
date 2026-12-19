@@ -4,7 +4,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/** Safe access to the fields of a JSON state (Map coming from the bridge). */
+/**
+ * Safe access to the fields of a JSON state (Map coming from the bridge) that the generated contract does not type (the
+ * browser's scope), and the defaults of the values the generated {@code State} getters leave {@code null}.
+ */
 public final class Json {
 
     private Json() {
@@ -28,41 +31,29 @@ public final class Json {
         }
     }
 
-    public static long longOf(Map<String, Object> m, String key) {
-        Object o = m != null ? m.get(key) : null;
-        if (o instanceof Number) {
-            return ((Number) o).longValue();
-        }
-        try {
-            return o != null ? Long.parseLong(o.toString()) : 0;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+    /** The text, or {@code ""} when there is none. */
+    public static String text(String value) {
+        return value != null ? value : "";
     }
 
-    public static double doubleOf(Map<String, Object> m, String key) {
-        Object o = m != null ? m.get(key) : null;
-        if (o instanceof Number) {
-            return ((Number) o).doubleValue();
-        }
-        try {
-            return o != null ? Double.parseDouble(o.toString()) : 0;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+    /** The number, or {@code 0} when there is none. */
+    public static int intOf(Integer value) {
+        return value != null ? value.intValue() : 0;
     }
 
-    public static boolean boolOf(Map<String, Object> m, String key) {
-        Object o = m != null ? m.get(key) : null;
-        if (o instanceof Boolean) {
-            return (Boolean) o;
-        }
-        return o != null && "true".equals(o.toString());
+    /** The number, or {@code 0} when there is none. */
+    public static long longOf(Long value) {
+        return value != null ? value.longValue() : 0L;
     }
 
-    @SuppressWarnings("unchecked")
-    public static Map<String, Object> asMap(Object o) {
-        return o instanceof Map ? (Map<String, Object>) o : null;
+    /** The number, or {@code 0} when there is none. */
+    public static double doubleOf(Double value) {
+        return value != null ? value.doubleValue() : 0.0;
+    }
+
+    /** Whether the flag is there and true. */
+    public static boolean isTrue(Boolean value) {
+        return value != null && value.booleanValue();
     }
 
     @SuppressWarnings("unchecked")

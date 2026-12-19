@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/home/home_scope.dart';
+import '../generated/contract/presenter/restricted/home/structs/purchase_info.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
@@ -13,13 +14,15 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class PurchasesPanel extends BaseView {
   const PurchasesPanel({super.key, required super.vsid});
 
-  static const viewId = PurchasesPanelScope.classId;
+  static const viewId = PurchasesPanelEmitter.classId;
 
   @override
   State<PurchasesPanel> createState() => _PurchasesPanelState();
 }
 
 class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
+  late final send = PurchasesPanelEmitter(this);
+
   static const _fallbackItemHeight = 48.0;
   double _lastHeight = 0;
   double _measuredItemHeight = 0;
@@ -44,10 +47,9 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
     _measureFirstItem();
     final itemHeight = _measuredItemHeight > 0 ? _measuredItemHeight : _fallbackItemHeight;
     final capacity = (_lastHeight / itemHeight).floor().clamp(1, 100);
-    final currentPageSize = (scope['pageSize'] as num?)?.toInt() ?? 0;
+    final currentPageSize = PurchasesPanelState(scope).pageSize ?? 0;
     if (capacity == currentPageSize) return;
-    setFormField(PurchasesPanelScope.pCapacity, capacity);
-    submit(PurchasesPanelScope.onItemSizeCapacityChanged);
+    send.onItemSizeCapacityChanged(capacity);
   }
 
   void _measureFirstItem() {
@@ -61,10 +63,11 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final purchases = (scope['purchases'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    final page = (scope['page'] as num?)?.toInt() ?? 0;
-    final pageSize = (scope['pageSize'] as num?)?.toInt().clamp(1, 100) ?? 1;
-    final totalCount = (scope['totalCount'] as num?)?.toInt() ?? 0;
+    final state = PurchasesPanelState(scope);
+    final purchases = state.purchases ?? [];
+    final page = state.page ?? 0;
+    final pageSize = state.pageSize?.clamp(1, 100) ?? 1;
+    final totalCount = state.totalCount ?? 0;
     final totalPages = (totalCount / pageSize).ceil().clamp(1, 9999);
 
     return Container(
@@ -192,31 +195,29 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
     );
   }
 
-  void _emitOpenReceipt(Map<String, dynamic> purchase) {
-    setFormField(PurchasesPanelScope.pPurchaseId, purchase['id']);
-    submit(PurchasesPanelScope.onOpenReceipt);
+  void _emitOpenReceipt(PurchaseInfo purchase) {
+    send.onOpenReceipt(purchase.id);
   }
 
   void _emitPageChange(int page) {
-    setFormField(PurchasesPanelScope.pPage, page);
-    submit(PurchasesPanelScope.onPageChange);
+    send.onPageChange(page);
   }
 }
 
 // :: PurchaseItem
 
 class _PurchaseItem extends StatelessWidget {
-  final Map<String, dynamic> purchase;
+  final PurchaseInfo purchase;
   final VoidCallback onTap;
 
   const _PurchaseItem({super.key, required this.purchase, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final id = purchase['id'];
-    final date = (purchase['date'] as num?)?.toInt() ?? 0;
-    final total = (purchase['total'] as num?)?.toDouble() ?? 0.0;
-    final items = (purchase['items'] as List?)?.cast<String>() ?? [];
+    final id = purchase.id;
+    final date = purchase.date;
+    final total = purchase.total;
+    final items = purchase.items ?? [];
 
     final dateStr = formatDate(date);
 

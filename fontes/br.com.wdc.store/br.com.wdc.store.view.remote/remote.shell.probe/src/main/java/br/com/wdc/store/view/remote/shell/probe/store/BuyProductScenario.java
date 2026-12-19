@@ -3,7 +3,6 @@ package br.com.wdc.store.view.remote.shell.probe.store;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
@@ -11,6 +10,9 @@ import org.slf4j.LoggerFactory;
 
 import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.store.view.remote.shell.probe.ScenarioAssert;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.home.HomeScopeContract;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.receipt.structs.ReceiptFormContract;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.receipt.structs.ReceiptItemContract;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.BrowserPresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.CartPresenterClient;
 import br.com.wdc.store.view.remote.shell.probe.store.presentation.HomePresenterClient;
@@ -79,10 +81,10 @@ public class BuyProductScenario {
         // The sign-in answers at once and navigates once the credentials are checked: wait for the Home
         client.awaitUntil(() -> {
             var pageId = root.contentViewId();
-            var page = pageId != null && pageId.startsWith(StoreViewContract.HomeScope.CLASS_ID)
+            var page = pageId != null && pageId.startsWith(HomeScopeContract.HomeEmitter.CLASS_ID)
                     ? client.scope(pageId)
                     : null;
-            return page != null && page.getString("productsPanelViewId") != null;
+            return page != null && new HomeScopeContract.HomeState(page.values()).productsPanelViewId() != null;
         });
 
         // -- [2] Open product 2GB Flash Drive --
@@ -171,13 +173,9 @@ public class BuyProductScenario {
                 home.contentViewId());
     }
 
-    // :: Map accessors for cart/receipt item fields
-
-    @SuppressWarnings("unchecked")
-    private static List<Object> itemsOf(Map<String, Object> receiptMap) {
-        var v = receiptMap.get("items");
-        return v instanceof List<?> l
-                ? (List<Object>) l
-                : Collections.emptyList();
+    /** The items of the receipt; none when it carries no list. */
+    private static List<ReceiptItemContract> itemsOf(ReceiptFormContract receipt) {
+        var items = receipt.items();
+        return items != null ? items : Collections.emptyList();
     }
 }

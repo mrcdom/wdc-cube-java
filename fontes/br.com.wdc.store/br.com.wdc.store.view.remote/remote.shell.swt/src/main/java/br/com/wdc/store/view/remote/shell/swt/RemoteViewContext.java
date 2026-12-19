@@ -1,10 +1,9 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
-import java.util.Map;
-
 import br.com.wdc.framework.cube.Scope;
 
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
 import br.com.wdc.store.view.swt.AbstractViewSwt;
 
 /**
@@ -24,10 +23,9 @@ interface RemoteViewContext {
 	 */
 	<S extends Scope> S drawnBy(S scope, String vsid);
 
-	/** Submits an event to the Host for the given vsid. */
-	void submitEvent(String vsid, int eventCode, Map<String, Object> form);
-
-	/** Submits a login event with the password ciphered with the connection's key. */
-	void submitLogin(String vsid, String userName, String password);
+	/**
+	 * Where the events of the view of the given vsid go: the generated senders of the view contract write to it.
+	 */
+	ViewContract.EventSink sink(String vsid);
 
 }

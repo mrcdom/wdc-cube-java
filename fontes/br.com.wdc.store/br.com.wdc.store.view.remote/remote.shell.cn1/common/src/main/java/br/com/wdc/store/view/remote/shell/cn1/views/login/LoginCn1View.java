@@ -1,7 +1,5 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.login;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Component;
@@ -15,10 +13,9 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.LoginScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
-import br.com.wdc.store.view.remote.shell.cn1.bridge.SecretValue;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.open.login.LoginScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Colors;
@@ -35,6 +32,8 @@ import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
  * banner, "Welcome", labels and hints on the inputs and the demo access hint.
  */
 public class LoginCn1View extends AbstractCn1View {
+
+    private final LoginScopeContract.LoginEmitter send = new LoginScopeContract.LoginEmitter(sink);
 
     private static final LoginSel sel = LoginSel.INSTANCE;
 
@@ -217,20 +216,17 @@ public class LoginCn1View extends AbstractCn1View {
     }
 
     private void doLogin() {
-        Map<String, Object> form = new HashMap<>();
-        form.put(LoginScope.P_USER_NAME, user.getText());
-        // ciphered with the connection key when the message goes out
-        form.put(LoginScope.P_PASSWORD, new SecretValue(pass.getText()));
-        submit(LoginScope.ON_ENTER, form);
+        // the password goes ciphered with the connection key when the message goes out
+        send.onEnter(user.getText(), pass.getText());
     }
 
     @Override
     public void doUpdate() {
         layout(); // adapts the structure to the current mode (re-mounts only on a switch)
-        Map<String, Object> scope = scope();
-        Guard.visible(loading, Json.boolOf(scope, "loading"));
+        LoginScopeContract.LoginState state = new LoginScopeContract.LoginState(scope());
+        Guard.visible(loading, Json.isTrue(state.loading()));
         // the presenter's message ({"key", "args"} on the wire), in the UI language
-        String message = errorMessageOf(scope);
+        String message = errorMessageOf(state.error());
         errorText.accept(message);
         Guard.visible(error, !message.isEmpty());
     }

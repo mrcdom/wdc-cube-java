@@ -29,7 +29,7 @@ public final class FormParam<T> {
      * ({@link CubeApplication#decipherClientValue}). One the client did not send does not decode either.
      */
     public static FormParam<String> ciphered(String name) {
-        return new FormParam<>(name, (app, value) -> {
+        return new FormParam<>(name, true, (app, value) -> {
             var text = CoerceUtils.asString(value);
             if (text == null) {
                 throw new ClientInputException("form value '" + name + "' is ciphered and was not sent");
@@ -40,20 +40,28 @@ public final class FormParam<T> {
 
     /** A value with its own conversion. */
     public static <T> FormParam<T> of(String name, Function<Object, T> decoder) {
-        return new FormParam<>(name, (app, value) -> decoder.apply(value));
+        return new FormParam<>(name, false, (app, value) -> decoder.apply(value));
     }
 
     private final String name;
 
+    private final boolean ciphered;
+
     private final BiFunction<CubeApplication, Object, T> decoder;
 
-    private FormParam(String name, BiFunction<CubeApplication, Object, T> decoder) {
+    private FormParam(String name, boolean ciphered, BiFunction<CubeApplication, Object, T> decoder) {
         this.name = name;
+        this.ciphered = ciphered;
         this.decoder = decoder;
     }
 
     public String name() {
         return name;
+    }
+
+    /** Whether the client ciphers the value with the key of its connection ({@link #ciphered(String)}). */
+    public boolean ciphered() {
+        return ciphered;
     }
 
     /**

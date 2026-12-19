@@ -1,9 +1,8 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.login;
 
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope;
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.open.login.LoginScopeContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.login.LoginSharedView;
 
@@ -13,7 +12,9 @@ import br.com.wdc.store.view.teavm.commons.views.login.LoginSharedView;
  */
 public class LoginView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.LoginScope.CLASS_ID;
+    public static final String VIEW_ID = LoginScopeContract.LoginEmitter.CLASS_ID;
+
+    private final LoginScopeContract.LoginEmitter send = new LoginScopeContract.LoginEmitter(sink);
 
     private final LoginSharedView shared;
     private final LoginScope adaptedScope = new LoginScope();
@@ -23,11 +24,8 @@ public class LoginView extends AbstractRemoteView {
 
         this.shared = new LoginSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onEnter = (userName, password) -> {
-            setFormField(StoreViewContract.LoginScope.P_USER_NAME, userName);
-            setSecretFormField(StoreViewContract.LoginScope.P_PASSWORD, password); // ciphered with the connection key when it goes out
-            submit(StoreViewContract.LoginScope.ON_ENTER);
-        };
+        // The password goes out ciphered with the key of the connection it goes on
+        this.shared.onEnter = send::onEnter;
     }
 
     @Override
@@ -36,10 +34,10 @@ public class LoginView extends AbstractRemoteView {
     }
 
     private LoginScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.loading.set(scope.getBoolean("loading"));
-        adaptedScope.error.set(getError("error"));
-        adaptedScope.userName.set(scope.getString(StoreViewContract.LoginScope.F_USER_NAME));
+        var state = new LoginScopeContract.LoginState(scope().getValues());
+        adaptedScope.loading.set(Boolean.TRUE.equals(state.loading()));
+        adaptedScope.error.set(error(state.error()));
+        adaptedScope.userName.set(state.userName());
         return adaptedScope;
     }
 }

@@ -1,9 +1,7 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.home;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import com.codename1.ui.Component;
 import com.codename1.ui.Container;
@@ -19,9 +17,10 @@ import com.codename1.ui.plaf.RoundRectBorder;
 import com.codename1.ui.util.UITimer;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
-import br.com.wdc.store.view.remote.shell.cn1.StoreViewContract.PurchasesPanelScope;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract.PurchasesPanelEmitter;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.home.HomeScopeContract.PurchasesPanelState;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Colors;
@@ -34,10 +33,12 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Px;
  * Purchase history panel (classId {@value PurchasesPanelScope#CLASS_ID}) — header, paginated purchase list
  * (each item opens the receipt) and page navigation. The server only loads the data after the view
  * reports how many items fit in the available height
- * ({@value PurchasesPanelScope#ON_ITEM_SIZE_CAPACITY_CHANGED}); that measurement is redone on every resize and the
+ * ({@link PurchasesPanelEmitter#onItemSizeCapacityChanged}); that measurement is redone on every resize and the
  * notification is <b>debounced</b> so as not to flood the backend.
  */
 public class PurchasesPanelCn1View extends AbstractCn1View {
+
+    private final PurchasesPanelEmitter send = new PurchasesPanelEmitter(sink);
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
@@ -188,13 +189,12 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
 
     @Override
     public void doUpdate() {
-        Map<String, Object> scope = scope();
-        List<Object> purchases = Json.asList(scope.get("purchases"));
-        syncList(list, purchases, items, () -> new PurchaseItemCn1View(this::openReceipt));
+        PurchasesPanelState state = new PurchasesPanelState(scope());
+        syncList(list, state.purchases(), items, () -> new PurchaseItemCn1View(this::openReceipt));
 
-        int page = Json.intOf(scope, "page");
-        int pageSize = Math.max(1, Json.intOf(scope, "pageSize"));
-        int totalCount = Json.intOf(scope, "totalCount");
+        int page = Json.intOf(state.page());
+        int pageSize = Math.max(1, Json.intOf(state.pageSize()));
+        int totalCount = Json.intOf(state.totalCount());
         totalPages = Math.max(1, (totalCount + pageSize - 1) / pageSize);
 
         pageInfo.setText((page + 1) + " / " + totalPages);
@@ -272,26 +272,20 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
         int capacity = Math.max(1, h / itemH);
         if (capacity != lastCapacity) {
             lastCapacity = capacity;
-            Map<String, Object> form = new HashMap<>();
-            form.put(PurchasesPanelScope.P_CAPACITY, capacity);
-            submit(PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED, form);
+            send.onItemSizeCapacityChanged(capacity);
         }
     }
 
     private void changePage(int delta) {
-        int page = Json.intOf(scope(), "page");
+        int page = Json.intOf(new PurchasesPanelState(scope()).page());
         int target = page + delta;
         if (target < 0 || target > totalPages - 1) {
             return;
         }
-        Map<String, Object> form = new HashMap<>();
-        form.put(PurchasesPanelScope.P_PAGE, target);
-        submit(PurchasesPanelScope.ON_PAGE_CHANGE, form);
+        send.onPageChange(target);
     }
 
     private void openReceipt(long purchaseId) {
-        Map<String, Object> form = new HashMap<>();
-        form.put(PurchasesPanelScope.P_PURCHASE_ID, purchaseId);
-        submit(PurchasesPanelScope.ON_OPEN_RECEIPT, form);
+        send.onOpenReceipt(purchaseId);
     }
 }

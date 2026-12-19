@@ -1,6 +1,5 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.home;
 
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.codename1.ui.Component;
@@ -11,6 +10,7 @@ import com.codename1.ui.layouts.BoxLayout;
 import com.codename1.ui.layouts.FlowLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractItemCn1View;
+import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.products.structs.ProductInfoContract;
 import br.com.wdc.store.view.remote.shell.cn1.util.Clickable;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Guard;
@@ -20,7 +20,7 @@ import br.com.wdc.store.view.remote.shell.cn1.util.Money;
 import br.com.wdc.store.view.remote.shell.cn1.util.Px;
 
 /** Product card: image (gradient background) + name + price; the whole card opens the detail. */
-public class ProductItemCn1View extends AbstractItemCn1View<Object> {
+public class ProductItemCn1View extends AbstractItemCn1View<ProductInfoContract> {
 
     private static final HomeSel sel = HomeSel.INSTANCE;
 
@@ -67,10 +67,9 @@ public class ProductItemCn1View extends AbstractItemCn1View<Object> {
 
     @Override
     protected void doUpdate() {
-        Map<String, Object> m = Json.asMap(data);
-        long id = Json.longOf(m, "id");
-        name.accept(Json.str(m, "name"));
-        price.accept(Money.format(Json.doubleOf(m, "price")));
+        long id = data.id();
+        name.accept(Json.text(data.name()));
+        price.accept(Money.format(data.price()));
         if (id != currentId) {
             currentId = id;
             image.setIcon(Images.product(id, Px.mm(IMG_MM)));

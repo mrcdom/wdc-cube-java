@@ -2,20 +2,20 @@ package br.com.wdc.store.view.remote.shell.teavm.views.home;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
-import br.com.wdc.framework.commons.lang.CoerceUtils;
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
-import br.com.wdc.store.view.remote.shell.teavm.StoreViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.home.HomeScopeContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.products.structs.ProductInfoContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.home.ProductsPanelSharedView;
 
 public class ProductsPanelView extends AbstractRemoteView {
 
-    public static final String VIEW_ID = StoreViewContract.ProductsPanelScope.CLASS_ID;
+    public static final String VIEW_ID = HomeScopeContract.ProductsPanelEmitter.CLASS_ID;
+
+    private final HomeScopeContract.ProductsPanelEmitter send = new HomeScopeContract.ProductsPanelEmitter(sink);
 
     private final ProductsPanelSharedView shared;
     private final HomeScope.ProductsPanelScope adaptedScope = new HomeScope.ProductsPanelScope();
@@ -25,10 +25,7 @@ public class ProductsPanelView extends AbstractRemoteView {
 
         this.shared = new ProductsPanelSharedView();
         this.shared.scopeSupplier = this::adaptScope;
-        this.shared.onOpenProduct = id -> {
-            setFormField(StoreViewContract.ProductsPanelScope.P_PRODUCT_ID, id);
-            submit(StoreViewContract.ProductsPanelScope.ON_OPEN_PRODUCT);
-        };
+        this.shared.onOpenProduct = send::onOpenProduct;
     }
 
     @Override
@@ -37,34 +34,33 @@ public class ProductsPanelView extends AbstractRemoteView {
     }
 
     private HomeScope.ProductsPanelScope adaptScope() {
-        ViewScope scope = scope();
-        adaptedScope.products.set(getProducts(scope));
+        var state = new HomeScopeContract.ProductsPanelState(scope().getValues());
+        adaptedScope.products.set(products(state.products()));
         return adaptedScope;
     }
 
-    private List<ProductInfo> getProducts(ViewScope scope) {
-        if (scope == null) return List.of();
-        var v = scope.getValues().get("products");
-        if (v instanceof List<?> list) {
-            var result = new ArrayList<ProductInfo>();
-            for (var item : list) {
-                if (item instanceof Map<?, ?> m && m.containsKey("id")) {
-                    result.add(mapToProductInfo(m));
-                }
-            }
-            return result;
+    private static List<ProductInfo> products(List<ProductInfoContract> wire) {
+        if (wire == null) {
+            return List.of();
         }
-        return List.of();
+        var result = new ArrayList<ProductInfo>();
+        for (var item : wire) {
+            result.add(productInfo(item));
+        }
+        return result;
     }
 
-    private ProductInfo mapToProductInfo(Map<?, ?> map) {
+    private static ProductInfo productInfo(ProductInfoContract wire) {
         var info = new ProductInfo();
-        info.id = CoerceUtils.asLong(map.get("id"), 0L);
-        info.name = CoerceUtils.asString(map.get("name"), "");
-        info.image = CoerceUtils.asString(map.get("image"), "");
-        var priceVal = CoerceUtils.asNumber(map.get("price"));
-        info.price = priceVal != null ? priceVal.doubleValue() : 0;
-        info.description = CoerceUtils.asString(map.get("description"), "");
+        info.id = wire.id();
+        info.name = orEmpty(wire.name());
+        info.image = orEmpty(wire.image());
+        info.price = wire.price();
+        info.description = orEmpty(wire.description());
         return info;
+    }
+
+    private static String orEmpty(String text) {
+        return text != null ? text : "";
     }
 }

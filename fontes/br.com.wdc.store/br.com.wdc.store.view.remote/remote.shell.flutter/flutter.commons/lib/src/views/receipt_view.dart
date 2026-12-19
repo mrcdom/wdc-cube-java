@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/receipt/receipt_scope.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../widgets/page_card.dart';
@@ -14,20 +14,23 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class ReceiptView extends BaseView {
   const ReceiptView({super.key, required super.vsid});
 
-  static const viewId = ReceiptScope.classId;
+  static const viewId = ReceiptEmitter.classId;
 
   @override
   State<ReceiptView> createState() => _ReceiptViewState();
 }
 
 class _ReceiptViewState extends BaseViewState<ReceiptView> {
+  late final send = ReceiptEmitter(this);
+
   @override
   Widget build(BuildContext context) {
-    final receipt = scope['receipt'] as Map<String, dynamic>? ?? {};
-    final notifySuccess = scope['notifySuccess'] == true;
-    final items = (receipt['items'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    final total = (receipt['total'] as num?)?.toDouble() ?? 0.0;
-    final dateMillis = (receipt['date'] as num?)?.toInt() ?? 0;
+    final state = ReceiptState(scope);
+    final receipt = state.receipt;
+    final notifySuccess = state.notifySuccess == true;
+    final items = receipt?.items ?? [];
+    final total = receipt?.total ?? 0.0;
+    final dateMillis = receipt?.date ?? 0;
 
     const monoStyle = TextStyle(fontFamily: 'Courier New', fontSize: 13);
     const monoSmall = TextStyle(fontFamily: 'Courier New', fontSize: 12);
@@ -101,9 +104,9 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
                             ),
                             // Items
                             ...items.map((item) {
-                              final desc = item['description'] as String? ?? '';
-                              final qty = (item['quantity'] as num?)?.toInt() ?? 0;
-                              final value = (item['value'] as num?)?.toDouble() ?? 0.0;
+                              final desc = item.description ?? '';
+                              final qty = item.quantity;
+                              final value = item.value;
                               return Container(
                                 padding: const EdgeInsets.symmetric(vertical: 6),
                                 decoration: const BoxDecoration(
@@ -155,6 +158,6 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
   }
 
   void _emitOpenProducts() {
-    submit(ReceiptScope.onOpenProducts);
+    send.onOpenProducts();
   }
 }

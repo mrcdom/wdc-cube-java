@@ -6,6 +6,7 @@ import static org.junit.Assert.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import org.junit.Test;
@@ -198,7 +199,8 @@ public class GuardedActionTest {
         var declared = DeclaredEvents.of(FormScope.class);
         assertEquals(List.of(1, 2, 3, 4, 5), List.copyOf(declared.keySet()));
         assertEquals(List.of("p.id", "p.qty", "p.note"), declared.get(5).params());
-        assertEquals(new DeclaredEvents.Declared("onModify", 3, List.of("p.id", "p.qty")), declared.get(3));
+        assertEquals(new DeclaredEvents.Declared("onModify", 3, List.of("p.id", "p.qty"), Set.of()), declared.get(3));
+        assertEquals("the client ciphers the secret", Set.of("p.secret"), declared.get(4).ciphered());
     }
 
     static class TwoOnOneCode extends Scope {

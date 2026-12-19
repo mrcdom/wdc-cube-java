@@ -2,26 +2,29 @@ package br.com.wdc.store.view.remote.shell.swt;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 
-import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo;
+import br.com.wdc.store.view.remote.shell.swt.contract.ViewContract;
+import br.com.wdc.store.view.remote.shell.swt.contract.presenter.restricted.home.HomeScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.impl.PurchasesPanelViewSwt;
 
 class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 	
-	public static final String CID = StoreViewContract.PurchasesPanelScope.CLASS_ID;
+	public static final String CID = HomeScopeContract.PurchasesPanelEmitter.CLASS_ID;
 
 	final String vsid;
 	final RemoteViewContext ctx;
+	final ViewContract.EventSink sink;
+	final HomeScopeContract.PurchasesPanelEmitter send;
 
 	PurchasesPanelViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
+		this.sink = ctx.sink(vsid);
+		this.send = new HomeScopeContract.PurchasesPanelEmitter(this.sink);
 		this.scopeSupplier = this::scopeSupplierImpl;
 		this.onOpenReceipt = this::callOnOpenReceipt;
 		this.onPageChange = this::callOnPageChange;
@@ -29,18 +32,15 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 	}
 
 	private void callOnOpenReceipt(long id) {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.PurchasesPanelScope.ON_OPEN_RECEIPT,
-				Map.of(StoreViewContract.PurchasesPanelScope.P_PURCHASE_ID, id));
+		this.send.onOpenReceipt(id);
 	}
 
 	private void callOnPageChange(int pg) {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.PurchasesPanelScope.ON_PAGE_CHANGE,
-				Map.of(StoreViewContract.PurchasesPanelScope.P_PAGE, pg));
+		this.send.onPageChange(pg);
 	}
 
 	private void callOnItemSizeCapacityChanged(int cap) {
-		this.ctx.submitEvent(this.vsid, StoreViewContract.PurchasesPanelScope.ON_ITEM_SIZE_CAPACITY_CHANGED,
-				Map.of(StoreViewContract.PurchasesPanelScope.P_CAPACITY, cap));
+		this.send.onItemSizeCapacityChanged(cap);
 	}
 
 	private HomeScope.PurchasesPanelScope scopeSupplierImpl() {
@@ -48,23 +48,23 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 		if (s == null) {
 			return null;
 		}
+		var state = new HomeScopeContract.PurchasesPanelState(s.values());
 		var scope = new HomeScope.PurchasesPanelScope();
-		var pageNum = s.getLong("page");
-		scope.page.set(pageNum != null ? pageNum.intValue() : 0);
-		var pageSize = s.getLong("pageSize");
-		scope.pageSize.set(pageSize != null ? pageSize.intValue() : -1);
-		var totalCount = s.getLong("totalCount");
-		scope.totalCount.set(totalCount != null ? totalCount.intValue() : 0);
-		var rawList = s.getList("purchases");
-		if (!rawList.isEmpty()) {
+		var pageNum = state.page();
+		scope.page.set(pageNum != null ? pageNum : 0);
+		var pageSize = state.pageSize();
+		scope.pageSize.set(pageSize != null ? pageSize : -1);
+		var totalCount = state.totalCount();
+		scope.totalCount.set(totalCount != null ? totalCount : 0);
+		var rawList = state.purchases();
+		if (rawList != null && !rawList.isEmpty()) {
 			var purchases = new ArrayList<PurchaseInfo>(rawList.size());
 			for (var raw : rawList) {
 				var p = new PurchaseInfo();
-				p.id = CoerceUtils.asLong(raw.get("id"), 0L);
-				p.date = CoerceUtils.asLong(raw.get("date"), 0L);
-				p.total = CoerceUtils.asDouble(raw.get("total"), 0.0);
-				@SuppressWarnings("unchecked")
-				var itemNames = (List<String>) raw.get("items");
+				p.id = raw.id();
+				p.date = raw.date();
+				p.total = raw.total();
+				var itemNames = raw.items();
 				p.items = itemNames != null ? itemNames : Collections.emptyList();
 				purchases.add(p);
 			}

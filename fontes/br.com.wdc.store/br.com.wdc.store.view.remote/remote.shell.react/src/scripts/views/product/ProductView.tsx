@@ -6,19 +6,13 @@ import { Button, ActionButton, Divider, Textfield } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"
 import Sel from "./product-sel"
-import { type ScopeError, t, tm } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
+import { t, tm } from "@root/utils/I18n"
+import { ProductEmitter, type ProductState } from "@root/generated/contract/presenter/restricted/products/ProductScope"
+import type { ProductInfo } from "@root/generated/contract/presenter/restricted/products/structs/ProductInfo"
 
 // :: Types
 
-type Product = {
-  id: number
-  name: string
-  description: string
-  price: number
-}
-
-const DefaultProduct: Product = {
+const DefaultProduct: ProductInfo = {
   id: -1,
   name: "",
   description: "",
@@ -27,14 +21,12 @@ const DefaultProduct: Product = {
 
 // :: View
 
-export type ProductScope = {
-  product: Product
-  quantity: number
-  priceEditable?: boolean
-  error?: ScopeError
-}
+/** The scope as the server sends it, and the quantity the user picks, kept on it by this view. */
+type ProductViewState = ProductState & { quantity?: number }
 
-class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
+class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
+  readonly send = new ProductEmitter(this)
+
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -51,7 +43,7 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
 
           {/* Description card */}
           <div className={Sel.descCard}>
-            <div className={Sel.descText} dangerouslySetInnerHTML={{ __html: product.description }} />
+            <div className={Sel.descText} dangerouslySetInnerHTML={{ __html: product.description ?? "" }} />
           </div>
 
           {/* Price + Image row */}
@@ -117,9 +109,8 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   // :: Emissors
 
   readonly emitAddToCart = () => {
-    const { vsid, scope } = this
-    bridge.setFormField(vsid, Contract.ProductScope.P_QUANTITY, scope.quantity)
-    bridge.submit(vsid, Contract.ProductScope.ON_ADD_TO_CART)
+    const { scope } = this
+    this.send.onAddToCart(scope.quantity ?? 1)
   }
 
   private priceField: HTMLElement | null = null
@@ -129,15 +120,12 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   }
 
   readonly emitChangePrice = () => {
-    const { vsid } = this
     const typed = (this.priceField as HTMLInputElement | null)?.value ?? ""
-    bridge.setFormField(vsid, Contract.ProductScope.P_PRICE, typed)
-    bridge.submit(vsid, Contract.ProductScope.ON_CHANGE_PRICE)
+    this.send.onChangePrice(typed)
   }
 
   readonly emitGoHome = () => {
-    const { vsid } = this
-    bridge.submit(vsid, Contract.ProductScope.ON_OPEN_PRODUCTS)
+    this.send.onOpenProducts()
   }
 
   readonly emitIncrement = () => {
@@ -158,4 +146,4 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   }
 }
 
-export default BaseViewClass.FC(ProductViewClass, Contract.ProductScope.CLASS_ID)
+export default BaseViewClass.FC(ProductViewClass, ProductEmitter.CLASS_ID)

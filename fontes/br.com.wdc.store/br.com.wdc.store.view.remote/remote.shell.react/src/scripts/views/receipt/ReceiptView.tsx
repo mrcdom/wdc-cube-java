@@ -1,36 +1,19 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
+import { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as DateUtils from "@root/utils/DateUtils"
 import Sel from "./receipt-sel"
 import { t } from "@root/utils/I18n"
-import * as Contract from "@root/generated/view-contract"
-
-// :: Types
-
-type ReceiptItem = {
-  description: string
-  value: number
-  quantity: number
-}
-
-type ReceiptForm = {
-  date: number
-  items: ReceiptItem[]
-  total: number
-}
+import { ReceiptEmitter, type ReceiptState } from "@root/generated/contract/presenter/restricted/receipt/ReceiptScope"
 
 // :: View
 
-export type ReceiptScope = {
-  receipt: ReceiptForm
-  notifySuccess?: boolean
-}
+class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptState> {
+  readonly send = new ReceiptEmitter(this)
 
-class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -110,9 +93,8 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
   // :: Emissors
 
   readonly emitOpenProducts = () => {
-    const { vsid } = this
-    bridge.submit(vsid, Contract.ReceiptScope.ON_OPEN_PRODUCTS)
+    this.send.onOpenProducts()
   }
 }
 
-export default BaseViewClass.FC(ReceiptViewClass, Contract.ReceiptScope.CLASS_ID)
+export default BaseViewClass.FC(ReceiptViewClass, ReceiptEmitter.CLASS_ID)

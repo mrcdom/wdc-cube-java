@@ -1,7 +1,7 @@
 # 0043. The scope declares its remote contract, and the clients' side is generated
 
 - **Date:** 2026-12-18
-- **Status:** Accepted; amends [0004](0004-actions-are-guarded-scope-fields.md) (the event code is declared on the scope's action field); its `@Event` annotation and the check of the binding are superseded by [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) (the event is the value of a final field, and the presenter binds it)
+- **Status:** Accepted; amends [0004](0004-actions-are-guarded-scope-fields.md) (the event code is declared on the scope's action field); its `@Event` annotation and the check of the binding are superseded by [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) (the event is the value of a final field, and the presenter binds it); what the generator writes is amended by [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) (a sender per event, the state typed)
 
 ## Context
 

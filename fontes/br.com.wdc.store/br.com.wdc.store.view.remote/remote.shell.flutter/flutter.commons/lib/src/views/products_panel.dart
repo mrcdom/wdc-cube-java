@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
+import '../generated/contract/presenter/restricted/home/home_scope.dart';
+import '../generated/contract/presenter/restricted/products/structs/product_info.dart';
 import '../generated/messages.dart' show MessageKeys;
-import '../generated/view_contract.dart';
 import '../i18n.dart';
 import '../utils/format_utils.dart';
 import '../utils/url_utils.dart';
@@ -13,16 +14,18 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 class ProductsPanel extends BaseView {
   const ProductsPanel({super.key, required super.vsid});
 
-  static const viewId = ProductsPanelScope.classId;
+  static const viewId = ProductsPanelEmitter.classId;
 
   @override
   State<ProductsPanel> createState() => _ProductsPanelState();
 }
 
 class _ProductsPanelState extends BaseViewState<ProductsPanel> {
+  late final send = ProductsPanelEmitter(this);
+
   @override
   Widget build(BuildContext context) {
-    final products = (scope['products'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final products = ProductsPanelState(scope).products ?? [];
 
     if (products.isEmpty) {
       return Center(child: Text(StoreI18n.text(MessageKeys.homeNoProducts)));
@@ -55,25 +58,24 @@ class _ProductsPanelState extends BaseViewState<ProductsPanel> {
     });
   }
 
-  void _emitOpenProduct(Map<String, dynamic> product) {
-    setFormField(ProductsPanelScope.pProductId, product['id']);
-    submit(ProductsPanelScope.onOpenProduct);
+  void _emitOpenProduct(ProductInfo product) {
+    send.onOpenProduct(product.id);
   }
 }
 
 // :: ProductCard
 
 class _ProductCard extends StatelessWidget {
-  final Map<String, dynamic> product;
+  final ProductInfo product;
   final VoidCallback onTap;
 
   const _ProductCard({required this.product, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final name = product['name'] as String? ?? '';
-    final price = (product['price'] as num?)?.toDouble() ?? 0.0;
-    final id = product['id'];
+    final name = product.name ?? '';
+    final price = product.price;
+    final id = product.id;
 
     return HoverCard(
       onTap: onTap,
@@ -84,13 +86,11 @@ class _ProductCard extends StatelessWidget {
             child: Container(
               decoration: const BoxDecoration(gradient: imageGradient),
               padding: const EdgeInsets.all(20),
-              child: id != null
-                  ? Image.network(
-                      resolveAssetUrl('./image/product/$id.png'),
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => imageErrorPlaceholder(),
-                    )
-                  : imageErrorPlaceholder(),
+              child: Image.network(
+                resolveAssetUrl('./image/product/$id.png'),
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => imageErrorPlaceholder(),
+              ),
             ),
           ),
           Container(

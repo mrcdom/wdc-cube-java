@@ -1,0 +1,368 @@
+package br.com.wdc.store.scripts.codegen;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.temporal.Temporal;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import br.com.wdc.framework.cube.Event;
+import br.com.wdc.framework.cube.EventOf;
+import br.com.wdc.framework.cube.EventOf2;
+import br.com.wdc.framework.cube.EventOf3;
+import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.ScopeEvent;
+
+/**
+ * What the remote clients see of the scopes, as the wire carries it ({@code ScopeSerializer}): each scope's fields with
+ * their types, its events with the types of their values, and the structures those types name.
+ */
+public final class ViewContractModel {
+
+    /** A type as the wire carries it. */
+    public sealed interface WireType {
+    }
+
+    /** A value of one of the JSON scalar kinds; numbers keep the Java kind, for the clients that type them. */
+    public record Scalar(Kind kind) implements WireType {
+    }
+
+    public enum Kind {
+        BOOLEAN, INT, LONG, DOUBLE, STRING
+    }
+
+    /** A JSON array. */
+    public record ListOf(WireType item) implements WireType {
+    }
+
+    /** A JSON object with free keys. */
+    public record MapOf(WireType value) implements WireType {
+    }
+
+    /** A JSON object of a known structure, by the name of its Java class ({@link Class#getName()}). */
+    public record StructRef(String javaName) implements WireType {
+    }
+
+    /** What the wire cannot tell. */
+    public record Unknown() implements WireType {
+    }
+
+    /**
+     * One field as it goes out: its name on the wire ({@code contentViewId} for a scope), its type, whether it is always
+     * there (a primitive), and its doc.
+     */
+    public record WireField(String name, WireType type, boolean always, String doc) {
+    }
+
+    /** One value an event sends: its form data name, the name of the sender's parameter, its type, ciphered or not. */
+    public record WireParam(String name, String argument, WireType type, boolean ciphered) {
+    }
+
+    /** A structure the scopes carry: a record or a class with public fields. */
+    public record Struct(Class<?> type, String doc, List<WireField> fields) {
+
+        /** Its simple name, which the clients give it. */
+        public String name() {
+            return type.getSimpleName();
+        }
+    }
+
+    private final SourceDocs docs;
+
+    /** The structures met, by the name of their Java class, in the order met. */
+    final Map<String, Struct> structs = new LinkedHashMap<>();
+
+    private final Map<String, Type> structTypes = new HashMap<>();
+
+    ViewContractModel(SourceDocs docs) {
+        this.docs = docs;
+    }
+
+    String docOf(Class<?> type) {
+        return docs.ofClass(type);
+    }
+
+    String docOf(Class<?> type, String field) {
+        return docs.ofField(type, field);
+    }
+
+    // :: Scope fields
+
+    /** The fields of the scope the wire carries, in the order of the class (the superclasses' first). */
+    List<WireField> stateOf(Class<? extends Scope> scopeClass) {
+        var chain = new ArrayList<Class<?>>();
+        for (Class<?> t = scopeClass; t != Scope.class && t != null; t = t.getSuperclass()) {
+            chain.add(0, t);
+        }
+        var out = new ArrayList<WireField>();
+        for (var type : chain) {
+            for (Field field : type.getDeclaredFields()) {
+                int modifiers = field.getModifiers();
+                if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers) || !Modifier.isPublic(modifiers)
+                        || isEventOrAction(field.getType())) {
+                    continue;
+                }
+                out.add(wireField(type, field));
+            }
+        }
+        return out;
+    }
+
+    private WireField wireField(Class<?> owner, Field field) {
+        var doc = docOf(owner, field.getName());
+        Type type = field.getGenericType();
+        if (Prop.class.isAssignableFrom(field.getType())) {
+            type = propValueType(type);
+        }
+        var raw = rawOf(type);
+        if (raw != null && Scope.class.isAssignableFrom(raw)) {
+            return new WireField(field.getName() + "ViewId", new Scalar(Kind.STRING), false, doc);
+        }
+        if (raw != null && Collection.class.isAssignableFrom(raw) && type instanceof ParameterizedType list) {
+            var item = rawOf(list.getActualTypeArguments()[0]);
+            if (item != null && Scope.class.isAssignableFrom(item)) {
+                return new WireField(field.getName() + "ViewIds", new ListOf(new Scalar(Kind.STRING)), false, doc);
+            }
+        }
+        boolean always = field.getType() == boolean.class || field.getType().isPrimitive();
+        return new WireField(field.getName(), wireType(type, Map.of()), always, doc);
+    }
+
+    /** The type of the value a prop field holds: {@code Prop<T>} → {@code T}, through subclasses ({@code ErrorProp}). */
+    private static Type propValueType(Type fieldType) {
+        Type current = fieldType;
+        Map<TypeVariable<?>, Type> env = new HashMap<>();
+        while (current != null) {
+            var raw = rawOf(current);
+            if (current instanceof ParameterizedType parameterized) {
+                var vars = raw.getTypeParameters();
+                var args = parameterized.getActualTypeArguments();
+                var next = new HashMap<TypeVariable<?>, Type>();
+                for (int i = 0; i < vars.length; i++) {
+                    next.put(vars[i], substitute(args[i], env));
+                }
+                env = next;
+            }
+            if (raw == Prop.class) {
+                return env.getOrDefault(Prop.class.getTypeParameters()[0], Object.class);
+            }
+            if (raw == null) {
+                return Object.class;
+            }
+            current = raw.getGenericSuperclass();
+        }
+        return Object.class;
+    }
+
+    private static Type substitute(Type type, Map<TypeVariable<?>, Type> env) {
+        if (type instanceof TypeVariable<?> variable && env.containsKey(variable)) {
+            return env.get(variable);
+        }
+        if (type instanceof ParameterizedType parameterized) {
+            var args = parameterized.getActualTypeArguments();
+            var resolved = new Type[args.length];
+            for (int i = 0; i < args.length; i++) {
+                resolved[i] = substitute(args[i], env);
+            }
+            return new Resolved((Class<?>) parameterized.getRawType(), resolved);
+        }
+        return type;
+    }
+
+    /** A parameterized type with its arguments resolved. */
+    private record Resolved(Class<?> raw, Type[] args) implements ParameterizedType {
+
+        @Override
+        public Type[] getActualTypeArguments() {
+            return args.clone();
+        }
+
+        @Override
+        public Type getRawType() {
+            return raw;
+        }
+
+        @Override
+        public Type getOwnerType() {
+            return null;
+        }
+    }
+
+    static Class<?> rawOf(Type type) {
+        if (type instanceof Class<?> c) {
+            return c;
+        }
+        if (type instanceof ParameterizedType p) {
+            return (Class<?>) p.getRawType();
+        }
+        if (type instanceof WildcardType w && w.getUpperBounds().length == 1) {
+            return rawOf(w.getUpperBounds()[0]);
+        }
+        return null;
+    }
+
+    private static boolean isEventOrAction(Class<?> type) {
+        return ScopeEvent.class.isAssignableFrom(type) || type.getPackageName().equals("br.com.wdc.framework.cube")
+                && type.getSimpleName().startsWith("Action");
+    }
+
+    // :: Types
+
+    /** The wire type of a Java type; {@code env} binds the type variables of the structure being read. */
+    WireType wireType(Type type, Map<TypeVariable<?>, Type> env) {
+        if (type instanceof TypeVariable<?> variable) {
+            var bound = env.get(variable);
+            return bound != null ? wireType(bound, Map.of()) : new Unknown();
+        }
+        if (type instanceof GenericArrayType array) {
+            return new ListOf(wireType(array.getGenericComponentType(), env));
+        }
+        var raw = rawOf(type);
+        if (raw == null || raw == Object.class) {
+            return new Unknown();
+        }
+        if (raw == boolean.class || raw == Boolean.class) {
+            return new Scalar(Kind.BOOLEAN);
+        }
+        if (raw == int.class || raw == Integer.class || raw == short.class || raw == Short.class
+                || raw == byte.class || raw == Byte.class) {
+            return new Scalar(Kind.INT);
+        }
+        if (raw == long.class || raw == Long.class || raw == BigInteger.class) {
+            return new Scalar(Kind.LONG);
+        }
+        if (raw == double.class || raw == Double.class || raw == float.class || raw == Float.class
+                || raw == BigDecimal.class || Number.class.isAssignableFrom(raw)) {
+            return new Scalar(Kind.DOUBLE);
+        }
+        if (raw == String.class || raw == char.class || raw == Character.class || raw.isEnum()
+                || Date.class.isAssignableFrom(raw) || Temporal.class.isAssignableFrom(raw)) {
+            return new Scalar(Kind.STRING);
+        }
+        if (raw.isArray()) {
+            return new ListOf(wireType(raw.getComponentType(), env));
+        }
+        if (Collection.class.isAssignableFrom(raw)) {
+            return new ListOf(type instanceof ParameterizedType p ? wireType(p.getActualTypeArguments()[0], env)
+                    : new Unknown());
+        }
+        if (Map.class.isAssignableFrom(raw)) {
+            return new MapOf(type instanceof ParameterizedType p ? wireType(p.getActualTypeArguments()[1], env)
+                    : new Unknown());
+        }
+        return struct(type, raw, env);
+    }
+
+    private WireType struct(Type type, Class<?> raw, Map<TypeVariable<?>, Type> outer) {
+        var bindings = new HashMap<TypeVariable<?>, Type>();
+        var resolved = type;
+        if (type instanceof ParameterizedType parameterized) {
+            var vars = raw.getTypeParameters();
+            var args = parameterized.getActualTypeArguments();
+            var concrete = new Type[args.length];
+            for (int i = 0; i < vars.length; i++) {
+                concrete[i] = substitute(args[i], outer);
+                bindings.put(vars[i], concrete[i]);
+            }
+            resolved = new Resolved(raw, concrete);
+        }
+        var name = raw.getName();
+        var known = structTypes.get(name);
+        if (known != null) {
+            if (!sameType(known, resolved)) {
+                throw new IllegalStateException("The structure " + name + " goes out as two types (" + known.getTypeName()
+                        + ", " + resolved.getTypeName() + "): the contract gives each class one type");
+            }
+            return new StructRef(name);
+        }
+        structTypes.put(name, resolved);
+        structs.put(name, null); // taken, so a structure that refers to itself ends
+        var fields = new ArrayList<WireField>();
+        if (raw.isRecord()) {
+            for (var component : raw.getRecordComponents()) {
+                fields.add(new WireField(component.getName(), wireType(component.getGenericType(), bindings),
+                        component.getType().isPrimitive(), docOf(raw, component.getName())));
+            }
+        } else {
+            for (Field field : raw.getFields()) {
+                int modifiers = field.getModifiers();
+                if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers)) {
+                    continue;
+                }
+                fields.add(new WireField(field.getName(), wireType(field.getGenericType(), bindings),
+                        field.getType().isPrimitive(), docOf(field.getDeclaringClass(), field.getName())));
+            }
+        }
+        structs.put(name, new Struct(raw, docOf(raw), List.copyOf(fields)));
+        return new StructRef(name);
+    }
+
+    private static boolean sameType(Type a, Type b) {
+        if (a instanceof ParameterizedType pa && b instanceof ParameterizedType pb) {
+            if (pa.getRawType() != pb.getRawType()) {
+                return false;
+            }
+            var x = pa.getActualTypeArguments();
+            var y = pb.getActualTypeArguments();
+            for (int i = 0; i < x.length; i++) {
+                if (!sameType(x[i], y[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return a.equals(b);
+    }
+
+    // :: Events
+
+    /**
+     * The values of the event held by the field, in order: the types come from the field's declared type
+     * ({@code EventOf<Long>}), the names from the event.
+     */
+    List<WireParam> paramsOf(Field eventField, List<String> names, Set<String> ciphered) {
+        var raw = eventField.getType();
+        Type[] args = eventField.getGenericType() instanceof ParameterizedType p ? p.getActualTypeArguments()
+                : new Type[0];
+        int expected = raw == Event.class ? 0 : raw == EventOf.class ? 1 : raw == EventOf2.class ? 2
+                : raw == EventOf3.class ? 3 : -1;
+        if (expected != names.size() || args.length != expected) {
+            throw new IllegalStateException(eventField + " sends " + names.size() + " values; its type says "
+                    + expected);
+        }
+        var out = new ArrayList<WireParam>();
+        var arguments = new ArrayList<String>();
+        for (int i = 0; i < names.size(); i++) {
+            var name = names.get(i);
+            var argument = argumentName(name, arguments);
+            arguments.add(argument);
+            out.add(new WireParam(name, argument, wireType(args[i], Map.of()), ciphered.contains(name)));
+        }
+        return out;
+    }
+
+    /** {@code p.productId} → {@code productId}; one already taken gets a number. */
+    private static String argumentName(String formName, List<String> taken) {
+        var dot = formName.lastIndexOf('.');
+        var base = dot >= 0 ? formName.substring(dot + 1) : formName;
+        var name = base;
+        for (int n = 2; taken.contains(name); n++) {
+            name = base + n;
+        }
+        return name;
+    }
+}

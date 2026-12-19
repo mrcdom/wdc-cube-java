@@ -15,9 +15,10 @@ import org.junit.Test;
 import br.com.wdc.store.scripts.codegen.GenerateViewContract;
 
 /**
- * The remote views' contract each client compiles against ({@code StoreViewContract}, {@code view-contract.ts},
- * {@code view_contract.dart}) is the one the presentation's scopes declare. When a scope changes its events, their
- * values or its class id, run {@code GenerateViewContract} and commit what it writes.
+ * The remote views' contract each client compiles against is the one the presentation's scopes declare: one file per
+ * top-level scope and per structure, under {@code generated/contract} (React, Flutter) and {@code <client>.contract}
+ * (the Java clients). When a scope changes its events, their values, its fields or its class id, run
+ * {@code GenerateViewContract} and commit what it writes.
  */
 public class ViewContractTest {
 
@@ -25,15 +26,30 @@ public class ViewContractTest {
 
     @Test
     public void theCommittedContractMatchesTheScopes() throws IOException {
-        for (var file : GenerateViewContract.render().entrySet()) {
-            var onDisk = Files.readString(FONTES.resolve(file.getKey()), StandardCharsets.UTF_8);
+        var output = GenerateViewContract.render(FONTES);
+        for (var file : output.files().entrySet()) {
+            var path = FONTES.resolve(file.getKey());
+            assertTrue(file.getKey() + " is missing: run GenerateViewContract", Files.isRegularFile(path));
+            var onDisk = Files.readString(path, StandardCharsets.UTF_8);
             assertEquals(file.getKey() + " is stale: run GenerateViewContract", file.getValue(), onDisk);
         }
+        assertEquals("No scope makes these files any more: run GenerateViewContract, which deletes them",
+                java.util.List.of(), GenerateViewContract.leftOvers(FONTES, output));
+    }
+
+    @Test
+    public void eachTopLevelScope_isAFileOfItsOwn_withTheScopesNestedInIt() {
+        var files = GenerateViewContract.render(FONTES).files().keySet().stream().map(Path::toString).toList();
+        var cart = "presenter/restricted/cart/";
+        assertTrue(files.stream().anyMatch(f -> f.endsWith("generated/contract/" + cart + "CartScope.ts")));
+        assertTrue(files.stream().anyMatch(f -> f.endsWith("generated/contract/" + cart + "cart_scope.dart")));
+        assertTrue(files.stream().anyMatch(f -> f.endsWith("/contract/" + cart + "CartScopeContract.java")));
+        assertFalse("the cart row goes in its owner's file", files.stream().anyMatch(f -> f.contains("CartItemScope")));
     }
 
     @Test
     public void everyScopeHasItsOwnClassId_andEveryCodeIsOnce() {
-        var scopes = GenerateViewContract.scopes();
+        var scopes = GenerateViewContract.contract(FONTES).scopes();
         assertFalse(scopes.isEmpty());
         var classIds = new HashSet<String>();
         for (var scope : scopes) {
@@ -47,12 +63,43 @@ public class ViewContractTest {
 
     @Test
     public void aCartRow_declaresWhatItsViewsSend() {
-        var row = GenerateViewContract.scopes().stream()
+        var row = GenerateViewContract.contract(FONTES).scopes().stream()
                 .filter(scope -> scope.name().equals("CartItemScope"))
                 .findFirst()
                 .orElseThrow();
         assertEquals("c8a1f0e2b7d4", row.classId());
-        assertEquals(new GenerateViewContract.EventContract("onModifyQuantity", 2, java.util.List.of("p.quantity")),
-                row.events().get(1));
+        var modify = row.events().get(1);
+        assertEquals("onModifyQuantity", modify.field());
+        assertEquals(2, modify.code());
+        assertEquals(java.util.List.of("p.quantity"), modify.params());
+        assertEquals("quantity", modify.values().get(0).argument());
+    }
+
+    @Test
+    public void everyValueAndEveryField_hasATypeTheClientsRead() {
+        var contract = GenerateViewContract.contract(FONTES);
+        for (var scope : contract.scopes()) {
+            for (var event : scope.events()) {
+                for (var value : event.values()) {
+                    assertFalse(scope.name() + "." + event.field() + " sends " + value.name() + " of no known type",
+                            value.type() instanceof br.com.wdc.store.scripts.codegen.ViewContractModel.Unknown);
+                }
+            }
+            for (var field : scope.state()) {
+                assertFalse(scope.name() + "." + field.name() + " is of no known type",
+                        field.type() instanceof br.com.wdc.store.scripts.codegen.ViewContractModel.Unknown);
+            }
+        }
+    }
+
+    @Test
+    public void thePassword_goesCiphered() {
+        var login = GenerateViewContract.contract(FONTES).scopes().stream()
+                .filter(scope -> scope.name().equals("LoginScope"))
+                .findFirst()
+                .orElseThrow();
+        var values = login.events().get(0).values();
+        assertTrue(values.stream().anyMatch(value -> value.name().equals("p.password") && value.ciphered()));
+        assertTrue(values.stream().anyMatch(value -> value.name().equals("p.userName") && !value.ciphered()));
     }
 }
