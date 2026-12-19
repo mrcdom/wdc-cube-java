@@ -18,5 +18,8 @@ abstract final class StoreI18n {
   /// The text of a presenter message as it travels (`{"key", "args"}`), in the current language.
   static String message(Object? message) => messages.translate(language, message);
 
+  /// The message of an error a screen shows (`{"code", "message"}` on the wire), in the language; empty when there is none.
+  static String error(Object? error) => error is Map ? message(error['message']) : '';
+
   static String _platformLanguage() => messages.languageOf(PlatformDispatcher.instance.locale.toLanguageTag());
 }

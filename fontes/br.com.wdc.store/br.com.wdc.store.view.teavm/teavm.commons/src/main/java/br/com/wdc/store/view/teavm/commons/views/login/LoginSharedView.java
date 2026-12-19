@@ -118,7 +118,7 @@ public class LoginSharedView extends SharedVDomView {
     public VNode render() {
         var scope = scopeSupplier.get();
         var loading = scope.loading.get();
-        var errorMessage = I18n.text(scope.errorMessage.get());
+        var errorMessage = I18n.text(scope.error.message());
         var showError = !errorMessage.isEmpty();
 
         var title = I18n.text(StoreMessages.APP_NAME);

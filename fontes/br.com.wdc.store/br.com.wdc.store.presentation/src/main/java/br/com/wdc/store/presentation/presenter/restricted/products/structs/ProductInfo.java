@@ -3,7 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.products.structs;
 import java.io.Serializable;
 import java.util.Optional;
 
-import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 
 public class ProductInfo implements Serializable {
 

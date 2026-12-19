@@ -14,6 +14,10 @@
     <artifactId>br.com.wdc.store.api</artifactId>
     <description>The store's API contract: the actions the presenters take, their types and their failures</description>
 
+    <properties>
+        <store.serverCodeAllowed>false</store.serverCodeAllowed>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.github.mrcdom.wdc.java</groupId>

@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import br.com.wdc.store.api.purchase.PurchaseSummary;
+import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchaseSummary;
 
 @SuppressWarnings("java:S1948")
 public class PurchaseInfo implements Serializable {

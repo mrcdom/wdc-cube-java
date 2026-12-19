@@ -12,7 +12,7 @@ import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.session.SessionQuery;
-import br.com.wdc.store.api.session.SessionUser;
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.ApiErrorMessages;
 import br.com.wdc.store.presentation.StorageKeys;
@@ -107,7 +107,8 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
         SessionUser now;
         try {
             now = new SessionQuery()
-                    .run(this.app.getSession());
+                    .run(this.app.getSession())
+                    .user();
         } catch (ApiException refused) {
             if (!refused.is(Api.Error.SESSION_EXPIRED)) {
                 LOG.warn("The signed-in user could not be checked: {}", refused.getMessage());

@@ -38,8 +38,7 @@ public class LoginView extends AbstractRemoteView {
     private LoginScope adaptScope() {
         ViewScope scope = scope();
         adaptedScope.loading.set(scope.getBoolean("loading"));
-        adaptedScope.errorMessage.set(getMessage("errorMessage"));
-        adaptedScope.errorCode.set(scope.getInt("errorCode"));
+        adaptedScope.error.set(getError("error"));
         adaptedScope.userName.set(scope.getString(StoreViewContract.LoginScope.F_USER_NAME));
         return adaptedScope;
     }

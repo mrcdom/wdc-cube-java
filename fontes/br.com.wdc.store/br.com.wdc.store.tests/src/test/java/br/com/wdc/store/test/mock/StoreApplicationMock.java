@@ -97,10 +97,6 @@ public class StoreApplicationMock extends StoreApplication {
         throw new NotImplementedException();
     }
 
-    @Override
-    public String b64Decipher(String b64Text) {
-        throw new NotImplementedException();
-    }
 
     @Override
     public String getClientIp() {

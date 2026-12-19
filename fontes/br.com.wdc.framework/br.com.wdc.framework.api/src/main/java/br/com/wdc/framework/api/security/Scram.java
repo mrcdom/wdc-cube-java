@@ -1,4 +1,4 @@
-package br.com.wdc.framework.domain.security;
+package br.com.wdc.framework.api.security;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -123,20 +123,19 @@ public final class Scram {
     }
 
     /**
-     * The client's whole side of the exchange, for the challenge the server sent: the proof to send and the server
-     * signature to expect back.
+     * The client's whole side of the exchange, for the challenge the server sent (its single-use {@code nonce}, the
+     * verifier's salt in Base64 and its iteration count): the proof to send and the server signature to expect back.
      */
-    public ClientResponse respond(String userName, String password, AuthenticationService.ChallengeResult challenge) {
-        var salt = Base64.getDecoder().decode(challenge.salt());
-        if (challenge.iterations() < MIN_ITERATIONS || challenge.iterations() > MAX_ITERATIONS
-                || salt.length < ScramVerifier.SALT_SIZE) {
+    public ClientResponse respond(String userName, String password, String nonce, String saltBase64, int iterations) {
+        var salt = Base64.getDecoder().decode(saltBase64);
+        if (iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS || salt.length < ScramVerifier.SALT_SIZE) {
             // whoever answered in the server's place asks for a proof cheap to attack offline (few iterations, a short
             // salt), or one that freezes the client (a huge count): no proof is made
-            throw new IllegalArgumentException("The sign-in challenge is out of bounds: " + challenge.iterations()
+            throw new IllegalArgumentException("The sign-in challenge is out of bounds: " + iterations
                     + " iterations, a salt of " + salt.length + " bytes");
         }
-        var salted = saltedPassword(PasswordUtil.hashPassword(password, crypto), salt, challenge.iterations());
-        var authMessage = authMessage(userName, challenge.nonce());
+        var salted = saltedPassword(PasswordUtil.hashPassword(password, crypto), salt, iterations);
+        var authMessage = authMessage(userName, nonce);
         return new ClientResponse(
                 Base64.getEncoder().encodeToString(clientProof(salted, authMessage)),
                 Base64.getEncoder().encodeToString(serverSignature(serverKey(salted), authMessage)));

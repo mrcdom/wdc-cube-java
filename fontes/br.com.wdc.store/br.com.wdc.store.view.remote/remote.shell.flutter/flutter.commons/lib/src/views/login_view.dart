@@ -31,7 +31,7 @@ class _LoginViewState extends BaseViewState<LoginView> {
 
   @override
   Widget build(BuildContext context) {
-    final message = StoreI18n.message(scope['errorMessage']);
+    final message = StoreI18n.error(scope['error']);
     final errorMessage = message.isEmpty ? null : message;
     final loading = scope['loading'] == true;
 

@@ -3,9 +3,10 @@ package br.com.wdc.store.presentation.presenter.restricted.home;
 import java.util.Collections;
 import java.util.List;
 
-import br.com.wdc.framework.cube.Action;
-import br.com.wdc.framework.cube.ActionOf;
+import br.com.wdc.framework.cube.ErrorProp;
+import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
+import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.i18n.Message;
@@ -30,8 +31,7 @@ public class HomeScope extends Scope {
 
         public final Prop<List<ProductInfo>> products = prop();
 
-        @Event(value = 1, params = "p.productId")
-        public ActionOf<Long> onOpenProduct = ActionOf.noop();
+        public final EventOf<Long> onOpenProduct = eventOf(1, FormParam.asLong("p.productId"));
 
     }
 
@@ -45,12 +45,9 @@ public class HomeScope extends Scope {
         public final Prop<Integer> pageSize = prop(-1);
         public final Prop<Integer> totalCount = prop(0);
 
-        @Event(value = 2, params = "p.page")
-        public ActionOf<Integer> onPageChange = ActionOf.noop();
-        @Event(value = 3, params = "p.capacity")
-        public ActionOf<Integer> onItemSizeCapacityChanged = ActionOf.noop();
-        @Event(value = 1, params = "p.purchaseId")
-        public ActionOf<Long> onOpenReceipt = ActionOf.noop();
+        public final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInteger("p.page"));
+        public final EventOf<Integer> onItemSizeCapacityChanged = eventOf(3, FormParam.asInteger("p.capacity"));
+        public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));
 
     }
 
@@ -60,12 +57,9 @@ public class HomeScope extends Scope {
     public final Prop<PurchasesPanelScope> purchasesPanel = prop();
     public final Prop<String> nickName = prop();
     public final Prop<Integer> cartItemCount = prop(0);
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();
+    public final ErrorProp<Message> error = errorProp();
 
-    @Event(2)
-    public Action onOpenCart = Action.NOOP;
-    @Event(1)
-    public Action onExit = Action.NOOP;
+    public final Event onOpenCart = event(2);
+    public final Event onExit = event(1);
 
 }

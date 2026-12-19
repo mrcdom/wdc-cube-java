@@ -66,7 +66,7 @@ public class ProductViewSwt extends AbstractViewSwt {
         // Update error visibility
         if (errorBanner != null && !errorBanner.isDisposed()) {
             var scope = this.scopeSupplier != null ? this.scopeSupplier.get() : null;
-            var message = scope != null ? scope.errorMessage.get() : null;
+            var message = scope != null ? scope.error.message() : null;
             boolean showError = message != null;
             if (showError) {
                 errorBanner.setMessage(I18n.text(message));

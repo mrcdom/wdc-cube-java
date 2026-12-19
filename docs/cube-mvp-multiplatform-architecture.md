@@ -208,15 +208,14 @@ public class CartScope extends Scope {
 
     public final Prop<List<CartItemScope>> rows = prop(Collections.emptyList());
     public final Prop<Double> total = prop(0.0);
-    public final Prop<Integer> errorCode = prop(0);
-    // A Message (br.com.wdc.store.i18n): a catalog key and its arguments, which each view translates
-    public final Prop<Message> errorMessage = prop();
+    // The error shown, or none: a code and a Message (br.com.wdc.store.i18n), a catalog key and its arguments,
+    // which each view translates
+    public final ErrorProp<Message> error = errorProp();
 
-    // Actions the view fires (the remote serializer ignores them); @Event declares the code a remote client sends
-    @Event(1)
-    public Action onBuy = Action.NOOP;
-    @Event(3)
-    public Action onOpenProducts = Action.NOOP;
+    // Actions the view fires (the remote serializer ignores them): events the scope declares with the code a
+    // remote client sends, each the value of a final field
+    public final Event onBuy = event(1);
+    public final Event onOpenProducts = event(3);
 }
 ```
 
@@ -228,10 +227,14 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     public CartPresenter(StoreApplication app) {
         // made with its scope (the base's `scope`, typed): bound to the application from the first line
         super(app, new CartScope());
-        // Bound once; the guard sends unhandled failures to the app and republishes the address at the end
-        // With the event code the scope declares: the scope's skeleton dispatches event 1 from a remote client to it
-        this.scope.onBuy = action(1, this::buy);
-        this.scope.onOpenProducts = action(3, () -> new HomeKeys(this.app).flip());
+        // Bound once, on the field itself; the event guards itself: it runs in a turn of the actions, sends unhandled
+        // failures to the app and republishes the address at the end. The scope's skeleton dispatches event 1 to it
+        this.scope.onBuy.bind(this::onBuy);
+        this.scope.onOpenProducts.bind(this::onOpenProducts);
+    }
+
+    private void onOpenProducts() {
+        new HomeKeys(this.app).flip();
     }
 
     // Called by the navigation engine when activating this Presenter
@@ -246,14 +249,14 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     }
 
     // Action body: handles only the expected failures, no generic try/catch
-    private void buy() {
+    private void onBuy() {
         // business logic...
-        this.scope.errorCode.set(0);   // the change already requests the redraw
+        this.scope.error.clear();   // the change already requests the redraw
     }
 }
 ```
 
-The Presenter never creates nor releases a view: it only feeds the scope and hands it to the parent through the slot. `framework.cube` has no view concept at all — the view belongs to the rendering technology, which keeps its own catalog (scope class → view factory) and map of live views; its `viewOf(scope)` creates the view the first time it is requested and installs it as the scope's updater (`scope.setUpdater(...)`), without the Presenter knowing which UI technology is in use. The scope's static `CLASS_ID` is the bridge protocol classId, and the remote skeleton belongs to the scope (`scope.skeleton(CLASS_ID)`), which dispatches each event to the action bound with that code.
+The Presenter never creates nor releases a view: it only feeds the scope and hands it to the parent through the slot. `framework.cube` has no view concept at all — the view belongs to the rendering technology, which keeps its own catalog (scope class → view factory) and map of live views; its `viewOf(scope)` creates the view the first time it is requested and installs it as the scope's updater (`scope.setUpdater(...)`), without the Presenter knowing which UI technology is in use. The scope's static `CLASS_ID` is the bridge protocol classId, and the remote skeleton belongs to the scope (`scope.skeleton(CLASS_ID)`), which dispatches each event, by its code, to the event the scope declares with it (ADR 0045).
 
 Every Presenter is navigable (`AbstractCubePresenter<A, S>`, managed by the navigation engine). A piece of the screen that does not need its own navigation — such as the products and purchases panels of the Home — **does not get a Presenter**: it is a **smaller scope**, declared as a public static inner class of the scope of whoever shows it:
 
@@ -264,7 +267,7 @@ public class HomeScope extends Scope {
         public static final String CLASS_ID = "a1b2c3d4e5f6";
 
         public final Prop<List<ProductInfo>> products = prop();
-        public ActionOf<Long> onOpenProduct = ActionOf.noop();
+        public final EventOf<Long> onOpenProduct = eventOf(1, FormParam.asLong("p.productId"));
     }
 
     public final Prop<ProductsPanelScope> productsPanel = prop();
@@ -272,9 +275,9 @@ public class HomeScope extends Scope {
 }
 ```
 
-The `HomePresenter` binds the segment's actions (`actionOf(productsPanel, 1, FormParam.asLong("p.productId"), this::openProduct)`) and only puts it into the scope (`scope.productsPanel.set(productsPanel)`). The rendering technology chooses the view: the Home view requests the panel's view with its own `viewOf(scope)` while it draws, which creates it the first time from the technology's catalog. From then on, a change in the segment redraws only its own view (until then, it redraws the owner). When the Home view draws without it — the segment left the `Prop`, or the Home view itself was let go — the technology releases it. The remote host registers nothing: `RemoteViewImpl.forScope` makes a remote view for any scope, using its `CLASS_ID`. The view never knows the Presenter — it only reads the scope and fires its actions —, so one Presenter can orchestrate several segments without a class per segment.
+The `HomePresenter` binds the segment's events (`productsPanel.onOpenProduct.bind(this::onOpenProduct)`) and only puts it into the scope (`scope.productsPanel.set(productsPanel)`). The rendering technology chooses the view: the Home view requests the panel's view with its own `viewOf(scope)` while it draws, which creates it the first time from the technology's catalog. From then on, a change in the segment redraws only its own view (until then, it redraws the owner). When the Home view draws without it — the segment left the `Prop`, or the Home view itself was let go — the technology releases it. The remote host registers nothing: `RemoteViewImpl.forScope` makes a remote view for any scope, using its `CLASS_ID`. The view never knows the Presenter — it only reads the scope and fires its actions —, so one Presenter can orchestrate several segments without a class per segment.
 
-In remote mode the segment is a view like any other: it has its own `classId`, its own skeleton (the code-based dispatch of the actions bound on it), and the parent references it by the view id (`"productsPanelViewId"`).
+In remote mode the segment is a view like any other: it has its own `classId`, its own skeleton (the code-based dispatch of the events it declares), and the parent references it by the view id (`"productsPanelViewId"`).
 
 **List rows are segments too.** Each cart row is a `CartScope.CartItemScope`, with its own view and actions bound to the item itself (`onRemove`, `onModifyQuantity(quantity)` — the row does not send the product id back: it *is* the item). The `CartScope` holds `Prop<List<CartItemScope>> rows`, which the serializer writes as `"rowsViewIds": [...]`, in order. The `CartPresenter` reuses the row by product id while the item stays, creates the row for a new item (the view is born when the cart requests it), and drops the row of an item that left from the list — the cart's view, drawing without it, releases its view; changing a quantity redraws only that row, and the total (`CartScope.total`) comes from the server.
 
@@ -605,7 +608,7 @@ const ON_BACK = 3
 export type CartScope = {
   rowsViewIds?: string[]
   total?: number
-  errorMessage?: Message // {key, args}, translated in the browser's language with tm(...) (@root/utils/I18n)
+  error?: ScopeError // {code, message}, the message translated in the browser's language with tm(...) (@root/utils/I18n)
 }
 
 class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
@@ -717,8 +720,7 @@ The Scope is serialized by the framework's `ScopeSerializer`, which inspects the
 {
   "#": "7eb485e5f843:3",
   "rowsViewIds": ["c8a1f0e2b7d4:4", "c8a1f0e2b7d4:5"],
-  "total": 99.8,
-  "errorCode": 0
+  "total": 99.8
 }
 ```
 
@@ -728,7 +730,7 @@ After one more item in the cart, as a patch:
 { "#": "7eb485e5f843:3", "~": true, "total": 149.7 }
 ```
 
-The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell; `"~": true` marks a patch, which the shell merges into what it has (a `null` removes the field). A `null` value (here, `errorMessage`) is omitted from the whole scope; a `Message` goes as `{"key": ..., "args": {...}}` — an argument a string (a number, a date, a date-time in a plain form the shell formats in the user's language) or a nested message alike, [ADR 0042](adr/0042-message-arguments-are-typed.md) — and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope. The whole scope goes again when the presenter calls `update()` (something changed inside a value, which no prop saw) and when the client may have lost what it had (a reconnection).
+The `"#"` field is the `instanceId` (`"<CLASS_ID>:<n>"`) that binds the JSON scope to the corresponding view instance in the shell; `"~": true` marks a patch, which the shell merges into what it has (a `null` removes the field). A `null` value (here, `error`, while there is none) is omitted from the whole scope; an error goes as `{"code": ..., "message": ...}`; a `Message` goes as `{"key": ..., "args": {...}}` — an argument a string (a number, a date, a date-time in a plain form the shell formats in the user's language) or a nested message alike, [ADR 0042](adr/0042-message-arguments-are-typed.md) — and the shell translates it with its generated catalog; each row is a view of its own, sent as its own scope. The whole scope goes again when the presenter calls `update()` (something changed inside a value, which no prop saw) and when the client may have lost what it had (a reconnection).
 
 ### Virtual Threads for Scalability
 
@@ -743,7 +745,7 @@ Besides being what the view reads for rendering, the `Scope` serves as the seria
 The `Scope` does not implement serialization: its fields are `Prop`s (and the actions, plain fields). Serialization is done exclusively by the framework's `ScopeSerializer`:
 
 - Iterates over all `public` fields of the Scope via reflection
-- Skips `static` and `transient` fields, and the actions (`Action`, `ActionOf`, `ActionOf2`)
+- Skips `static` and `transient` fields, and the actions (`Action`, `ActionOf`, `ActionOf2`, `ActionOf3`)
 - Writes a `Prop` field as its value; omits `null` values and blank top-level strings
 - Injects `"#": instanceId` as the first field of the JSON object, and `"~": true` after it in a patch
 - In a patch, writes only the props changed since the view's previous write (and every field that is not a prop); a field that went away goes as `null`

@@ -30,9 +30,7 @@ class LoginViewSwtRemote extends LoginViewSwt {
 		}
 		var scope = new LoginScope();
 		scope.userName.set(s.getString(StoreViewContract.LoginScope.F_USER_NAME));
-		scope.errorMessage.set(WireMessages.messageOf(s, "errorMessage"));
-		var code = s.getLong("errorCode");
-		scope.errorCode.set(code != null ? code.intValue() : 0);
+		scope.error.set(WireMessages.errorOf(s, "error"));
 		scope.loading.set(Boolean.TRUE.equals(s.getBoolean("loading")));
 		return scope;
 	}

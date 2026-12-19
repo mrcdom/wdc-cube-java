@@ -7,7 +7,7 @@ import com.vaadin.flow.server.streams.DownloadResponse;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductImageQuery;
 
 public class ResourceCatalog {
@@ -68,9 +68,10 @@ public class ResourceCatalog {
         try {
             return new ProductImageQuery()
                     .withProductId(productId)
-                    .run(ApiSession.ANONYMOUS);
+                    .run(ApiSession.ANONYMOUS)
+                    .image();
         } catch (ApiException caught) {
-            if (caught.is(ProductError.NOT_FOUND)) {
+            if (caught.is(ProductStructs.Error.NOT_FOUND)) {
                 return null;
             }
             throw caught;

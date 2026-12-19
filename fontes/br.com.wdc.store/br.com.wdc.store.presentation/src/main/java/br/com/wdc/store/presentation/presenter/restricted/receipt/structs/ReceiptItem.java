@@ -3,7 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.receipt.structs;
 import java.io.Serializable;
 import java.util.Optional;
 
-import br.com.wdc.store.api.purchase.ReceiptLine;
+import br.com.wdc.store.api.purchase.ReceiptQuery.ReceiptLine;
 
 public class ReceiptItem implements Serializable {
 

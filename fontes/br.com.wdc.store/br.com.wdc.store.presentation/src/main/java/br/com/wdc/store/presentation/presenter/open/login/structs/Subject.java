@@ -2,7 +2,7 @@ package br.com.wdc.store.presentation.presenter.open.login.structs;
 
 import java.io.Serializable;
 
-import br.com.wdc.store.api.session.SessionUser;
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 
 /** Who is signed in, as the screens greet them. */
 public class Subject implements Serializable {

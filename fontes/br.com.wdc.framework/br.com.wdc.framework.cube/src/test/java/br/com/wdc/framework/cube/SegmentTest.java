@@ -25,8 +25,7 @@ public class SegmentTest {
 
         static class PanelScope extends Scope {
             final Prop<Integer> page = prop(0);
-            @Event(value = 2, params = "p.page")
-            ActionOf<Integer> onPageChange = ActionOf.noop();
+            final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInteger("p.page"));
         }
 
         final Prop<PanelScope> panel = prop();
@@ -40,7 +39,7 @@ public class SegmentTest {
 
         PagePresenter() {
             super(new GuardedActionTest.RecordingApp(), new PageScope());
-            panel.onPageChange = actionOf(panel, 2, FormParam.asInteger("p.page"), panel.page::set);
+            panel.onPageChange.bind(panel.page::set);
             scope.panel.set(panel);
             // The rendering technology draws the presenter's scope; the panel only when the page's drawing asks
             scope.setUpdater(pageDrawing);

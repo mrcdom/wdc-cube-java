@@ -9,9 +9,9 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
-import br.com.wdc.store.api.purchase.PurchaseError;
-import br.com.wdc.store.api.purchase.Receipt;
-import br.com.wdc.store.api.purchase.ReceiptLine;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
+import br.com.wdc.store.api.purchase.ReceiptQuery.Receipt;
+import br.com.wdc.store.api.purchase.ReceiptQuery.ReceiptLine;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
@@ -35,7 +35,7 @@ public final class ReceiptQueryImpl implements ApiImpl<ReceiptQuery, Receipt> {
                         .withUserId(userId)
                         .withProjection(projection()), 0, 1);
         if (found.isEmpty()) {
-            throw new ApiException(PurchaseError.NOT_FOUND);
+            throw new ApiException(PurchaseStructs.Error.NOT_FOUND);
         }
         var purchase = found.get(0);
         var lines = new ArrayList<ReceiptLine>();

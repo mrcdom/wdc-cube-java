@@ -4,7 +4,7 @@ import bridge, { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import HeaderPanel from "./HeaderPanel"
 import Sel from "./home-sel"
-import { type Message, t, tm } from "@root/utils/I18n"
+import { type ScopeError, t, tm } from "@root/utils/I18n"
 import * as Contract from "@root/generated/view-contract"
 
 // :: View
@@ -15,7 +15,7 @@ export type HomeScope = {
   productsPanelViewId?: string
   purchasesPanelViewId?: string
   contentViewId?: string
-  errorMessage?: Message
+  error?: ScopeError
 }
 
 class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
@@ -30,10 +30,10 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
       <div className={clsx(Sel.flexCol, Sel.flexGrow, Sel.flex1, Sel.minH0, Sel.overflowHidden)}>
         <HeaderPanel vsid={vsid} nickName={scope.nickName} cartItemCount={scope.cartItemCount} />
         {/* Error */}
-        {scope.errorMessage ? (
+        {scope.error ? (
           <div className={Sel.alertError}>
             <span className={clsx("bi bi-exclamation-circle", Sel.alertErrorIcon)}></span>
-            <span className={Sel.alertErrorText}>{tm(scope.errorMessage)}</span>
+            <span className={Sel.alertErrorText}>{tm(scope.error.message)}</span>
           </div>
         ) : null}
         {this.renderContentPane()}

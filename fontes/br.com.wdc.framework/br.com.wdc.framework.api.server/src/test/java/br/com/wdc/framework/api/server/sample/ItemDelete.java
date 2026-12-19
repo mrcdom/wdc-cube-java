@@ -4,12 +4,21 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 
 public class ItemDelete {
 
-    public static final AtomicReference<ApiRun<ItemDelete, Void>> RUN = new AtomicReference<>(ItemDelete::remote);
+    public static final AtomicReference<ApiRun<ItemDelete, Outcome>> RUN = new AtomicReference<>(ItemDelete::remote);
+
+    /**
+     * What it answers: no body.
+     *
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(ApiTiming timing) {
+    }
 
     private Long itemId;
 
@@ -22,14 +31,15 @@ public class ItemDelete {
         return itemId;
     }
 
-    public Void run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static Void remote(ItemDelete action, ApiSession session) {
-        return HttpCall.current().delete("/items/{itemId}")
+    private static Outcome remote(ItemDelete action, ApiSession session) {
+        var reply = HttpCall.current().delete("/items/{itemId}")
                 .path("itemId", action.itemId)
                 .call(session, Codecs.VOID);
+        return new Outcome(reply.timing());
     }
 
 }

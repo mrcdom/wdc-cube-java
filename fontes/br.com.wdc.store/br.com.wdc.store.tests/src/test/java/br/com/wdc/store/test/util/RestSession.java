@@ -1,7 +1,7 @@
 package br.com.wdc.store.test.util;
 
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.session.SignedIn;
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.presentation.StoreSession;
 
 /**

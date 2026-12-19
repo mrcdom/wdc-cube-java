@@ -39,7 +39,9 @@ public class ApiResponseHeadersTest {
         assertEquals("DENY", headers.firstValue("X-Frame-Options").orElse(null));
         assertEquals("no-referrer", headers.firstValue("Referrer-Policy").orElse(null));
         assertEquals("no-store", headers.firstValue("Cache-Control").orElse(null));
-        assertTrue(headers.firstValue("Server-Timing").orElse("").matches("total;dur=\\d+\\.\\d"));
+        assertTrue(headers.firstValue("Server-Timing")
+                .orElse("")
+                .matches("(action;dur=\\d+\\.\\d{3}, )?total;dur=\\d+\\.\\d"));
     }
 
     @Test
@@ -48,6 +50,10 @@ public class ApiResponseHeadersTest {
 
         assertEquals(200, response.statusCode());
         assertHeaders(response);
+        assertTrue("an action carried out tells its own time", response.headers()
+                .firstValue("Server-Timing")
+                .orElse("")
+                .startsWith("action;dur="));
     }
 
     @Test

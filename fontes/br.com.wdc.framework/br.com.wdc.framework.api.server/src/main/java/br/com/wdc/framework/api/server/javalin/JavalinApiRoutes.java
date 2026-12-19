@@ -21,7 +21,8 @@ import io.javalin.http.HandlerType;
  * declared), {@code X-Frame-Options: DENY} (no page frames the API), {@code Referrer-Policy: no-referrer}.</li>
  * <li><b>Cache:</b> {@code Cache-Control: no-store}, unless the route set its own: the answers carry user data.</li>
  * <li><b>Timing:</b> {@code Server-Timing: total;dur=<ms>}, the time the server spent on the request, which the
- * browser's developer tools show next to the network time.</li>
+ * browser's developer tools show next to the network time; after the {@code action} metric the dispatcher wrote for an
+ * action carried out ({@code action;dur=1.234, total;dur=1.5}).</li>
  * </ul>
  */
 public final class JavalinApiRoutes {
@@ -90,7 +91,9 @@ public final class JavalinApiRoutes {
         Long startedAt = ctx.attribute(STARTED_AT);
         if (startedAt != null) {
             var millis = (System.nanoTime() - startedAt) / 1_000_000.0;
-            res.setHeader("Server-Timing", String.format(Locale.ROOT, "total;dur=%.1f", millis));
+            var total = String.format(Locale.ROOT, "total;dur=%.1f", millis);
+            var action = res.getHeader("Server-Timing");
+            res.setHeader("Server-Timing", action == null ? total : action + ", " + total);
         }
     }
 

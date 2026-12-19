@@ -1,12 +1,11 @@
 package br.com.wdc.framework.cube;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import br.com.wdc.framework.commons.function.ThrowingBiConsumer;
 import br.com.wdc.framework.commons.function.ThrowingConsumer;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
+import br.com.wdc.framework.commons.function.ThrowingTriConsumer;
 
 /**
  * What every presenter has: the application, its scope (given when it is made) and the guarded actions. The presenter only makes scopes:
@@ -19,10 +18,10 @@ import br.com.wdc.framework.commons.function.ThrowingRunnable;
  * database) stay in the body, which turns them into messages in the scope. The actions of one application run one at
  * a time ({@link CubeApplication#runExclusively}).
  * <p>
- * An action a remote client fires is bound with its <b>event code</b>, and with how to read its values from the form
- * data ({@link FormParam}): {@code actionOf(2, FormParam.asLong("p.productId"), this::removeProduct)}. The code is the
- * contract with the client: the scope declares it on the action field ({@link Event}), and binding a code the scope does
- * not declare, or with other values, fails here. The scope's skeleton ({@link Scope#skeleton}) dispatches by it.
+ * An action a remote client fires is declared by the scope, with its event code and the values it reads from the form
+ * data ({@code public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"))}), and the
+ * presenter binds it: {@code scope.onOpenReceipt.bind(this::onOpenReceipt)}, guarded as an action is ({@link ScopeEvent}).
+ * The scope's skeleton ({@link Scope#skeleton}) dispatches each event to it.
  * <p>
  * The presenter is made with its scope, typed: {@code super(app, new CartScope())}. It is there from the first line of
  * the subclass's constructor, bound to the application (while a navigation runs, its changes go to the navigation's
@@ -32,9 +31,6 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     public final A app;
 
-    /** The actions a remote client fires, by event code. */
-    private final Map<Integer, Consumer<Map<String, Object>>> events = new HashMap<>();
-
     private volatile boolean released;
 
     /** The scope this presenter shows, given when it is made: the actions bound with an event code go to it. */
@@ -43,7 +39,6 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     protected AbstractPresenter(A app, S scope) {
         this.app = app;
         this.scope = scope;
-        scope.shareEvents(this.events);
         scope.attach(app);
     }
 
@@ -92,57 +87,15 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         });
     }
 
-    // :: Actions a remote client fires, by event code
-
-    protected final Action action(int eventCode, ThrowingRunnable fn) {
-        DeclaredEvents.check(scope.getClass(), eventCode);
-        var action = action(fn);
-        onEvent(eventCode, formData -> action.run());
-        return action;
-    }
-
-    protected final <T> ActionOf<T> actionOf(int eventCode, FormParam<T> param, ThrowingConsumer<T> fn) {
-        DeclaredEvents.check(scope.getClass(), eventCode, param);
-        var action = actionOf(fn);
-        onEvent(eventCode, formData -> action.run(param.read(formData)));
-        return action;
-    }
-
-    protected final <T, U> ActionOf2<T, U> actionOf2(int eventCode, FormParam<T> first, FormParam<U> second,
-            ThrowingBiConsumer<T, U> fn) {
-        DeclaredEvents.check(scope.getClass(), eventCode, first, second);
-        var action = actionOf2(fn);
-        onEvent(eventCode, formData -> action.run(first.read(formData), second.read(formData)));
-        return action;
-    }
-
-    private void onEvent(int eventCode, Consumer<Map<String, Object>> handler) {
-        Scope.putEvent(events, eventCode, handler, getClass().getSimpleName());
-    }
-
-    // :: Actions of a segment (a scope inside the presenter's scope), by event code
-
-    protected final Action action(Scope target, int eventCode, ThrowingRunnable fn) {
-        DeclaredEvents.check(target.getClass(), eventCode);
-        var action = action(fn);
-        target.onEvent(eventCode, formData -> action.run(), target.getClass().getSimpleName());
-        return action;
-    }
-
-    protected final <T> ActionOf<T> actionOf(Scope target, int eventCode, FormParam<T> param, ThrowingConsumer<T> fn) {
-        DeclaredEvents.check(target.getClass(), eventCode, param);
-        var action = actionOf(fn);
-        target.onEvent(eventCode, formData -> action.run(param.read(formData)), target.getClass().getSimpleName());
-        return action;
-    }
-
-    protected final <T, U> ActionOf2<T, U> actionOf2(Scope target, int eventCode, FormParam<T> first,
-            FormParam<U> second, ThrowingBiConsumer<T, U> fn) {
-        DeclaredEvents.check(target.getClass(), eventCode, first, second);
-        var action = actionOf2(fn);
-        target.onEvent(eventCode, formData -> action.run(first.read(formData), second.read(formData)),
-                target.getClass().getSimpleName());
-        return action;
+    protected final <T, U, V> ActionOf3<T, U, V> actionOf3(ThrowingTriConsumer<T, U, V> fn) {
+        return (first, second, third) -> app.runExclusively(() -> {
+            try {
+                fn.acceptThrows(first, second, third);
+            } catch (Exception caught) {
+                this.onActionFailure(caught);
+            }
+            this.afterAction();
+        });
     }
 
     // :: Calls off the turn of the actions

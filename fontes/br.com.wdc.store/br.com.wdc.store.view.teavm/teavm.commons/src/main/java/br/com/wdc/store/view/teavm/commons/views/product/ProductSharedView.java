@@ -91,7 +91,7 @@ public class ProductSharedView extends SharedVDomView {
     @Override
     public VNode render() {
         var scope = scopeSupplier.get();
-        var errorMessage = I18n.text(scope.errorMessage.get());
+        var errorMessage = I18n.text(scope.error.message());
         var showError = !errorMessage.isEmpty();
 
         String name = "";

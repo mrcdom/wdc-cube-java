@@ -17,7 +17,7 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
-import br.com.wdc.framework.domain.security.CryptoProvider;
+import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.RootScope;
@@ -126,10 +126,6 @@ public class StoreTeaVMApplication extends StoreApplication {
         throw new AssertionError("not implemented");
     }
 
-    @Override
-    public String b64Decipher(String b64Text) {
-        throw new AssertionError("not implemented");
-    }
 
     @Override
     public String getClientIp() {

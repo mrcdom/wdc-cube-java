@@ -109,7 +109,7 @@ protected VNode render() {
 
 private CartScope adaptScope() {
     ViewScope scope = scope();
-    adaptedScope.errorMessage.set(getMessage("errorMessage")); // {"key", "args"} → Message
+    adaptedScope.error.set(getError("error")); // {"code", "message"} → ScopeError<Message>
     adaptedScope.total.set(scope.getDouble("total"));
     return adaptedScope;
 }

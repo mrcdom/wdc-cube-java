@@ -20,7 +20,7 @@ A practical guide for developers who build on the framework: how to authenticate
 | Concern | The framework gives you (`framework-domain`, `framework-api`, `framework-api-server`, `framework-jooq`, `framework-cube-remote`) | You write |
 |---------|--------------------------------------------------------------------------------------|-----------|
 | Who the requester is | `SecurityContext` (user id, name, **role names**) and its per-thread holder `SecurityContext.CURRENT`, set by `ApiInvoker` while an action runs | The `ApiAuthenticator` that resolves an access token to its user (WDC Store's calls `AuthenticationService.resolveToken`) |
-| Logging in | The `AuthenticationService` contract, `Scram`/`ScramVerifier` (SCRAM-SHA-256), `PasswordVerifiers`, `PasswordUtil`, `CryptoProvider` | The implementation: users, sessions, tokens, limits on guessing; the sign-in actions |
+| Logging in | `Scram`/`ScramVerifier` (SCRAM-SHA-256), `PasswordUtil`, `CryptoProvider` (`framework-api`, both sides); the `AuthenticationService` contract and `PasswordVerifiers` (`framework-domain`, the server) | The implementation: users, sessions, tokens, limits on guessing; the sign-in actions |
 | Who may take each action | `@Public`, `ApiContext.requireUser()`, `ApiException` with your `ApiError` items; a session required before the request is read | The rule of each action, in its implementation |
 | Disjunctions in queries | `Criteria.anyOf`, `CriterionTranslator.anyOf` / `translateAny`, `CriterionCodec.refuseAnyOf` | One line in each repository and each codec |
 | Remote presentation channel | Signed session ids, handshake, encryption of sensitive values, signed navigation | Production keys, TLS, and scoping the ids your presenters receive |
@@ -89,7 +89,7 @@ public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
     @Override
     public Long run(PurchaseCreate action, ApiContext context) {
         var userId = context.requireUser().userId();     // the buyer is the session's user
-        // ... check the lines; a bad one is new ApiException(PurchaseError.INVALID_ITEM)
+        // ... check the lines; a bad one is new ApiException(PurchaseStructs.Error.INVALID_ITEM)
         // ... insert the purchase for userId, with no date and no price from the client
     }
 }
@@ -104,7 +104,7 @@ var found = PurchaseRepository.BEAN.get()
                 .withUserId(context.requireUser().userId())
                 .withProjection(projection()), 0, 1);
 if (found.isEmpty()) {
-    throw new ApiException(PurchaseError.NOT_FOUND);
+    throw new ApiException(PurchaseStructs.Error.NOT_FOUND);
 }
 ```
 
@@ -112,7 +112,7 @@ A role check reads `context.requireUser().roles()`. Project only what the screen
 
 ### 3.3 Answer by error codes
 
-An expected failure is an item of an enum implementing `ApiError`, with its HTTP status (`PurchaseError.NOT_FOUND`, 404). Throw `ApiException(item, params)`; declare the items an action may answer in its REST call (`.errors(...)`), and the client throws them back as the same `ApiException`. `ApiInvoker` maps the rest: an `AccessDeniedException` to `Api.Error.FORBIDDEN` (403), a database out of reach (`OfflineException`) to `Api.Error.UNAVAILABLE` (503), anything else to `Api.Error.INTERNAL` (500), with the detail only in the server's log.
+An expected failure is an item of an enum implementing `ApiError`, with its HTTP status (`PurchaseStructs.Error.NOT_FOUND`, 404). Throw `ApiException(item, params)`; declare the items an action may answer in its REST call (`.errors(...)`), and the client throws them back as the same `ApiException`. `ApiInvoker` maps the rest: an `AccessDeniedException` to `Api.Error.FORBIDDEN` (403), a database out of reach (`OfflineException`) to `Api.Error.UNAVAILABLE` (503), anything else to `Api.Error.INTERNAL` (500), with the detail only in the server's log.
 
 ### 3.4 Writes and their transaction
 
@@ -170,7 +170,8 @@ In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, t
   ```java
   var receipt = new ReceiptQuery()
           .withPurchaseId(purchaseId)
-          .run(app.getSession());
+          .run(app.getSession())
+          .receipt();
   ```
 
 - **Keep the scope to what the screen shows.** Everything in a scope reaches the client; mask on the server what the screen shows masked.

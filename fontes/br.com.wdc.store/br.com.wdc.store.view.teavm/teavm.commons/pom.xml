@@ -17,6 +17,10 @@
     <name>WDC Store View TeaVM Commons</name>
     <description>Shared code for TeaVM-based views: Virtual DOM engine, Spectrum Web Components DSL, selectors, and browser interop utilities</description>
 
+    <properties>
+        <store.serverCodeAllowed>false</store.serverCodeAllowed>
+    </properties>
+
     <dependencies>
         <!-- Presentation module (scope classes only — TeaVM tree-shakes unused code) -->
         <dependency>

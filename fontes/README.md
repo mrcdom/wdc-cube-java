@@ -73,7 +73,7 @@ graph TD
 | **domain** | Domain | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the entity, its criteria, codec and repository interface. |
 | **persistence.impl** | Infrastructure | Repository implementations with jOOQ (`*RepositoryImpl`) over H2 or PostgreSQL; generated schema classes in `persistence.impl.scheme`. |
 | **api** | Application | The actions the presenters call, a package per subject (`product`, `purchase`, `session`): request, `run(session)`, REST call, answer records with their codecs, an error enum per subject. |
-| **api.impl** | Server | One implementation per action, registered in `StoreApiImpls`: who may take it, and what it reaches in the repositories. |
+| **api.impl** | Server | One implementation per action, registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: who may take it, and what it reaches in the repositories. |
 | **presentation** | Application | Presenters that orchestrate the screens and reach the server through the actions, connected to the views via Cube MVP. |
 | **scripts** | Infrastructure | Table creation DDL, seed data (`DBReset`), test and startup support, the code generators (jOOQ classes, design tokens, UI texts, `docs/openapi.json`). |
 | **backend** (`fontes/br.com.wdc.cube.backend`) | Server | Javalin 7 + Virtual Threads, WebSocket dispatcher; database H2 (TCP or file) or PostgreSQL; health and metrics; the mesh between instances (`cluster`). Fat JAR (~41 MB). |

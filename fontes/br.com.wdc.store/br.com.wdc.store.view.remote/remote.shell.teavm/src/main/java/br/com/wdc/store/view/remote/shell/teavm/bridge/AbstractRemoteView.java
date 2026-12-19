@@ -11,6 +11,7 @@ import org.teavm.jso.dom.events.EventListener;
 import org.teavm.jso.dom.html.HTMLDocument;
 import org.teavm.jso.dom.html.HTMLElement;
 
+import br.com.wdc.framework.cube.ScopeError;
 import br.com.wdc.framework.cube.remote.bridge.teavm.RemoteView;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ScopeCoordinator;
@@ -117,6 +118,11 @@ public abstract class AbstractRemoteView implements RemoteView {
     /** The message of a scope field that travels as {@code {"key": ..., "args": {...}}}; {@code null} for none. */
     protected Message getMessage(String field) {
         return I18n.message(scope().getValues().get(field));
+    }
+
+    /** The error in {@code field} ({@code {"code", "message"}} on the wire); {@code null} when there is none. */
+    protected ScopeError<Message> getError(String field) {
+        return ScopeError.fromWire(scope().getValues().get(field), I18n::message);
     }
 
     protected void submit(int eventId) {

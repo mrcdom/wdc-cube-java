@@ -113,7 +113,7 @@ public class BuyProductScenario {
         flashDrive.onModifyQuantity(0);
 
         cart = home.contentViewAs(CartPresenterClient.class);
-        ScenarioAssert.assertEquals("errorCode should indicate an invalid quantity", 1, cart.errorCode());
+        ScenarioAssert.assertEquals("the error should be the invalid quantity", 1, cart.errorCode());
 
         // -- [5] Change quantity to 2 (valid) --
         LOG.info("[5] Change quantity to 2");

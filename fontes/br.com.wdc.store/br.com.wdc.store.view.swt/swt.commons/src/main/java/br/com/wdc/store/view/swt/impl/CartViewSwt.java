@@ -69,7 +69,7 @@ public class CartViewSwt extends AbstractViewSwt {
         setCardVisible(this.filledCard, !empty);
 
         // Sync error banner
-        var message = scope != null ? scope.errorMessage.get() : null;
+        var message = scope != null ? scope.error.message() : null;
         boolean showError = message != null;
         if (showError) {
             errorBanner.setMessage(I18n.text(message));

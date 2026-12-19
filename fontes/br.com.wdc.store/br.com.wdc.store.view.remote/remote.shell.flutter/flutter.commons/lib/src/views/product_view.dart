@@ -32,7 +32,7 @@ class _ProductViewState extends BaseViewState<ProductView> {
     final description = product['description'] as String? ?? '';
     final price = (product['price'] as num?)?.toDouble() ?? 0.0;
     final productId = product['id'];
-    final message = StoreI18n.message(scope['errorMessage']);
+    final message = StoreI18n.error(scope['error']);
     final errorMessage = message.isEmpty ? null : message;
 
     // Re-sync quantity when product changes

@@ -1,10 +1,13 @@
 package br.com.wdc.store.api.session;
 
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
+import br.com.wdc.store.api.session.SessionStructs.SessionToken;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.Public;
 
@@ -17,8 +20,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class SessionResume {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<SessionResume, SignedIn>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<SessionResume, Outcome>> RUN = new AtomicReference<>(
             SessionResume::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param signedIn the session, with its new tokens
+     * @param timing   how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(SignedIn signedIn, ApiTiming timing) {
+    }
 
     @Schema(description = "The persistent token")
     private SessionToken persistentToken;
@@ -35,15 +47,16 @@ public class SessionResume {
 
     @Operation(summary = "Starts a session again")
     @Public
-    public SignedIn run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static SignedIn remote(SessionResume action, ApiSession session) {
-        return HttpCall.current().post("/auth/resume")
+    private static Outcome remote(SessionResume action, ApiSession session) {
+        var reply = HttpCall.current().post("/auth/resume")
                 .body(action.persistentToken, SessionToken.CODEC)
-                .errors(SessionError.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS)
+                .errors(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS)
                 .call(session, SignedIn.CODEC);
+        return new Outcome(reply.body(), reply.timing());
     }
 
 }

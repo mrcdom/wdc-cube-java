@@ -90,7 +90,7 @@ Java compiled to JavaScript via TeaVM, packaged as a native app with Tauri 2. Sa
 | [`domain`](br.com.wdc.store.domain/) | Entities, repository contracts, criteria and codecs per entity; roles, config and transaction holders |
 | [`persistence`](br.com.wdc.store.persistence/) | Groups the repository implementations: `persistence.impl` (jOOQ); server-only |
 | [`api`](br.com.wdc.store.api/) | The actions the presenters call (`ProductQuery`, `PurchaseCreate`, `SignIn`...): in the server's process, or over REST |
-| [`api.impl`](br.com.wdc.store.api.impl/) | One implementation per action, registered in `StoreApiImpls`; server-only |
+| [`api.impl`](br.com.wdc.store.api.impl/) | One implementation per action, registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers; server-only |
 | [`presentation`](br.com.wdc.store.presentation/) | Hierarchical presenters, scopes, the API session, navigation |
 | [`scripts`](br.com.wdc.store.scripts/) | The schema and the seed (DBCreate, DBReset); the code generators (jOOQ classes, design tokens, UI texts, the REST API's contract `docs/openapi.json`) |
 | [`view.remote`](br.com.wdc.store.view.remote/) | Complete web frontend (React + Javalin + WebSocket) |

@@ -22,8 +22,8 @@ import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.domain.security.AuthenticationService.AuthResult;
-import br.com.wdc.framework.domain.security.JceCryptoProvider;
-import br.com.wdc.framework.domain.security.Scram;
+import br.com.wdc.framework.api.security.JceCryptoProvider;
+import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
@@ -102,14 +102,14 @@ public class SessionsAcrossInstancesTest {
     /** The challenge from {@code asked}, the answer to {@code answered}. */
     private AuthResult signIn(AuthenticationServiceImpl asked, AuthenticationServiceImpl answered) {
         var challenge = asked.challenge("jdoe");
-        var response = scram.respond("jdoe", "jdoe", challenge);
+        var response = scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations());
         return answered.login("jdoe", response.proof(), challenge.nonce());
     }
 
     @Test
     public void aChallengeFromOne_isAnsweredOnTheOther_once() {
         var challenge = a.challenge("jdoe");
-        var response = scram.respond("jdoe", "jdoe", challenge);
+        var response = scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations());
 
         assertNotNull(b.login("jdoe", response.proof(), challenge.nonce()));
         assertNull("the nonce is used up, on every instance", a.login("jdoe", response.proof(), challenge.nonce()));

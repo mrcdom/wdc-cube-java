@@ -4,19 +4,18 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.log.Log;
-import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.domain.security.Scram;
-import br.com.wdc.store.api.session.Credentials;
-import br.com.wdc.store.api.session.SessionError;
+import br.com.wdc.framework.api.security.Scram;
+import br.com.wdc.store.api.session.SignIn.Credentials;
+import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionRenew;
 import br.com.wdc.store.api.session.SessionResume;
-import br.com.wdc.store.api.session.SessionToken;
-import br.com.wdc.store.api.session.SessionUser;
+import br.com.wdc.store.api.session.SessionStructs.SessionToken;
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 import br.com.wdc.store.api.session.SignIn;
 import br.com.wdc.store.api.session.SignInChallenge;
 import br.com.wdc.store.api.session.SignOut;
-import br.com.wdc.store.api.session.SignedIn;
-import br.com.wdc.store.api.session.UserName;
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
+import br.com.wdc.store.api.session.SignInChallenge.UserName;
 
 /**
  * The application's session of the store's API: what every action the presenters call goes with. It starts with a
@@ -63,9 +62,10 @@ public final class StoreSession implements ApiSession {
             try {
                 renewed = new SessionRenew()
                         .withRefreshToken(new SessionToken(refresh))
-                        .run(ApiSession.ANONYMOUS);
+                        .run(ApiSession.ANONYMOUS)
+                        .signedIn();
             } catch (ApiException refusedToo) {
-                if (refusedToo.is(SessionError.INVALID_CREDENTIALS) || refusedToo.is(Api.Error.SESSION_EXPIRED)) {
+                if (refusedToo.is(SessionStructs.Error.INVALID_CREDENTIALS) || refusedToo.is(Api.Error.SESSION_EXPIRED)) {
                     end(refresh);
                     return false;
                 }
@@ -86,20 +86,21 @@ public final class StoreSession implements ApiSession {
      * it holds the user's verifier.
      *
      * @return the session's start, with the user and the token that remembers the sign-in
-     * @throws ApiException {@link SessionError#INVALID_CREDENTIALS} when the user or the password is wrong;
+     * @throws ApiException {@link SessionStructs.Error#INVALID_CREDENTIALS} when the user or the password is wrong;
      *                      {@link Api.Error#TOO_MANY_REQUESTS} when the user failed too often and must wait
      * @throws IllegalStateException when the server could not prove it holds the user's credentials
      */
     public SignedIn signIn(String userName, String password) {
         var challenge = new SignInChallenge()
                 .withUser(new UserName(userName))
-                .run(ApiSession.ANONYMOUS);
-        var response = Scram.current().respond(userName, password, new AuthenticationService.ChallengeResult(
-                challenge.nonce(), challenge.salt(), challenge.iterations() == null ? 0 : challenge.iterations(),
-                null));
+                .run(ApiSession.ANONYMOUS)
+                .challenge();
+        var response = Scram.current().respond(userName, password, challenge.nonce(), challenge.salt(),
+                challenge.iterations() == null ? 0 : challenge.iterations());
         var signedIn = new SignIn()
                 .withCredentials(new Credentials(userName, response.proof(), challenge.nonce()))
-                .run(ApiSession.ANONYMOUS);
+                .run(ApiSession.ANONYMOUS)
+                .signedIn();
         if (!response.serverIsAuthentic(signedIn.serverSignature())) {
             quietlySignOut(signedIn.refreshToken());
             throw new IllegalStateException("The server could not prove it holds the user's credentials");
@@ -118,9 +119,10 @@ public final class StoreSession implements ApiSession {
         try {
             signedIn = new SessionResume()
                     .withPersistentToken(new SessionToken(persistentToken))
-                    .run(ApiSession.ANONYMOUS);
+                    .run(ApiSession.ANONYMOUS)
+                    .signedIn();
         } catch (ApiException refused) {
-            if (refused.is(SessionError.INVALID_CREDENTIALS)) {
+            if (refused.is(SessionStructs.Error.INVALID_CREDENTIALS)) {
                 return null;
             }
             throw refused;

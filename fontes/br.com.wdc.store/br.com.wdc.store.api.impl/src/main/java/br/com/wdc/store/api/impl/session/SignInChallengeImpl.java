@@ -3,7 +3,7 @@ package br.com.wdc.store.api.impl.session;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
-import br.com.wdc.store.api.session.Challenge;
+import br.com.wdc.store.api.session.SignInChallenge.Challenge;
 import br.com.wdc.store.api.session.SignInChallenge;
 
 /** Anyone may start a sign-in; an unknown user gets made-up parameters, so the answer does not tell who exists. */

@@ -39,7 +39,7 @@ public class HomeView extends AbstractVDomView<HomeScope> {
     private HomeViewData buildViewData() {
         viewData.nickName = this.scope.nickName.get() != null ? this.scope.nickName.get() : "";
         viewData.cartCount = String.valueOf(this.scope.cartItemCount.get());
-        viewData.errorMessage = this.scope.errorMessage.get();
+        viewData.errorMessage = this.scope.error.message();
         viewData.productsPanelEl = this.viewOf(this.scope.productsPanel.get()) instanceof AbstractViewTeaVM<?> v ? v.getElement() : null;
         viewData.purchasesPanelEl = this.viewOf(this.scope.purchasesPanel.get()) instanceof AbstractViewTeaVM<?> v ? v.getElement() : null;
         viewData.contentViewEl = this.viewOf(this.scope.content.get()) instanceof AbstractViewTeaVM<?> v ? v.getElement() : null;

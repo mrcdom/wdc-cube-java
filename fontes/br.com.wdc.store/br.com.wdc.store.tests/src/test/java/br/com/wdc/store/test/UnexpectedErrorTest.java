@@ -68,10 +68,10 @@ public class UnexpectedErrorTest extends BasePresentationTest {
                     .secure()
                     .get(StorageKeys.AUTH_TOKEN));
             assertEquals("the login stays", loginView.scope, root.content.get());
-            assertEquals("an unexpected error, not a connection one", Integer.valueOf(8),
-                    loginView.scope.errorCode.get());
+            assertEquals("an unexpected error, not a connection one", 8,
+                    loginView.scope.error.code());
             assertEquals(Messages.errorUnexpectedWithCause("the session storage failed"),
-                    loginView.scope.errorMessage.get());
+                    loginView.scope.error.message());
             assertEquals("said by the login, not by a toast", Integer.valueOf(0), root.errorSeq.get());
         } finally {
             failing.release();

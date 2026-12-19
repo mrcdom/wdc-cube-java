@@ -16,9 +16,9 @@ import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.domain.security.JceCryptoProvider;
+import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.domain.security.PasswordVerifiers;
-import br.com.wdc.framework.domain.security.Scram;
+import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserRepository;
@@ -151,7 +151,7 @@ public class RemoteViewFollowsTheUserTest {
     public void aPersistentTokenMadeBeforeTheUserChanged_noLongerSignsIn() {
         var scram = new Scram(new JceCryptoProvider());
         var challenge = auth().challenge("jdoe");
-        var result = auth().login("jdoe", scram.respond("jdoe", "jdoe", challenge)
+        var result = auth().login("jdoe", scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations())
                 .proof(), challenge.nonce());
         var token = auth().createPersistentToken(result.userId(), "jdoe");
         assertNotNull("valid while the user is the same", auth().loginWithPersistentToken(token));

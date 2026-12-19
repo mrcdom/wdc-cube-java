@@ -79,20 +79,24 @@ public class GuardedActionTest {
     static class FormScope extends Scope {
         public static final String CLASS_ID = "abc123";
 
-        @Event(1)
-        public Action onBuy = Action.NOOP;
-
-        @Event(value = 2, params = "p.id")
-        public ActionOf<Long> onRemove = ActionOf.noop();
-
-        @Event(value = 3, params = { "p.id", "p.qty" })
-        public ActionOf2<Long, Integer> onModify = ActionOf2.noop();
-
-        @Event(value = 4, params = "p.secret")
-        public ActionOf<String> onSecret = ActionOf.noop();
+        public final Event onBuy = event(1);
+        public final EventOf<Long> onRemove = eventOf(2, FormParam.asLong("p.id"));
+        public final EventOf2<Long, Integer> onModify = eventOf2(3, FormParam.asLong("p.id"),
+                FormParam.asInteger("p.qty"));
+        public final EventOf<String> onSecret = eventOf(4, FormParam.ciphered("p.secret"));
+        public final EventOf3<Long, Integer, String> onNote = eventOf3(5, FormParam.asLong("p.id"),
+                FormParam.asInteger("p.qty"), FormParam.asString("p.note"));
 
         @FormField
         public final Prop<String> name = prop();
+    }
+
+    /** Deciphers by reversing the text: the store's remote host deciphers with the key of the connection. */
+    static class CipherApp extends RecordingApp {
+        @Override
+        public String decipherClientValue(String b64Text) {
+            return new StringBuilder(b64Text).reverse().toString();
+        }
     }
 
     static class RemotePresenter extends AbstractCubePresenter<RecordingApp, FormScope> {
@@ -100,61 +104,91 @@ public class GuardedActionTest {
         final List<String> calls = new ArrayList<>();
         String synced;
 
-        final Action buy = action(1, () -> calls.add("buy"));
-        final ActionOf<Long> remove = actionOf(2, FormParam.asLong("p.id"), id -> calls.add("remove " + id));
-        final ActionOf2<Long, Integer> modify = actionOf2(3, FormParam.asLong("p.id"), FormParam.asInteger("p.qty"),
-                (id, qty) -> calls.add("modify " + id + "=" + qty));
-        final ActionOf<String> secret = actionOf(4, FormParam.of("p.secret", v -> new StringBuilder(String.valueOf(v)).reverse().toString()),
-                v -> calls.add("secret " + v));
-
         RemotePresenter(RecordingApp app) {
             super(app, new FormScope());
+            scope.onBuy.bind(() -> calls.add("buy"));
+            scope.onRemove.bind(id -> calls.add("remove " + id));
+            scope.onModify.bind((id, qty) -> calls.add("modify " + id + "=" + qty));
+            scope.onSecret.bind(v -> calls.add("secret " + v));
+            scope.onNote.bind((id, qty, note) -> calls.add("note " + id + "=" + qty + " " + note));
             scope.onSync(formData -> synced = String.valueOf(formData.get("name")));
         }
 
-        /** The bound scope's skeleton dispatches to the actions the presenter bound with a code. */
         CubeSkeleton skeleton() {
             return scope.skeleton(FormScope.CLASS_ID);
         }
     }
 
     @Test
-    public void theSkeletonDispatchesEachEventToTheActionOfItsCode() throws Exception {
-        var app = new RecordingApp();
+    public void theSkeletonDispatchesEachEventToTheActionDeclaredWithItsCode() throws Exception {
+        var app = new CipherApp();
         var p = new RemotePresenter(app);
         var skeleton = p.skeleton();
 
         skeleton.submit(1, 1, Map.of());
         skeleton.submit(2, 1, Map.of("p.id", "7"));
-        skeleton.submit(3, 1, Map.of("p.id", 7L, "p.qty", "2"));
+        skeleton.submit(3, 1, Map.of("p.id", 7.0, "p.qty", "2"));
         skeleton.submit(4, 1, Map.of("p.secret", "cba"));
+        skeleton.submit(5, 1, Map.of("p.id", "7", "p.qty", 3.0, "p.note", "gift"));
         skeleton.syncScope(Map.of("name", "admin"));
 
         assertEquals("abc123", skeleton.classId());
-        assertEquals(List.of("buy", "remove 7", "modify 7=2", "secret abc"), p.calls);
+        assertEquals(List.of("buy", "remove 7", "modify 7=2", "secret abc", "note 7=3 gift"), p.calls);
         assertEquals("admin", p.synced);
-        assertEquals("Fired by code, the actions are still guarded", 4, app.historyUpdates);
+        assertEquals("Fired by code, the actions are still guarded", 5, app.historyUpdates);
     }
 
     @Test
-    public void anUnknownCodeIsAnError() {
+    public void theViewRunsADeclaredEventAsAnyAction_withNoDecoding() {
+        var p = new RemotePresenter(new CipherApp());
+
+        p.scope.onSecret.run("plain");
+        p.scope.onModify.run(1L, 3);
+
+        assertEquals(List.of("secret plain", "modify 1=3"), p.calls);
+    }
+
+    @Test
+    public void aCodeTheScopeDoesNotDeclare_isTheClientsMistake() {
         var p = new RemotePresenter(new RecordingApp());
-        assertThrows(IllegalArgumentException.class, () -> p.skeleton().submit(99, 1, Map.of()));
+        var failure = assertThrows(ClientInputException.class, () -> p.skeleton().submit(99, 1, Map.of()));
+        assertEquals("eventCode(99) not declared by FormScope", failure.getMessage());
     }
 
     @Test
-    public void aCodeBoundTwiceFailsWhenThePresenterIsBuilt() {
-        // The fields exist only to bind the same code twice
-        @SuppressWarnings("unused")
-        class Twice extends AbstractCubePresenter<RecordingApp, FormScope> {
-            final Action a = action(1, () -> { });
-            final Action b = action(1, () -> { });
+    public void anEventNoPresenterBound_isTheClientsMistake_andDoesNothingWhenTheViewRunsIt() {
+        var scope = new FormScope();
+        scope.onRemove.run(1L);
+        var failure = assertThrows(ClientInputException.class, () -> scope.skeleton(FormScope.CLASS_ID)
+                .submit(2, 1, Map.of("p.id", 1)));
+        assertEquals("eventCode(2) of FormScope is not bound", failure.getMessage());
+    }
 
+    @Test
+    public void aCipheredValueTheClientDidNotSend_isTheClientsMistake() {
+        var p = new RemotePresenter(new CipherApp());
+        assertThrows(ClientInputException.class, () -> p.skeleton().submit(4, 1, Map.of()));
+        assertEquals(List.of(), p.calls);
+    }
+
+    @Test
+    public void aValueThatDoesNotDecode_isTheClientsMistake() {
+        var p = new RemotePresenter(new RecordingApp());
+        assertThrows(ClientInputException.class, () -> p.skeleton().submit(2, 1, Map.of("p.id", "seven")));
+        assertEquals(List.of(), p.calls);
+    }
+
+    @Test
+    public void anEventBoundTwice_failsWhenThePresenterIsBuilt() {
+        class Twice extends AbstractCubePresenter<RecordingApp, FormScope> {
             Twice() {
                 super(new RecordingApp(), new FormScope());
+                scope.onBuy.bind(() -> { });
+                scope.onBuy.bind(() -> { });
             }
         }
-        assertThrows(IllegalStateException.class, Twice::new);
+        var failure = assertThrows(IllegalStateException.class, Twice::new);
+        assertEquals("FormScope: the event code 1 is bound twice", failure.getMessage());
     }
 
     // ── The scope declares the contract ────────────────────────────────
@@ -162,62 +196,32 @@ public class GuardedActionTest {
     @Test
     public void theScopeDeclaresItsEvents_inTheOrderOfItsFields() {
         var declared = DeclaredEvents.of(FormScope.class);
-        assertEquals(List.of(1, 2, 3, 4), List.copyOf(declared.keySet()));
+        assertEquals(List.of(1, 2, 3, 4, 5), List.copyOf(declared.keySet()));
+        assertEquals(List.of("p.id", "p.qty", "p.note"), declared.get(5).params());
         assertEquals(new DeclaredEvents.Declared("onModify", 3, List.of("p.id", "p.qty")), declared.get(3));
     }
 
-    @Test
-    public void bindingACodeTheScopeDoesNotDeclare_failsWhenThePresenterIsBuilt() {
-        @SuppressWarnings("unused")
-        class Undeclared extends AbstractCubePresenter<RecordingApp, FormScope> {
-            final Action a = action(9, () -> { });
-
-            Undeclared() {
-                super(new RecordingApp(), new FormScope());
-            }
-        }
-        var failure = assertThrows(IllegalStateException.class, Undeclared::new);
-        assertEquals("FormScope declares no @Event(9): bind only the codes the scope declares", failure.getMessage());
-    }
-
-    @Test
-    public void bindingWithOtherValues_failsWhenThePresenterIsBuilt() {
-        @SuppressWarnings("unused")
-        class OtherName extends AbstractCubePresenter<RecordingApp, FormScope> {
-            final ActionOf<Long> a = actionOf(2, FormParam.asLong("p.productId"), id -> { });
-
-            OtherName() {
-                super(new RecordingApp(), new FormScope());
-            }
-        }
-        var failure = assertThrows(IllegalStateException.class, OtherName::new);
-        assertEquals("FormScope.onRemove declares @Event(2) with [p.id], bound with [p.productId]",
-                failure.getMessage());
-    }
-
     static class TwoOnOneCode extends Scope {
-        @Event(1)
-        public Action a = Action.NOOP;
-
-        @Event(1)
-        public Action b = Action.NOOP;
+        public final Event a = event(1);
+        public final Event b = event(1);
     }
 
-    static class WrongArity extends Scope {
-        @Event(1)
-        public ActionOf<Long> a = ActionOf.noop();
+    static class NotFinal extends Scope {
+        public Action a = event(1);
     }
 
-    static class NotAnAction extends Scope {
-        @Event(1)
-        public Runnable a = () -> { };
+    static class InNoField extends Scope {
+        InNoField() {
+            eventOf(1, FormParam.asLong("p.id"));
+        }
     }
 
     @Test
     public void aDeclarationThatContradictsItself_isRefused() {
-        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(TwoOnOneCode.class));
-        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(WrongArity.class));
-        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(NotAnAction.class));
+        var failure = assertThrows(IllegalStateException.class, TwoOnOneCode::new);
+        assertEquals("TwoOnOneCode declares the event code 1 more than once", failure.getMessage());
+        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(NotFinal.class));
+        assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(InNoField.class));
     }
 
     @Test

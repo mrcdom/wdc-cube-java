@@ -4,12 +4,22 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 
 public class ItemCreate {
 
-    public static final AtomicReference<ApiRun<ItemCreate, Long>> RUN = new AtomicReference<>(ItemCreate::remote);
+    public static final AtomicReference<ApiRun<ItemCreate, Outcome>> RUN = new AtomicReference<>(ItemCreate::remote);
+
+    /**
+     * What it answers.
+     *
+     * @param itemId the id of the item made
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Long itemId, ApiTiming timing) {
+    }
 
     private Item item;
 
@@ -22,15 +32,16 @@ public class ItemCreate {
         return item;
     }
 
-    public Long run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static Long remote(ItemCreate action, ApiSession session) {
-        return HttpCall.current().post("/items")
+    private static Outcome remote(ItemCreate action, ApiSession session) {
+        var reply = HttpCall.current().post("/items")
                 .body(action.item, Item.CODEC)
                 .errors(ItemError.DUPLICATE)
                 .call(session, Codecs.LONG);
+        return new Outcome(reply.body(), reply.timing());
     }
 
 }

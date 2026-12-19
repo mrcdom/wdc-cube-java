@@ -82,8 +82,8 @@ class LoginView extends BaseView {
 class _LoginViewState extends BaseViewState<LoginView> {
   @override
   Widget build(BuildContext context) {
-    // a field as the scope serializes it: a value, a list, or an object such as a {"key", "args"} message
-    final errorMessage = scope['errorMessage'];
+    // a field as the scope serializes it: a value, a list, or an object such as a {"code", "message"} error
+    final error = scope['error'];
     // ...
   }
 

@@ -14,7 +14,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.store.api.impl.StoreApiImpls;
-import br.com.wdc.store.api.purchase.PurchaseError;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.ApiErrorMessages;
 
@@ -49,7 +49,7 @@ public class ApiErrorTextsTest {
 
     @Test
     public void theKeyIsTheCodeInLowerCamelCase() {
-        assertEquals("apiError.purchase.invalidItem", ApiErrorMessages.keyOf(PurchaseError.INVALID_ITEM));
+        assertEquals("apiError.purchase.invalidItem", ApiErrorMessages.keyOf(PurchaseStructs.Error.INVALID_ITEM));
         assertEquals("apiError.api.sessionExpired", ApiErrorMessages.keyOf(Api.Error.SESSION_EXPIRED));
     }
 

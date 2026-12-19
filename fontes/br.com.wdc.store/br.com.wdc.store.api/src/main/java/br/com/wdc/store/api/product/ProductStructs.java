@@ -1,0 +1,102 @@
+package br.com.wdc.store.api.product;
+
+import br.com.wdc.framework.api.ApiError;
+import br.com.wdc.framework.api.Codecs;
+import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+/** What more than one action on products uses: the structures they share, and the failures they answer. */
+public final class ProductStructs {
+
+    private ProductStructs() {
+    }
+
+    /**
+     * A product as the screens show it.
+     *
+     * @param id the product
+     * @param name its name
+     * @param price its price, in US dollars
+     * @param description its description; {@code null} where the screen does not show it (the list)
+     */
+    @Schema(description = "A product as the screens show it.")
+    public record ProductItem(
+            @Schema(description = "The product") Long id,
+            @Schema(description = "Its name") String name,
+            @Schema(description = "Its price, in US dollars") Double price,
+            @Schema(description = "Its description; `null` where the screen does not show it (the list)")
+            String description) {
+
+        public static final JsonCodec<ProductItem> CODEC = new JsonCodec<>() {
+            @Override
+            public void write(ExtensibleObjectOutput out, ProductItem value) {
+                if (value == null) {
+                    out.nullValue();
+                    return;
+                }
+                out.beginObject();
+                out.name("id");
+                Codecs.LONG.write(out, value.id);
+                out.name("name");
+                Codecs.STRING.write(out, value.name);
+                out.name("price");
+                Codecs.DOUBLE.write(out, value.price);
+                out.name("description");
+                Codecs.STRING.write(out, value.description);
+                out.endObject();
+            }
+
+            @Override
+            public ProductItem read(ExtensibleObjectInput in) {
+                if (Codecs.isNull(in)) {
+                    return null;
+                }
+                Long id = null;
+                String name = null;
+                Double price = null;
+                String description = null;
+                in.beginObject();
+                while (in.hasNext()) {
+                    switch (in.nextName()) {
+                        case "id" -> id = Codecs.LONG.read(in);
+                        case "name" -> name = Codecs.STRING.read(in);
+                        case "price" -> price = Codecs.DOUBLE.read(in);
+                        case "description" -> description = Codecs.STRING.read(in);
+                        default -> in.skipValue();
+                    }
+                }
+                in.endObject();
+                return new ProductItem(id, name, price, description);
+            }
+        };
+
+    }
+
+    /** The failures of the actions on products. */
+    public enum Error implements ApiError {
+
+        /** No such product. */
+        NOT_FOUND(404, "No such product.");
+
+        private final int status;
+        private final String message;
+
+        Error(int status, String message) {
+            this.status = status;
+            this.message = message;
+        }
+
+        @Override
+        public int status() {
+            return status;
+        }
+
+        @Override
+        public String message() {
+            return message;
+        }
+
+    }
+}

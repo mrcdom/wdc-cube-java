@@ -1,17 +1,18 @@
 package br.com.wdc.framework.cube;
 
 import java.lang.reflect.Field;
-import java.util.Arrays;
+import java.lang.reflect.Modifier;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The events each scope class declares ({@link Event}), read once per class, and the check that a binding matches
- * its declaration. Where the runtime keeps no annotations (a JavaScript build), there is nothing to read and the
- * check is off: the declarations are checked wherever the presenters also run on a JVM, their tests included.
+ * The events a scope class declares, each with the field that holds it, for whoever generates the clients' side of the
+ * contract: the scope is made (with no arguments) and each of its fields that holds an event it declared is read, once
+ * per class. A JVM tool; a running application never needs it, since the scope keeps its own events.
  */
 public final class DeclaredEvents {
 
@@ -19,90 +20,61 @@ public final class DeclaredEvents {
     public record Declared(String field, int code, List<String> params) {
     }
 
-    @Event(0)
-    private static final Object PROBE = null;
-
-    private static final boolean READABLE = readable();
-
     private static final Map<Class<?>, Map<Integer, Declared>> BY_CLASS = new ConcurrentHashMap<>();
 
     private DeclaredEvents() {
     }
 
-    /** The events the scope class declares, by code, in the order of its fields (the superclasses' first). */
+    /**
+     * The events the scope class declares, by code, in the order of its fields (the superclasses' first).
+     *
+     * @throws IllegalStateException if the scope cannot be made with no arguments, if a field holding an event is not
+     *                               final, or if an event the scope declares is held by no field
+     */
     public static Map<Integer, Declared> of(Class<? extends Scope> scopeClass) {
         return BY_CLASS.computeIfAbsent(scopeClass, DeclaredEvents::read);
     }
 
-    /**
-     * Fails unless the scope class declares the event code with these values, in this order.
-     *
-     * @throws IllegalStateException naming the scope, the code and what differs
-     */
-    static void check(Class<? extends Scope> scopeClass, int code, FormParam<?>... params) {
-        if (!READABLE) {
-            return;
-        }
-        var declared = of(scopeClass).get(code);
-        var names = Arrays.stream(params).map(FormParam::name).toList();
-        if (declared == null) {
-            throw new IllegalStateException(scopeClass.getSimpleName() + " declares no @Event(" + code
-                    + "): bind only the codes the scope declares");
-        }
-        if (!declared.params().equals(names)) {
-            throw new IllegalStateException(scopeClass.getSimpleName() + "." + declared.field() + " declares @Event("
-                    + code + ") with " + declared.params() + ", bound with " + names);
-        }
-    }
-
     private static Map<Integer, Declared> read(Class<?> scopeClass) {
-        var out = new LinkedHashMap<Integer, Declared>();
-        var superclass = scopeClass.getSuperclass();
-        if (superclass != null && superclass != Scope.class && Scope.class.isAssignableFrom(superclass)) {
-            out.putAll(read(superclass));
+        Scope scope;
+        try {
+            var constructor = scopeClass.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            scope = (Scope) constructor.newInstance();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw new IllegalStateException(scopeClass.getSimpleName() + " cannot be made with no arguments", e);
         }
-        for (Field field : scopeClass.getDeclaredFields()) {
-            var event = field.getAnnotation(Event.class);
-            if (event == null) {
-                continue;
+        var fieldOf = new IdentityHashMap<ScopeEvent, String>();
+        for (var type = scopeClass; type != Scope.class && type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                field.setAccessible(true);
+                Object value;
+                try {
+                    value = field.get(scope);
+                } catch (IllegalAccessException e) {
+                    throw new IllegalStateException("cannot read " + field, e);
+                }
+                if (value instanceof ScopeEvent event) {
+                    if (!Modifier.isFinal(field.getModifiers())) {
+                        throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName()
+                                + " holds an event: declare it final");
+                    }
+                    fieldOf.put(event, field.getName());
+                }
             }
-            var params = List.of(event.params());
-            int arity = arityOf(field.getType());
-            if (arity < 0) {
-                throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName()
-                        + " is an @Event but not an Action, ActionOf or ActionOf2");
+        }
+        var out = new LinkedHashMap<Integer, Declared>();
+        for (var event : scope.events()) {
+            var field = fieldOf.get(event);
+            if (field == null) {
+                throw new IllegalStateException(scopeClass.getSimpleName() + " declares the event code "
+                        + event.code() + " in no field");
             }
-            if (arity != params.size()) {
-                throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName() + " takes "
-                        + arity + " values but its @Event names " + params);
-            }
-            var previous = out.put(event.value(), new Declared(field.getName(), event.value(), params));
-            if (previous != null) {
-                throw new IllegalStateException(scopeClass.getSimpleName() + " declares @Event(" + event.value()
-                        + ") on both " + previous.field() + " and " + field.getName());
-            }
+            out.put(event.code(), new Declared(field, event.code(), event.params()));
         }
         return Collections.unmodifiableMap(out);
-    }
-
-    private static int arityOf(Class<?> type) {
-        if (type == Action.class) {
-            return 0;
-        }
-        if (type == ActionOf.class) {
-            return 1;
-        }
-        if (type == ActionOf2.class) {
-            return 2;
-        }
-        return -1;
-    }
-
-    private static boolean readable() {
-        try {
-            return DeclaredEvents.class.getDeclaredField("PROBE").getAnnotation(Event.class) != null;
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            return false;
-        }
     }
 }

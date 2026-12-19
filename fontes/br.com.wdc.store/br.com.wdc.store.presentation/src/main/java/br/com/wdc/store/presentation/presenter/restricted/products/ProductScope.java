@@ -1,8 +1,9 @@
 package br.com.wdc.store.presentation.presenter.restricted.products;
 
-import br.com.wdc.framework.cube.Action;
-import br.com.wdc.framework.cube.ActionOf;
+import br.com.wdc.framework.cube.ErrorProp;
+import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
+import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.i18n.Message;
@@ -14,12 +15,9 @@ public class ProductScope extends Scope {
     public static final String CLASS_ID = "48b693f67410";
 
     public final Prop<ProductInfo> product = prop();
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();
+    public final ErrorProp<Message> error = errorProp();
 
-    @Event(value = 2, params = "p.quantity")
-    public ActionOf<Integer> onAddToCart = ActionOf.noop();
-    @Event(1)
-    public Action onOpenProducts = Action.NOOP;
+    public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInteger("p.quantity"));
+    public final Event onOpenProducts = event(1);
 
 }

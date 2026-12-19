@@ -42,12 +42,12 @@ public class WishlistScope extends Scope {
 
     // Observed fields: set() with a different value requests the redraw on its own
     public final Prop<List<WishlistItem>> items = prop(List.of());
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();   // br.com.wdc.store.i18n.Message: a catalog key and its arguments
+    public final ErrorProp<Message> error = errorProp();   // a code and a br.com.wdc.store.i18n.Message (a catalog key and its arguments), or none
 
-    // Actions the view triggers — the presenter binds them in the constructor
-    public ActionOf<Long> onRemoveItem = ActionOf.noop();
-    public Action onOpenProducts = Action.NOOP;
+    // Actions the view triggers: events with the code a remote client sends and the form data they read (Step 3.2),
+    // each the value of a final field — the presenter binds them in the constructor
+    public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
+    public final Event onOpenProducts = event(2);
 
 }
 ```
@@ -63,7 +63,6 @@ package br.com.wdc.store.presentation.presenter.restricted.wishlist;
 
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
@@ -74,11 +73,22 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
     private ScopeSlot ownerSlot;
 
     public WishlistPresenter(StoreApplication app) {
-        // Made with its scope — read by the view (local or remote); the coded actions go to its skeleton
+        // Made with its scope — read by the view (local or remote); its skeleton dispatches the events it declares
         super(app, new WishlistScope());
-        // The event code is the contract with the remote clients (Step 3.2)
-        this.scope.onRemoveItem = actionOf(1, FormParam.asLong("p.itemId"), this::removeItem);
-        this.scope.onOpenProducts = action(2, () -> new HomeKeys(this.app).flip());
+        // Each event the scope declares is bound once, on the field itself, to a method of the presenter
+        this.scope.onRemoveItem.bind(this::onRemoveItem);
+        this.scope.onOpenProducts.bind(this::onOpenProducts);
+    }
+
+    // :: Events — the methods the constructor binds, each named like its event
+
+    private void onRemoveItem(Long itemId) {
+        // business logic...
+        this.loadItems();
+    }
+
+    private void onOpenProducts() {
+        new HomeKeys(this.app).flip();
     }
 
     // :: Cube API
@@ -96,19 +106,13 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
         return true;
     }
 
-    // :: User Actions — bodies of the actions bound in the constructor
-
-    private void removeItem(Long itemId) {
-        // business logic...
-        this.loadItems();
-    }
-
     // :: Data load
 
     private void loadItems() {
         // The new list requests the redraw (the view will be marked dirty and sent to the frontend)
         this.scope.items.set(new WishlistQuery()
                 .run(this.app.getSession())
+                .entries()
                 .stream()
                 .map(WishlistItem::of)
                 .toList());
@@ -120,8 +124,8 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
 - The presenter **does not create a view**: it hands the scope to its parent (`ownerSlot.setScope(this.scope)`), and each rendering technology chooses who draws it (its own view catalog); the presenter never releases a view either
 - `applyParameters()` is called by the navigation system
 - The presenter is made with its scope (`super(app, new WishlistScope())`), kept by the base in `scope`, typed and never null: `set` with a different value on a `Prop` marks the view as "dirty" to be sent to the frontend, without `this.update()`. That is only needed when you change something *inside* an already-assigned value (an item of a list)
-- Actions are scope fields (`Action`, `ActionOf<T>`, `ActionOf2<T, U>`) bound in the constructor with `action(...)`/`actionOf(...)`/`actionOf2(...)`. The guard sends any unhandled failure to `app.alertUnexpectedError()` and, at the end, republishes the address — the body has no generic `try/catch`, it only handles the expected failures
-- Validation errors use `errorCode` + `errorMessage` in the scope; the message comes from a generated factory (`this.scope.errorMessage.set(Messages.errorWishlistItemNotFound())`), never a text: each key goes in the catalog of **every** language ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), and the views translate it
+- The actions a remote client fires are events the scope declares as final fields (`Event`, `EventOf<T>`, `EventOf2<T, U>`, `EventOf3<T, U, V>`), bound once in the constructor with `bind(...)`. The event guards itself: it runs in a turn of the actions, sends any unhandled failure to `app.alertUnexpectedError()` and, at the end, republishes the address — the body has no generic `try/catch`, it only handles the expected failures. A plain action field no remote client fires (`public Action onX = Action.NOOP;`) is bound with `action(...)`/`actionOf(...)`/`actionOf2(...)`, guarded the same way
+- Validation errors go in the scope's `error`, a code and its message together (`this.scope.error.set(1, Messages.errorWishlistItemNotFound())`, `this.scope.error.clear()` when there is none); the message comes from a generated factory, never a text: each key goes in the catalog of **every** language ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), and the views translate it
 
 ### 1.4 Create the actions (optional)
 
@@ -134,22 +138,27 @@ package br.com.wdc.store.api.wishlist;
 public class WishlistQuery {
 
     /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<WishlistQuery, List<WishlistEntry>>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<WishlistQuery, Outcome>> RUN = new AtomicReference<>(
             WishlistQuery::remote);
 
+    /** What it answers: the entries, and how long the call took. */
+    public record Outcome(List<WishlistEntry> entries, ApiTiming timing) {
+    }
+
     @Operation(summary = "The wishlist of the signed-in user")
-    public List<WishlistEntry> run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static List<WishlistEntry> remote(WishlistQuery action, ApiSession session) {
-        return HttpCall.current().get("/wishlist")
+    private static Outcome remote(WishlistQuery action, ApiSession session) {
+        var reply = HttpCall.current().get("/wishlist")
                 .call(session, Codecs.listOf(WishlistEntry.CODEC));
+        return new Outcome(reply.body(), reply.timing());
     }
 }
 ```
 
-The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it in `StoreApiImpls.registry(...)` and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
+The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it in a `WishlistApiImpls.register(...)` of the subject's package, called from `StoreApiImpls.registry(...)`, and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
 
 The presenter turns the answer into its structs (`WishlistItem.of(entry)`), in `structs/`.
 
@@ -210,15 +219,15 @@ A 12-character hexadecimal identifier, unique among scopes (e.g. `"d1e2f3a4b5c6"
 
 ### 3.2 Give each action an event code
 
-The code goes in the action binding itself (Step 1.3), along with how to read the values from the `formData` the client sends: `actionOf(1, FormParam.asLong("p.itemId"), this::removeItem)`.
+The code goes in the event's declaration in the scope (Step 1.2), along with how to read the values from the `formData` the client sends: `public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));`. The presenter binds it on the field (`this.scope.onRemoveItem.bind(this::onRemoveItem)`, Step 1.3).
 
-- `FormParam.asLong/asInteger/asString(name)` cover the common cases; `FormParam.of(name, conversion)` covers a value that arrives encoded (the login password arrives encrypted).
-- The code is the contract with the remote clients: it must be the same in the shells. A duplicate code fails when the presenter is constructed; an unknown code coming from the client is an error.
+- `FormParam.asLong/asInteger/asString(name)` cover the common cases; `FormParam.of(name, conversion)` covers a value with a conversion of its own; `FormParam.ciphered(name)` covers a text the client ciphers with its connection's key (the login password: `eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))`).
+- The code is the contract with the remote clients: the shells use the constants generated from the scope (`GenerateViewContract`). A code declared twice fails when the scope is made; a code the scope does not declare, an event no presenter bound, or a value that does not decode is the client's mistake (`ClientInputException`). Each event is the value of a final field: `DeclaredEvents` fails on a non-final one (ADR 0045).
 - The local views (Vaadin, SWT, teavm.web) do not use the code: they call `scope.onRemoveItem.run(id)` directly.
 
 ### 3.3 The skeleton
 
-The presenter does not declare a skeleton: it belongs to the scope. With `bind(...)`, the scope shares the presenter's event map, and `scope.skeleton(CLASS_ID)` dispatches each event to the action with its code — the remote view is the one that requests it.
+The presenter does not declare a skeleton: it belongs to the scope. `scope.skeleton(CLASS_ID)` dispatches each event, by its code, to the event the scope declares with it — the remote view is the one that requests it.
 
 If the client also syncs fields before the events, register the `syncScope` in the presenter's constructor with `onSync` (as the login does with the user name; `setSilently` because the client already shows what it sent):
 
@@ -250,9 +259,9 @@ import bridge, { type ViewProps } from "@root/bridge"
 import { BaseViewClass } from "@root/utils/ViewUtils"
 import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
-import { type Message, t, tm } from "@root/utils/I18n" // over the generated messages.ts
+import { type ScopeError, t, tm } from "@root/utils/I18n" // over the generated messages.ts
 
-// :: Actions (must match the event codes of the presenter's actions)
+// :: Events (must match the event codes the scope declares)
 
 const ON_REMOVE_ITEM = 1
 const ON_OPEN_PRODUCTS = 2
@@ -262,7 +271,7 @@ const ON_OPEN_PRODUCTS = 2
 // Mirrors the fields the ScopeSerializer writes from WishlistScope
 export type WishlistScope = {
   items?: { id: number; name: string; price: number }[]
-  errorMessage?: Message // {key, args}: tm(...) translates it in the browser's language
+  error?: ScopeError // {code, message}: tm(...) translates the message in the browser's language
 }
 
 class WishlistViewClass extends BaseViewClass<ViewProps, WishlistScope> {
@@ -273,7 +282,7 @@ class WishlistViewClass extends BaseViewClass<ViewProps, WishlistScope> {
       <div className={className}>
         <h2>{t("wishlist.title")}</h2>
 
-        {scope.errorMessage && <span>{tm(scope.errorMessage)}</span>}
+        {scope.error && <span>{tm(scope.error.message)}</span>}
 
         {scope.items?.map((item) => (
           <div key={item.id}>
@@ -311,7 +320,7 @@ export default BaseViewClass.FC(WishlistViewClass, "d1e2f3a4b5c6")
 ```
 
 **Important rules:**
-- The **event codes** (1, 2, ...) must match the codes the presenter bound the actions with (`actionOf(1, ...)`, `action(2, ...)`)
+- The **event codes** (1, 2, ...) must match the codes the scope declares its events with (`eventOf(1, ...)`, `event(2)`)
 - The **view id** in `BaseViewClass.FC()` must be identical to the scope's `CLASS_ID` in Java
 - The **scope type** must mirror the fields the `ScopeSerializer` writes from the scope (Step 1.2)
 - Send form data with `bridge.setFormField()` before `bridge.submit()`; the field name is the one the `FormParam` reads (`"p.itemId"`)
@@ -348,8 +357,12 @@ You can navigate to the new module from any presenter:
 
 ```java
 // In HomePresenter: a field in the scope and the binding in the constructor
-public Action onOpenWishlist = Action.NOOP;              // HomeScope
-this.scope.onOpenWishlist = action(() -> new WishlistKeys(this.app).flip());
+public final Event onOpenWishlist = event(3);           // HomeScope: a code it does not declare yet
+this.scope.onOpenWishlist.bind(this::onOpenWishlist);
+
+private void onOpenWishlist() {
+    new WishlistKeys(this.app).flip();
+}
 ```
 
 And in the frontend, add a button or link that emits the corresponding event.
@@ -360,7 +373,7 @@ And in the frontend, add a button or link that emits the corresponding event.
 
 - [ ] **API** (if the module needs data)
   - [ ] The action in `br.com.wdc.store.api.<subject>` (`RUN`, `run(session)`, a straight-line `remote`), its records with their codecs, and an error item with its catalog text if it has a failure of its own
-  - [ ] The implementation in `br.com.wdc.store.api.impl.<subject>`, registered in `StoreApiImpls.registry(...)`
+  - [ ] The implementation in `br.com.wdc.store.api.impl.<subject>`, registered in its subject's `XxxApiImpls` (a new subject: its own, called from `StoreApiImpls.registry(...)`)
   - [ ] `GenerateOpenApi`, to write `docs/openapi.json` again
 
 - [ ] **Presentation**
@@ -372,14 +385,14 @@ And in the frontend, add a button or link that emits the corresponding event.
 
 - [ ] **Skeleton**
   - [ ] Declare a unique `public static final String CLASS_ID` (12 hex chars) in `WishlistScope`
-  - [ ] Give each action an event code (`action(1, ...)`, `actionOf(2, FormParam..., ...)`)
+  - [ ] Declare each action a client fires as a final event field with its code (`event(1)`, `eventOf(2, FormParam...)`) and bind it in the presenter (`scope.onX.bind(...)`)
   - [ ] `scope.onSync(...)` in the constructor, if the client syncs fields
   - [ ] In each local host, add the view to the host's view catalog (in `StoreVaadinApplication.VIEWS`: `WishlistScope.class, (app, s) -> new WishlistViewVaadin(app, (WishlistScope) s)`); the remote host registers nothing
 
 - [ ] **React Client**
   - [ ] Create `views/wishlist/WishlistView.tsx` with `BaseViewClass.FC(Class, CLASS_ID)`
-  - [ ] Define event codes (must match the codes of the presenter's actions)
-  - [ ] Define the scope type (must match the Java scope's fields; `errorMessage?: Message`)
+  - [ ] Define event codes (must match the codes the scope declares)
+  - [ ] Define the scope type (must match the Java scope's fields; `error?: ScopeError`)
   - [ ] Add the view's texts (`wishlist.*`, the `error.wishlist.*` of the presenter) to the catalog of every language and run `GenerateMessages`; colors from the design tokens
   - [ ] Register in `index.tsx` via `bridge.registerComponents()`
 
@@ -387,7 +400,7 @@ And in the frontend, add a button or link that emits the corresponding event.
 
 ## Variant: Segment (Panel)
 
-If the new module is a **panel embedded** in another view (like the products panel inside Home), it **does not get a presenter** or a file: it is a smaller scope, a public static inner class of the scope of whoever shows it. The owning presenter binds its actions and puts it in the scope; the host chooses the view:
+If the new module is a **panel embedded** in another view (like the products panel inside Home), it **does not get a presenter** or a file: it is a smaller scope, a public static inner class of the scope of whoever shows it. The owning presenter binds its events and puts it in the scope; the host chooses the view:
 
 ```java
 public class HomeScope extends Scope {
@@ -396,14 +409,14 @@ public class HomeScope extends Scope {
         public static final String CLASS_ID = "e1f2a3b4c5d6";   // the segment's remote view
 
         public final Prop<List<WishlistItem>> items = prop(List.of());
-        public ActionOf<Long> onRemoveItem = ActionOf.noop();
+        public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
     }
 
     public final Prop<WishlistPanelScope> wishlistPanel = prop();
 }
 
-// In HomePresenter: in the constructor, the actions (with event code, on the segment's skeleton)
-wishlistPanel.onRemoveItem = actionOf(wishlistPanel, 1, FormParam.asLong("p.itemId"), this::removeItem);
+// In HomePresenter: in the constructor, the segment's events (dispatched by the segment's skeleton)
+wishlistPanel.onRemoveItem.bind(this::onRemoveItem);
 
 // On initialization: just put it in the Home scope
 this.scope.wishlistPanel.set(this.wishlistPanel);

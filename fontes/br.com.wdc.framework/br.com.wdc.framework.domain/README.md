@@ -22,6 +22,6 @@ Nothing else: no JDBC, no jOOQ, no HTTP client. It compiles for the JVM and for 
 | `pagination` | `Page` |
 | `codec` | `ModelCodec` — entity and criteria ↔ JSON |
 | `transaction` | `TransactionService` / `TransactionContext` — CMT-style programmatic transactions (`required`, `requiresNew`, ...) and `afterCommit`; `AfterCommitTasks` — the queue and runner its implementations share |
-| `security` | `SecurityContext` (who the requester is, and their roles), `AuthenticationService`, password and crypto helpers |
+| `security` | `SecurityContext` (who the requester is, and their roles), `AuthenticationService`, `PasswordVerifiers` (the SCRAM computation itself is in `framework-api`, `api.security`) |
 | `config` | `AppConfig` — the TOML configuration the application points it to, with `application.local.toml` over it; `getList` reads one-line arrays |
 | `exception` | `BusinessException`, `AccessDeniedException`, `InvalidRequestException`, `ConstraintViolationException`, `NotFoundException`, `OfflineException`, `TooManyRequestsException` |

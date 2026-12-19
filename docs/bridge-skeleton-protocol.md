@@ -270,7 +270,7 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
 | `"<vsid>"` | `object` | For each vsid present as a top-level key, the value is that view's **formData** (client→server synchronization). |
 | `storage` | `object` | Client storage bootstrap (§14), with `session` / `persistent` / `persistent-secure` sub-objects. |
 
-**formData convention:** presenter method parameter fields are prefixed with `p.` (e.g. `p.path`, `p.productId`, `p.password`); direct fields carry no prefix. Sensitive parameters (e.g. `p.password`) are ciphered with the connection key (§6.3) when their request is sent — with the key of the connection it goes on, so a value typed while the connection was down is ciphered with the next one's key; the presenter deciphers them (`b64Decipher`).
+**formData convention:** presenter method parameter fields are prefixed with `p.` (e.g. `p.path`, `p.productId`, `p.password`); direct fields carry no prefix. Sensitive parameters (e.g. `p.password`) are ciphered with the connection key (§6.3) when their request is sent — with the key of the connection it goes on, so a value typed while the connection was down is ciphered with the next one's key; the server deciphers them where the scope declares the value ciphered (`FormParam.ciphered("p.password")`, through the application's `decipherClientValue`).
 
 ### 8.1 Examples
 
@@ -336,8 +336,7 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
   "scopes": [
     { "#": "7eb485e5f843:3",
       "rowsViewIds": [ "c8a1f0e2b7d4:5" ],
-      "total": 99.8,
-      "errorCode": 0 },
+      "total": 99.8 },
     { "#": "c8a1f0e2b7d4:5", "~": true,
       "quantity": 2 }
   ],
@@ -349,7 +348,7 @@ Notes:
 - Before taking the dirty scopes, the server consolidates the derived state of all presenters once (`commitComputedState`), under a lock — so that what it changes goes in the same message. Not while a request's events are being carried out: a write then (the immediate flush that shows an action's progress, such as a sign-in's `loading`) may come with a navigation halfway, with no root presenter yet, and the browser would let go of every view; the request's own response computes it once the events are done.
 - A view born while another's scope is being written (the scope of a child presenter, a segment, a row, requested for the first time) goes in the **same** response, whole: the already-written scope references it.
 - A dirty view whose patch would carry no field (nothing it shows changed since its last write) is left out.
-- Error fields (`errorCode`, `errorMessage`) live **inside** the fields of each scope, not in the envelope.
+- A scope's error lives **inside** its fields, not in the envelope: `"error": {"code": 3, "message": {"key": ..., "args": {...}}}`, absent from a whole scope while there is none, and `"error": null` in a patch that clears it.
 
 ### 9.2 Ping/Control Envelope
 
@@ -379,7 +378,7 @@ A client **holds** a navigation's message that says more is coming — one with 
 | `1` | `onAlertOk()` | Confirms/dismisses the current alert. |
 | `2` | `onKeepAlive()` | Extends the session's life. (Alternative to the `{ping:true}` message.) |
 
-Events of regular views use codes `>= 0` defined by each view. Negative eventCodes are reserved for the protocol. On the server, each code is that of the action the presenter bound on the scope (`action(1, ...)`, `actionOf(2, FormParam..., ...)`), which the scope declares on the action's field with the form data names it reads (`@Event`); a code the scope does not know is an error. An application may generate its clients' constants from these declarations (the store does: `GenerateViewContract`).
+Events of regular views use codes `>= 0` defined by each view. Negative eventCodes are reserved for the protocol. On the server, each code is that of an event the scope declares as the value of a final field, with the form data names it reads (`public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));`), and the presenter binds on the field itself (`purchases.onOpenReceipt.bind(this::onOpenReceipt)`); a code the scope does not declare, an event no presenter bound, or a value that does not decode is an error of the client. An application may generate its clients' constants from these declarations (the store does: `GenerateViewContract`).
 
 ### 10.2 Alerts (Browser View Fields)
 
@@ -412,7 +411,7 @@ A scope is the view state a presenter publishes for its view; it travels as a JS
 - Boolean fields are **always** present (even when `false`).
 - `null` (non-boolean) fields are **omitted**.
 - A field whose value is **another scope** (that of a child presenter, a segment) is serialized as `"<name>ViewId": <vsid of the view that draws it>`; a list of scopes (rows), as `"<name>ViewIds": [vsid, ...]`, in order. This is how references between views become pointers by id. E.g.: `contentViewId`, `productsPanelViewId`, `rowsViewIds`.
-- Actions (`Action`, `ActionOf`, `ActionOf2`) do not appear on the wire: the client fires them by event code.
+- Actions (`Action`, `ActionOf`, `ActionOf2`, `ActionOf3`) do not appear on the wire: the client fires them by event code.
 - Top-level strings are included **only if they are not empty/blank** (blank strings are omitted at this level).
 - Numeric fields are always included.
 - Dates are serialized in **ISO-8601**: date (`YYYY-MM-DD`), time (`HH:MM:SS[.sss]`), or date-time with an offset in **UTC**, depending on the type.

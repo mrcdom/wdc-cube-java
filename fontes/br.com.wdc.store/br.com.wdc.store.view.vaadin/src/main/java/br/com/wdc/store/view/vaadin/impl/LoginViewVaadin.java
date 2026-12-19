@@ -44,12 +44,11 @@ public class LoginViewVaadin extends AbstractViewVaadin<LoginScope> {
             this.notRendered = false;
         }
 
-        if (this.scope.errorCode.get() != 0) {
-            this.errorDiv.setText(text(this.scope.errorMessage.get()));
+        if (this.scope.error.isSet()) {
+            this.errorDiv.setText(text(this.scope.error.message()));
             this.errorDiv.setVisible(true);
             // Consumed while drawing: a redraw now would take the message away
-            this.scope.errorCode.setSilently(0);
-            this.scope.errorMessage.setSilently(null);
+            this.scope.error.setSilently(null);
         }
     }
 

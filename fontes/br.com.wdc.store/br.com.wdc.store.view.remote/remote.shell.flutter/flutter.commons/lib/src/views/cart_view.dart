@@ -25,7 +25,7 @@ class _CartViewState extends BaseViewState<CartView> {
   Widget build(BuildContext context) {
     // The rows are views of their own (CartItemView), referred to by id in the cart's order
     final rows = (scope['rowsViewIds'] as List?)?.cast<String>() ?? [];
-    final message = StoreI18n.message(scope['errorMessage']);
+    final message = StoreI18n.error(scope['error']);
     final errorMessage = message.isEmpty ? null : message;
     final empty = rows.isEmpty;
     final total = (scope['total'] as num?)?.toDouble() ?? 0.0;

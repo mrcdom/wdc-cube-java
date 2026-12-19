@@ -86,12 +86,18 @@ public abstract class AbstractCn1View {
     private String shownError = "";
 
     /**
-     * Shows the presenter's error ({@code errorCode} and its {@code errorMessage}, {@code {"key", "args"}} on the wire)
+     * Shows the presenter's error ({@code error}, {@code {"code", "message"}} on the wire, the message {@code {"key", "args"}})
      * as a toast, in the UI language: once per message, again after the presenter clears it.
      */
+    /** The message of the presenter's error ({@code {"code", "message"}} on the wire), in the UI language; empty when there is none. */
+    protected static String errorMessageOf(Map<String, Object> scope) {
+        Map<String, Object> error = Json.asMap(scope.get("error"));
+        return error != null ? Texts.message(error.get("message")) : "";
+    }
+
     protected void showError() {
         Map<String, Object> scope = scope();
-        String message = Json.intOf(scope, "errorCode") != 0 ? Texts.message(scope.get("errorMessage")) : "";
+        String message = errorMessageOf(scope);
         if (!message.isEmpty() && !message.equals(shownError)) {
             ToastBar.showErrorMessage(message);
         }

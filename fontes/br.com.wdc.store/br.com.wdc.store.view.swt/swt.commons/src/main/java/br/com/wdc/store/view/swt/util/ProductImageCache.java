@@ -12,7 +12,7 @@ import org.eclipse.swt.widgets.Display;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.product.ProductError;
+import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductImageQuery;
 
 /**
@@ -97,9 +97,10 @@ public class ProductImageCache {
         try {
             return new ProductImageQuery()
                     .withProductId(productId)
-                    .run(ApiSession.ANONYMOUS);
+                    .run(ApiSession.ANONYMOUS)
+                    .image();
         } catch (ApiException caught) {
-            if (caught.is(ProductError.NOT_FOUND)) {
+            if (caught.is(ProductStructs.Error.NOT_FOUND)) {
                 return null;
             }
             throw caught;

@@ -32,7 +32,7 @@ Imagine you have five frontend implementations for the same system. Some run the
 
 The natural question is: how does the business code — Presenters, rules — stay **identical** in both cases?
 
-The answer lies in the contract: the presenters never touch the data themselves. Each thing they ask of the server is an action — show a product, record a purchase, sign in — a class with its request and its `run(session)`. On the server, the action runs its implementation in the same process; anywhere else, it is one REST call to the server, which runs the same implementation. Whoever calls the action does not know which of the two happens.
+The answer lies in the contract: the presenters never touch the data themselves. Each thing they ask of the server is an action — show a product, record a purchase, sign in — a class with its request and its `run(session)`. On the server, the action runs its implementation in the same process; anywhere else, it is one REST call to the server, which runs the same implementation and writes its time in `Server-Timing`, with any header the implementation set (`context.header(name, value)`). Whoever calls the action does not know which of the two happens.
 
 ```mermaid
 graph TD
@@ -597,47 +597,52 @@ The WDC Store uses it for the **product image cache**. `ProductRepositoryImpl` k
 
 ## Actions — What the Presenters Ask of the Server
 
-The presenters do not talk to the repositories. Each thing they need from the server — read a product, record a purchase, sign in — is an **action**: a class of the API contract (`br.com.wdc.store.api`, a package per subject: `product`, `purchase`, `session`), named by its subject and a verb. The request is gathered with fluent `withXxx(...)` setters, and `run(session)` answers it; a new instance per use:
+The presenters do not talk to the repositories. Each thing they need from the server — read a product, record a purchase, sign in — is an **action**: a class of the API contract (`br.com.wdc.store.api`, a package per subject: `product`, `purchase`, `session`), named by its subject and a verb. The request is gathered with fluent `withXxx(...)` setters, and `run(session)` answers it in the action's `Outcome` — the body, the timing of the call, and what the case reads from the answer's headers ([ADR 0049](adr/0049-an-action-answers-its-outcome.md)); a new instance per use:
 
 ```java
 var product = new ProductQuery()
         .withProductId(id)
-        .run(app.getSession());
+        .run(app.getSession())
+        .product();
 ```
 
 This keeps the presenter about the screen — what to show, where to go — and gives every access to the data a name, a route, a rule of its own and a test of its own (`StoreActionTest` exercises them without a view).
 
 ### One class, two ways to run
 
-An action hands itself to its static `RUN`, an `AtomicReference<ApiRun<Action, Result>>`. `RUN` starts as the action's `remote`: one straight-line call through `HttpCall`, saying the method, the route, the path and query values, the body and its codec, the errors the action may answer, and the codec of the answer:
+An action hands itself to its static `RUN`, an `AtomicReference<ApiRun<Action, Action.Outcome>>`. `RUN` starts as the action's `remote`: one straight-line call through `HttpCall`, saying the method, the route, the path and query values, the body and its codec, the errors the action may answer, and the codec of the answer; the call's `ApiReply` (the body, the `ApiTiming`, the headers) becomes the `Outcome`:
 
 ```java
 public class PurchaseCreate {
 
-    public static final AtomicReference<ApiRun<PurchaseCreate, Long>> RUN = new AtomicReference<>(
+    public static final AtomicReference<ApiRun<PurchaseCreate, Outcome>> RUN = new AtomicReference<>(
             PurchaseCreate::remote);
+
+    public record Outcome(Long purchaseId, ApiTiming timing) {
+    }
 
     private List<PurchaseLine> lines = List.of();
 
     // withLines(...), lines()
 
     @Operation(summary = "Records a purchase of the signed-in user")
-    public Long run(ApiSession session) {
+    public Outcome run(ApiSession session) {
         return RUN.get().run(this, session);
     }
 
-    private static Long remote(PurchaseCreate action, ApiSession session) {
-        return HttpCall.current().post("/purchases")
+    private static Outcome remote(PurchaseCreate action, ApiSession session) {
+        var reply = HttpCall.current().post("/purchases")
                 .body(action.lines, Codecs.listOf(PurchaseLine.CODEC))
-                .errors(PurchaseError.INVALID_ITEM, PurchaseError.PRODUCT_NOT_FOUND)
+                .errors(PurchaseStructs.Error.INVALID_ITEM, PurchaseStructs.Error.PRODUCT_NOT_FOUND)
                 .call(session, Codecs.LONG);
+        return new Outcome(reply.body(), reply.timing());
     }
 }
 ```
 
 No branch may change any of these: the server learns the route of each action by recording this call once, when it starts. Requests and answers are records with `JsonCodec`s written by hand, not read by reflection, so the contract compiles to the browser with TeaVM.
 
-- **On the server** (the backend, Vaadin, SWT): `StoreApiImpls.start(...)` builds the `ApiRegistry` with one implementation per action (`XxxImpl implements ApiImpl<Xxx, R>`, in `br.com.wdc.store.api.impl`), checks that each action has an implementation and each implementation an action, and binds every `RUN` to its implementation. A presenter that runs there calls the same `run(session)` and never leaves the process.
+- **On the server** (the backend, Vaadin, SWT): `StoreApiImpls.start(...)` builds the `ApiRegistry` with one implementation per action (`XxxImpl implements ApiImpl<Xxx, R>`, in `br.com.wdc.store.api.impl`), checks that each action has an implementation and each implementation an action, and binds every `RUN` to its implementation: the same `remote` runs, with a call that hands the action to its implementation and times it. A presenter that runs there calls the same `run(session)`, gets the same `Outcome`, and never leaves the process.
 - **In the browser** (teavm.web): `RUN` stays `remote`, and `HttpCall.BEAN` is a `RestHttpCall` over the browser's transport (the remote SWT shell reads the product images the same way, with `JdkApiTransport`). The backend publishes the actions under `/api` (`JavalinApiRoutes` → `ApiDispatcher`), which runs the same implementation.
 
 Either way the implementation runs through `ApiInvoker`: it resolves the user of the session, refuses an action that is not public without one, runs a write inside the module's transaction, and lets only the expected failures reach the caller as they are.
@@ -658,7 +663,7 @@ The contract of the API is `docs/openapi.json`, written from the same recording 
 
 ### Errors
 
-An expected failure is an item of an enum implementing `ApiError`: one per subject (`ProductError`, `PurchaseError`, `SessionError`), and `Api.Error` for every subject (the session expired, forbidden, invalid input, not found, method not allowed, too many requests, unavailable, internal). An item has an HTTP status and a code made of the subject and its name (`purchase.INVALID_ITEM`). The implementation throws `ApiException(item, params)`; over REST it travels as `{"code", "message", "params"}`, and the client throws it again only when the action declared that item. The database out of reach is `api.UNAVAILABLE` (503); any unexpected exception is `api.INTERNAL`, with the detail only in the server's log. Presenters show a failure by its code, from the text catalog.
+An expected failure is an item of an enum implementing `ApiError`: one per subject (`ProductStructs.Error`, `PurchaseStructs.Error`, `SessionStructs.Error`), and `Api.Error` for every subject (the session expired, forbidden, invalid input, not found, method not allowed, too many requests, unavailable, internal). An item has an HTTP status and a code made of the subject and its name (`purchase.INVALID_ITEM`). The implementation throws `ApiException(item, params)`; over REST it travels as `{"code", "message", "params"}`, and the client throws it again only when the action declared that item. The database out of reach is `api.UNAVAILABLE` (503); any unexpected exception is `api.INTERNAL`, with the detail only in the server's log. Presenters show a failure by its code, from the text catalog.
 
 ### Response headers
 

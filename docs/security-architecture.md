@@ -91,7 +91,7 @@ The password never travels, and the database holds nothing that signs anyone in.
 5. Authorization: Bearer <accessToken>     on every other action
 ```
 
-`Scram` and `ScramVerifier` (`framework.domain.security`) compute both sides through the `CryptoProvider`, so the server, the presentation (`StoreSession`) and the browser run the same code; they are tested against the RFC 7677 vector.
+`Scram` and `ScramVerifier` (`framework.api.security`, part of the actions' contract) compute both sides through the `CryptoProvider`, so the server, the presentation (`StoreSession`) and the browser run the same code; they are tested against the RFC 7677 vector.
 
 - **What the server stores** is a verifier, `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>` in `EN_USER.PASSWORD`, with a random 16-byte salt and 4096 iterations kept per verifier. `PasswordVerifiers` is the only place that makes one. A client works a proof only for a challenge within bounds — 4096 to 1,000,000 iterations, a salt of at least 16 bytes (`Scram.respond`): whoever answers in the server's place cannot ask for a proof cheap to attack offline, nor freeze the client with a huge count. The StoredKey checks a proof and the ServerKey signs the answer; neither signs anyone in, and guessing a password from them costs one PBKDF2 run per guess.
 - **The server checks** that the proof, XORed with `HMAC(StoredKey, AuthMessage)`, hashes to the StoredKey, in constant time. The nonce is consumed on use, expires in 60 seconds and is good only for the user it was made for, so a captured proof cannot be replayed.

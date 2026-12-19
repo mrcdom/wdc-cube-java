@@ -7,10 +7,9 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.store.api.product.ProductError;
-import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductStructs;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -27,17 +26,50 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 
     // :: Public Instance Fields
 
-
     // :: Internal Instance Fields
 
     private ScopeSlot ownerSlot;
 
-    // Constructor
+    // :: Constructor
 
     public ProductPresenter(StoreApplication app) {
         super(app, new ProductScope());
-        this.scope.onOpenProducts = action(1, () -> new HomeKeys(this.app).flip());
-        this.scope.onAddToCart = actionOf(2, FormParam.asInteger("p.quantity"), this::addToCart);
+        this.scope.onOpenProducts.bind(this::onOpenProducts);
+        this.scope.onAddToCart.bind(this::onAddToCart);
+    }
+
+    // :: Events
+
+    private void onOpenProducts() {
+        new HomeKeys(this.app).flip();
+    }
+
+    private void onAddToCart(Integer quantity) {
+        if (quantity == null) {
+            this.errorInvalidQuantity();
+            LOG.warn("onAddToCart.errorInvalidQuantity: {}", this.scope.error.message());
+            return;
+        }
+
+        if (quantity < 1) {
+            this.alertCartItemWidthLessThanOneItem();
+            LOG.warn("onAddToCart.alertCartItemWidthLessThanOneItem: {}", this.scope.error.message());
+            return;
+        }
+
+        try {
+            var kept = app.getCart().addProduct(this.scope.product.get(), quantity);
+
+            new CartKeys(this.app)
+                    .withQuantityLimited(kept.limited())
+                    .flip();
+        } catch (ApiException caught) {
+            if (!caught.is(Api.Error.UNAVAILABLE)) {
+                throw caught;
+            }
+            this.alertDatabaseNotAvailable();
+            LOG.error("onAddToCart: the cart is unavailable", caught);
+        }
     }
 
     // :: Cube API
@@ -59,9 +91,10 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             try {
                 product = new ProductQuery()
                         .withProductId(newProductId)
-                        .run(this.app.getSession());
+                        .run(this.app.getSession())
+                        .product();
             } catch (ApiException caught) {
-                if (caught.is(ProductError.NOT_FOUND)) {
+                if (caught.is(ProductStructs.Error.NOT_FOUND)) {
                     throw new ProductNotFoundException();
                 }
                 throw caught;
@@ -73,8 +106,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         this.ownerSlot = keys.parentSlot();
         if (initialization) {
 
-            this.scope.errorCode.set(0);
-            this.scope.errorMessage.set(null);
+            this.scope.error.clear();
             if (this.scope.product.get() == null) {
                 throw new AssertionError("Missing Product");
             }
@@ -92,51 +124,18 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
                 .withProductId(this.scope.product.get() != null ? this.scope.product.get().id : null);
     }
 
-    // :: User Actions
-
-    private void addToCart(Integer quantity) {
-        if (quantity == null) {
-            this.errorInvalidQuantity();
-            LOG.warn("addToCart.errorInvalidQuantity: {}", this.scope.errorMessage.get());
-            return;
-        }
-
-        if (quantity < 1) {
-            this.alertCartItemWidthLessThanOneItem();
-            LOG.warn("addToCart.alertCartItemWidthLessThanOneItem: {}", this.scope.errorMessage.get());
-            return;
-        }
-
-        try {
-            var kept = app.getCart().addProduct(this.scope.product.get(), quantity);
-
-            new CartKeys(this.app)
-                    .withQuantityLimited(kept.limited())
-                    .flip();
-        } catch (ApiException caught) {
-            if (!caught.is(Api.Error.UNAVAILABLE)) {
-                throw caught;
-            }
-            this.alertDatabaseNotAvailable();
-            LOG.error("addToCart: the cart is unavailable", caught);
-        }
-    }
-
     // :: Messages
 
     private void alertDatabaseNotAvailable() {
-        this.scope.errorCode.set(1);
-        this.scope.errorMessage.set(Messages.errorCartUnavailable());
+        this.scope.error.set(1, Messages.errorCartUnavailable());
     }
 
     private void alertCartItemWidthLessThanOneItem() {
-        this.scope.errorCode.set(2);
-        this.scope.errorMessage.set(Messages.errorCartQuantityAtLeastOne());
+        this.scope.error.set(2, Messages.errorCartQuantityAtLeastOne());
     }
 
     private void errorInvalidQuantity() {
-        this.scope.errorCode.set(3);
-        this.scope.errorMessage.set(Messages.errorCartQuantityMalformed());
+        this.scope.error.set(3, Messages.errorCartQuantityMalformed());
     }
 
 }

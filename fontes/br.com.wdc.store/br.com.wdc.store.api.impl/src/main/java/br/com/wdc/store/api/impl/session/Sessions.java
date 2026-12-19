@@ -7,9 +7,9 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.store.api.session.SessionError;
-import br.com.wdc.store.api.session.SessionUser;
-import br.com.wdc.store.api.session.SignedIn;
+import br.com.wdc.store.api.session.SessionStructs;
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
@@ -44,12 +44,12 @@ final class Sessions {
     /** The answer for a session that started or was renewed; a user that is gone ends it at once. */
     static SignedIn signedIn(AuthenticationService.AuthResult result, String persistentToken) {
         if (result == null) {
-            throw new ApiException(SessionError.INVALID_CREDENTIALS);
+            throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
         }
         var user = userOf(result.userId());
         if (user == null) {
             service().logout(result.refreshToken());
-            throw new ApiException(SessionError.INVALID_CREDENTIALS);
+            throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
         }
         return new SignedIn(user, result.accessToken(), result.refreshToken(), String.valueOf(result.expiresAt()),
                 result.serverSignature(), persistentToken);

@@ -96,7 +96,7 @@ They call the store's actions in the same process (`ProductQuery`, `ProductListQ
 They simulate user interaction **at the presentation level** using view mocks. Each view mock exposes the `scope` it draws, making it possible to:
 
 1. Fire the scope's actions as the user would (e.g.: `loginView.scope.onEnter.run("admin", "admin")`)
-2. Inspect the resulting scope (e.g.: `homeView.scope.errorCode.get()`)
+2. Inspect the resulting scope (e.g.: `homeView.scope.error.code()`)
 3. Navigate between screens, verifying transitions (e.g.: login → home → product → cart → receipt)
 
 #### Example: complete purchase workflow

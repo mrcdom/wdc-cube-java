@@ -3,9 +3,10 @@ package br.com.wdc.store.presentation.presenter.restricted.cart;
 import java.util.Collections;
 import java.util.List;
 
-import br.com.wdc.framework.cube.Action;
-import br.com.wdc.framework.cube.ActionOf;
+import br.com.wdc.framework.cube.ErrorProp;
+import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
+import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.i18n.Message;
@@ -29,22 +30,17 @@ public class CartScope extends Scope {
         public final Prop<Double> price = prop(0.0);
         public final Prop<Integer> quantity = prop(0);
 
-        @Event(1)
-        public Action onRemove = Action.NOOP;
-        @Event(value = 2, params = "p.quantity")
-        public ActionOf<Integer> onModifyQuantity = ActionOf.noop();
+        public final Event onRemove = event(1);
+        public final EventOf<Integer> onModifyQuantity = eventOf(2, FormParam.asInteger("p.quantity"));
 
     }
 
     /** The rows, in the cart's order; changing a quantity redraws only its row (and the total). */
     public final Prop<List<CartItemScope>> rows = prop(Collections.emptyList());
     public final Prop<Double> total = prop(0.0);
-    public final Prop<Integer> errorCode = prop(0);
-    public final Prop<Message> errorMessage = prop();
+    public final ErrorProp<Message> error = errorProp();
 
-    @Event(1)
-    public Action onBuy = Action.NOOP;
-    @Event(3)
-    public Action onOpenProducts = Action.NOOP;
+    public final Event onBuy = event(1);
+    public final Event onOpenProducts = event(3);
 
 }

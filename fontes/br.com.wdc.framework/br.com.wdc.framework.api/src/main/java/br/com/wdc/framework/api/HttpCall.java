@@ -9,7 +9,7 @@ import java.util.function.Supplier;
  * <pre>
  * return HttpCall.current().get("/products/{productId}")
  *         .path("productId", action.productId())
- *         .errors(ProductError.NOT_FOUND)
+ *         .errors(ProductStructs.Error.NOT_FOUND)
  *         .call(session, ProductItem.CODEC);
  * </pre>
  *
@@ -62,10 +62,11 @@ public interface HttpCall {
          *
          * @param session the session the action's {@code run} got
          * @param answer  the codec of the answer; {@link Codecs#VOID} for none, {@link Codecs#BYTES} for raw bytes
-         * @return the answer
+         * @return the answer's body, how long the call took and the answer's headers: what the action's
+         *         {@code Outcome} is made of
          * @throws ApiException with a declared item, or one of {@link Api.Error}
          */
-        <R> R call(ApiSession session, JsonCodec<R> answer);
+        <R> ApiReply<R> call(ApiSession session, JsonCodec<R> answer);
     }
 
     /** The {@code HttpCall} of the calling thread: the one {@link #using} put there, or else {@link #BEAN}. */

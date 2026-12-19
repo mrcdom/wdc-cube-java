@@ -10,7 +10,7 @@ import java.util.Map;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
-import br.com.wdc.store.api.purchase.PurchaseLine;
+import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 
@@ -206,7 +206,8 @@ public class CartManager {
         }
         var purchaseId = new PurchaseCreate()
                 .withLines(lines)
-                .run(session);
+                .run(session)
+                .purchaseId();
         this.clear();
 
         for (var listener : new ArrayList<>(this.changeListenerMap.values())) {

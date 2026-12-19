@@ -8,11 +8,10 @@ import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.framework.commons.log.Log;
-import br.com.wdc.framework.cube.AbstractPresenter;
-import br.com.wdc.framework.cube.Action;
-import br.com.wdc.framework.cube.ActionOf;
-import br.com.wdc.framework.cube.CubeApplication;
+import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
+import br.com.wdc.framework.cube.AbstractPresenter;
+import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
@@ -43,14 +42,10 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         /** The root presenter's scope. */
         public final Prop<Scope> content = prop();
 
-        @Event(1)
-        public Action onAlertOk = Action.NOOP;
-        @Event(2)
-        public Action onKeepAlive = Action.NOOP;
-        @Event(value = -1, params = "p.path")
-        public ActionOf<String> onStart = ActionOf.noop();
-        @Event(value = -2, params = "p.path")
-        public ActionOf<String> onHistoryChanged = ActionOf.noop();
+        public final Event onAlertOk = event(1);
+        public final Event onKeepAlive = event(2);
+        public final EventOf<String> onStart = eventOf(-1, FormParam.asString("p.path"));
+        public final EventOf<String> onHistoryChanged = eventOf(-2, FormParam.asString("p.path"));
 
     }
 
@@ -67,10 +62,10 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         super((CubeApplication) app, new BrowserScope());
         this.remoteApp = app;
 
-        this.scope.onAlertOk = action(1, this::alertOk);
-        this.scope.onKeepAlive = action(2, app::extendLife);
-        this.scope.onStart = actionOf(-1, FormParam.asString("p.path"), this::start);
-        this.scope.onHistoryChanged = actionOf(-2, FormParam.asString("p.path"), this::historyChanged);
+        this.scope.onAlertOk.bind(this::onAlertOk);
+        this.scope.onKeepAlive.bind(this::onKeepAlive);
+        this.scope.onStart.bind(this::onStart);
+        this.scope.onHistoryChanged.bind(this::onHistoryChanged);
 
         // The entry point: drawn by its own view, with the fixed id, not through the catalog
         this.view = new RemoteViewImpl(app, this.scope, BrowserScope.CLASS_ID, BROWSER_VSID);
@@ -135,9 +130,9 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.update();
     }
 
-    // :: Actions
+    // :: Events
 
-    private void alertOk() throws Exception {
+    private void onAlertOk() throws Exception {
         try {
             this.scope.alertId.set(0);
             this.scope.alertArgs.set(Collections.emptyList());
@@ -148,7 +143,11 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         }
     }
 
-    private void start(String path) {
+    private void onKeepAlive() {
+        this.remoteApp.extendLife();
+    }
+
+    private void onStart(String path) {
         try {
             this.remoteApp.safeGo(path);
         } catch (Exception caught) {
@@ -157,7 +156,7 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.remoteApp.updateAllViews();
     }
 
-    private void historyChanged(String path) {
+    private void onHistoryChanged(String path) {
         try {
             this.remoteApp.safeGo(path);
         } catch (Exception caught) {

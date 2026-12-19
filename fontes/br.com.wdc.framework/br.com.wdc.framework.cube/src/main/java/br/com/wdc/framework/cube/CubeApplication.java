@@ -261,6 +261,16 @@ public abstract class CubeApplication {
 		// NOOP
 	}
 
+	/**
+	 * Deciphers a value a remote client ciphered with the key of its connection ({@link FormParam#ciphered}). Only an
+	 * application with remote clients has such a key.
+	 *
+	 * @throws UnsupportedOperationException in an application with no remote client
+	 */
+	public String decipherClientValue(String b64Text) {
+		throw new UnsupportedOperationException(getClass().getSimpleName() + " has no remote client");
+	}
+
 	/** Takes a turn and waits for it; holding the monitor. */
 	private void waitTurn(Thread current, int depth) {
 		var turn = this.nextTurn++;

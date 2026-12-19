@@ -15,6 +15,7 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.cube.Action;
 import br.com.wdc.framework.cube.ActionOf;
 import br.com.wdc.framework.cube.ActionOf2;
+import br.com.wdc.framework.cube.ActionOf3;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 
@@ -29,7 +30,7 @@ import br.com.wdc.framework.cube.Scope;
  * <ul>
  * <li>Injects {@code "#"} as the first field (instanceId of the view); a patch follows it with {@code "~": true}.</li>
  * <li>{@code transient} and {@code static} fields are skipped, and so are actions ({@code Action}, {@code ActionOf},
- * {@code ActionOf2}).</li>
+ * {@code ActionOf2}, {@code ActionOf3}).</li>
  * <li>Supported field types: all Java primitives/wrappers, {@link String}, {@link Character},
  * dates, {@link Collection}, {@link Map}, Records, and POJOs with public fields.</li>
  * <li>Blank strings in direct fields are omitted.</li>
@@ -125,7 +126,8 @@ public final class ScopeSerializer {
 
     /** Actions are the presenter's entry points, not data: the client fires them by event code. */
     private static boolean isAction(Object value) {
-        return value instanceof Action || value instanceof ActionOf<?> || value instanceof ActionOf2<?, ?>;
+        return value instanceof Action || value instanceof ActionOf<?> || value instanceof ActionOf2<?, ?>
+                || value instanceof ActionOf3<?, ?, ?>;
     }
 
     private void writeField(Field field, Object value) {

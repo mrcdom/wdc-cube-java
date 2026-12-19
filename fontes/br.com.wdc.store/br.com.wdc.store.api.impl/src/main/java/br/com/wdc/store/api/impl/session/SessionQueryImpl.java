@@ -5,7 +5,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.store.api.session.SessionQuery;
-import br.com.wdc.store.api.session.SessionUser;
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 
 /** The user of the session; a session whose user is gone is over. */
 public final class SessionQueryImpl implements ApiImpl<SessionQuery, SessionUser> {

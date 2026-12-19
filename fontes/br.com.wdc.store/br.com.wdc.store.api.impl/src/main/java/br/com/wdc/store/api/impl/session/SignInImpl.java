@@ -4,7 +4,7 @@ import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.store.api.session.SignIn;
-import br.com.wdc.store.api.session.SignedIn;
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 
 /**
  * Anyone may answer a challenge. A wrong proof, an unknown or spent nonce and an unknown user get the same answer;

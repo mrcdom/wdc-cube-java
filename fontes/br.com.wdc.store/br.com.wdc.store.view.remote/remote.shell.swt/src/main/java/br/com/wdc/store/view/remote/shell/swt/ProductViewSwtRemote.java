@@ -38,9 +38,7 @@ class ProductViewSwtRemote extends ProductViewSwt {
 			return null;
 		}
 		var scope = new ProductScope();
-		scope.errorMessage.set(WireMessages.messageOf(s, "errorMessage"));
-		var code = s.getLong("errorCode");
-		scope.errorCode.set(code != null ? code.intValue() : 0);
+		scope.error.set(WireMessages.errorOf(s, "error"));
 		var raw = s.getMap("product");
 		if (raw != null) {
 			var p = new ProductInfo();

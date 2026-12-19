@@ -328,10 +328,6 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         throw new AssertionError("not implemented");
     }
 
-    @Override
-    public String b64Decipher(String b64Text) {
-        throw new AssertionError("not implemented");
-    }
 
     @Override
     public String getClientIp() {

@@ -16,7 +16,7 @@ public final class ChannelKey {
         this.key = key.clone();
     }
 
-    /** Ciphers a value for the host, which deciphers it with {@code app.b64Decipher()}. */
+    /** Ciphers a value for the host, which deciphers it with {@code app.decipherClientValue()}. */
     public String encipher(String plaintext) {
         return ChannelCrypto.cipher(key, plaintext);
     }

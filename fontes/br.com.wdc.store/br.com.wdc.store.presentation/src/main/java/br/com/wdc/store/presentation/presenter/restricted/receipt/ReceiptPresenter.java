@@ -6,7 +6,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.ScopeSlot;
-import br.com.wdc.store.api.purchase.PurchaseError;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException;
@@ -28,7 +28,13 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
 
     public ReceiptPresenter(StoreApplication app) {
         super(app, new ReceiptScope());
-        this.scope.onOpenProducts = action(1, () -> new HomeKeys(this.app).flip());
+        this.scope.onOpenProducts.bind(this::onOpenProducts);
+    }
+
+    // :: Events
+
+    private void onOpenProducts() {
+        new HomeKeys(this.app).flip();
     }
 
     // :: Cube API
@@ -82,9 +88,10 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
         try {
             return ReceiptForm.of(new ReceiptQuery()
                     .withPurchaseId(purchaseId)
-                    .run(this.app.getSession()));
+                    .run(this.app.getSession())
+                    .receipt());
         } catch (ApiException caught) {
-            if (caught.is(PurchaseError.NOT_FOUND)) {
+            if (caught.is(PurchaseStructs.Error.NOT_FOUND)) {
                 throw new PurchaseNotFoundException();
             }
             throw caught;

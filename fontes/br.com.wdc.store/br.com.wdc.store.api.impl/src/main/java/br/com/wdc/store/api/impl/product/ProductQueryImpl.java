@@ -6,8 +6,8 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
-import br.com.wdc.store.api.product.ProductError;
-import br.com.wdc.store.api.product.ProductItem;
+import br.com.wdc.store.api.product.ProductStructs;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.domain.product.ProductRepository;
 
@@ -21,7 +21,7 @@ public final class ProductQueryImpl implements ApiImpl<ProductQuery, ProductItem
         }
         var product = ProductRepository.BEAN.get().fetchById(action.productId(), ProductItems.projection());
         if (product == null) {
-            throw new ApiException(ProductError.NOT_FOUND);
+            throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
         return ProductItems.of(product);
     }

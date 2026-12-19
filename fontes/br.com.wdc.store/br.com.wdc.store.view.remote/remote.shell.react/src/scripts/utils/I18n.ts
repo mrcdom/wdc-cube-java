@@ -17,6 +17,9 @@ export function t(key: MessageKey, args?: Record<string, MessageArg>): string {
 }
 
 /** The text of a message from the presentation (`{key, args}` on the wire) in the shell's language. */
+/** An error a screen shows: its code and its message (`{"code", "message"}` on the wire). */
+export type ScopeError = { code: number; message: Message }
+
 export function tm(message: Message | null | undefined): string {
   return translate(LANGUAGE, message)
 }

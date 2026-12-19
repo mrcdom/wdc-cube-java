@@ -39,7 +39,7 @@ public class ProductView extends AbstractRemoteView {
 
     private ProductScope adaptScope() {
         ViewScope scope = scope();
-        adaptedScope.errorMessage.set(getMessage("errorMessage"));
+        adaptedScope.error.set(getError("error"));
         adaptedScope.product.set(adaptProduct(scope));
         return adaptedScope;
     }

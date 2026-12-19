@@ -16,7 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import br.com.wdc.framework.domain.security.PasswordVerifiers;
-import br.com.wdc.framework.domain.security.ScramVerifier;
+import br.com.wdc.framework.api.security.ScramVerifier;
 import br.com.wdc.framework.jooq.JsonDialect;
 import br.com.wdc.store.persistence.impl.repository.UserRepositoryImpl;
 import br.com.wdc.store.scripts.codegen.GenerateJooqSchema;
@@ -198,7 +198,7 @@ public class DBCreate {
 
 	/**
 	 * The MD5 digest a database from before the SCRAM sign-in stored: the digest as a signed number in base 36
-	 * ({@link br.com.wdc.framework.domain.security.PasswordUtil#hashPassword}).
+	 * ({@link br.com.wdc.framework.api.security.PasswordUtil#hashPassword}).
 	 */
 	private static final Pattern LEGACY_DIGEST = Pattern.compile("-?[0-9a-z]{1,25}");
 

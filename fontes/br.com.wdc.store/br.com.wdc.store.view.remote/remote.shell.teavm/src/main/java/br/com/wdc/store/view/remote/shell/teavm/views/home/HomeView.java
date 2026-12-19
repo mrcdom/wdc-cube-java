@@ -41,7 +41,8 @@ public class HomeView extends AbstractRemoteView {
         var scope = scope();
         viewData.nickName = scope.getString("nickName", "");
         viewData.cartCount = String.valueOf(scope.getInt("cartItemCount"));
-        viewData.errorMessage = getMessage("errorMessage");
+        var error = getError("error");
+        viewData.errorMessage = error != null ? error.message() : null;
 
         var productsPanelVsid = scope.getString("productsPanelViewId");
         var purchasesPanelVsid = scope.getString("purchasesPanelViewId");
