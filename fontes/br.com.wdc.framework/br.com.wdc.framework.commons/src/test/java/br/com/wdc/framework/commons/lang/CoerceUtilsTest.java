@@ -815,6 +815,16 @@ public class CoerceUtilsTest {
 	}
 
 	@Test
+	public void asLocalDateTime_fromSpaceSeparatedString_withOptionalFraction() {
+		var ldt = LocalDateTime.of(2025, 6, 1, 10, 0);
+		assertEquals(ldt, CoerceUtils.asLocalDateTime("2025-06-01 10:00:00"));
+		assertEquals(ldt, CoerceUtils.asLocalDateTime("2025-06-01 10:00:00.000"));
+		assertEquals(ldt.withNano(123_456_000), CoerceUtils.asLocalDateTime("2025-06-01 10:00:00.123456"));
+		// Timestamp.toString() always writes a fraction: "2025-06-01 10:00:00.0"
+		assertEquals(ldt, CoerceUtils.asLocalDateTime(java.sql.Timestamp.valueOf(ldt).toString()));
+	}
+
+	@Test
 	public void asLocalDateTime_emptyString_returnsDefault() {
 		assertNull(CoerceUtils.asLocalDateTime(""));
 	}
