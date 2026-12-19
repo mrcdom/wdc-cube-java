@@ -20,7 +20,7 @@ import br.com.wdc.framework.cube.remote.UnexpectedErrorAlertTest.FakeApp;
  */
 public class HostActionsOneAtATimeTest {
 
-    private static RemoteApplicationSupport supportOf(FakeApp app) {
+    static RemoteApplicationSupport supportOf(FakeApp app) {
         return new RemoteApplicationSupport("s", new RemoteApplicationSupport.Host() {
             @Override
             public CubeApplication getCubeApp() {

@@ -3,8 +3,8 @@ package br.com.wdc.framework.cube.remote;
 import java.io.StringWriter;
 import java.time.Duration;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -787,8 +787,9 @@ public class RemoteApplicationSupport {
         });
     }
 
+    /** How many times each event comes in the message, in the order the user fired them. */
     private Map<String, Integer> computeEventMap(List<String> eventList) {
-        var eventMap = HashMap.<String, Integer>newHashMap(eventList.size());
+        var eventMap = LinkedHashMap.<String, Integer>newLinkedHashMap(eventList.size());
         eventList.forEach(eventId -> {
             final Integer qtde = eventMap.get(eventId);
             if (qtde == null) {

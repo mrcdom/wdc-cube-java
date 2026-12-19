@@ -15,8 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import org.junit.AfterClass;
@@ -58,11 +60,18 @@ public class RemoteSessionLifecycleTest {
     private static RemoteApplicationRegistry<StoreApplicationImpl> registry;
     private static Javalin javalin;
     private static final HttpClient HTTP = HttpClient.newHttpClient();
+    /** Runs at the end of the making of each session, before the host has it. */
+    private static volatile Consumer<StoreApplicationImpl> whenMade = app -> {
+    };
 
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        registry = new RemoteApplicationRegistry<>(StoreApplicationImpl::createApp);
+        registry = new RemoteApplicationRegistry<>((id, request) -> {
+            var app = StoreApplicationImpl.createApp(id, request);
+            whenMade.accept(app);
+            return app;
+        });
         StoreApplicationImpl.initialize(security, registry);
         var module = new RemoteHostModule<>(security, registry, new String[0]);
         module.start(CLEAN_UP);
@@ -237,6 +246,52 @@ public class RemoteSessionLifecycleTest {
         second.close();
         waitUntil("released once its last connection closed", () -> registry.get(appId) == null);
         assertNull(registry.get(appId));
+    }
+
+    /**
+     * A page is reloaded while its session is still being made: the new connection takes over before the session is
+     * there. Nothing goes out on it ahead of its handshake (the client would take it for the handshake's answer), and
+     * what the session had to say, its changes to the client's storage included, comes after it.
+     */
+    @Test
+    public void aSessionMadeWhileItsConnectionIsReplaced_waitsForTheNewHandshake() throws Exception {
+        var making = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        whenMade = app -> {
+            app.clientPersistentStore()
+                    .set("note", "written while the session is made");
+            making.countDown();
+            try {
+                finish.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread()
+                        .interrupt();
+            }
+        };
+        try {
+            var appId = newSessionId();
+            var first = open(appId);
+            first.handshake();
+            first.send("{\"requestId\":0,\"event\":[]}");
+            assertTrue("the session is being made", making.await(5, TimeUnit.SECONDS));
+
+            var second = open(appId);
+            assertEquals("the second connection took over", 4004, first.closed.get(5, TimeUnit.SECONDS)
+                    .intValue());
+            finish.countDown();
+            waitUntil("the session is made", () -> registry.get(appId) != null);
+            assertNull("nothing before the handshake", second.messages.poll(500, TimeUnit.MILLISECONDS));
+
+            second.handshake();
+            var draw = second.next(m -> m.has("scopes"));
+            assertNotNull("the screen comes after it", draw);
+            assertTrue("with the storage's changes", draw.has("storage"));
+            second.close();
+        } finally {
+            whenMade = app -> {
+            };
+            finish.countDown();
+        }
     }
 
     /**
