@@ -453,8 +453,14 @@ public final class DispatcherController {
             if (app == null) {
                 request.put(RemoteDataSecurity.CHANNEL_KEY, this.channelKey);
                 app = registry.getOrCreate(appId, request);
-                app.getDataSecurity().useKey(this.channelKey);
-                app.setWsSession(this.wsSession);
+                synchronized (this) {
+                    // A connection that took the session over while it was being made, and has no key yet, is attached
+                    // by its own handshake (#handshake): nothing may go out on it before the handshake's answer
+                    if (this.channelKey != null) {
+                        app.getDataSecurity().useKey(this.channelKey);
+                        app.setWsSession(this.wsSession);
+                    }
+                }
             }
             // An application that already exists got its connection in the handshake (#handshake). A message is not
             // what attaches it: one of a connection a reconnection replaced, still being handled, would put the dead

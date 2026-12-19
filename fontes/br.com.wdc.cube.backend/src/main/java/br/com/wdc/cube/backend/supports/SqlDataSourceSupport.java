@@ -21,6 +21,7 @@ import io.agroal.api.configuration.AgroalConnectionPoolConfiguration.ExceptionSo
 import io.agroal.api.configuration.supplier.AgroalConnectionFactoryConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalConnectionPoolConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalDataSourceConfigurationSupplier;
+import io.agroal.api.exceptionsorter.PostgreSQLExceptionSorter;
 import io.agroal.api.security.NamePrincipal;
 import io.agroal.api.security.SimplePassword;
 import io.agroal.narayana.NarayanaTransactionIntegration;
@@ -77,6 +78,7 @@ public class SqlDataSourceSupport {
         int minIdle = config.getInt(this.prefixDot + "database.pool.minIdle", 5);
         int connTimeout = config.getInt(this.prefixDot + "database.pool.connectionTimeoutSeconds", 30);
         int maxLifetimeMin = config.getInt(this.prefixDot + "database.pool.maxLifetimeMinutes", 30);
+        int leakTimeout = config.getInt(this.prefixDot + "database.pool.leakTimeoutSeconds", 300);
 
         var factoryConfig = new AgroalConnectionFactoryConfigurationSupplier()
                 .connectionProviderClass(providerClass)
@@ -103,7 +105,12 @@ public class SqlDataSourceSupport {
                 .connectionValidator(ConnectionValidator.defaultValidator())
                 .idleValidationTimeout(Duration.ofSeconds(60))
                 .reapTimeout(Duration.ofMinutes(10))
-                .exceptionSorter(ExceptionSorter.defaultExceptionSorter())
+                .leakTimeout(Duration.ofSeconds(leakTimeout))
+                // The default sorter treats no error as fatal: a connection the network killed would go back to the
+                // pool as good, and be lent again.
+                .exceptionSorter(dialect == SQLDialect.POSTGRES
+                        ? new PostgreSQLExceptionSorter()
+                        : ExceptionSorter.defaultExceptionSorter())
                 .connectionFactoryConfiguration(factoryConfig);
         if (maxLifetimeMin > 0) {
             poolConfig.maxLifetime(Duration.ofMinutes(maxLifetimeMin));
@@ -116,7 +123,7 @@ public class SqlDataSourceSupport {
 
         var dsConfig = new AgroalDataSourceConfigurationSupplier().connectionPoolConfiguration(poolConfig);
 
-        AgroalDataSource dataSource = AgroalDataSource.from(dsConfig);
+        AgroalDataSource dataSource = AgroalDataSource.from(dsConfig, new PoolLogListener());
         cleanUp.push(() -> {
             try {
                 dataSource.close();

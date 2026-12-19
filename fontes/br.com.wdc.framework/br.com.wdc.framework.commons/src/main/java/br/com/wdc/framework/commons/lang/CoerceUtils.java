@@ -10,7 +10,9 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoField;
 import java.time.temporal.TemporalAccessor;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -1001,7 +1003,7 @@ public class CoerceUtils {
 
         var hasT = str.indexOf('T') >= 0;
 
-        // "yyyy-MM-dd HH:mm:ss" — space separator, no T
+        // "yyyy-MM-dd HH:mm:ss[.fraction]": space separator, no T
         if (!hasT && len >= 19 && str.charAt(10) == ' ') {
             return LocalDateTime.parse(str, DATETIME_SPACE_FORMAT);
         }
@@ -1037,7 +1039,11 @@ public class CoerceUtils {
         return parseFlexibleTemporalFallback(str);
     }
 
-    private static final DateTimeFormatter DATETIME_SPACE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    /** The fraction of a second is optional: {@link java.sql.Timestamp#toString()} always writes one. */
+    private static final DateTimeFormatter DATETIME_SPACE_FORMAT = new DateTimeFormatterBuilder()
+            .appendPattern("yyyy-MM-dd HH:mm:ss")
+            .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+            .toFormatter();
 
     private static TemporalAccessor parseFlexibleTemporalFallback(String str) {
         DateTimeParseException last = null;

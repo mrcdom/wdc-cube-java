@@ -44,11 +44,6 @@ public final class RemoteAppSecurity {
         return new RemoteAppSecurity(signingKey);
     }
 
-    /**
-     * With the key in the system property {@value #SIGNING_KEY_PROPERTY}.
-     *
-     * @throws IllegalStateException if it is not set
-     */
     /** How many characters of a session id go to the logs. */
     static final int LOG_NAME_LENGTH = 8;
 
@@ -63,12 +58,22 @@ public final class RemoteAppSecurity {
         return sessionId.length() <= LOG_NAME_LENGTH ? sessionId : sessionId.substring(0, LOG_NAME_LENGTH) + "…";
     }
 
+    /**
+     * With the key in the system property {@value #SIGNING_KEY_PROPERTY}.
+     *
+     * @throws IllegalStateException if it is not set, or is not the Base64 URL-safe text of at least 32 bytes
+     */
     public static RemoteAppSecurity fromSystemProperty() {
         var encoded = System.getProperty(SIGNING_KEY_PROPERTY);
         if (encoded == null || encoded.isBlank()) {
             throw new IllegalStateException("The remote signing key is not configured (" + SIGNING_KEY_PROPERTY + ")");
         }
-        return new RemoteAppSecurity(Base64.getUrlDecoder().decode(encoded.trim()));
+        try {
+            return new RemoteAppSecurity(Base64.getUrlDecoder().decode(encoded.trim()));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalStateException("The remote signing key (" + SIGNING_KEY_PROPERTY
+                    + ") must be Base64 URL-safe (- and _ in place of + and /) of at least 32 bytes", invalid);
+        }
     }
 
     /** A new random key, Base64 URL-safe, for the configuration. */

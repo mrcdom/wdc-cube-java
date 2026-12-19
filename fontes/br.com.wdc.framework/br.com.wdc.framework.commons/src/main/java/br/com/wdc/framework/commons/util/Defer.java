@@ -32,7 +32,7 @@ public class Defer implements AutoCloseable {
             } catch (Throwable caught) {
                 if (first == null) {
                     first = caught;
-                } else {
+                } else if (caught != first) { // a throwable cannot suppress itself
                     first.addSuppressed(caught);
                 }
             }

@@ -105,11 +105,12 @@ public final class TransactionScope implements AutoCloseable {
         try {
             connection = dataSource.getConnection(); // JTA-aware DataSource enlists the connection in the tm
             jtaTx = tm.getTransaction();
-        } catch (SQLException | SystemException e) {
+        } catch (SQLException | SystemException | RuntimeException | Error e) {
             if (connection != null) {
                 silentClose(connection);
             }
             try {
+                // the transaction would stay on the thread, and the next one could not begin
                 tm.rollback();
             } catch (SystemException suppressed) {
                 e.addSuppressed(suppressed);
@@ -128,7 +129,7 @@ public final class TransactionScope implements AutoCloseable {
         try {
             oldAutoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException | Error e) {
             // no transaction opened: the connection goes back to the pool, or it would be lost to it
             silentClose(connection);
             throw e;

@@ -15,8 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import org.junit.AfterClass;
@@ -58,11 +60,18 @@ public class RemoteSessionLifecycleTest {
     private static RemoteApplicationRegistry<StoreApplicationImpl> registry;
     private static Javalin javalin;
     private static final HttpClient HTTP = HttpClient.newHttpClient();
+    /** Runs at the end of the making of each session, before the host has it. */
+    private static volatile Consumer<StoreApplicationImpl> whenMade = app -> {
+    };
 
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        registry = new RemoteApplicationRegistry<>(StoreApplicationImpl::createApp);
+        registry = new RemoteApplicationRegistry<>((id, request) -> {
+            var app = StoreApplicationImpl.createApp(id, request);
+            whenMade.accept(app);
+            return app;
+        });
         StoreApplicationImpl.initialize(security, registry);
         var module = new RemoteHostModule<>(security, registry, new String[0]);
         module.start(CLEAN_UP);
@@ -93,9 +102,13 @@ public class RemoteSessionLifecycleTest {
         return "http://127.0.0.1:" + javalin.port();
     }
 
-    private static Socket open(String appId) {
+    private static Socket open(String appId, String... headers) {
         var listener = new Socket();
-        listener.ws = HTTP.newWebSocketBuilder()
+        var builder = HTTP.newWebSocketBuilder();
+        for (int i = 0; i < headers.length; i += 2) {
+            builder.header(headers[i], headers[i + 1]);
+        }
+        listener.ws = builder
                 .buildAsync(URI.create(base().replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
                 .join();
         return listener;
@@ -237,6 +250,75 @@ public class RemoteSessionLifecycleTest {
         second.close();
         waitUntil("released once its last connection closed", () -> registry.get(appId) == null);
         assertNull(registry.get(appId));
+    }
+
+    /**
+     * A page is reloaded while its session is still being made: the new connection takes over before the session is
+     * there. Nothing goes out on it ahead of its handshake (the client would take it for the handshake's answer), and
+     * what the session had to say, its changes to the client's storage included, comes after it.
+     */
+    @Test
+    public void aSessionMadeWhileItsConnectionIsReplaced_waitsForTheNewHandshake() throws Exception {
+        var making = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        whenMade = app -> {
+            app.clientPersistentStore()
+                    .set("note", "written while the session is made");
+            making.countDown();
+            try {
+                finish.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread()
+                        .interrupt();
+            }
+        };
+        try {
+            var appId = newSessionId();
+            var first = open(appId);
+            first.handshake();
+            first.send("{\"requestId\":0,\"event\":[]}");
+            assertTrue("the session is being made", making.await(5, TimeUnit.SECONDS));
+
+            var second = open(appId);
+            assertEquals("the second connection took over", 4004, first.closed.get(5, TimeUnit.SECONDS)
+                    .intValue());
+            finish.countDown();
+            waitUntil("the session is made", () -> registry.get(appId) != null);
+            assertNull("nothing before the handshake", second.messages.poll(500, TimeUnit.MILLISECONDS));
+
+            second.handshake();
+            var draw = second.next(m -> m.has("scopes"));
+            assertNotNull("the screen comes after it", draw);
+            assertTrue("with the storage's changes", draw.has("storage"));
+            second.close();
+        } finally {
+            whenMade = app -> {
+            };
+            finish.countDown();
+        }
+    }
+
+    /**
+     * The client's address is the one the proxy in front saw ({@code X-Real-IP}), or the connection's own; never what
+     * the client wrote in {@code X-Forwarded-For}, to which a proxy only appends.
+     */
+    @Test
+    public void theClientAddress_isNotTheOneTheClientChose() throws Exception {
+        assertEquals("with no proxy", "127.0.0.1", clientIpWith("X-Forwarded-For", "203.0.113.9"));
+        assertEquals("through a proxy", "198.51.100.7", clientIpWith("X-Forwarded-For", "203.0.113.9, 198.51.100.7",
+                "X-Real-IP", "198.51.100.7"));
+    }
+
+    private static String clientIpWith(String... headers) throws Exception {
+        var appId = newSessionId();
+        var tab = open(appId, headers);
+        tab.handshake();
+        tab.send("{\"requestId\":0,\"event\":[]}");
+        assertNotNull("the session is made", tab.next(m -> m.has("requestId")));
+        var clientIp = registry.get(appId)
+                .getClientIp();
+        tab.close();
+        return clientIp;
     }
 
     /**

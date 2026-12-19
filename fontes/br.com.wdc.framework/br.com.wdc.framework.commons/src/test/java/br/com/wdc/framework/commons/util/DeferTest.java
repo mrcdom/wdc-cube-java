@@ -62,6 +62,26 @@ public class DeferTest {
     }
 
     @Test
+    public void theSameFailureTwice_doesNotStopTheOthers() {
+        var ran = new ArrayList<String>();
+        var shared = new IllegalStateException("closed already");
+        try (var defer = new Defer()) {
+            defer.push(() -> ran.add("a"));
+            for (int i = 0; i < 2; i++) {
+                defer.push(() -> {
+                    throw shared;
+                });
+            }
+            defer.run();
+            fail("expected the failure");
+        } catch (IllegalStateException caught) {
+            assertSame(shared, caught);
+            assertEquals(0, caught.getSuppressed().length);
+        }
+        assertEquals(List.of("a"), ran);
+    }
+
+    @Test
     public void anAbsorbedDefer_runsFirst_inItsOwnOrder_andIsLeftEmpty() {
         var ran = new ArrayList<String>();
         try (var service = new Defer(); var started = new Defer()) {
