@@ -42,6 +42,8 @@ logSql = false
 # maxSize             = maximum concurrent connections to the database
 # minIdle             = minimum connections kept alive in the pool
 # connectionTimeoutSeconds = max wait for a connection before throwing
+# leakTimeoutSeconds  = a connection borrowed for longer than this is reported in the log, again at each interval
+#                       (0 = never; with transaction = "jta", one that is in a transaction is not reported)
 #
 # H2 TCP: the H2 server (2.x) does not impose a fixed connection limit —
 #   it spawns one thread per connection internally. The effective limit is
@@ -55,6 +57,7 @@ logSql = false
 # pool.maxSize = 20
 # pool.minIdle = 5
 # pool.connectionTimeoutSeconds = 30
+# pool.leakTimeoutSeconds = 300
 pool.maxSize = 100
 pool.minIdle = 20
 

@@ -3,6 +3,9 @@ package br.com.wdc.cube.backend.supports;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.SQLException;
 
@@ -41,12 +44,33 @@ public class SqlDataSourceSupportTest {
         assertFalse("a duplicate key", sorter.isFatal(new SQLException("duplicate key value", "23505")));
     }
 
-    private AgroalDataSource pool(String url) throws Exception {
+    /** Whoever keeps a connection is named in the log, while it is still kept. */
+    @Test
+    public void aConnectionNotGivenBack_isReportedInTheLog() throws Exception {
+        var dataSource = pool("jdbc:h2:mem:pool-leak", "pool.leakTimeoutSeconds = 1");
+        var log = new ByteArrayOutputStream();
+        var err = System.err;
+        System.setErr(new PrintStream(log, true, StandardCharsets.UTF_8));
+        try (var _ = dataSource.getConnection()) {
+            var until = System.currentTimeMillis() + 10_000;
+            while (!log.toString(StandardCharsets.UTF_8).contains("possibly leaked")
+                    && System.currentTimeMillis() < until) {
+                Thread.sleep(50);
+            }
+        } finally {
+            System.setErr(err);
+        }
+        var logged = log.toString(StandardCharsets.UTF_8);
+        assertTrue("logged: " + logged, logged.contains("possibly leaked; borrowed by " + Thread.currentThread()));
+    }
+
+    private AgroalDataSource pool(String url, String... settings) throws Exception {
         Files.writeString(workDir.newFolder("config").toPath().resolve("application.toml"), """
                 [database]
                 url = "%s"
                 pool.minIdle = 0
-                """.formatted(url));
+                %s
+                """.formatted(url, String.join("\n", settings)));
         var config = StoreConfig.Internals.load(workDir.getRoot().toPath());
         return new SqlDataSourceSupport("", config).init(cleanUp).unwrap(AgroalDataSource.class);
     }
