@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
@@ -76,6 +77,13 @@ public class CartManager {
 
     private final List<CartItem> cart = new ArrayList<>();
 
+    /**
+     * The id of the checkout of this cart, made at its first attempt to buy and kept until the cart changes or the
+     * purchase is made: an attempt whose answer was lost is sent again under the same id, and the server answers the
+     * purchase it already made instead of making a second one. It lives with the cart in memory, not across a reload.
+     */
+    private String checkoutId;
+
     private int listenerIdGen;
     private final Map<Integer, ThrowingRunnable> commitListenerMap = new HashMap<>();
     private final Map<Integer, ThrowingRunnable> changeListenerMap = new HashMap<>();
@@ -115,9 +123,7 @@ public class CartManager {
             this.cart.add(CartItem.create(product, kept.quantity()));
         }
 
-        for (var listener : new ArrayList<>(this.changeListenerMap.values())) {
-            listener.run();
-        }
+        this.changed();
         return kept;
     }
 
@@ -127,19 +133,20 @@ public class CartManager {
      */
     public Kept modifyProductQuantity(long productId, int quantity) {
         Kept kept = null;
+        var modified = false;
 
         for (var cartItem : this.cart) {
             if (cartItem.id == productId) {
                 kept = Kept.of(quantity);
+                modified = cartItem.quantity != kept.quantity();
                 cartItem.quantity = kept.quantity();
                 break;
             }
         }
 
-        if (kept != null) {
-            for (var listener : new ArrayList<>(this.changeListenerMap.values())) {
-                listener.run();
-            }
+        // the same quantity again is the same cart: a checkout tried before is still the same purchase
+        if (modified) {
+            this.changed();
         }
 
         return kept;
@@ -166,9 +173,7 @@ public class CartManager {
 
         // the header counter and the cart kept for a reload hold quantities, not prices: they change only with an item
         if (!gone.isEmpty()) {
-            for (var listener : new ArrayList<>(this.changeListenerMap.values())) {
-                listener.run();
-            }
+            this.changed();
         }
         return gone;
     }
@@ -187,9 +192,7 @@ public class CartManager {
         }
 
         if (modified) {
-            for (var listener : new ArrayList<>(this.changeListenerMap.values())) {
-                listener.run();
-            }
+            this.changed();
         }
 
         return modified;
@@ -197,14 +200,19 @@ public class CartManager {
 
     /**
      * Buys what the cart holds, as the session's user, and empties it. Each item costs what its product costs when the
-     * purchase is recorded: the cart's price is what the screen showed, not what is charged.
+     * purchase is recorded: the cart's price is what the screen showed, not what is charged. A failed attempt keeps its
+     * checkout id: the next one, of the same cart, is the same purchase, whether or not the server had made it.
      */
     public Long commit(ApiSession session) {
         var lines = new ArrayList<PurchaseLine>();
         for (var item : this.cart) {
             lines.add(new PurchaseLine(item.id, item.quantity));
         }
+        if (this.checkoutId == null) {
+            this.checkoutId = UUID.randomUUID().toString();
+        }
         var purchaseId = new PurchaseCreate()
+                .withCheckoutId(this.checkoutId)
                 .withLines(lines)
                 .run(session)
                 .purchaseId();
@@ -244,5 +252,14 @@ public class CartManager {
 
     public void clear() {
         this.cart.clear();
+        this.checkoutId = null;
+    }
+
+    /** The cart changed: what {@link #commit} buys next is another purchase. */
+    private void changed() {
+        this.checkoutId = null;
+        for (var listener : new ArrayList<>(this.changeListenerMap.values())) {
+            listener.run();
+        }
     }
 }

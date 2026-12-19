@@ -38,8 +38,16 @@ public class IdempotentWritesRestTest {
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
-    private static final String ONE_COFFEE_MAKER = "[{\"productId\":" + DBReset.COFFEE_MAKER_ID
-            + ",\"quantity\":1}]";
+    /** A checkout of one coffee maker, of {@code quantity} units, under its id. */
+    private static String checkout(String checkoutId, int quantity) {
+        return "{\"checkoutId\":\"" + checkoutId + "\",\"lines\":[{\"productId\":" + DBReset.COFFEE_MAKER_ID
+                + ",\"quantity\":" + quantity + "}]}";
+    }
+
+    /** A checkout of one coffee maker, under an id of its own: another purchase. */
+    private static String oneCoffeeMaker() {
+        return checkout(newId(), 1);
+    }
 
     private record Answer(int status, String body) {
     }
@@ -58,7 +66,7 @@ public class IdempotentWritesRestTest {
     }
 
     private static Answer buy(RestSession session, String requestId) throws Exception {
-        return post("/purchases", ONE_COFFEE_MAKER, session, requestId);
+        return post("/purchases", oneCoffeeMaker(), session, requestId);
     }
 
     private static int purchasesOf(RestSession session) {
@@ -119,8 +127,8 @@ public class IdempotentWritesRestTest {
         var jdoe = RestSession.signIn("jdoe");
         var before = purchasesOf(jdoe);
         var request = newId();
-        var first = post("/purchases", ONE_COFFEE_MAKER, jdoe, request);
-        var withQuery = post("/purchases?again=1", ONE_COFFEE_MAKER, jdoe, request);
+        var first = post("/purchases", oneCoffeeMaker(), jdoe, request);
+        var withQuery = post("/purchases?again=1", oneCoffeeMaker(), jdoe, request);
         assertEquals(200, first.status());
         assertEquals(200, withQuery.status());
         assertNotEquals(first.body(), withQuery.body());
@@ -132,11 +140,23 @@ public class IdempotentWritesRestTest {
         var jdoe = RestSession.signIn("jdoe");
         var before = purchasesOf(jdoe);
         var request = newId();
-        var broken = post("/purchases", "[{\"productId\":" + DBReset.COFFEE_MAKER_ID + ",\"quantity\":0}]", jdoe,
-                request);
+        var broken = post("/purchases", checkout(newId(), 0), jdoe, request);
         assertEquals(400, broken.status());
         var fixed = buy(jdoe, request);
         assertEquals(200, fixed.status());
+        assertEquals(before + 1, purchasesOf(jdoe));
+    }
+
+    @Test
+    public void aCheckoutSentAgainUnderAnotherRequestId_answersThePurchaseItMade() throws Exception {
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
+        var body = oneCoffeeMaker();
+        var first = post("/purchases", body, jdoe, newId());
+        // the answer of the first was lost, and the user clicks again: another call, the same checkout
+        var again = post("/purchases", body, jdoe, newId());
+        assertEquals(200, first.status());
+        assertEquals(first.body(), again.body());
         assertEquals(before + 1, purchasesOf(jdoe));
     }
 

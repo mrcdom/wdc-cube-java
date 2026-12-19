@@ -11,9 +11,11 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.jooq.Condition;
+import org.jooq.SQLDialect;
 import org.jooq.SortField;
 import org.jooq.impl.DSL;
 
+import br.com.wdc.framework.domain.exception.ConstraintViolationException;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.framework.jooq.CriterionTranslator;
@@ -131,6 +133,17 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
 
     @Override
     public boolean insert(Purchase purchase) {
+        return insert(purchase, null);
+    }
+
+    /**
+     * Inserts the purchase and its items; with a {@code checkoutId}, under it, and only when no purchase of the user
+     * has it: a conflict on the checkout records nothing (the insert waits for a transaction that holds the same
+     * checkout, and records nothing once it committed).
+     *
+     * @return whether the purchase was recorded
+     */
+    private boolean insert(Purchase purchase, String checkoutId) {
         var dsl = dsl();
 
         if (purchase.id() == null) {
@@ -152,7 +165,25 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
         // the bean keeps the date as recorded (UTC, to the microsecond), as a fetch reads it
         purchase.withBuyDate(recorded.atOffset(ZoneOffset.UTC));
 
-        var inserted = step.execute() > 0;
+        boolean inserted;
+        if (checkoutId == null) {
+            inserted = step.execute() > 0;
+        } else {
+            try {
+                inserted = step.set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
+                        .onConflict(EN_PURCHASE.USERID, EN_PURCHASE.CHECKOUT_ID)
+                        .doNothing()
+                        .execute() > 0;
+            } catch (ConstraintViolationException caught) {
+                // H2 runs the clause as a MERGE, which fails on a copy committed while it waited instead of doing
+                // nothing; there a failed statement leaves the transaction going, and the copy is read next
+                if (dsl.dialect()
+                        .family() != SQLDialect.H2) {
+                    throw caught;
+                }
+                inserted = false;
+            }
+        }
 
         // Insert items if present
         if (inserted && purchase.items() != null && !purchase.items().isEmpty()) {
@@ -163,6 +194,32 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
         }
 
         return inserted;
+    }
+
+    @Override
+    public Long idOfCheckout(long userId, String checkoutId) {
+        return dsl().select(EN_PURCHASE.ID)
+                .from(EN_PURCHASE)
+                .where(EN_PURCHASE.USERID.eq(userId)
+                        .and(EN_PURCHASE.CHECKOUT_ID.eq(checkoutId)))
+                .fetchOne(EN_PURCHASE.ID);
+    }
+
+    @Override
+    public long insertForCheckout(Purchase purchase, String checkoutId) {
+        if (purchase.user() == null || purchase.user()
+                .id() == null) {
+            throw new InvalidRequestException("a purchase for a checkout without its user");
+        }
+        if (insert(purchase, checkoutId)) {
+            return purchase.id();
+        }
+        var made = idOfCheckout(purchase.user()
+                .id(), checkoutId);
+        if (made == null) {
+            throw new IllegalStateException("The checkout " + checkoutId + " neither recorded nor found");
+        }
+        return made;
     }
 
 

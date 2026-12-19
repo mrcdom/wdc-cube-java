@@ -8,7 +8,9 @@ package br.com.wdc.store.persistence.impl.scheme.tables;
 import br.com.wdc.store.persistence.impl.scheme.Public;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 
 import org.jooq.Condition;
 import org.jooq.Field;
@@ -48,6 +50,8 @@ public class EnPurchase extends TableImpl<Record> {
 
     public final TableField<Record, LocalDateTime> BUYDATE = createField(DSL.name("BUYDATE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "");
 
+    public final TableField<Record, String> CHECKOUT_ID = createField(DSL.name("CHECKOUT_ID"), SQLDataType.VARCHAR(64), this, "");
+
     private EnPurchase(Name alias, Table<Record> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -76,6 +80,13 @@ public class EnPurchase extends TableImpl<Record> {
     @Override
     public UniqueKey<Record> getPrimaryKey() {
         return Internal.createUniqueKey(EnPurchase.EN_PURCHASE, DSL.name("PK_PURCHASE"), new TableField[] { EnPurchase.EN_PURCHASE.ID }, true);
+    }
+
+    @Override
+    public List<UniqueKey<Record>> getUniqueKeys() {
+        return Arrays.asList(
+            Internal.createUniqueKey(EnPurchase.EN_PURCHASE, DSL.name("UK_PURCHASE_CHECKOUT"), new TableField[] { EnPurchase.EN_PURCHASE.USERID, EnPurchase.EN_PURCHASE.CHECKOUT_ID }, true)
+        );
     }
 
     @Override

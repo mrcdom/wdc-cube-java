@@ -213,8 +213,14 @@ public final class OpenApiWriter {
         return byStatus;
     }
 
-    /** The {@code minimum} and {@code maximum} a field's {@code @Schema} declares, on a number. */
+    /**
+     * The bounds a field's {@code @Schema} declares: its {@code minimum} and {@code maximum}, on a number, and its
+     * {@code pattern}, on a text.
+     */
     private static void bounds(Schema<?> property, io.swagger.v3.oas.annotations.media.Schema described) {
+        if (property instanceof StringSchema && blankToNull(described.pattern()) != null) {
+            property.pattern(described.pattern());
+        }
         if (!(property instanceof IntegerSchema || property instanceof NumberSchema)) {
             return;
         }

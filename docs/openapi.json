@@ -958,14 +958,11 @@
         "summary" : "Records a purchase of the signed-in user",
         "operationId" : "PurchaseCreate",
         "requestBody" : {
-          "description" : "The lines of the purchase",
+          "description" : "The checkout: its id and the lines to buy",
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "array",
-                "items" : {
-                  "$ref" : "#/components/schemas/PurchaseLine"
-                }
+                "$ref" : "#/components/schemas/Checkout"
               }
             }
           },
@@ -1244,6 +1241,24 @@
           }
         },
         "description" : "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time."
+      },
+      "Checkout" : {
+        "type" : "object",
+        "properties" : {
+          "checkoutId" : {
+            "pattern" : "^[A-Za-z0-9_-]{1,64}$",
+            "type" : "string",
+            "description" : "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase"
+          },
+          "lines" : {
+            "type" : "array",
+            "description" : "What to buy",
+            "items" : {
+              "$ref" : "#/components/schemas/PurchaseLine"
+            }
+          }
+        },
+        "description" : "A checkout: the lines to buy, under an id the client chose for this attempt"
       },
       "Credentials" : {
         "type" : "object",

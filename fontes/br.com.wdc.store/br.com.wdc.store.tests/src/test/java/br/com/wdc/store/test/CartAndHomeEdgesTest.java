@@ -1,6 +1,7 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -8,11 +9,15 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.cube.CubeNavigation;
 import br.com.wdc.framework.domain.exception.OfflineException;
+import br.com.wdc.store.api.purchase.PurchaseCreate;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.product.ProductRepository;
@@ -170,6 +175,63 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
 
         assertEquals(before + 1, purchasesOfJdoe());
         ReceiptViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
+    }
+
+    @Test
+    public void aPurchaseWhoseAnswerWasLost_isNotBoughtAgain_onTheNextClick() {
+        var homeView = signIn(this.app);
+        var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 1);
+        var before = purchasesOfJdoe();
+        var bound = PurchaseCreate.RUN.get();
+        var lose = new AtomicBoolean(true);
+        PurchaseCreate.RUN.set((action, session) -> {
+            var outcome = bound.run(action, session);
+            if (lose.getAndSet(false)) {
+                // the server made the purchase, and its answer never came back
+                throw new ApiException(Api.Error.UNAVAILABLE);
+            }
+            return outcome;
+        });
+        try {
+            cartView.scope.onBuy.run();
+
+            assertNotNull("the user is told it did not go through", cartView.scope.error.get());
+            assertEquals("the server made it", before + 1, purchasesOfJdoe());
+
+            cartView.scope.onBuy.run();
+
+            assertEquals("the same checkout: nothing bought twice", before + 1, purchasesOfJdoe());
+            ReceiptViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
+        } finally {
+            PurchaseCreate.RUN.set(bound);
+        }
+    }
+
+    @Test
+    public void aCartChangedAfterAFailedBuy_isAnotherPurchase() {
+        var homeView = signIn(this.app);
+        var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 1);
+        var before = purchasesOfJdoe();
+        var bound = PurchaseCreate.RUN.get();
+        var lose = new AtomicBoolean(true);
+        PurchaseCreate.RUN.set((action, session) -> {
+            var outcome = bound.run(action, session);
+            if (lose.getAndSet(false)) {
+                throw new ApiException(Api.Error.UNAVAILABLE);
+            }
+            return outcome;
+        });
+        try {
+            cartView.scope.onBuy.run();
+            cartView.scope.rows.get()
+                    .get(0).onModifyQuantity.run(2);
+
+            cartView.scope.onBuy.run();
+
+            assertEquals("the first, then the changed cart", before + 2, purchasesOfJdoe());
+        } finally {
+            PurchaseCreate.RUN.set(bound);
+        }
     }
 
     // :: The Home

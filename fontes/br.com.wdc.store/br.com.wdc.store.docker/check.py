@@ -3,7 +3,7 @@
 Checks the compose setup end to end, from outside, with nothing but Python's standard library: both instances ready
 and connected on their mesh, a sign-in through nginx whose token works on both instances, a session ended on one
 instance refused by the other, a product's image served by both, a price change refused to a customer (403) and made by
-the administrator, nginx's limit on /api/auth, the mesh's path kept off nginx, and Prometheus scraping both instances.
+the administrator, a checkout sent again to the other instance answered with the purchase it made, nginx's limit on /api/auth, the mesh's path kept off nginx, and Prometheus scraping both instances.
 Run it after `docker compose up -d --wait`. Each check prints PASS or FAIL; the exit code is 1 when any failed.
 """
 import base64
@@ -14,6 +14,8 @@ import os
 import sys
 import time
 import urllib.error
+from concurrent.futures import ThreadPoolExecutor
+import uuid
 import urllib.request
 
 NGINX = os.environ.get("STORE_NGINX", "http://localhost:18080")
@@ -148,6 +150,19 @@ if check("admin signs in on A", admin is not None):
         status, body = call(STORE_B, price_path, {"price": 0.01}, token=customer["accessToken"], method="PUT")
         check(f"a customer may not change a price: 403 api.FORBIDDEN (got {status})",
               status == 403 and json.loads(body).get("code") == "api.FORBIDDEN")
+        checkout = {"checkoutId": uuid.uuid4().hex, "lines": [{"productId": product["id"], "quantity": 1}]}
+        bought_a = call(STORE_A, "/api/purchases", checkout, token=customer["accessToken"])
+        # the answer of A was lost, and the user clicks again: it goes to B
+        bought_b = call(STORE_B, "/api/purchases", checkout, token=customer["accessToken"])
+        check(f"a checkout sent again to B answers the purchase A made (got {bought_a[0]}, {bought_b[0]})",
+              bought_a[0] == 200 and bought_a == bought_b)
+        together = {"checkoutId": uuid.uuid4().hex, "lines": [{"productId": product["id"], "quantity": 1}]}
+        with ThreadPoolExecutor(8) as pool:
+            copies = list(pool.map(lambda i: call((STORE_A, STORE_B)[i % 2], "/api/purchases", together,
+                                                  token=customer["accessToken"]), range(8)))
+        check(f"copies of a checkout arriving together on A and B make one purchase "
+              f"(got {sorted({status for status, _ in copies})})",
+              all(copy == copies[0] for copy in copies) and copies[0][0] == 200)
     status, body = call(STORE_A, price_path, {"price": 12.34}, token=admin["accessToken"], method="PUT")
     check(f"admin changes a price on A (got {status})", status == 200 and json.loads(body).get("price") == 12.34)
     _, seen = call(STORE_B, f"/api/products/{product['id']}", token=admin["accessToken"])

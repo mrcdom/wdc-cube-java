@@ -3,15 +3,19 @@ package br.com.wdc.store.api.impl.purchase;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
+import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.store.api.impl.product.ProductPricesQueryImpl;
 import br.com.wdc.store.api.product.ProductPricesQuery.ProductPrice;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
-import br.com.wdc.store.api.purchase.PurchaseStructs;
+import br.com.wdc.store.api.purchase.PurchaseCreate.Checkout;
 import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
+import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
@@ -20,13 +24,27 @@ import br.com.wdc.store.domain.user.User;
 
 /**
  * A signed-in user buys for themselves: the buyer is the user of the session, never one the request names. The
- * purchase and its items are recorded in the one transaction of the call.
+ * purchase and its items are recorded in the one transaction of the call, under the checkout id the client gave
+ * them: a checkout sent again answers the purchase it already made.
  */
 public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
+
+    private static final Pattern CHECKOUT_ID = Pattern.compile(Checkout.ID);
 
     @Override
     public Long run(PurchaseCreate action, ApiContext context) {
         var userId = context.requireUser().userId();
+        var checkoutId = action.checkoutId();
+        if (checkoutId == null || !CHECKOUT_ID.matcher(checkoutId).matches()) {
+            throw new ApiException(Api.Error.INVALID_INPUT, "checkoutId is 1 to 64 letters, digits, '-' or '_'",
+                    Map.of());
+        }
+        // the same checkout again (its answer was lost): the purchase it made, and nothing bought twice
+        var purchases = PurchaseRepository.BEAN.get();
+        var made = purchases.idOfCheckout(userId, checkoutId);
+        if (made != null) {
+            return made;
+        }
         List<PurchaseLine> lines = action.lines() == null ? List.of() : action.lines();
         if (lines.isEmpty() || lines.size() > PurchaseRepository.MAX_ITEMS) {
             throw new ApiException(PurchaseStructs.Error.INVALID_ITEM);
@@ -59,10 +77,8 @@ public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
                                     .withId(line.productId()))
                             .withAmount(line.quantity()));
         }
-        if (!PurchaseRepository.BEAN.get().insert(purchase)) {
-            throw new IllegalStateException("The purchase was not recorded");
-        }
-        return purchase.id();
+        // a copy of this checkout recorded meanwhile, by another transaction, is the purchase answered
+        return purchases.insertForCheckout(purchase, checkoutId);
     }
 
 }

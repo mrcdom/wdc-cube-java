@@ -284,6 +284,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
         admin.signIn("admin", "admin");
 
         var failure = Assert.assertThrows(ApiException.class, () -> new PurchaseCreate()
+                .withCheckoutId("zero-quantity")
                 .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0)))
                 .run(admin)
                 .purchaseId());
