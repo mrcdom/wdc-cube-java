@@ -54,7 +54,7 @@ The addresses can be changed with `STORE_NGINX`, `STORE_A`, `STORE_B` and `STORE
 
 ## Browser checks
 
-[`browser/`](browser) opens the web frontends in Chromium through nginx, with Playwright: React signs in, buys a product and sees the receipt, and offers a change of price to the administrator, who confirms it and closes the alert that says it is made, but not to a customer; the TeaVM remote shell signs in and shows Home; teavm.web signs in, buys and sees the receipt; the OpenAPI page signs in, shows the access token, and its protected calls carry it until it signs out. With the setup up:
+[`browser/`](browser) opens the web frontends in Chromium through nginx, with Playwright: React signs in, buys a product and sees the receipt, and offers a change of price to the administrator, who confirms it and closes the alert that says it is made, but not to a customer; the TeaVM remote shell signs in and shows Home; teavm.web signs in, buys and sees the receipt; on React, the TeaVM remote shell, teavm.web and the Flutter web remote shell, signing out asks first (No keeps Home, Yes returns to the sign-in) and so does removing a cart item (No keeps it, Yes removes it, and the emptied cart goes back to Home); the OpenAPI page signs in, shows the access token, and its protected calls carry it until it signs out. With the setup up:
 
 ```bash
 cd browser

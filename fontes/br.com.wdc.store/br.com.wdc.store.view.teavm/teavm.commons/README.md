@@ -34,6 +34,7 @@ br.com.wdc.store.view.teavm.commons/
 │   └── JsStringConsumer.java          # JS callback with a string parameter
 └── views/                             # One shared view per Scope, with its SCSS partial
     ├── cart/                          # CartSharedView, CartItemSharedView, _cart.scss
+    ├── dialog/                        # DialogSharedView (a confirmation or an alert over the content), _dialog.scss
     ├── home/                          # HomeSharedView, ProductsPanelSharedView, PurchasesPanelSharedView,
     │                                  # _products-panel.scss, _purchases.scss
     ├── login/                         # LoginSharedView, _login.scss

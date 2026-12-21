@@ -10,10 +10,12 @@ import java.util.Set;
 
 import com.codename1.system.Lifecycle;
 import com.codename1.ui.CN;
+import com.codename1.ui.Command;
 import com.codename1.ui.Container;
 import com.codename1.ui.Dialog;
 import com.codename1.ui.Display;
 import com.codename1.ui.Form;
+import com.codename1.ui.events.ActionEvent;
 import com.codename1.ui.layouts.BorderLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
@@ -128,6 +130,12 @@ public class StoreCn1RemoteApp extends Lifecycle {
         rootSlot = new Slot();
         form.add(BorderLayout.CENTER, rootSlot); // single, permanent child; survives resize
         form.addSizeChangedListener(e -> onResize());
+        form.setBackCommand(new Command("") {
+            @Override
+            public void actionPerformed(ActionEvent evt) {
+                onBack();
+            }
+        });
         form.show();
         // hideToolbar() requires the form to be attached (getComponentForm()): on desktop/javase it is null
         // before show() (on device it is not). Since runApp runs on the EDT and paint comes later, no flicker.
@@ -271,6 +279,16 @@ public class StoreCn1RemoteApp extends Lifecycle {
         com.codename1.ui.Container el = v.peekElement();
         if (el != null && el.getParent() != null) {
             el.getParent().removeComponent(el);
+        }
+    }
+
+    /** The device's Back key closes the dialog on screen; with none, it does nothing. */
+    private void onBack() {
+        Map<String, Object> browser = session != null ? session.scope(BridgeSession.BROWSER_VSID) : null;
+        String rv = browser != null ? Json.str(browser, "contentViewId") : "";
+        AbstractCn1View root = rv.isEmpty() ? null : views.get(rv);
+        if (root instanceof RootCn1View) {
+            ((RootCn1View) root).dismissDialog();
         }
     }
 

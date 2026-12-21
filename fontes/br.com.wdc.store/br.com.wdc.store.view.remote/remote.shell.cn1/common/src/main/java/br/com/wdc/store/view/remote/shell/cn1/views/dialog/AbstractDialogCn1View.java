@@ -81,8 +81,13 @@ public abstract class AbstractDialogCn1View extends AbstractCn1View {
     /** Adds the dialog's buttons to {@code actions}, built once. */
     protected abstract void addButtons(Container actions);
 
-    /** The dialog closed another way than by its buttons (a tap on the scrim). */
+    /** The dialog closed another way than by its buttons (a tap on the scrim, the device's Back key). */
     protected abstract void onDismiss();
+
+    /** Closes the dialog as a tap on the scrim does: the confirm answers no, the alert closes. */
+    public void dismiss() {
+        onDismiss();
+    }
 
     /** A button of the dialog, primary (filled) or not. */
     protected static Button button(String text, boolean primary, Runnable onClick) {

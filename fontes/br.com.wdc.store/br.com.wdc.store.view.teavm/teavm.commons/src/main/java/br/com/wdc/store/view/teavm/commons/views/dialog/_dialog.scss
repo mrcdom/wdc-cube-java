@@ -1,7 +1,7 @@
 @use "generated/tokens" as t;
 
 // =============================================================================
-// DIALOGS: a confirmation or an alert over the content (AbstractDialogView)
+// DIALOGS: a confirmation or an alert over the content (DialogSharedView)
 // =============================================================================
 .app-dialog-backdrop {
     position: fixed;

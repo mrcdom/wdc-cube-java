@@ -13,7 +13,10 @@ import br.com.wdc.store.view.swt.SwtApp;
 import br.com.wdc.store.view.swt.theme.Theme;
 import br.com.wdc.store.view.swt.util.I18n;
 
-/** A question, answered yes or no; closed any other way, the answer is no. */
+/**
+ * A question, answered yes or no; closed any other way, the answer is no. It reads its scope through {@link #title}
+ * and {@link #message}, which a view of a scope held elsewhere (the remote shell's) overrides.
+ */
 public class ConfirmViewSwt extends DialogViewSwt {
 
     public Supplier<ConfirmScope<Message>> scopeSupplier;
@@ -26,6 +29,18 @@ public class ConfirmViewSwt extends DialogViewSwt {
 
     private ConfirmScope<Message> scope() {
         return this.scopeSupplier != null ? this.scopeSupplier.get() : null;
+    }
+
+    /** The title the scope gives; {@code null} for the view's own. */
+    protected Message title() {
+        var scope = this.scope();
+        return scope != null ? scope.title.get() : null;
+    }
+
+    /** What is asked; {@code null} for nothing. */
+    protected Message message() {
+        var scope = this.scope();
+        return scope != null ? scope.message.get() : null;
     }
 
     @Override
@@ -47,15 +62,13 @@ public class ConfirmViewSwt extends DialogViewSwt {
 
     @Override
     protected String titleText() {
-        var scope = this.scope();
-        var title = scope != null ? scope.title.get() : null;
+        var title = this.title();
         return title != null ? I18n.text(title) : I18n.text(StoreMessages.DIALOG_CONFIRM_TITLE);
     }
 
     @Override
     protected String messageText() {
-        var scope = this.scope();
-        return I18n.text(scope != null ? scope.message.get() : null);
+        return I18n.text(this.message());
     }
 
     @Override

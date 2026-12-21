@@ -821,24 +821,40 @@ public class RemoteApplicationSupport {
 
     // :: Response Phase
 
-    private void writeAndSendResponse(Long requestId, List<RemoteViewImpl> dirtyViews) {
+    /**
+     * Writes a message and sends it. Writing it takes, as given to the client, the address, the storage's changes and
+     * what each view's scope had (its patch stamp). A message that fails before it goes out therefore leaves the
+     * session as after a reconnection: every view goes again whole, with the address and the live views, and the
+     * storage's changes wait for the next message — a later change of the same key wins over them.
+     */
+    void writeAndSendResponse(Long requestId, List<RemoteViewImpl> dirtyViews) {
         this.doUpdateHistory();
 
-        var strWriter = new StringWriter();
-        var json = new JsonExtensibleObjectOutput(new JsonWriter(strWriter));
+        var storageDelta = this.clientStorage.drainDeltas();
+        var pendingAnnouncedBefore = this.pendingAnnounced;
         try {
-            this.writeResponseJson(json, requestId, dirtyViews);
-        } finally {
-            json.flush();
-        }
+            var strWriter = new StringWriter();
+            var json = new JsonExtensibleObjectOutput(new JsonWriter(strWriter));
+            try {
+                this.writeResponseJson(json, requestId, dirtyViews, storageDelta);
+            } finally {
+                json.flush();
+            }
 
-        var jsonResponse = strWriter.toString();
-        if (jsonResponse.length() > 2) {
-            this.sendTextToClient(jsonResponse);
+            var jsonResponse = strWriter.toString();
+            if (jsonResponse.length() > 2) {
+                this.sendTextToClient(jsonResponse);
+            }
+        } catch (RuntimeException | Error e) {
+            this.pendingAnnounced = pendingAnnouncedBefore;
+            this.clientStorage.restoreDeltas(storageDelta);
+            this.resetForReconnect();
+            throw e;
         }
     }
 
-    private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, List<RemoteViewImpl> dirtyViews) {
+    private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, List<RemoteViewImpl> dirtyViews,
+            Map<String, Map<String, String>> storageDelta) {
         json.beginObject();
         {
             if (requestId != null) {
@@ -855,7 +871,6 @@ public class RemoteApplicationSupport {
             }
 
             // Client storage deltas
-            var storageDelta = this.clientStorage.drainDeltas();
             if (storageDelta != null) {
                 json.name("storage");
                 json.beginObject();
@@ -864,10 +879,11 @@ public class RemoteApplicationSupport {
                     json.beginObject();
                     for (var kv : scopeEntry.getValue().entrySet()) {
                         json.name(kv.getKey());
-                        if (kv.getValue() == null) {
+                        var wireValue = this.clientStorage.wireValue(kv.getValue());
+                        if (wireValue == null) {
                             json.nullValue();
                         } else {
-                            json.value(kv.getValue());
+                            json.value(wireValue);
                         }
                     }
                     json.endObject();
