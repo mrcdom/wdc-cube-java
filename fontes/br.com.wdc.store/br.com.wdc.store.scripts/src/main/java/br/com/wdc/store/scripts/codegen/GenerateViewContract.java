@@ -290,6 +290,21 @@ public final class GenerateViewContract {
 
     // :: Reading the scopes
 
+    /**
+     * Refuses two scopes with one {@code CLASS_ID}: a client draws a view by the component registered under its id, so
+     * the second would be drawn by the first one's.
+     */
+    public static void requireOwnClassIds(List<ScopeContract> scopes) {
+        var byClassId = new HashMap<String, Class<?>>();
+        for (var scope : scopes) {
+            var first = byClassId.putIfAbsent(scope.classId(), scope.type());
+            if (first != null) {
+                throw new IllegalStateException(scope.type().getName() + " declares the CLASS_ID " + scope.classId()
+                        + " of " + first.getName() + ": each scope needs its own");
+            }
+        }
+    }
+
     /** The presentation's scopes with a {@code CLASS_ID}, by class name, and the structures they carry. */
     public static Contract contract(Path fontes) {
         var model = new ViewContractModel(new SourceDocs(SOURCES.stream().map(fontes::resolve).toList()));
@@ -310,6 +325,7 @@ public final class GenerateViewContract {
             out.add(new ScopeContract(type, classId, model.docOf(type), List.copyOf(events), model.stateOf(type)));
         }
         out.sort(Comparator.comparing((ScopeContract s) -> s.type().getName()));
+        requireOwnClassIds(out);
         var structs = new ArrayList<>(model.structs.values());
         structs.sort(Comparator.comparing((Struct s) -> s.type().getName()));
         return new Contract(List.copyOf(out), List.copyOf(structs));

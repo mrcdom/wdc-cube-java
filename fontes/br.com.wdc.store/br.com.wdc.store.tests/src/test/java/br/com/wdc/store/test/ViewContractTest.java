@@ -2,16 +2,21 @@ package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.cube.remote.RemoteBrowserPresenter;
 import br.com.wdc.store.scripts.codegen.GenerateViewContract;
 
 /**
@@ -58,6 +63,22 @@ public class ViewContractTest {
             for (var event : scope.events()) {
                 assertTrue(scope.name() + " repeats the code " + event.code(), codes.add(event.code()));
             }
+        }
+    }
+
+    @Test
+    public void twoScopesWithOneClassId_areRefused_andNoneTakesTheBrowsers() {
+        var scopes = GenerateViewContract.contract(FONTES).scopes();
+        var copy = new GenerateViewContract.ScopeContract(ViewContractTest.class, scopes.get(0).classId(), null,
+                List.of(), null);
+        var withCopy = new ArrayList<>(scopes);
+        withCopy.add(copy);
+        var refused = assertThrows(IllegalStateException.class, () -> GenerateViewContract.requireOwnClassIds(withCopy));
+        assertTrue(refused.getMessage(), refused.getMessage()
+                .contains(scopes.get(0).type().getName()));
+        for (var scope : scopes) {
+            assertNotEquals(scope.name() + " takes the browser's class id", RemoteBrowserPresenter.BrowserScope.CLASS_ID,
+                    scope.classId());
         }
     }
 

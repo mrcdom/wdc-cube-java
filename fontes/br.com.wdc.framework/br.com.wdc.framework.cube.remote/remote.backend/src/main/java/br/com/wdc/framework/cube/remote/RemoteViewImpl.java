@@ -78,13 +78,23 @@ public class RemoteViewImpl {
         return new RemoteViewImpl(app, scope, classIdOf(scope.getClass()));
     }
 
-    private static String classIdOf(Class<?> scopeClass) {
-        try {
-            var field = scopeClass.getField("CLASS_ID");
-            return (String) field.get(null);
-        } catch (ReflectiveOperationException | ClassCastException caught) {
-            throw new IllegalStateException(scopeClass.getName() + " declares no public static String CLASS_ID", caught);
+    /** Each scope class's {@code CLASS_ID}, read once. */
+    private static final ClassValue<String> CLASS_IDS = new ClassValue<>() {
+        @Override
+        protected String computeValue(Class<?> scopeClass) {
+            try {
+                return (String) scopeClass.getField("CLASS_ID")
+                        .get(null);
+            } catch (ReflectiveOperationException | ClassCastException caught) {
+                throw new IllegalStateException(scopeClass.getName() + " declares no public static String CLASS_ID",
+                        caught);
+            }
         }
+    };
+
+    /** The {@code CLASS_ID} the scope class declares (a {@code public static final String}). */
+    static String classIdOf(Class<?> scopeClass) {
+        return CLASS_IDS.get(scopeClass);
     }
 
     public String instanceId() {
