@@ -7,6 +7,7 @@ package br.com.wdc.store.persistence.impl.scheme;
 
 import br.com.wdc.store.persistence.impl.scheme.tables.EnAuthNonce;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnLoginFailure;
+import br.com.wdc.store.persistence.impl.scheme.tables.EnPersistentLogin;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnProduct;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnPurchase;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnPurchaseitem;
@@ -33,6 +34,8 @@ public class Public extends SchemaImpl {
     public final EnAuthNonce EN_AUTH_NONCE = EnAuthNonce.EN_AUTH_NONCE;
 
     public final EnLoginFailure EN_LOGIN_FAILURE = EnLoginFailure.EN_LOGIN_FAILURE;
+
+    public final EnPersistentLogin EN_PERSISTENT_LOGIN = EnPersistentLogin.EN_PERSISTENT_LOGIN;
 
     public final EnProduct EN_PRODUCT = EnProduct.EN_PRODUCT;
 
@@ -69,6 +72,7 @@ public class Public extends SchemaImpl {
         return Arrays.asList(
             EnAuthNonce.EN_AUTH_NONCE,
             EnLoginFailure.EN_LOGIN_FAILURE,
+            EnPersistentLogin.EN_PERSISTENT_LOGIN,
             EnProduct.EN_PRODUCT,
             EnPurchase.EN_PURCHASE,
             EnPurchaseitem.EN_PURCHASEITEM,

@@ -9,10 +9,9 @@ public final class SignOutImpl implements ApiImpl<SignOut, Void>, ApiImpl.OwnTra
 
     @Override
     public Void run(SignOut action, ApiContext context) {
-        var token = action.refreshToken() == null ? null : action.refreshToken().token();
-        if (token != null && !token.isBlank()) {
-            Sessions.service().logout(token);
-        }
+        var refreshToken = action.refreshToken();
+        Sessions.service().logout(refreshToken == null || refreshToken.isBlank() ? null : refreshToken,
+                action.persistentToken());
         return null;
     }
 

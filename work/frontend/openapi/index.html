@@ -91,6 +91,7 @@
     // ── Session state ───────────────────────────────────────────────────────
     const RENEW_BEFORE_MS = 60_000;  // the access token is renewed a minute before it expires
     let refreshTokenStr = null;
+    let persistentTokenStr = null;
     let accessTokenStr = null;
     let renewTimer = null;
 
@@ -120,6 +121,7 @@
     function useTokens(signedIn) {
       accessTokenStr = signedIn.accessToken;
       if (signedIn.refreshToken) refreshTokenStr = signedIn.refreshToken;
+      if (signedIn.persistentToken) persistentTokenStr = signedIn.persistentToken;
       ui.preauthorizeApiKey('bearer', accessTokenStr);
       $('inp-token').value = accessTokenStr;
       clearTimeout(renewTimer);
@@ -135,6 +137,7 @@
     function forgetTokens() {
       clearTimeout(renewTimer);
       refreshTokenStr = null;
+      persistentTokenStr = null;
       accessTokenStr = null;
       $('inp-token').value = '';
       $('token-expiry').textContent = '';
@@ -189,8 +192,8 @@
     }
 
     async function doLogout() {
-      if (refreshTokenStr) {
-        await postJson('/api/auth/logout', { token: refreshTokenStr }).catch(() => {});
+      if (refreshTokenStr || persistentTokenStr) {
+        await postJson('/api/auth/logout', { refreshToken: refreshTokenStr, persistentToken: persistentTokenStr }).catch(() => {});
       }
       forgetTokens();
       setStatus('', 'Not signed in');

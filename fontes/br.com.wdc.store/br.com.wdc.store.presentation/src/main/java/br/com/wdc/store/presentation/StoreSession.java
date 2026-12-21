@@ -30,6 +30,8 @@ public final class StoreSession implements ApiSession {
     private final Object renewing = new Object();
     private String accessToken;
     private String refreshToken;
+    /** The persistent token the session started with, when the client keeps the user signed in: a sign-out ends it. */
+    private String persistentToken;
 
     @Override
     public synchronized String accessToken() {
@@ -102,10 +104,10 @@ public final class StoreSession implements ApiSession {
                 .run(ApiSession.ANONYMOUS)
                 .signedIn();
         if (!response.serverIsAuthentic(signedIn.serverSignature())) {
-            quietlySignOut(signedIn.refreshToken());
+            quietlySignOut(signedIn.refreshToken(), signedIn.persistentToken());
             throw new IllegalStateException("The server could not prove it holds the user's credentials");
         }
-        start(signedIn);
+        start(signedIn, signedIn.persistentToken());
         return signedIn;
     }
 
@@ -127,28 +129,35 @@ public final class StoreSession implements ApiSession {
             }
             throw refused;
         }
-        start(signedIn);
+        start(signedIn, persistentToken);
         return signedIn.user();
     }
 
-    /** Ends the session, here and on the server; a server that cannot be reached leaves it to expire there. */
+    /**
+     * Ends the session, here and on the server, and the persistent sign-in it started with: a copy of its token kept
+     * elsewhere signs no one in afterwards. A server that cannot be reached leaves them to expire there.
+     */
     public void signOut() {
         String refresh;
+        String persistent;
         synchronized (this) {
             refresh = refreshToken;
+            persistent = persistentToken;
             accessToken = null;
             refreshToken = null;
+            persistentToken = null;
         }
-        if (refresh != null) {
-            quietlySignOut(refresh);
+        if (refresh != null || persistent != null) {
+            quietlySignOut(refresh, persistent);
         }
     }
 
     // :: Internal
 
-    private synchronized void start(SignedIn signedIn) {
+    private synchronized void start(SignedIn signedIn, String persistent) {
         accessToken = signedIn.accessToken();
         refreshToken = signedIn.refreshToken();
+        persistentToken = persistent;
     }
 
     private synchronized void end(String refresh) {
@@ -158,10 +167,11 @@ public final class StoreSession implements ApiSession {
         }
     }
 
-    private static void quietlySignOut(String refresh) {
+    private static void quietlySignOut(String refresh, String persistent) {
         try {
             new SignOut()
-                    .withRefreshToken(new SessionToken(refresh))
+                    .withRefreshToken(refresh)
+                    .withPersistentToken(persistent)
                     .run(ApiSession.ANONYMOUS);
         } catch (RuntimeException failed) {
             LOG.warn("The session could not be ended on the server: {}", failed.toString());

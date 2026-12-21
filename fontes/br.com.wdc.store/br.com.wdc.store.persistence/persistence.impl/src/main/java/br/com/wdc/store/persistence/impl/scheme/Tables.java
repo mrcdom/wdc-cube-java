@@ -7,6 +7,7 @@ package br.com.wdc.store.persistence.impl.scheme;
 
 import br.com.wdc.store.persistence.impl.scheme.tables.EnAuthNonce;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnLoginFailure;
+import br.com.wdc.store.persistence.impl.scheme.tables.EnPersistentLogin;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnProduct;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnPurchase;
 import br.com.wdc.store.persistence.impl.scheme.tables.EnPurchaseitem;
@@ -20,6 +21,8 @@ public class Tables {
     public static final EnAuthNonce EN_AUTH_NONCE = EnAuthNonce.EN_AUTH_NONCE;
 
     public static final EnLoginFailure EN_LOGIN_FAILURE = EnLoginFailure.EN_LOGIN_FAILURE;
+
+    public static final EnPersistentLogin EN_PERSISTENT_LOGIN = EnPersistentLogin.EN_PERSISTENT_LOGIN;
 
     public static final EnProduct EN_PRODUCT = EnProduct.EN_PRODUCT;
 

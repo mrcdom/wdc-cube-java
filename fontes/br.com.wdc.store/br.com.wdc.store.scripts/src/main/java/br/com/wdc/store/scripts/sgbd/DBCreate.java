@@ -107,6 +107,10 @@ public class DBCreate {
 			createTableAuthNonce();
 		}
 
+		if (!existingTables.contains("EN_PERSISTENT_LOGIN")) {
+			createTablePersistentLogin();
+		}
+
 		upgradePasswordsToVerifiers();
 		upgradeLoginKeys();
 		productNameAsWritten();
@@ -193,6 +197,25 @@ public class DBCreate {
 				    CONSTRAINT PK_AUTH_NONCE PRIMARY KEY (NONCE)
 				)""");
 		dsl.execute("CREATE INDEX IX_AUTH_NONCE_EXPIRES ON EN_AUTH_NONCE (EXPIRES_AT)");
+	}
+
+	/**
+	 * The persistent sign-ins ({@code PersistentLogins}): what lets a client sign the user in again on its next run. Each
+	 * is a random token the server knows only by its SHA-256 ({@code TOKEN_HASH}, Base64); the row says whose it is,
+	 * what the user was when it was given ({@code STAMP}, which never leaves the server) and until when it is good
+	 * (UTC). No foreign key, as the sessions': a user's rows go when the user changes or is deleted.
+	 */
+	private void createTablePersistentLogin() {
+		dsl.execute("""
+				CREATE TABLE EN_PERSISTENT_LOGIN (
+				    TOKEN_HASH VARCHAR(64) NOT NULL,
+				    USERID BIGINT NOT NULL,
+				    STAMP VARCHAR(64) NOT NULL,
+				    EXPIRES_AT TIMESTAMP NOT NULL,
+				    CONSTRAINT PK_PERSISTENT_LOGIN PRIMARY KEY (TOKEN_HASH)
+				)""");
+		dsl.execute("CREATE INDEX IX_PERSISTENT_LOGIN_USER ON EN_PERSISTENT_LOGIN (USERID)");
+		dsl.execute("CREATE INDEX IX_PERSISTENT_LOGIN_EXPIRES ON EN_PERSISTENT_LOGIN (EXPIRES_AT)");
 	}
 
 	// -- Upgrades of older databases --

@@ -13,7 +13,7 @@ public final class SessionResumeImpl implements ApiImpl<SessionResume, SignedIn>
         AddressRateLimit.AUTH.check(context.clientAddress());
         var token = Sessions.required(action.persistentToken() == null ? null : action.persistentToken().token(),
                 "token");
-        return Sessions.signedIn(Sessions.service().loginWithPersistentToken(token), null);
+        return Sessions.signedIn(Sessions.service().loginWithPersistentToken(token));
     }
 
 }

@@ -53,9 +53,9 @@ Implement `AuthenticationService` and register it in `AuthenticationService.BEAN
 | `challenge(userName)` | A single-use nonce for that user, and the salt and iterations of its verifier (made-up but stable for an unknown user) |
 | `login(userName, proof, nonce)` | Checks the client's proof against the verifier (`Scram.verifyProof`) and opens a session: access token, refresh token, the session's public key and the server's signature, which the client checks (`Scram.ClientResponse.serverIsAuthentic`). May throw `TooManyRequestsException` when the account must wait |
 | `refresh(refreshToken)` | Renews the tokens |
-| `logout(refreshToken)` | Ends the session of that device |
+| `logout(refreshToken, persistentToken)` | Ends the session of that device, and forgets its persistent token |
 | `resolveToken(jwt)` | The `SecurityContext` of a bearer token, or `null` |
-| `createPersistentToken(...)` / `loginWithPersistentToken(...)` | "Remember me" for the remote hosts |
+| `login(..., persistent)` / `loginWithPersistentToken(...)` | "Remember me": a sign-in asked to be persistent answers a random token, whose digest the server keeps; the token starts a new session while the user stays as it was |
 
 The client's side is `Scram.respond(userName, password, challenge)`: the proof to send and the signature to expect. `PasswordVerifiers.fromPassword` makes the verifier to store, with a fresh salt and `ScramVerifier.DEFAULT_ITERATIONS` (4096); `PasswordVerifiers.fromDigest` converts a stored `PasswordUtil.hashPassword` digest into the verifier of the same password.
 
