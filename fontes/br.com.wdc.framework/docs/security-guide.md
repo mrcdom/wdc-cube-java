@@ -112,7 +112,7 @@ A role check reads `context.requireUser().roles()`. Project only what the screen
 
 ### 3.3 Answer by error codes
 
-An expected failure is an item of an enum implementing `ApiError`, with its HTTP status (`PurchaseStructs.Error.NOT_FOUND`, 404). Throw `ApiException(item, params)`; declare the items an action may answer in its REST call (`.errors(...)`), and the client throws them back as the same `ApiException`. `ApiInvoker` maps the rest: an `AccessDeniedException` to `Api.Error.FORBIDDEN` (403), a database out of reach (`OfflineException`) to `Api.Error.UNAVAILABLE` (503), anything else to `Api.Error.INTERNAL` (500), with the detail only in the server's log.
+An expected failure is an item of an enum implementing `ApiError`, with its HTTP status (`PurchaseStructs.Error.NOT_FOUND`, 404). Throw `ApiException(item, params)`; declare the items an action may answer in its REST call (`.errors(...)`), and the client throws them back as the same `ApiException`. `ApiInvoker` maps the rest: an `AccessDeniedException` to `Api.Error.FORBIDDEN` (403), a database out of reach (`OfflineException`) to `Api.Error.UNAVAILABLE` (503), anything else to `Api.Error.INTERNAL` (500), with the detail only in the server's log. An item the action does not declare is the server's mistake, and goes out as `Api.Error.INTERNAL` too; a client that gets a code it does not know (a newer server) takes it as `Api.Error.INTERNAL`, and a gateway's answer without a failure body (502, 503, 504) as `Api.Error.UNAVAILABLE`, so the screen shows the text of a code, never what the server wrote for its log.
 
 ### 3.4 Writes and their transaction
 

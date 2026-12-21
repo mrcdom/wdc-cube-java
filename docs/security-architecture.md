@@ -143,7 +143,7 @@ The access token travels as `Authorization: Bearer <token>` on every action over
 1. it resolves the token to its session's user (`AuthenticationService.resolveToken`) — a token whose session ended resolves to none;
 2. an action not marked `@Public` is refused without a user: `api.SESSION_EXPIRED` (401), before its request is read. The public ones are the sign-in actions and the product image;
 3. it puts the user in `SecurityContext.CURRENT` while the implementation runs, and hands it the `ApiContext` (the user, the session, the client's address);
-4. it turns failures into the API's errors: an `AccessDeniedException` from the domain into `api.FORBIDDEN` (403), the database out of reach into `api.UNAVAILABLE` (503), anything unexpected into `api.INTERNAL` (500), with the detail only in the server's log.
+4. it turns failures into the API's errors: an `AccessDeniedException` from the domain into `api.FORBIDDEN` (403), the database out of reach into `api.UNAVAILABLE` (503), anything unexpected, or an item of a subject the action does not declare, into `api.INTERNAL` (500), with the detail only in the server's log.
 
 ### The store's rules
 

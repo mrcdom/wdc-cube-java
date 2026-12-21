@@ -20,8 +20,9 @@ import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
  * Each call carries the session's access token in {@code Authorization: Bearer}, and a write carries a new
  * {@value Api#REQUEST_ID_HEADER}, so the server carries it out once however many times it arrives. An access token
  * refused as expired is renewed once through the session, and the call made again. A failure is thrown again as the
- * {@link ApiException} of the item the action declared, or of {@link Api.Error}; any other answer is a mismatch between
- * the client and the server, and an {@link IllegalStateException}.
+ * {@link ApiException} of the item the action declared, or of {@link Api.Error}. Any other failure is the server's
+ * mistake, or a mismatch between the client and the server: {@link Api.Error#INTERNAL}, with what came in its message,
+ * for the log; a gateway's answer without a failure body (502, 503, 504) is {@link Api.Error#UNAVAILABLE}.
  */
 public class RestHttpCall implements HttpCall {
 
@@ -167,12 +168,14 @@ public class RestHttpCall implements HttpCall {
         private RuntimeException failureOf(int status, String contentType, byte[] bytes) {
             var failure = failureBodyOf(contentType, bytes);
             if (failure == null || failure.code() == null) {
-                return new IllegalStateException(method + " " + path + " answered " + status + " without a failure body");
+                var error = status == 502 || status == 503 || status == 504 ? Api.Error.UNAVAILABLE : Api.Error.INTERNAL;
+                return new ApiException(error, method + " " + path + " answered " + status + " without a failure body",
+                        Map.of());
             }
             var item = itemOf(failure.code());
             if (item == null) {
-                return new IllegalStateException(method + " " + path + " answered " + failure.code()
-                        + ", which the action does not declare: " + failure.message());
+                return new ApiException(Api.Error.INTERNAL, method + " " + path + " answered " + failure.code()
+                        + ", which the action does not declare: " + failure.message(), Map.of());
             }
             return new ApiException(item, failure.message(), failure.params());
         }

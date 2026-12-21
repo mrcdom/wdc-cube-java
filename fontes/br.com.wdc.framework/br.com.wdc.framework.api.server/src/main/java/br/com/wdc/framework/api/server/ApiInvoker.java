@@ -70,7 +70,9 @@ public final class ApiInvoker {
             return new Answer(body, Map.copyOf(context.answerHeaders()), Duration.ofNanos(System.nanoTime() - started));
         } catch (ApiException failure) {
             if (!model.declares(failure.error())) {
-                LOG.warn("{} answered {}, which it does not declare", model.describe(), failure.code());
+                // a failure the action does not declare is the server's mistake: the client is told it as one
+                LOG.error(model.describe() + " answered " + failure.code() + ", which it does not declare", failure);
+                throw new ApiException(Api.Error.INTERNAL, Api.Error.INTERNAL.message(), failure);
             }
             throw failure;
         } catch (OfflineException offline) {
