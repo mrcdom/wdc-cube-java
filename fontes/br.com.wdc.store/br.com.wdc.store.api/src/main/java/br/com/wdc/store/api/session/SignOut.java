@@ -35,22 +35,22 @@ public class SignOut {
 
     /** The refresh token of the session to end. */
     public SignOut withRefreshToken(String refreshToken) {
-        this.tokens = new Tokens(refreshToken, this.tokens.persistentToken());
+        this.tokens = new Tokens(refreshToken, this.persistentToken());
         return this;
     }
 
     public String refreshToken() {
-        return tokens.refreshToken();
+        return tokens != null ? tokens.refreshToken() : null;
     }
 
     /** The persistent token of the sign-in to end, when the client kept one. */
     public SignOut withPersistentToken(String persistentToken) {
-        this.tokens = new Tokens(this.tokens.refreshToken(), persistentToken);
+        this.tokens = new Tokens(this.refreshToken(), persistentToken);
         return this;
     }
 
     public String persistentToken() {
-        return tokens.persistentToken();
+        return tokens != null ? tokens.persistentToken() : null;
     }
 
     @Operation(summary = "Ends a session")
