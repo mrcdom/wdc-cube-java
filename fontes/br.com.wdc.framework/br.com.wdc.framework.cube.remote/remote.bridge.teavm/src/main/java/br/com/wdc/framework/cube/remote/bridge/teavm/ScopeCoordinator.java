@@ -6,14 +6,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import org.teavm.jso.JSBody;
 import org.teavm.jso.browser.Location;
 import org.teavm.jso.browser.Storage;
 import org.teavm.jso.browser.Window;
 import org.teavm.jso.dom.html.HTMLElement;
 
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Console;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Cookies;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.WebCrypto;
+import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsStringConsumer;
+import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Timers;
 
 /**
  * Core coordinator that manages:
@@ -59,7 +60,8 @@ public class ScopeCoordinator {
 
     // -- Public fields --
 
-    public final String id;
+    /** The session id: the tab's, kept in its session storage; empty until the host gives a tab with none its own. */
+    public String id;
     public final Map<String, ViewScope> viewMap = new LinkedHashMap<>();
     public boolean isConnected = false;
     public String path = "";
@@ -83,21 +85,9 @@ public class ScopeCoordinator {
     private ScopeCoordinator(String syncNamespace) {
         viewMap.put(BROWSER_VSID, new ViewScope(BROWSER_VSID));
 
-        String appIdFromCookie = Cookies.get("app_id");
-        if (appIdFromCookie != null && !appIdFromCookie.isEmpty()) {
-            Cookies.remove("app_id");
-        }
-
-        String appId = Storage.getSessionStorage().getItem("app_id");
-        if (appId == null || appId.isEmpty()) {
-            appId = appIdFromCookie;
-            if (appId != null && !appId.isEmpty()) {
-                Storage.getSessionStorage().setItem("app_id", appId);
-            } else {
-                appId = generateId() + ".fake";
-            }
-        }
-        this.id = appId;
+        // The tab's session id survives F5; a tab with none asks the host for its own when it starts
+        String stored = Storage.getSessionStorage().getItem("app_id");
+        this.id = stored != null ? stored : "";
 
         // syncNamespace (e.g. '~rt:') qualifies keys for WebSocket sync and isolates
         // the shell's data from other shells on the same origin.
@@ -127,6 +117,10 @@ public class ScopeCoordinator {
     }
 
     public void start() {
+        if (id.isEmpty()) {
+            newSessionId(1000, this::start);
+            return;
+        }
         Console.log("App ID: " + id);
 
         assureContextExchangerIsConnected();
@@ -149,7 +143,7 @@ public class ScopeCoordinator {
     }
 
     public void assureContextExchangerIsConnected() {
-        contextExchanger.open(reconnectController.url);
+        contextExchanger.open(reconnectController.url());
     }
 
     // -- Storage --
@@ -442,12 +436,33 @@ public class ScopeCoordinator {
         return hash != null ? hash : "";
     }
 
-    private static String generateId() {
-        var bytes = WebCrypto.getRandomBytes(16);
-        var sb = new StringBuilder(32);
-        for (var b : bytes) {
-            sb.append(String.format("%02x", b & 0xFF));
-        }
-        return sb.toString();
+    /**
+     * Asks the host for a session id ({@code /api/session/init}), each answer another: two pages that load at the same
+     * instant never share one. A host that does not answer (unreachable, or full) is asked again, waiting longer each
+     * time, up to 30 s.
+     */
+    private void newSessionId(int wait, Runnable then) {
+        requestSessionId(appId -> {
+            if (!appId.isEmpty()) {
+                this.id = appId;
+                Storage.getSessionStorage().setItem("app_id", appId);
+                then.run();
+            } else {
+                Timers.setTimeout((Timers.TimerCallback) () -> newSessionId(Math.min(wait * 2, 30_000), then), wait);
+            }
+        });
     }
+
+    /** Calls back with the session id the host gives, or with an empty string when it gives none. */
+    @JSBody(params = { "callback" }, script = """
+            fetch('/api/session/init', { cache: 'no-store' })
+                .then(function(answer) { return answer.ok ? answer.json() : {}; })
+                .then(function(json) {
+                    callback(json && typeof json.appId === 'string' ? json.appId : '');
+                }, function(e) {
+                    console.warn('[session] no session id from the host:', e);
+                    callback('');
+                });
+            """)
+    private static native void requestSessionId(JsStringConsumer callback);
 }

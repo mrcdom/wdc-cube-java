@@ -42,6 +42,11 @@ public final class DispatcherController {
     private static final int CLOSE_UNSUPPORTED_PROTOCOL = 4002;
     private static final int CLOSE_CAPACITY_EXCEEDED = 4003;
     private static final int CLOSE_SESSION_REPLACED = 4004;
+    /**
+     * The session could not be made (its first navigation failed): the client reconnects, as after any drop, and its
+     * next bootstrap — with what it stores and the address it is at — makes it again.
+     */
+    private static final int CLOSE_SESSION_NOT_MADE = 1011;
 
     /** The versions of the remote protocol this host speaks. */
     public static final int PROTOCOL = 2;
@@ -268,7 +273,17 @@ public final class DispatcherController {
                 try {
                     var bootstrap = takeBootstrap(ctx);
                     var existing = registry.get(appId);
-                    RemoteApplication app = getOrCreateApp(existing, request);
+                    RemoteApplication app;
+                    try {
+                        app = getOrCreateApp(existing, request);
+                    } catch (CapacityExceededException full) {
+                        throw full;
+                    } catch (RuntimeException notMade) {
+                        LOG.error("The session " + RemoteAppSecurity.logName(this.appId)
+                                + " could not be made: the client reconnects to make it again", notMade);
+                        ctx.closeSession(CLOSE_SESSION_NOT_MADE, "session_not_made");
+                        return;
+                    }
                     var clientStorage = app.getSupport()
                             .getClientStorage();
                     if (app != existing && !bootstrap) {

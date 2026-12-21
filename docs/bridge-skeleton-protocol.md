@@ -117,33 +117,15 @@ The server keeps **one** secret: the **signing key**, at least 32 random bytes, 
 
 ---
 
-## 5. Entry Modes (Session Bootstrap)
+## 5. Obtaining the `appId` (`GET /api/session/init`)
 
-There are **two modes** for obtaining the `appId`. Both converge on the same WebSocket protocol. A client must support at least one of them.
-
-### 5.1 Browser Mode (Cookie Planted by the Page)
-
-For clients that load an HTML page served by the Host. Before serving `/{ctx}/index.html`, the server (`before` handler) plants one cookie:
-
-| Cookie | Value | MaxAge | Notes |
-|---|---|---|---|
-| `app_id` | `appId` (§3) | `10` (seconds) | Session identity, short-lived. |
-
-Anti-cache headers: `Cache-Control: no-cache, no-store`, `Pragma: no-cache`, `Expires: 0`.
-
-The cookie's `Secure` attribute is only set when the request is HTTPS (header `X-Forwarded-Proto == "https"` behind a proxy, or the `https` scheme). **Platform requirement:** over plain HTTP, browsers (e.g. Firefox) reject `Secure` cookies, which would throw the session into a `4001`/reload loop. That is why `Secure` is conditional on the actual transport being HTTPS.
-
-The client reads the cookie and **removes it** (path `/`).
-
-### 5.2 Explicit Init Mode (`GET /api/session/init`)
-
-For clients that have no page cookies (typically desktop and mobile applications). Endpoint:
+Every client obtains its `appId` from the init endpoint: a browser page whose tab holds none (its session storage keeps it across F5), and a desktop or mobile application. Each call answers another `appId`, so two pages that load at the same instant — a browser restoring its tabs — never share one; a value shared through the page, such as a cookie, could be read by both, and one would then take the other's session over (`4004`).
 
 ```
 GET /api/session/init          (and also GET /{ctx}/api/session/init)
 ```
 
-Identical anti-cache headers. Responses:
+Anti-cache headers: `Cache-Control: no-cache, no-store`, `Pragma: no-cache`, `Expires: 0` (the host sends them for `/{ctx}/index.html` too). Responses:
 
 - **Capacity reached:** HTTP `503` with body `{"error":"capacity_exceeded"}`.
 - **OK:** HTTP `200`, `Content-Type: application/json`, body:
@@ -152,7 +134,7 @@ Identical anti-cache headers. Responses:
 { "appId": "<appId>" }
 ```
 
-No cookie or authentication header is required for this call.
+No cookie or authentication header is required for this call. A browser client that gets no `appId` (the host unreachable, or full) asks again, waiting longer each time (up to 30 s), before it opens the WebSocket.
 
 ---
 
@@ -397,6 +379,7 @@ They use the range reserved for applications (`4000–4999`):
 | `4001` | `reload_required` | Invalid/forged `appId`, or a handshake with an invalid `clientKey`. The client **must** discard the persisted `appId` and reload/restart to obtain a new `appId`. |
 | `4002` | `unsupported_protocol` | The handshake did not carry a protocol version the server speaks; it was answered with `{"error": "unsupported-protocol", "protocols": [...]}` (§6.1). The client **must not** reconnect: it tells the user the page (or app) is out of date. |
 | `4003` | `capacity_exceeded` | Server at its session limit. Equivalent to the init endpoint's HTTP `503 {"error":"capacity_exceeded"}`. |
+| `1011` | `session_not_made` | The session could not be made from the message (its first navigation failed). The client reconnects as after any drop, waiting longer each time; its next bootstrap, with its storage and the address it is at, makes the session again. |
 | `4004` | `session_replaced` | Another connection took the session over — a duplicated tab, another window, the same page reloaded (§7.2). The client **must not** reconnect, which would take the session back from the other: it stops and tells the user that the page was opened elsewhere, to be reloaded to continue there. |
 
 A client acts on a close code only when it comes on its **current** connection: one it let go of already — dropped and replaced by a reconnection — may be closed late by the server, and what it says is about no page.
@@ -545,7 +528,7 @@ The goal is that, for the user, an F5 (or a reconnection) is imperceptible: same
 ### 15.2 Sequence (Browser Mode)
 
 1. The page reloads; the client is rebuilt.
-2. **Retrieves `appId`:** reads the `app_id` cookie (if the server planted a new one) and removes it; then **prioritizes** the value in session storage. Since that storage survives F5, the **same `appId`** is reused. If there is neither a cookie nor a persisted value, it generates a local id marked as "fake".
+2. **Retrieves `appId`:** the value in session storage. Since that storage survives F5, the **same `appId`** is reused. A tab with none (a new tab) obtains its own from the init endpoint (§5).
 3. **Retrieves the request counter** → restores the `requestId` sequence.
 4. **Security:** the secure storage is decrypted again using the at-rest encryption key persisted locally (which survives F5).
 5. **Reconnects the WebSocket** to `/dispatcher/{appId}`; on open, does the handshake (§6), then sends the bootstrap `storage`, ciphered with the new connection key, and flushes pending requests.
@@ -619,19 +602,18 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 - WebSocket path `/dispatcher/{appId}` and (optional) `wdc` subprotocol.
 - Message fields in both directions (§8, §9), including `"#"` in the scope and `"<vsid>:<eventCode>"` in `event`, parsed on the **last** `:`.
 - Whole scopes and patches (§11.1): `"~": true` marks a patch, merged field by field, `null` removing the field.
-- Reserved event codes (`-1`, `-2`, `1`, `2`) and close codes (`4001`, `4002`, `4003`, `4004`).
+- Reserved event codes (`-1`, `-2`, `1`, `2`) and close codes (`1011`, `4001`, `4002`, `4003`, `4004`).
 - Three storage scopes (`session`, `persistent`, `persistent-secure`), with in-transit encryption for **all** of them and `secure` as an at-rest hint.
 - URL fragment signature (`sign`) — the client must **never** try to navigate to unsigned paths; it only echoes the `p.path` it received.
 
 **What is free per platform:**
-- How to obtain the `appId`: the cookie (browser mode) **or** the init endpoint (explicit mode). A desktop/mobile client typically uses the **explicit init mode**.
 - Backing of the storage scopes: on desktop/mobile, `session` = memory; `persistent` = file/preferences; `persistent-secure` = the platform's secret vault (Keychain on macOS/iOS, KeyStore on Android, an equivalent secret store on desktop).
 - Reconnection: implement backoff and `appId` reuse (parity with the browser) **or** recreate the session via a new init.
 - Rendering: the view reads its scope (indexed by vsid) and emits events via `submit(vsid, eventCode, formData)`; the UI technology is irrelevant to the protocol.
 
 **Platform requirements to observe:**
-- **Browser:** native cryptography usually requires a secure context (HTTPS/localhost); over plain HTTP, an own implementation of the primitives is needed, with identical parameters. `Secure` cookies only work over HTTPS. Route reflection uses the URL hash (`#`).
-- **Desktop/mobile:** with no page cookies, use the init endpoint; use the platform's secret vault for `persistent-secure`; persist `appId`/request counter for transparent reconnection.
+- **Browser:** native cryptography usually requires a secure context (HTTPS/localhost); over plain HTTP, an own implementation of the primitives is needed, with identical parameters. Route reflection uses the URL hash (`#`).
+- **Desktop/mobile:** use the platform's secret vault for `persistent-secure`; persist `appId`/request counter for transparent reconnection.
 
 **Known pitfalls:**
 - Nothing but the handshake may go out before the handshake answer: not a ping, not a request. Queue them.
@@ -658,13 +640,13 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Init endpoint | `GET /api/session/init` → `{appId}` |
 | WebSocket endpoint | `ws(s)://host/dispatcher/{appId}` |
 | WS subprotocol | `wdc` (optional) |
-| Cookie (browser mode) | `app_id` (MaxAge 10s) |
+| Session id endpoint | `GET /api/session/init` → `{"appId": "..."}` |
 | Keys persisted on the client (browser) | `app_id`, `req_seq` (in session storage) |
 | Storage scopes on the wire | `session`, `persistent`, `persistent-secure` |
 | Storage namespace prefix | `~<shellId>:` (e.g. `~rr:`) |
 | Storage key prefix reserved to `persistent-secure` | `sec.` |
 | Reserved eventCodes | `-1` start, `-2` historyChanged, `1` alertOk, `2` keepAlive |
-| Close codes | `4001 reload_required`, `4002 unsupported_protocol`, `4003 capacity_exceeded`, `4004 session_replaced` |
+| Close codes | `1011 session_not_made`, `4001 reload_required`, `4002 unsupported_protocol`, `4003 capacity_exceeded`, `4004 session_replaced` |
 | Capacity response (init) | HTTP `503 {"error":"capacity_exceeded"}` |
 | Protocol version | `2` (handshake field `protocol`) |
 | Handshake | `{"protocol": 2, "clientKey"}` → `{"protocol": 2, "serverKey"}`; refusal `{"error": "unsupported-protocol", "protocols": [2]}` |

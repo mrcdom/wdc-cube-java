@@ -13,7 +13,6 @@ SPA frontend for the WDC Store system, built with **React 19**, **TypeScript** a
 | Sass (@parcel/transformer-sass)      | 2.16    | View stylesheets          |
 | Parcel                               | 2.13.3  | Bundler                   |
 | Prettier                             | 3.8.2   | Code formatting           |
-| universal-cookie                     | 7.2.2   | Cookie management         |
 
 The protocol client (coordinator, WebSocket, crypto, storage) is the framework module `remote.bridge.react`, imported through the `@wdc/remote-bridge-react` alias.
 

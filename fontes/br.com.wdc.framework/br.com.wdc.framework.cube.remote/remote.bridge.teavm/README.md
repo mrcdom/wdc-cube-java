@@ -36,7 +36,7 @@ It is the TeaVM counterpart of the React (`remote.bridge.react`) and Java (`remo
 
 ## Protocol Version 2
 
-The bridge speaks version 2 of the remote protocol ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6 and §7.3). The page plants only the `app_id` cookie; there is no long-lived key on either side.
+The bridge speaks version 2 of the remote protocol ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6 and §7.3). The page asks the host for its session id (`GET /api/session/init`); there is no long-lived key on either side.
 
 1. **Handshake.** On every WebSocket open, the first and only message is `{"protocol":2,"clientKey":"<Base64 SPKI of an ephemeral P-256 public key>"}`. Nothing else goes out (no ping, no request) until the host answers `{"protocol":2,"serverKey":"<Base64 SPKI>"}`.
 2. **Connection key.** `HKDF-SHA256(ikm = the 32-byte ECDH x-coordinate, salt = UTF-8 appId, info = "wdc-cube-remote/aes-256-gcm/v1", 32 bytes)`, an AES-256-GCM key held by `DataSecurity` while the connection lasts. A reconnection agrees on a new one.

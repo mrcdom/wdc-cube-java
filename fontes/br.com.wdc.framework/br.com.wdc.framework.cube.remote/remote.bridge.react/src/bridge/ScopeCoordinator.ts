@@ -1,6 +1,4 @@
 import React from "react"
-import * as LangUtils from "../utils/LangUtils"
-import CookieConstructor from "universal-cookie"
 
 import { SecretValue, type BrowserScope, type FormMapType, type IViewFactory } from "./types"
 import { CAUTHED, BROWSER_VSID, ON_ALERT_OK, OUTDATED_MESSAGE, REPLACED_MESSAGE } from "./constants"
@@ -18,8 +16,6 @@ import {
 } from "./ClientStorage"
 import { EncryptedLocalStorage } from "./EncryptedLocalStorage"
 
-const Cookie = new CookieConstructor()
-
 export type BridgeOptions = {
   /** The alert shown when the host refuses this bridge's protocol version; its OK reloads the page. */
   outdatedMessage?: string
@@ -32,8 +28,12 @@ export type BridgeOptions = {
   channelCrypto?: ChannelCrypto
 }
 
+/** How long a tab waits, at most, before asking the host for a session id again. */
+const SESSION_ID_RETRY_MAX_MS = 30_000
+
 export class ScopeCoordinator {
-  readonly id: string
+  /** The session id: the tab's, kept in its session storage; empty until the host gives a tab with none its own. */
+  id: string
 
   /** Session-scoped storage: in-memory, lives while the tab is open. */
   readonly sessionStorage: ClientStorage
@@ -59,6 +59,7 @@ export class ScopeCoordinator {
   private readonly outdatedMessage: string
   private readonly replacedMessage: string
   private readonly storagesReady: Promise<void>
+  private readonly idReady: Promise<void>
 
   constructor(syncNamespace: string, options: BridgeOptions = {}) {
     this.dataSecurity = new DataSecurity(options.channelCrypto)
@@ -75,22 +76,10 @@ export class ScopeCoordinator {
     this.sessionStorage = new SessionStorageClientStorage(syncNamespace, () => encryptedSession)
     this.persistentStorage = new LocalStorageClientStorage(syncNamespace, () => encryptedStorage)
 
-    const appIdFromCookie = Cookie.get("app_id")
-    if (appIdFromCookie) {
-      Cookie.remove("app_id", { path: "/" })
-    }
-
-    let appId = sessionStorage.getItem("app_id")
-    if (!appId) {
-      appId = appIdFromCookie
-      if (appId) {
-        sessionStorage.setItem("app_id", appId)
-      } else {
-        appId = LangUtils.makeUniqueId() + ".fake"
-      }
-    }
-
-    this.id = appId
+    // The tab's session id survives F5; a tab with none asks the host for its own
+    const stored = sessionStorage.getItem("app_id")
+    this.id = stored ?? ""
+    this.idReady = stored ? Promise.resolve() : this.newSessionId()
 
     this.storagesReady = Promise.all([encryptedStorage.initialize(), encryptedSession.initialize()]).then(
       () => undefined,
@@ -113,6 +102,30 @@ export class ScopeCoordinator {
     this.contextExchanger = new FlushRequestContext(this)
     this.reconnectController = new ReconnectController(this)
     this.viewGarbageCollector = new ViewGarbageCollector(this)
+  }
+
+  /**
+   * Asks the host for a session id (`/api/session/init`), each answer another: two pages that load at the same
+   * instant never share one. A host that does not answer (unreachable, or full) is asked again, waiting longer each
+   * time.
+   */
+  private async newSessionId(): Promise<void> {
+    for (let wait = 1000; ; wait = Math.min(wait * 2, SESSION_ID_RETRY_MAX_MS)) {
+      try {
+        const answer = await fetch("/api/session/init", { cache: "no-store" })
+        if (answer.ok) {
+          const { appId } = (await answer.json()) as { appId?: unknown }
+          if (typeof appId === "string" && appId) {
+            this.id = appId
+            sessionStorage.setItem("app_id", appId)
+            return
+          }
+        }
+      } catch (error) {
+        CAUTHED(error)
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    }
   }
 
   getBaseWebSocketUrl() {
@@ -168,8 +181,8 @@ export class ScopeCoordinator {
 
   onStart() {
     const action = async () => {
-      // The secure storages are read before the bootstrap ciphers them
-      await this.storagesReady
+      // The secure storages are read before the bootstrap ciphers them, and the connection needs the session id
+      await Promise.all([this.storagesReady, this.idReady])
 
       this.assureContextExchangerIsConnected()
 

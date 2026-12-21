@@ -296,3 +296,20 @@ test("a plain scope's key with the prefix the secure scope is kept under is refu
   ])
   expect(warn).toHaveBeenCalledTimes(2)
 })
+
+test("a tab with no session id asks the host for its own: two pages that start at once get two", async () => {
+  const first = newApp()
+  sessionStorage.clear() // the other tab's session storage
+  const second = newApp()
+  first.onStart()
+  second.onStart()
+  await waitFor(() => FakeWebSocket.instances.length >= 2 || null)
+
+  expect(first.id).not.toBe("")
+  expect(second.id).not.toBe("")
+  expect(first.id).not.toBe(second.id)
+  expect(FakeWebSocket.instances.map((socket) => socket.url)).toEqual([
+    expect.stringContaining(`/dispatcher/${first.id}`),
+    expect.stringContaining(`/dispatcher/${second.id}`),
+  ])
+})

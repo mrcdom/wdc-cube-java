@@ -9,7 +9,6 @@ public class ReconnectController {
 
     private final ScopeCoordinator app;
 
-    String url = "";
     int count = 0;
     int reconnectHandler = 0;
     int delay = 0;
@@ -17,7 +16,11 @@ public class ReconnectController {
 
     public ReconnectController(ScopeCoordinator app) {
         this.app = app;
-        this.url = app.getBaseWebSocketUrl() + "/dispatcher/" + app.id;
+    }
+
+    /** The session's WebSocket address; read when a connection opens, once the session id is known. */
+    String url() {
+        return app.getBaseWebSocketUrl() + "/dispatcher/" + app.id;
     }
 
     public void close() {

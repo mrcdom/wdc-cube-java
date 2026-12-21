@@ -61,7 +61,7 @@ A navigation whose loads are still on their way comes in a message with `uri` an
 
 The bridge speaks **remote protocol version 2** ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md) §6), like the Java and TeaVM bridges:
 
-1. **Session identity**: the page reads the `app_id` cookie the host plants (and removes it), then keeps the `appId` in session storage, so an F5 reuses the same session.
+1. **Session identity**: a tab with no `appId` asks the host for its own (`GET /api/session/init`), then keeps it in session storage, so an F5 reuses the same session; two tabs opened at once get two.
 2. **Handshake, on every connection** (the first and each reconnection): the first and only message is `{"protocol": 2, "clientKey": "<Base64 SPKI of an ephemeral P-256 public key>"}`. Nothing else goes out — no request, no ping — until the host answers `{"protocol": 2, "serverKey": "..."}`; requests made meanwhile wait and go out after it, in order, in the bootstrap message (with the bootstrap `storage`, ciphered with the new key).
 3. **Connection key**: `HKDF-SHA256(ikm = ECDH x-coordinate (32 bytes), salt = UTF-8 appId, info = "wdc-cube-remote/aes-256-gcm/v1")`, 32 bytes. No long-lived key exists on either side.
 4. **Ciphered values** (storage in both directions, sensitive event parameters such as `p.password` via `bridge.setSecretFormField()`): AES-256-GCM, 128-bit tag, a random 12-byte IV per value, `Base64(IV ‖ ciphertext ‖ tag)`. A secret form value is kept as typed until its request goes out, and ciphered then with the key of the connection it goes on — one typed while the connection was down goes out with the next connection's key, never in plaintext. A storage value that does not authenticate is refused.

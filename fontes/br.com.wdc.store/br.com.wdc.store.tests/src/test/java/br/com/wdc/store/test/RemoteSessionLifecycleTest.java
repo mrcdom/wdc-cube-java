@@ -355,12 +355,12 @@ public class RemoteSessionLifecycleTest {
     }
 
     /**
-     * The making of a session fails on its connection's bootstrap; the next message, which carries no storage, makes
-     * it. That session does not know what the client holds: the next connection's bootstrap gives it the client's
-     * values, and removes none of them.
+     * The making of a session fails on its connection's bootstrap (its first navigation failed): the connection is
+     * closed with 1011, and the client, reconnecting as after any drop, makes it with its next bootstrap — what it
+     * stores included.
      */
     @Test
-    public void aSessionMadeFromAMessageWithNoStorage_takesTheClientsValues_atTheNextBootstrap() throws Exception {
+    public void aSessionThatCouldNotBeMade_closesItsConnection_andTheNextBootstrapMakesIt() throws Exception {
         var failOnce = new java.util.concurrent.atomic.AtomicBoolean(true);
         whenMade = app -> {
             if (failOnce.getAndSet(false)) {
@@ -371,30 +371,58 @@ public class RemoteSessionLifecycleTest {
             var appId = newSessionId();
             var first = open(appId);
             first.handshake();
-            first.send("{\"requestId\":0,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
-                    + first.key.b64Cipher("client's") + "\"}}}");
-            waitUntil("the first making failed", () -> !failOnce.get());
-            first.send("{\"requestId\":1,\"event\":[]}");
-            assertNotNull(first.next(m -> m.has("scopes")));
-            var app = registry.get(appId);
-            assertNull("made with no storage", app.clientPersistentStore()
-                    .get("kept"));
+            first.send("{\"requestId\":0,\"event\":[]}");
+            assertEquals("closed for the client to reconnect", 1011, first.closed.get(5, TimeUnit.SECONDS)
+                    .intValue());
 
             var second = open(appId);
             second.handshake();
-            second.send("{\"requestId\":2,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
+            second.send("{\"requestId\":0,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
                     + second.key.b64Cipher("client's") + "\"}}}");
-            var answer = second.next(m -> m.has("requestId") && m.get("requestId")
-                    .getAsInt() == 2);
-            assertNotNull(answer);
-            assertTrue("nothing is removed from the client", !answer.has("storage"));
-            assertEquals("client's", app.clientPersistentStore()
+            assertNotNull("made, and drawn", second.next(m -> m.has("scopes")));
+            assertEquals("client's", registry.get(appId)
+                    .clientPersistentStore()
                     .get("kept"));
             second.close();
         } finally {
             whenMade = app -> {
             };
         }
+    }
+
+    /**
+     * A session let go of while its connection stays open is made again from the next message, which carries no
+     * storage. That session does not know what the client holds: the next connection's bootstrap gives it the
+     * client's values, and removes none of them.
+     */
+    @Test
+    public void aSessionMadeFromAMessageWithNoStorage_takesTheClientsValues_atTheNextBootstrap() throws Exception {
+        var appId = newSessionId();
+        var first = open(appId);
+        first.handshake();
+        first.send("{\"requestId\":0,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
+                + first.key.b64Cipher("client's") + "\"}}}");
+        assertNotNull(first.next(m -> m.has("scopes")));
+        var released = registry.get(appId);
+        released.release();
+
+        first.send("{\"requestId\":1,\"event\":[]}");
+        waitUntil("made again", () -> registry.get(appId) != null && registry.get(appId) != released);
+        var app = registry.get(appId);
+        assertNull("made with no storage", app.clientPersistentStore()
+                .get("kept"));
+
+        var second = open(appId);
+        second.handshake();
+        second.send("{\"requestId\":2,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
+                + second.key.b64Cipher("client's") + "\"}}}");
+        var answer = second.next(m -> m.has("requestId") && m.get("requestId")
+                .getAsInt() == 2);
+        assertNotNull(answer);
+        assertTrue("nothing is removed from the client", !answer.has("storage"));
+        assertEquals("client's", app.clientPersistentStore()
+                .get("kept"));
+        second.close();
     }
 
     /**
