@@ -283,7 +283,7 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
 ```json
 { "event": [] }
 ```
-Optionally with a bootstrap `storage`, ciphered with the connection key, and the address the client is at as the Browser View's `p.path` (`{"7b32e816a191:0": {"p.path": "product?pr-id=42&sign=AbC123"}}`): a host that no longer has the session — released when the connection dropped, expired, or held by another instance — makes it again at that address (followed only when signed) instead of at the root. A host that still has the session ignores it.
+Optionally with a bootstrap `storage`, ciphered with the connection key, and the address the client is at as the Browser View's `p.path` (`{"7b32e816a191:0": {"p.path": "product?pr-id=42&sign=AbC123"}}`): a host that no longer has the session — released when the connection dropped, expired, or held by another instance — makes it again at that address (followed only when signed) instead of at the root. A host that still has the session ignores the address, and compares the `storage` with its own copy (§14).
 
 **Start / initial route (event `-1` on the Browser View):**
 ```json
@@ -510,9 +510,11 @@ This is the most subtle point of the specification. The model has **two scopes**
   "persistent-secure":  { "key": "<encrypted value>" }
 }
 ```
-Empty scopes are omitted; if everything is empty, the `storage` field is omitted. Purpose: to allow the server to **restore the user's session** (e.g. auto-login via a persistent token).
+Empty scopes are omitted; if everything is empty, the `storage` field is omitted. The client sends it in the bootstrap of **every** connection, the first and each reconnection. Purpose: to allow the server to **restore the user's session** (e.g. auto-login via a persistent token).
 
-> Server note: when loading the bootstrap, the `persistent` and `persistent-secure` scopes are both read into the **same** in-memory persistent storage on the server (asymmetry: on write/delta they are kept separate). Tampered values that fail to decrypt are silently ignored.
+> Server note: when loading the bootstrap, the `persistent` and `persistent-secure` scopes are both read into the **same** in-memory persistent storage on the server, which remembers which keys are secure. Tampered values that fail to decrypt are silently ignored.
+
+**Reconciliation (server, on a reconnection):** a delta written to a connection that was going away may never have reached the client. A server that still has the session therefore compares the bootstrap's `storage` (none = the client holds nothing) with its own copy, scope by scope, and sends the difference in its answer: a value the client lacks or holds otherwise goes again, a key the client holds and the server does not is removed (`null`). A delta already pending stays as it is. Only the bootstrap is compared; a later message carries no `storage`. A session made from a message that was not its connection's bootstrap (its making failed on the bootstrap, say) does not know what the client holds: its next bootstrap gives it the client's values for the keys it has not written, and removes nothing.
 
 **Delta (server → client):** in any response, the server may command a write/removal:
 ```json
@@ -521,6 +523,8 @@ Empty scopes are omitted; if everything is empty, the `storage` field is omitted
 }
 ```
 For each entry: non-empty string value → the client **decrypts** it (`b64Decipher`) and stores it; `null`/empty value → the client **removes** the key. This way the server controls writing and removal in any of the three scopes.
+
+**Reserved keys:** a key starting with `sec.` belongs to `persistent-secure` only. The browser clients keep the secure scope's values under that prefix, next to the plain ones, so a `session` or `persistent` key with it would be stored in clear among them: the server refuses to write one, leaves one out of a bootstrap, and a client refuses one in a delta (with a warning in its console).
 
 **In non-browser clients:** the `session` scope is browser-specific; a desktop/mobile client typically handles only `persistent` (per-app local storage) and `persistent-secure` (the platform's secret vault) in the bootstrap/delta.
 
@@ -658,6 +662,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Keys persisted on the client (browser) | `app_id`, `req_seq` (in session storage) |
 | Storage scopes on the wire | `session`, `persistent`, `persistent-secure` |
 | Storage namespace prefix | `~<shellId>:` (e.g. `~rr:`) |
+| Storage key prefix reserved to `persistent-secure` | `sec.` |
 | Reserved eventCodes | `-1` start, `-2` historyChanged, `1` alertOk, `2` keepAlive |
 | Close codes | `4001 reload_required`, `4002 unsupported_protocol`, `4003 capacity_exceeded`, `4004 session_replaced` |
 | Capacity response (init) | HTTP `503 {"error":"capacity_exceeded"}` |

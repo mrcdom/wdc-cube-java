@@ -350,3 +350,74 @@ test("Flutter web remote shell: removing a cart item asks first; No keeps it, Ye
   await expect(page.getByRole("button", { name: "Cart 0" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Checkout" })).toHaveCount(0)
 })
+
+// :: The key the web frontends encrypt the secure storage with (IndexedDB) is the origin's, and the sign-in's
+// persistent token is stored with it: a page opened after a sign-in comes back signed in by itself. In teavm.web two
+// pages also open at once first, with no key yet: they keep one of the keys they make. The remote shells open their
+// pages one after the other: two pages that load at the same instant may take the same session id from the app_id
+// cookie, and one of them is then told it was opened in another tab.
+
+async function flutterSemantics(page) {
+  await page.locator("flt-semantics-placeholder").waitFor({ state: "attached" })
+  await page.evaluate(() => document.querySelector("flt-semantics-placeholder").click())
+}
+
+for (const shell of [
+  {
+    name: "React",
+    path: "/remote.shell.react/",
+    ready: (page) => expect(page.getByRole("button", { name: "Sign in" })).toBeVisible(),
+    signIn: (page) => signInReact(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+  },
+  {
+    name: "TeaVM remote shell",
+    path: "/remote.shell.teavm/",
+    ready: expectSwcSignIn,
+    signIn: (page) => signInSwc(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+  },
+  {
+    name: "teavm.web",
+    path: "/teavm.web/",
+    atOnce: true,
+    ready: expectSwcSignIn,
+    signIn: (page) => signInSwc(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+  },
+  {
+    name: "Flutter web remote shell",
+    path: "/remote.shell.flutter/",
+    ready: async (page) => {
+      await flutterSemantics(page)
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible()
+    },
+    signIn: (page) => signInFlutter(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+    opened: flutterSemantics,
+  },
+]) {
+  const title = shell.atOnce
+    ? `${shell.name}: two pages that open at once share the storage key; a later page resumes the sign-in`
+    : `${shell.name}: a page opened after a sign-in resumes it`
+  test(title, async ({ context }) => {
+    const first = await context.newPage()
+    if (shell.atOnce) {
+      const second = await context.newPage()
+      await Promise.all([first.goto(shell.path), second.goto(shell.path)])
+      await Promise.all([shell.ready(first), shell.ready(second)])
+    } else {
+      await first.goto(shell.path)
+      await shell.ready(first)
+    }
+
+    await shell.signIn(first)
+    await shell.home(first)
+
+    const later = await context.newPage()
+    await later.goto(shell.path)
+    await shell.opened?.(later)
+    await shell.home(later)
+  })
+}
+

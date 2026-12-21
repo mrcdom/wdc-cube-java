@@ -187,12 +187,27 @@ class ScopeCoordinator {
     _applyStorageScope(
       storageDelta['persistent-secure'] as Map<String, dynamic>?,
       persistentStorage.secure,
+      secure: true,
     );
   }
 
-  void _applyStorageScope(Map<String, dynamic>? scope, ClientStorage target) {
+  /// The prefix the plain scopes refuse: the web and desktop shells keep the secure scope's values under it, next to
+  /// the plain ones.
+  static const secureKeyPrefix = 'sec.';
+
+  void _applyStorageScope(
+    Map<String, dynamic>? scope,
+    ClientStorage target, {
+    bool secure = false,
+  }) {
     if (scope == null) return;
     for (final entry in scope.entries) {
+      if (!secure && entry.key.startsWith(secureKeyPrefix)) {
+        debugPrint(
+          "[storage] a plain scope's key may not start with $secureKeyPrefix: ${entry.key}",
+        );
+        continue;
+      }
       final ciphered = entry.value as String?;
       if (ciphered == null) {
         target.remove(entry.key);

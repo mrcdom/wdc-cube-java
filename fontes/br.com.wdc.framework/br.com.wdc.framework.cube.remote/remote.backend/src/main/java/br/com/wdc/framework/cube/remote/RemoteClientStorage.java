@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube.remote;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import br.com.wdc.framework.commons.storage.ClientStorage;
@@ -27,6 +28,13 @@ import br.com.wdc.framework.commons.storage.ClientStorage;
  * All values travel ciphered via {@link RemoteDataSecurity#b64Cipher}.
  * The {@code "persistent-secure"} scope tells the client to use a secure backing
  * store (Keychain, FlutterSecureStorage, etc.) to keep the value at rest.
+ * <p>
+ * The client sends the same map, with every value it holds, in the first message of each connection. A new session
+ * is populated from it ({@link #loadFromBootstrap}); a session that already exists compares it with its own copy
+ * ({@link #reconcile}): a change written to a connection that was going away reaches the client on the next one.
+ * <p>
+ * Keys starting with {@value #SECURE_KEY_PREFIX} are reserved: the browser clients keep their secure scope under that
+ * prefix, next to the plain values, so the plain scopes refuse them.
  */
 public class RemoteClientStorage {
 
@@ -36,10 +44,20 @@ public class RemoteClientStorage {
     public static final String SCOPE_PERSISTENT        = "persistent";
     public static final String SCOPE_PERSISTENT_SECURE = "persistent-secure";
 
+    /** The prefix the plain scopes refuse: the browser clients keep their secure values under it. */
+    public static final String SECURE_KEY_PREFIX = "sec.";
+
     // :: State
 
     private final Map<String, String> sessionData    = new ConcurrentHashMap<>();
     private final Map<String, String> persistentData = new ConcurrentHashMap<>();
+    /** The keys of {@link #persistentData} the client keeps in its secure scope. */
+    private final Set<String> secureKeys = ConcurrentHashMap.newKeySet();
+    /**
+     * Whether this copy started from what the client holds: {@code false} for a session made from a message that was
+     * not its connection's bootstrap, which carries no storage.
+     */
+    private volatile boolean known = true;
 
     /** null value in delta map = signal to remove the key on the client side. */
     private final Map<String, String> sessionDeltas           = new ConcurrentHashMap<>();
@@ -63,25 +81,107 @@ public class RemoteClientStorage {
         if (!(rawStorage instanceof Map<?, ?> storageMap)) {
             return;
         }
-        loadScope((Map<String, Object>) storageMap.get(SCOPE_SESSION),           sessionData);
-        loadScope((Map<String, Object>) storageMap.get(SCOPE_PERSISTENT),        persistentData);
-        loadScope((Map<String, Object>) storageMap.get(SCOPE_PERSISTENT_SECURE), persistentData);
+        decipherScope(storageMap.get(SCOPE_SESSION), false).forEach((key, value) -> {
+            if (value != null) {
+                sessionData.put(key, value);
+            }
+        });
+        decipherScope(storageMap.get(SCOPE_PERSISTENT), false).forEach((key, value) -> {
+            if (value != null) {
+                persistentData.put(key, value);
+            }
+        });
+        decipherScope(storageMap.get(SCOPE_PERSISTENT_SECURE), true).forEach((key, value) -> {
+            if (value != null) {
+                persistentData.put(key, value);
+                secureKeys.add(key);
+            }
+        });
     }
 
-    private void loadScope(Map<String, Object> scope, Map<String, String> target) {
-        if (scope == null) {
+    /**
+     * The session was made from a message that was not its connection's bootstrap: this copy does not know what the
+     * client holds, and the next bootstrap completes it ({@link #reconcile}) instead of removing what it lacks.
+     */
+    public void markUnknown() {
+        this.known = false;
+    }
+
+    /**
+     * Compares what the client holds, as the first message of a connection carries it (the same map as
+     * {@link #loadFromBootstrap}; {@code null} when the client holds nothing), with this session's copy, and records
+     * a delta for each difference: a value the client lacks or holds otherwise goes again, a key the client holds and
+     * this session does not is removed. A delta already pending stays as it is: it carries this session's copy too.
+     * The session's copy does not change.
+     * <p>
+     * A copy that does not know what the client holds ({@link #markUnknown}) takes, instead, the client's values for
+     * the keys it has not written, and removes nothing; from then on it knows.
+     */
+    public void reconcile(Object rawStorage) {
+        var storageMap = rawStorage instanceof Map<?, ?> map ? map : Map.of();
+        if (!this.known) {
+            adopt(decipherScope(storageMap.get(SCOPE_SESSION), false), sessionData, sessionDeltas, null);
+            adopt(decipherScope(storageMap.get(SCOPE_PERSISTENT), false), persistentData, persistentDeltas, null);
+            adopt(decipherScope(storageMap.get(SCOPE_PERSISTENT_SECURE), true), persistentData,
+                    persistentSecureDeltas, secureKeys);
+            this.known = true;
             return;
         }
-        for (var entry : scope.entrySet()) {
-            var ciphered = entry.getValue();
-            if (ciphered instanceof String s && !s.isBlank()) {
-                try {
-                    target.put(entry.getKey(), security.b64Decipher(s));
-                } catch (Exception e) {
-                    // skip malformed / tampered values
-                }
+        var plain = new HashMap<String, String>();
+        var secure = new HashMap<String, String>();
+        persistentData.forEach((key, value) -> (secureKeys.contains(key) ? secure : plain).put(key, value));
+        reconcileScope(decipherScope(storageMap.get(SCOPE_SESSION), false), Map.copyOf(sessionData), sessionDeltas);
+        reconcileScope(decipherScope(storageMap.get(SCOPE_PERSISTENT), false), plain, persistentDeltas);
+        reconcileScope(decipherScope(storageMap.get(SCOPE_PERSISTENT_SECURE), true), secure, persistentSecureDeltas);
+    }
+
+    private static void adopt(Map<String, String> client, Map<String, String> data, Map<String, String> deltas,
+            Set<String> secure) {
+        client.forEach((key, value) -> {
+            if (value != null && !deltas.containsKey(key) && data.putIfAbsent(key, value) == null && secure != null) {
+                secure.add(key);
+            }
+        });
+    }
+
+    private static void reconcileScope(Map<String, String> client, Map<String, String> own,
+            Map<String, String> deltas) {
+        own.forEach((key, value) -> {
+            if (!value.equals(client.get(key))) {
+                deltas.putIfAbsent(key, value);
+            }
+        });
+        for (var key : client.keySet()) {
+            if (!own.containsKey(key)) {
+                deltas.putIfAbsent(key, DELTA_REMOVE);
             }
         }
+    }
+
+    /**
+     * The values of one scope of the client's map, deciphered; a value that does not decipher maps to {@code null}.
+     * A plain scope's key with the reserved prefix is left out.
+     */
+    private Map<String, String> decipherScope(Object rawScope, boolean secure) {
+        var result = new HashMap<String, String>();
+        if (!(rawScope instanceof Map<?, ?> scope)) {
+            return result;
+        }
+        for (var entry : scope.entrySet()) {
+            if (!(entry.getKey() instanceof String key) || (!secure && key.startsWith(SECURE_KEY_PREFIX))) {
+                continue;
+            }
+            String value = null;
+            if (entry.getValue() instanceof String ciphered && !ciphered.isBlank()) {
+                try {
+                    value = security.b64Decipher(ciphered);
+                } catch (Exception e) {
+                    // malformed or tampered: as if the client held no value for the key
+                }
+            }
+            result.put(key, value);
+        }
+        return result;
     }
 
     /**
@@ -145,18 +245,17 @@ public class RemoteClientStorage {
 
     /** SESSION-scoped view (plain backing). */
     public ClientStorage session() {
-        return new ScopedView(sessionData, sessionDeltas, null);
+        return new ScopedView(sessionData, sessionDeltas, null, null);
     }
 
     /** PERSISTENT-scoped view (plain backing on the client). */
     public ClientStorage persistent() {
-        var secureView = new ScopedView(persistentData, persistentSecureDeltas, null);
-        return new ScopedView(persistentData, persistentDeltas, secureView);
+        return new ScopedView(persistentData, persistentDeltas, secureKeys, persistentSecure());
     }
 
     /** PERSISTENT + SECURE-scoped view (secure backing on the client). */
     public ClientStorage persistentSecure() {
-        return new ScopedView(persistentData, persistentSecureDeltas, null);
+        return new ScopedView(persistentData, persistentSecureDeltas, secureKeys, null);
     }
 
     // :: Inner implementation
@@ -168,12 +267,20 @@ public class RemoteClientStorage {
 
         private final Map<String, String> data;
         private final Map<String, String> deltas;
-        private final ClientStorage secureVariant; // null → secure() returns this
+        /** The keys of {@link #data} kept in the secure scope; {@code null} for the session scope. */
+        private final Set<String> secureKeys;
+        private final ClientStorage secureVariant; // null → this is the secure view (or the session's), secure() returns this
 
-        ScopedView(Map<String, String> data, Map<String, String> deltas, ClientStorage secureVariant) {
+        ScopedView(Map<String, String> data, Map<String, String> deltas, Set<String> secureKeys,
+                ClientStorage secureVariant) {
             this.data          = data;
             this.deltas        = deltas;
+            this.secureKeys    = secureKeys;
             this.secureVariant = secureVariant;
+        }
+
+        private boolean isSecure() {
+            return secureKeys != null && secureVariant == null;
         }
 
         @Override
@@ -188,18 +295,31 @@ public class RemoteClientStorage {
 
         @Override
         public void set(String key, String value) {
-            if (value != null) {
-                data.put(key, value);
-                deltas.put(key, value);
-            } else {
-                data.remove(key);
-                deltas.put(key, DELTA_REMOVE);
+            if (value == null) {
+                remove(key);
+                return;
             }
+            if (!isSecure() && key.startsWith(SECURE_KEY_PREFIX)) {
+                throw new IllegalArgumentException("A plain scope's key may not start with " + SECURE_KEY_PREFIX
+                        + ": " + key);
+            }
+            data.put(key, value);
+            if (secureKeys != null) {
+                if (isSecure()) {
+                    secureKeys.add(key);
+                } else {
+                    secureKeys.remove(key);
+                }
+            }
+            deltas.put(key, value);
         }
 
         @Override
         public void remove(String key) {
             data.remove(key);
+            if (secureKeys != null) {
+                secureKeys.remove(key);
+            }
             deltas.put(key, DELTA_REMOVE); // sentinel = remove signal for client
         }
     }

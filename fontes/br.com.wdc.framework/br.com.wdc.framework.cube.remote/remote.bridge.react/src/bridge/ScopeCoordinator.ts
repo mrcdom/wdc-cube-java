@@ -10,7 +10,12 @@ import { DataSecurity } from "./DataSecurity"
 import { FlushRequestContext } from "./FlushRequestContext"
 import { ReconnectController } from "./ReconnectController"
 import { ViewGarbageCollector } from "./ViewGarbageCollector"
-import { ClientStorage, LocalStorageClientStorage, SessionStorageClientStorage } from "./ClientStorage"
+import {
+  ClientStorage,
+  LocalStorageClientStorage,
+  SECURE_KEY_PREFIX,
+  SessionStorageClientStorage,
+} from "./ClientStorage"
 import { EncryptedLocalStorage } from "./EncryptedLocalStorage"
 
 const Cookie = new CookieConstructor()
@@ -326,9 +331,14 @@ export class ScopeCoordinator {
    */
   decipherStorageDelta(delta: Record<string, unknown>): DecipheredStorageEntry[] {
     const entries: DecipheredStorageEntry[] = []
-    const addScope = (scope: Record<string, string> | undefined, storage: ClientStorage) => {
+    const addScope = (scope: Record<string, string> | undefined, storage: ClientStorage, secure = false) => {
       if (!scope) return
       for (const [key, ciphered] of Object.entries(scope)) {
+        if (!secure && key.startsWith(SECURE_KEY_PREFIX)) {
+          // the secure scope's values are kept under that prefix, next to the plain ones: refused in a plain scope
+          console.warn(`[storage] a plain scope's key may not start with ${SECURE_KEY_PREFIX}: ${key}`)
+          continue
+        }
         entries.push({
           storage,
           key,
@@ -344,7 +354,7 @@ export class ScopeCoordinator {
 
     addScope(delta["session"] as Record<string, string>, this.sessionStorage)
     addScope(delta["persistent"] as Record<string, string>, this.persistentStorage)
-    addScope(delta["persistent-secure"] as Record<string, string>, this.persistentStorage.secure)
+    addScope(delta["persistent-secure"] as Record<string, string>, this.persistentStorage.secure, true)
     return entries
   }
 

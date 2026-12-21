@@ -118,6 +118,11 @@ class EncryptedWebStorage implements ClientStorage {
 // IndexedDB helpers
 // ---------------------------------------------------------------------------
 
+/// Opens (or creates) the `_sec` IndexedDB and returns the stored AES key, generating and persisting a new one if
+/// none exists yet. Another page that found none either may add its own first: that one stays (the add fails, and the
+/// transaction aborts), and this page reads and uses it. An IndexedDB that does not answer in 3 s (blocked by another
+/// page, for one) fails, and the storage keeps its values in memory. The database is closed once the key is read, so
+/// it blocks no other page.
 Future<web.CryptoKey?> _openOrCreateKey() {
   // Web Crypto exists only in a secure context (HTTPS or localhost); over plain
   // HTTP the storage keeps its values in memory.
@@ -125,6 +130,27 @@ Future<web.CryptoKey?> _openOrCreateKey() {
     return Future.error('Web Crypto is not available (not a secure context)');
   }
   final completer = Completer<web.CryptoKey?>();
+  web.IDBDatabase? db;
+  void close() => db?.close();
+  final timer = Timer(const Duration(seconds: 3), () {
+    if (!completer.isCompleted) {
+      close();
+      completer.completeError('IDB did not answer in time');
+    }
+  });
+  void done(web.CryptoKey key) {
+    if (completer.isCompleted) return;
+    timer.cancel();
+    close();
+    completer.complete(key);
+  }
+
+  void fail(Object error) {
+    if (completer.isCompleted) return;
+    timer.cancel();
+    close();
+    completer.completeError(error);
+  }
 
   final req = web.window.indexedDB.open('_sec', 1);
 
@@ -133,24 +159,39 @@ Future<web.CryptoKey?> _openOrCreateKey() {
     db.createObjectStore('k');
   }).toJS;
 
+  req.onblocked = ((web.Event _) {
+    fail('IDB blocked by another page');
+  }).toJS;
+
   req.onerror = ((web.Event _) {
-    completer.completeError('IDB open failed');
+    fail('IDB open failed');
   }).toJS;
 
   req.onsuccess = ((web.Event _) {
-    final db = req.result as web.IDBDatabase;
-    final tx = db.transaction('k'.toJS, 'readwrite');
-    final store = tx.objectStore('k');
-    final getReq = store.get(0.toJS);
+    final opened = req.result as web.IDBDatabase;
+    db = opened;
 
-    getReq.onerror = ((web.Event _) {
-      completer.completeError('IDB get failed');
-    }).toJS;
+    void read(void Function(web.CryptoKey? key) then) {
+      final getReq = opened
+          .transaction('k'.toJS, 'readonly')
+          .objectStore('k')
+          .get(0.toJS);
+      getReq.onerror = ((web.Event _) {
+        fail('IDB get failed');
+      }).toJS;
+      getReq.onsuccess = ((web.Event _) {
+        final existing = getReq.result;
+        then(
+          existing != null && existing.isA<web.CryptoKey>()
+              ? existing as web.CryptoKey
+              : null,
+        );
+      }).toJS;
+    }
 
-    getReq.onsuccess = ((web.Event _) {
-      final existing = getReq.result;
-      if (existing != null && existing.isA<web.CryptoKey>()) {
-        completer.complete(existing as web.CryptoKey);
+    read((stored) {
+      if (stored != null) {
+        done(stored);
         return;
       }
 
@@ -163,12 +204,19 @@ Future<web.CryptoKey?> _openOrCreateKey() {
           .toDart
           .then((jsKey) {
             final cryptoKey = jsKey as web.CryptoKey;
-            final tx2 = db.transaction('k'.toJS, 'readwrite');
-            tx2.objectStore('k').put(cryptoKey, 0.toJS);
-            completer.complete(cryptoKey);
+            final tx = opened.transaction('k'.toJS, 'readwrite');
+            tx.objectStore('k').add(cryptoKey, 0.toJS);
+            tx.oncomplete = ((web.Event _) {
+              done(cryptoKey);
+            }).toJS;
+            tx.onabort = ((web.Event _) {
+              read(
+                (kept) => kept != null ? done(kept) : fail('IDB add failed'),
+              );
+            }).toJS;
           })
-          .catchError((e) => completer.completeError(e));
-    }).toJS;
+          .catchError((Object e) => fail(e));
+    });
   }).toJS;
 
   return completer.future;

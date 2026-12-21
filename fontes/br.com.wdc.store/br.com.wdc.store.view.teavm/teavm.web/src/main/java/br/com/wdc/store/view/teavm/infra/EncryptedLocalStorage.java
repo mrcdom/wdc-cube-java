@@ -158,48 +158,73 @@ public class EncryptedLocalStorage implements ClientStorage {
 
     /**
      * Opens (or creates) the IndexedDB {@code _sec} and returns the stored AES-GCM key.
-     * If it does not exist, generates a new non-exportable key and persists it in IndexedDB.
-     * Calls callback with {@code null} if IndexedDB is not available.
+     * If it does not exist, generates a new non-exportable key and persists it in IndexedDB: when another page that
+     * found none either adds its own first, that one stays, and this page reads and uses it.
+     * Calls callback once, with {@code null} if IndexedDB is not available or does not answer in 3 s (blocked by
+     * another page, for one); the database is closed then, so it blocks no other page.
      */
     @JSBody(params = { "callback" }, script = """
-            try {
-                var req = indexedDB.open('_sec', 1);
-                req.onupgradeneeded = function(e) {
-                    e.target.result.createObjectStore('k');
-                };
-                req.onsuccess = function(e) {
-                    var db = e.target.result;
-                    var tx = db.transaction('k', 'readwrite');
-                    var store = tx.objectStore('k');
-                    var get = store.get(0);
-                    get.onsuccess = function() {
-                        if (get.result) {
-                            callback(get.result);
-                        } else {
-                            crypto.subtle.generateKey(
-                                { name: 'AES-GCM', length: 256 },
-                                false,
-                                ['encrypt', 'decrypt']
-                            ).then(function(key) {
-                                var tx2 = db.transaction('k', 'readwrite');
-                                tx2.objectStore('k').put(key, 0);
-                                callback(key);
-                            }).catch(function(err) {
-                                console.error('[EncryptedStorage] key generation failed:', err);
-                                callback(null);
-                            });
-                        }
-                    };
-                    get.onerror = function() { callback(null); };
-                };
-                req.onerror = function(e) {
-                    console.warn('[EncryptedStorage] IndexedDB open failed:', e.target.error);
-                    callback(null);
-                };
-            } catch(e) {
-                console.warn('[EncryptedStorage] IndexedDB unavailable:', e);
-                callback(null);
+            var db = null;
+            var settled = false;
+            var finish = function(result) {
+                if (settled) { return; }
+                settled = true;
+                clearTimeout(timer);
+                if (db) { db.close(); }
+                callback(result);
+            };
+            var failed = function(why) {
+                console.warn('[EncryptedStorage] ' + why + ': the storage works in memory only');
+                finish(null);
+            };
+            var timer = setTimeout(function() { failed('IndexedDB did not answer in time'); }, 3000);
+            if (typeof crypto === 'undefined' || !crypto.subtle) {
+                failed('crypto.subtle unavailable (non-secure context)');
+                return;
             }
+            var req;
+            try {
+                req = indexedDB.open('_sec', 1);
+            } catch (e) {
+                failed('IndexedDB unavailable');
+                return;
+            }
+            req.onupgradeneeded = function(e) {
+                e.target.result.createObjectStore('k');
+            };
+            req.onblocked = function() { failed('IndexedDB is blocked by another page'); };
+            req.onerror = function(e) { failed('IndexedDB open failed: ' + e.target.error); };
+            req.onsuccess = function() {
+                db = req.result;
+                var read = function(then) {
+                    var get = db.transaction('k', 'readonly').objectStore('k').get(0);
+                    get.onsuccess = function() { then(get.result); };
+                    get.onerror = function() { failed('the key could not be read'); };
+                };
+                read(function(stored) {
+                    if (stored) {
+                        finish(stored);
+                        return;
+                    }
+                    crypto.subtle.generateKey(
+                        { name: 'AES-GCM', length: 256 },
+                        false,
+                        ['encrypt', 'decrypt']
+                    ).then(function(key) {
+                        var tx = db.transaction('k', 'readwrite');
+                        tx.objectStore('k').add(key, 0);
+                        tx.oncomplete = function() { finish(key); };
+                        tx.onabort = function() {
+                            read(function(kept) {
+                                if (kept) { finish(kept); } else { failed('the key could not be stored'); }
+                            });
+                        };
+                    }).catch(function(err) {
+                        console.error('[EncryptedStorage] key generation failed:', err);
+                        finish(null);
+                    });
+                });
+            };
             """)
     private static native void openOrCreateKey(JsObjectConsumer callback);
 

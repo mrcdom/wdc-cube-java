@@ -217,15 +217,20 @@ public class ScopeCoordinator {
      */
     @SuppressWarnings("unchecked")
     public void applyStorageDelta(Map<String, Object> delta) {
-        applyScope((Map<String, Object>) delta.get("session"),           sessionStorage);
-        applyScope((Map<String, Object>) delta.get("persistent"),        persistentStorage);
-        applyScope((Map<String, Object>) delta.get("persistent-secure"), persistentStorage.secure());
+        applyScope((Map<String, Object>) delta.get("session"),           sessionStorage,              false);
+        applyScope((Map<String, Object>) delta.get("persistent"),        persistentStorage,           false);
+        applyScope((Map<String, Object>) delta.get("persistent-secure"), persistentStorage.secure(),  true);
     }
 
-    private static void applyScope(Map<String, Object> scope, ClientStorage storage) {
+    private static void applyScope(Map<String, Object> scope, ClientStorage storage, boolean secure) {
         if (scope == null) return;
         for (var entry : scope.entrySet()) {
             var key     = entry.getKey();
+            if (!secure && key.startsWith(ClientStorage.SECURE_KEY_PREFIX)) {
+                // the secure scope's values are kept under that prefix, next to the plain ones: refused in a plain one
+                Console.warn("[storage] a plain scope's key may not start with " + ClientStorage.SECURE_KEY_PREFIX + ": " + key);
+                continue;
+            }
             var ciphered = entry.getValue();
             if (!(ciphered instanceof String s) || s.isEmpty()) {
                 storage.remove(key);

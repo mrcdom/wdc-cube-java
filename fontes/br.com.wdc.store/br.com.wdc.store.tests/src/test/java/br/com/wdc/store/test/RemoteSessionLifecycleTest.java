@@ -32,6 +32,7 @@ import com.google.gson.JsonParser;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
+import br.com.wdc.framework.cube.remote.RemoteDataSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteHostModule;
 import br.com.wdc.framework.domain.security.AuthenticationService;
@@ -108,6 +109,7 @@ public class RemoteSessionLifecycleTest {
         for (int i = 0; i < headers.length; i += 2) {
             builder.header(headers[i], headers[i + 1]);
         }
+        listener.appId = appId;
         listener.ws = builder
                 .buildAsync(URI.create(base().replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
                 .join();
@@ -128,6 +130,9 @@ public class RemoteSessionLifecycleTest {
     private static final class Socket implements WebSocket.Listener {
 
         WebSocket ws;
+        String appId;
+        /** The connection's key, once its handshake was answered. */
+        final RemoteDataSecurity key = new RemoteDataSecurity();
         final LinkedBlockingQueue<JsonObject> messages = new LinkedBlockingQueue<>();
         final CompletableFuture<Integer> closed = new CompletableFuture<>();
         private final List<CharSequence> parts = new ArrayList<>();
@@ -138,12 +143,14 @@ public class RemoteSessionLifecycleTest {
         }
 
         void handshake() throws Exception {
+            var own = ChannelCrypto.newKeyPair();
             send("{\"protocol\":2,\"clientKey\":\""
-                    + ChannelCrypto.encodePublicKey(ChannelCrypto.newKeyPair()
-                            .getPublic())
+                    + ChannelCrypto.encodePublicKey(own.getPublic())
                     + "\"}");
             var answer = next(m -> m.has("serverKey"));
             assertNotNull("handshake answered", answer);
+            key.useKey(ChannelCrypto.deriveKey(own.getPrivate(), ChannelCrypto.decodePublicKey(answer.get("serverKey")
+                    .getAsString()), appId));
         }
 
         /** The next message that matches, within a few seconds; {@code null} if none came. */
@@ -295,6 +302,98 @@ public class RemoteSessionLifecycleTest {
             whenMade = app -> {
             };
             finish.countDown();
+        }
+    }
+
+    /**
+     * A change to the client's storage written to a connection that was going away never reaches the client there. The
+     * next connection's bootstrap carries what the client holds, and the session sends the difference: the value the
+     * client lacks, the removal of a key the session no longer has. A value the client already holds does not go again,
+     * and a message after the bootstrap compares nothing.
+     */
+    @Test
+    public void aChangeWrittenToAConnectionThatWasGoingAway_reachesTheClient_afterItReconnects() throws Exception {
+        var appId = newSessionId();
+        var first = open(appId);
+        first.handshake();
+        first.send("{\"requestId\":0,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
+                + first.key.b64Cipher("same") + "\",\"gone\":\"" + first.key.b64Cipher("old") + "\"}}}");
+        assertNotNull(first.next(m -> m.has("scopes")));
+        var app = registry.get(appId);
+
+        // Written on the first connection as it went away: taken for a message that never arrives
+        var storage = app.getSupport()
+                .getClientStorage();
+        app.clientPersistentStore()
+                .set("note", "written as the connection went away");
+        app.clientPersistentStore()
+                .remove("gone");
+        assertNotNull(storage.drainDeltas());
+
+        var second = open(appId);
+        second.handshake();
+        second.send("{\"requestId\":0,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
+                + second.key.b64Cipher("same") + "\",\"gone\":\"" + second.key.b64Cipher("old") + "\"}}}");
+        var answer = second.next(m -> m.has("storage"));
+        assertNotNull("the difference goes to the client", answer);
+        var persistent = answer.getAsJsonObject("storage")
+                .getAsJsonObject("persistent");
+        assertEquals("written as the connection went away", second.key.b64Decipher(persistent.get("note")
+                .getAsString()));
+        assertTrue("the key the session no longer has is removed", persistent.get("gone")
+                .isJsonNull());
+        assertTrue("what the client holds does not go again", !persistent.has("kept"));
+
+        second.send("{\"requestId\":1,\"event\":[]}");
+        var next = second.next(m -> m.has("requestId") && m.get("requestId")
+                .getAsInt() == 1);
+        assertNotNull(next);
+        assertTrue("a later message compares nothing", !next.has("storage"));
+        assertEquals("same", app.clientPersistentStore()
+                .get("kept"));
+        second.close();
+    }
+
+    /**
+     * The making of a session fails on its connection's bootstrap; the next message, which carries no storage, makes
+     * it. That session does not know what the client holds: the next connection's bootstrap gives it the client's
+     * values, and removes none of them.
+     */
+    @Test
+    public void aSessionMadeFromAMessageWithNoStorage_takesTheClientsValues_atTheNextBootstrap() throws Exception {
+        var failOnce = new java.util.concurrent.atomic.AtomicBoolean(true);
+        whenMade = app -> {
+            if (failOnce.getAndSet(false)) {
+                throw new IllegalStateException("the first making fails");
+            }
+        };
+        try {
+            var appId = newSessionId();
+            var first = open(appId);
+            first.handshake();
+            first.send("{\"requestId\":0,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
+                    + first.key.b64Cipher("client's") + "\"}}}");
+            waitUntil("the first making failed", () -> !failOnce.get());
+            first.send("{\"requestId\":1,\"event\":[]}");
+            assertNotNull(first.next(m -> m.has("scopes")));
+            var app = registry.get(appId);
+            assertNull("made with no storage", app.clientPersistentStore()
+                    .get("kept"));
+
+            var second = open(appId);
+            second.handshake();
+            second.send("{\"requestId\":2,\"event\":[],\"storage\":{\"persistent\":{\"kept\":\""
+                    + second.key.b64Cipher("client's") + "\"}}}");
+            var answer = second.next(m -> m.has("requestId") && m.get("requestId")
+                    .getAsInt() == 2);
+            assertNotNull(answer);
+            assertTrue("nothing is removed from the client", !answer.has("storage"));
+            assertEquals("client's", app.clientPersistentStore()
+                    .get("kept"));
+            second.close();
+        } finally {
+            whenMade = app -> {
+            };
         }
     }
 
