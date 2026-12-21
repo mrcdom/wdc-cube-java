@@ -82,6 +82,7 @@ public final class Theme {
     public static final Color FG_LINK = PRIMARY_BLUE;
     public static final Color FG_ERROR = color(StoreTokens.COLOR_ERROR);
     public static final Color FG_SUCCESS = color(StoreTokens.COLOR_SUCCESS);
+    public static final Color FG_WARNING = color(StoreTokens.COLOR_WARNING);
 
     // ========== COLORS — Borders ==========
 

@@ -21,6 +21,7 @@ public class CartItemPresenterClient extends StorePresenterClient {
 
     // :: Events
 
+    /** Asks to remove the row: the item leaves only on the confirmation's yes ({@link ConfirmPresenterClient#onYes()}). */
     public HostResponse onRemove() throws InterruptedException, TimeoutException {
         return send(sink -> new CartItemEmitter(sink).onRemove());
     }

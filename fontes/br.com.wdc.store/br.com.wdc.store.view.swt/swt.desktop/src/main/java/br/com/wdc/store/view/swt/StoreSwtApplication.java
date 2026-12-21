@@ -24,9 +24,12 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage;
+import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.domain.StoreConfig;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.RootScope;
@@ -35,8 +38,10 @@ import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
+import br.com.wdc.store.view.swt.impl.AlertViewSwt;
 import br.com.wdc.store.view.swt.impl.CartItemViewSwt;
 import br.com.wdc.store.view.swt.impl.CartViewSwt;
+import br.com.wdc.store.view.swt.impl.ConfirmViewSwt;
 import br.com.wdc.store.view.swt.impl.HomeViewSwt;
 import br.com.wdc.store.view.swt.impl.LoginViewSwt;
 import br.com.wdc.store.view.swt.impl.ProductViewSwt;
@@ -66,7 +71,7 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	private Composite rootPane;
 	private Composite offscreen;
 	private final Map<String, AbstractViewSwt> dirtyViewMap = new ConcurrentHashMap<>();
-	/** The view of each scope class: the presenters', the segments' and the rows'. */
+	/** The view of each scope class: the presenters', the segments', the rows' and the dialogs'. */
 	private final Map<Class<?>, Function<Scope, AbstractViewSwt>> factories = new HashMap<>();
 	/** The view of each scope drawn, until it is released. */
 	private final Map<Scope, AbstractViewSwt> views = new IdentityHashMap<>();
@@ -92,8 +97,10 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	}
 
 	/**
-	 * The view of each scope (the presenters', the segments', the rows'), with its scope supplier and event callbacks.
+	 * The view of each scope (the presenters', the segments', the rows', the dialogs'), with its scope supplier and event
+	 * callbacks.
 	 */
+	@SuppressWarnings("unchecked")
 	private static void bindViews(StoreSwtApplication app) {
 		var rootView = app.onUiThread((RootScope s) -> {
 			var v = new RootViewSwt(app); v.scopeSupplier = () -> s; return v; });
@@ -129,6 +136,12 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 			var v = new PurchasesPanelViewSwt(app); v.scopeSupplier = () -> s;
 			v.onPageChange = s.onPageChange::run; v.onItemSizeCapacityChanged = s.onItemSizeCapacityChanged::run;
 			v.onOpenReceipt = s.onOpenReceipt::run; return v; });
+		var confirmView = app.onUiThread((ConfirmScope<Message> s) -> {
+			var v = new ConfirmViewSwt(app); v.scopeSupplier = () -> s;
+			v.onYes = s.onYes::run; v.onNo = s.onNo::run; return v; });
+		var alertView = app.onUiThread((AlertScope<Message> s) -> {
+			var v = new AlertViewSwt(app); v.scopeSupplier = () -> s;
+			v.onClose = s.onClose::run; return v; });
 		app.factories.put(RootScope.class, s -> rootView.apply((RootScope) s));
 		app.factories.put(LoginScope.class, s -> loginView.apply((LoginScope) s));
 		app.factories.put(HomeScope.class, s -> homeView.apply((HomeScope) s));
@@ -138,6 +151,8 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		app.factories.put(CartScope.CartItemScope.class, s -> cartItemView.apply((CartScope.CartItemScope) s));
 		app.factories.put(HomeScope.ProductsPanelScope.class, s -> productsPanelView.apply((HomeScope.ProductsPanelScope) s));
 		app.factories.put(HomeScope.PurchasesPanelScope.class, s -> purchasesPanelView.apply((HomeScope.PurchasesPanelScope) s));
+		app.factories.put(ConfirmScope.class, s -> confirmView.apply((ConfirmScope<Message>) s));
+		app.factories.put(AlertScope.class, s -> alertView.apply((AlertScope<Message>) s));
 	}
 
 	/**
@@ -365,11 +380,15 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		view.release();
 	}
 
+	/** A dialog's scope belongs to no presenter: it is live while it is the dialog on screen. */
 	@Override
 	public boolean drawsLiveScope(AbstractViewSwt view) {
 		Scope scope;
 		synchronized (this.views) {
 			scope = this.scopes.get(view);
+		}
+		if (scope != null && this.getRootPresenter() != null && scope == this.getDialogs().current()) {
+			return true;
 		}
 		return LiveScopes.isLive(scope, this.presenterMap.values());
 	}

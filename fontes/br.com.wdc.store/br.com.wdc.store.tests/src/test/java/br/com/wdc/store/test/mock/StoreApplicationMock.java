@@ -11,6 +11,8 @@ import org.apache.commons.lang3.NotImplementedException;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.CubePresenter;
+import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootScope;
@@ -76,6 +78,24 @@ public class StoreApplicationMock extends StoreApplication {
     /** The presenter now at {@code place}, or {@code null}. */
     public CubePresenter presenterAt(br.com.wdc.framework.cube.CubePlace place) {
         return this.presenterMap.get(place.getId());
+    }
+
+    /** Answers the confirmation on screen, as the user would. */
+    public void answer(boolean yes) {
+        var dialog = this.getDialogs().current();
+        if (!(dialog instanceof ConfirmScope<?> confirm)) {
+            throw new AssertionError("no confirmation on screen, but " + dialog);
+        }
+        (yes ? confirm.onYes : confirm.onNo).run();
+    }
+
+    /** Closes the alert on screen, as the user would. */
+    public void closeAlert() {
+        var dialog = this.getDialogs().current();
+        if (!(dialog instanceof AlertScope<?> alert)) {
+            throw new AssertionError("no alert on screen, but " + dialog);
+        }
+        alert.onClose.run();
     }
 
     public RootViewMock getRootView() {

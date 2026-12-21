@@ -6,6 +6,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
+import br.com.wdc.framework.cube.AlertSeverity;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductStructs;
@@ -75,6 +76,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         }
     }
 
+    /** Asks first, with the old and the new price: the change goes on only for a yes, on the product it asked about. */
     private void onChangePrice(String typed) {
         var price = priceOf(typed);
         if (price == null) {
@@ -83,14 +85,34 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             return;
         }
 
+        this.scope.error.clear();
+        var product = this.scope.product.get();
+        var productId = product.id;
+        this.app.getDialogs()
+                .confirm(this, Messages.productChangePriceQuestion(product.name, usd(product.price), usd(price)), yes -> {
+                    if (yes) {
+                        this.changePrice(productId, price);
+                    }
+                });
+    }
+
+    /** {@code productId}'s price becomes {@code price}, while that product is still on screen; then says so. */
+    private void changePrice(long productId, double price) {
+        var shown = this.scope.product.get();
+        if (shown == null || shown.id != productId) {
+            return;
+        }
         try {
             var product = new ProductPriceUpdate()
-                    .withProductId(this.scope.product.get().id)
+                    .withProductId(productId)
                     .withPrice(price)
                     .run(this.app.getSession())
                     .product();
             this.scope.product.set(ProductInfo.of(product));
             this.scope.error.clear();
+            this.app.getDialogs()
+                    .alert(this, AlertSeverity.SUCCESS,
+                            Messages.productPriceChanged(product.name(), usd(product.price())));
         } catch (ApiException caught) {
             if (caught.is(Api.Error.FORBIDDEN)) {
                 // The user lost the role meanwhile: the screen stops offering it
@@ -102,6 +124,13 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             this.errorPriceRefused(caught);
             LOG.warn("onChangePrice.errorPriceRefused: {}", caught.code());
         }
+    }
+
+    /** {@code amount} as a price reads, in US dollars: {@code $16.00}. */
+    static String usd(double amount) {
+        var cents = Math.round(amount * 100);
+        var rest = Math.abs(cents % 100);
+        return (cents < 0 ? "-$" : "$") + Math.abs(cents / 100) + "." + (rest < 10 ? "0" : "") + rest;
     }
 
     /** The price the user typed; {@code null} when it is not a number. */

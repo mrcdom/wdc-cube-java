@@ -34,6 +34,7 @@ export type MessageKey =
   | "cart.empty"
   | "cart.emptyHint"
   | "cart.quantity"
+  | "cart.removeQuestion"
   | "cart.subtitle"
   | "cart.title"
   | "cart.total"
@@ -50,6 +51,14 @@ export type MessageKey =
   | "connection.replacedApp"
   | "connection.replacedPage"
   | "connection.retryNow"
+  | "dialog.alertTitleError"
+  | "dialog.alertTitleInfo"
+  | "dialog.alertTitleSuccess"
+  | "dialog.alertTitleWarning"
+  | "dialog.close"
+  | "dialog.confirmTitle"
+  | "dialog.no"
+  | "dialog.yes"
   | "error.accessDenied"
   | "error.cart.emptyPurchase"
   | "error.cart.pricesChanged"
@@ -84,6 +93,7 @@ export type MessageKey =
   | "home.noProducts"
   | "home.products"
   | "home.signOut"
+  | "home.signOutQuestion"
   | "home.welcome"
   | "landing.intro"
   | "landing.listError"
@@ -105,8 +115,10 @@ export type MessageKey =
   | "product.addToCart"
   | "product.back"
   | "product.changePrice"
+  | "product.changePriceQuestion"
   | "product.newPrice"
   | "product.noDescription"
+  | "product.priceChanged"
   | "receipt.backToProducts"
   | "receipt.completed"
   | "receipt.date"
@@ -162,6 +174,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cart.empty": "Your cart is empty",
     "cart.emptyHint": "Add products to get started",
     "cart.quantity": "Qty:",
+    "cart.removeQuestion": "Remove {product} from the cart?",
     "cart.subtitle": "Your selected products",
     "cart.title": "Cart",
     "cart.total": "Total:",
@@ -178,6 +191,14 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "connection.replacedApp": "This session was opened somewhere else. Restart the app to continue here.",
     "connection.replacedPage": "This page was opened in another tab or window. Reload it to continue here.",
     "connection.retryNow": "Retry now",
+    "dialog.alertTitleError": "Something went wrong",
+    "dialog.alertTitleInfo": "Information",
+    "dialog.alertTitleSuccess": "Done",
+    "dialog.alertTitleWarning": "Attention",
+    "dialog.close": "OK",
+    "dialog.confirmTitle": "Please confirm",
+    "dialog.no": "No",
+    "dialog.yes": "Yes",
     "error.accessDenied": "Access denied: {reason}",
     "error.cart.emptyPurchase": "The cart must have at least one item to complete a purchase.",
     "error.cart.pricesChanged": "The prices have changed. Check the new total and buy again to confirm.",
@@ -212,6 +233,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "home.noProducts": "No products available",
     "home.products": "Products",
     "home.signOut": "Sign out",
+    "home.signOutQuestion": "Sign out? Your cart will be emptied.",
     "home.welcome": "Welcome,",
     "landing.intro": "This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.",
     "landing.listError": "Error listing frontend contexts.",
@@ -233,8 +255,10 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "product.addToCart": "Add to Cart",
     "product.back": "Back",
     "product.changePrice": "Change price",
+    "product.changePriceQuestion": "Change the price of {product} from {from} to {to}?",
     "product.newPrice": "New price",
     "product.noDescription": "No description.",
+    "product.priceChanged": "The price of {product} is now {price}.",
     "receipt.backToProducts": "Back to products",
     "receipt.completed": "Purchase completed successfully!",
     "receipt.date": "Date:",
@@ -280,6 +304,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cart.empty": "Seu carrinho está vazio",
     "cart.emptyHint": "Adicione produtos para começar",
     "cart.quantity": "Qtd.:",
+    "cart.removeQuestion": "Remover {product} do carrinho?",
     "cart.subtitle": "Os produtos que você escolheu",
     "cart.title": "Carrinho",
     "cart.total": "Total:",
@@ -296,6 +321,14 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "connection.replacedApp": "Esta sessão foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.",
     "connection.replacedPage": "Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.",
     "connection.retryNow": "Tentar agora",
+    "dialog.alertTitleError": "Algo deu errado",
+    "dialog.alertTitleInfo": "Informação",
+    "dialog.alertTitleSuccess": "Pronto",
+    "dialog.alertTitleWarning": "Atenção",
+    "dialog.close": "OK",
+    "dialog.confirmTitle": "Confirme",
+    "dialog.no": "Não",
+    "dialog.yes": "Sim",
     "error.accessDenied": "Acesso negado: {reason}",
     "error.cart.emptyPurchase": "O carrinho precisa ter pelo menos um item para concluir a compra.",
     "error.cart.pricesChanged": "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
@@ -330,6 +363,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "home.noProducts": "Nenhum produto disponível",
     "home.products": "Produtos",
     "home.signOut": "Sair",
+    "home.signOutQuestion": "Sair? Seu carrinho será esvaziado.",
     "home.welcome": "Olá,",
     "landing.intro": "Esta página apresenta tecnologias de renderização voltadas ao navegador. São experimentos e provas de conceito que exploram abordagens diferentes para a camada de apresentação remota do framework Cube MVP.",
     "landing.listError": "Erro ao listar os contextos de frontend.",
@@ -351,8 +385,10 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "product.addToCart": "Adicionar ao carrinho",
     "product.back": "Voltar",
     "product.changePrice": "Alterar preço",
+    "product.changePriceQuestion": "Mudar o preço de {product} de {from} para {to}?",
     "product.newPrice": "Novo preço",
     "product.noDescription": "Sem descrição.",
+    "product.priceChanged": "O preço de {product} agora é {price}.",
     "receipt.backToProducts": "Voltar aos produtos",
     "receipt.completed": "Compra concluída com sucesso!",
     "receipt.date": "Data:",

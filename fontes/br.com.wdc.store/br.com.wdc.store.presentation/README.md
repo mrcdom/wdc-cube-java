@@ -326,6 +326,20 @@ private void loadPurchases() {
 
 The call runs off the turn: the Home keeps answering clicks and Back while it runs. Its answer comes in a turn of its own, guarded as an action is; only the last start's answer is shown (the page asked last), none once the presenter is released, and a start inside a navigation waits for the navigation to be accepted. The call reads nothing of the scope: what it needs is read before `start`, in the turn.
 
+### Asking the user: the dialogs
+
+To ask before doing what cannot be taken back, or tell the user something they close, a presenter goes through the application's dialogs (ADR 0055), drawn over the screen from `RootScope.dialog`:
+
+```java
+this.app.getDialogs()
+        .confirm(this, Messages.cartRemoveQuestion(name), this::removeAnswered);
+
+this.app.getDialogs()
+        .alert(this, AlertSeverity.SUCCESS, Messages.productPriceChanged(name, price));
+```
+
+Asking does not wait: the answer comes later, in a turn of its own, to the presenter that asked, and reads the screen as it is then (the cart removes an item that is still there; the price changes only for the product still shown). A navigation accepted takes away the dialogs asked before it. The Store asks before removing a cart item, signing out and changing a price, says the new price is recorded, and warns when a purchase was refused because the prices changed.
+
 ### Error pattern
 
 Presenters do not throw exceptions to the view. Instead, they set the Scope's `error` (an `ErrorProp`: a code and a message together, `clear()` when there is none) — and `set` already requests the redraw. The message is a `Message` (a catalog key and its arguments), made by the generated factories of `Messages` ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), typed by the placeholders (`Messages.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY)` takes a `Number`); the presenter carries no text, and each view shows it in the user's language, numbers and dates formatted:

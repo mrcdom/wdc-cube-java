@@ -51,9 +51,20 @@ async function signInReact(page, user) {
   await page.getByRole("button", { name: "Sign in" }).click()
 }
 
+// The change is asked first ("Change the price of ... from ... to ...?"), and once made an alert says so: the test
+// answers yes and closes the alert, and the dialog leaves the screen each time.
 async function changePriceReact(page, price) {
   await page.locator("#product-new-price input").fill(price)
   await page.locator("#product-change-price").click()
+
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("Change the price of Wilson Ball")
+  await expect(dialog).toContainText(`$${price}`)
+  await dialog.locator("#dialog-yes").click()
+
+  await expect(dialog).toContainText(`The price of Wilson Ball is now $${price}.`)
+  await dialog.locator("#dialog-close").click()
+  await expect(dialog).toHaveCount(0)
 }
 
 test("React: an administrator is offered a change of price and makes it", async ({ page }) => {

@@ -13,6 +13,10 @@ import br.com.wdc.store.test.mock.viewimpl.HomeViewMock;
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock;
 import br.com.wdc.store.test.util.BasePresentationTest;
+import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.AlertSeverity;
+import br.com.wdc.framework.cube.ConfirmScope;
+import br.com.wdc.store.i18n.Messages;
 
 /**
  * The product screen offers a change of price only to a role that may make it, and a client that asks anyway is
@@ -38,9 +42,30 @@ public class ProductPriceEditingTest extends BasePresentationTest {
         assertTrue("offered to the administrator", productView.scope.priceEditable.get());
 
         productView.scope.onChangePrice.run("12.34");
+        var question = (ConfirmScope<?>) this.app.getDialogs().current();
+        assertEquals(Messages.productChangePriceQuestion("2GB Flash Drive", "$16.00", "$12.34"), question.message.get());
+        assertEquals("not yet changed", 16.0, productView.scope.product.get().price, 0.0);
+
+        this.app.answer(true);
 
         assertNull("no error: " + productView.scope.error.message(), productView.scope.error.get());
         assertEquals(12.34, productView.scope.product.get().price, 0.0);
+        var done = (AlertScope<?>) this.app.getDialogs().current();
+        assertEquals(AlertSeverity.SUCCESS, done.severity.get());
+        assertEquals(Messages.productPriceChanged("2GB Flash Drive", "$12.34"), done.message.get());
+        this.app.closeAlert();
+        assertNull(this.app.getDialogs().current());
+    }
+
+    @Test
+    public void aNo_leavesThePrice() {
+        var productView = openProductAs("admin");
+
+        productView.scope.onChangePrice.run("12.34");
+        this.app.answer(false);
+
+        assertNull(this.app.getDialogs().current());
+        assertEquals(16.0, productView.scope.product.get().price, 0.0);
     }
 
     @Test
@@ -59,6 +84,7 @@ public class ProductPriceEditingTest extends BasePresentationTest {
         var productView = openProductAs("admin");
 
         productView.scope.onChangePrice.run("0");
+        this.app.answer(true);
 
         assertEquals(5, productView.scope.error.code());
         assertEquals("apiError.product.invalidPrice", productView.scope.error.message().key());
@@ -78,6 +104,7 @@ public class ProductPriceEditingTest extends BasePresentationTest {
         var productView = openProductAs("jdoe");
 
         productView.scope.onChangePrice.run("0.01");
+        this.app.answer(true);
 
         assertEquals(5, productView.scope.error.code());
         assertEquals("apiError.api.forbidden", productView.scope.error.message().key());

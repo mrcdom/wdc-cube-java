@@ -9,10 +9,12 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
+import br.com.wdc.framework.cube.Dialogs;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.session.SessionQuery;
 import br.com.wdc.store.api.session.SessionStructs.SessionUser;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.ApiErrorMessages;
 import br.com.wdc.store.presentation.StorageKeys;
@@ -34,11 +36,19 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
 
     private final ScopeSlot contentSlot;
 
+    private final Dialogs<Message> dialogs;
+
     // :: Constructor
 
     public RootPresenter(StoreApplication app) {
         super(app, new RootScope());
         this.contentSlot = this::setContent;
+        this.dialogs = new Dialogs<>(app, this.scope.dialog::set);
+    }
+
+    /** The application's confirmations and alerts, drawn over the content. */
+    public Dialogs<Message> getDialogs() {
+        return this.dialogs;
     }
 
     // :: Cube API

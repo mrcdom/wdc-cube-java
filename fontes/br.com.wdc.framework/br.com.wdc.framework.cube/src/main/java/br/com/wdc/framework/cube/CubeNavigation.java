@@ -216,6 +216,11 @@ public class CubeNavigation<T extends CubeApplication> {
             this.app.navigation = null;
             Throwable failed = null;
             try {
+                this.app.navigationAccepted();
+            } catch (RuntimeException | Error listenerFailed) {
+                failed = listenerFailed;
+            }
+            try {
                 this.app.updateHistory();
             } catch (RuntimeException | Error historyFailed) {
                 failed = historyFailed;

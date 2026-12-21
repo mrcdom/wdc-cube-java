@@ -184,6 +184,8 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 		this.viewFactories.put(ProductsPanelViewSwtRemote.CID, vsid -> new ProductsPanelViewSwtRemote(this, vsid, this));
 		this.viewFactories.put(PurchasesPanelViewSwtRemote.CID, vsid -> new PurchasesPanelViewSwtRemote(this, vsid, this));
 		this.viewFactories.put(ReceiptViewSwtRemote.CID, vsid -> new ReceiptViewSwtRemote(this, vsid, this));
+		this.viewFactories.put(ConfirmViewSwtRemote.CID, vsid -> new ConfirmViewSwtRemote(this, vsid, this));
+		this.viewFactories.put(AlertViewSwtRemote.CID, vsid -> new AlertViewSwtRemote(this, vsid, this));
 	}
 
 	private void applyResponse(HostResponse resp) {

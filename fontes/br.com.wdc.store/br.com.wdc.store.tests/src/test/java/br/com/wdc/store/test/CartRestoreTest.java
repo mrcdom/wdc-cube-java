@@ -110,6 +110,7 @@ public class CartRestoreTest extends BasePresentationTest {
         addToCart(this.app, homeView, DBReset.FLASH_DRIVE_2GB_ID, 1);
 
         homeView.scope.onExit.run();
+        this.app.answer(true);
 
         assertNull(this.app.clientSessionStore().get(StorageKeys.CART));
     }

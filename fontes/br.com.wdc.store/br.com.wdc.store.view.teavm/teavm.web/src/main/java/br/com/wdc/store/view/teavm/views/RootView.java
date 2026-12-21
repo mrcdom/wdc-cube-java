@@ -44,6 +44,8 @@ public class RootView extends AbstractVDomView<RootScope> {
     @Override
     protected VNode render() {
         var contentElement = this.viewOf(this.scope.content.get()) instanceof AbstractViewTeaVM<?> v ? v.getElement() : null;
+        // The dialog on screen (a confirmation, an alert) over the content: it draws its own backdrop
+        var dialogElement = this.viewOf(this.scope.dialog.get()) instanceof AbstractViewTeaVM<?> d ? d.getElement() : null;
         // An unexpected error: a toast over the content, once per error (the count tells a new one)
         var errorSeq = this.scope.errorSeq.get();
         if (errorSeq != this.shownErrorSeq) {
@@ -55,7 +57,8 @@ public class RootView extends AbstractVDomView<RootScope> {
           .cls(Sel.ROOT)
           .children(
             slot(contentElement)
-              .cls(Sel.CONTENT));
+              .cls(Sel.CONTENT),
+            slot(dialogElement));
         // @formatter:on
     }
 }

@@ -209,10 +209,13 @@ public class StoreWorkflowTest extends BasePresentationTest {
         Assert.assertEquals(3, (int) flashDrive.quantity.get());
 
         flashDrive.onRemove.run();
+        Assert.assertEquals("asked first", 2, cart.rows.get().size());
+        app.answer(true);
         Assert.assertEquals(1, cart.rows.get().size());
         Assert.assertEquals((long) DBReset.WILSON_BALL_ID, (long) cart.rows.get().get(0).id.get());
 
         cart.rows.get().get(0).onRemove.run();
+        app.answer(true);
         Assert.assertNull("An empty cart goes back to the home", homeView.scope.content.get());
     }
 

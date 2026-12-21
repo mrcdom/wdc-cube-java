@@ -1,0 +1,46 @@
+// =============================================================================
+// Dialogs (ConfirmCn1View, AlertCn1View): a scrim over the screen and a centered card
+// with the accent icon, title, message and buttons. The scrim's colour and opacity and
+// the icon's accent are set in Java (theme.Colors), by the severity.
+// =============================================================================
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+DlgScrim {
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+DlgCard {
+    @include card;
+    padding: 5mm;
+}
+
+DlgIcon {
+    background-color: transparent;
+    padding: 0 0 2mm 0;
+    text-align: center;
+}
+
+DlgTitle {
+    background-color: transparent;
+    color: $text;
+    font-family: $f-bold;
+    font-size: 3.6mm;
+    text-align: center;
+    padding: 0 0 1.5mm 0;
+}
+
+DlgMessage {
+    background-color: transparent;
+    color: $text-secondary;
+    font-family: $f-regular;
+    font-size: 3mm;
+    text-align: center;
+}
+
+DlgActions {
+    background-color: transparent;
+    padding: 3mm 0 0 0;
+}

@@ -13,6 +13,7 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
+import br.com.wdc.framework.cube.AlertSeverity;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductPricesQuery;
@@ -244,8 +245,19 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
             this.productId = productId;
         }
 
+        /** Asks first, naming the product. */
         void onRemove() {
-            removeProduct(productId);
+            var row = rowsById.get(productId);
+            var name = row != null ? row.name.get() : null;
+            app.getDialogs()
+                    .confirm(CartPresenter.this, Messages.cartRemoveQuestion(name), this::removeAnswered);
+        }
+
+        /** The item goes for a yes; one already gone is not removed twice. */
+        void removeAnswered(boolean yes) {
+            if (yes) {
+                removeProduct(productId);
+            }
         }
 
         void onModifyQuantity(Integer quantity) {
@@ -290,9 +302,11 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         this.clearErrorAfterDelay();
     }
 
+    /** A warning the user closes: the new total is on screen, to look at before buying again. */
     protected void alertPricesChanged() {
-        this.scope.error.set(7, Messages.errorCartPricesChanged());
-        this.clearErrorAfterDelay();
+        this.scope.error.clear();
+        this.app.getDialogs()
+                .alert(this, AlertSeverity.WARNING, Messages.errorCartPricesChanged());
     }
 
     /** Not a refusal: the quantity was kept at the most a cart takes, and the user is told which that is. */

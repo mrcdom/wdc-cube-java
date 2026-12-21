@@ -205,7 +205,7 @@ See `./build.sh help` for the full list.
 ├─ theme/                 # StoreTokens (generated design tokens), Colors, Fonts
 ├─ util/                  # Cn1Dom (DSL), Px, Guard, Money, Dates, Json, Images, Decor, …
 ├─ widgets/               # BackButton, CardHeader, IconButton, HtmlText, QtyStepper, Slot
-└─ views/                 # login, home, product, cart, receipt (+ RootCn1View)
+└─ views/                 # login, home, product, cart, receipt, dialog (+ RootCn1View)
 ```
 
 Entry class: `StoreCn1RemoteApp` (extends `com.codename1.system.Lifecycle`);

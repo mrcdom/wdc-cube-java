@@ -96,5 +96,17 @@
   "apiError.purchase.invalidItem": "A line of the purchase has no product, or a quantity under 1.",
   "apiError.purchase.productNotFound": "A product of the purchase does not exist.",
   "apiError.purchase.notFound": "This purchase was not found.",
-  "apiError.session.invalidCredentials": "The user name or the password is wrong."
+  "apiError.session.invalidCredentials": "The user name or the password is wrong.",
+  "dialog.confirmTitle": "Please confirm",
+  "dialog.alertTitleInfo": "Information",
+  "dialog.alertTitleSuccess": "Done",
+  "dialog.alertTitleWarning": "Attention",
+  "dialog.alertTitleError": "Something went wrong",
+  "dialog.yes": "Yes",
+  "dialog.no": "No",
+  "dialog.close": "OK",
+  "cart.removeQuestion": "Remove {product} from the cart?",
+  "home.signOutQuestion": "Sign out? Your cart will be emptied.",
+  "product.changePriceQuestion": "Change the price of {product} from {from} to {to}?",
+  "product.priceChanged": "The price of {product} is now {price}."
 }

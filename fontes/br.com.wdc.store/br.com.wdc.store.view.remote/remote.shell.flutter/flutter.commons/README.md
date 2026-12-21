@@ -15,8 +15,8 @@ graph TD
     i18n["i18n.dart<br/><small>StoreI18n: texts and dates in the user's language</small>"]
     gen["generated/<br/><small>messages.dart, store_tokens.dart (GenerateMessages, GenerateDesignTokens)</small>"]
     utils["utils/<br/><small>format_utils, url_utils</small>"]
-    views["views/<br/><small>browser, root, login, home, products_panel, purchases_panel,<br/>product, cart, cart_item, receipt + view_registry</small>"]
-    widgets["widgets/<br/><small>error_banner, hover_card, html_text, page_card, status_banner, view_header</small>"]
+    views["views/<br/><small>browser, root, login, home, products_panel, purchases_panel,<br/>product, cart, cart_item, receipt,<br/>confirm, alert (dialogs over the content) + view_registry</small>"]
+    widgets["widgets/<br/><small>dialog_frame, error_banner, hover_card, html_text, page_card, status_banner, view_header</small>"]
     bridge["remote_bridge_flutter (framework)<br/><small>ScopeCoordinator, DataSecurity, FlushRequestContext,<br/>ReconnectController, ViewScope, ClientStorage</small>"]
 
     lib --> entry

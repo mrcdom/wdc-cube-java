@@ -33,7 +33,10 @@ public class HomePresenterClient extends StorePresenterClient {
 
     // :: Events
 
-    /** Triggers {@code HomePresenter.onExit()}. */
+    /**
+     * Triggers {@code HomePresenter.onExit()}: the application asks first, and signs out only on the confirmation's
+     * yes ({@link ConfirmPresenterClient#onYes()}).
+     */
     public HostResponse onExit() throws InterruptedException, TimeoutException {
         return send(sink -> new HomeScopeContract.HomeEmitter(sink).onExit());
     }

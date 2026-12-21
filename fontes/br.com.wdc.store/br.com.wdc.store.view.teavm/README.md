@@ -40,7 +40,7 @@ The Virtual DOM (`VNode`, `VDom`), the Spectrum Web Components DSL (`Swc`), the 
 
 ### [teavm.web](teavm.web/) — Application + Compilation
 
-The application (`StoreTeaVMApplication`), the 9 views (thin adapters over the shared views), the browser infrastructure (the API transport, crypto, storage) through which the presenters call the store's actions over REST, plus the TeaVM Maven plugin that compiles everything into `app.js`. The output is a complete SPA in `work/frontend/teavm.web/` that can be served by any HTTP server or embedded in a native wrapper.
+The application (`StoreTeaVMApplication`), the 9 views (thin adapters over the shared views) and the dialogs (`ConfirmView`, `AlertView`, an overlay the root view draws over the content), the browser infrastructure (the API transport, crypto, storage) through which the presenters call the store's actions over REST, plus the TeaVM Maven plugin that compiles everything into `app.js`. The output is a complete SPA in `work/frontend/teavm.web/` that can be served by any HTTP server or embedded in a native wrapper.
 
 ### [teavm.native](teavm.native/) — Native Packaging
 

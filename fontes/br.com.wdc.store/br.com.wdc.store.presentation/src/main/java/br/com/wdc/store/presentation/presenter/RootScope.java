@@ -5,8 +5,9 @@ import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.i18n.Message;
 
 /**
- * What the root draws ({@link RootPresenter}): the scope of the presenter below, and the unexpected error of the last
- * action that failed, which the view shows as a passing notice (a toast) over what is on the screen.
+ * What the root draws ({@link RootPresenter}): the scope of the presenter below, the unexpected error of the last
+ * action that failed, which the view shows as a passing notice (a toast) over what is on the screen, and the dialog on
+ * screen, over the rest.
  */
 public class RootScope extends Scope {
 
@@ -21,5 +22,10 @@ public class RootScope extends Scope {
      * reason. The same message twice is two errors, and two toasts.
      */
     public final Prop<Integer> errorSeq = prop(0);
+    /**
+     * The confirmation or alert on screen ({@code ConfirmScope}, {@code AlertScope}), drawn over the content; {@code null}
+     * while there is none. Kept: a failed navigation does not bring a dialog back.
+     */
+    public final Prop<Scope> dialog = keptProp(null);
 
 }

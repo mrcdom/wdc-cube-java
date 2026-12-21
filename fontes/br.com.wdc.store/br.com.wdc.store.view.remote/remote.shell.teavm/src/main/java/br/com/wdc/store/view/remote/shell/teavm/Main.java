@@ -8,6 +8,8 @@ import br.com.wdc.store.view.remote.shell.teavm.views.RootView;
 import br.com.wdc.store.view.remote.shell.teavm.views.browser.BrowserView;
 import br.com.wdc.store.view.remote.shell.teavm.views.cart.CartItemView;
 import br.com.wdc.store.view.remote.shell.teavm.views.cart.CartView;
+import br.com.wdc.store.view.remote.shell.teavm.views.dialog.AlertView;
+import br.com.wdc.store.view.remote.shell.teavm.views.dialog.ConfirmView;
 import br.com.wdc.store.view.remote.shell.teavm.views.home.HomeView;
 import br.com.wdc.store.view.remote.shell.teavm.views.home.ProductsPanelView;
 import br.com.wdc.store.view.remote.shell.teavm.views.home.PurchasesPanelView;
@@ -43,6 +45,8 @@ public class Main {
             app.registerView(ReceiptView.VIEW_ID, ReceiptView::new);
             app.registerView(ProductsPanelView.VIEW_ID, ProductsPanelView::new);
             app.registerView(PurchasesPanelView.VIEW_ID, PurchasesPanelView::new);
+            app.registerView(ConfirmView.VIEW_ID, ConfirmView::new);
+            app.registerView(AlertView.VIEW_ID, AlertView::new);
 
             // Open IndexedDB key + decrypt sec.* cache, then start WebSocket.
             // Each connection starts with the protocol handshake, which agrees on

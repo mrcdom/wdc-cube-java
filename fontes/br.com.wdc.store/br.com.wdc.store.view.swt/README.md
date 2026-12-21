@@ -50,7 +50,7 @@ graph TD
         theme["theme/<br/><small>Theme.java · Surface.java</small>"]
         components["components/<br/><small>PrimaryButton · ActionButton · IconButton<br/>CardHeader · AccentLine · Separator<br/>ShadowCard · ScrolledPage · ErrorBanner</small>"]
         util["util/<br/><small>SwtDom · GridDataUtils · RowDataUtils<br/>FormDataUtils · SlotComposite · StackComposite<br/>ProductImageCache</small>"]
-        impl["impl/<br/><small>RootViewSwt · LoginViewSwt · HomeViewSwt<br/>CartViewSwt · CartItemViewSwt · ProductViewSwt<br/>ReceiptViewSwt · ProductsPanelViewSwt · PurchasesPanelViewSwt</small>"]
+        impl["impl/<br/><small>RootViewSwt · LoginViewSwt · HomeViewSwt<br/>CartViewSwt · CartItemViewSwt · ProductViewSwt<br/>ReceiptViewSwt · ProductsPanelViewSwt · PurchasesPanelViewSwt<br/>DialogViewSwt · ConfirmViewSwt · AlertViewSwt</small>"]
     end
 
     Desktop --> Commons
@@ -59,6 +59,8 @@ graph TD
 ### Views of the held scopes
 
 `SwtApp` is the contract the views share with the two applications that run them: `viewOf(scope)` gives the view that draws a scope, `viewLeft(view)` is told when no view holds a view any more, and `forgetView(view)` when one is released. A view asks for the views of the scopes it holds with its own `viewOf(...)` (or takes one it already has with `hold(...)`, like the cart's `rowViews`) while it draws; after `performUpdate()`, the held views it did not ask for are let go. `StoreSwtApplication` (local) releases a view no one holds: its updater is taken back (`scope.clearUpdater`) and its composite is disposed on the UI thread, with the views it held in turn. The remote shell waits for the host instead, which says which views are gone (`releasedViews`). The presenters never release a view.
+
+The application's dialogs (the root's `dialog`: a `ConfirmScope` or an `AlertScope`) are modal shells over the main one (`DialogViewSwt`), shown by the root view while its scope has one; nothing waits for them on the UI thread: a button, or closing the shell (its close box, Escape), sends the answer as an action of the view, and the root lets the shell go once its scope leaves. A dialog's scope belongs to no presenter: `StoreSwtApplication.drawsLiveScope` counts it live while it is the dialog on screen.
 
 ## Main Dependencies
 

@@ -20,7 +20,10 @@ public final class Colors {
     public static final int TEXT_SECONDARY = StoreTokens.COLOR_TEXT_SECONDARY; // $text-secondary
 
     public static final int BADGE = StoreTokens.COLOR_ERROR;                  // cart badge
-    public static final int ERROR = StoreTokens.COLOR_ERROR;                  // login error text
+    public static final int ERROR = StoreTokens.COLOR_ERROR;                  // login error text; error dialog accent
+    public static final int SUCCESS = StoreTokens.COLOR_SUCCESS;              // success dialog accent
+    public static final int WARNING = StoreTokens.COLOR_WARNING;              // warning dialog accent
+    public static final int SCRIM = StoreTokens.COLOR_TEXT;                   // dialog scrim (with alpha, in Java)
     public static final int GRAY_DISABLED = StoreTokens.COLOR_TEXT_MUTED;     // disabled arrow (pagination)
     public static final int NEUTRAL = StoreTokens.COLOR_SURFACE_SUBTLE;       // click background of the "back" button
 

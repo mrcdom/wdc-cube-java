@@ -25,17 +25,23 @@ class RootViewClass extends BaseViewClass<ViewProps, RootState> {
       }
     }
 
-    if (scope.contentViewId) {
-      return bridge.createView(scope.contentViewId)
-    }
-
-    return (
+    const content = scope.contentViewId ? (
+      bridge.createView(scope.contentViewId)
+    ) : (
       <div className={GlobalSel.alertError} style={{ margin: "16px" }}>
         <span className={GlobalSel.alertErrorIcon}>
           <i className="bi bi-exclamation-circle"></i>
         </span>
         <span className={GlobalSel.alertErrorText}>{t("home.missingContent")}</span>
       </div>
+    )
+
+    // The confirmation or alert on screen, a modal over the content
+    return (
+      <>
+        {content}
+        {scope.dialogViewId && bridge.createView(scope.dialogViewId)}
+      </>
     )
   }
 }

@@ -96,5 +96,17 @@
   "apiError.purchase.invalidItem": "Uma linha da compra não tem produto, ou tem quantidade menor que 1.",
   "apiError.purchase.productNotFound": "Um produto da compra não existe.",
   "apiError.purchase.notFound": "Esta compra não foi encontrada.",
-  "apiError.session.invalidCredentials": "O usuário ou a senha está errado."
+  "apiError.session.invalidCredentials": "O usuário ou a senha está errado.",
+  "dialog.confirmTitle": "Confirme",
+  "dialog.alertTitleInfo": "Informação",
+  "dialog.alertTitleSuccess": "Pronto",
+  "dialog.alertTitleWarning": "Atenção",
+  "dialog.alertTitleError": "Algo deu errado",
+  "dialog.yes": "Sim",
+  "dialog.no": "Não",
+  "dialog.close": "OK",
+  "cart.removeQuestion": "Remover {product} do carrinho?",
+  "home.signOutQuestion": "Sair? Seu carrinho será esvaziado.",
+  "product.changePriceQuestion": "Mudar o preço de {product} de {from} para {to}?",
+  "product.priceChanged": "O preço de {product} agora é {price}."
 }

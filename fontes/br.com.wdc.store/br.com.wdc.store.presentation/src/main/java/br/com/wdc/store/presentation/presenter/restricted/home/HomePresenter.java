@@ -125,8 +125,20 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         }
     }
 
+    /** Asks first: signing out empties the cart. */
     private void onExit() {
         this.clearError();
+        this.app.getDialogs()
+                .confirm(this, Messages.homeSignOutQuestion(), this::signOutAnswered);
+    }
+
+    private void signOutAnswered(boolean yes) {
+        if (yes) {
+            this.signOut();
+        }
+    }
+
+    private void signOut() {
         this.cart.clear();
         this.app.clientSessionStore().remove(StorageKeys.CART);
         this.app.setSubject(null);

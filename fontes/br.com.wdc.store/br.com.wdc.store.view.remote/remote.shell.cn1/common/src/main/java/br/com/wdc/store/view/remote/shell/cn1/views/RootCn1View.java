@@ -2,25 +2,28 @@ package br.com.wdc.store.view.remote.shell.cn1.views;
 
 import com.codename1.components.ToastBar;
 import com.codename1.ui.Container;
-import com.codename1.ui.layouts.BorderLayout;
+import com.codename1.ui.layouts.LayeredLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.RootScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
+import br.com.wdc.store.view.remote.shell.cn1.util.Guard;
 import br.com.wdc.store.view.remote.shell.cn1.util.Json;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
- * App root (classId {@value RootScope#CLASS_ID}) — mounts
- * the content view (login or home) and shows each unexpected error of the presenters ({@code errorMessage}) as a toast
- * over it.
+ * App root (classId {@value RootScopeContract.RootEmitter#CLASS_ID}) — mounts the content view (login or home), over it
+ * the dialog on screen ({@code dialogViewId}: a confirmation or an alert, modal), and shows each unexpected error of the
+ * presenters ({@code errorMessage}) as a toast.
  */
 public class RootCn1View extends AbstractCn1View {
 
 
     private Slot slot;
+    /** The dialog's layer, over the content; hidden when there is none, so that it takes no taps. */
+    private Slot dialogSlot;
 
     /** The count of the last unexpected error shown: a toast goes out only for a new one. */
     private int shownErrorSeq;
@@ -31,13 +34,15 @@ public class RootCn1View extends AbstractCn1View {
 
     @Override
     protected Container build() {
-        return Cn1Dom.render(new BorderLayout(), (dom, r) -> {
-            slot = dom.slot(BorderLayout.CENTER);
+        return Cn1Dom.render(new LayeredLayout(), (dom, r) -> {
+            slot = dom.slot();
+            dialogSlot = dom.slot();
         });
     }
 
     /**
-     * Shows a new unexpected error as a toast, and <b>mounts</b> the content screen (login/home). The action that
+     * Shows a new unexpected error as a toast, <b>mounts</b> the content screen (login/home) and, over it, the dialog
+     * on screen, if any. The action that
      * failed changed nothing, so the content stays. The child's data update is dispatched by the bridge (the flush
      * dispatches doUpdate per received scope), so there is no manual propagation here.
      */
@@ -53,5 +58,8 @@ public class RootCn1View extends AbstractCn1View {
             }
         }
         slot.mount(childElement(Json.text(state.contentViewId())));
+        Container dialog = childElement(Json.text(state.dialogViewId()));
+        dialogSlot.mount(dialog);
+        Guard.visible(dialogSlot, dialog != null);
     }
 }

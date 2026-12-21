@@ -39,7 +39,7 @@ graph TD
     scripts --> generated["generated/messages.ts<br/><small>The UI text catalog (GenerateMessages)</small>"]
 
     scripts --> views["views/ — Components (each with its *-sel.ts and .scss)"]
-    views --> RootView["RootView.tsx<br/><small>Auth container</small>"]
+    views --> RootView["RootView.tsx<br/><small>Auth container; the dialog over the content</small>"]
     views --> SlotView["SlotView.tsx<br/><small>Generic slot</small>"]
     views --> browser["browser/BrowserView.tsx<br/><small>Connection, alerts, loading</small>"]
     views --> login["login/LoginView.tsx"]
@@ -47,6 +47,7 @@ graph TD
     views --> product["product/ProductView.tsx"]
     views --> cart["cart/<br/><small>CartView, CartItemView</small>"]
     views --> receipt["receipt/ReceiptView.tsx"]
+    views --> dialog["dialog/<br/><small>ConfirmView, AlertView, DialogFrame<br/>(drawn by RootView over the content)</small>"]
 
     bridgeFw["remote.bridge.react (framework)<br/><small>ScopeCoordinator, FlushRequestContext, ReconnectController,<br/>DataSecurity, ViewScope, ViewGarbageCollector, ClientStorage, EncryptedLocalStorage</small>"]
     bridge --> bridgeFw

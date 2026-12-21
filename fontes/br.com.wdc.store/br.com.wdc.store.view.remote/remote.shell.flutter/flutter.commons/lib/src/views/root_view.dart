@@ -8,8 +8,9 @@ import '../i18n.dart';
 import '../widgets/error_banner.dart';
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 
-/// RootView — shows the content view pushed by the server, and each unexpected
-/// error as a toast over it.
+/// RootView — shows the content view pushed by the server, each unexpected
+/// error as a toast over it, and the dialog on screen (a confirmation or an
+/// alert) as a modal over both.
 class RootView extends BaseView {
   const RootView({super.key, required super.vsid});
 
@@ -38,6 +39,7 @@ class _RootViewState extends BaseViewState<RootView> {
   Widget build(BuildContext context) {
     final state = RootState(scope);
     final contentViewId = state.contentViewId;
+    final dialogViewId = state.dialogViewId;
 
     // An unexpected error: a toast over the content, once per error (the count tells a new one). The action that
     // failed changed nothing, so the content stays on the screen
@@ -72,6 +74,8 @@ class _RootViewState extends BaseViewState<RootView> {
               ),
             ),
           ),
+        // The confirmation or alert on screen: its view draws the barrier and the card
+        if (dialogViewId != null) Positioned.fill(child: slot(dialogViewId)),
       ],
     );
   }

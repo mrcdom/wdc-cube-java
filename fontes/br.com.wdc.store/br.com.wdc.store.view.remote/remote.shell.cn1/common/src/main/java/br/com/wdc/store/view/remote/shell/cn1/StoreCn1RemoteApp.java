@@ -18,6 +18,8 @@ import com.codename1.ui.layouts.BorderLayout;
 
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.br.com.wdc.framework.cube.AlertScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.br.com.wdc.framework.cube.ConfirmScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.RootScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.open.login.LoginScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.cart.CartScopeContract;
@@ -32,6 +34,8 @@ import br.com.wdc.store.view.remote.shell.cn1.views.RootCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.views.SplashCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.views.cart.CartCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.views.cart.CartItemCn1View;
+import br.com.wdc.store.view.remote.shell.cn1.views.dialog.AlertCn1View;
+import br.com.wdc.store.view.remote.shell.cn1.views.dialog.ConfirmCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.views.home.HomeCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.views.home.ProductsPanelCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.views.home.PurchasesPanelCn1View;
@@ -199,6 +203,10 @@ public class StoreCn1RemoteApp extends Lifecycle {
                 return new CartItemCn1View(vsid, session, this);
             case ReceiptScopeContract.ReceiptEmitter.CLASS_ID:
                 return new ReceiptCn1View(vsid, session, this);
+            case ConfirmScopeContract.ConfirmEmitter.CLASS_ID:
+                return new ConfirmCn1View(vsid, session, this);
+            case AlertScopeContract.AlertEmitter.CLASS_ID:
+                return new AlertCn1View(vsid, session, this);
             default:
                 com.codename1.io.Log.p("CN1 shell: no view for classId=" + classId + " (vsid=" + vsid + ")");
                 return null;

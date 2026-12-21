@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -144,6 +145,8 @@ public abstract class CubeApplication {
 
 	/** Guards the counts of the deliveries; a monitor, as the turn's, for TeaVM. */
 	private final Object deliveryMonitor = new Object();
+
+	private final List<Runnable> navigationAccepted = new ArrayList<>();
 	private int deliveriesPending;
 	private int deliveriesRunning;
 
@@ -299,6 +302,18 @@ public abstract class CubeApplication {
 		this.actionDepth = 0;
 		this.turnNow++;
 		this.actionMonitor.notifyAll();
+	}
+
+	/** Runs {@code listener} each time a navigation is accepted, before what waited for its commit ({@link Dialogs}). */
+	final void whenNavigationAccepted(Runnable listener) {
+		this.navigationAccepted.add(listener);
+	}
+
+	/** A navigation was accepted: tells the listeners, in the order they came. */
+	final void navigationAccepted() {
+		for (var listener : List.copyOf(this.navigationAccepted)) {
+			listener.run();
+		}
 	}
 
 	/**

@@ -15,7 +15,8 @@ import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.RootSco
  * <pre>
  * browser (7b32e816a191:0)
  *   └── contentViewId → RootPresenter (f2d345c4a610:N)
- *         └── contentViewId → active page (LoginPresenter | HomePresenter | ...)
+ *         ├── contentViewId → active page (LoginPresenter | HomePresenter | ...)
+ *         └── dialogViewId  → dialog over it (ConfirmScope | AlertScope), when one is on screen
  * </pre>
  *
  * Use {@link #get(HostClient)} to obtain an instance resolved from the browser
@@ -52,6 +53,15 @@ public class RootPresenterClient extends AbstractPresenterClient {
     public String contentViewId() {
         var s = scope();
         return new RootScopeContract.RootState(s != null ? s.values() : null).contentViewId();
+    }
+
+    /**
+     * Returns the instanceId of the dialog on screen over the page (a {@link ConfirmPresenterClient} or an
+     * {@link AlertPresenterClient}), or {@code null} when none is.
+     */
+    public String dialogViewId() {
+        var s = scope();
+        return new RootScopeContract.RootState(s != null ? s.values() : null).dialogViewId();
     }
 
     /**

@@ -44,7 +44,11 @@ public class ProductPresenterClient extends StorePresenterClient {
         return send(sink -> new ProductScopeContract.ProductEmitter(sink).onAddToCart(quantity));
     }
 
-    /** Triggers {@code ProductPresenter.onChangePrice(price)}, with the price as the user typed it. */
+    /**
+     * Triggers {@code ProductPresenter.onChangePrice(price)}, with the price as the user typed it: a valid price is
+     * asked first, changes only on the confirmation's yes ({@link ConfirmPresenterClient#onYes()}), and its change shows
+     * a SUCCESS alert ({@link AlertPresenterClient#onClose()}).
+     */
     public HostResponse onChangePrice(String price) throws InterruptedException, TimeoutException {
         return send(sink -> new ProductScopeContract.ProductEmitter(sink).onChangePrice(price));
     }
