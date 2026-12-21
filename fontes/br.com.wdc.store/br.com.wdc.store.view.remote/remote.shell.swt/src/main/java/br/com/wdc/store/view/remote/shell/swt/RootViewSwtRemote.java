@@ -13,33 +13,11 @@ class RootViewSwtRemote extends RootViewSwt {
 	final String vsid;
 	final RemoteViewContext ctx;
 
-	/** The dialog on screen, over the content; {@code null} for none. */
-	private DialogViewSwtRemote shownDialog;
-
 	RootViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
 		super(app);
 		this.vsid = vsid;
 		this.ctx = ctx;
 		this.scopeSupplier = this::scopeSupplierImpl;
-	}
-
-	@Override
-	public void doUpdate() {
-		super.doUpdate();
-		// The dialog the root names (a confirmation, an alert): a modal shell over the content, held while named
-		var s = this.ctx.scope(this.vsid);
-		var dialogId = s != null ? new RootScopeContract.RootState(s.values()).dialogViewId() : null;
-		var dialog = dialogId != null && this.hold(this.ctx.viewLookup(dialogId)) instanceof DialogViewSwtRemote d ? d
-				: null;
-		if (dialog != this.shownDialog) {
-			if (this.shownDialog != null) {
-				this.shownDialog.hide();
-			}
-			this.shownDialog = dialog;
-		}
-		if (dialog != null) {
-			dialog.show();
-		}
 	}
 
 	private RootScope scopeSupplierImpl() {
@@ -53,6 +31,12 @@ class RootViewSwtRemote extends RootViewSwt {
 		if (contentId != null) {
 			scope.content.set(this.ctx.drawnBy(new Scope() {
 			}, contentId));
+		}
+		// The dialog the root names (a confirmation, an alert): the shared root view shows it over the content
+		var dialogId = state.dialogViewId();
+		if (dialogId != null) {
+			scope.dialog.set(this.ctx.drawnBy(new Scope() {
+			}, dialogId));
 		}
 		scope.errorMessage.set(WireMessages.messageOf(state.errorMessage()));
 		var errorSeq = state.errorSeq();

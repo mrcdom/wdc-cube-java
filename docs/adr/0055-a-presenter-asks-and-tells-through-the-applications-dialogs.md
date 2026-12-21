@@ -36,7 +36,7 @@ this.app.getDialogs()
 
 **An answer counts once.** An answer to a dialog no longer on screen is ignored: a double click, or a stale view.
 
-**Each view technology draws them.** React, Flutter, the TeaVM remote shell, teavm.web, SWT (local and remote), Vaadin and Codename One register both scopes in their catalogs and draw `RootScope.dialog` over the content. The title, when the presenter gives none, is the view's own: `dialog.confirmTitle`, or `dialog.alertTitleInfo`, `…Success`, `…Warning`, `…Error`.
+**Each view technology draws them.** React, Flutter, the TeaVM remote shell, teavm.web, SWT (local and remote), Vaadin and Codename One register both scopes in their catalogs and draw `RootScope.dialog` over the content. Closing it another way than by its buttons (Escape, a tap outside it, the device's Back key on Android) answers no to a confirm and closes an alert. The title, when the presenter gives none, is the view's own: `dialog.confirmTitle`, or `dialog.alertTitleInfo`, `…Success`, `…Warning`, `…Error`.
 
 **The Store uses them in four places:**
 

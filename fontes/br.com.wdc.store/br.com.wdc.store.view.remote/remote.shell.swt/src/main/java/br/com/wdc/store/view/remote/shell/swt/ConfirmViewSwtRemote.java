@@ -1,25 +1,34 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
-import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Composite;
-
-import br.com.wdc.store.i18n.StoreMessages;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.view.remote.shell.swt.contract.br.com.wdc.framework.cube.ConfirmScopeContract;
 import br.com.wdc.store.view.swt.SwtApp;
-import br.com.wdc.store.view.swt.theme.Theme;
-import br.com.wdc.store.view.swt.util.I18n;
+import br.com.wdc.store.view.swt.impl.ConfirmViewSwt;
 
-/** A question of the host, answered Yes or No; closing it any other way is No. */
-class ConfirmViewSwtRemote extends DialogViewSwtRemote {
+/** A question of the host: the shared view, reading what the host sent and answering through its emitter. */
+class ConfirmViewSwtRemote extends ConfirmViewSwt {
 
 	public static final String CID = ConfirmScopeContract.ConfirmEmitter.CLASS_ID;
 
+	final String vsid;
+	final RemoteViewContext ctx;
 	final ConfirmScopeContract.ConfirmEmitter send;
 
 	ConfirmViewSwtRemote(SwtApp app, String vsid, RemoteViewContext ctx) {
-		super("confirm", app, vsid, ctx);
+		super(app);
+		this.vsid = vsid;
+		this.ctx = ctx;
 		this.send = new ConfirmScopeContract.ConfirmEmitter(ctx.sink(vsid));
+		this.onYes = this::callOnYes;
+		this.onNo = this::callOnNo;
+	}
+
+	private void callOnYes() {
+		this.send.onYes();
+	}
+
+	private void callOnNo() {
+		this.send.onNo();
 	}
 
 	private ConfirmScopeContract.ConfirmState state() {
@@ -28,30 +37,12 @@ class ConfirmViewSwtRemote extends DialogViewSwtRemote {
 	}
 
 	@Override
-	protected void dismissed() {
-		this.send.onNo();
+	protected Message title() {
+		return WireMessages.messageOf(this.state().title());
 	}
 
 	@Override
-	protected Button createButtons(Composite bar) {
-		this.button(bar, I18n.text(StoreMessages.DIALOG_NO), this.send::onNo);
-		return this.button(bar, I18n.text(StoreMessages.DIALOG_YES), this.send::onYes);
-	}
-
-	@Override
-	protected String titleText() {
-		var title = WireMessages.messageOf(this.state().title());
-		return title != null ? I18n.text(title) : I18n.text(StoreMessages.DIALOG_CONFIRM_TITLE);
-	}
-
-	@Override
-	protected String messageText() {
-		var message = WireMessages.messageOf(this.state().message());
-		return message != null ? I18n.text(message) : "";
-	}
-
-	@Override
-	protected Color accent() {
-		return Theme.PRIMARY_BLUE;
+	protected Message message() {
+		return WireMessages.messageOf(this.state().message());
 	}
 }

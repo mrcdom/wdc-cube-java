@@ -11,6 +11,7 @@ import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.RootScopeContra
 import br.com.wdc.store.view.remote.shell.cn1.util.Cn1Dom;
 import br.com.wdc.store.view.remote.shell.cn1.util.Guard;
 import br.com.wdc.store.view.remote.shell.cn1.util.Json;
+import br.com.wdc.store.view.remote.shell.cn1.views.dialog.AbstractDialogCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.widgets.Slot;
 
 /**
@@ -24,6 +25,9 @@ public class RootCn1View extends AbstractCn1View {
     private Slot slot;
     /** The dialog's layer, over the content; hidden when there is none, so that it takes no taps. */
     private Slot dialogSlot;
+
+    /** The dialog on screen, or {@code null}. */
+    private AbstractDialogCn1View dialog;
 
     /** The count of the last unexpected error shown: a toast goes out only for a new one. */
     private int shownErrorSeq;
@@ -58,8 +62,22 @@ public class RootCn1View extends AbstractCn1View {
             }
         }
         slot.mount(childElement(Json.text(state.contentViewId())));
-        Container dialog = childElement(Json.text(state.dialogViewId()));
-        dialogSlot.mount(dialog);
-        Guard.visible(dialogSlot, dialog != null);
+        AbstractCn1View view = childView(Json.text(state.dialogViewId()));
+        this.dialog = view instanceof AbstractDialogCn1View ? (AbstractDialogCn1View) view : null;
+        dialogSlot.mount(view != null ? view.getElement() : null);
+        Guard.visible(dialogSlot, view != null);
+    }
+
+    /**
+     * The device's Back key: closes the dialog on screen as a tap on its scrim does.
+     *
+     * @return whether a dialog was on screen
+     */
+    public boolean dismissDialog() {
+        if (dialog == null) {
+            return false;
+        }
+        dialog.dismiss();
+        return true;
     }
 }

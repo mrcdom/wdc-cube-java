@@ -22,7 +22,7 @@ remote.host  <──WebSocket──>  remote.shell.swt
 | `StoreSwtRemoteApp` | Application lifecycle: connects to the host, navigates between views according to the received URI |
 | `RemoteViewContext` | Context shared between views: `HostClient`, image cache, theme |
 | `RemoteProductImageRepository` | Fetches product images over HTTP from the host endpoint |
-| `RootViewSwtRemote` | Root view: main container, manages the active view and opens the dialog it names (`dialogViewId`) over it |
+| `RootViewSwtRemote` | Root view: main container; the shared root view draws the active view and opens the dialog it names (`dialogViewId`) over it |
 | `LoginViewSwtRemote` | Login screen — submits credentials to the host via `HostClientSession.submit()` |
 | `HomeViewSwtRemote` | Home: product list and purchase history |
 | `ProductViewSwtRemote` | Product detail |
@@ -31,9 +31,8 @@ remote.host  <──WebSocket──>  remote.shell.swt
 | `CartItemViewSwtRemote` | Cart row (a view of its own) |
 | `ReceiptViewSwtRemote` | Purchase receipt |
 | `PurchasesPanelViewSwtRemote` | Purchase history |
-| `DialogViewSwtRemote` | Base of the dialogs: a modal shell over the application's; closing it any other way is the dialog's own answer |
-| `ConfirmViewSwtRemote` | A confirmation (Yes/No; closed otherwise: No) |
-| `AlertViewSwtRemote` | An alert (OK); its severity picks the title and the accent color |
+| `ConfirmViewSwtRemote` | A confirmation: the shared `ConfirmViewSwt` (Yes/No; closed otherwise: No), reading what the host sent |
+| `AlertViewSwtRemote` | An alert: the shared `AlertViewSwt` (OK; its severity picks the title and the accent color), reading what the host sent |
 
 ## Dependencies
 

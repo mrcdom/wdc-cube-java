@@ -1,56 +1,38 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.dialog;
 
-import java.util.List;
-
-import br.com.wdc.store.i18n.Message;
-import br.com.wdc.store.i18n.Messages;
+import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.remote.shell.teavm.contract.br.com.wdc.framework.cube.ConfirmScopeContract;
+import br.com.wdc.store.view.teavm.commons.VNode;
+import br.com.wdc.store.view.teavm.commons.views.dialog.DialogSharedView;
 
-/** A question answered yes or no; closed any other way, the answer is no. */
-public class ConfirmView extends AbstractDialogView {
+/**
+ * A question answered yes or no; closed any other way, the answer is no. The answer goes once: a second click while
+ * the server takes the dialog away sends nothing.
+ */
+public class ConfirmView extends AbstractRemoteView {
 
     public static final String VIEW_ID = ConfirmScopeContract.ConfirmEmitter.CLASS_ID;
 
     private final ConfirmScopeContract.ConfirmEmitter send = new ConfirmScopeContract.ConfirmEmitter(sink);
 
+    private final DialogSharedView shared;
+
     public ConfirmView(String vsid) {
         super(vsid);
-    }
+        DialogSharedView.prepareHost(getElement());
 
-    private ConfirmScopeContract.ConfirmState state() {
-        return new ConfirmScopeContract.ConfirmState(scope().getValues());
-    }
-
-    @Override
-    protected String accent() {
-        return Sel.ACCENT_INFO;
+        this.shared = new DialogSharedView();
+        this.shared.contentSupplier = this::content;
     }
 
     @Override
-    protected String icon() {
-        return Sel.ICON_QUESTION;
+    protected VNode render() {
+        return shared.renderTree();
     }
 
-    @Override
-    protected Message title() {
-        var title = message(state().title());
-        return title != null ? title : Messages.dialogConfirmTitle();
-    }
-
-    @Override
-    protected Message message() {
-        return message(state().message());
-    }
-
-    @Override
-    protected List<Choice> choices() {
-        return List.of(
-                new Choice("no", Messages.dialogNo(), "secondary", send::onNo),
-                new Choice("yes", Messages.dialogYes(), "accent", send::onYes));
-    }
-
-    @Override
-    protected void dismissed() {
-        send.onNo();
+    private DialogSharedView.Content content() {
+        var state = new ConfirmScopeContract.ConfirmState(scope().getValues());
+        return DialogSharedView.Content.confirm(message(state.title()), message(state.message()), send::onNo,
+                send::onYes);
     }
 }

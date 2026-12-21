@@ -16,7 +16,7 @@ graph TD
         main["js/app.js ← Java compiled to JS by TeaVM"]
         mainClass["Main.java — Entry point: registers the view factories"]
         bridge["remote.bridge.teavm (framework) — WS protocol, ViewScope, security"]
-        views["views/ — 10 views (adapters over the teavm.commons shared views) and the 2 dialogs"]
+        views["views/ — 10 views and the 2 dialogs (adapters over the teavm.commons shared views)"]
         main --> mainClass
         main --> bridge
         main --> views
@@ -64,8 +64,8 @@ graph TD
     main["Main.java<br/><small>Entry point (registers view factories)</small>"]
     bridge["bridge/"]
     arv["AbstractRemoteView.java<br/><small>VDom base (render/diff/useCallback, scope/submit/setFormField)</small>"]
-    views["views/<br/><small>BrowserView · RootView · LoginView · HomeView · ProductsPanelView<br/>PurchasesPanelView · ProductView · CartView · CartItemView · ReceiptView<br/>dialog/: ConfirmView · AlertView (drawn by RootView over the content)</small>"]
-    scss["scss/<br/><small>app.scss (+ browser/_browser.scss, dialog/_dialog.scss)</small>"]
+    views["views/<br/><small>BrowserView · RootView · LoginView · HomeView · ProductsPanelView<br/>PurchasesPanelView · ProductView · CartView · CartItemView · ReceiptView<br/>dialog/: ConfirmView · AlertView (over DialogSharedView, drawn by RootView over the content)</small>"]
+    scss["scss/<br/><small>app.scss (+ browser/_browser.scss)</small>"]
     jsSrc["js/<br/><small>crypto-compat.mjs (crypto fallback source), swc-elements.mjs (the Spectrum Web Components)</small>"]
     webapp["webapp/<br/><small>index.html, context.html, css/app.css (generated), js/crypto-compat.js (built, committed)</small>"]
     srcTest["src/test/js/<br/><small>crypto-compat.test.mjs</small>"]
