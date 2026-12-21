@@ -23,7 +23,10 @@ br.com.wdc.store.view.swt/
 │   ├── CartViewSwt.java
 │   ├── CartItemViewSwt.java
 │   ├── ReceiptViewSwt.java
-│   └── PurchasesPanelViewSwt.java
+│   ├── PurchasesPanelViewSwt.java
+│   ├── DialogViewSwt.java            # An application dialog: a modal shell the root view shows over the content
+│   ├── ConfirmViewSwt.java
+│   └── AlertViewSwt.java
 ├── components/                       # Reusable custom widgets
 │   ├── PrimaryButton.java
 │   ├── ActionButton.java

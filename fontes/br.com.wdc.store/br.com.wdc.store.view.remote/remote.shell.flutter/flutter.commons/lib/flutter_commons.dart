@@ -14,6 +14,7 @@ export 'src/i18n.dart';
 export 'src/utils/format_utils.dart';
 export 'src/utils/url_utils.dart';
 
+export 'src/widgets/dialog_frame.dart';
 export 'src/widgets/error_banner.dart';
 export 'src/widgets/hover_card.dart';
 export 'src/widgets/html_text.dart';
@@ -30,4 +31,6 @@ export 'src/views/purchases_panel.dart';
 export 'src/views/cart_view.dart';
 export 'src/views/product_view.dart';
 export 'src/views/receipt_view.dart';
+export 'src/views/confirm_view.dart';
+export 'src/views/alert_view.dart';
 export 'src/views/view_registry.dart';

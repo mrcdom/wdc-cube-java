@@ -1,7 +1,7 @@
 # 0035. A remote view follows its user
 
 - **Date:** 2026-12-02
-- **Status:** Accepted; amended by [0041](0041-presenters-reach-the-server-through-actions.md) (the view follows its user through its session)
+- **Status:** Accepted; amended by [0041](0041-presenters-reach-the-server-through-actions.md) (the view follows its user through its session) and [0054](0054-the-persistent-sign-in-is-a-server-side-record.md) (the persistent token is a server-side record, not a token carrying the stamp)
 
 ## Context
 

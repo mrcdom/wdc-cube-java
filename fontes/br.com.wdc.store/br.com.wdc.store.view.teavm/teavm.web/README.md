@@ -148,8 +148,8 @@ graph TD
     main["Main.java"]
     app["app/<br/><small>StoreTeaVMApplication</small>"]
     infra["infra/<br/><small>HTTP transport, crypto, storage, intent signing, scheduler</small>"]
-    views["views/<br/><small>AbstractViewTeaVM, AbstractVDomView + 9 views</small>"]
-    scss["scss/app.scss<br/><small>Imports the teavm.commons partials</small>"]
+    views["views/<br/><small>AbstractViewTeaVM, AbstractVDomView + 9 views + dialog/ (ConfirmView, AlertView: an overlay over the content)</small>"]
+    scss["scss/app.scss<br/><small>Imports the teavm.commons partials and its own dialog/_dialog.scss</small>"]
     webapp["webapp/<br/><small>index.html, context.html, favicon.ico, js/boot.js, js/crypto-compat.js, css/app.css (generated)</small>"]
 
     root --> buildsh

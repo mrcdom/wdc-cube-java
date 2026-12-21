@@ -23,6 +23,8 @@ public interface AuthenticationService {
      * @param serverSignature the server's SCRAM signature (Base64) over the exchange: what the client checks against
      *                        {@link Scram.ClientResponse#serverIsAuthentic}; {@code null} on a refresh or a sign-in by
      *                        persistent token, which prove nothing about the password
+     * @param persistentToken the token that signs the user in again on the client's next run
+     *                        ({@link #loginWithPersistentToken}), when the sign-in asked for one; {@code null} otherwise
      */
     record AuthResult(
             Long userId,
@@ -30,7 +32,8 @@ public interface AuthenticationService {
             String refreshToken,
             Instant expiresAt,
             String publicKey,
-            String serverSignature) {}
+            String serverSignature,
+            String persistentToken) {}
 
     /**
      * The server's challenge for one user's sign-in: a single-use {@code nonce} and the parameters of the user's
@@ -48,12 +51,14 @@ public interface AuthenticationService {
      * @param userName user name the challenge was made for
      * @param proof    the client's SCRAM proof (Base64), {@link Scram.ClientResponse#proof()}
      * @param nonce    nonce of the {@link #challenge(String)} made for {@code userName}
+     * @param persistent whether the client keeps the user signed in: the answer then carries a persistent token, made
+     *                   for what the user was when the proof was checked
      * @return result with tokens, public key and server signature; {@code null} when the proof is wrong, the nonce is
      *         unknown, expired or someone else's, or the user does not exist — the same answer for all
      * @throws br.com.wdc.framework.domain.exception.TooManyRequestsException when the user failed too often and must
      *                                                                       wait, with the seconds to wait
      */
-    AuthResult login(String userName, String proof, String nonce);
+    AuthResult login(String userName, String proof, String nonce, boolean persistent);
 
     /**
      * Renews the access token using the refresh token.
@@ -63,12 +68,14 @@ public interface AuthenticationService {
     AuthResult refresh(String refreshToken);
 
     /**
-     * Ends the session associated with the refresh token.
+     * Ends the session of the refresh token, and the persistent sign-in of the persistent token: a copy of it kept
+     * elsewhere signs no one in afterwards. Either may be {@code null}.
      */
-    void logout(String refreshToken);
+    void logout(String refreshToken, String persistentToken);
 
     /**
-     * Ends every session of the user — on every instance — so that no token decides with what the user no longer is:
+     * Ends every session of the user — on every instance —, and every persistent sign-in, so that no token decides with
+     * what the user no longer is:
      * called when the user's login, password or roles change, or the user is deleted. A service that keeps no sessions
      * of its own (a client's) has none to end.
      */
@@ -78,9 +85,9 @@ public interface AuthenticationService {
 
     /**
      * What the user's sessions stand on now — the login, the roles and the password's verifier — as one value, which
-     * changes when any of them does (a password written again gets a new salt). A persistent token carries the one it
-     * was made with, and signs in only while the user is still that. {@code null} when there is no such user, or the
-     * service cannot tell (a client's).
+     * changes when any of them does (a password written again gets a new salt). It never leaves the server: a persistent
+     * sign-in keeps the one the user had when the sign-in was proved, and signs in only while the user is still that.
+     * {@code null} when there is no such user, or the service cannot tell (a client's).
      */
     default String userStamp(Long userId) {
         return null;
@@ -94,17 +101,12 @@ public interface AuthenticationService {
     SecurityContext resolveToken(String jwtToken);
 
     /**
-     * Creates a persistent (long-lived) token for "remember me". The token survives server restarts.
+     * Signs the user in again with the persistent token a sign-in gave: a new session, while the token was given, has
+     * not expired or been ended, and the user is still what it was when it was given. A token refused for that is
+     * forgotten.
      *
-     * @return JWT signed with a long TTL (30 days)
-     */
-    String createPersistentToken(Long userId, String userName);
-
-    /**
-     * Validates a persistent token and creates a full session. Used for auto-login on native clients
-     * (desktop/mobile).
-     *
-     * @return result with tokens and an active session, or null if invalid/expired
+     * @return result with tokens and a session, without a server signature nor a new persistent token; {@code null}
+     *         when the token signs no one in
      */
     AuthResult loginWithPersistentToken(String persistentToken);
 

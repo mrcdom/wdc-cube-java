@@ -4,7 +4,7 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 import '../wire.dart';
 import '../br/com/wdc/store/i18n/message.dart' show Message;
 
-/// What the root draws (RootPresenter): the scope of the presenter below, and the unexpected error of the last action that failed, which the view shows as a passing notice (a toast) over what is on the screen.
+/// What the root draws (RootPresenter): the scope of the presenter below, the unexpected error of the last action that failed, which the view shows as a passing notice (a toast) over what is on the screen, and the dialog on screen, over the rest.
 final class RootState {
   const RootState(this.json);
 
@@ -16,6 +16,8 @@ final class RootState {
   Message? get errorMessage => Message.of(json['errorMessage']);
 
   int? get errorSeq => wireInt(json['errorSeq']);
+
+  String? get dialogViewId => wireString(json['dialogViewId']);
 }
 
 /// Sends the events of RootScope for the view it is bound to.

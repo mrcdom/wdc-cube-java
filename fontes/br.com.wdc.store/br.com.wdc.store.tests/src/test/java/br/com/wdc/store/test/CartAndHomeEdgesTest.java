@@ -2,6 +2,7 @@ package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -35,6 +36,9 @@ import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock;
 import br.com.wdc.store.test.util.BasePresentationTest;
+import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.AlertSeverity;
+import br.com.wdc.store.i18n.Messages;
 
 /**
  * The cart buys at the total it shows and keeps each quantity within its bound; the Home opens even when a product of
@@ -104,8 +108,9 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
             var row = cartView.scope.rows.get()
                     .get(0);
 
-            failing.failing = true;
             row.onRemove.run();
+            failing.failing = true;
+            failing.answer(true);
             failing.failing = false;
 
             assertSame("the cart stays", cartView.scope, homeView.scope.content.get());
@@ -155,7 +160,11 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         setPrice(DBReset.FLASH_DRIVE_2GB_ID, 20.0);
         cartView.scope.onBuy.run();
 
-        assertEquals(7, cartView.scope.error.code());
+        var warning = (AlertScope<?>) this.app.getDialogs().current();
+        assertEquals(AlertSeverity.WARNING, warning.severity.get());
+        assertEquals(Messages.errorCartPricesChanged(), warning.message.get());
+        assertNull("the warning is a dialog, not the cart's error", cartView.scope.error.get());
+        this.app.closeAlert();
         assertEquals(40.0, cartView.scope.total.get(), 0.001);
         assertEquals(before, purchasesOfJdoe());
 

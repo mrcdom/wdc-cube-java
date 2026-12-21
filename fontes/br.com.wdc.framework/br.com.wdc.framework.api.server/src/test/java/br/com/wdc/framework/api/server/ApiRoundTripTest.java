@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -67,6 +68,9 @@ public class ApiRoundTripTest {
     public void setUp() {
         registry = new ApiRegistry(this::transactions, token -> validTokens.contains(token) ? user() : null)
                 .register(ItemQuery.class, (action, context) -> {
+                    if (action.itemId() == 7L) {
+                        throw new ApiException(ItemError.DUPLICATE); // a failure ItemQuery does not declare
+                    }
                     var item = items.get(action.itemId());
                     if (item == null) {
                         throw new ApiException(ItemError.NOT_FOUND);
@@ -180,6 +184,16 @@ public class ApiRoundTripTest {
             assertEquals("item.NOT_FOUND", e.code());
         }
         try {
+            new ItemQuery()
+                    .withItemId(7L)
+                    .run(session)
+                    .item();
+            fail();
+        } catch (ApiException e) {
+            // the server's mistake: the client is told it as one, never as a failure it did not ask about
+            assertSame(Api.Error.INTERNAL, e.error());
+        }
+        try {
             new ItemCreate()
                     .withItem(new Item(null, "red pen", List.of()))
                     .run(session)
@@ -213,6 +227,33 @@ public class ApiRoundTripTest {
                 .timing());
         assertFalse(items.containsKey(id));
         assertTrue(transactionsOpened.size() >= 4);
+    }
+
+    @Test
+    public void aFailureTheClientDoesNotKnow_isTheServersMistake() {
+        var session = ApiSession.bearer(TOKEN);
+        ApiTransport unknownCode = (method, path, headers, body) -> new ApiTransport.Response(409, "application/json",
+                "{\"code\":\"item.NEWER\",\"message\":\"A failure of a newer server.\"}".getBytes(StandardCharsets.UTF_8),
+                Map.of());
+        var e = assertThrows(ApiException.class, () -> HttpCall.using(new RestHttpCall(unknownCode), () -> new ItemQuery()
+                .withItemId(1L)
+                .run(session)));
+        assertSame(Api.Error.INTERNAL, e.error());
+        assertTrue(e.getMessage(), e.getMessage()
+                .contains("item.NEWER"));
+
+        ApiTransport gateway = (method, path, headers, body) -> new ApiTransport.Response(502, "text/html",
+                "<html>Bad Gateway</html>".getBytes(StandardCharsets.UTF_8), Map.of());
+        e = assertThrows(ApiException.class, () -> HttpCall.using(new RestHttpCall(gateway), () -> new ItemQuery()
+                .withItemId(1L)
+                .run(session)));
+        assertSame(Api.Error.UNAVAILABLE, e.error());
+
+        ApiTransport bare = (method, path, headers, body) -> new ApiTransport.Response(500, null, new byte[0], Map.of());
+        e = assertThrows(ApiException.class, () -> HttpCall.using(new RestHttpCall(bare), () -> new ItemQuery()
+                .withItemId(1L)
+                .run(session)));
+        assertSame(Api.Error.INTERNAL, e.error());
     }
 
     @Test

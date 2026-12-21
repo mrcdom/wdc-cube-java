@@ -22,7 +22,10 @@ import br.com.wdc.framework.commons.function.ThrowingSupplier;
  * <p>
  * The calls of one application run at most {@link CubeApplication#MAX_DELIVERIES_RUNNING} at a time; the others wait
  * off the turn. Until their answers are applied, the application counts them ({@link CubeApplication#deliveriesPending}):
- * a remote client is told that more is coming.
+ * a remote client is told that more is coming, and holds a navigation until they come, so the screen arrives with what
+ * it needs. A load the screen does not need to show up — data that completes it — is {@link #complementary()}: it is
+ * not counted, the navigation is drawn at once, and its answer comes after, as any change does. It starts as any other,
+ * only once the navigation is accepted.
  * </p>
  */
 public final class Delivery<T> {
@@ -30,6 +33,8 @@ public final class Delivery<T> {
     private final AbstractPresenter<?, ?> owner;
     private final ThrowingConsumer<T> done;
     private final ThrowingConsumer<Exception> failed;
+    /** Not counted among the loads a navigation waits for. */
+    private boolean complementary;
 
     /** The token of the last start: a counter that only goes up, never brought back by a failed navigation. */
     private long lastStart;
@@ -40,13 +45,24 @@ public final class Delivery<T> {
         this.failed = failed;
     }
 
+    /**
+     * Marks the load as one the screen does not wait for: a remote client draws the navigation at once, and the answer
+     * after. Called where the delivery is made, before it starts.
+     */
+    public Delivery<T> complementary() {
+        this.complementary = true;
+        return this;
+    }
+
     /** Starts the call; the answer of any earlier start is no longer applied. */
     public void start(ThrowingSupplier<T> call) {
         long token;
         synchronized (this) {
             token = ++this.lastStart;
         }
-        owner.app.afterCommit(() -> owner.app.deliver(call, (value, failure) -> this.answer(token, value, failure)));
+        var counted = !this.complementary;
+        owner.app.afterCommit(() -> owner.app.deliver(call, (value, failure) -> this.answer(token, value, failure),
+                counted));
     }
 
     /** No answer of the starts so far is applied. */

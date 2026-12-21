@@ -103,7 +103,7 @@ public class SessionsAcrossInstancesTest {
     private AuthResult signIn(AuthenticationServiceImpl asked, AuthenticationServiceImpl answered) {
         var challenge = asked.challenge("jdoe");
         var response = scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations());
-        return answered.login("jdoe", response.proof(), challenge.nonce());
+        return answered.login("jdoe", response.proof(), challenge.nonce(), false);
     }
 
     @Test
@@ -111,8 +111,8 @@ public class SessionsAcrossInstancesTest {
         var challenge = a.challenge("jdoe");
         var response = scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations());
 
-        assertNotNull(b.login("jdoe", response.proof(), challenge.nonce()));
-        assertNull("the nonce is used up, on every instance", a.login("jdoe", response.proof(), challenge.nonce()));
+        assertNotNull(b.login("jdoe", response.proof(), challenge.nonce(), false));
+        assertNull("the nonce is used up, on every instance", a.login("jdoe", response.proof(), challenge.nonce(), false));
     }
 
     @Test
@@ -134,7 +134,7 @@ public class SessionsAcrossInstancesTest {
         var signedIn = signIn(a, a);
         assertNotNull(b.resolveToken(signedIn.accessToken()));
 
-        a.logout(signedIn.refreshToken());
+        a.logout(signedIn.refreshToken(), null);
 
         assertNull(a.resolveToken(signedIn.accessToken()));
         assertNull("told, b drops its copy", b.resolveToken(signedIn.accessToken()));
@@ -165,7 +165,7 @@ public class SessionsAcrossInstancesTest {
         assertNotNull(d.resolveToken(signedIn.accessToken()));
 
         // signed out on an instance that tells no one: d still answers from its copy
-        instance(SessionEvents.NONE).logout(signedIn.refreshToken());
+        instance(SessionEvents.NONE).logout(signedIn.refreshToken(), null);
         assertNotNull(d.resolveToken(signedIn.accessToken()));
 
         untold.missedNotices();
@@ -225,7 +225,7 @@ public class SessionsAcrossInstancesTest {
         assertNotNull(d.resolveToken(signedIn.accessToken())); // d holds the copy with the first refresh token
 
         var renewed = c.refresh(signedIn.refreshToken());
-        d.logout(signedIn.refreshToken());
+        d.logout(signedIn.refreshToken(), null);
 
         assertNotNull("the renewed session goes on", c.resolveToken(renewed.accessToken()));
         assertNotNull(instance(SessionEvents.NONE).refresh(renewed.refreshToken()));

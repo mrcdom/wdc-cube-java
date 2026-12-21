@@ -180,7 +180,9 @@ public class LoginSecurityRestTest {
 
     @Test
     public void thePersistentToken_doesNotOpenTheApi() {
-        var persistent = AuthenticationService.BEAN.get().createPersistentToken(DBReset.ADMIN_ID, "admin");
+        var persistent = RestSession.signIn("admin")
+                .signedIn()
+                .persistentToken();
         var e = assertThrows(ApiException.class, () -> new SessionQuery()
                 .run(ApiSession.bearer(persistent))
                 .user());

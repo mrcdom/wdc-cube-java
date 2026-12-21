@@ -128,10 +128,13 @@ if check(f"{USER} signs in through nginx", session is not None and bool(session.
     token = session["accessToken"]
     check("the token works on instance A", purchases(STORE_A, token) == 200)
     check("and on instance B", purchases(STORE_B, token) == 200)
-    call(STORE_A, "/api/auth/logout", {"token": session["refreshToken"]})
+    call(STORE_A, "/api/auth/logout",
+         {"refreshToken": session["refreshToken"], "persistentToken": session.get("persistentToken")})
     time.sleep(1)
     check("signed out on A, the token is refused by B (the mesh told it)", purchases(STORE_B, token) == 401)
     check("and by A", purchases(STORE_A, token) == 401)
+    resumed, _ = call(STORE_B, "/api/auth/resume", {"token": session.get("persistentToken")})
+    check(f"and its persistent sign-in no longer signs in on B (got {resumed})", resumed == 401)
 
 check("a challenge asked of A is answered on B", sign_in(STORE_A, USER, PASSWORD, login_base=STORE_B) is not None)
 

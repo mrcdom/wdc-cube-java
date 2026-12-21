@@ -12,7 +12,8 @@ import br.com.wdc.store.view.teavm.commons.Toast;
 import br.com.wdc.store.view.teavm.commons.VNode;
 
 /**
- * Root view: hosts the current content view (login or home) and shows each unexpected error as a toast. Equivalent to RootView in remote.shell.react and
+ * Root view: hosts the current content view (login or home), the dialog on screen over it (a confirmation or an alert,
+ * which draws its own backdrop), and shows each unexpected error as a toast. Equivalent to RootView in remote.shell.react and
  * RootViewVDom in teavm.web.
  */
 public class RootView extends AbstractRemoteView {
@@ -42,6 +43,8 @@ public class RootView extends AbstractRemoteView {
     protected VNode render() {
         var state = new RootScopeContract.RootState(scope().getValues());
         var contentEl = getChildViewElement(state.contentViewId());
+        var dialogId = state.dialogViewId();
+        var dialogEl = dialogId != null ? getChildViewElement(dialogId) : null;
         // An unexpected error: a toast over the content, once per error (the count tells a new one)
         var errorSeqValue = state.errorSeq();
         int errorSeq = errorSeqValue != null ? errorSeqValue : 0;
@@ -52,7 +55,8 @@ public class RootView extends AbstractRemoteView {
 
         // @formatter:off
         return spTheme("light", "medium", "spectrum").cls(Sel.ROOT).children(
-          slot(contentEl).cls(Sel.CONTENT));
+          slot(contentEl).cls(Sel.CONTENT),
+          slot(dialogEl));
         // @formatter:on
     }
 }

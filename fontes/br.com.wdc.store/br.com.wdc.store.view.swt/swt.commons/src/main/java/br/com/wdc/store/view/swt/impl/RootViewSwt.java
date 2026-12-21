@@ -22,6 +22,8 @@ public class RootViewSwt extends AbstractViewSwt {
     private boolean notRendered = true;
     private SlotComposite contentSlot;
     private AbstractViewSwt currentContentView;
+    /** The dialog shown over the content; {@code null} while there is none. */
+    private DialogViewSwt currentDialogView;
     /** The count of the last unexpected error shown: a toast goes out only for a new one. */
     private int shownErrorSeq;
 
@@ -51,6 +53,18 @@ public class RootViewSwt extends AbstractViewSwt {
             this.contentSlot.setContent(newContentView != null ? newContentView.getElement() : null);
             this.currentContentView = newContentView;
             this.app.getShell().layout(true, true);
+        }
+
+        // The dialog over the content: a modal shell, shown while the scope has one; the one that left is let go
+        var newDialogView = scope != null && this.viewOf(scope.dialog.get()) instanceof DialogViewSwt d ? d : null;
+        if (this.currentDialogView != newDialogView) {
+            if (this.currentDialogView != null) {
+                this.currentDialogView.hide();
+            }
+            this.currentDialogView = newDialogView;
+        }
+        if (newDialogView != null) {
+            newDialogView.show();
         }
 
         // An unexpected error: a toast over the content, once per error (the count tells a new one). The action that

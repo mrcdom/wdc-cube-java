@@ -42,12 +42,12 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 	private static final Log LOG = Log.getLogger(AuthenticationServiceImpl.class);
 	private static final String HMAC_ALGORITHM = "HmacSHA256";
-	private static final Duration PERSISTENT_TOKEN_TTL = Duration.ofDays(30);
 
 	private final UserRepository rawUserRepo;
 	private final AccessContextCache cache;
 	private final NonceStore nonceStore;
 	private final LoginThrottle throttle;
+	private final PersistentLogins persistentLogins = new PersistentLogins();
 	private final SessionEvents events;
 	private final java.util.concurrent.CopyOnWriteArrayList<LongConsumer> userListeners =
 			new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -98,7 +98,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	}
 
 	@Override
-	public AuthResult login(String userName, String proof, String nonce) {
+	public AuthResult login(String userName, String proof, String nonce, boolean persistent) {
 		if (userName == null || proof == null || nonce == null) {
 			return null;
 		}
@@ -141,11 +141,16 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 			return null;
 		}
 		SecurityMeters.SIGNED_IN.increment();
-		var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.userName(), null, session.expiresAt(),
+		var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.userName(), session.expiresAt(),
 				cache.jwtSecret());
 		var serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey(), authMessage));
+		// what the user was when the proof was checked: a change committed since makes it worthless at once
+		var persistentToken = persistent
+				? persistentLogins.create(user.id(), UserRepositoryImpl.sessionStampOf(user.userName(), user.roles(),
+						passwordOf(user)))
+				: null;
 		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
-				serverSignature);
+				serverSignature, persistentToken);
 	}
 
 	@Override
@@ -160,24 +165,27 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		}
 		SecurityMeters.RENEWED.increment();
 
-		var accessToken = JwtUtil.create(session.sessionId(), session.userId(), session.userName(), null,
-				session.expiresAt(), cache.jwtSecret());
+		var accessToken = JwtUtil.create(session.sessionId(), session.userId(), session.userName(), session.expiresAt(),
+				cache.jwtSecret());
 
 		// a refresh proves nothing about the password: no server signature
 		return new AuthResult(session.userId(), accessToken, session.refreshToken(), session.expiresAt(),
-				session.publicKeyBase64(), null);
+				session.publicKeyBase64(), null, null);
 	}
 
 	@Override
-	public void logout(String refreshToken) {
+	public void logout(String refreshToken, String persistentToken) {
 		if (refreshToken != null) {
 			cache.removeByRefreshToken(refreshToken);
+		}
+		if (persistentToken != null && !persistentToken.isBlank()) {
+			persistentLogins.remove(persistentToken);
 		}
 	}
 
 	/**
-	 * Ends the user's sessions on every instance and, once the change that ends them commits — at once, with no
-	 * transaction —, tells who keeps that user signed in (the remote views, which learn it at once instead of on their
+	 * Ends the user's sessions on every instance, and their persistent sign-ins, and, once the change that ends them
+	 * commits — at once, with no transaction —, tells who keeps that user signed in (the remote views, which learn it at once instead of on their
 	 * next call): this instance's listeners ({@link #onUserSessionsEnded}) and the other instances. A change rolled back
 	 * signs no one out.
 	 */
@@ -187,6 +195,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 			return;
 		}
 		cache.endSessionsOf(userId);
+		persistentLogins.removeAllOf(userId);
 		var transaction = TransactionScope.current();
 		if (transaction != null) {
 			transaction.afterCommit(() -> tellUserSessionsEnded(userId));
@@ -255,50 +264,38 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	}
 
 	@Override
-	public String createPersistentToken(Long userId, String userName) {
-		// with what the user is now: a change of the login, the roles or the password makes the token worthless
-		return JwtUtil.create(null, userId, userName, userStamp(userId), PERSISTENT_TOKEN_TTL, cache.jwtSecret());
-	}
-
-	@Override
 	public AuthResult loginWithPersistentToken(String persistentToken) {
 		if (persistentToken == null || persistentToken.isBlank()) {
 			return null;
 		}
-
-		var claims = JwtUtil.validate(persistentToken, cache.jwtSecret());
-		// an access token (it has a session) is not a persistent token
-		if (claims == null || claims.sessionId() != null) {
-			LOG.debug("Persistent token validation failed");
+		var entry = persistentLogins.find(persistentToken);
+		if (entry == null) {
+			LOG.debug("Persistent token refused: never given, ended or expired");
 			return null;
 		}
 
-		// Fetch user to verify still exists and get roles
-		var user = fetchUserById(claims.userId());
-		if (user == null) {
-			LOG.warn("Persistent token login failed: user {} no longer exists", claims.userId());
-			return null;
-		}
-		// the user is still what the token was made for: a new password, roles or login ends every token made before
-		var stamp = userStamp(claims.userId());
-		if (claims.userStamp() == null || !claims.userStamp()
-				.equals(stamp)) {
-			LOG.info("Persistent token login refused: user {} changed since it was made", claims.userId());
+		var user = fetchUserById(entry.userId());
+		// the user is still what it was when the sign-in was proved: a change removes its persistent sign-ins, and one
+		// given while the change was being committed is refused here
+		if (user == null || !entry.stamp()
+				.equals(userStamp(entry.userId()))) {
+			persistentLogins.remove(persistentToken);
+			LOG.info("Persistent token refused: user {} changed, or is gone, since it was given", entry.userId());
 			return null;
 		}
 
 		var roles = Role.parse(user.roles());
 		var session = cache.createSession(user.id(), user.userName(), Role.names(roles));
-		if (!sameAsNow(user, fetchUserById(claims.userId()))) {
+		if (!sameAsNow(user, fetchUserById(entry.userId()))) {
 			cache.endSession(session.sessionId()); // changed meanwhile: the session carries what it was
 			return null;
 		}
-		var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.userName(), null, session.expiresAt(),
+		var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.userName(), session.expiresAt(),
 				cache.jwtSecret());
 
 		LOG.info("Auto-login via persistent token for user: {} ({})", user.userName(), user.id());
 		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
-				null);
+				null, null);
 	}
 
 	// :: Internal
@@ -308,10 +305,11 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		return cache.size();
 	}
 
-	/** Drops the expired sessions, the challenges nobody answered and the forgotten failures. */
+	/** Drops the expired sessions and persistent sign-ins, the challenges nobody answered and the forgotten failures. */
 	public void evictExpired() {
 		try {
 			cache.evictExpired();
+			persistentLogins.evictExpired();
 			nonceStore.evictExpired();
 			throttle.evictExpired();
 		} catch (RuntimeException e) {

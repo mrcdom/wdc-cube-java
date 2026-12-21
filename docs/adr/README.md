@@ -40,16 +40,16 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052 |
 | [0033](0033-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Superseded by 0041 |
 | [0034](0034-a-login-is-unique-whatever-its-case.md) | A login is unique whatever its case | Accepted |
-| [0035](0035-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted; amended by 0041 |
+| [0035](0035-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted; amended by 0041, 0054 |
 | [0036](0036-the-row-cap-holds-for-collections.md) | What a projection may ask is the repository's to say | Accepted |
 | [0037](0037-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amended by 0039 |
-| [0038](0038-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted |
+| [0038](0038-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted; amended by 0055 |
 | [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) | What a failed navigation cannot undo waits for its commit | Accepted |
 | [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023 |
 | [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035 |
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028 |
 | [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
-| [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted |
+| [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted; amended by 0053 |
 | [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004 |
 | [0046](0046-the-client-side-holds-no-server-code.md) | The client side holds no server code, and the build says so | Accepted; amends 0024 |
 | [0047](0047-the-error-a-scope-shows-is-one-prop.md) | The error a scope shows is one prop: its code and its message together | Accepted |
@@ -58,5 +58,8 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) | An action for some roles declares them and checks them in its implementation | Accepted |
 | [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) | The generated view contract sends each event and types each scope's state | Accepted |
 | [0052](0052-a-purchase-is-made-once-per-checkout.md) | A purchase is made once per checkout | Accepted; amends 0032 |
+| [0053](0053-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends 0044 |
+| [0054](0054-the-persistent-sign-in-is-a-server-side-record.md) | The persistent sign-in is a server-side record | Accepted; amends 0035 |
+| [0055](0055-a-presenter-asks-and-tells-through-the-applications-dialogs.md) | A presenter asks and tells through the application's dialogs, one at a time | Accepted; amends 0038 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

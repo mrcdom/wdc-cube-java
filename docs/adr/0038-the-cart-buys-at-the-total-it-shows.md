@@ -1,7 +1,7 @@
 # 0038. The cart buys at the total it shows
 
 - **Date:** 2026-12-03
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0055](0055-a-presenter-asks-and-tells-through-the-applications-dialogs.md) (the changed total is a warning alert)
 
 ## Context
 

@@ -15,9 +15,12 @@ import br.com.wdc.framework.api.RestHttpCall;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
+import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.api.security.CryptoProvider;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.RootScope;
@@ -37,6 +40,8 @@ import br.com.wdc.store.view.teavm.views.AbstractViewTeaVM;
 import br.com.wdc.store.view.teavm.views.RootView;
 import br.com.wdc.store.view.teavm.views.cart.CartItemView;
 import br.com.wdc.store.view.teavm.views.cart.CartView;
+import br.com.wdc.store.view.teavm.views.dialog.AlertView;
+import br.com.wdc.store.view.teavm.views.dialog.ConfirmView;
 import br.com.wdc.store.view.teavm.views.home.HomeView;
 import br.com.wdc.store.view.teavm.views.home.ProductsPanelView;
 import br.com.wdc.store.view.teavm.views.home.PurchasesPanelView;
@@ -58,7 +63,7 @@ public class StoreTeaVMApplication extends StoreApplication {
     private boolean renderScheduled;
     private boolean navigatingFromBrowser;
 
-    /** The view of each scope class: the presenters', the segments' and the rows'. */
+    /** The view of each scope class: the presenters', the segments', the rows' and the dialogs'. */
     private static final Map<Class<?>, BiFunction<StoreTeaVMApplication, Scope, AbstractViewTeaVM<?>>> VIEWS = new HashMap<>();
 
     static {
@@ -71,6 +76,8 @@ public class StoreTeaVMApplication extends StoreApplication {
         VIEWS.put(CartScope.CartItemScope.class, (app, s) -> new CartItemView(app, (CartScope.CartItemScope) s));
         VIEWS.put(HomeScope.ProductsPanelScope.class, (app, s) -> new ProductsPanelView(app, (HomeScope.ProductsPanelScope) s));
         VIEWS.put(HomeScope.PurchasesPanelScope.class, (app, s) -> new PurchasesPanelView(app, (HomeScope.PurchasesPanelScope) s));
+        VIEWS.put(ConfirmScope.class, (app, s) -> new ConfirmView(app, (ConfirmScope<Message>) s));
+        VIEWS.put(AlertScope.class, (app, s) -> new AlertView(app, (AlertScope<Message>) s));
     }
 
     /** The view of each scope drawn, until it is released. */

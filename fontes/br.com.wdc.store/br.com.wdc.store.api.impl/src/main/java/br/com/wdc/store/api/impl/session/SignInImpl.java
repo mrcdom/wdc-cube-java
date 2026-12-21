@@ -21,9 +21,8 @@ public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnT
         var nonce = Sessions.required(credentials.nonce(), "nonce");
         var service = Sessions.service();
         try {
-            var result = service.login(userName, proof, nonce);
-            var persistentToken = result == null ? null : service.createPersistentToken(result.userId(), userName);
-            return Sessions.signedIn(result, persistentToken);
+            // the client keeps the user signed in: the persistent token is made for what the proof was checked against
+            return Sessions.signedIn(service.login(userName, proof, nonce, true));
         } catch (TooManyRequestsException refused) {
             throw Sessions.tooMany(refused);
         }

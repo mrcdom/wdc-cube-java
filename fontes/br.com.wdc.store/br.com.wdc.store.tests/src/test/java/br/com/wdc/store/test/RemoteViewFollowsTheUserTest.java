@@ -152,8 +152,8 @@ public class RemoteViewFollowsTheUserTest {
         var scram = new Scram(new JceCryptoProvider());
         var challenge = auth().challenge("jdoe");
         var result = auth().login("jdoe", scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations())
-                .proof(), challenge.nonce());
-        var token = auth().createPersistentToken(result.userId(), "jdoe");
+                .proof(), challenge.nonce(), true);
+        var token = result.persistentToken();
         assertNotNull("valid while the user is the same", auth().loginWithPersistentToken(token));
 
         changePassword(DBReset.JOHN_DOE_ID, "a-new-one");

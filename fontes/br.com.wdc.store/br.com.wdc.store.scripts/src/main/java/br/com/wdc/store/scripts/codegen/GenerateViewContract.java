@@ -15,14 +15,18 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
+import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.DeclaredEvents;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.scripts.codegen.ViewContractModel.ListOf;
 import br.com.wdc.store.scripts.codegen.ViewContractModel.MapOf;
@@ -290,9 +294,27 @@ public final class GenerateViewContract {
 
     // :: Reading the scopes
 
+    /**
+     * Refuses two scopes with one {@code CLASS_ID}: a client draws a view by the component registered under its id, so
+     * the second would be drawn by the first one's.
+     */
+    public static void requireOwnClassIds(List<ScopeContract> scopes) {
+        var byClassId = new HashMap<String, Class<?>>();
+        for (var scope : scopes) {
+            var first = byClassId.putIfAbsent(scope.classId(), scope.type());
+            if (first != null) {
+                throw new IllegalStateException(scope.type().getName() + " declares the CLASS_ID " + scope.classId()
+                        + " of " + first.getName() + ": each scope needs its own");
+            }
+        }
+    }
+
     /** The presentation's scopes with a {@code CLASS_ID}, by class name, and the structures they carry. */
     public static Contract contract(Path fontes) {
         var model = new ViewContractModel(new SourceDocs(SOURCES.stream().map(fontes::resolve).toList()));
+        // the framework's dialogs carry the application's messages
+        model.bind(ConfirmScope.class.getTypeParameters()[0], Message.class);
+        model.bind(AlertScope.class.getTypeParameters()[0], Message.class);
         var out = new ArrayList<ScopeContract>();
         for (var type : scopeClasses()) {
             var classId = classIdOf(type);
@@ -310,6 +332,7 @@ public final class GenerateViewContract {
             out.add(new ScopeContract(type, classId, model.docOf(type), List.copyOf(events), model.stateOf(type)));
         }
         out.sort(Comparator.comparing((ScopeContract s) -> s.type().getName()));
+        requireOwnClassIds(out);
         var structs = new ArrayList<>(model.structs.values());
         structs.sort(Comparator.comparing((Struct s) -> s.type().getName()));
         return new Contract(List.copyOf(out), List.copyOf(structs));
@@ -391,10 +414,12 @@ public final class GenerateViewContract {
         }
     }
 
-    /** Every scope class compiled with the presentation, nested ones included. */
+    /** Every scope class compiled with the presentation, nested ones included, and the framework's dialogs. */
     @SuppressWarnings("unchecked")
     private static List<Class<? extends Scope>> scopeClasses() {
         var out = new ArrayList<Class<? extends Scope>>();
+        out.add(ConfirmScope.class);
+        out.add(AlertScope.class);
         var loader = StoreApplication.class.getClassLoader();
         for (var name : classNames()) {
             try {
@@ -712,7 +737,7 @@ public final class GenerateViewContract {
             }
             out.append("}\n");
         }
-        return out.toString();
+        return withoutUnusedWire(out.toString());
     }
 
     static String dartStruct(Struct struct) {
@@ -731,7 +756,22 @@ public final class GenerateViewContract {
         out.append("      raw is Map ? ").append(struct.name()).append("(raw.cast<String, dynamic>()) : null;\n");
         dartGetters(out, struct.fields(), names);
         out.append("}\n");
-        return out.toString();
+        return withoutUnusedWire(out.toString());
+    }
+
+    /** Leaves out the import of {@code wire.dart} from a Dart file that reads nothing through it. */
+    private static String withoutUnusedWire(String dart) {
+        var lines = dart.split("\n", -1);
+        var body = new StringBuilder();
+        for (var line : lines) {
+            if (!line.startsWith("import ")) {
+                body.append(line).append('\n');
+            }
+        }
+        if (Pattern.compile("\\bwire[A-Z]").matcher(body).find()) {
+            return dart;
+        }
+        return Pattern.compile("(?m)^import '[^']*wire\\.dart';\n").matcher(dart).replaceFirst("");
     }
 
     private static void dartImports(StringBuilder out, List<String> from, Map<String, String> imports) {

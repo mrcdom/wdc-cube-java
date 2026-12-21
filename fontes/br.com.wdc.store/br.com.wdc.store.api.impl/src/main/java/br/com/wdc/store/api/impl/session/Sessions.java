@@ -50,17 +50,17 @@ final class Sessions {
     }
 
     /** The answer for a session that started or was renewed; a user that is gone ends it at once. */
-    static SignedIn signedIn(AuthenticationService.AuthResult result, String persistentToken) {
+    static SignedIn signedIn(AuthenticationService.AuthResult result) {
         if (result == null) {
             throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
         }
         var user = userOf(result.userId());
         if (user == null) {
-            service().logout(result.refreshToken());
+            service().logout(result.refreshToken(), result.persistentToken());
             throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
         }
         return new SignedIn(user, result.accessToken(), result.refreshToken(), String.valueOf(result.expiresAt()),
-                result.serverSignature(), persistentToken);
+                result.serverSignature(), result.persistentToken());
     }
 
     /** A sign-in refused because the user failed too often: the seconds to wait go along. */

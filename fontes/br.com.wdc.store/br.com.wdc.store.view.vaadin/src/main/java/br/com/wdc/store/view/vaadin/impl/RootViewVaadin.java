@@ -7,6 +7,7 @@ import com.vaadin.flow.component.notification.NotificationVariant;
 import br.com.wdc.store.presentation.presenter.RootScope;
 import br.com.wdc.store.view.vaadin.AbstractViewVaadin;
 import br.com.wdc.store.view.vaadin.StoreVaadinApplication;
+import br.com.wdc.store.view.vaadin.impl.dialog.AbstractDialogViewVaadin;
 import br.com.wdc.store.view.vaadin.util.VaadinDom;
 
 public class RootViewVaadin extends AbstractViewVaadin<RootScope> {
@@ -14,6 +15,8 @@ public class RootViewVaadin extends AbstractViewVaadin<RootScope> {
     private boolean notRendered = true;
     private Div contentPane;
     private AbstractViewVaadin<?> currentContentView;
+    /** The dialog open over the content; {@code null} while there is none. */
+    private AbstractDialogViewVaadin<?> currentDialogView;
     /** The count of the last unexpected error shown: a toast goes out only for a new one. */
     private int shownErrorSeq;
 
@@ -27,6 +30,7 @@ public class RootViewVaadin extends AbstractViewVaadin<RootScope> {
         this.notRendered = true;
         this.contentPane = null;
         this.currentContentView = null;
+        this.currentDialogView = null;
     }
 
     @Override
@@ -45,6 +49,19 @@ public class RootViewVaadin extends AbstractViewVaadin<RootScope> {
                 this.contentPane.add(newContentView.getElement());
             }
             this.currentContentView = newContentView;
+        }
+
+        // The dialog over the content: opened while the scope has one; the one that left is released, and closes
+        var newDialogView = this.viewOf(this.scope.dialog.get()) instanceof AbstractDialogViewVaadin<?> d ? d : null;
+        if (this.currentDialogView != newDialogView) {
+            if (this.currentDialogView != null) {
+                this.currentDialogView.dialog().close();
+            }
+            if (newDialogView != null) {
+                ((Div) this.element).add(newDialogView.dialog());
+                newDialogView.open();
+            }
+            this.currentDialogView = newDialogView;
         }
 
         // An unexpected error: a toast over the content, once per error (the count tells a new one)

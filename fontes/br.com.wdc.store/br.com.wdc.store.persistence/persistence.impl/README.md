@@ -35,6 +35,7 @@ graph TD
     security --> AuthImpl["AuthenticationServiceImpl"]
     security --> JwtUtil["JwtUtil (HMAC-SHA256)"]
     security --> Nonce["NonceStore<br/><small>EN_AUTH_NONCE</small>"]
+    security --> Persistent["PersistentLogins<br/><small>EN_PERSISTENT_LOGIN, token digests</small>"]
     security --> Throttle["LoginThrottle<br/><small>EN_LOGIN_FAILURE</small>"]
     security --> Meters["SecurityMeters"]
 

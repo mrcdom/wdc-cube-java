@@ -5,6 +5,8 @@ import java.util.List;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubePlace;
+import br.com.wdc.framework.cube.Dialogs;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.RootPresenter;
 import br.com.wdc.store.presentation.presenter.open.OpenKeys;
@@ -51,6 +53,11 @@ public abstract class StoreApplication extends CubeApplication {
 
 	public RootPresenter getRootPresenter() {
 		return (RootPresenter) this.presenterMap.get(RootKeys.PLACE.getId());
+	}
+
+	/** The application's confirmations and alerts ({@link RootPresenter#getDialogs}). */
+	public Dialogs<Message> getDialogs() {
+		return this.getRootPresenter().getDialogs();
 	}
 
 	public StoreSession getSession() {

@@ -1,0 +1,97 @@
+// Styles of the dialog module: the confirmations and alerts drawn over the content.
+// Imported by dialog-sel.ts; do not reference this file directly from the views.
+
+@use "../../../scss/generated/tokens" as *;
+
+@mixin dialog-accent($color, $background) {
+  .wdc-dialog__icon-box {
+    background: $background;
+  }
+
+  .wdc-dialog__icon {
+    color: $color;
+  }
+
+  border-top: 4px solid $color;
+}
+
+.wdc-dialog {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  background: $color-surface;
+  border-radius: $radius-md;
+  border: 1px solid $color-border;
+  padding: $space-xl;
+  box-shadow: var(--app-shadow-lg);
+  font-family: $font-family-base;
+
+  &__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: $space-md;
+    background: rgba($color-text, 0.45);
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: $space-sm;
+    margin-bottom: $space-md;
+  }
+
+  &__icon-box {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: $radius-sm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__icon {
+    font-size: $font-size-lg;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: $font-size-lg;
+    font-weight: $font-weight-bold;
+    color: $color-text;
+  }
+
+  &__message {
+    margin: 0 0 $space-xl 0;
+    font-size: $font-size-sm;
+    line-height: 1.6;
+    color: $color-text;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: $space-xs;
+  }
+
+  &--question,
+  &--info {
+    @include dialog-accent($color-primary, $color-primary-light);
+  }
+
+  &--success {
+    @include dialog-accent($color-success, $color-success-background);
+  }
+
+  &--warning {
+    @include dialog-accent($color-warning, $color-warning-background);
+  }
+
+  &--error {
+    @include dialog-accent($color-error, $color-error-background);
+  }
+}

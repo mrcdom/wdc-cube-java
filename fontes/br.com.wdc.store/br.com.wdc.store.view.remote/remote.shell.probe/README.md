@@ -25,6 +25,10 @@ It is not a rendering thin client — it shows no UI. It is an observability and
 
 A scenario moves as a user does: it fires the actions the screens bind (`onOpenProduct`, `onOpenCart`, `onOpenProducts`, ...), and goes back in the history with `HostClient.navigate(uri)` (event `-2`), to an address the host sent (`HostClient.uri()`). The host signs its addresses and refuses one it did not sign, so a scenario cannot build an address of its own. `HostClient.start(uri)` (event `-1`) is a page load: the host draws every view again, whole; a scenario that used it for each step would measure page reloads.
 
+## Dialogs
+
+Removing a cart item, signing out and changing a price ask first: the root draws a confirmation over the page (`RootPresenterClient.dialogViewId()`), and the action happens only on its yes. A scenario finds it among the views the server sent, by its class id (`ConfirmPresenterClient.required(client).onYes()`), and closes an alert the same way (`AlertPresenterClient.required(client).onClose()`: the price changed, a purchase refused because the prices changed).
+
 ## Prerequisites
 
 - **Java 25**

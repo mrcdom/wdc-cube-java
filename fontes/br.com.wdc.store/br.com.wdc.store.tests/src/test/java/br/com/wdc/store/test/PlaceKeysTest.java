@@ -98,6 +98,47 @@ public class PlaceKeysTest extends BasePresentationTest {
         }
     }
 
+    @Test
+    public void aNameIsOnceInItsTable() throws Exception {
+        // two names alike in P (or in A) would read and write the same entry of the intent
+        for (var cls : keysClasses()) {
+            for (var table : cls.getDeclaredClasses()) {
+                var seen = new HashMap<String, String>();
+                for (var field : table.getDeclaredFields()) {
+                    if (field.getType() == String.class && Modifier.isStatic(field.getModifiers())) {
+                        field.setAccessible(true);
+                        var name = (String) field.get(null);
+                        var other = seen.put(name, field.getName());
+                        Assert.assertNull(cls.getSimpleName() + "." + table.getSimpleName() + ": " + field.getName()
+                                + " and " + other + " are both '" + name + "'", other);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A read or a write of the intent by name, and the name it gives. */
+    private static final Pattern INTENT_BY_NAME = Pattern.compile(
+            "\\.(?:get|set|remove)(Parameter|Attribute|Slot)\\w*\\(\\s*([^,)]*)");
+
+    @Test
+    public void onlyTheKeysClassesUseTheIntentByName_andOnlyWithTheirTables() throws IOException {
+        try (var files = Files.walk(PRESENTATION_SOURCES)) {
+            for (var file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                var source = Files.readString(file);
+                var keys = file.getFileName().toString().endsWith("Keys.java") && file.toString().contains("/presenter/");
+                var found = INTENT_BY_NAME.matcher(source);
+                while (found.find()) {
+                    var where = PRESENTATION_SOURCES.relativize(file) + ": ." + found.group(0).trim().substring(1);
+                    Assert.assertTrue(where + " — only a keys class reads or writes the intent by name", keys);
+                    var table = found.group(1).equals("Parameter") ? "P." : "A.";
+                    Assert.assertTrue(where + " — the name comes from its " + table.charAt(0) + " table",
+                            found.group(2).trim().matches(Pattern.quote(table) + "[A-Z][A-Z0-9_]*"));
+                }
+            }
+        }
+    }
+
     // ── Tree ───────────────────────────────────────────────────────────
 
     @Test

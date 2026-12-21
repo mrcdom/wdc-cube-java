@@ -23,7 +23,7 @@ public final class RootScopeContract {
         }
     }
 
-    /** What the root draws (RootPresenter): the scope of the presenter below, and the unexpected error of the last action that failed, which the view shows as a passing notice (a toast) over what is on the screen. */
+    /** What the root draws (RootPresenter): the scope of the presenter below, the unexpected error of the last action that failed, which the view shows as a passing notice (a toast) over what is on the screen, and the dialog on screen, over the rest. */
     public static final class RootState {
 
         private final Map<String, Object> json;
@@ -48,6 +48,10 @@ public final class RootScopeContract {
 
         public Integer errorSeq() {
             return ViewContract.Wire.integer(json.get("errorSeq"));
+        }
+
+        public String dialogViewId() {
+            return ViewContract.Wire.string(json.get("dialogViewId"));
         }
     }
 

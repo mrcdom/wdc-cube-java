@@ -88,8 +88,16 @@ public final class ViewContractModel {
 
     private final Map<String, Type> structTypes = new HashMap<>();
 
+    /** What the type variables of the framework's generic scopes stand for in this application. */
+    private final Map<TypeVariable<?>, Type> scopeTypes = new HashMap<>();
+
     ViewContractModel(SourceDocs docs) {
         this.docs = docs;
+    }
+
+    /** {@code variable}, a type variable of a generic scope, stands for {@code type} in this application. */
+    void bind(TypeVariable<?> variable, Type type) {
+        scopeTypes.put(variable, type);
     }
 
     String docOf(Class<?> type) {
@@ -139,7 +147,7 @@ public final class ViewContractModel {
             }
         }
         boolean always = field.getType() == boolean.class || field.getType().isPrimitive();
-        return new WireField(field.getName(), wireType(type, Map.of()), always, doc);
+        return new WireField(field.getName(), wireType(type, scopeTypes), always, doc);
     }
 
     /** The type of the value a prop field holds: {@code Prop<T>} → {@code T}, through subclasses ({@code ErrorProp}). */

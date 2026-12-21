@@ -21,8 +21,11 @@ import com.vaadin.flow.server.VaadinSession;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
+import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootScope;
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope;
@@ -39,6 +42,8 @@ import br.com.wdc.store.view.vaadin.impl.PurchasesPanelViewVaadin;
 import br.com.wdc.store.view.vaadin.impl.ReceiptViewVaadin;
 import br.com.wdc.store.view.vaadin.impl.RootViewVaadin;
 import br.com.wdc.store.view.vaadin.impl.cart.CartItemViewVaadin;
+import br.com.wdc.store.view.vaadin.impl.dialog.AlertViewVaadin;
+import br.com.wdc.store.view.vaadin.impl.dialog.ConfirmViewVaadin;
 import br.com.wdc.store.view.vaadin.util.I18n;
 import br.com.wdc.store.view.vaadin.util.IntentSigner;
 
@@ -49,17 +54,20 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
     /** The session attribute that holds its {@link AppCache}. */
     static final String CACHE_ATTRIBUTE = AppCache.class.getName();
 
-    /** The view of each scope class: the presenters', the segments' and the rows'. */
-    private static final Map<Class<?>, BiFunction<StoreVaadinApplication, Scope, AbstractViewVaadin<?>>> VIEWS = Map.of(
-            RootScope.class, (app, s) -> new RootViewVaadin(app, (RootScope) s),
-            LoginScope.class, (app, s) -> new LoginViewVaadin(app, (LoginScope) s),
-            HomeScope.class, (app, s) -> new HomeViewVaadin(app, (HomeScope) s),
-            ProductScope.class, (app, s) -> new ProductViewVaadin(app, (ProductScope) s),
-            CartScope.class, (app, s) -> new CartViewVaadin(app, (CartScope) s),
-            ReceiptScope.class, (app, s) -> new ReceiptViewVaadin(app, (ReceiptScope) s),
-            CartScope.CartItemScope.class, (app, s) -> new CartItemViewVaadin(app, (CartScope.CartItemScope) s),
-            HomeScope.ProductsPanelScope.class, (app, s) -> new ProductsPanelViewVaadin(app, (HomeScope.ProductsPanelScope) s),
-            HomeScope.PurchasesPanelScope.class, (app, s) -> new PurchasesPanelViewVaadin(app, (HomeScope.PurchasesPanelScope) s));
+    /** The view of each scope class: the presenters', the segments', the rows' and the dialogs'. */
+    @SuppressWarnings("unchecked")
+    private static final Map<Class<?>, BiFunction<StoreVaadinApplication, Scope, AbstractViewVaadin<?>>> VIEWS = Map.ofEntries(
+            Map.entry(RootScope.class, (app, s) -> new RootViewVaadin(app, (RootScope) s)),
+            Map.entry(LoginScope.class, (app, s) -> new LoginViewVaadin(app, (LoginScope) s)),
+            Map.entry(HomeScope.class, (app, s) -> new HomeViewVaadin(app, (HomeScope) s)),
+            Map.entry(ProductScope.class, (app, s) -> new ProductViewVaadin(app, (ProductScope) s)),
+            Map.entry(CartScope.class, (app, s) -> new CartViewVaadin(app, (CartScope) s)),
+            Map.entry(ReceiptScope.class, (app, s) -> new ReceiptViewVaadin(app, (ReceiptScope) s)),
+            Map.entry(CartScope.CartItemScope.class, (app, s) -> new CartItemViewVaadin(app, (CartScope.CartItemScope) s)),
+            Map.entry(HomeScope.ProductsPanelScope.class, (app, s) -> new ProductsPanelViewVaadin(app, (HomeScope.ProductsPanelScope) s)),
+            Map.entry(HomeScope.PurchasesPanelScope.class, (app, s) -> new PurchasesPanelViewVaadin(app, (HomeScope.PurchasesPanelScope) s)),
+            Map.entry(ConfirmScope.class, (app, s) -> new ConfirmViewVaadin(app, (ConfirmScope<Message>) s)),
+            Map.entry(AlertScope.class, (app, s) -> new AlertViewVaadin(app, (AlertScope<Message>) s)));
 
     /** The view of each scope drawn, until it is released. */
     private final Map<Scope, AbstractViewVaadin<?>> views = Collections.synchronizedMap(new IdentityHashMap<>());

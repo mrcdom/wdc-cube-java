@@ -41,6 +41,7 @@ The UI is built programmatically using native Vaadin components:
 - **Grid** for the receipt items; the cart draws one row view per `CartScope.CartItemScope` (`CartItemViewVaadin`)
 - **IntegerField** with step buttons for quantity
 - **Notification** for error/success messages
+- **Dialog** for the application's confirmations and alerts
 - **Badge** for the cart counter
 - **Icon** (VaadinIcon) on action buttons
 - **ButtonVariant** (LUMO_PRIMARY, LUMO_TERTIARY, LUMO_SMALL) for styles
@@ -72,13 +73,16 @@ VaadinDom.render(rootLayout, (dom, pane) -> {
 ### View Catalog
 
 ```java
-private static final Map<Class<?>, BiFunction<StoreVaadinApplication, Scope, AbstractViewVaadin<?>>> VIEWS = Map.of(
-        RootScope.class, (app, s) -> new RootViewVaadin(app, (RootScope) s),
-        LoginScope.class, (app, s) -> new LoginViewVaadin(app, (LoginScope) s),
-        HomeScope.class, (app, s) -> new HomeViewVaadin(app, (HomeScope) s),
+private static final Map<Class<?>, BiFunction<StoreVaadinApplication, Scope, AbstractViewVaadin<?>>> VIEWS = Map.ofEntries(
+        Map.entry(RootScope.class, (app, s) -> new RootViewVaadin(app, (RootScope) s)),
+        Map.entry(LoginScope.class, (app, s) -> new LoginViewVaadin(app, (LoginScope) s)),
+        Map.entry(HomeScope.class, (app, s) -> new HomeViewVaadin(app, (HomeScope) s)),
         // ... product, cart, receipt, segments and rows (ProductsPanelScope, PurchasesPanelScope, CartItemScope)
-        CartScope.CartItemScope.class, (app, s) -> new CartItemViewVaadin(app, (CartScope.CartItemScope) s));
+        Map.entry(ConfirmScope.class, (app, s) -> new ConfirmViewVaadin(app, (ConfirmScope<Message>) s)),
+        Map.entry(AlertScope.class, (app, s) -> new AlertViewVaadin(app, (AlertScope<Message>) s)));
 ```
+
+The application's dialogs (the root's `dialog`, a `ConfirmScope` or an `AlertScope`) are Vaadin `Dialog`s (`impl/dialog/`): the root view opens the one its scope has over the content and closes it when the scope leaves; Escape or a click outside answers no (a confirmation) or closes (an alert), and the dialog stays open until the presenters take it away.
 
 Each View constructor receives the application and the scope it draws — `public CartViewVaadin(StoreVaadinApplication app, CartScope scope)`. The Presenter never knows which UI technology is in use: it only fills in the scope.
 
@@ -114,6 +118,7 @@ graph TD
             CartV["CartViewVaadin"]
             ReceiptV["ReceiptViewVaadin"]
             ItemViews["home/ cart/ receipt/<br/><small>*ItemViewVaadin</small>"]
+            DialogViews["dialog/<br/><small>ConfirmViewVaadin, AlertViewVaadin</small>"]
         end
     end
 

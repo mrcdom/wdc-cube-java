@@ -54,8 +54,10 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     private final HomeScope.PurchasesPanelScope purchasesPanel = new HomeScope.PurchasesPanelScope();
     private ThrowingRunnable onCartCommitListenerRemover;
     private ThrowingRunnable onCartChangeListenerRemover;
+    /** The purchase history completes the Home: the Home is drawn without waiting for it. */
     private final Delivery<PurchasePage> purchasesLoad = delivery(this::showPurchases,
-            caught -> loadFailed("purchases", caught));
+            caught -> loadFailed("purchases", caught))
+            .complementary();
     private final Delivery<List<ProductInfo>> productsLoad = delivery(this.productsPanel.products::set,
             caught -> loadFailed("products", caught));
 
@@ -123,8 +125,20 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         }
     }
 
+    /** Asks first: signing out empties the cart. */
     private void onExit() {
         this.clearError();
+        this.app.getDialogs()
+                .confirm(this, Messages.homeSignOutQuestion(), this::signOutAnswered);
+    }
+
+    private void signOutAnswered(boolean yes) {
+        if (yes) {
+            this.signOut();
+        }
+    }
+
+    private void signOut() {
         this.cart.clear();
         this.app.clientSessionStore().remove(StorageKeys.CART);
         this.app.setSubject(null);

@@ -138,6 +138,11 @@ public final class Messages {
         return Message.of(StoreMessages.CART_QUANTITY);
     }
 
+    /** Remove &#123;product&#125; from the cart? */
+    public static Message cartRemoveQuestion(Object product) {
+        return Message.of(StoreMessages.CART_REMOVE_QUESTION, "product", product);
+    }
+
     /** Your selected products */
     public static Message cartSubtitle() {
         return Message.of(StoreMessages.CART_SUBTITLE);
@@ -216,6 +221,46 @@ public final class Messages {
     /** Retry now */
     public static Message connectionRetryNow() {
         return Message.of(StoreMessages.CONNECTION_RETRY_NOW);
+    }
+
+    /** Something went wrong */
+    public static Message dialogAlertTitleError() {
+        return Message.of(StoreMessages.DIALOG_ALERT_TITLE_ERROR);
+    }
+
+    /** Information */
+    public static Message dialogAlertTitleInfo() {
+        return Message.of(StoreMessages.DIALOG_ALERT_TITLE_INFO);
+    }
+
+    /** Done */
+    public static Message dialogAlertTitleSuccess() {
+        return Message.of(StoreMessages.DIALOG_ALERT_TITLE_SUCCESS);
+    }
+
+    /** Attention */
+    public static Message dialogAlertTitleWarning() {
+        return Message.of(StoreMessages.DIALOG_ALERT_TITLE_WARNING);
+    }
+
+    /** OK */
+    public static Message dialogClose() {
+        return Message.of(StoreMessages.DIALOG_CLOSE);
+    }
+
+    /** Please confirm */
+    public static Message dialogConfirmTitle() {
+        return Message.of(StoreMessages.DIALOG_CONFIRM_TITLE);
+    }
+
+    /** No */
+    public static Message dialogNo() {
+        return Message.of(StoreMessages.DIALOG_NO);
+    }
+
+    /** Yes */
+    public static Message dialogYes() {
+        return Message.of(StoreMessages.DIALOG_YES);
     }
 
     /** Access denied: &#123;reason&#125; */
@@ -388,6 +433,11 @@ public final class Messages {
         return Message.of(StoreMessages.HOME_SIGN_OUT);
     }
 
+    /** Sign out? Your cart will be emptied. */
+    public static Message homeSignOutQuestion() {
+        return Message.of(StoreMessages.HOME_SIGN_OUT_QUESTION);
+    }
+
     /** Welcome, */
     public static Message homeWelcome() {
         return Message.of(StoreMessages.HOME_WELCOME);
@@ -493,6 +543,11 @@ public final class Messages {
         return Message.of(StoreMessages.PRODUCT_CHANGE_PRICE);
     }
 
+    /** Change the price of &#123;product&#125; from &#123;from&#125; to &#123;to&#125;? */
+    public static Message productChangePriceQuestion(Object product, Object from, Object to) {
+        return Message.of(StoreMessages.PRODUCT_CHANGE_PRICE_QUESTION, "product", product, "from", from, "to", to);
+    }
+
     /** New price */
     public static Message productNewPrice() {
         return Message.of(StoreMessages.PRODUCT_NEW_PRICE);
@@ -501,6 +556,11 @@ public final class Messages {
     /** No description. */
     public static Message productNoDescription() {
         return Message.of(StoreMessages.PRODUCT_NO_DESCRIPTION);
+    }
+
+    /** The price of &#123;product&#125; is now &#123;price&#125;. */
+    public static Message productPriceChanged(Object product, Object price) {
+        return Message.of(StoreMessages.PRODUCT_PRICE_CHANGED, "product", product, "price", price);
     }
 
     /** Back to products */

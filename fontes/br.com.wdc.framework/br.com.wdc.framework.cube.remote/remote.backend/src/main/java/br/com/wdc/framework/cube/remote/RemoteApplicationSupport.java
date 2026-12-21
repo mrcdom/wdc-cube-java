@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.remote;
 import java.io.StringWriter;
 import java.time.Duration;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -85,6 +86,9 @@ public class RemoteApplicationSupport {
     private final Map<String, RemoteViewImpl> viewMap = new ConcurrentHashMap<>();
     /** The view of each scope drawn for the client. */
     private final Map<Scope, RemoteViewImpl> scopeViewMap = Collections.synchronizedMap(new IdentityHashMap<>());
+    /** The scope class each {@code CLASS_ID} was first drawn under, the browser's included; under the map's lock. */
+    private final Map<String, String> classOfId = new HashMap<>(
+            Map.of(RemoteBrowserPresenter.BrowserScope.CLASS_ID, RemoteBrowserPresenter.BrowserScope.class.getName()));
     private final ConcurrentLinkedQueue<String> releasedViews = new ConcurrentLinkedQueue<>();
     /**
      * The largest request id taken. Two connections of the session can hand over the same request at once — the one a
@@ -287,10 +291,24 @@ public class RemoteApplicationSupport {
         synchronized (this.scopeViewMap) {
             var view = this.scopeViewMap.get(scope);
             if (view == null) {
+                this.requireOwnClassId(scope.getClass());
                 view = RemoteViewImpl.forScope(this.getOwnerAsRemoteApp(), scope);
                 this.scopeViewMap.put(scope, view);
             }
             return view;
+        }
+    }
+
+    /**
+     * Refuses a scope class whose {@code CLASS_ID} another one drew under, the browser's included: the client draws a
+     * view by the component registered under its id, so it would draw this one with the other's.
+     */
+    private void requireOwnClassId(Class<?> scopeClass) {
+        var classId = RemoteViewImpl.classIdOf(scopeClass);
+        var first = this.classOfId.putIfAbsent(classId, scopeClass.getName());
+        if (first != null && !first.equals(scopeClass.getName())) {
+            throw new IllegalStateException(scopeClass.getName() + " declares the CLASS_ID " + classId + " of " + first
+                    + ": each scope needs its own");
         }
     }
 

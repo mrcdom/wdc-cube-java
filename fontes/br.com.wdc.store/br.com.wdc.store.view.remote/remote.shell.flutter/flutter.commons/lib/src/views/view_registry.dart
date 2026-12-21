@@ -11,6 +11,8 @@ import 'cart_view.dart';
 import 'cart_item_view.dart';
 import 'product_view.dart';
 import 'receipt_view.dart';
+import 'confirm_view.dart';
+import 'alert_view.dart';
 
 /// Registers all store view factories with the coordinator.
 void registerAllViews(ScopeCoordinator coordinator) {
@@ -24,4 +26,6 @@ void registerAllViews(ScopeCoordinator coordinator) {
   coordinator.registerView(CartItemView.viewId, (vsid, _) => CartItemView(key: ValueKey(vsid), vsid: vsid));
   coordinator.registerView(ProductView.viewId, (vsid, _) => ProductView(key: ValueKey(vsid), vsid: vsid));
   coordinator.registerView(ReceiptView.viewId, (vsid, _) => ReceiptView(key: ValueKey(vsid), vsid: vsid));
+  coordinator.registerView(ConfirmView.viewId, (vsid, _) => ConfirmView(key: ValueKey(vsid), vsid: vsid));
+  coordinator.registerView(AlertView.viewId, (vsid, _) => AlertView(key: ValueKey(vsid), vsid: vsid));
 }

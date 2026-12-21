@@ -1,6 +1,5 @@
 package br.com.wdc.store.api.session;
 
-import br.com.wdc.store.api.session.SessionStructs.SessionToken;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ApiRun;
@@ -9,11 +8,15 @@ import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpCall;
 import br.com.wdc.framework.api.Public;
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
+import br.com.wdc.framework.api.JsonCodec;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * Ends the session of the refresh token.
+ * Ends the session of the refresh token, and the persistent sign-in of the persistent token: a copy of it kept elsewhere
+ * signs no one in afterwards.
  */
 public class SignOut {
 
@@ -28,17 +31,26 @@ public class SignOut {
     public record Outcome(ApiTiming timing) {
     }
 
-    @Schema(description = "The refresh token")
-    private SessionToken refreshToken;
+    private Tokens tokens = new Tokens(null, null);
 
-    /** The refresh token. */
-    public SignOut withRefreshToken(SessionToken refreshToken) {
-        this.refreshToken = refreshToken;
+    /** The refresh token of the session to end. */
+    public SignOut withRefreshToken(String refreshToken) {
+        this.tokens = new Tokens(refreshToken, this.persistentToken());
         return this;
     }
 
-    public SessionToken refreshToken() {
-        return refreshToken;
+    public String refreshToken() {
+        return tokens != null ? tokens.refreshToken() : null;
+    }
+
+    /** The persistent token of the sign-in to end, when the client kept one. */
+    public SignOut withPersistentToken(String persistentToken) {
+        this.tokens = new Tokens(this.refreshToken(), persistentToken);
+        return this;
+    }
+
+    public String persistentToken() {
+        return tokens != null ? tokens.persistentToken() : null;
     }
 
     @Operation(summary = "Ends a session")
@@ -49,9 +61,56 @@ public class SignOut {
 
     private static Outcome remote(SignOut action, ApiSession session) {
         var reply = HttpCall.current().post("/auth/logout")
-                .body(action.refreshToken, SessionToken.CODEC)
+                .body(action.tokens, Tokens.CODEC)
                 .call(session, Codecs.VOID);
         return new Outcome(reply.timing());
+    }
+
+    /**
+     * What a sign-out ends.
+     *
+     * @param refreshToken    the refresh token of the session
+     * @param persistentToken the persistent token of the sign-in, when the client kept one
+     */
+    @Schema(description = "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token.")
+    public record Tokens(
+            @Schema(description = "The refresh token of the session") String refreshToken,
+            @Schema(description = "The persistent token of the sign-in, when the client kept one") String persistentToken) {
+
+        public static final JsonCodec<Tokens> CODEC = new JsonCodec<>() {
+            @Override
+            public void write(ExtensibleObjectOutput out, Tokens value) {
+                if (value == null) {
+                    out.nullValue();
+                    return;
+                }
+                out.beginObject();
+                out.name("refreshToken");
+                Codecs.STRING.write(out, value.refreshToken);
+                out.name("persistentToken");
+                Codecs.STRING.write(out, value.persistentToken);
+                out.endObject();
+            }
+
+            @Override
+            public Tokens read(ExtensibleObjectInput in) {
+                if (Codecs.isNull(in)) {
+                    return null;
+                }
+                String refreshToken = null;
+                String persistentToken = null;
+                in.beginObject();
+                while (in.hasNext()) {
+                    switch (in.nextName()) {
+                        case "refreshToken" -> refreshToken = Codecs.STRING.read(in);
+                        case "persistentToken" -> persistentToken = Codecs.STRING.read(in);
+                        default -> in.skipValue();
+                    }
+                }
+                in.endObject();
+                return new Tokens(refreshToken, persistentToken);
+            }
+        };
     }
 
 }

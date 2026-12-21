@@ -18,6 +18,8 @@ import ReceiptView from "./views/receipt/ReceiptView"
 import ProductView from "./views/product/ProductView"
 import ProductsPanel from "./views/home/ProductsPanel"
 import PurchasesPanel from "./views/home/PurchasesPanel"
+import ConfirmView from "./views/dialog/ConfirmView"
+import AlertView from "./views/dialog/AlertView"
 
 document.documentElement.lang = LANGUAGE
 
@@ -38,6 +40,8 @@ bridge.registerComponents(
   ProductView,
   ProductsPanel,
   PurchasesPanel,
+  ConfirmView,
+  AlertView,
 )
 
 const domContainer = document.querySelector("#root") as HTMLElement | null

@@ -44,6 +44,7 @@ public final class StoreMessages {
     public static final String CART_EMPTY = "cart.empty";
     public static final String CART_EMPTY_HINT = "cart.emptyHint";
     public static final String CART_QUANTITY = "cart.quantity";
+    public static final String CART_REMOVE_QUESTION = "cart.removeQuestion";
     public static final String CART_SUBTITLE = "cart.subtitle";
     public static final String CART_TITLE = "cart.title";
     public static final String CART_TOTAL = "cart.total";
@@ -60,6 +61,14 @@ public final class StoreMessages {
     public static final String CONNECTION_REPLACED_APP = "connection.replacedApp";
     public static final String CONNECTION_REPLACED_PAGE = "connection.replacedPage";
     public static final String CONNECTION_RETRY_NOW = "connection.retryNow";
+    public static final String DIALOG_ALERT_TITLE_ERROR = "dialog.alertTitleError";
+    public static final String DIALOG_ALERT_TITLE_INFO = "dialog.alertTitleInfo";
+    public static final String DIALOG_ALERT_TITLE_SUCCESS = "dialog.alertTitleSuccess";
+    public static final String DIALOG_ALERT_TITLE_WARNING = "dialog.alertTitleWarning";
+    public static final String DIALOG_CLOSE = "dialog.close";
+    public static final String DIALOG_CONFIRM_TITLE = "dialog.confirmTitle";
+    public static final String DIALOG_NO = "dialog.no";
+    public static final String DIALOG_YES = "dialog.yes";
     public static final String ERROR_ACCESS_DENIED = "error.accessDenied";
     public static final String ERROR_CART_EMPTY_PURCHASE = "error.cart.emptyPurchase";
     public static final String ERROR_CART_PRICES_CHANGED = "error.cart.pricesChanged";
@@ -94,6 +103,7 @@ public final class StoreMessages {
     public static final String HOME_NO_PRODUCTS = "home.noProducts";
     public static final String HOME_PRODUCTS = "home.products";
     public static final String HOME_SIGN_OUT = "home.signOut";
+    public static final String HOME_SIGN_OUT_QUESTION = "home.signOutQuestion";
     public static final String HOME_WELCOME = "home.welcome";
     public static final String LANDING_INTRO = "landing.intro";
     public static final String LANDING_LIST_ERROR = "landing.listError";
@@ -115,8 +125,10 @@ public final class StoreMessages {
     public static final String PRODUCT_ADD_TO_CART = "product.addToCart";
     public static final String PRODUCT_BACK = "product.back";
     public static final String PRODUCT_CHANGE_PRICE = "product.changePrice";
+    public static final String PRODUCT_CHANGE_PRICE_QUESTION = "product.changePriceQuestion";
     public static final String PRODUCT_NEW_PRICE = "product.newPrice";
     public static final String PRODUCT_NO_DESCRIPTION = "product.noDescription";
+    public static final String PRODUCT_PRICE_CHANGED = "product.priceChanged";
     public static final String RECEIPT_BACK_TO_PRODUCTS = "receipt.backToProducts";
     public static final String RECEIPT_COMPLETED = "receipt.completed";
     public static final String RECEIPT_DATE = "receipt.date";
@@ -165,6 +177,7 @@ public final class StoreMessages {
         enus.put(CART_EMPTY, "Your cart is empty");
         enus.put(CART_EMPTY_HINT, "Add products to get started");
         enus.put(CART_QUANTITY, "Qty:");
+        enus.put(CART_REMOVE_QUESTION, "Remove {product} from the cart?");
         enus.put(CART_SUBTITLE, "Your selected products");
         enus.put(CART_TITLE, "Cart");
         enus.put(CART_TOTAL, "Total:");
@@ -181,6 +194,14 @@ public final class StoreMessages {
         enus.put(CONNECTION_REPLACED_APP, "This session was opened somewhere else. Restart the app to continue here.");
         enus.put(CONNECTION_REPLACED_PAGE, "This page was opened in another tab or window. Reload it to continue here.");
         enus.put(CONNECTION_RETRY_NOW, "Retry now");
+        enus.put(DIALOG_ALERT_TITLE_ERROR, "Something went wrong");
+        enus.put(DIALOG_ALERT_TITLE_INFO, "Information");
+        enus.put(DIALOG_ALERT_TITLE_SUCCESS, "Done");
+        enus.put(DIALOG_ALERT_TITLE_WARNING, "Attention");
+        enus.put(DIALOG_CLOSE, "OK");
+        enus.put(DIALOG_CONFIRM_TITLE, "Please confirm");
+        enus.put(DIALOG_NO, "No");
+        enus.put(DIALOG_YES, "Yes");
         enus.put(ERROR_ACCESS_DENIED, "Access denied: {reason}");
         enus.put(ERROR_CART_EMPTY_PURCHASE, "The cart must have at least one item to complete a purchase.");
         enus.put(ERROR_CART_PRICES_CHANGED, "The prices have changed. Check the new total and buy again to confirm.");
@@ -215,6 +236,7 @@ public final class StoreMessages {
         enus.put(HOME_NO_PRODUCTS, "No products available");
         enus.put(HOME_PRODUCTS, "Products");
         enus.put(HOME_SIGN_OUT, "Sign out");
+        enus.put(HOME_SIGN_OUT_QUESTION, "Sign out? Your cart will be emptied.");
         enus.put(HOME_WELCOME, "Welcome,");
         enus.put(LANDING_INTRO, "This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.");
         enus.put(LANDING_LIST_ERROR, "Error listing frontend contexts.");
@@ -236,8 +258,10 @@ public final class StoreMessages {
         enus.put(PRODUCT_ADD_TO_CART, "Add to Cart");
         enus.put(PRODUCT_BACK, "Back");
         enus.put(PRODUCT_CHANGE_PRICE, "Change price");
+        enus.put(PRODUCT_CHANGE_PRICE_QUESTION, "Change the price of {product} from {from} to {to}?");
         enus.put(PRODUCT_NEW_PRICE, "New price");
         enus.put(PRODUCT_NO_DESCRIPTION, "No description.");
+        enus.put(PRODUCT_PRICE_CHANGED, "The price of {product} is now {price}.");
         enus.put(RECEIPT_BACK_TO_PRODUCTS, "Back to products");
         enus.put(RECEIPT_COMPLETED, "Purchase completed successfully!");
         enus.put(RECEIPT_DATE, "Date:");
@@ -283,6 +307,7 @@ public final class StoreMessages {
         ptbr.put(CART_EMPTY, "Seu carrinho est\u00e1 vazio");
         ptbr.put(CART_EMPTY_HINT, "Adicione produtos para come\u00e7ar");
         ptbr.put(CART_QUANTITY, "Qtd.:");
+        ptbr.put(CART_REMOVE_QUESTION, "Remover {product} do carrinho?");
         ptbr.put(CART_SUBTITLE, "Os produtos que voc\u00ea escolheu");
         ptbr.put(CART_TITLE, "Carrinho");
         ptbr.put(CART_TOTAL, "Total:");
@@ -299,6 +324,14 @@ public final class StoreMessages {
         ptbr.put(CONNECTION_REPLACED_APP, "Esta sess\u00e3o foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.");
         ptbr.put(CONNECTION_REPLACED_PAGE, "Esta p\u00e1gina foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.");
         ptbr.put(CONNECTION_RETRY_NOW, "Tentar agora");
+        ptbr.put(DIALOG_ALERT_TITLE_ERROR, "Algo deu errado");
+        ptbr.put(DIALOG_ALERT_TITLE_INFO, "Informa\u00e7\u00e3o");
+        ptbr.put(DIALOG_ALERT_TITLE_SUCCESS, "Pronto");
+        ptbr.put(DIALOG_ALERT_TITLE_WARNING, "Aten\u00e7\u00e3o");
+        ptbr.put(DIALOG_CLOSE, "OK");
+        ptbr.put(DIALOG_CONFIRM_TITLE, "Confirme");
+        ptbr.put(DIALOG_NO, "N\u00e3o");
+        ptbr.put(DIALOG_YES, "Sim");
         ptbr.put(ERROR_ACCESS_DENIED, "Acesso negado: {reason}");
         ptbr.put(ERROR_CART_EMPTY_PURCHASE, "O carrinho precisa ter pelo menos um item para concluir a compra.");
         ptbr.put(ERROR_CART_PRICES_CHANGED, "Os pre\u00e7os mudaram. Confira o novo total e compre de novo para confirmar.");
@@ -333,6 +366,7 @@ public final class StoreMessages {
         ptbr.put(HOME_NO_PRODUCTS, "Nenhum produto dispon\u00edvel");
         ptbr.put(HOME_PRODUCTS, "Produtos");
         ptbr.put(HOME_SIGN_OUT, "Sair");
+        ptbr.put(HOME_SIGN_OUT_QUESTION, "Sair? Seu carrinho ser\u00e1 esvaziado.");
         ptbr.put(HOME_WELCOME, "Ol\u00e1,");
         ptbr.put(LANDING_INTRO, "Esta p\u00e1gina apresenta tecnologias de renderiza\u00e7\u00e3o voltadas ao navegador. S\u00e3o experimentos e provas de conceito que exploram abordagens diferentes para a camada de apresenta\u00e7\u00e3o remota do framework Cube MVP.");
         ptbr.put(LANDING_LIST_ERROR, "Erro ao listar os contextos de frontend.");
@@ -354,8 +388,10 @@ public final class StoreMessages {
         ptbr.put(PRODUCT_ADD_TO_CART, "Adicionar ao carrinho");
         ptbr.put(PRODUCT_BACK, "Voltar");
         ptbr.put(PRODUCT_CHANGE_PRICE, "Alterar pre\u00e7o");
+        ptbr.put(PRODUCT_CHANGE_PRICE_QUESTION, "Mudar o pre\u00e7o de {product} de {from} para {to}?");
         ptbr.put(PRODUCT_NEW_PRICE, "Novo pre\u00e7o");
         ptbr.put(PRODUCT_NO_DESCRIPTION, "Sem descri\u00e7\u00e3o.");
+        ptbr.put(PRODUCT_PRICE_CHANGED, "O pre\u00e7o de {product} agora \u00e9 {price}.");
         ptbr.put(RECEIPT_BACK_TO_PRODUCTS, "Voltar aos produtos");
         ptbr.put(RECEIPT_COMPLETED, "Compra conclu\u00edda com sucesso!");
         ptbr.put(RECEIPT_DATE, "Data:");
