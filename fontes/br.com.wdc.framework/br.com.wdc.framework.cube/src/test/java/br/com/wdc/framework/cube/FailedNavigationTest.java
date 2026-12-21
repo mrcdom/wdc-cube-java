@@ -53,6 +53,14 @@ public class FailedNavigationTest {
         /** Run by every presenter of these places at the start of its applyParameters, with its name. */
         java.util.function.Consumer<String> onApply = name -> {
         };
+        /** The loads started off the turn, held: none runs unless a test runs it. */
+        final List<Runnable> offTurn = new ArrayList<>();
+
+        @Override
+        protected void startOffTurn(Runnable call) {
+            this.offTurn.add(call);
+        }
+
         /** Run by every presenter of these places when released, with its name. */
         java.util.function.Consumer<String> onRelease = name -> {
         };
@@ -432,6 +440,34 @@ public class FailedNavigationTest {
         assertEquals(List.of("root", "home+", "open-", "effect"), app.log);
         assertEquals(1, during.size());
         assertNull("no navigation runs: what an effect changes is not journaled", during.get(0));
+    }
+
+    @Test
+    public void aLoadANavigationThatFails_started_neverStarts_complementaryOrNot() {
+        var app = appAt(Places.HOME);
+        var home = presenterAt(app, Places.HOME);
+        Delivery<String> counted = home.delivery(value -> {
+        }, failure -> {
+        });
+        Delivery<String> extra = home.<String> delivery(value -> {
+        }, failure -> {
+        })
+                .complementary();
+        app.onApply = name -> {
+            if (name.equals("detail")) {
+                counted.start(() -> "what the detail needs");
+                extra.start(() -> "what completes it");
+            }
+        };
+        app.detailFailures = 1;
+
+        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertEquals("a composition that was not accepted loads nothing", List.of(), app.offTurn);
+        assertEquals(0, app.deliveriesPending());
+
+        assertTrue(app.navigate(Places.DETAIL, app.newIntent()));
+        assertEquals("both start once it is accepted", 2, app.offTurn.size());
+        assertEquals("the screen waits for the one it needs only", 1, app.deliveriesPending());
     }
 
     @Test

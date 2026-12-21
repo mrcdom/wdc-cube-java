@@ -148,8 +148,9 @@ public abstract class CubeApplication {
 	private int deliveriesRunning;
 
 	/**
-	 * How many calls started off the turn ({@link Delivery}) have not had their answer applied yet: a remote host tells
-	 * its client that more is coming while there are any.
+	 * How many calls started off the turn ({@link Delivery}) have not had their answer applied yet, the
+	 * {@link Delivery#complementary() complementary} ones left out: a remote host tells its client that more is coming
+	 * while there are any.
 	 */
 	public final int deliveriesPending() {
 		synchronized (this.deliveryMonitor) {
@@ -165,13 +166,16 @@ public abstract class CubeApplication {
 
 	/**
 	 * Runs {@code call} off the turn ({@link #startOffTurn}), at most {@link #MAX_DELIVERIES_RUNNING} at a time, then
-	 * hands its outcome to {@code answer} in a turn of the actions, in the host's context ({@link #dispatch}).
+	 * hands its outcome to {@code answer} in a turn of the actions, in the host's context ({@link #dispatch}). A
+	 * {@code counted} call is among the {@link #deliveriesPending pending} until then.
 	 */
-	final <T> void deliver(ThrowingSupplier<T> call, DeliveryAnswer<T> answer) {
-		synchronized (this.deliveryMonitor) {
-			this.deliveriesPending++;
+	final <T> void deliver(ThrowingSupplier<T> call, DeliveryAnswer<T> answer, boolean counted) {
+		if (counted) {
+			synchronized (this.deliveryMonitor) {
+				this.deliveriesPending++;
+			}
 		}
-		var settled = new AtomicBoolean();
+		var settled = new AtomicBoolean(!counted);
 		Runnable settle = () -> {
 			if (settled.compareAndSet(false, true)) {
 				this.deliverySettled();

@@ -54,8 +54,10 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     private final HomeScope.PurchasesPanelScope purchasesPanel = new HomeScope.PurchasesPanelScope();
     private ThrowingRunnable onCartCommitListenerRemover;
     private ThrowingRunnable onCartChangeListenerRemover;
+    /** The purchase history completes the Home: the Home is drawn without waiting for it. */
     private final Delivery<PurchasePage> purchasesLoad = delivery(this::showPurchases,
-            caught -> loadFailed("purchases", caught));
+            caught -> loadFailed("purchases", caught))
+            .complementary();
     private final Delivery<List<ProductInfo>> productsLoad = delivery(this.productsPanel.products::set,
             caught -> loadFailed("products", caught));
 

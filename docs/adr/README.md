@@ -49,7 +49,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035 |
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028 |
 | [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
-| [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted |
+| [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted; amended by 0053 |
 | [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004 |
 | [0046](0046-the-client-side-holds-no-server-code.md) | The client side holds no server code, and the build says so | Accepted; amends 0024 |
 | [0047](0047-the-error-a-scope-shows-is-one-prop.md) | The error a scope shows is one prop: its code and its message together | Accepted |
@@ -58,5 +58,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) | An action for some roles declares them and checks them in its implementation | Accepted |
 | [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) | The generated view contract sends each event and types each scope's state | Accepted |
 | [0052](0052-a-purchase-is-made-once-per-checkout.md) | A purchase is made once per checkout | Accepted; amends 0032 |
+| [0053](0053-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends 0044 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

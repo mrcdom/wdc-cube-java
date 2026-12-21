@@ -1,7 +1,7 @@
 # 0044. A load runs off the turn of the actions, and its answer comes in a turn of its own
 
 - **Date:** 2026-12-18
-- **Status:** Accepted; builds on [0021](0021-actions-run-one-at-a-time.md) and [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)
+- **Status:** Accepted; builds on [0021](0021-actions-run-one-at-a-time.md) and [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md); amended by [0053](0053-a-load-the-screen-does-not-need-is-complementary.md) (which loads a navigation waits for)
 
 ## Context
 

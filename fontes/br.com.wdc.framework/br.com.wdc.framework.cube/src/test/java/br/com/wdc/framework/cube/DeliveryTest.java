@@ -59,6 +59,29 @@ public class DeliveryTest {
     }
 
     @Test
+    public void aComplementaryLoad_isNotCounted_andIsAnswered() {
+        var app = new HeldApp();
+        var shown = new ArrayList<String>();
+        class Completing extends AbstractCubePresenter<HeldApp, EmptyScope> {
+            final Delivery<String> extra = this.<String> delivery(value -> shown.add(value), failure -> shown.add("failed"))
+                    .complementary();
+
+            Completing(HeldApp held) {
+                super(held, new EmptyScope());
+            }
+        }
+        var p = new Completing(app);
+        app.runExclusively(() -> p.extra.start(() -> "extra"));
+        assertEquals(1, app.held.size());
+        assertEquals("the screen does not wait for it", 0, app.deliveriesPending());
+
+        app.held.get(0).run();
+        assertEquals(List.of("extra"), shown);
+        assertEquals(0, app.deliveriesPending());
+        assertEquals("nothing was announced, so nothing settles", 0, app.settled);
+    }
+
+    @Test
     public void onlyTheLastStartsAnswerIsApplied() {
         var app = new HeldApp();
         var p = new PagePresenter(app);
