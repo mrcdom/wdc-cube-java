@@ -85,8 +85,9 @@ public class RemoteClientStorage {
     }
 
     /**
-     * Drains all pending deltas into a map ready for JSON serialization.
-     * Values are ciphered. Returns {@code null} if there are no pending deltas.
+     * Takes the pending deltas, by scope, as they were recorded: a value, or the removal of the key (as {@link #wireValue}
+     * writes it). A delta recorded again while they are taken stays pending, for the next message.
+     * Returns {@code null} if there are no pending deltas.
      */
     public Map<String, Map<String, String>> drainDeltas() {
         if (sessionDeltas.isEmpty() && persistentDeltas.isEmpty() && persistentSecureDeltas.isEmpty()) {
@@ -96,7 +97,31 @@ public class RemoteClientStorage {
         drainInto(sessionDeltas,          result, SCOPE_SESSION);
         drainInto(persistentDeltas,       result, SCOPE_PERSISTENT);
         drainInto(persistentSecureDeltas, result, SCOPE_PERSISTENT_SECURE);
-        return result;
+        return result.isEmpty() ? null : result;
+    }
+
+    /** A delta as it travels: the value ciphered, or {@code null} for the removal of the key. */
+    public String wireValue(String delta) {
+        return DELTA_REMOVE.equals(delta) ? null : security.b64Cipher(delta);
+    }
+
+    /**
+     * Puts back deltas taken for a message that did not go out, unless the key was recorded again since: the later
+     * change wins.
+     */
+    public void restoreDeltas(Map<String, Map<String, String>> taken) {
+        if (taken == null) {
+            return;
+        }
+        restoreInto(taken.get(SCOPE_SESSION), sessionDeltas);
+        restoreInto(taken.get(SCOPE_PERSISTENT), persistentDeltas);
+        restoreInto(taken.get(SCOPE_PERSISTENT_SECURE), persistentSecureDeltas);
+    }
+
+    private static void restoreInto(Map<String, String> taken, Map<String, String> deltas) {
+        if (taken != null) {
+            taken.forEach(deltas::putIfAbsent);
+        }
     }
 
     private void drainInto(Map<String, String> deltas, Map<String, Map<String, String>> out, String scope) {
@@ -104,15 +129,14 @@ public class RemoteClientStorage {
             return;
         }
         var scopeMap = new HashMap<String, String>();
-        // putAll + clear is not atomic but acceptable: worst case a delta is
-        // sent in the next response instead (no data loss, only slight delay)
-        scopeMap.putAll(deltas);
-        deltas.clear();
-        for (var entry : scopeMap.entrySet()) {
-            String wireValue = !DELTA_REMOVE.equals(entry.getValue())
-                    ? security.b64Cipher(entry.getValue())
-                    : null; // null = remove signal for client
-            scopeMap.put(entry.getKey(), wireValue);
+        for (var entry : deltas.entrySet()) {
+            // Taken only if unchanged: one recorded meanwhile stays for the next message
+            if (deltas.remove(entry.getKey(), entry.getValue())) {
+                scopeMap.put(entry.getKey(), entry.getValue());
+            }
+        }
+        if (scopeMap.isEmpty()) {
+            return;
         }
         out.put(scope, scopeMap);
     }
