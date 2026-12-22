@@ -7,7 +7,10 @@ import org.junit.Test;
 
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.store.i18n.Messages;
+import br.com.wdc.store.presentation.ApiErrorMessages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.test.mock.StoreApplicationMock;
@@ -34,17 +37,22 @@ public class UnexpectedErrorTest extends BasePresentationTest {
     }
 
     /** An application whose session storage fails when the Home reads the kept cart: the Home cannot open. */
-    static final class HomeFailsApp extends StoreApplicationMock {
+    static class HomeFailsApp extends StoreApplicationMock {
 
         private final InMemoryClientStorage failing = new InMemoryClientStorage() {
             @Override
             public String get(String key) {
                 if (StorageKeys.CART.equals(key)) {
-                    throw new IllegalStateException("the session storage failed");
+                    homeFails();
                 }
                 return super.get(key);
             }
         };
+
+        /** What reading the kept cart does. */
+        void homeFails() {
+            throw new IllegalStateException("the session storage failed");
+        }
 
         @Override
         public ClientStorage clientSessionStore() {
@@ -73,6 +81,54 @@ public class UnexpectedErrorTest extends BasePresentationTest {
             assertEquals(Messages.errorUnexpectedWithCause("the session storage failed"),
                     loginView.scope.error.message());
             assertEquals("said by the login, not by a toast", Integer.valueOf(0), root.errorSeq.get());
+        } finally {
+            failing.release();
+        }
+    }
+
+    @Test
+    public void aSignInWhoseHomeFailsOnAnAction_saysTheActionsError_translated() {
+        var failing = new HomeFailsApp() {
+            @Override
+            void homeFails() {
+                throw new ApiException(Api.Error.UNAVAILABLE, "raw text from the server", (Throwable) null);
+            }
+        };
+        try {
+            new LoginKeys(failing).flip();
+            var root = failing.getRootView().scope;
+            var loginView = LoginViewMock.cast(failing.viewOf(root.content.get()));
+
+            loginView.scope.onEnter.run("jdoe", "jdoe");
+
+            assertNull(failing.getSubject());
+            assertEquals(8, loginView.scope.error.code());
+            assertEquals("by the error table, not the raw message", ApiErrorMessages.of(new ApiException(
+                    Api.Error.UNAVAILABLE)), loginView.scope.error.message());
+        } finally {
+            failing.release();
+        }
+    }
+
+    @Test
+    public void anUnexpectedErrorInANavigationThatFails_isStillShown() {
+        var failing = new HomeFailsApp() {
+            @Override
+            void homeFails() {
+                alertUnexpectedError("while the Home opens", new IllegalStateException("told to the user"));
+                super.homeFails();
+            }
+        };
+        try {
+            new LoginKeys(failing).flip();
+            var root = failing.getRootView().scope;
+            var loginView = LoginViewMock.cast(failing.viewOf(root.content.get()));
+
+            loginView.scope.onEnter.run("jdoe", "jdoe");
+
+            assertEquals("the Home did not open", loginView.scope, root.content.get());
+            assertEquals("the toast stays", Integer.valueOf(1), root.errorSeq.get());
+            assertEquals(Messages.errorUnexpectedWithCause("told to the user"), root.errorMessage.get());
         } finally {
             failing.release();
         }

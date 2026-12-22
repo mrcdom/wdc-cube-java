@@ -32,14 +32,14 @@ public final class ReceiptKeys extends HomeKeys {
         super(app, intent, PLACE);
     }
 
-    /** An id (0 or more), or {@code null} when the address carries none it can use. */
+    /** A positive id (ids start at 1), or {@code null} when the address carries none it can use. */
     public Long purchaseId() {
         var id = intent().getParameterAsLong(P.PURCHASE_ID, null);
-        return id != null && id >= 0 ? id : null;
+        return id != null && id > 0 ? id : null;
     }
 
     public ReceiptKeys withPurchaseId(Long id) {
-        intent().setParameter(P.PURCHASE_ID, id != null && id >= 0 ? id : null);
+        intent().setParameter(P.PURCHASE_ID, id != null && id > 0 ? id : null);
         return this;
     }
 

@@ -21,7 +21,7 @@ import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
-import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
+import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys;
 
 public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootScope> {
 
@@ -60,17 +60,11 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
         }
 
         if (deepest) {
-            // The root has no screen of its own: it goes on to the home (which sends to the login when there is no user)
-            new HomeKeys(this.app, intent).flip();
+            // The root has no screen of its own: the restricted area decides (the home, or the login without a user)
+            new RestrictedKeys(this.app, intent).flip();
             return false;
-        } else {
-            // Does not accept changing user id at URL
-            var keys = new RootKeys(this.app, intent);
-            if (this.app.getSubject() != null) {
-                keys.withUserId(this.app.getSubject().getId());
-            }
-            keys.withParentSlot(this.contentSlot);
         }
+        new RootKeys(this.app, intent).withParentSlot(this.contentSlot);
 
         return true;
     }
@@ -135,33 +129,28 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
     }
 
     /**
-     * The session ended: the user is forgotten — with the cart and the persistent token — and the login shown, saying
-     * so. What a client app does when the server refuses its session.
+     * The session ended: the user is forgotten, with the persistent token, and the login shown, which says so. The
+     * saved cart stays, under its user's id: the same user finds it after signing in again, and another user's Home
+     * leaves it out. What a client app does when the server refuses its session.
      */
     public void expireSession() {
         if (this.app.getSession().isClosed()) {
             return; // the application ended: there is no one to tell, and what the client keeps stays
         }
-        this.app.clientSessionStore()
-                .remove(StorageKeys.CART);
         this.app.clientPersistentStore()
                 .secure()
                 .remove(StorageKeys.AUTH_TOKEN);
         this.app.setSubject(null);
         this.app.getSession().signOut();
-        new LoginKeys(this.app).flip();
-        this.scope.errorMessage.set(Messages.errorSigninSessionEnded());
-        // the same message again is still a new alert: set alone would not redraw it
-        this.scope.errorMessage.touch();
+        new LoginKeys(this.app)
+                .withSessionExpired(true)
+                .flip();
         LOG.info("Signed out: the session ended");
     }
 
     @Override
     public void publishParameters(CubeIntent intent) {
-        if (this.app.getSubject() != null) {
-            new RootKeys(this.app, intent)
-                    .withUserId(this.app.getSubject().getId());
-        }
+        // NOOP
     }
 
     // :: Messages
@@ -183,16 +172,24 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
             this.expireSession();
             return;
         }
-        if (failure != null) {
-            this.scope.errorMessage.set(ApiErrorMessages.of(failure));
-        } else if (StringUtils.isBlank(caught.getMessage())) {
-            this.scope.errorMessage.set(Messages.errorUnexpected());
-        } else {
-            this.scope.errorMessage.set(Messages.errorUnexpectedWithCause(caught.getMessage()));
-        }
+        this.scope.errorMessage.set(unexpectedError(caught));
         // The same message again is still a new error: the count tells the view to show it again
         this.scope.errorSeq.set(this.scope.errorSeq.get() + 1);
         (logger != null ? logger : LOG).error(message, caught);
+    }
+
+    /**
+     * What the user sees for an unexpected error, in their language: an action's failure by the text of its code
+     * ({@link ApiErrorMessages}), any other by its cause's message ({@code error.unexpectedWithCause}).
+     */
+    public static Message unexpectedError(Throwable caught) {
+        var failure = apiFailureOf(caught);
+        if (failure != null) {
+            return ApiErrorMessages.of(failure);
+        }
+        return StringUtils.isBlank(caught.getMessage())
+                ? Messages.errorUnexpected()
+                : Messages.errorUnexpectedWithCause(caught.getMessage());
     }
 
     /** The action's failure behind {@code caught}, or {@code null} when it is none. */

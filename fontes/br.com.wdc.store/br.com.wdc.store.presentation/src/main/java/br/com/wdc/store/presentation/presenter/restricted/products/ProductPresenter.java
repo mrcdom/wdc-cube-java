@@ -115,8 +115,10 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
                             Messages.productPriceChanged(product.name(), usd(product.price())));
         } catch (ApiException caught) {
             if (caught.is(Api.Error.FORBIDDEN)) {
-                // The user lost the role meanwhile: the screen stops offering it
+                // The server says the user does not hold the role (a client that was not offered it, or roles changed
+                // without ending the session): the screen stops offering it, here and on the next product
                 this.scope.priceEditable.set(false);
+                this.dropPriceRoles();
             } else if (!caught.is(ProductStructs.Error.INVALID_PRICE) && !caught.is(ProductStructs.Error.NOT_FOUND)
                     && !caught.is(Api.Error.UNAVAILABLE)) {
                 throw caught;
@@ -126,20 +128,46 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         }
     }
 
-    /** {@code amount} as a price reads, in US dollars: {@code $16.00}. */
-    static String usd(double amount) {
-        var cents = Math.round(amount * 100);
-        var rest = Math.abs(cents % 100);
-        return (cents < 0 ? "-$" : "$") + Math.abs(cents / 100) + "." + (rest < 10 ? "0" : "") + rest;
+    /** The session's subject no longer holds the roles that change a price, as the server said. */
+    private void dropPriceRoles() {
+        var subject = this.app.getSubject();
+        if (subject != null) {
+            subject.setRoles(subject.getRoles()
+                    .stream()
+                    .filter(role -> !ProductPriceUpdate.ROLES.contains(role))
+                    .toList());
+        }
     }
 
-    /** The price the user typed; {@code null} when it is not a number. */
+    /**
+     * {@code amount} as a price reads, in US dollars with two decimals and grouped thousands: {@code $1,234.50}. Beyond
+     * what cents in a {@code long} hold (a typed {@code 1e300}), the number as it is.
+     */
+    static String usd(double amount) {
+        if (!Double.isFinite(amount) || Math.abs(amount) >= 1e15) {
+            return "$" + amount;
+        }
+        var cents = Math.round(amount * 100);
+        var digits = Long.toString(Math.abs(cents) / 100);
+        var whole = new StringBuilder();
+        for (var i = 0; i < digits.length(); i++) {
+            if (i > 0 && (digits.length() - i) % 3 == 0) {
+                whole.append(',');
+            }
+            whole.append(digits.charAt(i));
+        }
+        var rest = Math.abs(cents) % 100;
+        return (cents < 0 ? "-$" : "$") + whole + "." + (rest < 10 ? "0" : "") + rest;
+    }
+
+    /** The price the user typed; {@code null} when it is not a number, or not a finite one ("NaN", "Infinity", "1e400"). */
     private static Double priceOf(String typed) {
         if (typed == null || typed.isBlank()) {
             return null;
         }
         try {
-            return Double.valueOf(typed.trim());
+            var price = Double.valueOf(typed.trim());
+            return Double.isFinite(price) ? price : null;
         } catch (NumberFormatException malformed) {
             return null;
         }
@@ -178,14 +206,14 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         this.ownerSlot = keys.parentSlot();
         if (initialization) {
-
             this.scope.error.clear();
-            var subject = this.app.getSubject();
-            this.scope.priceEditable.set(subject != null && subject.holdsAny(ProductPriceUpdate.ROLES));
             if (this.scope.product.get() == null) {
                 throw new AssertionError("Missing Product");
             }
         }
+        // Read on every call too: what the user may do is what the session says now
+        var subject = this.app.getSubject();
+        this.scope.priceEditable.set(subject != null && subject.holdsAny(ProductPriceUpdate.ROLES));
 
         this.ownerSlot.setScope(this.scope);
 

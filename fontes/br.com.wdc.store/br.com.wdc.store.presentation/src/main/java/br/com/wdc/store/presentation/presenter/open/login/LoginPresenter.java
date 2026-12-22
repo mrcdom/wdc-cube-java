@@ -1,7 +1,5 @@
 package br.com.wdc.store.presentation.presenter.open.login;
 
-import org.apache.commons.lang3.StringUtils;
-
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.lang.CoerceUtils;
@@ -14,6 +12,7 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
+import br.com.wdc.store.presentation.presenter.RootPresenter;
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
 
@@ -114,8 +113,13 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
     @Override
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         // read on every navigation: a presenter reused by place may be offered another slot
-        ownerSlot = new LoginKeys(app, intent).parentSlot();
+        var keys = new LoginKeys(app, intent);
+        ownerSlot = keys.parentSlot();
         ownerSlot.setScope(this.scope);
+
+        if (keys.sessionExpired()) {
+            this.alertSessionExpired();
+        }
 
         return true;
     }
@@ -143,11 +147,17 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
                 : Messages.errorSigninTooMany());
     }
 
-    /** The credentials were right, but what follows the sign-in failed: an unexpected error, not a connection one. */
+    /** The session ended without the user asking: the user is back at the login, and told why. */
+    private void alertSessionExpired() {
+        scope.error.set(9, Messages.errorSigninSessionEnded());
+    }
+
+    /**
+     * The credentials were right, but what follows the sign-in failed: an unexpected error, not a connection one, said
+     * as the toast would say it (an action's failure by the text of its code).
+     */
     private void alertSignInFailed(Throwable caught) {
-        scope.error.set(8, StringUtils.isBlank(caught.getMessage())
-                ? Messages.errorUnexpected()
-                : Messages.errorUnexpectedWithCause(caught.getMessage()));
+        scope.error.set(8, RootPresenter.unexpectedError(caught));
         LOG.error("onEnter: the Home could not open after the sign-in", caught);
     }
 

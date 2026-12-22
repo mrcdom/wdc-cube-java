@@ -44,10 +44,10 @@ public class BuyProductScenario {
 
     private static final Logger LOG = LoggerFactory.getLogger(BuyProductScenario.class);
 
-    // Product IDs matching DBReset sequential insertion order (id starts at 0)
-    private static final long WILSON_BALL_ID = 1L;
-    private static final long THREAD_SEAL_TAPE_ID = 2L;
-    private static final long FLASH_DRIVE_2GB_ID = 3L;
+    // Product IDs matching DBReset sequential insertion order (ids start at 1)
+    private static final long WILSON_BALL_ID = 2L;
+    private static final long THREAD_SEAL_TAPE_ID = 3L;
+    private static final long FLASH_DRIVE_2GB_ID = 4L;
 
     public static void main(String[] args) throws Exception {
         String host = args.length > 0 ? args[0] : "http://localhost:8080";

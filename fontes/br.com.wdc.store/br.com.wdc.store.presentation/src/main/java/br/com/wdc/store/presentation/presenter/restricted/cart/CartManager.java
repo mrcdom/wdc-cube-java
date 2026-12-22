@@ -10,12 +10,15 @@ import java.util.UUID;
 
 import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
+import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
 import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 
 public class CartManager {
+
+    private static final Log LOG = Log.getLogger(CartManager.class);
 
     /** The most units of one product a cart holds. */
     public static final int MAX_QUANTITY = 9_999;
@@ -199,9 +202,12 @@ public class CartManager {
     }
 
     /**
-     * Buys what the cart holds, as the session's user, and empties it. Each item costs what its product costs when the
-     * purchase is recorded: the cart's price is what the screen showed, not what is charged. A failed attempt keeps its
-     * checkout id: the next one, of the same cart, is the same purchase, whether or not the server had made it.
+     * Buys what the cart holds, as the session's user, empties it and tells the listeners; answers the purchase id. Each
+     * item costs what its product costs when the purchase is recorded: the cart's price is what the screen showed, not
+     * what is charged. Once the purchase is recorded it is made, whatever a listener does: a listener that fails (the
+     * Home reloading its panels with the network gone) is logged, the others still run, and the caller still gets the
+     * purchase; told of a failure, the user would buy it all again. A failed attempt keeps its checkout id: the next
+     * one, of the same cart, is the same purchase, whether or not the server had made it.
      */
     public Long commit(ActionRunner actions) {
         var lines = new ArrayList<PurchaseLine>();
@@ -218,11 +224,11 @@ public class CartManager {
         this.clear();
 
         for (var listener : new ArrayList<>(this.changeListenerMap.values())) {
-            listener.run();
+            tell(listener, purchaseId);
         }
 
         for (var listener : new ArrayList<>(this.commitListenerMap.values())) {
-            listener.run();
+            tell(listener, purchaseId);
         }
         return purchaseId;
     }
@@ -252,6 +258,15 @@ public class CartManager {
     public void clear() {
         this.cart.clear();
         this.checkoutId = null;
+    }
+
+    /** Tells {@code listener} the purchase was made; a failure is logged, and the purchase stays made. */
+    private static void tell(ThrowingRunnable listener, Long purchaseId) {
+        try {
+            listener.runThrows();
+        } catch (Exception caught) {
+            LOG.error("A cart listener failed after purchase " + purchaseId, caught);
+        }
     }
 
     /** The cart changed: what {@link #commit} buys next is another purchase. */

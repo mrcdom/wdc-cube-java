@@ -169,8 +169,41 @@ public class RemoteViewFollowsTheUserTest {
                 .signOutIfChanged();
 
         assertNull(app.getSubject());
-        assertEquals(Messages.errorSigninSessionEnded(), app.getRootPresenter().scope.errorMessage.get());
-        assertTrue("at the login", app.viewOf(app.getRootView().scope.content.get()) instanceof LoginViewMock);
+        var login = LoginViewMock.cast(app.viewOf(app.getRootView().scope.content.get()));
+        assertEquals("the login says why the user is back", Messages.errorSigninSessionEnded(),
+                login.scope.error.message());
+        assertEquals(9, login.scope.error.code());
+        assertEquals("not a toast", Integer.valueOf(0), app.getRootView().scope.errorSeq.get());
+    }
+
+    @Test
+    public void theSavedCart_staysWhenTheSessionEnds_forTheSameUser() {
+        signIn("jdoe");
+        app.clientSessionStore().set(StorageKeys.CART, DBReset.JOHN_DOE_ID + "|" + DBReset.WILSON_BALL_ID + ":2");
+        auth().endSessionsOf(DBReset.JOHN_DOE_ID);
+
+        app.getRootPresenter()
+                .signOutIfChanged();
+
+        assertNull(app.getSubject());
+        assertEquals("kept, under its user's id", DBReset.JOHN_DOE_ID + "|" + DBReset.WILSON_BALL_ID + ":2",
+                app.clientSessionStore().get(StorageKeys.CART));
+
+        signIn("jdoe");
+        assertEquals("the same user finds it", 2, app.getCart().getItemCount());
+    }
+
+    @Test
+    public void theSavedCart_isNotAnotherUsers() {
+        signIn("jdoe");
+        app.clientSessionStore().set(StorageKeys.CART, DBReset.JOHN_DOE_ID + "|" + DBReset.WILSON_BALL_ID + ":2");
+        auth().endSessionsOf(DBReset.JOHN_DOE_ID);
+        app.getRootPresenter()
+                .signOutIfChanged();
+
+        signIn("jroe");
+
+        assertEquals("another user's Home leaves it out", 0, app.getCart().getItemCount());
     }
 
     @Test

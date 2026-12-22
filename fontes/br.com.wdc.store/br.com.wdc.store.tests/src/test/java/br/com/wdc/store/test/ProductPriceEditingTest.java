@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
+import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.mock.viewimpl.HomeViewMock;
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
@@ -110,6 +111,70 @@ public class ProductPriceEditingTest extends BasePresentationTest {
         assertEquals("apiError.api.forbidden", productView.scope.error.message().key());
         assertFalse(productView.scope.priceEditable.get());
         assertEquals("the price stays", 16.0, productView.scope.product.get().price, 0.0);
+    }
+
+    @Test
+    public void aPriceThatIsNotAFiniteNumber_isTold_andNotAsked() {
+        var productView = openProductAs("admin");
+
+        for (var typed : java.util.List.of("NaN", "Infinity", "-Infinity", "1e400")) {
+            productView.scope.error.clear();
+            productView.scope.onChangePrice.run(typed);
+
+            assertEquals(typed, 4, productView.scope.error.code());
+            assertNull(typed + ": nothing asked", this.app.getDialogs().current());
+        }
+    }
+
+    @Test
+    public void thePriceAsked_groupsTheThousands() {
+        var productView = openProductAs("admin");
+
+        productView.scope.onChangePrice.run("1234.5");
+
+        var question = (ConfirmScope<?>) this.app.getDialogs().current();
+        assertEquals(Messages.productChangePriceQuestion("2GB Flash Drive", "$16.00", "$1,234.50"),
+                question.message.get());
+    }
+
+    /** Opens another product with the product screen already open: the same presenter, a new navigation. */
+    private ProductViewMock openAnotherProduct() {
+        new ProductKeys(this.app)
+                .withProductId(DBReset.WILSON_BALL_ID)
+                .flip();
+        var homeView = HomeViewMock.cast(this.app.viewOf(this.app.getRootView().scope.content.get()));
+        return ProductViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
+    }
+
+    @Test
+    public void whatIsOffered_followsTheSession_atEachNavigation() {
+        var productView = openProductAs("admin");
+        assertTrue(productView.scope.priceEditable.get());
+
+        this.app.getSubject().setRoles(java.util.List.of("CUSTOMER"));
+        var another = openAnotherProduct();
+
+        assertEquals("the same screen", productView.scope, another.scope);
+        assertFalse("no longer offered", another.scope.priceEditable.get());
+    }
+
+    @Test
+    public void aForbiddenChange_takesTheRoleFromTheSession() {
+        // the session says a role the server no longer gives the user (roles changed without ending the session)
+        var productView = openProductAs("jdoe");
+        this.app.getSubject().setRoles(java.util.List.of("CUSTOMER", "MANAGER"));
+        productView = openAnotherProduct();
+        assertTrue("offered, as the session says", productView.scope.priceEditable.get());
+
+        productView.scope.onChangePrice.run("0.01");
+        this.app.answer(true);
+
+        assertEquals("apiError.api.forbidden", productView.scope.error.message().key());
+        assertEquals("the session no longer holds it", java.util.List.of("CUSTOMER"), this.app.getSubject().getRoles());
+        new ProductKeys(this.app)
+                .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
+                .flip();
+        assertFalse("nor is it offered on the next product", productView.scope.priceEditable.get());
     }
 
 }

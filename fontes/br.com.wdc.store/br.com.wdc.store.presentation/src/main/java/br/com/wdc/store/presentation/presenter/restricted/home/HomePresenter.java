@@ -39,9 +39,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     /** The most purchases one page shows, whatever the view measures: the repository's row cap. */
     public static final int MAX_PAGE_SIZE = 1_000;
 
-    /** The last page asked for that is taken as it is; past it, this one ({@code page * pageSize} stays an int). */
-    public static final int MAX_PAGE = 1_000_000;
-
     // :: Public Instance Fields
 
     // :: Internal Instance Fields
@@ -91,7 +88,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     private void onOpenReceipt(Long purchaseId) {
         this.clearError();
-        if (purchaseId == null || purchaseId < 0) {
+        if (purchaseId == null || purchaseId <= 0) {
             this.alertPurchaseIdRequired();
             LOG.warn("onOpenReceipt: {}", this.scope.error.message());
             return;
@@ -109,7 +106,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     private void onOpenProduct(Long productId) {
         this.clearError();
-        if (productId == null || productId < 0) {
+        if (productId == null || productId <= 0) {
             this.alertProductIdRequired();
             LOG.warn("onOpenProduct: {}", this.scope.error.message());
             return;
@@ -157,7 +154,8 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     }
 
     /**
-     * The view tells how many items fit without scrolling. Only reloads when the capacity actually changed.
+     * The view tells how many items fit without scrolling. Only reloads when the capacity actually changed: the first
+     * capacity keeps the page the address asked for; a later change goes back to the first page.
      */
     private void onItemSizeCapacityChanged(Integer capacity) {
         if (capacity == null) {
@@ -165,8 +163,10 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         }
         int newPageSize = Math.max(1, Math.min(capacity, MAX_PAGE_SIZE));
         if (newPageSize != this.purchasesPanel.pageSize.get()) {
+            if (this.purchasesPanel.pageSize.get() > 0) {
+                this.purchasesPanel.page.set(0);
+            }
             this.purchasesPanel.pageSize.set(newPageSize);
-            this.purchasesPanel.page.set(0);
             this.loadPurchases();
         }
     }
@@ -187,10 +187,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     @Override
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         var keys = new HomeKeys(this.app, intent);
-        if (this.app.getSubject() == null) {
-            new LoginKeys(this.app, intent).flip();
-            return false;
-        }
 
         // read on every navigation: a presenter reused by place may be offered another slot
         this.ownerSlot = keys.parentSlot();
@@ -218,6 +214,9 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
         this.ownerSlot.setScope(this.scope);
 
+        // The page the address asks for: the panel loads it now, or once its view tells its capacity
+        this.restorePage(keys.purchasesPage());
+
         if (deepest) {
             this.setContent(null);
         } else {
@@ -229,7 +228,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     @Override
     public void publishParameters(CubeIntent intent) {
-        // NOOP
+        new HomeKeys(this.app, intent).withPurchasesPage(this.purchasesPanel.page.get());
     }
 
     @Override
@@ -280,12 +279,17 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         }
     }
 
+    /** Keeps the cart for a reload, under its user's id; with no user signed in, what is kept stays as it is. */
     private void saveCart() {
+        var subject = this.app.getSubject();
+        if (subject == null) {
+            return;
+        }
         var store = this.app.clientSessionStore();
         if (this.cart.getSize() == 0) {
             store.remove(StorageKeys.CART);
         } else {
-            var snapshot = this.cart.snapshot(this.app.getSubject().getId());
+            var snapshot = this.cart.snapshot(subject.getId());
             store.set(StorageKeys.CART, snapshot.format());
         }
     }
@@ -328,11 +332,26 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     // :: Purchases panel
 
+    /**
+     * The page the address asks for. Loaded now if it changed and the view already told its capacity; otherwise with
+     * the first capacity.
+     */
+    private void restorePage(int page) {
+        var requested = Math.max(0, Math.min(page, HomeKeys.MAX_PURCHASES_PAGE));
+        if (requested == this.purchasesPanel.page.get()) {
+            return;
+        }
+        this.purchasesPanel.page.set(requested);
+        if (this.purchasesPanel.pageSize.get() > 0) {
+            this.loadPurchases();
+        }
+    }
+
     private void changePage(Integer page) {
         if (page == null) {
             return;
         }
-        this.purchasesPanel.page.set(Math.max(0, Math.min(page, MAX_PAGE)));
+        this.purchasesPanel.page.set(Math.max(0, Math.min(page, HomeKeys.MAX_PURCHASES_PAGE)));
         this.loadPurchases();
     }
 

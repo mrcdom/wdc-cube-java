@@ -153,6 +153,15 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         return true;
     }
 
+    /** The timer of the message goes with the cart: it would clear the message of a cart no longer shown. */
+    @Override
+    public void release() {
+        if (this.pendingErrorClear != null) {
+            this.pendingErrorClear.remove();
+            this.pendingErrorClear = null;
+        }
+    }
+
     // :: Rows
 
     private void modifyQuantity(long productId, Integer quantity) {
@@ -272,14 +281,23 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
     // :: Message Methods
 
+    /**
+     * Clears the message in a while. The timer is swapped once the navigation that asked for it (the cart opened with
+     * the quantity limited) is accepted: a navigation that fails gives the earlier message back, and its timer with it.
+     */
     private void clearErrorAfterDelay() {
-        if (this.pendingErrorClear != null) {
-            this.pendingErrorClear.remove();
-        }
-        // the timer fires off the turn of the actions: the clear takes a turn, as an action does
-        this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runExclusively(() -> {
-            this.scope.error.clear();
-        }), Duration.ofSeconds(3));
+        this.app.afterCommit(() -> {
+            if (this.isReleased()) {
+                return;
+            }
+            if (this.pendingErrorClear != null) {
+                this.pendingErrorClear.remove();
+            }
+            // the timer fires off the turn of the actions: the clear takes a turn, as an action does
+            this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runExclusively(() -> {
+                this.scope.error.clear();
+            }), Duration.ofSeconds(3));
+        });
     }
 
     protected void alertThereIsItemWhichValueIsLessThanOne() {

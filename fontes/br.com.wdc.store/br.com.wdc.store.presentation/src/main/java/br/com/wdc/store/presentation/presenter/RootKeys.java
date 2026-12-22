@@ -32,18 +32,14 @@ import br.com.wdc.store.presentation.StoreApplication;
  * ({@code new HomeKeys(app, intent).flip()}), not a new one: that presenter is not accepted yet, and a new intent would
  * lose what the address just brought.</li>
  * </ul>
- * The root has no screen of its own: going to it goes on to the home (or to the login, when there is no user).
+ * The root has no screen of its own: going to it goes on to the restricted area, which shows the home (or sends to the
+ * login, when there is no user).
  */
 public class RootKeys extends CubeKeys<StoreApplication> {
 
     public static final String PREFIX = "rt";
 
     public static final CubePlace PLACE = CubePlace.root("public", RootPresenter::new);
-
-    private static final class P {
-        /** The user signed in; published by the root, never accepted from the address. */
-        static final String USER_ID = PREFIX + "-user";
-    }
 
     private static final class A {
         /** Where the level below shows its view; each level republishes it for the next. */
@@ -69,17 +65,6 @@ public class RootKeys extends CubeKeys<StoreApplication> {
 
     public RootKeys withParentSlot(ScopeSlot slot) {
         intent().setSlot(A.PARENT_SLOT, slot);
-        return this;
-    }
-
-    /** An id (0 or more), or {@code null}. */
-    public Long userId() {
-        var id = intent().getParameterAsLong(P.USER_ID, null);
-        return id != null && id >= 0 ? id : null;
-    }
-
-    public RootKeys withUserId(Long id) {
-        intent().setParameter(P.USER_ID, id != null && id >= 0 ? id : null);
         return this;
     }
 }

@@ -81,7 +81,7 @@ public class DBReset {
 		 * Users
 		 */
 
-		id = 0;
+		id = 1;
 		addUser(DBReset.ADMIN_ID = id++, "admin", "admin", "John Smith", "ADMIN");
 		addUser(DBReset.JOHN_DOE_ID = id++, "jdoe", "jdoe", "John Doe", "CUSTOMER");
 		addUser(DBReset.JANE_ROE_ID = id++, "jroe", "jroe", "Jane Roe", "CUSTOMER");
@@ -91,7 +91,7 @@ public class DBReset {
 		 * Products
 		 */
 
-		id = 0;
+		id = 1;
 		addProduct(DBReset.COFFEE_MAKER_ID = id++, "Italian Design Coffee Maker", 199.99, "<ul>" + "<li>Makes up to 30 cups (50 ml each) or 24 cups (62 ml each)</li>" + "<li>Drip-stop system</li>"
 				+ "<li>Includes a removable permanent filter and a measuring spoon</li>" + "<li>Works with paper filters</li>"
 				+ "<li>Water reservoir with level markings</li>" + "<li>Illuminated on/off switch</li>" + "<li>Easy to clean</li>"
@@ -117,22 +117,22 @@ public class DBReset {
 		 * Purchases
 		 */
 
-		id = 0;
+		id = 1;
 
 		DBReset.ADMIN_FIRST_PURCHASE_ID = id++;
-		DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID = 0L;
+		DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID = 1L;
 		addPurchase(DBReset.ADMIN_FIRST_PURCHASE_ID, DBReset.ADMIN_ID, OffsetDateTime.of(2010, 1, 1, 14, 30, 0, 0, ZoneOffset.UTC),
 				newItem(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID, DBReset.COFFEE_MAKER_ID, 1, 200.0));
 
 		DBReset.ADMIN_SECOND_PURCHASE_ID = id++;
-		DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID = 1L;
-		DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID = 2L;
+		DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID = 2L;
+		DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID = 3L;
 		addPurchase(DBReset.ADMIN_SECOND_PURCHASE_ID, DBReset.ADMIN_ID, OffsetDateTime.of(2011, 4, 3, 9, 15, 0, 0, ZoneOffset.UTC),
 				newItem(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, DBReset.WILSON_BALL_ID, 1, 45.30),
 				newItem(DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID, DBReset.THREAD_SEAL_TAPE_ID, 1, 2.67));
 
 		dsl.alterSequence(SQ_PURCHASE).restartWith(id).execute();
-		dsl.alterSequence(SQ_PURCHASEITEM).restartWith(3L).execute();
+		dsl.alterSequence(SQ_PURCHASEITEM).restartWith(4L).execute();
 	}
 
 	private static void addUser(long id, String userName, String password, String name, String roles) {
