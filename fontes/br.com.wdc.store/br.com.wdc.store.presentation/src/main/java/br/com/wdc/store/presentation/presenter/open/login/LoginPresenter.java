@@ -83,6 +83,9 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
             return;
         } catch (Exception caught) {
             app.setSubject(null);
+            if (app.getSession().isClosed()) {
+                return; // the application ended while the sign-in was on its way: the session ended with it
+            }
             this.alertConnectionError(caught);
             return;
         } finally {
@@ -156,6 +159,9 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     private void undoSignIn() {
         app.setSubject(null);
+        if (app.getSession().isClosed()) {
+            return; // the application ended: the session ended with it, and what the client keeps stays
+        }
         app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
         app.getSession().signOut();
     }

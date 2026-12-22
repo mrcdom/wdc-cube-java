@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
@@ -115,16 +116,22 @@ void main() async {
 
 /// The tab's session id: the one in its session storage (it survives F5), or, for a tab with none, its own from the
 /// host (`/api/session/init`), each answer another, so two pages that load at the same instant never share one. A
-/// host that does not answer (unreachable, or full) is asked again, waiting longer each time, up to 30 s.
+/// host that does not answer (unreachable, full, or silent for 10 s) is asked again, waiting longer each time, up to
+/// 30 s; each failed try is told in the console.
 Future<String> _resolveAppId() async {
   final stored = web.window.sessionStorage.getItem('app_id');
   if (stored != null && stored.isNotEmpty) {
     return stored;
   }
   for (var wait = 1000; ; wait = wait * 2 > 30000 ? 30000 : wait * 2) {
+    final timeout = web.AbortController();
+    final timer = Timer(const Duration(seconds: 10), () => timeout.abort());
     try {
       final answer = await web.window
-          .fetch('/api/session/init'.toJS, web.RequestInit(cache: 'no-store'))
+          .fetch(
+            '/api/session/init'.toJS,
+            web.RequestInit(cache: 'no-store', signal: timeout.signal),
+          )
           .toDart;
       if (answer.ok) {
         final json = (await answer.json().toDart).dartify();
@@ -133,9 +140,16 @@ Future<String> _resolveAppId() async {
           web.window.sessionStorage.setItem('app_id', appId);
           return appId;
         }
+        web.console.warn('[session] the host answered no session id'.toJS);
+      } else {
+        web.console.warn(
+          '[session] no session id from the host: HTTP ${answer.status}'.toJS,
+        );
       }
     } catch (error) {
       web.console.warn('[session] no session id from the host: $error'.toJS);
+    } finally {
+      timer.cancel();
     }
     await Future<void>.delayed(Duration(milliseconds: wait));
   }

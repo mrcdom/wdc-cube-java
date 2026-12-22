@@ -134,7 +134,7 @@ Anti-cache headers: `Cache-Control: no-cache, no-store`, `Pragma: no-cache`, `Ex
 { "appId": "<appId>" }
 ```
 
-No cookie or authentication header is required for this call. A browser client that gets no `appId` (the host unreachable, or full) asks again, waiting longer each time (up to 30 s), before it opens the WebSocket.
+No cookie or authentication header is required for this call. A browser client that gets no `appId` (the host unreachable, full, or silent for 10 s) asks again, waiting longer each time (up to 30 s), and says so in the console at each try. It opens the WebSocket only once it has the `appId`: a page stopped meanwhile opens none.
 
 ---
 
@@ -523,7 +523,10 @@ The goal is that, for the user, an F5 (or a reconnection) is imperceptible: same
 |---|---|---|
 | `appId` | browser session storage (key `app_id`) | Survives F5 → allows reusing the **same session** on the server. |
 | request counter | browser session storage (key `req_seq`) | Avoids `requestId` collisions after a reload. |
+| reload mark | browser session storage (key `reloaded_for_4001`) | Set while the page reloads for a refused session (4001): refused again before a handshake, the page is out of date. |
 | session/persistent/secure storage | browser local storages | Reread by the client itself; resent encrypted to the server in the bootstrap. |
+
+The first three keys are the bridge's own, kept outside any namespace. The session scope leaves them out of what it sends and does not write them when the host asks, whatever its namespace (an empty one included).
 
 ### 15.2 Sequence (Browser Mode)
 
@@ -641,7 +644,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | WebSocket endpoint | `ws(s)://host/dispatcher/{appId}` |
 | WS subprotocol | `wdc` (optional) |
 | Session id endpoint | `GET /api/session/init` → `{"appId": "..."}` |
-| Keys persisted on the client (browser) | `app_id`, `req_seq` (in session storage) |
+| Keys persisted on the client (browser) | `app_id`, `req_seq`, `reloaded_for_4001` (in session storage; never in the session scope) |
 | Storage scopes on the wire | `session`, `persistent`, `persistent-secure` |
 | Storage namespace prefix | `~<shellId>:` (e.g. `~rr:`) |
 | Storage key prefix reserved to `persistent-secure` | `sec.` |

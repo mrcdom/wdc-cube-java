@@ -4,7 +4,7 @@ import { BROWSER_VSID, CAUTHED, KEEP_ALIVE_INTERVAL, PENDING_HOLD_MS } from "./c
 import { PROTOCOL } from "./ChannelCrypto"
 
 /** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
-const RELOADED_FOR_4001 = "reloaded_for_4001"
+const RELOADED_FOR_4001 = "reloaded_for_4001" // one of BRIDGE_SESSION_KEYS
 
 /** A message from the host, after the handshake (docs/bridge-skeleton-protocol.md §9). */
 type HostMessage = {

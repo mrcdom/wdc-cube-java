@@ -139,6 +139,9 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
      * so. What a client app does when the server refuses its session.
      */
     public void expireSession() {
+        if (this.app.getSession().isClosed()) {
+            return; // the application ended: there is no one to tell, and what the client keeps stays
+        }
         this.app.clientSessionStore()
                 .remove(StorageKeys.CART);
         this.app.clientPersistentStore()
