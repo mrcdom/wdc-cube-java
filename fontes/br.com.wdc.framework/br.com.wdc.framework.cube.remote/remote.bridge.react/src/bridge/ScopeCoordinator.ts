@@ -30,6 +30,8 @@ export type BridgeOptions = {
 
 /** How long a tab waits, at most, before asking the host for a session id again. */
 const SESSION_ID_RETRY_MAX_MS = 30_000
+/** How long one request for a session id may take before it is tried again. */
+const SESSION_ID_TIMEOUT_MS = 10_000
 
 export class ScopeCoordinator {
   /** The session id: the tab's, kept in its session storage; empty until the host gives a tab with none its own. */
@@ -60,6 +62,8 @@ export class ScopeCoordinator {
   private readonly replacedMessage: string
   private readonly storagesReady: Promise<void>
   private readonly idReady: Promise<void>
+  /** Counts each start and stop: a start that resumes after a stop (or a later start) does nothing. */
+  private runs = 0
 
   constructor(syncNamespace: string, options: BridgeOptions = {}) {
     this.dataSecurity = new DataSecurity(options.channelCrypto)
@@ -106,13 +110,15 @@ export class ScopeCoordinator {
 
   /**
    * Asks the host for a session id (`/api/session/init`), each answer another: two pages that load at the same
-   * instant never share one. A host that does not answer (unreachable, or full) is asked again, waiting longer each
-   * time.
+   * instant never share one. A host that does not answer (unreachable, full, or silent past
+   * `SESSION_ID_TIMEOUT_MS`) is asked again, waiting longer each time; each failed try is told in the console.
    */
   private async newSessionId(): Promise<void> {
     for (let wait = 1000; ; wait = Math.min(wait * 2, SESSION_ID_RETRY_MAX_MS)) {
+      const timeout = new AbortController()
+      const timer = setTimeout(() => timeout.abort(), SESSION_ID_TIMEOUT_MS)
       try {
-        const answer = await fetch("/api/session/init", { cache: "no-store" })
+        const answer = await fetch("/api/session/init", { cache: "no-store", signal: timeout.signal })
         if (answer.ok) {
           const { appId } = (await answer.json()) as { appId?: unknown }
           if (typeof appId === "string" && appId) {
@@ -120,9 +126,14 @@ export class ScopeCoordinator {
             sessionStorage.setItem("app_id", appId)
             return
           }
+          console.warn("[session] the host answered no session id")
+        } else {
+          console.warn(`[session] no session id from the host: HTTP ${answer.status}`)
         }
       } catch (error) {
-        CAUTHED(error)
+        console.warn("[session] no session id from the host:", error)
+      } finally {
+        clearTimeout(timer)
       }
       await new Promise((resolve) => setTimeout(resolve, wait))
     }
@@ -180,9 +191,13 @@ export class ScopeCoordinator {
   }
 
   onStart() {
+    const run = ++this.runs
     const action = async () => {
       // The secure storages are read before the bootstrap ciphers them, and the connection needs the session id
       await Promise.all([this.storagesReady, this.idReady])
+      if (run !== this.runs) {
+        return // stopped (or started again) meanwhile
+      }
 
       this.assureContextExchangerIsConnected()
 
@@ -212,6 +227,7 @@ export class ScopeCoordinator {
   }
 
   onStop() {
+    this.runs++
     if (this.popStateHandler) {
       globalThis.removeEventListener("popstate", this.popStateHandler)
       this.popStateHandler = null
@@ -282,6 +298,9 @@ export class ScopeCoordinator {
   }
 
   readonly assureContextExchangerIsConnected = () => {
+    if (!this.id) {
+      return // the session id is still on its way: the start connects once it comes
+    }
     this.contextExchanger.open(this.reconnectController.url)
   }
 

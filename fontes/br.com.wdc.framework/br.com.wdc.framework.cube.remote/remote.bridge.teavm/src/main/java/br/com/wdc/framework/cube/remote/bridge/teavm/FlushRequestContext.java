@@ -39,7 +39,7 @@ public class FlushRequestContext {
 
     private static final int CLOSE_RELOAD_REQUIRED = 4001;
     /** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
-    private static final String RELOADED_FOR_4001 = "reloaded_for_4001";
+    private static final String RELOADED_FOR_4001 = "reloaded_for_4001"; // one of ClientStorage.BRIDGE_SESSION_KEYS
     private static final int CLOSE_UNSUPPORTED_PROTOCOL = 4002;
     /** Another tab or window took the session over: this page stops, and does not reconnect. */
     private static final int CLOSE_SESSION_REPLACED = 4004;

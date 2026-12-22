@@ -143,6 +143,9 @@ public class ScopeCoordinator {
     }
 
     public void assureContextExchangerIsConnected() {
+        if (id.isEmpty()) {
+            return; // the session id is still on its way: the start connects once it comes
+        }
         contextExchanger.open(reconnectController.url());
     }
 
@@ -438,8 +441,8 @@ public class ScopeCoordinator {
 
     /**
      * Asks the host for a session id ({@code /api/session/init}), each answer another: two pages that load at the same
-     * instant never share one. A host that does not answer (unreachable, or full) is asked again, waiting longer each
-     * time, up to 30 s.
+     * instant never share one. A host that does not answer (unreachable, full, or silent for 10 s) is asked again,
+     * waiting longer each time, up to 30 s; each failed try is told in the console.
      */
     private void newSessionId(int wait, Runnable then) {
         requestSessionId(appId -> {
@@ -455,11 +458,22 @@ public class ScopeCoordinator {
 
     /** Calls back with the session id the host gives, or with an empty string when it gives none. */
     @JSBody(params = { "callback" }, script = """
-            fetch('/api/session/init', { cache: 'no-store' })
-                .then(function(answer) { return answer.ok ? answer.json() : {}; })
+            var timeout = new AbortController();
+            var timer = setTimeout(function() { timeout.abort(); }, 10000);
+            fetch('/api/session/init', { cache: 'no-store', signal: timeout.signal })
+                .then(function(answer) {
+                    if (!answer.ok) {
+                        console.warn('[session] no session id from the host: HTTP ' + answer.status);
+                        return {};
+                    }
+                    return answer.json();
+                })
                 .then(function(json) {
-                    callback(json && typeof json.appId === 'string' ? json.appId : '');
+                    clearTimeout(timer);
+                    var appId = json && typeof json.appId === 'string' ? json.appId : '';
+                    callback(appId);
                 }, function(e) {
+                    clearTimeout(timer);
                     console.warn('[session] no session id from the host:', e);
                     callback('');
                 });

@@ -3,6 +3,7 @@ package br.com.wdc.store.test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -31,6 +32,7 @@ import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.mock.StoreApplicationMock;
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
 import br.com.wdc.store.presentation.StorageKeys;
+import br.com.wdc.store.presentation.presenter.RootPresenter;
 import br.com.wdc.store.presentation.StoreSession;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -81,6 +83,11 @@ public class RemoteViewFollowsTheUserTest {
                                 .withPassword("p"));
     }
 
+    private static int persistentSignInsOf(long userId) {
+        return StoreDSLContext.BEAN.get()
+                .fetchCount(Tables.EN_PERSISTENT_LOGIN, Tables.EN_PERSISTENT_LOGIN.USERID.eq(userId));
+    }
+
     private static int apiSessionsOf(long userId) {
         return StoreDSLContext.BEAN.get()
                 .fetchCount(Tables.EN_USER_SESSION, Tables.EN_USER_SESSION.USERID.eq(userId));
@@ -112,6 +119,45 @@ public class RemoteViewFollowsTheUserTest {
         assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
         comeBack.close();
         assertEquals(0, apiSessionsOf(DBReset.JOHN_DOE_ID));
+    }
+
+    /**
+     * A sign-in still on its way when the application ends: the session it opens is ended when it comes, with the
+     * persistent sign-in it made, which no client is left to keep.
+     */
+    @Test
+    public void aSignInThatComesAfterTheRelease_isEnded_withThePersistentSignInItMade() {
+        var before = persistentSignInsOf(DBReset.JOHN_DOE_ID);
+        var session = new StoreSession();
+        session.close();
+
+        assertThrows(IllegalStateException.class, () -> session.signIn("jdoe", "jdoe"));
+
+        assertEquals("no session is left open", 0, apiSessionsOf(DBReset.JOHN_DOE_ID));
+        assertEquals("no persistent sign-in is left", before, persistentSignInsOf(DBReset.JOHN_DOE_ID));
+    }
+
+    /**
+     * An action still running when the application ends finds the session ended: the user is not signed out, so the
+     * persistent sign-in stays, on the server and in what the client keeps.
+     */
+    @Test
+    public void anActionThatFindsTheSessionClosedByTheRelease_keepsThePersistentSignIn() {
+        signIn("jdoe");
+        var token = app.clientPersistentStore()
+                .secure()
+                .get(StorageKeys.AUTH_TOKEN);
+        assertNotNull("the sign-in is remembered", token);
+
+        app.getSession().close();
+        ((RootPresenter) app.getRootPresenter()).expireSession();
+
+        assertEquals("the client still keeps it", token, app.clientPersistentStore()
+                .secure()
+                .get(StorageKeys.AUTH_TOKEN));
+        var comeBack = new StoreSession();
+        assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
+        comeBack.close();
     }
 
     @Test

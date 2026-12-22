@@ -55,6 +55,13 @@ export class InMemoryClientStorage implements ClientStorage {
  */
 export const SECURE_KEY_PREFIX = "sec."
 
+/**
+ * The keys the bridge itself keeps in `sessionStorage`, outside any namespace: the tab's session id, its request
+ * count, and the mark of a reload for a refused session. They are not the app's: the session scope neither sends
+ * them to the host nor lets the host write them, whatever its namespace (an empty one included).
+ */
+export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set(["app_id", "req_seq", "reloaded_for_4001"])
+
 // ---------------------------------------------------------------------------
 // sessionStorage-backed (session scope — survives F5, not tab close)
 // ---------------------------------------------------------------------------
@@ -86,18 +93,26 @@ export class SessionStorageClientStorage implements ClientStorage {
   }
 
   set(key: string, value: string): void {
+    if (this.isBridgeKey(key)) return
     sessionStorage.setItem(this.syncNamespace + key, value)
   }
 
   remove(key: string): void {
+    if (this.isBridgeKey(key)) return
     sessionStorage.removeItem(this.syncNamespace + key)
+  }
+
+  private isBridgeKey(key: string): boolean {
+    if (!BRIDGE_SESSION_KEYS.has(this.syncNamespace + key)) return false
+    console.warn(`[storage] the session scope may not write the bridge's own key: ${key}`)
+    return true
   }
 
   all(): Record<string, string> {
     const result: Record<string, string> = {}
     for (let i = 0; i < sessionStorage.length; i++) {
       const rawKey = sessionStorage.key(i)
-      if (rawKey === null || !rawKey.startsWith(this.syncNamespace)) continue
+      if (rawKey === null || !rawKey.startsWith(this.syncNamespace) || BRIDGE_SESSION_KEYS.has(rawKey)) continue
       const key = rawKey.substring(this.syncNamespace.length)
       if (key.startsWith(SECURE_KEY_PREFIX)) continue
       const v = sessionStorage.getItem(rawKey)

@@ -322,8 +322,9 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 				if (rootView != null) {
 					rootView.release();
 				}
-				rootPresenter.release();
 			}
+			// the presenters, leaves first, and the session with the application
+			super.release();
 		} finally {
 			if (locked) {
 				this.presenterLock.unlock();

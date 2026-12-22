@@ -1,6 +1,7 @@
 /** The bridge's connection lifecycle around the handshake (protocol version 2), driven through a fake host. */
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
+import { SessionStorageClientStorage } from "@/bridge/ClientStorage"
 import { ScopeCoordinator } from "@/bridge/ScopeCoordinator"
 import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, isPing, waitFor } from "./remote-host"
 
@@ -14,11 +15,13 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  for (const app of started.splice(0)) {
-    app.reconnectController.close()
-  }
+  // the sockets first: a socket that closes makes its page reconnect, which the controller's close then stops
   for (const socket of FakeWebSocket.instances) {
     socket.hostClose(1000)
+  }
+  for (const app of started.splice(0)) {
+    app.onStop()
+    app.reconnectController.close()
   }
   vi.unstubAllGlobals()
 })
@@ -312,4 +315,88 @@ test("a tab with no session id asks the host for its own: two pages that start a
     expect.stringContaining(`/dispatcher/${first.id}`),
     expect.stringContaining(`/dispatcher/${second.id}`),
   ])
+})
+
+/** A `fetch` whose session id answers come only when the test lets them. */
+function heldSessionIds() {
+  const waiting: (() => void)[] = []
+  let ids = 0
+  vi.stubGlobal("fetch", (url: string) =>
+    String(url).endsWith("/api/session/init")
+      ? new Promise<Response>((resolve) =>
+          waiting.push(() => resolve(new Response(JSON.stringify({ appId: `held-${++ids}` }), { status: 200 }))),
+        )
+      : Promise.resolve(new Response("", { status: 404 })),
+  )
+  return {
+    asked: () => waiting.length,
+    answer: async () => {
+      waiting.splice(0).forEach((answer) => answer())
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    },
+  }
+}
+
+test("a page stopped while its session id is on its way neither connects nor listens to the history when it comes", async () => {
+  const host = heldSessionIds()
+  const app = newApp()
+  app.onStart()
+  await waitFor(() => host.asked() === 1 || null)
+  const listen = vi.spyOn(globalThis, "addEventListener")
+
+  app.onStop()
+  await host.answer()
+
+  expect(app.id).toBe("held-1")
+  expect(FakeWebSocket.instances).toHaveLength(0)
+  expect(listen).not.toHaveBeenCalledWith("popstate", expect.anything())
+})
+
+test("a connection asked for before the session id comes opens nothing; the start connects once it comes", async () => {
+  const host = heldSessionIds()
+  const app = newApp()
+  app.onStart()
+  await waitFor(() => host.asked() === 1 || null)
+
+  app.connect()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(FakeWebSocket.instances).toHaveLength(0)
+
+  await host.answer()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  expect(socket.url).toContain("/dispatcher/held-1")
+})
+
+test("a host that answers no session id is told in the console, and asked again", async () => {
+  let asked = 0
+  vi.stubGlobal("fetch", async () =>
+    ++asked === 1
+      ? new Response("", { status: 503 })
+      : new Response(JSON.stringify({ appId: "second-try" }), { status: 200 }),
+  )
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+  const app = newApp()
+  app.onStart()
+
+  await waitFor(() => FakeWebSocket.latest(), 5000)
+  expect(warn).toHaveBeenCalledWith("[session] no session id from the host: HTTP 503")
+  expect(app.id).toBe("second-try")
+  warn.mockRestore()
+})
+
+test("the session scope keeps the bridge's own keys to itself, whatever its namespace", () => {
+  sessionStorage.setItem("app_id", "the-tab")
+  sessionStorage.setItem("req_seq", "7")
+  sessionStorage.setItem("cart", "[]")
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+  const storage = new SessionStorageClientStorage("")
+
+  expect(storage.all()).toEqual({ cart: "[]" })
+  storage.set("app_id", "the-host-says")
+  storage.remove("req_seq")
+
+  expect(sessionStorage.getItem("app_id")).toBe("the-tab")
+  expect(sessionStorage.getItem("req_seq")).toBe("7")
+  expect(warn).toHaveBeenCalledTimes(2)
+  warn.mockRestore()
 })

@@ -27,15 +27,24 @@ public final class StoreSession implements ApiSession {
 
     private static final Log LOG = Log.getLogger(StoreSession.class);
 
+    private static final String RELEASED = "The application was released: the session was not started";
+
     private final Object renewing = new Object();
     private String accessToken;
     private String refreshToken;
     /** The persistent token the session started with, when the client keeps the user signed in: a sign-out ends it. */
     private String persistentToken;
+    /** Set once the application ended: a sign-in that finishes later is ended at once, and none signs out the user. */
+    private boolean closed;
 
     @Override
     public synchronized String accessToken() {
         return accessToken;
+    }
+
+    /** Whether its application ended ({@link #close}): from then on the session neither starts nor signs out. */
+    public synchronized boolean isClosed() {
+        return closed;
     }
 
     /** Whether the session started and has not ended. */
@@ -107,7 +116,11 @@ public final class StoreSession implements ApiSession {
             quietlySignOut(signedIn.refreshToken(), signedIn.persistentToken());
             throw new IllegalStateException("The server could not prove it holds the user's credentials");
         }
-        start(signedIn, signedIn.persistentToken());
+        if (!start(signedIn, signedIn.persistentToken())) {
+            // no client is left to keep its persistent token: it goes with the session
+            quietlySignOut(signedIn.refreshToken(), signedIn.persistentToken());
+            throw new IllegalStateException(RELEASED);
+        }
         return signedIn;
     }
 
@@ -129,18 +142,26 @@ public final class StoreSession implements ApiSession {
             }
             throw refused;
         }
-        start(signedIn, persistentToken);
+        if (!start(signedIn, persistentToken)) {
+            // the client still keeps its token: only the session ends
+            quietlySignOut(signedIn.refreshToken(), null);
+            throw new IllegalStateException(RELEASED);
+        }
         return signedIn.user();
     }
 
     /**
      * Ends the session, here and on the server, and the persistent sign-in it started with: a copy of its token kept
-     * elsewhere signs no one in afterwards. A server that cannot be reached leaves them to expire there.
+     * elsewhere signs no one in afterwards. A server that cannot be reached leaves them to expire there. Once its
+     * application ended it does nothing: the persistent sign-in stays for the client that keeps it.
      */
     public void signOut() {
         String refresh;
         String persistent;
         synchronized (this) {
+            if (closed) {
+                return;
+            }
             refresh = refreshToken;
             persistent = persistentToken;
             accessToken = null;
@@ -155,14 +176,16 @@ public final class StoreSession implements ApiSession {
     /**
      * Ends the session, here and on the server, when its application ends; the persistent sign-in it started with
      * stays, for the client that keeps its token to sign in with it again. A server that cannot be reached leaves the
-     * session to expire there.
+     * session to expire there. A sign-in still on its way when the application ends is ended when it comes.
      */
     public void close() {
         String refresh;
         synchronized (this) {
+            closed = true;
             refresh = refreshToken;
             accessToken = null;
             refreshToken = null;
+            persistentToken = null;
         }
         if (refresh != null) {
             quietlySignOut(refresh, null);
@@ -171,10 +194,15 @@ public final class StoreSession implements ApiSession {
 
     // :: Internal
 
-    private synchronized void start(SignedIn signedIn, String persistent) {
+    /** Starts the session; {@code false}, starting nothing, once its application ended. */
+    private synchronized boolean start(SignedIn signedIn, String persistent) {
+        if (closed) {
+            return false;
+        }
         accessToken = signedIn.accessToken();
         refreshToken = signedIn.refreshToken();
         persistentToken = persistent;
+        return true;
     }
 
     private synchronized void end(String refresh) {
