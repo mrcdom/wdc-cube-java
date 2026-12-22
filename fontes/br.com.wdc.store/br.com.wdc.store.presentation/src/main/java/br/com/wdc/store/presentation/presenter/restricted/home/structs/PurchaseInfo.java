@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.home.structs;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchaseSummary;
@@ -28,6 +29,26 @@ public class PurchaseInfo implements Serializable {
         tgt.total = Optional.ofNullable(src.total()).orElse(0.0);
         tgt.items = new ArrayList<>(Optional.ofNullable(src.items()).orElse(List.of()));
         return tgt;
+    }
+
+    /** Equal by value: a list of equal items set again into a prop is no change, and does not go to the client again. */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof PurchaseInfo other)) {
+            return false;
+        }
+        return id == other.id
+                && date == other.date
+                && Double.compare(total, other.total) == 0
+                && Objects.equals(items, other.items);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, date, total, items);
     }
 
 }

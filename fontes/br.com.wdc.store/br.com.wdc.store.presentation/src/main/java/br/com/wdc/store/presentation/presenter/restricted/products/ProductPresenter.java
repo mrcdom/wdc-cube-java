@@ -185,7 +185,6 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             if (this.scope.product.get() == null) {
                 throw new AssertionError("Missing Product");
             }
-            this.update();
         }
 
         this.ownerSlot.setScope(this.scope);

@@ -142,4 +142,20 @@ public class PropTest {
         assertTrue(p.scope.updatedAt() > before);
         assertEquals(1, p.updates);
     }
+
+    @Test
+    public void aTouchRedrawsAndStampsThatPropAlone_andLeavesTheScopeAndTheValue() {
+        var p = new CounterPresenter();
+        p.scope.message.set("again");
+        var updates = p.updates;
+        var before = Scope.stamp();
+
+        p.scope.message.touch();
+
+        assertEquals(updates + 1, p.updates);
+        assertTrue(p.scope.message.changedAt() > before);
+        assertTrue("the other props are not stamped", p.scope.count.changedAt() <= before);
+        assertTrue("the whole scope is not asked for", p.scope.updatedAt() <= before);
+        assertEquals("again", p.scope.message.get());
+    }
 }

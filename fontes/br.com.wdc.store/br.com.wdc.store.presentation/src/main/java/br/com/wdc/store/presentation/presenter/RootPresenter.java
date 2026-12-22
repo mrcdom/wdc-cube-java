@@ -151,8 +151,8 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
         this.app.getSession().signOut();
         new LoginKeys(this.app).flip();
         this.scope.errorMessage.set(Messages.errorSigninSessionEnded());
-        // the same message again is still a new alert: the prop alone would not redraw
-        this.update();
+        // the same message again is still a new alert: set alone would not redraw it
+        this.scope.errorMessage.touch();
         LOG.info("Signed out: the session ended");
     }
 

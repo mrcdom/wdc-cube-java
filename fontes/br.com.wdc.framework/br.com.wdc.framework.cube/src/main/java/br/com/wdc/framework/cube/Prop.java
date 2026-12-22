@@ -78,6 +78,17 @@ public class Prop<T> {
     }
 
     /**
+     * Asks for this prop to be drawn again with the value it holds: the same value must be shown again (a message that
+     * repeats), or something inside it changed that {@link #set} could not see. Only this prop is drawn again: a remote
+     * client gets this field alone, where {@link Scope#update()} sends the whole scope. Nothing is journaled, since the
+     * value does not change.
+     */
+    public void touch() {
+        changedAt = Scope.nextStamp();
+        owner.changed();
+    }
+
+    /**
      * Gives the prop back a value it had, when a navigation that changed it failed. Like {@link #set}, the scope is told
      * only when the value restored differs from the current one: otherwise what draws it is already right.
      */

@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.receipt.structs;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import br.com.wdc.store.api.purchase.ReceiptQuery.Receipt;
@@ -32,6 +33,26 @@ public class ReceiptForm implements Serializable {
         }
         tgt.total = src.total();
         return tgt;
+    }
+
+    /** Equal by value: a list of equal items set again into a prop is no change, and does not go to the client again. */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof ReceiptForm other)) {
+            return false;
+        }
+        return Objects.equals(purchaseId, other.purchaseId)
+                && Objects.equals(date, other.date)
+                && Objects.equals(items, other.items)
+                && Objects.equals(total, other.total);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(purchaseId, date, items, total);
     }
 
 }

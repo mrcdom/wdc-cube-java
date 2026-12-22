@@ -86,7 +86,8 @@ public abstract class Scope {
 
     /**
      * Asks for a redraw of the whole scope: of what draws it, or of its owner while nothing does. What changed is not
-     * known (something inside a value already set), so a remote client gets every field again.
+     * known, so a remote client gets every field again. A change a prop can name is drawn with {@link Prop#touch()},
+     * which sends that field alone; this is for what no prop holds.
      */
     public final void update() {
         updatedAt = nextStamp();

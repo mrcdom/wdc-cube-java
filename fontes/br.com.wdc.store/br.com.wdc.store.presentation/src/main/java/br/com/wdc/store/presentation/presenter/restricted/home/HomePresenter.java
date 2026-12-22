@@ -210,7 +210,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
             this.onCartChangeListenerRemover = this.cart.addChangeListener(this::onCartChanged);
             this.app.setCart(this.cart);
             this.scope.cartItemCount.set(this.cart.getItemCount());
-            this.update();
         }
 
         if (this.ownerSlot == null) {
