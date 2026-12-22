@@ -203,6 +203,11 @@ public class DeliveryTest {
         assertTrue(done.await(10, TimeUnit.SECONDS));
         assertTrue("at most " + CubeApplication.MAX_DELIVERIES_RUNNING + ", saw " + most.get(),
                 most.get() <= CubeApplication.MAX_DELIVERIES_RUNNING);
+        // An answer is counted down inside it, and its delivery settles right after it: wait for the last to settle.
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (theApp.deliveriesPending() != 0 && System.nanoTime() < until) {
+            Thread.sleep(1);
+        }
         assertEquals(0, theApp.deliveriesPending());
     }
 }
