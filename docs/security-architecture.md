@@ -97,7 +97,7 @@ The password never travels, and the database holds nothing that signs anyone in.
 - **The server checks** that the proof, XORed with `HMAC(StoredKey, AuthMessage)`, hashes to the StoredKey, in constant time. The nonce is consumed on use, expires in 60 seconds and is good only for the user it was made for, so a captured proof cannot be replayed.
 - **The client checks** the server's signature before keeping the session: a server that does not hold the user's verifier cannot compute it.
 - **An unknown user** gets a made-up salt, the same for the same name, and its proof is checked against a decoy verifier: the answers and the work do not tell whether a login exists. Every refusal is the same 401.
-- **Older databases** stored the MD5 digest itself. Since the digest is the input of the key derivation, `DBCreate` converts each one to the verifier of the same password on the first start (H2 and PostgreSQL), without knowing any password.
+- **Older databases** stored the MD5 digest itself. Since the digest is the input of the key derivation, the baseline migration (`Migration0001Baseline`, run by `DBCreate`) converts each one to the verifier of the same password (H2 and PostgreSQL), without knowing any password.
 
 **A login is unique whatever its case** and the spaces around it ([ADR 0034](adr/0034-a-login-is-unique-whatever-its-case.md)): `EN_USER.USERNAME_KEY` holds it trimmed and in lower case, under a unique constraint. A sign-in finds the user by it, and the made-up salt of an unknown user, the count of failed sign-ins and the challenges are all kept by it — every spelling of a login is answered alike, whether the user exists or not.
 

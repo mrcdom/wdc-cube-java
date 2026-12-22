@@ -79,7 +79,8 @@ public class GenerateJooqSchema {
                                 .withName("org.jooq.meta.h2.H2Database")
                                 .withInputSchema("PUBLIC")
                                 .withIncludes(".*")
-                                .withExcludes("EN_MIGRATION_LOG")
+                                // the migration log is the scripts' own (MigrationRunner), not the application's
+                                .withExcludes("EN_MIGRATION_LOG|SQ_MIGRATION_LOG")
                                 .withIncludeForeignKeys(false))
                         .withGenerate(new Generate()
                                 .withDeprecated(false)

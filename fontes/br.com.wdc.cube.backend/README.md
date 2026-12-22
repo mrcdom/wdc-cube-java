@@ -53,12 +53,15 @@ After starting the server:
 - **Sign-in**: http://localhost:8080/api/auth/challenge (POST `{userName}`), then http://localhost:8080/api/auth/login (POST)
 - **The actions**: http://localhost:8080/api/* (Bearer JWT required, but for the sign-in actions and the product images) — the list is [docs/openapi.json](../../docs/openapi.json)
 - **OpenAPI**: http://localhost:8080/openapi.json
-- **Product Images**: http://localhost:8080/api/products/{productId}/image and http://localhost:8080/image/product/{productId}.png (public, no auth)
+- **Product Images**: http://localhost:8080/api/products/{productId}/image (an action) and http://localhost:8080/image/product/{productId}.png (public, no auth; also under a frontend's context, `/<context>/image/product/{productId}.png`) — see [Product images](#product-images)
 
 ## Features
 
 ### Static Asset Serving
 Each subdirectory of the work directory's `frontend/` (filled by `./work/bin/build-frontends.sh`) is registered as an external static file source at `/<subdir>`, together with the actions under `/<subdir>/api/...`. Images packaged in the classpath (`/META-INF/resources/images`) are served at `/images`.
+
+### Product images
+`ImageController` serves `GET /image/product/{productId}.png`, for a page's `<img>`: the PNG, with `Cache-Control: no-cache` and an `ETag` (the first 16 bytes of the image's SHA-256, quoted). The address stays when the image changes; the browser keeps the image and asks again on every use, and an `If-None-Match` naming the current `ETag` gets `304` without the image. `?size=` scales it to that many pixels on its longer side, keeping the proportion (16 to 1024: a number outside is brought to the nearest end; an image already that small is served as it is). The original comes from `ProductRepository.fetchImage`, whose cache (`ProductImageCache`) drops an image once it changes, here or on another instance; the scaled ones are kept by the digest of the original they came from, so the `ETag` follows the image either way. `204` when the product has no image, `404` when there is no such product, `400` when the address names no product number or the size is not a number.
 
 ### SPA Routing
 A before-handler redirects a request at `/<context>/...` to `/<context>/index.html` when its path is not a static file (judged by the extension), does not contain `/api/` and does not start with `/ws/`, `/health`, `/dispatcher`, `/web-cache/` or `/__dev/`.

@@ -1,6 +1,7 @@
 package br.com.wdc.store.test;
 
 import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_PERSISTENT_LOGIN;
+import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_USER_SESSION;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -28,6 +29,7 @@ import br.com.wdc.store.api.session.SessionStructs.SessionToken;
 import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.api.session.SignOut;
 import br.com.wdc.store.domain.user.User;
+import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
 import br.com.wdc.store.presentation.StoreSession;
@@ -164,6 +166,27 @@ public class PersistentSignInRestTest {
         assertEquals(0, persistentSignInsOf(DBReset.JOHN_DOE_ID));
         assertRefused(first);
         assertRefused(second);
+        assertNotNull("another user's stay", resume(other).accessToken());
+    }
+
+    /** Its sessions and persistent sign-ins refer to the user: they go first, and the user with them. */
+    @Test
+    public void deletingASignedInUser_removesTheirSessionsAndPersistentSignIns() {
+        var signedIn = RestSession.signIn("jdoe")
+                .signedIn();
+        var other = RestSession.signIn("jroe")
+                .signedIn()
+                .persistentToken();
+        var dsl = StoreDSLContext.BEAN.get();
+
+        var deleted = UserRepository.BEAN.get()
+                .delete(new UserCriteria()
+                        .withUserId(DBReset.JOHN_DOE_ID));
+
+        assertEquals(1, deleted);
+        assertEquals(0, persistentSignInsOf(DBReset.JOHN_DOE_ID));
+        assertEquals(0, dsl.fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)));
+        assertRefused(signedIn.persistentToken());
         assertNotNull("another user's stay", resume(other).accessToken());
     }
 

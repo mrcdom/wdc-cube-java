@@ -124,11 +124,12 @@ public class LoginUniquenessTest {
     @Test
     public void aDatabaseWithTheSameLoginTwice_isLeftAsItIs_andTheStartStops() throws SQLException {
         try (var connection = oldDatabase("login-clash", "jdoe", "JDoe")) {
-            var refused = assertThrows(IllegalStateException.class, () -> new DBCreate()
+            var failed = assertThrows(SQLException.class, () -> new DBCreate()
                     .withConnection(connection)
                     .withSkipReset()
                     .run());
-            assertTrue(refused.getMessage(), refused.getMessage()
+            var refused = failed.getCause();
+            assertTrue(String.valueOf(refused), refused instanceof IllegalStateException && refused.getMessage()
                     .contains("JDoe"));
             assertEquals("no column added", -1, columnSize(connection, "EN_USER", "USERNAME_KEY"));
         }

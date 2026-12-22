@@ -65,14 +65,15 @@ public class DBReset {
 		 * Clean all
 		 */
 
+		// what refers to a row goes before the row; the migration log stays
 		dsl.deleteFrom(EN_PURCHASEITEM).execute();
 		dsl.deleteFrom(EN_PURCHASE).execute();
 		dsl.deleteFrom(EN_PRODUCT).execute();
+		dsl.deleteFrom(EN_USER_SESSION).execute();
+		dsl.deleteFrom(EN_PERSISTENT_LOGIN).execute();
 		dsl.deleteFrom(EN_USER).execute();
 		dsl.deleteFrom(EN_LOGIN_FAILURE).execute();
-		dsl.deleteFrom(EN_USER_SESSION).execute();
 		dsl.deleteFrom(EN_AUTH_NONCE).execute();
-		dsl.deleteFrom(EN_PERSISTENT_LOGIN).execute();
 		ProductRepositoryImpl.clearImageCache();
 
 		long id;

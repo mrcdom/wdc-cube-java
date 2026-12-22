@@ -37,6 +37,10 @@ import io.javalin.http.staticfiles.Location;
 public class BackendServer {
 
     public static void main(String[] args) {
+        // a server shows nothing: the product images are scaled (ImageController) without a display
+        if (System.getProperty("java.awt.headless") == null) {
+            System.setProperty("java.awt.headless", "true");
+        }
         BackendServer.doMain(args);
     }
 

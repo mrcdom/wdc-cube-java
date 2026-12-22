@@ -67,5 +67,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0059](0059-a-session-holds-no-key-pair-and-the-backend-makes-its-jwt-secret.md) | A session holds no key pair, and the backend makes its JWT secret when none is configured | Accepted; amends 0029 |
 | [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) | An action declares its contract, and the application holds what runs it | Accepted; supersedes parts of 0041, 0049; amends 0032; amended by 0061 |
 | [0061](0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md) | A failure says only what the action declares, and a write that gives credentials keeps no answer | Accepted; amends 0032, 0060 |
+| [0062](0062-the-schema-changes-by-recorded-migrations.md) | The schema changes by recorded migrations, each run once | Accepted; amends 0059 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

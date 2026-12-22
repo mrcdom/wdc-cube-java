@@ -2,7 +2,9 @@ package br.com.wdc.store.persistence.impl.repository;
 
 import static br.com.wdc.framework.domain.repository.Repository.changed;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_USER;
+import static br.com.wdc.store.persistence.impl.scheme.tables.EnPersistentLogin.EN_PERSISTENT_LOGIN;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
+import static br.com.wdc.store.persistence.impl.scheme.tables.EnUserSession.EN_USER_SESSION;
 
 import java.util.Arrays;
 import java.util.List;
@@ -240,16 +242,24 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
         var dsl = dsl();
         var condition = applyConditions(EN_USER, criteria);
-        var userIds = dsl.select(EN_USER.ID)
+        var users = DSL.select(EN_USER.ID)
                 .from(EN_USER)
-                .where(condition)
-                .fetch(EN_USER.ID);
-        var deleted = dsl.deleteFrom(EN_USER)
+                .where(condition);
+        // what refers to the user goes before it: its sessions are ended first, as on a change (the copies held in
+        // memory and the remote views signed in as the user too, not only the rows), then whatever rows are left of
+        // them and of its persistent sign-ins
+        dsl.fetch(users)
+                .getValues(EN_USER.ID)
+                .forEach(UserRepositoryImpl::endSessionsOf);
+        dsl.deleteFrom(EN_USER_SESSION)
+                .where(EN_USER_SESSION.USERID.in(users))
+                .execute();
+        dsl.deleteFrom(EN_PERSISTENT_LOGIN)
+                .where(EN_PERSISTENT_LOGIN.USERID.in(users))
+                .execute();
+        return dsl.deleteFrom(EN_USER)
                 .where(condition)
                 .execute();
-        // a deleted user's sessions end with the user
-        userIds.forEach(UserRepositoryImpl::endSessionsOf);
-        return deleted;
     }
 
     @Override
