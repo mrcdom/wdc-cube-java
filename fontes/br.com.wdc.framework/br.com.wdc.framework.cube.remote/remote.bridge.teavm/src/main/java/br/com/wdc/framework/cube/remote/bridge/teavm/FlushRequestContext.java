@@ -344,9 +344,6 @@ public class FlushRequestContext {
             }
             phase = Phase.CONNECTED;
             app.isConnected = true;
-            if (app.reconnectController.count > 0) {
-                app.reconnectController.reset();
-            }
             initKeepAliveChecks();
             bootstrapPending = true;
             flush();
@@ -473,6 +470,11 @@ public class FlushRequestContext {
             case CONNECTED -> {
                 // handled below
             }
+        }
+
+        // the host answered after the handshake: the session works, and the count of attempts starts over
+        if (app.reconnectController.count > 0) {
+            app.reconnectController.reset();
         }
 
         Map<String, Object> response = JsonParser.parseObject(data);

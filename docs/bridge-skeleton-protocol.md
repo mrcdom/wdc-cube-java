@@ -553,7 +553,7 @@ The first three keys are the bridge's own, kept outside any namespace. The sessi
 
 When the connection drops (error/close ≠ 4001):
 - `delay = min(2000 * attemptNumber, 120000)` ms (2 s per attempt, capped at 120 s).
-- A 1 s timer runs a visible countdown; on reaching `0`, it tries to reconnect; if the connection comes back, it resets the counter.
+- A 1 s timer runs a visible countdown; on reaching `0`, it tries to reconnect. A connection that opens stops the countdown and hides the attempt, but keeps the counter: only the host's first answer after the handshake resets it. A session the host cannot make closes right after the handshake (`1011`), so a counter reset earlier would retry it every 2 s.
 - The user may force "try now" (immediate attempt).
 
 ### 15.5 Anti-Loop Guard

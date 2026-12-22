@@ -323,4 +323,46 @@ void main() {
       expect(host.persistent.secure.get('sec.token'), isNull);
     },
   );
+
+  test(
+    'a session the host could not make (1011) waits longer each time: only an answer after the handshake starts the count over',
+    () async {
+      final host = _Host();
+      host.coordinator.onStart();
+      await pumpEventQueue();
+      final reconnect = host.coordinator.reconnectController;
+
+      await host.answerHandshake();
+      host.channel.serverClose(1011);
+      await pumpEventQueue();
+      expect(reconnect.count, 1);
+
+      host.coordinator.connect();
+      await pumpEventQueue();
+      await host.answerHandshake();
+      reconnect
+          .check(); // a tick with the socket open pauses, and keeps the count
+      expect(reconnect.count, 1);
+      host.channel.serverClose(1011);
+      await pumpEventQueue();
+      expect(reconnect.count, 2, reason: 'the wait grows');
+
+      host.coordinator.connect();
+      await pumpEventQueue();
+      await host.answerHandshake();
+      expect(
+        reconnect.count,
+        2,
+        reason: 'a handshake answered proves nothing yet',
+      );
+      host.channel.receive(jsonEncode({'requestId': 0}));
+      await pumpEventQueue();
+      expect(
+        reconnect.count,
+        0,
+        reason: 'the host answered: the session works',
+      );
+      host.coordinator.onStop();
+    },
+  );
 }

@@ -126,7 +126,9 @@ class FlushRequestContext {
         // The address the client is at: a host that no longer has the session (released, expired, or on another
         // instance) makes it again there, not at the root.
         if (app.path.isNotEmpty) {
-          final form = (requestObj[browserVsid] as Map<String, dynamic>?) ?? <String, dynamic>{};
+          final form =
+              (requestObj[browserVsid] as Map<String, dynamic>?) ??
+              <String, dynamic>{};
           form.putIfAbsent('p.path', () => app.path);
           requestObj[browserVsid] = form;
         }
@@ -231,9 +233,6 @@ class FlushRequestContext {
     _isReady = true;
     _bootstrapPending = true;
     app.isConnected = true;
-    if (app.reconnectController.count > 0) {
-      app.reconnectController.reset();
-    }
     _initKeepAliveChecks();
     flush();
   }
