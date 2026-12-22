@@ -1,18 +1,21 @@
 import React from "react"
 import { type BridgeOptions, ScopeCoordinator } from "./ScopeCoordinator"
 import { BROWSER_VSID } from "./constants"
-import type { IViewFactory, ViewComponent } from "./types"
+import { type IViewFactory, ReactViews, type ViewComponent } from "./ReactViews"
 
 export { BROWSER_VID, OUTDATED_MESSAGE } from "./constants"
 export type { BridgeOptions } from "./ScopeCoordinator"
-export type { BrowserScope, ViewComponent, ViewProps } from "./types"
+export type { BrowserAlert, BrowserScope } from "./types"
+export type { ViewComponent, ViewProps } from "./ReactViews"
 export { ViewScope } from "./ViewScope"
 
 let privateApp: ScopeCoordinator
+let views: ReactViews
 
 const publicApp = new (class {
   configure(syncNamespace: string, options?: BridgeOptions) {
     privateApp = new ScopeCoordinator(syncNamespace, options)
+    views = new ReactViews(privateApp)
   }
 
   getBaseUrl() {
@@ -22,6 +25,14 @@ const publicApp = new (class {
   getScope<T>(vsid: string) {
     const viewScope = privateApp.viewMap.get(vsid)
     return viewScope ? (viewScope.getValues() as T) : ({} as T)
+  }
+
+  /**
+   * Whether the page stopped — the host refused its version, another tab took its session over, or it can't be
+   * secured: the browser view's alert is the bridge's own text, and its OK reloads the page.
+   */
+  isStopped() {
+    return privateApp.outdated
   }
 
   connect() {
@@ -46,11 +57,11 @@ const publicApp = new (class {
   }
 
   registerView(viewId: string, factory: IViewFactory) {
-    privateApp.registerView(viewId, factory)
+    views.registerView(viewId, factory)
   }
 
   registerComponent(Component: ViewComponent) {
-    privateApp.registerView(Component.VIEW_ID, (vsid, props) => <Component vsid={vsid} {...props} />)
+    views.registerView(Component.VIEW_ID, (vsid, props) => <Component vsid={vsid} {...props} />)
   }
 
   registerComponents(...components: ViewComponent[]) {
@@ -63,15 +74,15 @@ const publicApp = new (class {
     if (!vsid) {
       return null
     }
-    return privateApp.createView(vsid, props)
+    return views.createView(vsid, props)
   }
 
   createBrowserView() {
-    return privateApp.createView(BROWSER_VSID)
+    return views.createView(BROWSER_VSID)
   }
 
   bindView<T>(vsid: string) {
-    return privateApp.bindView<T>(vsid)
+    return views.bindView<T>(vsid)
   }
 
   onStart() {

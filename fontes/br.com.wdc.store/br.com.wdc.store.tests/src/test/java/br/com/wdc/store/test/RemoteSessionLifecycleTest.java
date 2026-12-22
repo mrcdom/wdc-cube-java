@@ -1,6 +1,7 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -35,7 +36,7 @@ import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteDataSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
-import br.com.wdc.framework.cube.remote.RemoteHostModule;
+import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.scripts.sgbd.DBReset;
@@ -143,15 +144,17 @@ public class RemoteSessionLifecycleTest {
                     .join();
         }
 
-        void handshake() throws Exception {
+        /** The handshake; its answer, which on a session that already started carries every view. */
+        JsonObject handshake() throws Exception {
             var own = ChannelCrypto.newKeyPair();
-            send("{\"protocol\":2,\"clientKey\":\""
+            send("{\"requestId\":-1,\"protocol\":2,\"clientKey\":\""
                     + ChannelCrypto.encodePublicKey(own.getPublic())
                     + "\"}");
             var answer = next(m -> m.has("serverKey"));
             assertNotNull("handshake answered", answer);
             key.useKey(ChannelCrypto.deriveKey(own.getPrivate(), ChannelCrypto.decodePublicKey(answer.get("serverKey")
                     .getAsString()), appId));
+            return answer;
         }
 
         /** The next message that matches, within a few seconds; {@code null} if none came. */
@@ -222,7 +225,7 @@ public class RemoteSessionLifecycleTest {
         var appId = newSessionId();
         var first = open(appId);
         first.handshake();
-        first.send("{\"event\":[]}");
+        first.send("{\"requestId\":0,\"event\":[]}");
         waitUntil("the session is made", () -> registry.get(appId) != null);
 
         var second = open(appId); // takes the session over, and never says anything
@@ -239,13 +242,12 @@ public class RemoteSessionLifecycleTest {
         var appId = newSessionId();
         var first = open(appId);
         first.handshake();
-        first.send("{\"event\":[]}");
+        first.send("{\"requestId\":0,\"event\":[]}");
         assertNotNull(first.next(m -> m.has("scopes")));
 
         var second = open(appId);
-        second.handshake();
-        var redraw = second.next(m -> m.has("activeViews"));
-        assertNotNull("the takeover's first write lists every live view", redraw);
+        var redraw = second.handshake();
+        assertTrue("the takeover's first write lists every live view", redraw.has("activeViews"));
         assertTrue(redraw.getAsJsonArray("activeViews")
                 .size() > 0);
         assertTrue("and draws them again", redraw.has("scopes"));
@@ -294,10 +296,12 @@ public class RemoteSessionLifecycleTest {
             waitUntil("the session is made", () -> registry.get(appId) != null);
             assertNull("nothing before the handshake", second.messages.poll(500, TimeUnit.MILLISECONDS));
 
-            second.handshake();
-            var draw = second.next(m -> m.has("scopes"));
-            assertNotNull("the screen comes after it", draw);
-            assertTrue("with the storage's changes", draw.has("storage"));
+            var draw = second.handshake();
+            assertTrue("the screen comes with its answer", draw.has("scopes"));
+            assertFalse("the storage's changes wait for the key it gives", draw.has("storage"));
+            second.send("{\"requestId\":0,\"event\":[]}");
+            var next = second.next(m -> m.has("storage"));
+            assertNotNull("they come in the answer to the next message", next);
             second.close();
         } finally {
             whenMade = app -> {
@@ -478,7 +482,7 @@ public class RemoteSessionLifecycleTest {
         var appId = newSessionId();
         var tab = open(appId);
         tab.handshake();
-        tab.send("{\"event\":[]}");
+        tab.send("{\"requestId\":0,\"event\":[]}");
         waitUntil("the session is made", () -> registry.get(appId) != null);
         var app = registry.get(appId);
         app.getSupport()

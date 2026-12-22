@@ -21,7 +21,7 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
 
     /**
      * Sends the event the generated emitter gives the sink, with its form data, and waits for the answer; a value the
-     * client ciphers goes ciphered with the key of the connection.
+     * client ciphers goes ciphered with the key of the socket its request goes on.
      */
     protected HostResponse send(Consumer<EventSink> sender) throws InterruptedException, TimeoutException {
         var sink = new FormSink(client);
@@ -58,7 +58,7 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
 
         @Override
         public Object secret(String clearText) {
-            return client.channelKey().encipher(clearText);
+            return HostClient.secret(clearText);
         }
     }
 }

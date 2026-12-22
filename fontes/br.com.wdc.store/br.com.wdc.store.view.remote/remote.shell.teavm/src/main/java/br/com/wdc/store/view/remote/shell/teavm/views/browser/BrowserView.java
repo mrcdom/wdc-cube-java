@@ -6,10 +6,12 @@ import static br.com.wdc.store.view.teavm.commons.VNode.span;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.teavm.jso.JSBody;
 import org.teavm.jso.dom.html.HTMLDocument;
 
+import br.com.wdc.framework.cube.remote.bridge.teavm.ReconnectController;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ScopeCoordinator;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
@@ -26,7 +28,7 @@ public class BrowserView extends AbstractRemoteView {
     public static final String VIEW_ID = ScopeCoordinator.BROWSER_VID;
 
     // :: Events (codes of the browser's actions on the host)
-    private static final int ON_ALERT_OK = 1;
+    private static final int ON_ALERT_OK = ScopeCoordinator.ON_ALERT_OK;
 
     @SuppressWarnings({"java:S1214", "static-access"})
     private interface Sel extends SelUtility {
@@ -67,15 +69,14 @@ public class BrowserView extends AbstractRemoteView {
         boolean submitting = ScopeCoordinator.INSTANCE.isSubmitting()
                 || scope.getBoolean("submitting");
 
-        var errorCause = scope.getString("error.cause");
-        boolean outdated = scope.getBoolean(ScopeCoordinator.OUTDATED_FIELD);
+        var attempt = scope.getMap(ReconnectController.ERROR_FIELD);
+        var alert = scope.getMap("alertMessage");
 
         // @formatter:off
         return div(Sel.CONTAINER).children(
           div(submitting ? Sel.LOADING_BAR : Sel.HIDDEN),
-          outdated ? renderOutdatedAlert(scope.getBoolean(ScopeCoordinator.REPLACED_FIELD)) : null,
-          errorCause != null ? renderConnectionAlert(scope.getInt("error.delay")) : null,
-          scope.getInt("alertId") != 0 ? renderAppAlert(scope.getInt("alertId"), alertArgs(scope.getValues().get("alertArgs"))) : null,
+          !attempt.isEmpty() ? renderConnectionAlert(attempt.get("delay") instanceof Number n ? n.intValue() : 0) : null,
+          !alert.isEmpty() ? renderAlert(alertText(alert)) : null,
           slot(Sel.CONTENT, contentEl));
         // @formatter:on
     }
@@ -83,19 +84,32 @@ public class BrowserView extends AbstractRemoteView {
     /** The host's alert of an unexpected error; its argument, when present, is the cause's message. */
     private static final int ALERT_UNEXPECTED_ERROR = -1;
 
-    /** The host's alert: shown until dismissed, which tells the host (its alert action may run then). */
-    private VNode renderAppAlert(int code, List<String> args) {
+    /**
+     * The text of the browser's alert ({@code alertMessage}: {@code {"id", "args"}}). A page that stopped — the host
+     * refused its protocol version, it can't secure the session, or another tab took its session over — shows the
+     * bridge's own alert, whose text is its argument; otherwise it is the host's.
+     */
+    private static String alertText(Map<String, Object> alert) {
+        var args = alertArgs(alert.get("args"));
         var first = args.isEmpty() || args.get(0).isEmpty() ? null : args.get(0);
-        String message;
+        if (ScopeCoordinator.INSTANCE.isOutdated()) {
+            return first != null ? first : I18n.text(StoreMessages.CONNECTION_OUTDATED_PAGE);
+        }
+        int code = alert.get("id") instanceof Number n ? n.intValue() : 0;
         if (code == ALERT_UNEXPECTED_ERROR) {
-            message = first != null
+            return first != null
                     ? I18n.text(StoreMessages.ERROR_UNEXPECTED_WITH_CAUSE, "cause", first)
                     : I18n.text(StoreMessages.ERROR_UNEXPECTED);
-        } else {
-            // an application's own alert brings its text as its first argument
-            message = first != null ? first : I18n.text(StoreMessages.ERROR_UNEXPECTED);
         }
+        // an application's own alert brings its text as its first argument
+        return first != null ? first : I18n.text(StoreMessages.ERROR_UNEXPECTED);
+    }
 
+    /**
+     * The browser's alert: shown whenever the scope carrying it arrives, until its OK, which tells the host (its alert
+     * action may run then) — or, on a page that stopped, reloads the page.
+     */
+    private VNode renderAlert(String message) {
         // @formatter:off
         return div("alert-error").style("margin:16px").children(
           div().style("flex:1").children(
@@ -107,28 +121,6 @@ public class BrowserView extends AbstractRemoteView {
             .on("click", useCallback("alertOk", e -> submit(ON_ALERT_OK))));
         // @formatter:on
     }
-
-    /**
-     * The page stopped — the host refused its protocol version, or ({@code replaced}) another tab or window took its
-     * session over: it does not reconnect, and its OK reloads the page.
-     */
-    private VNode renderOutdatedAlert(boolean replaced) {
-        // @formatter:off
-        return div("alert-error").style("margin:16px").children(
-          div().style("flex:1").children(
-            div("font-bold text-sm").style("color:var(--app-error-text)").text(I18n.text(StoreMessages.ALERT_TITLE)),
-            span("text-sm").style("color:var(--app-error-text)").text(I18n.text(replaced
-                    ? StoreMessages.CONNECTION_REPLACED_PAGE
-                    : StoreMessages.CONNECTION_OUTDATED_PAGE))),
-          span("text-sm font-medium cursor-pointer ml-4")
-            .style("color:var(--app-accent)")
-            .text(I18n.text(StoreMessages.ALERT_OK))
-            .on("click", useCallback("outdatedOk", e -> reload())));
-        // @formatter:on
-    }
-
-    @JSBody(params = {}, script = "location.reload();")
-    private static native void reload();
 
     private static List<String> alertArgs(Object value) {
         var args = new ArrayList<String>();

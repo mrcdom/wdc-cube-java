@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
 import com.google.gson.stream.JsonWriter;
@@ -28,7 +27,6 @@ import br.com.wdc.framework.cube.ClientInputException;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.Scope;
-import io.javalin.websocket.WsContext;
 
 /**
  * Reusable implementation of the {@link RemoteApplication} contract.
@@ -61,7 +59,11 @@ public class RemoteApplicationSupport {
     private static final Log LOG = Log.getLogger(RemoteApplicationSupport.class);
 
     public static final Duration DEFAULT_TIME_SPAN = Duration.ofMinutes(3);
-    private static final long ACTIVE_VIEWS_INTERVAL = 5 * 60 * 1000L; // 5 minutes
+    /**
+     * The key under which the dispatcher hands a session being made the address of its handshake ({@code path}): where
+     * it goes when the message it is made from names none.
+     */
+    public static final String HANDSHAKE_PATH = "wdc.handshakePath";
 
     // :: State
 
@@ -72,8 +74,8 @@ public class RemoteApplicationSupport {
     private Duration timeSpan = DEFAULT_TIME_SPAN;
     private long expireMoment;
     private RemoteDataSecurity dataSecurity;
-    private transient volatile @SuppressWarnings("java:S2065") WsContext wsSession;
-    private String clientIp;
+    private transient volatile @SuppressWarnings("java:S2065") WebSocketConnection wsSession;
+    private String clientIp = "127.0.0.1";
     private final Object wsSessionLock = new Object();
     /** Let go of ({@link #release}, {@link #claimIfIdle}); guarded by {@link #wsSessionLock}. */
     private boolean released;
@@ -96,7 +98,8 @@ public class RemoteApplicationSupport {
      * is one atomic step: only one of them carries the request out.
      */
     private final AtomicLong lastRequestId = new AtomicLong(-1);
-    private long lastActiveViewsSentAt;
+    /** The largest request id whose events were carried out: what a message tells the client was run. */
+    private final AtomicLong lastRunRequestId = new AtomicLong(-1);
     /**
      * The next write carries every live view ({@code activeViews}): set by a reconnection, since what was sent to the
      * dead connection — views released, among them — may never have arrived.
@@ -216,11 +219,21 @@ public class RemoteApplicationSupport {
 
     // :: WebSocket session
 
-    public WsContext getWsSession() {
+    /** The connection the session writes to; {@code null} when none is attached. */
+    public WebSocketConnection getWsSession() {
         return wsSession;
     }
 
-    public void setWsSession(WsContext wsSession) {
+    /**
+     * The connection {@code connection} is the session's from now on, with the key its handshake agreed: what the
+     * session writes goes to it.
+     */
+    public void attach(WebSocketConnection connection, byte[] key) {
+        this.dataSecurity.useKey(key);
+        this.setWsSession(connection);
+    }
+
+    void setWsSession(WebSocketConnection wsSession) {
         boolean attached;
         synchronized (this.wsSessionLock) {
             if (this.released && wsSession != null) {
@@ -228,7 +241,8 @@ public class RemoteApplicationSupport {
             }
             attached = wsSession != null && this.wsSession != wsSession;
             this.wsSession = wsSession;
-            this.clientIp = wsSession != null ? resolveClientIp(wsSession) : "127.0.0.1";
+            var ip = wsSession != null ? wsSession.clientIp() : null;
+            this.clientIp = ip != null ? ip : "127.0.0.1";
         }
         // Views dirtied while there was no socket (the browser's, as the application is born) go out now
         if (attached && !this.dirtyViewMap.isEmpty()) {
@@ -237,15 +251,14 @@ public class RemoteApplicationSupport {
     }
 
     /**
-     * Lets go of the connection {@code wsSessionId}, if it is still the one attached. A connection that closes after a
-     * newer one took its place — the client reconnected before the old one's close came — leaves the newer one
-     * attached.
+     * Lets go of {@code connection}, if it is still the one attached. A connection that closes after a newer one took
+     * its place — the client reconnected before the old one's close came — leaves the newer one attached.
      *
      * @return whether it was attached, and now none is
      */
-    public boolean detachWsSession(String wsSessionId) {
+    public boolean detach(WebSocketConnection connection) {
         synchronized (this.wsSessionLock) {
-            if (this.wsSession == null || !this.wsSession.sessionId().equals(wsSessionId)) {
+            if (this.wsSession == null || !this.wsSession.id().equals(connection.id())) {
                 return false;
             }
             this.wsSession = null;
@@ -253,7 +266,7 @@ public class RemoteApplicationSupport {
             return true;
         }
     }
-    
+
     public String getClientIp() {
         return clientIp;
     }
@@ -437,25 +450,31 @@ public class RemoteApplicationSupport {
 
     // :: Request processing
 
+    /**
+     * Carries out a request and answers it: the form data, then the events, then what changed. A request runs once: one
+     * whose id is not above the last one run (the client sends anew, on a new socket, what it saw no answer to) is not
+     * read again. A ping ({@code "ping": true}) is answered all the same, with the last request run.
+     */
     public void sendResponse(Map<String, Object> request) throws Exception {
-        var isPing = Boolean.TRUE.equals(request.get("ping")); // a boolean, as the protocol has it
-        if (isPing) {
-            this.extendLife();
-            this.sendPingResponseIfNeeded();
-            return;
-        }
-
-        var incomingRequestId = requestIdOf(request.get("requestId"));
+        var incomingRequestId = RemoteProtocol.requestIdOf(request.get("requestId"));
         if (incomingRequestId == null) {
             LOG.debug("Discarding request: no valid requestId");
             return;
+        }
+        var isPing = Boolean.TRUE.equals(request.get("ping"));
+        if (isPing) {
+            this.extendLife();
         }
 
         long last;
         do {
             last = this.lastRequestId.get();
             if (incomingRequestId <= last) {
-                LOG.debug("Discarding request: incoming={} <= last={}", incomingRequestId, last);
+                if (isPing) {
+                    this.drainAndSend(this.lastRunRequestId.get(), true);
+                } else {
+                    LOG.debug("Discarding request: incoming={} <= last={}", incomingRequestId, last);
+                }
                 return;
             }
         } while (!this.lastRequestId.compareAndSet(last, incomingRequestId));
@@ -474,8 +493,9 @@ public class RemoteApplicationSupport {
                 this.runDispatchPhase(request);
             } finally {
                 this.dispatching = false;
+                this.lastRunRequestId.accumulateAndGet(incomingRequestId, Math::max);
             }
-            this.drainAndSend(incomingRequestId);
+            this.drainAndSend(incomingRequestId, isPing);
         } catch (Exception e) {
             var exn = new java.io.IOException("Sending response");
             exn.addSuppressed(e);
@@ -486,35 +506,70 @@ public class RemoteApplicationSupport {
     }
 
     /**
-     * Answers the message the session was made from. The session was made from its address (the bootstrap's path), so
-     * its events are not carried out — they were aimed at views of a session that no longer exists — but it is
-     * answered, with its id, as a request carried out: the client does not wait for it, nor send it again.
+     * Answers the message the session was made from. The session was made from its address, so its events are not
+     * carried out — they were aimed at views of a session that no longer exists — but it is answered, with its id, as
+     * a request carried out: the client does not wait for it, nor send it again.
      */
     public void sendCreationResponse(Map<String, Object> request) {
-        var requestId = requestIdOf(request.get("requestId"));
+        var requestId = RemoteProtocol.requestIdOf(request.get("requestId"));
         if (requestId != null) {
             this.lastRequestId.accumulateAndGet(requestId, Math::max);
+            this.lastRunRequestId.accumulateAndGet(requestId, Math::max);
         }
-        this.drainAndSend(requestId);
+        this.drainAndSend(requestId != null ? requestId : this.lastRunRequestId.get(),
+                Boolean.TRUE.equals(request.get("ping")));
     }
 
-    /** The largest integer every client represents exactly — a JavaScript number's, and the JSON reader's double. */
-    static final long MAX_REQUEST_ID = (1L << 53) - 1;
+    /**
+     * The first navigation of a session being made from {@code request}: with the connection's key, what the client
+     * keeps ({@code storage}) and the address it is at — the browser's start ({@code p.path}), or else its handshake's
+     * {@code path}, or else the application's own. An address the host did not sign goes to the root.
+     */
+    public void start(Map<String, Object> request) {
+        this.dataSecurity.useKey((byte[]) request.get(RemoteDataSecurity.CHANNEL_KEY));
+        this.clientStorage.loadFromBootstrap(request.get("storage"));
+
+        var path = host.getCubeApp()
+                .getFragment();
+        if (request.get(HANDSHAKE_PATH) instanceof String handshakePath && !handshakePath.isBlank()) {
+            path = handshakePath;
+        }
+        if (request.get(RemoteBrowserPresenter.BROWSER_VSID) instanceof Map<?, ?> form
+                && form.get("p.path") instanceof String startPath && !startPath.isBlank()) {
+            path = startPath;
+        }
+        this.safeGo(path);
+    }
 
     /**
-     * The request's id: a whole number from 0 to {@link #MAX_REQUEST_ID}; anything else is no id, and the request is
-     * discarded. Rounding it instead would take {@code 1e20} for the largest id there is, after which every request of
-     * the session would be discarded as a repeat.
+     * A handshake on a session that already started: {@code connection} is its connection from now on, with the key
+     * it agreed. The answer carries the host's key and version, the last request run — or {@code -1} to a new page,
+     * which counts its requests from the start —, the address and every view, changed or not: what was sent to the
+     * socket before may never have arrived. What changed in the client's storage waits for the next message: the
+     * client deciphers it with the key this answer gives.
      */
-    static Long requestIdOf(Object value) {
-        if (!(value instanceof Number number)) {
-            return null;
+    public void acceptHandshake(WebSocketConnection connection, byte[] key, String serverKey,
+            Map<String, Object> request) {
+        this.writeLock.lock();
+        try {
+            long answered;
+            if (RemoteProtocol.isNewPage(request)) {
+                this.lastRequestId.set(RemoteProtocol.NEW_PAGE);
+                this.lastRunRequestId.set(RemoteProtocol.NEW_PAGE);
+                answered = RemoteProtocol.NEW_PAGE;
+            } else {
+                var seen = RemoteProtocol.answeredIdOf(request);
+                this.lastRequestId.accumulateAndGet(seen, Math::max);
+                answered = this.lastRunRequestId.accumulateAndGet(seen, Math::max);
+            }
+            this.attach(connection, key);
+            this.resetForReconnect();
+            this.commitComputedState();
+            var views = this.drainDirtyViews();
+            this.writeAndSendResponse(answered, Boolean.TRUE.equals(request.get("ping")), serverKey, views);
+        } finally {
+            this.writeLock.unlock();
         }
-        double d = number.doubleValue();
-        if (d < 0 || d > MAX_REQUEST_ID || d != Math.rint(d)) {
-            return null;
-        }
-        return number.longValue();
     }
 
     // :: Flush (called by registry)
@@ -528,7 +583,8 @@ public class RemoteApplicationSupport {
     public boolean flushDirtyViewsFromRegistry() {
         this.dirtyQueued.set(false);
 
-        if ((this.dirtyViewMap.isEmpty() && !this.settleDue()) || this.wsSession == null) {
+        if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue())
+                || this.wsSession == null) {
             return true;
         }
 
@@ -540,7 +596,7 @@ public class RemoteApplicationSupport {
                 return false;
             }
             try {
-                this.drainAndSend(null);
+                this.drainAndSend(null, false);
             } finally {
                 this.writeLock.unlock();
             }
@@ -603,53 +659,11 @@ public class RemoteApplicationSupport {
         return (RemoteApplication) host.getCubeApp();
     }
 
-    private void sendPingResponseIfNeeded() {
-        var hasReleasedViews = !this.releasedViews.isEmpty();
-        var now = System.currentTimeMillis();
-        var shouldSendActiveViews = (now - this.lastActiveViewsSentAt) >= ACTIVE_VIEWS_INTERVAL;
-
-        if (!hasReleasedViews && !shouldSendActiveViews) {
-            return;
-        }
-
-        var json = new JsonStreamWriter();
-        json.beginObject();
-        {
-            if (hasReleasedViews) {
-                json.name("releasedViews");
-                json.beginArray();
-                String released;
-                while ((released = this.releasedViews.poll()) != null) {
-                    json.value(released);
-                }
-                json.endArray();
-            }
-
-            if (shouldSendActiveViews) {
-                this.lastActiveViewsSentAt = now;
-                json.name("activeViews");
-                json.beginArray();
-                for (var vsid : this.viewMap.keySet()) {
-                    json.value(vsid);
-                }
-                json.endArray();
-            }
-        }
-        json.endObject();
-
-        this.writeLock.lock();
-        try {
-            this.sendTextToClient(json.result());
-        } finally {
-            this.writeLock.unlock();
-        }
-    }
-
     /**
      * Takes the dirty views and writes them, with the request's id when it answers one; one writer at a time. With no
      * connection attached nothing is taken: the dirty views and the storage's changes wait for the next one.
      */
-    private void drainAndSend(Long requestId) {
+    private void drainAndSend(Long requestId, boolean ping) {
         this.writeLock.lock();
         try {
             if (this.wsSession == null) {
@@ -657,10 +671,11 @@ public class RemoteApplicationSupport {
             }
             this.commitComputedState();
             var dirtyViews = this.drainDirtyViews();
-            if (requestId == null && dirtyViews.isEmpty() && !this.historyDirty && !this.settleDue()) {
+            if (requestId == null && dirtyViews.isEmpty() && this.releasedViews.isEmpty() && !this.historyDirty
+                    && !this.settleDue()) {
                 return; // outside a request, only what changed goes: views, the address, or that nothing more is coming
             }
-            this.writeAndSendResponse(requestId, dirtyViews);
+            this.writeAndSendResponse(requestId, ping, null, dirtyViews);
         } finally {
             this.writeLock.unlock();
         }
@@ -708,7 +723,7 @@ public class RemoteApplicationSupport {
             LOG.debug("No connection to write to for session {}", RemoteAppSecurity.logName(this.id));
             return;
         }
-        socket.send(text);
+        socket.sendText(text);
     }
 
     // :: Dispatch Phase
@@ -757,11 +772,11 @@ public class RemoteApplicationSupport {
                     // the client sent what the view cannot take: discarded, the view drawn again as it is
                     LOG.warn("Discarded an event of session {}: {}", RemoteAppSecurity.logName(this.getId()),
                             e.getMessage());
-                    view.update();
+                    view.resend();
                 } catch (@SuppressWarnings("java:S1181") Throwable e) {
                     // through the application, which may show it its own way
                     this.owner.alertUnexpectedError(LOG, "submitting event", e);
-                    view.update();
+                    view.resend();
                 }
             } else {
                 viewNotFound.setTrue();
@@ -795,10 +810,10 @@ public class RemoteApplicationSupport {
                     } catch (ClientInputException e) {
                         LOG.warn("Discarded the form data of a view of session {}: {}",
                                 RemoteAppSecurity.logName(this.getId()), e.getMessage());
-                        view.update();
+                        view.resend();
                     } catch (@SuppressWarnings("java:S1181") Throwable e) {
                         this.owner.alertUnexpectedError(LOG, "syncing a view", e);
-                        view.update();
+                        view.resend();
                     }
                 }
             }
@@ -827,16 +842,17 @@ public class RemoteApplicationSupport {
      * session as after a reconnection: every view goes again whole, with the address and the live views, and the
      * storage's changes wait for the next message — a later change of the same key wins over them.
      */
-    void writeAndSendResponse(Long requestId, List<RemoteViewImpl> dirtyViews) {
+    void writeAndSendResponse(Long requestId, boolean ping, String serverKey, List<RemoteViewImpl> dirtyViews) {
         this.doUpdateHistory();
 
-        var storageDelta = this.clientStorage.drainDeltas();
+        // not in a handshake's answer, which gives the client the key it needs to read them: they go in the next one
+        var storageDelta = serverKey == null ? this.clientStorage.drainDeltas() : null;
         var pendingAnnouncedBefore = this.pendingAnnounced;
         try {
             var strWriter = new StringWriter();
             var json = new JsonExtensibleObjectOutput(new JsonWriter(strWriter));
             try {
-                this.writeResponseJson(json, requestId, dirtyViews, storageDelta);
+                this.writeResponseJson(json, requestId, ping, serverKey, dirtyViews, storageDelta);
             } finally {
                 json.flush();
             }
@@ -847,24 +863,36 @@ public class RemoteApplicationSupport {
             }
         } catch (RuntimeException | Error e) {
             this.pendingAnnounced = pendingAnnouncedBefore;
-            this.clientStorage.restoreDeltas(storageDelta);
+            if (storageDelta != null) {
+                this.clientStorage.restoreDeltas(storageDelta);
+            }
             this.resetForReconnect();
             throw e;
         }
     }
 
-    private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, List<RemoteViewImpl> dirtyViews,
-            Map<String, Map<String, String>> storageDelta) {
+    private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, boolean ping, String serverKey,
+            List<RemoteViewImpl> dirtyViews, Map<String, Map<String, String>> storageDelta) {
         json.beginObject();
         {
-            if (requestId != null) {
-                json.name("requestId").value(requestId);
+            // the request it answers; outside one, the last request run, so the client knows what came of its queue
+            json.name("requestId").value(requestId != null ? requestId : this.lastRunRequestId.get());
+            if (ping) {
+                json.name("ping").value(true);
+            }
+            if (serverKey != null) {
+                json.name("serverKey").value(serverKey);
+                json.name("protocol").value(RemoteProtocol.VERSION);
             }
 
             // Loads still on their way (the screen's Delivery calls): more is coming, then the message that says not
             if (this.deliveriesPending() > 0) {
                 json.name("pending").value(true);
                 this.pendingAnnounced = true;
+                // the last one answered between the count read and the mark: nobody else will ask for the flush
+                if (this.deliveriesPending() == 0) {
+                    host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
+                }
             } else if (this.pendingAnnounced) {
                 json.name("pending").value(false);
                 this.pendingAnnounced = false;
@@ -929,9 +957,23 @@ public class RemoteApplicationSupport {
                 json.endArray();
             }
 
+            // after the scopes that let go of them
+            var released = new java.util.ArrayList<String>();
+            String releasedId;
+            while ((releasedId = this.releasedViews.poll()) != null) {
+                released.add(releasedId);
+            }
+            if (!released.isEmpty()) {
+                json.name("releasedViews");
+                json.beginArray();
+                for (var vsid : released) {
+                    json.value(vsid);
+                }
+                json.endArray();
+            }
+
             if (this.activeViewsDue) {
                 this.activeViewsDue = false;
-                this.lastActiveViewsSentAt = System.currentTimeMillis();
                 json.name("activeViews");
                 json.beginArray();
                 for (var vsid : this.viewMap.keySet()) {
@@ -941,24 +983,5 @@ public class RemoteApplicationSupport {
             }
         }
         json.endObject();
-    }
-    
-    private static String resolveClientIp(WsContext ctx) {
-        // X-Real-IP, which the proxy in front overwrites with the address that connected to it. The first item of
-        // X-Forwarded-For will not do: a proxy appends to what the client sent, so the client chooses it.
-        var realIp = ctx.header("X-Real-IP");
-        if (StringUtils.isNotBlank(realIp)) {
-            return realIp.trim();
-        }
-        try {
-            // Jetty 12 (websocket-jetty-api 12.x): getRemoteSocketAddress(), not getRemoteAddress().
-            if (ctx.session.getRemoteSocketAddress() instanceof java.net.InetSocketAddress isa
-                    && isa.getAddress() != null) {
-                return isa.getAddress().getHostAddress();
-            }
-        } catch (Exception e) {
-            LOG.debug("Could not resolve the WebSocket remote IP", e);
-        }
-        return null;
     }
 }

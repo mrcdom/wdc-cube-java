@@ -4,17 +4,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
-import org.teavm.jso.JSBody;
-import org.teavm.jso.browser.Location;
-import org.teavm.jso.browser.Storage;
-import org.teavm.jso.browser.Window;
 import org.teavm.jso.dom.html.HTMLElement;
-
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Console;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsStringConsumer;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Timers;
 
 /**
  * Core coordinator that manages:
@@ -25,8 +18,9 @@ import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Timers;
  * <li>View factory registry (viewId → view constructor)</li>
  * <li>Scope distribution (vsid → ViewScope)</li>
  * <li>Form field collection and event submission</li>
- * <li>Render scheduling via requestAnimationFrame (no recursion)</li>
+ * <li>The page's address and history</li>
  * </ul>
+ * What it asks of the page goes through its {@link Browser}: on the JVM, a test runs it with one of its own.
  */
 public class ScopeCoordinator {
 
@@ -37,26 +31,38 @@ public class ScopeCoordinator {
      * before any other use, passing the sync namespace (e.g. {@code "~rt:"}).
      */
     public static void configure(String syncNamespace) {
-        INSTANCE = new ScopeCoordinator(syncNamespace);
+        // syncNamespace (e.g. '~rt:') qualifies keys for WebSocket sync and isolates
+        // the shell's data from other shells on the same origin.
+        EncryptedLocalStorage.configure(syncNamespace);
+        INSTANCE = new ScopeCoordinator(new JsBrowser(), syncNamespace,
+                new ClientStorage.SessionStorageClientStorage(syncNamespace, () -> EncryptedLocalStorage.INSTANCE),
+                new ClientStorage.LocalStorageClientStorage(syncNamespace, () -> EncryptedLocalStorage.INSTANCE));
     }
 
     public static final String BROWSER_VID = "7b32e816a191";
     public static final String BROWSER_VSID = BROWSER_VID + ":0";
 
-    /**
-     * Browser View field, set by this client, that holds when the host refused the protocol version: the shell then
-     * tells the user the page is out of date — in its own words, or {@link #OUTDATED_MESSAGE} — and its OK reloads the
-     * page.
-     */
-    public static final String OUTDATED_FIELD = "error.outdated";
-    /** Set with {@link #OUTDATED_FIELD} when the bridge stopped because another tab or window took the session over. */
-    public static final String REPLACED_FIELD = "error.replaced";
+    /** The browser view's code of the alert's OK: on a stopped page, it reloads the page. */
+    public static final int ON_ALERT_OK = 1;
 
-    /** A default text for a shell to tell the user when the host refused the protocol version. */
+    /** The default text of the alert of a page the host refused the protocol version of. */
     public static final String OUTDATED_MESSAGE = "This page is out of date. Reload it to continue.";
+    /** The default text of the alert of a page with no cryptography: a page served on plain HTTP. */
+    public static final String INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work.";
+    /** The default text of the alert of a page whose session another connection took over (close code 4004). */
+    public static final String TAKEN_OVER_MESSAGE =
+            "This page was opened in another tab or window. Reload it to continue here.";
 
-    /** localStorage key used to persist the last visited path for native shell restore. */
-    private static final String STORAGE_KEY_INTENT = "session.intent";
+    /** The id of the alerts this client shows of its own ({@code alertMessage.id}). */
+    static final int CLIENT_ALERT = -1;
+
+    /** Marks, in the tab, a reload for a refused session (4001), until a handshake is answered. */
+    static final String RELOADED_FOR_4001 = "reloaded_for_4001"; // one of ClientStorage.BRIDGE_SESSION_KEYS
+    /** The tab's session id. */
+    static final String SESSION_ID_KEY = "app_id"; // one of ClientStorage.BRIDGE_SESSION_KEYS
+
+    /** The bridge's own key, in {@code localStorage}, of the last address visited (a native shell restores it). */
+    private final String intentKey;
 
     // -- Public fields --
 
@@ -66,11 +72,20 @@ public class ScopeCoordinator {
     public boolean isConnected = false;
     public String path = "";
 
-    /** Session-scoped storage: in-memory, lives while the tab is open. */
+    /** What the user is told when the host refused this page's protocol version; the OK reloads the page. */
+    public String outdatedMessage = OUTDATED_MESSAGE;
+    /** What the user is told when the page has no cryptography (plain HTTP); the OK reloads the page. */
+    public String insecureMessage = INSECURE_MESSAGE;
+    /** What the user is told when another connection took the session over; the OK reloads the page. */
+    public String takenOverMessage = TAKEN_OVER_MESSAGE;
+
+    /** Session-scoped storage: the tab's ({@code sessionStorage}), survives a reload. */
     public final ClientStorage sessionStorage;
     /** Persistent-scoped storage: backed by localStorage, survives page reload. */
     public final ClientStorage persistentStorage;
 
+    final Browser browser;
+    final DataSecurity dataSecurity;
     public final FlushRequestContext contextExchanger;
     public final ReconnectController reconnectController;
     public final ViewGarbageCollector viewGarbageCollector;
@@ -81,25 +96,28 @@ public class ScopeCoordinator {
     private final Map<String, RemoteView> viewInstanceMap = new LinkedHashMap<>();
     private Map<String, Object> formMap = new LinkedHashMap<>();
     private String baseWebSocketUrl = "";
+    /**
+     * Whether the next address the host gives is the page's first: it takes the place of the browser's entry (the
+     * address the page was opened at) instead of adding one.
+     */
+    private boolean firstAddressDue = true;
 
-    private ScopeCoordinator(String syncNamespace) {
+    ScopeCoordinator(Browser browser, String syncNamespace, ClientStorage sessionStorage,
+            ClientStorage persistentStorage) {
+        this.browser = browser;
+        this.dataSecurity = new DataSecurity(browser);
+        this.intentKey = ClientStorage.BRIDGE_LOCAL_PREFIX + syncNamespace + "intent";
         viewMap.put(BROWSER_VSID, new ViewScope(BROWSER_VSID));
 
         // The tab's session id survives F5; a tab with none asks the host for its own when it starts
-        String stored = Storage.getSessionStorage().getItem("app_id");
+        String stored = browser.sessionItem(SESSION_ID_KEY);
         this.id = stored != null ? stored : "";
 
-        // syncNamespace (e.g. '~rt:') qualifies keys for WebSocket sync and isolates
-        // the shell's data from other shells on the same origin.
-        EncryptedLocalStorage.configure(syncNamespace);
-        this.sessionStorage = new ClientStorage.SessionStorageClientStorage(syncNamespace, () -> EncryptedLocalStorage.INSTANCE);
-        this.persistentStorage = new ClientStorage.LocalStorageClientStorage(
-                syncNamespace, () -> EncryptedLocalStorage.INSTANCE);
+        this.sessionStorage = sessionStorage;
+        this.persistentStorage = persistentStorage;
 
-        String protocol = getLocationProtocol();
-        String wsProtocol = "https:".equals(protocol) ? "wss://" : "ws://";
-        String host = getLocationHost();
-        this.baseWebSocketUrl = wsProtocol + host;
+        String wsProtocol = "https:".equals(browser.locationProtocol()) ? "wss://" : "ws://";
+        this.baseWebSocketUrl = wsProtocol + browser.locationHost();
 
         this.contextExchanger = new FlushRequestContext(this);
         this.reconnectController = new ReconnectController(this);
@@ -121,13 +139,11 @@ public class ScopeCoordinator {
             newSessionId(1000, this::start);
             return;
         }
-        Console.log("App ID: " + id);
+        browser.log("App ID: " + id);
 
-        assureContextExchangerIsConnected();
+        browser.onPopState(this::onPopState);
 
-        Window.current().addEventListener("popstate", evt -> onPopState());
-
-        String hash = getLocationHash();
+        String hash = browser.locationHash();
         if (hash.length() > 1) {
             // Browser: hash survives F5 — use it directly.
             path = hash.substring(1);
@@ -135,11 +151,15 @@ public class ScopeCoordinator {
             // Tauri native shell: WebView always starts fresh without a hash.
             // Restore the last visited path from persistent storage so the user
             // returns to the same screen after closing and reopening the app.
-            String saved = persistentStorage.get(STORAGE_KEY_INTENT);
+            String saved = browser.localItem(intentKey);
             path = (saved != null && !saved.isEmpty()) ? saved : "/";
         }
+        firstAddressDue = true;
+
+        // the start waits in the queue for the handshake's answer
         setFormField(BROWSER_VSID, "p.path", path);
         submit(BROWSER_VSID, -1);
+        assureContextExchangerIsConnected();
     }
 
     public void assureContextExchangerIsConnected() {
@@ -152,24 +172,17 @@ public class ScopeCoordinator {
     // -- Storage --
 
     /**
-     * Builds the bootstrap {@code storage} map sent once the connection agreed on its key.
-     * All values are ciphered asynchronously with that key. Calls {@code onDone} when complete
-     * (whether or not any storage was produced). If there is no connection key,
-     * or all scopes are empty, calls {@code onDone} immediately.
+     * What the page keeps, for the first message after a handshake: each scope's entries, ciphered with the connection
+     * key; a scope with nothing kept is left out, and {@code onDone} gets {@code null} when nothing is kept at all.
      */
-    public void buildBootstrapStorage(Runnable onDone) {
-        if (!DataSecurity.hasKey()) {
-            onDone.run();
-            return;
-        }
-
+    void storageForTheHost(Consumer<Map<String, Object>> onDone) {
         var sessionEntries    = sessionStorage.all();
         var persistentEntries = persistentStorage.all();
         var secureEntries     = persistentStorage.secure().all();
 
         int total = sessionEntries.size() + persistentEntries.size() + secureEntries.size();
         if (total == 0) {
-            onDone.run();
+            onDone.accept(null);
             return;
         }
 
@@ -185,8 +198,7 @@ public class ScopeCoordinator {
                 if (!sessionMap.isEmpty())    out.put("session",           sessionMap);
                 if (!persistentMap.isEmpty()) out.put("persistent",        persistentMap);
                 if (!secureMap.isEmpty())     out.put("persistent-secure", secureMap);
-                contextExchanger.pendingStorage = out.isEmpty() ? null : out;
-                onDone.run();
+                onDone.accept(out.isEmpty() ? null : out);
             }
         };
 
@@ -195,11 +207,11 @@ public class ScopeCoordinator {
         cipherEntries(secureEntries,     secureMap,     checkDone);
     }
 
-    private static void cipherEntries(Map<String, String> entries, Map<String, String> out, Runnable checkDone) {
+    private void cipherEntries(Map<String, String> entries, Map<String, String> out, Runnable checkDone) {
         for (var entry : entries.entrySet()) {
             var key   = entry.getKey();
             var value = entry.getValue();
-            DataSecurity.cipher(value, ciphered -> {
+            dataSecurity.cipher(value, ciphered -> {
                 if (!ciphered.isEmpty()) {
                     out.put(key, ciphered);
                 }
@@ -219,22 +231,24 @@ public class ScopeCoordinator {
         applyScope((Map<String, Object>) delta.get("persistent-secure"), persistentStorage.secure(),  true);
     }
 
-    private static void applyScope(Map<String, Object> scope, ClientStorage storage, boolean secure) {
+    private void applyScope(Map<String, Object> scope, ClientStorage storage, boolean secure) {
         if (scope == null) return;
         for (var entry : scope.entrySet()) {
             var key     = entry.getKey();
             if (!secure && key.startsWith(ClientStorage.SECURE_KEY_PREFIX)) {
                 // the secure scope's values are kept under that prefix, next to the plain ones: refused in a plain one
-                Console.warn("[storage] a plain scope's key may not start with " + ClientStorage.SECURE_KEY_PREFIX + ": " + key);
+                browser.warn("[storage] a plain scope's key may not start with " + ClientStorage.SECURE_KEY_PREFIX + ": " + key);
                 continue;
             }
             var ciphered = entry.getValue();
             if (!(ciphered instanceof String s) || s.isEmpty()) {
                 storage.remove(key);
             } else {
-                DataSecurity.decipher(s, plaintext -> {
+                dataSecurity.decipher(s, plaintext -> {
                     if (!plaintext.isEmpty()) {
                         storage.set(key, plaintext);
+                    } else {
+                        browser.warn("[storage] a value that does not decipher is refused: " + key);
                     }
                 });
             }
@@ -242,39 +256,85 @@ public class ScopeCoordinator {
     }
 
     /**
-     * Persists the current navigation path to {@link #persistentStorage} so that
-     * native shells (Tauri desktop/mobile) can restore it on next launch.
+     * Shows {@code uri} as the page's address. The first one of the page and ({@code replace}) the answer to a Back or
+     * Forward take the place of the browser's entry: the first would otherwise leave behind the address the page was
+     * opened at, which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address
+     * is a new entry; the address the page is at already, none.
+     */
+    void showAddress(String uri, boolean replace) {
+        path = uri;
+        boolean first = firstAddressDue;
+        firstAddressDue = false;
+        persistUri(uri);
+        var hash = "#" + uri;
+        if (hash.equals(browser.locationHash())) {
+            return;
+        }
+        if (replace || first) {
+            browser.replaceHash(hash);
+        } else {
+            browser.pushHash(hash);
+        }
+    }
+
+    /**
+     * Keeps the current address, in the bridge's own key of {@code localStorage} (not the application's, which the
+     * host keeps a copy of), so that a native shell (Tauri desktop/mobile) restores it on its next launch.
      * <p>
      * Login paths are intentionally excluded — the server will redirect there
      * automatically if the session is not valid.
      */
-    void persistUri(String u) {
+    private void persistUri(String u) {
         if (u == null || u.isEmpty() || u.startsWith("/login")) return;
-        persistentStorage.set(STORAGE_KEY_INTENT, u);
+        browser.setLocalItem(intentKey, u);
     }
 
-    // -- Protocol version --
+    // -- A page that stops --
 
-    /** Whether the host refused this client's protocol version (the page is out of date). */
+    /**
+     * Whether this page stopped: the host refused this client's protocol version (the page is out of date), the page
+     * can't secure the session, or another connection took the session over. Nothing more is sent; the browser's alert
+     * says why, and its OK reloads the page.
+     */
     public boolean isOutdated() {
-        return contextExchanger.isOutdated();
+        return contextExchanger.isStopped();
     }
 
     /**
-     * Shows that the page must be reloaded: sets {@link #OUTDATED_FIELD} on the Browser View — and
-     * {@link #REPLACED_FIELD} when another tab or window took the session over — whose view is created if the host
-     * never sent its scope (a refusal comes before any scope).
+     * Tells the user the page stopped: the browser's alert, {@code {"id": -1, "args": [message]}}, on the Browser
+     * View, whose view is created if the host never sent its scope (a refusal comes before any scope).
      */
-    void showOutdated(boolean replaced) {
+    void showStopped(String message) {
         var scope = viewMap.get(BROWSER_VSID);
         var values = scope.getValues();
-        values.remove("error.cause");
-        values.remove("error.numAttempt");
-        values.remove("error.delay");
-        values.put(OUTDATED_FIELD, true);
-        values.put(REPLACED_FIELD, replaced);
+        values.remove(ReconnectController.ERROR_FIELD);
+        var alert = new LinkedHashMap<String, Object>();
+        alert.put("id", CLIENT_ALERT);
+        alert.put("args", List.of(message));
+        values.put("alertMessage", alert);
         ensureViewInstance(BROWSER_VSID);
         scope.forceUpdate();
+    }
+
+    /**
+     * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere): the id
+     * kept in the tab is forgotten, so that the new page asks the host for another. If that one is refused too, before
+     * the host answered a handshake, the page stops and tells the user, instead of reloading forever.
+     */
+    void sessionInvalid() {
+        browser.removeSessionItem(SESSION_ID_KEY);
+        if (browser.sessionItem(RELOADED_FOR_4001) != null) {
+            browser.removeSessionItem(RELOADED_FOR_4001);
+            contextExchanger.stop(outdatedMessage);
+            return;
+        }
+        browser.setSessionItem(RELOADED_FOR_4001, "1");
+        browser.reload();
+    }
+
+    /** The host accepted this page's session: a later refusal may reload it again. */
+    void sessionAccepted() {
+        browser.removeSessionItem(RELOADED_FOR_4001);
     }
 
     // -- Scope application --
@@ -345,7 +405,7 @@ public class ScopeCoordinator {
 
         var factory = viewFactoryMap.get(viewId);
         if (factory == null) {
-            Console.warn("No view factory for viewId: " + viewId);
+            browser.warn("No view factory for viewId: " + viewId);
             return false;
         }
 
@@ -375,6 +435,13 @@ public class ScopeCoordinator {
     }
 
     public void submit(String vsid, int eventId) {
+        if (isOutdated()) {
+            // the alert's OK: a new page brings a client the host speaks to
+            if (BROWSER_VSID.equals(vsid) && eventId == ON_ALERT_OK) {
+                browser.reload();
+            }
+            return;
+        }
         Map<String, Object> oldFormMap = this.formMap;
         this.formMap = new LinkedHashMap<>();
         boolean silent = BROWSER_VSID.equals(vsid);
@@ -382,6 +449,9 @@ public class ScopeCoordinator {
     }
 
     public void submitSilent(String vsid, int eventId) {
+        if (isOutdated()) {
+            return;
+        }
         Map<String, Object> oldFormMap = this.formMap;
         this.formMap = new LinkedHashMap<>();
         contextExchanger.submit(oldFormMap, vsid, eventId, true);
@@ -413,30 +483,16 @@ public class ScopeCoordinator {
     // -- Browser navigation --
 
     private void onPopState() {
-        String hash = getLocationHash();
+        String hash = browser.locationHash();
         if (hash.startsWith("#") && hash.length() > 1) {
             String newPath = hash.substring(1);
             if (!newPath.equals(path)) {
                 path = newPath;
                 setFormField(BROWSER_VSID, "p.path", newPath);
                 submit(BROWSER_VSID, -2);
+                contextExchanger.historyRequested();
             }
         }
-    }
-
-    // -- JS interop --
-
-    private static String getLocationProtocol() {
-        return Location.current().getProtocol();
-    }
-
-    private static String getLocationHost() {
-        return Location.current().getHost();
-    }
-
-    private static String getLocationHash() {
-        var hash = Location.current().getHash();
-        return hash != null ? hash : "";
     }
 
     /**
@@ -445,38 +501,14 @@ public class ScopeCoordinator {
      * waiting longer each time, up to 30 s; each failed try is told in the console.
      */
     private void newSessionId(int wait, Runnable then) {
-        requestSessionId(appId -> {
+        browser.requestSessionId(appId -> {
             if (!appId.isEmpty()) {
                 this.id = appId;
-                Storage.getSessionStorage().setItem("app_id", appId);
+                browser.setSessionItem(SESSION_ID_KEY, appId);
                 then.run();
             } else {
-                Timers.setTimeout((Timers.TimerCallback) () -> newSessionId(Math.min(wait * 2, 30_000), then), wait);
+                browser.setTimeout(() -> newSessionId(Math.min(wait * 2, 30_000), then), wait);
             }
         });
     }
-
-    /** Calls back with the session id the host gives, or with an empty string when it gives none. */
-    @JSBody(params = { "callback" }, script = """
-            var timeout = new AbortController();
-            var timer = setTimeout(function() { timeout.abort(); }, 10000);
-            fetch('/api/session/init', { cache: 'no-store', signal: timeout.signal })
-                .then(function(answer) {
-                    if (!answer.ok) {
-                        console.warn('[session] no session id from the host: HTTP ' + answer.status);
-                        return {};
-                    }
-                    return answer.json();
-                })
-                .then(function(json) {
-                    clearTimeout(timer);
-                    var appId = json && typeof json.appId === 'string' ? json.appId : '';
-                    callback(appId);
-                }, function(e) {
-                    clearTimeout(timer);
-                    console.warn('[session] no session id from the host:', e);
-                    callback('');
-                });
-            """)
-    private static native void requestSessionId(JsStringConsumer callback);
 }

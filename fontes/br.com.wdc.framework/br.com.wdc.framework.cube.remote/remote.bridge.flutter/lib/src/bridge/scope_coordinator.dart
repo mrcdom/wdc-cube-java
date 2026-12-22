@@ -7,6 +7,7 @@ import 'client_storage.dart';
 import 'constants.dart';
 import 'data_security.dart';
 import 'flush_request_context.dart';
+import 'page_history.dart';
 import 'reconnect_controller.dart';
 import 'types.dart';
 import 'view_garbage_collector.dart';
@@ -33,33 +34,56 @@ class ScopeCoordinator {
 
   bool isConnected = false;
 
-  /// Whether the host refused this client's protocol version: the app is out
-  /// of date and does not reconnect.
+  /// Whether this client stopped: the host refused its protocol version, or
+  /// another connection took the session over. Nothing more is sent, it does
+  /// not reconnect, and the browser's alert (`alertMessage`) says why.
   bool isOutdated = false;
 
+  /// The address the client is at: the host's last one, or the page's own
+  /// when it starts.
   String path = '/';
+
+  /// The browser's history of the page; `null` where there is none.
+  final PageHistory? history;
+
+  /// Whether the next address the host gives is the page's first: it takes
+  /// the place of the browser's entry (the address the page was opened at)
+  /// instead of adding one.
+  bool firstAddressDue = true;
+
+  void Function() _unlistenHistory = _noopSync;
 
   final DataSecurity dataSecurity = DataSecurity();
   late final FlushRequestContext contextExchanger;
   late final ReconnectController reconnectController;
   late final ViewGarbageCollector viewGarbageCollector;
 
-  /// Callback for when the server signals session invalid (code 4001).
+  /// Called when the host does not accept the session id (close 4001): the
+  /// shell forgets the id it kept and reloads the page (or, without one, asks
+  /// the host for another id and starts again). A refusal again before the
+  /// host answered a handshake stops the client instead ([isOutdated]).
   void Function() onSessionInvalid = () {};
 
-  /// Callback for when the host refuses this client's protocol version
-  /// (`unsupported-protocol`, close 4002). The browser view also gets the
-  /// field `outdated: true`.
+  /// Called when the client stops ([isOutdated]): the host refused its
+  /// protocol version, or another connection took the session over.
   void Function() onOutdated = _noopSync;
 
-  /// Callback for when the server changes the URI.
+  /// Called with each address the host gives, once the client is at it.
   void Function(String uri) onUriChanged = _defaultOnUriChanged;
 
-  /// Called to persist the request sequence counter (survives F5).
-  void Function(int requestCount)? onPersistRequestSeq;
+  /// Reloads the page: the alert's OK once the client stopped. `null` where
+  /// the page cannot reload (the alert then has no OK).
+  void Function()? onReload;
 
-  /// Called once on init to restore the persisted request sequence counter.
-  int Function()? onRestoreRequestSeq;
+  /// What the user is told when the host does not speak this client's
+  /// version: [outdatedMessage] (English) unless the application gives it in
+  /// the user's language.
+  String outdatedText = outdatedMessage;
+
+  /// What the user is told when another connection took this page's session
+  /// over (close 4004): [takenOverMessage] (English) unless the application
+  /// gives it in the user's language.
+  String takenOverText = takenOverMessage;
 
   /// Session-scoped storage: lives while the app is running.
   late final ClientStorage sessionStorage;
@@ -67,20 +91,28 @@ class ScopeCoordinator {
   /// Persistent-scoped storage: survives app restarts, synced on bootstrap.
   late final ClientStorage persistentStorage;
 
+  /// What the bridge keeps for itself while the tab lives (see
+  /// [CoordinatorConfig.tabStorage]).
+  late final ClientStorage tabStorage;
+
+  /// The key of [tabStorage] that says the page reloaded because the host did
+  /// not accept its session id, and no handshake was answered since.
+  static const reloadedKey = 'reloaded';
+
   /// Opens the WebSocket channel.
   final ChannelConnector connectChannel;
 
   ScopeCoordinator(CoordinatorConfig config)
     : _id = config.appId,
       baseWebSocketUrl = config.baseWebSocketUrl,
+      history = config.history,
       connectChannel = config.connectChannel ?? _connectWebSocket {
     instance = this;
     viewMap[browserVsid] = ViewScope(browserVsid);
 
-    onPersistRequestSeq = config.onPersistRequestSeq;
-    onRestoreRequestSeq = config.onRestoreRequestSeq;
     sessionStorage = config.sessionStorage ?? InMemoryClientStorage();
     persistentStorage = config.persistentStorage ?? InMemoryClientStorage();
+    tabStorage = config.tabStorage ?? InMemoryClientStorage();
 
     contextExchanger = FlushRequestContext(this);
     reconnectController = ReconnectController(this);
@@ -132,22 +164,63 @@ class ScopeCoordinator {
 
   // :: Lifecycle
 
+  /// Starts the page: connects, and asks the host for the address it is at
+  /// (the browser's, where there is a history; [path] otherwise).
   void onStart() {
+    final history = this.history;
+    if (history != null) {
+      final address = history.address;
+      path = address.isNotEmpty ? address : '/';
+      _unlistenHistory();
+      _unlistenHistory = history.listen(_onHistoryPop);
+    }
+    firstAddressDue = true;
     assureContextExchangerIsConnected();
     setFormField(browserVsid, 'p.path', path);
-    submit(browserVsid, -1);
+    submit(browserVsid, browserStart);
   }
 
   void onStop() {
+    _unlistenHistory();
+    _unlistenHistory = _noopSync;
     contextExchanger.close();
     reconnectController.close();
   }
 
+  /// The user went Back or Forward to [address]: the host is asked to go
+  /// there, and its answer takes the place of that entry.
+  void _onHistoryPop(String address) {
+    final target = address.isNotEmpty ? address : '/';
+    if (target == path) return;
+    path = target;
+    setFormField(browserVsid, 'p.path', target);
+    submit(browserVsid, browserHistoryChanged);
+    contextExchanger.historyRequested();
+  }
+
+  /// Shows [uri], the host's address, as the page's: the first one of the
+  /// page and the answer to a Back or Forward ([replace]) take the place of
+  /// the browser's entry, any other is a new entry, and the address the page
+  /// is at already adds none.
+  void showAddress(String uri, {required bool replace}) {
+    path = uri;
+    final history = this.history;
+    if (history != null && history.address != uri) {
+      if (replace) {
+        history.replace(uri);
+      } else {
+        history.push(uri);
+      }
+    }
+    onUriChanged(uri);
+  }
+
   /// Moves to another session id — after the host closed with 4001 and the
-  /// shell got a new one: the next connection opens on it. Call [onStop] and
-  /// [onStart] afterwards to connect.
+  /// shell got a new one: the next connection opens on it, as a new page's.
+  /// Call [onStop] and [onStart] afterwards to connect.
   void useSession(String appId) {
     _id = appId;
+    contextExchanger.newPage();
     reconnectController.url = '$baseWebSocketUrl/dispatcher/$appId';
   }
 
@@ -226,6 +299,13 @@ class ScopeCoordinator {
   // :: Submit
 
   void submit(String vsid, int eventId) {
+    if (isOutdated) {
+      // the alert's OK: a new page brings a client the host speaks to
+      if (vsid == browserVsid && eventId == browserAlertOk) {
+        onReload?.call();
+      }
+      return;
+    }
     final oldFormMap = formMap;
     formMap = {};
     final silent = vsid == browserVsid;
@@ -233,9 +313,16 @@ class ScopeCoordinator {
   }
 
   void submitSilent(String vsid, int eventId) {
+    if (isOutdated) return;
     final oldFormMap = formMap;
     formMap = {};
     contextExchanger.submit(oldFormMap, vsid, eventId, silent: true);
+  }
+
+  /// The browser's keep-alive: a request of its own, with no form data.
+  void submitKeepAlive() {
+    if (isOutdated) return;
+    contextExchanger.submit({}, browserVsid, browserKeepAlive, silent: true);
   }
 
   void setFormField(String vsid, String fieldName, dynamic fieldValue) {
@@ -251,11 +338,17 @@ class ScopeCoordinator {
     setFormField(vsid, fieldName, SecretValue(fieldValue));
   }
 
-  /// Called by the channel when the host refused this client's protocol
-  /// version — or, with [replaced], when another tab, window or app instance
-  /// took the session over: no reconnection, and the browser view learns it
-  /// must be reloaded (`outdated`, and `replaced` saying why).
-  void markOutdated({bool replaced = false}) {
+  /// The host does not speak this client's version: stop, and tell the user
+  /// through the browser's alert.
+  void markOutdated() => _stop(outdatedText);
+
+  /// Another connection took the session over (close 4004): stop, and tell
+  /// the user through the browser's alert.
+  void markTakenOver() => _stop(takenOverText);
+
+  /// This client can't go on ([isOutdated]): nothing more is sent, it does
+  /// not reconnect, and the browser's alert says why (its OK reloads).
+  void _stop(String message) {
     if (isOutdated) return;
     isOutdated = true;
     isConnected = false;
@@ -263,10 +356,31 @@ class ScopeCoordinator {
     final browserView = viewMap[browserVsid];
     if (browserView != null) {
       browserView.removeField('error');
-      browserView.patchField('outdated', true);
-      browserView.patchField('replaced', replaced);
+      browserView.patchField('alertMessage', {
+        'id': -1,
+        'args': [message],
+      });
     }
     onOutdated();
+  }
+
+  /// The host does not accept the session id (close 4001): the shell forgets
+  /// it and reloads ([onSessionInvalid]); a refusal again, before the host
+  /// answered a handshake, stops the client, instead of reloading forever.
+  void sessionInvalid() {
+    if (tabStorage.get(reloadedKey) != null) {
+      tabStorage.remove(reloadedKey);
+      markOutdated();
+      return;
+    }
+    tabStorage.set(reloadedKey, '1');
+    onSessionInvalid();
+  }
+
+  /// The host accepted this page's session: a later refusal may reload it
+  /// again.
+  void sessionAccepted() {
+    tabStorage.remove(reloadedKey);
   }
 
   // :: Private helpers

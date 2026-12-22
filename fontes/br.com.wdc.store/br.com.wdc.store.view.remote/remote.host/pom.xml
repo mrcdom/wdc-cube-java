@@ -32,7 +32,7 @@
         <!-- Framework: remote application infrastructure -->
         <dependency>
             <groupId>io.github.mrcdom.wdc.java</groupId>
-            <artifactId>framework-cube-remote-backend</artifactId>
+            <artifactId>framework-cube-remote-backend-javalin</artifactId>
         </dependency>
 
         <!-- Javalin HTTP/WebSocket framework -->

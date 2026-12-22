@@ -1,6 +1,7 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -8,6 +9,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
@@ -72,8 +76,11 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	/** classId → factory(vsid) */
 	private final Map<String, Function<String, AbstractViewSwt>> viewFactories = new ConcurrentHashMap<>();
 
-	/** The host's alert being shown, so that a redraw of the browser does not show it twice. */
-	private int shownAlertId;
+	/** Whether the host's alert is on screen: a scope that brings it again meanwhile does not show it twice. */
+	private boolean alertShown;
+
+	/** Whether the alert of a page that stopped ({@link HostClient#isOutdated()}) was shown. */
+	private boolean outdatedShown;
 
 	private final AtomicReference<Runnable> renderTimerRunnable = new AtomicReference<>(() -> {
 	});
@@ -130,38 +137,28 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	private static final String STORAGE_KEY_INTENT = "session.intent";
 
 	/**
-	 * Connects to the Host, awaits the initial scope push, starts the listener thread and render loop. Call from the UI thread before the event loop.
+	 * Starts the page — at the last address, if it was not the login — and the listener thread and render loop, and waits
+	 * for the host's first screen. Call from the UI thread before the event loop.
+	 *
+	 * @throws TimeoutException if the host does not answer the page's start in time; the client keeps connecting
 	 */
 	public void connect(String serverUrl) throws Exception {
 		LOG.info("Connecting to {}", serverUrl);
-		this.hostClient = HostClient.connect(serverUrl, persistentStorage);
 		// The product images come from the store's API, over REST
 		var base = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
 		HttpCall.BEAN.set(new RestHttpCall(new JdkApiTransport(URI.create(base + "/api"))));
 
-		// Read saved intent BEFORE processing any response (responses may overwrite it)
 		var savedIntent = persistentStorage.get(STORAGE_KEY_INTENT);
+		var path = savedIntent != null && !savedIntent.startsWith("login") ? savedIntent : null;
+		this.hostClient = HostClient.open(new HostClient.Options(serverUrl).withPath(path)
+				.withPersistentStorage(persistentStorage));
 
-		// Initial async state push
-		var initial = this.hostClient.awaitResponse();
-		this.hostClient.applyStorageDelta(initial);
-		persistUri(initial.uri());
-		this.applyResponse(initial);
-
-		// Restore last intent if logged in (not on login page)
-		if (savedIntent != null && !savedIntent.startsWith("login")) {
-			try {
-				var navResp = this.hostClient.start(savedIntent);
-				this.hostClient.applyStorageDelta(navResp);
-				persistUri(navResp.uri());
-				this.applyResponse(navResp);
-			} catch (Exception e) {
-				LOG.warn("Could not restore intent '{}': {}", savedIntent, e.getMessage());
-			}
-		}
-
-		this.startListenerThread();
+		var started = new CountDownLatch(1);
+		this.startListenerThread(started);
 		this.startRenderLoop();
+		if (!started.await(10, TimeUnit.SECONDS)) {
+			throw new TimeoutException("The host did not answer the page's start (" + serverUrl + ")");
+		}
 	}
 
 	private void persistUri(String uri) {
@@ -208,7 +205,12 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 			}
 		}
 
-		this.showHostAlert();
+		var browser = this.scope(HostClient.BROWSER_VSID);
+		if (resp.scopes()
+				.stream()
+				.anyMatch(snapshot -> HostClient.BROWSER_VSID.equals(snapshot.instanceId()))) {
+			this.showHostAlert(browser);
+		}
 
 		// The views the host let go of
 		for (var vsid : resp.releasedViews()) {
@@ -223,25 +225,24 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	private static final int ALERT_UNEXPECTED_ERROR = -1;
 
 	/**
-	 * The host's alert (browser {@code alertId}/{@code alertArgs}): shown until dismissed, which tells the host (event 1
-	 * of the browser), whose alert action may run then.
+	 * The host's alert (the browser's {@code alertMessage}: {@code {id, args}}), drawn whenever the browser's scope brings
+	 * it: the same alert shown again comes as the same value again. It stays until dismissed, which tells the host
+	 * (event 1 of the browser), whose alert action may run then.
 	 */
-	private void showHostAlert() {
-		var browser = this.scope(HostClient.BROWSER_VSID);
-		var alertId = browser != null && browser.getLong("alertId") != null ? browser.getLong("alertId").intValue() : 0;
-		if (alertId == 0 || alertId == this.shownAlertId) {
-			this.shownAlertId = alertId;
+	private void showHostAlert(ScopeSnapshot browser) {
+		var alert = browser != null ? browser.getMap("alertMessage") : Map.<String, Object>of();
+		if (alert.isEmpty() || this.alertShown) {
 			return;
 		}
-		this.shownAlertId = alertId;
-
+		var alertId = alert.get("id") instanceof Number id ? id.intValue() : 0;
 		var args = new ArrayList<String>();
-		if (browser.values().get("alertArgs") instanceof List<?> list) {
+		if (alert.get("args") instanceof List<?> list) {
 			for (var item : list) {
 				args.add(String.valueOf(item));
 			}
 		}
-		var first = args.isEmpty() || args.get(0).isEmpty() ? null : args.get(0);
+		var first = args.isEmpty() || args.get(0)
+				.isEmpty() ? null : args.get(0);
 		String message;
 		if (alertId == ALERT_UNEXPECTED_ERROR) {
 			message = first != null
@@ -251,7 +252,22 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 			// an application's own alert brings its text as its first argument
 			message = first != null ? first : I18n.text(StoreMessages.ERROR_UNEXPECTED);
 		}
+		this.openAlert(message);
+	}
 
+	/**
+	 * The client's own alert of a page that stopped (the host refused its version, or another connection took the
+	 * session over): its text as the client has it; its OK starts the page again.
+	 */
+	private void showOutdatedAlert() {
+		var browser = this.scope(HostClient.BROWSER_VSID);
+		var args = browser != null && browser.getMap("alertMessage")
+				.get("args") instanceof List<?> list ? list : List.of();
+		this.openAlert(args.isEmpty() ? I18n.text(StoreMessages.ERROR_UNEXPECTED) : String.valueOf(args.get(0)));
+	}
+
+	private void openAlert(String message) {
+		this.alertShown = true;
 		this.display.asyncExec(() -> {
 			if (this.shell.isDisposed()) {
 				return;
@@ -260,22 +276,34 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 			box.setText(I18n.text(StoreMessages.ALERT_TITLE));
 			box.setMessage(message);
 			box.open();
-			this.shownAlertId = 0;
+			this.alertShown = false;
 			this.submitEvent(HostClient.BROWSER_VSID, 1, Map.of());
 		});
 	}
 
-	private void startListenerThread() {
+	/** Reads the host's messages; {@code started} counts down once the page's start is answered. */
+	private void startListenerThread(CountDownLatch started) {
+		var client = this.hostClient;
 		var thread = new Thread(() -> {
 			var shouldStop = false;
-			while (!shouldStop && !this.display.isDisposed() && this.hostClient != null) {
+			while (!shouldStop && !this.display.isDisposed() && this.hostClient == client) {
 				try {
-					var resp = this.hostClient.awaitResponse(java.time.Duration.ofSeconds(30));
-					this.hostClient.applyStorageDelta(resp);
+					if (client.isOutdated()) {
+						if (!this.outdatedShown) {
+							this.outdatedShown = true;
+							this.display.asyncExec(this::showOutdatedAlert);
+						}
+					} else {
+						this.outdatedShown = false;
+					}
+					var resp = client.awaitResponse(Duration.ofSeconds(1));
 					persistUri(resp.uri());
+					if (resp.requestId() != null && resp.requestId() >= client.startRequestId()) {
+						started.countDown();
+					}
 					this.display.asyncExec(() -> this.applyResponse(resp));
-				} catch (java.util.concurrent.TimeoutException e) {
-					// heartbeat timeout — continue loop
+				} catch (TimeoutException e) {
+					// no message for a while: look again
 				} catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
 					shouldStop = true;
@@ -324,13 +352,10 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 				submitEvent(vsid, code, form);
 			}
 
-			/**
-			 * The text ciphered with the key of the connection; {@code null} with no connection, when nothing is sent.
-			 */
+			/** The text, ciphered with the key of the socket its request goes on. */
 			@Override
 			public Object secret(String clearText) {
-				var client = StoreSwtRemoteApp.this.hostClient;
-				return client != null ? client.channelKey().encipher(clearText) : null;
+				return HostClient.secret(clearText);
 			}
 		};
 	}

@@ -146,22 +146,26 @@ Every WebSocket connection — the first one and each reconnection — starts wi
 
 1. **Client → server**, the first message on the connection, with nothing else in it:
    ```json
-   { "protocol": 2, "clientKey": "<Base64 of the X.509 SubjectPublicKeyInfo of an ephemeral P-256 public key>" }
+   { "requestId": -1, "ping": true, "newPage": true, "protocol": 2,
+     "clientKey": "<Base64 of the X.509 SubjectPublicKeyInfo of an ephemeral P-256 public key>",
+     "path": "product?pr-id=42&sign=AbC123" }
    ```
+   `requestId` is the last request the client saw answered (`-1` when none); `newPage` is `true` until one of the page's handshakes is answered (§15.3); `path` is the address the page is at. A message with a `clientKey` is always a handshake.
 2. **Server → client**, the answer:
    ```json
-   { "protocol": 2, "serverKey": "<Base64 of the X.509 SubjectPublicKeyInfo of the server's ephemeral P-256 public key>" }
+   { "requestId": -1, "ping": true, "protocol": 2,
+     "serverKey": "<Base64 of the X.509 SubjectPublicKeyInfo of the server's ephemeral P-256 public key>" }
    ```
-   If the server already holds the session (a reconnection), it then reattaches it to the connection (§15).
-3. Only after that answer does the client send anything else: the bootstrap message (§8) and any request that waited. Pings too (§16): a ping is not a handshake.
+   Its `requestId` is the last request the host ran (`-1` to a new page, whose count starts again): the client drops its queue up to there and sends the rest again. If the server already holds a started session (a reconnection), the answer also carries the `uri`, every view whole, and `activeViews` (§15.3). It never carries `storage`: the changes go in the next message.
+3. Only after that answer does the client send anything else, and it sends its first message at once: the requests that waited, or a keep-alive (§16) when none did, with the bootstrap `storage` (§14). A session the host makes on this handshake starts with that message.
 
-**Version refusal:** a first message without `"protocol": 2`, or without `clientKey`, is answered with
+**Version refusal:** a handshake without `"protocol": 2`, and any message on a connection whose handshake was not accepted, is answered with
 
 ```json
-{ "error": "unsupported-protocol", "protocols": [2] }
+{ "requestId": -1, "error": "unsupported-protocol", "protocols": [2] }
 ```
 
-and the connection is closed with `4002 unsupported_protocol` (§10.3). The client must not reconnect: it tells the user that the page (or the app) is out of date. A `clientKey` that is not a P-256 public key closes the connection with `4001 reload_required`.
+and the connection is closed with `4002 unsupported_protocol` (§10.3). The client must not reconnect: it tells the user that the page (or the app) is out of date. A `clientKey` that is not a P-256 public key is not answered: the server forgets the key of the connection before and closes this one with `4001 reload_required`.
 
 The version goes up only when the wire changes in a way the other side cannot read. Version 2 is version 1 with scope patches (§11.1): a version 1 client would read a patch as a whole scope and lose the fields it does not carry, so a host that sends patches refuses it.
 
@@ -208,6 +212,8 @@ ws(s)://<host>/dispatcher/{appId}          (and /{ctx}/dispatcher/{appId})
 
 ### 7.2 Server Side — Behavior
 
+The behavior below is the `RemoteDispatcher`'s (`remote.backend`), which knows no transport: it sees each socket as a `WebSocketConnection` (an id, `sendText`, `close(code, reason)`, the client's address). The WebSocket route of a given server adapts its sockets to it: `DispatcherController`, in `remote.backend.javalin`, for Javalin.
+
 The server keeps a map of active handlers per `appId`. Each handler holds `appId`, the current connection, that connection's internal identifier, and the key the connection agreed on (none until its handshake).
 
 - **onConnect:**
@@ -219,7 +225,7 @@ The server keeps a map of active handlers per `appId`. Each handler holds `appId
 
 - **onMessage:** ignores a message from a connection a newer one replaced. On a connection without a key, the message is the handshake (§6): it is answered, the key is derived, and if the session's application already exists it gets the new key, is reattached, and is **reinitialized for reconnection** (§15). A handshake completes only while its connection is still the session's, in one step with a newer connection's taking over: the handshake of a replaced connection, still under way, never puts its key or its socket in place of the newer one's. Afterwards, it creates/retrieves the session's application (handing it the connection key and the connection on creation), extends the session's life, and processes the request (§8). **The message a session is made from is answered, not carried out:** the session was made from the address in it (§15.3), so its events — aimed at views of a session that no longer exists — are not run; it is answered with its `requestId`, as a request carried out, and the client stops waiting for it. A message does not attach its connection to an application that already exists — the handshake did: a message of a replaced connection, still being handled when the reconnection's handshake comes, would otherwise put the dead connection back in place of the live one, and the answers would go to it.
 
-- **What the client gets wrong is discarded, not failed on.** A message that is not one JSON object, or whose `event` is not a list of strings, is discarded with one warning in the log; so is an `event` item out of the `"<vsid>:<integer>"` shape, a view's formData that is not an object, an event code the view does not handle, and a form value its action cannot convert. The session goes on and its user sees no alert — nothing failed on the server. An error alert (`-1`, §10.2) is left for what does fail there.
+- **What the client gets wrong is discarded, not failed on.** A message that is not one of the protocol's (`RemoteProtocol.malformed`: not one JSON object, no valid `requestId` — `-1` only in a handshake —, an `event` that is not a list of strings, a `ping` or `newPage` that is not a boolean, a `clientKey` that is not a string) is discarded with one warning in the log; so is an `event` item out of the `"<vsid>:<integer>"` shape, a view's formData that is not an object, an event code the view does not handle, and a form value its action cannot convert. The session goes on and its user sees no alert — nothing failed on the server. An error alert (`-1`, §10.2) is left for what does fail there.
 
 - **onClose:** disables pings. If the closing connection is **not** the active one (the typical F5 case, in which a new connection replaced the old one), the close is **ignored**, so as not to bring down the freshly reconnected session. Otherwise, it removes the handler and detaches the connection from the application — only that connection: one a reconnection attached meanwhile stays; if then no connection holds the session (it may hold none already: this connection replaced the attached one and closed before its handshake) and the session is **not** authenticated **or** the server is in immediate-release mode → releases the session. A close, the expiry sweep and a client gone to another instance release a session through one step that claims it — together with a connection attaching — takes it out of the registry and releases it: at most one of them releases it, and a reconnection never attaches to a session being torn down. A connection takes the session's handler over (onConnect) and a close removes it in one atomic step each, so a close that comes while a reconnection is taking over is either before it or after it, never between.
 
@@ -232,7 +238,7 @@ Phases:
 1. **Bootstrap** — obtains the `appId` (§5).
 2. **Connecting** — opens the WebSocket.
 3. **Handshake** — sends its key, waits for the server's, derives the connection key (§6). Requests made meanwhile wait.
-4. **Connected** — sends the bootstrap message, receives the initial push, operates.
+4. **Connected** — sends its first message at once (the requests that waited from the first not answered, or a keep-alive), with the bootstrap `storage`; receives the push; operates.
 5. **Reconnecting** — on a drop, applies backoff and reconnects (§15).
 
 A reusable client core must offer, at a minimum: waiting for the next message, or waiting for the response correlated with a specific `requestId` — discarding intermediate messages (whose scopes **have already been applied** to the local scope map before enqueueing, which makes discarding safe). Recommended response and connection timeout: **10 seconds**.
@@ -245,9 +251,9 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
 
 | Field | Type | Meaning |
 |---|---|---|
-| `ping` | `boolean` | Keep-alive. If `true` (the boolean; any other value is not a ping), the server extends the session's life and answers the ping (§9.2); it does **not** process events. |
-| `protocol`, `clientKey` | `number`, `string` | Only in the handshake, the 1st message of a connection (§6). |
-| `requestId` | integer, 0 to 2^53−1 | Monotonically increasing id. Requests with `requestId <= lastRequestId`, or without a valid one (absent, not a number, not whole, out of range), are **discarded** (idempotency/dedup); a value out of range is never rounded, which would take it for a larger id than any to come. |
+| `requestId` | integer, 0 to 2^53−1 (`-1` in a handshake) | In every message. Monotonically increasing id; the page numbers from `0` again when it loads. Requests with `requestId <= lastRequestId` are not run, but a ping among them is answered; a message without a valid one (absent, not a number, not whole, out of range) is **discarded**; a value out of range is never rounded, which would take it for a larger id than any to come. The handshake carries the last one the client saw answered. |
+| `ping` | `boolean` | If `true` (the boolean; any other value makes the message malformed), the server extends the session's life and answers even if nothing changed. In the handshake. |
+| `protocol`, `clientKey`, `path`, `newPage` | `number`, `string`, `string`, `boolean` | Only in the handshake, the 1st message of a connection (§6). |
 | `event` | `string[]` | List of events, each item `"<vsid>:<eventCode>"`. Repeated items are counted. |
 | `"<vsid>"` | `object` | For each vsid present as a top-level key, the value is that view's **formData** (client→server synchronization). |
 | `storage` | `object` | Client storage bootstrap (§14), with `session` / `persistent` / `persistent-secure` sub-objects. |
@@ -258,14 +264,11 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
 
 **Handshake — the first message of every connection (§6):**
 ```json
-{ "protocol": 2, "clientKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE..." }
+{ "requestId": -1, "ping": true, "newPage": true, "protocol": 2,
+  "clientKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...", "path": "product?pr-id=42&sign=AbC123" }
 ```
 
-**Bootstrap — the first message after the handshake answer, which triggers the initial push:**
-```json
-{ "event": [] }
-```
-Optionally with a bootstrap `storage`, ciphered with the connection key, and the address the client is at as the Browser View's `p.path` (`{"7b32e816a191:0": {"p.path": "product?pr-id=42&sign=AbC123"}}`): a host that no longer has the session — released when the connection dropped, expired, or held by another instance — makes it again at that address (followed only when signed) instead of at the root. A host that still has the session ignores the address, and compares the `storage` with its own copy (§14).
+**The first message after the handshake answer** — the requests that waited, or a keep-alive when none did — carries the bootstrap `storage`, ciphered with the connection key. A host that no longer has the session — released when the connection dropped, expired, or held by another instance — makes it again from that message: at the Browser View's `p.path` in it (the page's start), or else at the handshake's `path` (followed only when signed), instead of at the root. A host that still has the session compares the `storage` with its own copy (§14).
 
 **Start / initial route (event `-1` on the Browser View):**
 ```json
@@ -289,9 +292,9 @@ Optionally with a bootstrap `storage`, ciphered with the connection key, and the
 
 An event with no parameter (e.g. the cart's checkout, eventCode `1` on the `CartScope` view, classId `7eb485e5f843`) carries only the `event` item: `{ "requestId": 8, "event": ["7eb485e5f843:3:1"] }`.
 
-**Keep-alive:**
+**Keep-alive** (event `2` on the Browser View, with a request id of its own):
 ```json
-{ "ping": true }
+{ "requestId": 9, "event": ["7b32e816a191:0:2"] }
 ```
 
 ---
@@ -304,7 +307,7 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
 
 | Field | Type | Meaning |
 |---|---|---|
-| `requestId` | 64-bit integer | Echoed when the response corresponds to a request. **Absent** in background flushes (asynchronous push). |
+| `requestId` | 64-bit integer | In every message: the last request the host ran (a background flush included). To a handshake, the higher of that and the handshake's own (`-1` to a new page). |
 | `storage` | `object` | Client storage delta (§14). Per scope → per key → encrypted value (`b64Cipher`) or `null` (removal). |
 | `uri` | `string` | Current navigation fragment/hash (with the `sign` parameter). Sent when navigation happened or the fragment changed. |
 | `scopes` | `object[]` | Array of serialized *dirty* scopes, each whole or as a patch of what changed (`"~": true`). Each object has `"#"` = vsid (§11). |
@@ -332,14 +335,16 @@ Notes:
 - A dirty view whose patch would carry no field (nothing it shows changed since its last write) is left out.
 - A scope's error lives **inside** its fields, not in the envelope: `"error": {"code": 3, "message": {"key": ..., "args": {...}}}`, absent from a whole scope while there is none, and `"error": null` in a patch that clears it.
 
-### 9.2 Ping/Control Envelope
+### 9.2 Control Fields
 
-Sent in response to `{ ping: true }`. Conditional fields:
+Any message may carry them, after `scopes`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `releasedViews` | `string[]` | vsids of views released since the last send (*eager* GC on the client). |
-| `activeViews` | `string[]` | Snapshot of **all** live views. Sent periodically (every ~5 min) for reconciliation/full GC on the client, and in the first write after a connection attaches again (§15.3) — what went to the dead connection, the views it released among them, may never have arrived. Any message may carry it. |
+| `ping` | `boolean` | `true` in the answer to a message with `ping` (the handshake). |
+| `serverKey`, `protocol` | `string`, `number` | In the answer to a handshake (§6). |
+| `releasedViews` | `string[]` | vsids of views released since the last message (*eager* GC on the client). |
+| `activeViews` | `string[]` | Snapshot of **all** live views, in the answer to a handshake on a started session (§15.3) — what went to the dead connection, the views it released among them, may never have arrived. |
 
 ### 9.3 Pending Loads
 
@@ -358,17 +363,17 @@ A client **holds** a navigation's message that says more is coming — one with 
 | `-1` | `onStart(path)` | Boot / initial route. Reads `p.path`, navigates, and resends all views. |
 | `-2` | `onHistoryChanged(path)` | History/hash change (back/forward). Reads `p.path`, navigates. |
 | `1` | `onAlertOk()` | Confirms/dismisses the current alert. |
-| `2` | `onKeepAlive()` | Extends the session's life. (Alternative to the `{ping:true}` message.) |
+| `2` | `onKeepAlive()` | The keep-alive: extends the session's life (§16). |
 
 Events of regular views use codes `>= 0` defined by each view. Negative eventCodes are reserved for the protocol. On the server, each code is that of an event the scope declares as the value of a final field, with the form data names it reads (`public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));`), and the presenter binds on the field itself (`purchases.onOpenReceipt.bind(this::onOpenReceipt)`); a code the scope does not declare, an event no presenter bound, or a value that does not decode is an error of the client. An application may generate its clients' constants from these declarations (the store does: `GenerateViewContract`).
 
 ### 10.2 Alerts (Browser View Fields)
 
-The Browser View scope may carry a server-commanded alert:
-- `alertId`: alert code; `-1` = unexpected error; `0` = none (after OK); any other code is the application's.
-- `alertArgs`: `string[]` of arguments. For the unexpected error, at most one: the cause's message, as the server has it; the client words the alert in its user's language (with the cause, or without it when there is none). What failed and the stack trace stay in the server log. An application's own alert brings its text as its first argument.
+The Browser View scope may carry a server-commanded alert, `alertMessage: {"id": <code>, "args": [<string>...]}`, absent (or `null` in a patch) when there is none:
+- `id`: `-1` = unexpected error; any other code is the application's.
+- `args`: the arguments. For the unexpected error, at most one: the cause's message, as the server has it; the client words the alert in its user's language (with the cause, or without it when there is none). What failed and the stack trace stay in the server log. An application's own alert brings its text as its first argument.
 
-With `alertId != 0`, the client shows the alert and, when it is dismissed, fires event `1` (`onAlertOk`) on the Browser View.
+With an `alertMessage`, the client shows the alert and, when it is dismissed, fires event `1` (`onAlertOk`) on the Browser View, which clears it. The same alert shown again comes as the same value again (the field is drawn again alone, ADR 0056): the client shows it each time the Browser View's scope brings it.
 
 ### 10.3 WebSocket Close Codes
 
@@ -378,7 +383,7 @@ They use the range reserved for applications (`4000–4999`):
 |---|---|---|
 | `4001` | `reload_required` | Invalid/forged `appId`, or a handshake with an invalid `clientKey`. The client **must** discard the persisted `appId` and reload/restart to obtain a new `appId`. |
 | `4002` | `unsupported_protocol` | The handshake did not carry a protocol version the server speaks; it was answered with `{"error": "unsupported-protocol", "protocols": [...]}` (§6.1). The client **must not** reconnect: it tells the user the page (or app) is out of date. |
-| `4003` | `capacity_exceeded` | Server at its session limit. Equivalent to the init endpoint's HTTP `503 {"error":"capacity_exceeded"}`. |
+| `4003` | `capacity_exceeded` | Server at its session limit. Equivalent to the init endpoint's HTTP `503 {"error":"capacity_exceeded"}`. The client reconnects as after any drop, waiting longer each time. |
 | `1011` | `session_not_made` | The session could not be made from the message (its first navigation failed). The client reconnects as after any drop, waiting longer each time; its next bootstrap, with its storage and the address it is at, makes the session again. |
 | `4004` | `session_replaced` | Another connection took the session over — a duplicated tab, another window, the same page reloaded (§7.2). The client **must not** reconnect, which would take the session back from the other: it stops and tells the user that the page was opened elsewhere, to be reloaded to continue there. |
 
@@ -442,12 +447,12 @@ The **server is the authority** over which views exist. The client never creates
   - in an event: the server resynchronizes **all** views at the end of the dispatch, to correct the out-of-sync client. This neutralizes forgery attempts.
 - **Dirty tracking:** marking a view as dirty enqueues it for flushing (immediately while processing a submit; otherwise in the background flush every ~50 ms). What the view writes then is its scope whole, or a patch of what changed since its previous write (§11.1).
 - **Delta collection:** the server atomically takes the dirty views to serialize into `scopes`.
-- **Release:** when a view is removed, its vsid is enqueued and sent as `releasedViews` in the next ping response.
+- **Release:** when a view is removed, its vsid is enqueued and sent as `releasedViews` in the next message, after its scopes.
 
 **On the client (view garbage collector):**
 - Keeps the set of currently **mounted** views (rendered in the UI tree).
 - `release(releasedViews)` — **eager GC (~15 s)**: removes from the local map each vsid released by the server that is **not** mounted.
-- `sweep(activeViews)` — **full sweep (~5 min)**: removes from the local map every vsid that is **not** in `activeViews` **and** is not mounted.
+- `sweep(activeViews)` — **full sweep**, after a handshake on a started session: removes from the local map every vsid that is **not** in `activeViews` **and** is not mounted.
 - General rule: the client only removes a view if (1) it is not on the server's list **and** (2) it is not mounted. The Browser View is never removed.
 
 ---
@@ -522,20 +527,19 @@ The goal is that, for the user, an F5 (or a reconnection) is imperceptible: same
 | Item | Where (browser) | Why |
 |---|---|---|
 | `appId` | browser session storage (key `app_id`) | Survives F5 → allows reusing the **same session** on the server. |
-| request counter | browser session storage (key `req_seq`) | Avoids `requestId` collisions after a reload. |
 | reload mark | browser session storage (key `reloaded_for_4001`) | Set while the page reloads for a refused session (4001): refused again before a handshake, the page is out of date. |
 | session/persistent/secure storage | browser local storages | Reread by the client itself; resent encrypted to the server in the bootstrap. |
 
-The first three keys are the bridge's own, kept outside any namespace. The session scope leaves them out of what it sends and does not write them when the host asks, whatever its namespace (an empty one included).
+The first two keys are the bridge's own, kept outside any namespace. The session scope leaves them out of what it sends and does not write them when the host asks, whatever its namespace (an empty one included).
 
 ### 15.2 Sequence (Browser Mode)
 
 1. The page reloads; the client is rebuilt.
 2. **Retrieves `appId`:** the value in session storage. Since that storage survives F5, the **same `appId`** is reused. A tab with none (a new tab) obtains its own from the init endpoint (§5).
-3. **Retrieves the request counter** → restores the `requestId` sequence.
+3. **Numbers its requests from `0`**, and says `"newPage": true` in its handshakes until one is answered: the host, which ran the requests of the page before under the same session, counts from the start again.
 4. **Security:** the secure storage is decrypted again using the at-rest encryption key persisted locally (which survives F5).
-5. **Reconnects the WebSocket** to `/dispatcher/{appId}`; on open, does the handshake (§6), then sends the bootstrap `storage`, ciphered with the new connection key, and flushes pending requests.
-6. **Restores the route:** derives the `path` from the URL hash and submits `p.path` with event `-1`. The server responds with `uri` (applied as a *replace* in the history).
+5. **Reconnects the WebSocket** to `/dispatcher/{appId}`; on open, does the handshake (§6) with the address it is at, then sends the bootstrap `storage`, ciphered with the new connection key, in its first message.
+6. **Restores the route:** derives the `path` from the URL hash and submits `p.path` with event `-1`. The server responds with `uri`. The first address of the page and the answer to a Back or Forward take the place of the browser's entry (`replaceState`); any other is a new entry (`pushState`), and the address the page is at already adds none. While a Back or Forward waits for its answer, an address in a message that answers an earlier request changes nothing.
 
 ### 15.3 Sequence (Server Side)
 
@@ -547,7 +551,7 @@ The first three keys are the bridge's own, kept outside any namespace. The sessi
    - marks **all** views as dirty, to be written **whole** → the next flush resends **every scope**, complete (§11.1).
 3. **Old (superseded) connection:** the previous connection's `onClose` is ignored if it is no longer the active one, avoiding bringing down the freshly reconnected session.
 4. **If the session expired** (removed by TTL without a connection, released when the connection dropped, or held by another instance): the application is **recreated**, after the handshake, from the bootstrap `storage` and the address in it (`p.path`, or the `event -1` of a new page), reconstituting the state; the message it was made from is answered with its `requestId` and its events are not run (§7.2). If the server is full → `4003 capacity_exceeded`.
-5. **Dedup:** the per-session `lastRequestId` discards requests with an id `<=` the one already processed. Taking an id is one atomic step: the replaced connection, still delivering a request, and the new one, to which the client sent it again, cannot both carry it out. In a recreated session, it restarts at `-1`.
+5. **Dedup:** the per-session `lastRequestId` discards requests with an id `<=` the one already processed; a handshake with `"newPage": true` starts it again at `-1`, and one with `"newPage": false` keeps it, whatever its `requestId`, and its answer tells the page the last request run. Taking an id is one atomic step: the replaced connection, still delivering a request, and the new one, to which the client sent it again, cannot both carry it out. In a recreated session, it restarts at `-1`.
 
 ### 15.4 Reconnection Backoff (Client)
 
@@ -562,7 +566,7 @@ On receiving close `4001 reload_required`, the client **removes** the persisted 
 
 ### 15.6 Reconnection in Non-Browser Clients
 
-A minimal client core may not implement automatic reconnection — in that case, it exposes a hook to clear the scope map and leaves the reconnection policy to each shell. A desktop/mobile shell that wants parity with the browser must: persist the `appId` and the request counter, and on reconnecting redo `init → WS → handshake → bootstrap(storage) → event -1`. Alternatively, it rebuilds the session from scratch via a new init.
+A minimal client core may not implement automatic reconnection — in that case, it exposes a hook to clear the scope map and leaves the reconnection policy to each shell. A desktop/mobile shell that wants parity with the browser must: persist the `appId`, and on reconnecting redo `init → WS → handshake → bootstrap(storage) → event -1`. Alternatively, it rebuilds the session from scratch via a new init.
 
 ---
 
@@ -571,10 +575,9 @@ A minimal client core may not implement automatic reconnection — in that case,
 | Parameter | Value | Side |
 |---|---|---|
 | Automatic WS pings | 15 s | server |
-| Application keep-alive | 15 s (`{ping:true}` message; 80 ms debounce) | client |
+| Application keep-alive | 15 s (event `2` on the Browser View; 80 ms debounce) | client |
 | Background flush (dirty views) | 50 ms | server |
 | Expiration check | 30 s | server |
-| `activeViews` send (sweep) | 5 min | server |
 | Session TTL (default) | 3 min | server |
 | Eager view GC (via `releasedViews`) | ~15 s | client |
 | Response timeout | 10 s | client |
@@ -644,7 +647,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | WebSocket endpoint | `ws(s)://host/dispatcher/{appId}` |
 | WS subprotocol | `wdc` (optional) |
 | Session id endpoint | `GET /api/session/init` → `{"appId": "..."}` |
-| Keys persisted on the client (browser) | `app_id`, `req_seq`, `reloaded_for_4001` (in session storage; never in the session scope) |
+| Keys persisted on the client (browser) | `app_id`, `reloaded_for_4001` (in session storage; never in the session scope) |
 | Storage scopes on the wire | `session`, `persistent`, `persistent-secure` |
 | Storage namespace prefix | `~<shellId>:` (e.g. `~rr:`) |
 | Storage key prefix reserved to `persistent-secure` | `sec.` |
@@ -652,7 +655,8 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Close codes | `1011 session_not_made`, `4001 reload_required`, `4002 unsupported_protocol`, `4003 capacity_exceeded`, `4004 session_replaced` |
 | Capacity response (init) | HTTP `503 {"error":"capacity_exceeded"}` |
 | Protocol version | `2` (handshake field `protocol`) |
-| Handshake | `{"protocol": 2, "clientKey"}` → `{"protocol": 2, "serverKey"}`; refusal `{"error": "unsupported-protocol", "protocols": [2]}` |
+| Handshake | `{"requestId", "ping": true, "newPage", "protocol": 2, "clientKey", "path"}` → `{"requestId", "ping": true, "protocol": 2, "serverKey"}`; refusal `{"requestId", "error": "unsupported-protocol", "protocols": [2]}` |
+| Browser alert | `alertMessage: {"id", "args"}` (`-1` unexpected error) |
 | Key agreement | ECDH P-256, keys as Base64 X.509 SubjectPublicKeyInfo, ephemeral per connection |
 | Key derivation | HKDF-SHA256, salt = UTF-8 `appId`, info = `wdc-cube-remote/aes-256-gcm/v1`, 32 bytes |
 | Ciphered value | AES-256-GCM, 128-bit tag, random 12-byte IV per value, `Base64(IV ‖ ciphertext ‖ tag)` |
@@ -663,7 +667,6 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Client keep-alive | 15 s (80 ms debounce) |
 | Background flush | 50 ms |
 | Expiration check | 30 s |
-| Sweep (`activeViews`) | 5 min |
 | Default TTL | 3 min |
 | Reconnection backoff | `min(2000·n, 120000)` ms |
 | Response/connection timeout | 10 s |

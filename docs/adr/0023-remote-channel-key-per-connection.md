@@ -1,7 +1,7 @@
 # 0023. The remote channel: a key agreed per connection, HMAC signatures, a versioned protocol
 
 - **Date:** 2026-11-26
-- **Status:** Accepted; supersedes the paragraph on the security of the channel of [0014](0014-server-driven-remote-views.md); its protocol version is now 2 ([0040](0040-a-scope-goes-as-a-patch-of-what-changed.md))
+- **Status:** Accepted; supersedes the paragraph on the security of the channel of [0014](0014-server-driven-remote-views.md); its protocol version is now 2 ([0040](0040-a-scope-goes-as-a-patch-of-what-changed.md)); amended by [0058](0058-the-remote-wire-numbers-every-message-and-knows-no-transport.md)
 
 ## Context
 

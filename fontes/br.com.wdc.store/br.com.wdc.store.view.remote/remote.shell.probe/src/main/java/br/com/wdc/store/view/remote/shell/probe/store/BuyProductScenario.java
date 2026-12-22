@@ -68,9 +68,6 @@ public class BuyProductScenario {
         // Reset the database to a known initial state (requires server.devMode=true)
         client.resetDb();
 
-        // Consume the initial asynchronous push (no requestId)
-        client.awaitResponse();
-
         var root = BrowserPresenterClient.get(client).root();
 
         // -- [1] Login --
@@ -171,6 +168,10 @@ public class BuyProductScenario {
         // Home should be active with no sub-view (contentViewId should be null)
         ScenarioAssert.assertNull("No sub-view should be active in Home",
                 home.contentViewId());
+
+        // No unexpected error along the way: the browser shows no alert (alertMessage)
+        ScenarioAssert.assertTrue("No alert should be on screen", !BrowserPresenterClient.get(client)
+                .hasAlert());
     }
 
     /** The items of the receipt; none when it carries no list. */

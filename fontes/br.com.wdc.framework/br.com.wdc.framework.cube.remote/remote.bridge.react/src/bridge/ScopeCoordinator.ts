@@ -1,7 +1,16 @@
-import React from "react"
-
-import { SecretValue, type BrowserScope, type FormMapType, type IViewFactory } from "./types"
-import { CAUTHED, BROWSER_VSID, ON_ALERT_OK, OUTDATED_MESSAGE, REPLACED_MESSAGE } from "./constants"
+import { SecretValue, type BrowserScope, type FormMapType } from "./types"
+import {
+  CAUTHED,
+  CLIENT_ALERT_ID,
+  BROWSER_VSID,
+  INSECURE_MESSAGE,
+  ON_ALERT_OK,
+  ON_HISTORY_CHANGE,
+  ON_KEEP_ALIVE,
+  ON_START,
+  OUTDATED_MESSAGE,
+  REPLACED_MESSAGE,
+} from "./constants"
 import type { ChannelCrypto } from "./ChannelCrypto"
 import { PATCH, ViewScope } from "./ViewScope"
 import { DataSecurity } from "./DataSecurity"
@@ -24,6 +33,11 @@ export type BridgeOptions = {
    * 4004); its OK reloads the page.
    */
   replacedMessage?: string
+  /**
+   * The alert shown when the page can't secure its session: the channel cryptography could not make its key (no Web
+   * Crypto, and a `channelCrypto` that needs it); its OK reloads the page.
+   */
+  insecureMessage?: string
   /** The channel cryptography; by default Web Crypto when the context has it, otherwise a pure JS one. */
   channelCrypto?: ChannelCrypto
 }
@@ -33,6 +47,15 @@ const SESSION_ID_RETRY_MAX_MS = 30_000
 /** How long one request for a session id may take before it is tried again. */
 const SESSION_ID_TIMEOUT_MS = 10_000
 
+/** Why a page stopped: the host refused its version, another tab took its session over, or it can't be secured. */
+export type StopReason = "outdated" | "replaced" | "insecure"
+
+/**
+ * The client side of one remote application: the session id, the WebSocket exchange (through its
+ * `FlushRequestContext`), the history and the scopes the host publishes, by vsid. It knows no UI technology: a view
+ * draws the scope it reads with `viewScope`, and sets the scope's `forceUpdate` to be drawn again (`ReactViews` does it
+ * for React).
+ */
 export class ScopeCoordinator {
   /** The session id: the tab's, kept in its session storage; empty until the host gives a tab with none its own. */
   id: string
@@ -42,7 +65,6 @@ export class ScopeCoordinator {
   /** Persistent-scoped storage: backed by localStorage, survives page reload. */
   readonly persistentStorage: ClientStorage
 
-  readonly viewFactory = new Map<string, IViewFactory>()
   readonly viewMap = new Map<string, ViewScope>()
 
   formMap: FormMapType = {}
@@ -51,8 +73,11 @@ export class ScopeCoordinator {
   path = ""
   baseWebSocketUtl = ""
   private popStateHandler: ((event: PopStateEvent) => void) | null = null
-  navigatingFromPopState = false
-  firstUriResponse = true
+  /**
+   * Whether the next address the host gives is the page's first: it takes the place of the browser's entry (the address
+   * the page was opened at) instead of adding one.
+   */
+  firstAddressDue = true
 
   readonly dataSecurity: DataSecurity
   readonly contextExchanger: FlushRequestContext
@@ -60,6 +85,7 @@ export class ScopeCoordinator {
   readonly viewGarbageCollector: ViewGarbageCollector
   private readonly outdatedMessage: string
   private readonly replacedMessage: string
+  private readonly insecureMessage: string
   private readonly storagesReady: Promise<void>
   private readonly idReady: Promise<void>
   /** Counts each start and stop: a start that resumes after a stop (or a later start) does nothing. */
@@ -69,6 +95,7 @@ export class ScopeCoordinator {
     this.dataSecurity = new DataSecurity(options.channelCrypto)
     this.outdatedMessage = options.outdatedMessage ?? OUTDATED_MESSAGE
     this.replacedMessage = options.replacedMessage ?? REPLACED_MESSAGE
+    this.insecureMessage = options.insecureMessage ?? INSECURE_MESSAGE
 
     this.viewMap.set(BROWSER_VSID, new ViewScope(BROWSER_VSID))
 
@@ -143,63 +170,28 @@ export class ScopeCoordinator {
     return this.baseWebSocketUtl
   }
 
-  registerView(viewId: string, factory: IViewFactory) {
-    this.viewFactory.set(viewId, factory)
-  }
-
-  createView(vsid: string, props?: Record<string, unknown>) {
-    const parts = vsid.split(/:/g)
-    const viewCreator = this.viewFactory.get(parts[0])
-    if (!viewCreator) {
-      throw new Error(`No view registered for viewId: "${parts[0]}"`)
-    }
-
+  /** The scope of a vsid, made empty if the host has not published it yet. */
+  viewScope(vsid: string) {
     let viewScope = this.viewMap.get(vsid)
     if (!viewScope) {
       viewScope = new ViewScope(vsid)
       this.viewMap.set(vsid, viewScope)
     }
-
-    return viewCreator(vsid, props ?? {})
+    return viewScope
   }
 
   connect() {
     this.reconnectController.checkNow()
   }
 
-  bindView<T>(vsid: string) {
-    let viewScope = this.viewMap.get(vsid)
-    if (!viewScope) {
-      viewScope = new ViewScope(vsid)
-      this.viewMap.set(vsid, viewScope)
-    }
-
-    const [, setUpdateCount] = React.useState(0) // NOSONAR: bindView is called from function components only
-    viewScope.forceUpdate = () => setUpdateCount((count) => count + 1)
-
-    React.useEffect(() => {
-      // NOSONAR: bindView is called from function components only
-      this.viewGarbageCollector.mount(vsid)
-      return () => {
-        if (vsid !== BROWSER_VSID) {
-          this.viewGarbageCollector.unmount(vsid)
-        }
-      }
-    }, [])
-
-    return { scope: viewScope.getValues() as T, viewScope }
-  }
-
   onStart() {
     const run = ++this.runs
     const action = async () => {
-      // The secure storages are read before the bootstrap ciphers them, and the connection needs the session id
+      // The secure storages are read before the first message ciphers them, and the connection needs the session id
       await Promise.all([this.storagesReady, this.idReady])
       if (run !== this.runs) {
         return // stopped (or started again) meanwhile
       }
-
-      this.assureContextExchangerIsConnected()
 
       // Listen for browser back/forward using raw popstate
       // (pushState/replaceState do NOT fire popstate — no loop)
@@ -210,17 +202,20 @@ export class ScopeCoordinator {
         const hash = globalThis.location.hash
         const newPath = hash && hash.length > 1 ? hash.substring(1) : "/"
         if (this.path !== newPath) {
-          this.navigatingFromPopState = true
           this.onHistoryChange(newPath)
         }
       }
       globalThis.addEventListener("popstate", this.popStateHandler)
 
+      // the page's address goes in the handshake (`path`) and in its start (`p.path`)
       const hash = globalThis.location.hash
       this.path = hash && hash.length > 1 ? hash.substring(1) : "/"
+      this.firstAddressDue = true
 
       this.setFormField(BROWSER_VSID, "p.path", this.path)
-      this.submit(BROWSER_VSID, -1)
+      this.submit(BROWSER_VSID, ON_START)
+
+      this.assureContextExchangerIsConnected()
     }
 
     action().catch(CAUTHED)
@@ -234,10 +229,20 @@ export class ScopeCoordinator {
     }
   }
 
+  /** The browser went Back or Forward: the host is told the entry's address; its answer takes that entry's place. */
   onHistoryChange(path: string) {
     this.setFormField(BROWSER_VSID, "p.path", path)
-    this.submit(BROWSER_VSID, -2)
+    this.submit(BROWSER_VSID, ON_HISTORY_CHANGE)
+    this.contextExchanger.historyRequested()
   }
+
+  /** The browser view's keep-alive: a request of its own, which the host answers. */
+  onKeepAlive() {
+    this.submit(BROWSER_VSID, ON_KEEP_ALIVE)
+  }
+
+  /** Reloads the page (a test stands in for it). */
+  reloadPage: () => void = () => globalThis.location.reload()
 
   /** Applies the scopes the host sent: a patch (`"~": true`) is merged into what the view has, any other replaces it. */
   applyScopes(scopes: { "#": string; "~"?: boolean }[]) {
@@ -247,12 +252,7 @@ export class ScopeCoordinator {
       }
       const vsid = scope["#"]
 
-      let viewScope = this.viewMap.get(vsid)
-      if (!viewScope) {
-        viewScope = new ViewScope(vsid)
-        this.viewMap.set(vsid, viewScope)
-      }
-
+      const viewScope = this.viewScope(vsid)
       if (scope[PATCH] === true) {
         viewScope.patchValues(scope)
       } else {
@@ -264,7 +264,7 @@ export class ScopeCoordinator {
   submit(vsid: string, eventId: number) {
     if (this.contextExchanger.outdated) {
       if (vsid === BROWSER_VSID && eventId === ON_ALERT_OK) {
-        globalThis.location.reload()
+        this.reloadPage()
       }
       return
     }
@@ -304,29 +304,34 @@ export class ScopeCoordinator {
     this.contextExchanger.open(this.reconnectController.url)
   }
 
+  /** Whether the page stopped: nothing more goes out, and the browser view's alert says why. */
+  get outdated() {
+    return this.contextExchanger.outdated
+  }
+
   /**
-   * The bridge stopped: the host refused its protocol version, or another tab took its session over. The browser view
-   * alerts that the page must be reloaded, saying why.
+   * The bridge stopped: the host refused its protocol version, another tab took its session over, or the session
+   * can't be secured. The browser view alerts that the page must be reloaded, saying why.
    */
-  showOutdated(replaced = false) {
+  showOutdated(reason: StopReason) {
     const view = this.viewMap.get(BROWSER_VSID)
     if (!view) {
       return
     }
     const scope = view.getValues() as BrowserScope
-    scope.outdated = true
-    scope.error = undefined
+    const text =
+      reason === "replaced" ? this.replacedMessage : reason === "insecure" ? this.insecureMessage : this.outdatedMessage
+    delete scope.error
     scope.submitting = false
-    scope.alertId = -1
-    scope.alertArgs = [replaced ? this.replacedMessage : this.outdatedMessage]
+    scope.alertMessage = { id: CLIENT_ALERT_ID, args: [text] }
     view.forceUpdate()
   }
 
   /**
-   * Builds the bootstrap `storage` map, the first message after the handshake answer.
-   * All values are ciphered with the connection key.
+   * What the page keeps, for the first message after a handshake: each scope's entries, ciphered with the connection's
+   * key; `null` when nothing is kept.
    */
-  async buildBootstrapStorage(): Promise<Record<string, unknown> | null> {
+  async storageForTheHost(): Promise<Record<string, unknown> | null> {
     const result: Record<string, unknown> = {}
 
     const addScope = async (scopeName: string, storage: ClientStorage) => {

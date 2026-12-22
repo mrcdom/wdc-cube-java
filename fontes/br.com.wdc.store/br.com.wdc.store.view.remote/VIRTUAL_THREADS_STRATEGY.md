@@ -73,7 +73,7 @@ The session limits come from `application.toml` (`RemoteHostBootstrap`): `server
 
 ## Cryptography
 
-The handshake work runs on the same virtual thread as the message that carries it: an ECDH P-256 agreement and an HKDF derivation per connection (`DispatcherController`), and the AES-GCM operations on the storage values and sensitive parameters. There is no separate executor for them.
+The handshake work runs on the same virtual thread as the message that carries it: an ECDH P-256 agreement and an HKDF derivation per connection (`RemoteDispatcher`), and the AES-GCM operations on the storage values and sensitive parameters. There is no separate executor for them.
 
 ## Monitoring
 

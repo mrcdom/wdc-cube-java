@@ -215,6 +215,11 @@
 			</dependency>
 			<dependency>
 				<groupId>io.github.mrcdom.wdc.java</groupId>
+				<artifactId>framework-cube-remote-backend-javalin</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.mrcdom.wdc.java</groupId>
 				<artifactId>framework-cube-remote-bridge-java</artifactId>
 				<version>${project.version}</version>
 			</dependency>

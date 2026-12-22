@@ -101,6 +101,7 @@ The modules are published as `io.github.mrcdom.wdc.java:framework-*` (namespace 
 | `br.com.wdc.framework.api.server` | `framework-api-server` |
 | `br.com.wdc.framework.cube` | `framework-cube` |
 | `br.com.wdc.framework.cube.remote/remote.backend` | `framework-cube-remote-backend` |
+| `br.com.wdc.framework.cube.remote/remote.backend.javalin` | `framework-cube-remote-backend-javalin` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.java` | `framework-cube-remote-bridge-java` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.teavm` | `framework-cube-remote-bridge-teavm` |
 

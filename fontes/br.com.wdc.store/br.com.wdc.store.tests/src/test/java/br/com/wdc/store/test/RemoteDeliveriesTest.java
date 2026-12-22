@@ -26,7 +26,7 @@ import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
-import br.com.wdc.framework.cube.remote.RemoteHostModule;
+import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.test.util.RemoteChannelListener;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
@@ -103,7 +103,7 @@ public class RemoteDeliveriesTest {
                     .join();
             try {
                 var pair = ChannelCrypto.newKeyPair();
-                ws.sendText("{\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
+                ws.sendText("{\"requestId\":-1,\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
                         + "\"}", true)
                         .join();
                 var serverKey = JsonParser.parseString(listener.next())
@@ -136,7 +136,8 @@ public class RemoteDeliveriesTest {
                 var settled = nextMatching(listener, m -> m.has("pending") && !m.get("pending")
                         .getAsBoolean());
                 assertNotNull("a message says nothing more is coming", settled);
-                assertFalse(settled.has("requestId"));
+                assertEquals("it answers no request: it names the last one run", 2, settled.get("requestId")
+                        .getAsLong());
             } finally {
                 ws.abort();
             }

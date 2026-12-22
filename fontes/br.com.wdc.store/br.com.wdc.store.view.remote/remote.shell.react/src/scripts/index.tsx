@@ -26,6 +26,7 @@ document.documentElement.lang = LANGUAGE
 bridge.configure("~rr:", {
   outdatedMessage: t("connection.outdatedPage"),
   replacedMessage: t("connection.replacedPage"),
+  insecureMessage: t("connection.insecurePage"),
 })
 
 bridge.registerComponents(

@@ -1,9 +1,9 @@
-package br.com.wdc.framework.cube.remote;
+package br.com.wdc.framework.cube.remote.javalin;
 
 import br.com.wdc.framework.commons.util.Defer;
-import br.com.wdc.framework.cube.remote.javalin.DispatcherController;
-import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController;
-import br.com.wdc.framework.cube.remote.javalin.SessionInitController;
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
+import br.com.wdc.framework.cube.remote.RemoteApplication;
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import io.javalin.config.JavalinConfig;
 
 /**

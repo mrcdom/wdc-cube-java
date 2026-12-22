@@ -4,7 +4,7 @@ Server-side infrastructure for the **Cube MVP** remote presentation protocol. Pr
 
 ## Responsibility
 
-Manages the lifecycle of remote sessions (security handshake, event reception, scope serialization, delta delivery) by exposing HTTP/WebSocket endpoints via **Javalin 7.2**. The concrete application implements `RemoteApplication` and delegates to a `RemoteApplicationSupport` it holds (`getSupport()`). This module is the remote host's rendering technology: every scope is drawn by a remote view (`RemoteViewImpl`) identified by its `CLASS_ID`, made the first time a scope that holds it is written; the presenters never deal with views.
+Manages the lifecycle of remote sessions (security handshake, event reception, scope serialization, delta delivery) with no transport of its own: the `RemoteDispatcher` sees each socket as a `WebSocketConnection`, which the WebSocket route of a given server adapts (`remote.backend.javalin`, for Javalin). The concrete application implements `RemoteApplication` and delegates to a `RemoteApplicationSupport` it holds (`getSupport()`). This module is the remote host's rendering technology: every scope is drawn by a remote view (`RemoteViewImpl`) identified by its `CLASS_ID`, made the first time a scope that holds it is written; the presenters never deal with views.
 
 ## Main Classes
 
@@ -14,25 +14,24 @@ Manages the lifecycle of remote sessions (security handshake, event reception, s
 | `RemoteApplicationSupport` | Per-session infrastructure the application delegates to: view map (by id, and `viewOf(scope)` by scope), dirty tracking, event dispatch, history signing, client storage, JSON delta response generation |
 | `RemoteApplicationRegistry` | Registry of instances per session; creates, looks up and removes `RemoteApplication` by `sessionId`; enforces a capacity limit. For an application that measures or runs as several instances, it tells of each client message handled (`onMessage`) and of each session made here (`onCreated`), and releases a session no socket holds (`releaseIdle`) |
 | `RemoteViewImpl` | The remote view of a scope (made by `forScope`, by `CLASS_ID`): installs itself as the scope's updater; `update()` marks it dirty, `resend()` marks it dirty to go whole; `syncClientToServer()` and `submit()` go to the scope's skeleton; `writeScope()` serializes the scope — whole the first time, after `Scope.update()` and after `resend()`, otherwise as a patch of the props changed since its previous write, or nothing when none did — and releases the views its fields written referred to the last time and no longer do (a view is released once no view refers to it, with the views it referred to in turn); `release()` takes the updater back and puts the id in `releasedViews` for the client |
-| `RemoteBrowserPresenter` | Presenter of the client's root "browser" view (fixed vsid `7b32e816a191:0`): start (`-1`) and history (`-2`) navigation, alerts (`1`), keep-alive (`2`); its `BrowserScope` holds the root presenter's scope in `content`. The unexpected-error alert (`-1`, `alertUnexpectedError`) carries only the cause's message, which the client words in its user's language |
+| `RemoteDispatcher` | The protocol's socket side, transport-free: `connected`, `received` and `closed` for each `WebSocketConnection`; validates the `appId`, takes the session over (closing the replaced socket with 4004), answers the handshake (ECDH P-256 + HKDF), refuses what comes before one (4002), discards malformed messages, makes the session from the first message after its handshake (1011 when it cannot, 4003 when full) and hands the rest to the application |
+| `WebSocketConnection` | A socket as the dispatcher sees it: `id()`, `sendText`, `close(code, reason)`, `clientIp()` |
+| `RemoteProtocol` | The wire's constants (version, close codes, `-1` for a new page) and readers (`requestIdOf`, `isHandshake`, `isNewPage`, `malformed`) |
+| `RemoteBrowserPresenter` | Presenter of the client's root "browser" view (fixed vsid `7b32e816a191:0`): start (`-1`) and history (`-2`) navigation, alerts (`1`, the `alertMessage` field, `{id, args}`), keep-alive (`2`); its `BrowserScope` holds the root presenter's scope in `content`. The unexpected-error alert (`-1`, `alertUnexpectedError`) carries only the cause's message, which the client words in its user's language |
 | `ScopeSerializer` | Serializes a scope to JSON via reflection (for each dirty view): whole the first time, then as a patch (`"~": true`) of the props changed since the view's previous write; a scope inside it goes out as `"<field>ViewId"`, a list of scopes as `"<field>ViewIds"` |
 | `RemoteAppSecurity` | HMAC-SHA256 signing (`[remote] signingKey`) of the `appId` (`newSessionId`, `isSessionId`) and of the navigation address (`sign`, `verify`, constant-time) |
-| `RemoteDataSecurity` | The key the current connection agreed on (ECDH P-256 + HKDF, in `DispatcherController`'s handshake), and the AES-GCM ciphering of sensitive values with an IV per value |
-| `RemoteHostModule` | Configures the module in the container (wiring) |
+| `RemoteDataSecurity` | The key the current connection agreed on (ECDH P-256 + HKDF, in the `RemoteDispatcher`'s handshake), and the AES-GCM ciphering of sensitive values with an IV per value |
 | `CapacityExceededException` | Thrown when the maximum number of concurrent sessions is reached |
 
-### Javalin Controllers
+The HTTP and WebSocket routes for Javalin are in [`remote.backend.javalin`](../remote.backend.javalin/README.md).
 
-| Class | Responsibility |
-|-------|----------------|
-| `DispatcherController` | WebSocket `ws://.../dispatcher/{appId}` — validates the `appId`, receives shell events, runs dispatch, returns the scope delta |
-| `SessionInitController` | `GET /api/session/init` (and `/{ctx}/api/session/init`) — returns a new `{appId}` to each client (a browser tab with none, a desktop or mobile application); HTTP 503 when the server is at capacity |
-| `IndexHtmlController` | `before` handler on `/{ctx}/index.html` — anti-cache headers |
+## Conformance
+
+`HostConformanceTest` runs the host fixtures (`../conformance/host`) against the `RemoteDispatcher` with a conformance application, in the process. The test jar carries that application and the fixture matcher, for the transport modules' runners.
 
 ## Dependencies
 
 - `framework-cube` — Cube MVP engine (`Scope`, presenters)
-- `io.javalin:javalin` 7.2.4 — HTTP/WebSocket
 - `com.google.code.gson` — JSON serialization
 - `org.apache.commons:commons-lang3`
 - `commons-codec` — Base64/Hex encoding for crypto

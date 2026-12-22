@@ -3,7 +3,8 @@ import type { ScopeCoordinator } from "./ScopeCoordinator"
 /**
  * ViewScope GC driven by server authority.
  *
- * The server periodically reports (via the ping response) which views are active.
+ * The server tells which views it released (`releasedViews`, in any message), and which are active (`activeViews`, in
+ * the answer to a handshake on a started session, with every view whole).
  * The client removes from the viewMap any view that:
  *   1. is NOT in the server's list
  *   2. is NOT mounted (no active bindView)
@@ -25,7 +26,7 @@ export class ViewGarbageCollector {
   }
 
   /**
-   * Removes specific views the server has released (eager GC, ~15s).
+   * Removes specific views the server has released .
    * Only removes a view that is not mounted.
    */
   release(releasedViews: string[]) {
@@ -38,7 +39,7 @@ export class ViewGarbageCollector {
 
   /**
    * Full reconciliation: removes any view not listed by the server
-   * and not mounted (full sweep, ~5min).
+   * and not mounted (full sweep).
    */
   sweep(activeViews: string[]) {
     const serverActive = new Set(activeViews)

@@ -20,7 +20,7 @@ import io.javalin.Javalin;
 import io.javalin.websocket.WsContext;
 
 /**
- * A navigation held while its loads are pending (protocol §9.3) is let go of {@link HostClientSession#HOLD_LIMIT} after
+ * A navigation held while its loads are pending is let go of {@link HostClientSession#HOLD_LIMIT} after
  * it arrived when nothing says the loads are answered: an answer awaited by its request id still comes.
  */
 public class PendingHoldTest {
@@ -38,11 +38,7 @@ public class PendingHoldTest {
             config.routes.get("/api/session/init", ctx -> ctx.contentType("application/json").result("{\"appId\":\"" + APP_ID + "\"}"));
             config.routes.ws("/dispatcher/{id}", ws -> {
                 ws.onConnect(connection::complete);
-                ws.onMessage(ctx -> {
-                    if (!ctx.message().contains("\"ping\"")) {
-                        sent.add(ctx.message());
-                    }
-                });
+                ws.onMessage(ctx -> sent.add(ctx.message()));
             });
         }).start("127.0.0.1", 0);
     }
@@ -57,20 +53,20 @@ public class PendingHoldTest {
 
     @Test
     public void aHeldAnswerComesAfterTheHoldLimit() throws Exception {
-        var connecting = CompletableFuture.supplyAsync(() -> {
-            try {
-                return HostClient.connect("http://127.0.0.1:" + host.port());
-            } catch (Exception failed) {
-                throw new IllegalStateException(failed);
-            }
-        });
+        client = HostClient.open(new HostClient.Options("http://127.0.0.1:" + host.port()));
         var ws = connection.get(5, TimeUnit.SECONDS);
-        var hello = JsonParser.parseString(sent.poll(5, TimeUnit.SECONDS)).getAsJsonObject();
+        var hello = JsonParser.parseString(sent.poll(5, TimeUnit.SECONDS))
+                .getAsJsonObject();
         assertTrue(hello.has("clientKey"));
         var pair = ChannelCrypto.newKeyPair();
-        ws.send("{\"protocol\":2,\"serverKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}");
-        client = connecting.get(5, TimeUnit.SECONDS);
-        sent.poll(5, TimeUnit.SECONDS); // the bootstrap
+        ws.send("{\"requestId\":-1,\"ping\":true,\"protocol\":2,\"serverKey\":\""
+                + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}");
+        var start = JsonParser.parseString(sent.poll(5, TimeUnit.SECONDS))
+                .getAsJsonObject();
+        assertEquals(client.startRequestId(), start.get("requestId")
+                .getAsLong());
+        ws.send("{\"requestId\":" + client.startRequestId() + ",\"uri\":\"start\"}");
+        client.awaitResponseFor(client.startRequestId(), Duration.ofSeconds(5));
 
         long requestId = client.submit("c8a1f0e2b7d4:5", 3, Map.of());
         long before = System.nanoTime();
@@ -81,7 +77,8 @@ public class PendingHoldTest {
         long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - before);
 
         assertEquals("home", answer.uri());
-        assertEquals("Product A", client.scope("c8a1f0e2b7d4:5").getString("name"));
+        assertEquals("Product A", client.scope("c8a1f0e2b7d4:5")
+                .getString("name"));
         assertTrue("held for " + waited + " ms", waited >= HostClientSession.HOLD_LIMIT.toMillis() - 50);
     }
 }

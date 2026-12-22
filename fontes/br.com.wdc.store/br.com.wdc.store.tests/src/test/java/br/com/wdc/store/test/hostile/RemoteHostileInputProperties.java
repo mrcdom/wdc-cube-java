@@ -16,7 +16,7 @@ import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
-import br.com.wdc.framework.cube.remote.RemoteHostModule;
+import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.test.util.HostErrorLog;
 import br.com.wdc.store.test.util.RemoteChannelListener;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -87,11 +87,11 @@ class RemoteHostileInputProperties {
                 .join();
         try {
             var pair = ChannelCrypto.newKeyPair();
-            ws.sendText("{\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
+            ws.sendText("{\"requestId\":-1,\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
                     + "\"}", true).join();
             var serverKey = JsonParser.parseString(listener.next()).getAsJsonObject().get("serverKey").getAsString();
             var key = ChannelCrypto.deriveKey(pair.getPrivate(), ChannelCrypto.decodePublicKey(serverKey), appId);
-            ws.sendText("{\"event\":[]}", true).join();
+            ws.sendText("{\"requestId\":0,\"event\":[]}", true).join();
             listener.next();
             ws.sendText("{\"requestId\":1,\"event\":[\"" + BROWSER + ":-1\"],\"" + BROWSER
                     + "\":{\"p.path\":\"\"}}", true).join();
@@ -247,11 +247,15 @@ class RemoteHostileInputProperties {
                 .ofMaxSize(6);
     }
 
-    /** A message with the protocol's fields, and now and then a field of the handshake or the storage out of place. */
+    /**
+     * A message with the protocol's fields, and now and then a field of the handshake or the storage out of place. A
+     * {@code clientKey} makes a message a handshake, whose unreadable key closes the socket with 4001, as the protocol
+     * says: it is left out, and so the version alone comes.
+     */
     static Arbitrary<String> structuredWithExtras() {
         var extras = Arbitraries.of("", "\"ping\":true", "\"ping\":\"yes\"", "\"storage\":{\"session\":1}",
                 "\"storage\":\"x\"", "\"storage\":{\"persistent\":{\"cart\":\"\\ud800\"}}",
-                "\"protocol\":2,\"clientKey\":\"AAAA\"", "\"protocol\":3");
+                "\"protocol\":3");
         return Combinators.combine(structured(), extras)
                 .as((s, extra) -> extra.isEmpty() ? s
                         : s.equals("{}") ? "{" + extra + "}" : s.substring(0, s.length() - 1) + "," + extra + "}");

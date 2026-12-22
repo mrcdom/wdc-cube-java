@@ -9,7 +9,7 @@ Remote communication protocol for the Cube MVP engine, allowing **thin clients**
 ```mermaid
 graph LR
     subgraph Server
-        Host["remote.backend<br/>(Javalin + WebSocket)"]
+        Host["remote.backend<br/>(RemoteDispatcher)<br/>+ remote.backend.javalin"]
         App["RemoteApplication"]
         Skel["CubeSkeleton"]
     end
@@ -32,7 +32,8 @@ graph LR
 
 | Submodule | Language | Description |
 |-----------|----------|-------------|
-| `remote.backend` | Java 21 | Server — `RemoteApplication`, `RemoteApplicationSupport`, `ScopeSerializer`, Javalin controllers (WebSocket + HTTP index) |
+| `remote.backend` | Java 21 | Server — `RemoteDispatcher` (the socket side, transport-free), `RemoteApplication`, `RemoteApplicationSupport`, `ScopeSerializer` |
+| `remote.backend.javalin` | Java 21 | The host's routes for Javalin — `DispatcherController` (WebSocket), `SessionInitController`, `IndexHtmlController`, `RemoteHostModule` |
 | `remote.bridge.java` | Java 21 | Java bridge (fat client) — `HostClient`, `HostClientSession`, `AbstractPresenterClient`, protocol 2 handshake (ECDH P-256, AES-GCM); used by `remote.shell.probe` and `remote.shell.swt` |
 | `remote.bridge.react` | TypeScript/React | React thin-client bridge — `ScopeCoordinator`, reconnection, data security, view GC |
 | `remote.bridge.teavm` | Java (TeaVM) | TeaVM thin-client bridge — same logic as React, compiled to JavaScript via TeaVM |
@@ -47,15 +48,12 @@ Main server-side classes:
 | Class | Responsibility |
 |-------|----------------|
 | `RemoteApplication` | Contract for remote apps — authentication, WS session, lifecycle |
-| `RemoteApplicationSupport` | Delegated infrastructure — manages id, WsContext, expiration |
+| `RemoteApplicationSupport` | Delegated infrastructure — manages id, the attached `WebSocketConnection`, request numbering, expiration |
 | `RemoteApplicationRegistry` | Registers and looks up active `RemoteApplication` instances |
-| `RemoteBrowserPresenter` | Presenter of the thin client's "browser" (alert, start, history, keep-alive): a `BrowserScope` with `CLASS_ID` and the events it declares (`onStart`/`onHistoryChanged` on the reserved codes -1/-2), like the others; its view has the fixed id `7b32e816a191:0` and the scope holds the root presenter's scope in `content` |
+| `RemoteDispatcher` | The socket side of the protocol, with no transport: handshake, refusals, session making, close codes |
+| `RemoteBrowserPresenter` | Presenter of the thin client's "browser" (alert, `alertMessage`, start, history, keep-alive): a `BrowserScope` with `CLASS_ID` and the events it declares (`onStart`/`onHistoryChanged` on the reserved codes -1/-2), like the others; its view has the fixed id `7b32e816a191:0` and the scope holds the root presenter's scope in `content` |
 | `RemoteViewImpl` | The remote view of a scope (`forScope`, by `CLASS_ID`): serializes the scope (whole, then patches of what changed), forwards events to the scope's skeleton, and releases the views it no longer refers to when written again |
 | `ScopeSerializer` | Serializes the scope → JSON via reflection, whole or as a patch of the props changed since a stamp (`"~": true`); a scope inside it is emitted as `"<field>ViewId"`, a list of scopes as `"<field>ViewIds"` |
-| `RemoteHostModule` | Javalin module that registers the WS and HTTP routes |
-| `DispatcherController` | WebSocket controller — receives events and dispatches them to the `CubeSkeleton` |
-| `IndexHtmlController` | `before` handler on `/{ctx}/index.html`: anti-cache headers |
-| `SessionInitController` | `GET /api/session/init` → `{appId}`, a new session id for each client, browser pages included |
 | `RemoteAppSecurity` / `RemoteDataSecurity` | Session and data security |
 
 ---
@@ -98,10 +96,10 @@ Java/TeaVM equivalent of the React bridge:
 ## Maven Coordinates
 
 ```xml
-<!-- Backend (server) -->
+<!-- Backend (server), with its Javalin routes -->
 <dependency>
     <groupId>io.github.mrcdom.wdc.java</groupId>
-    <artifactId>framework-cube-remote-backend</artifactId>
+    <artifactId>framework-cube-remote-backend-javalin</artifactId>
     <version>2.0.0</version>
 </dependency>
 

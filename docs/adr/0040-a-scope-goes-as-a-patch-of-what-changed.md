@@ -1,7 +1,7 @@
 # 0040. A scope goes as a patch of what changed
 
 - **Date:** 2026-12-17
-- **Status:** Accepted; amends [0023](0023-remote-channel-key-per-connection.md) (the protocol version is 2)
+- **Status:** Accepted; amends [0023](0023-remote-channel-key-per-connection.md) (the protocol version is 2); amended by [0058](0058-the-remote-wire-numbers-every-message-and-knows-no-transport.md)
 
 ## Context
 

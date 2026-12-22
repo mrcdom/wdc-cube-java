@@ -13,18 +13,18 @@ public class RequestIdTest {
 
     @Test
     public void aWholeNumberInRange_isTheId() {
-        assertEquals("the first request of a page", Long.valueOf(0), RemoteApplicationSupport.requestIdOf(0.0));
-        assertEquals(Long.valueOf(1), RemoteApplicationSupport.requestIdOf(1.0));
-        assertEquals(Long.valueOf(42), RemoteApplicationSupport.requestIdOf(42L));
-        assertEquals(Long.valueOf(RemoteApplicationSupport.MAX_REQUEST_ID),
-                RemoteApplicationSupport.requestIdOf((double) RemoteApplicationSupport.MAX_REQUEST_ID));
+        assertEquals("the first request of a page", Long.valueOf(0), RemoteProtocol.requestIdOf(0.0));
+        assertEquals(Long.valueOf(1), RemoteProtocol.requestIdOf(1.0));
+        assertEquals(Long.valueOf(42), RemoteProtocol.requestIdOf(42L));
+        assertEquals(Long.valueOf(RemoteProtocol.MAX_REQUEST_ID),
+                RemoteProtocol.requestIdOf((double) RemoteProtocol.MAX_REQUEST_ID));
     }
 
     @Test
     public void anythingElse_isNoId() {
         for (Object value : new Object[] { null, -1.0, -0.5, 1.5, 1e20, Double.NaN, Double.POSITIVE_INFINITY,
                 (double) (1L << 53), "7", true }) {
-            assertNull(String.valueOf(value), RemoteApplicationSupport.requestIdOf(value));
+            assertNull(String.valueOf(value), RemoteProtocol.requestIdOf(value));
         }
     }
 }

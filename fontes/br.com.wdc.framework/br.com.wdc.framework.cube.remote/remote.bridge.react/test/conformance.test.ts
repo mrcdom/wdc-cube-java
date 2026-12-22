@@ -1,7 +1,7 @@
 /**
  * Runs the client fixtures of the remote protocol (conformance/client/*.json, see conformance/README.md) against
- * the bridge, with a fake WebSocket the test drives as the host. Each fixture runs with both channel cryptography
- * implementations: Web Crypto and the pure JS one for plain HTTP.
+ * the bridge, with a fake WebSocket the runner drives as the host and a fake tab history. Each fixture runs with both
+ * channel cryptography implementations: Web Crypto and the pure JS one for plain HTTP.
  */
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -9,15 +9,19 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 import { ScopeCoordinator } from "@/bridge/ScopeCoordinator"
 import { type ChannelCrypto, NobleChannelCrypto, WebChannelCrypto } from "@/bridge/ChannelCrypto"
-import { BROWSER_VSID, ON_ALERT_OK, OUTDATED_MESSAGE } from "@/bridge/constants"
-import type { BrowserScope } from "@/bridge/types"
 import type { ClientStorage } from "@/bridge/ClientStorage"
-import { FakeWebSocket, HostKeys, hostCipher, isPing, waitFor } from "./remote-host"
+import type { FakeHistory } from "./browser-globals"
+import { FixtureMatcher } from "./fixture-matcher"
+import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, waitFor, withoutKeepAlives } from "./remote-host"
 
-const FIXTURES = join(__dirname, "..", "..", "conformance", "client")
+/** The client fixtures; `CONFORMANCE_CLIENT_FIXTURES` names another folder of them (a mutated copy, say). */
+const FIXTURES = process.env.CONFORMANCE_CLIENT_FIXTURES ?? join(__dirname, "..", "..", "conformance", "client")
+/** How long `expectNothingSent` watches the socket. */
 const QUIET_MS = 300
+/** How long `expectReconnect` waits for the new socket: the second attempt in a row waits 4 s. */
+const RECONNECT_WAIT_MS = 8000
 
-type Step = Record<string, unknown>
+type Step = Record<string, any>
 type Fixture = { description: string; steps: Step[] }
 
 const fixtures = readdirSync(FIXTURES)
@@ -25,188 +29,254 @@ const fixtures = readdirSync(FIXTURES)
   .sort()
   .map((name) => ({ name, fixture: JSON.parse(readFileSync(join(FIXTURES, name), "utf8")) as Fixture }))
 
-const cryptos: [string, () => ChannelCrypto][] = [
-  ["Web Crypto", () => new WebChannelCrypto(crypto.subtle)],
-  ["pure JS", () => new NobleChannelCrypto()],
+/**
+ * The channel cryptography of each run, for a page with Web Crypto or without it (`noWebCrypto`). The pure JS one is
+ * what the bridge takes where Web Crypto is missing (ADR 0023): with it a page without Web Crypto secures its session,
+ * so the fixtures of a page that can't (`noWebCrypto`) run with Web Crypto alone, which then has no `crypto.subtle`.
+ */
+const cryptos: { name: string; make: (noWebCrypto: boolean) => ChannelCrypto | null }[] = [
+  {
+    name: "Web Crypto",
+    make: (noWebCrypto) => new WebChannelCrypto(noWebCrypto ? (undefined as unknown as SubtleCrypto) : crypto.subtle),
+  },
+  { name: "pure JS", make: (noWebCrypto) => (noWebCrypto ? null : new NobleChannelCrypto()) },
 ]
 
-// :: Matching (conformance/README.md → Matching)
+const history = () => globalThis.history as unknown as FakeHistory
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function matches(expected: unknown, actual: unknown, path = "$"): string | null {
-  if (expected === "$any") {
-    return actual === undefined ? `${path}: missing` : null
-  }
-  if (expected === "$string") {
-    return typeof actual === "string" ? null : `${path}: not a string`
-  }
-  if (expected === "$number") {
-    return typeof actual === "number" ? null : `${path}: not a number`
-  }
-  if (Array.isArray(expected)) {
-    if (!Array.isArray(actual) || actual.length !== expected.length) {
-      return `${path}: not an array of ${expected.length}`
+/** Waits until `check` stops throwing, then checks once more, so that a failure says what was there. */
+async function eventually(check: () => void, timeoutMs = 3000) {
+  await waitFor(() => {
+    try {
+      check()
+      return true
+    } catch {
+      return false
     }
-    for (let i = 0; i < expected.length; i++) {
-      const failure = matches(expected[i], actual[i], `${path}[${i}]`)
-      if (failure) {
-        return failure
-      }
-    }
-    return null
-  }
-  if (expected !== null && typeof expected === "object") {
-    const contains = (expected as Record<string, unknown>)["$contains"]
-    if (contains !== undefined) {
-      return Array.isArray(actual) && actual.some((item) => matches(contains, item) === null)
-        ? null
-        : `${path}: no element matches`
-    }
-    if (actual === null || typeof actual !== "object") {
-      return `${path}: not an object`
-    }
-    for (const [key, value] of Object.entries(expected)) {
-      const field = (actual as Record<string, unknown>)[key]
-      if (value === "$absent") {
-        if (field !== undefined) {
-          return `${path}.${key}: present`
-        }
-        continue
-      }
-      const failure = matches(value, field, `${path}.${key}`)
-      if (failure) {
-        return failure
-      }
-    }
-    return null
-  }
-  return Object.is(expected, actual) ? null : `${path}: ${JSON.stringify(actual)} != ${JSON.stringify(expected)}`
+  }, timeoutMs).catch(() => undefined)
+  check()
 }
 
 // :: Runner
 
 class ClientRunner {
-  readonly app: ScopeCoordinator
+  private readonly matcher = new FixtureMatcher()
+  private app: ScopeCoordinator | null = null
+  private socket: FakeWebSocket | null = null
+  /** How many of the socket's messages the steps read. */
   private consumed = 0
-  private clientKey: string | null = null
+  /** The key of the socket's connection, once its handshake was answered. */
   private key: Buffer | null = null
+  private reloaded = false
+  /** The history's length when the page started. */
+  private historyBase = 0
 
-  constructor(channelCrypto: ChannelCrypto) {
-    this.app = new ScopeCoordinator("~cf:", { channelCrypto })
-    started.push(this.app)
+  constructor(private readonly makeCrypto: (noWebCrypto: boolean) => ChannelCrypto | null) {}
+
+  private client() {
+    if (!this.app) throw new Error("no page started")
+    return this.app
   }
 
-  private socket() {
-    const socket = FakeWebSocket.latest()
-    if (!socket) {
-      throw new Error("The client opened no connection")
-    }
-    return socket
+  private current() {
+    if (!this.socket) throw new Error("the client opened no connection")
+    return this.socket
   }
 
-  /** The messages sent since the last one consumed, keep-alives left out. */
-  private unread() {
-    return this.socket()
-      .sent.slice(this.consumed)
-      .filter((message) => !isPing(message))
-  }
-
+  /** The next message the client sent, keep-alives left out, its storage deciphered. */
   private nextSent() {
-    const sent = this.socket().sent
+    const sent = this.current().sent
     while (this.consumed < sent.length) {
-      const message = sent[this.consumed++]
-      if (!isPing(message)) {
-        return message
+      const message = withoutKeepAlives(sent[this.consumed++])
+      if (message) {
+        return this.storagePlain(message)
       }
     }
     return undefined
   }
 
-  private substitute(value: unknown): unknown {
-    if (value === "$serverKey") {
-      const host = new HostKeys()
-      this.key = host.deriveKey(this.clientKey!, this.app.id)
-      return host.serverKey
+  /** The message with its `storage` values deciphered with the connection's key: a fixture names them in clear. */
+  private storagePlain(message: Record<string, unknown>) {
+    const storage = message.storage as Record<string, Record<string, string>> | undefined
+    if (!storage) {
+      return message
     }
-    if (typeof value === "string" && value.startsWith("$cipher:")) {
-      expect(this.key, "$cipher before $serverKey").not.toBeNull()
-      return hostCipher(this.key!, value.substring("$cipher:".length))
-    }
-    if (Array.isArray(value)) {
-      return value.map((item) => this.substitute(item))
-    }
-    if (value !== null && typeof value === "object") {
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, this.substitute(v)]))
-    }
-    return value
+    if (!this.key) throw new Error("storage sent before the handshake was answered")
+    const key = this.key
+    const plain = Object.fromEntries(
+      Object.entries(storage).map(([scope, entries]) => [
+        scope,
+        Object.fromEntries(Object.entries(entries).map(([name, value]) => [name, hostDecipher(key, value)])),
+      ]),
+    )
+    return { ...message, storage: plain }
   }
 
-  private storage(scope: string): ClientStorage {
+  /** What the host sends: `$serverKey` a new host key, the `storage` values ciphered with the connection's key. */
+  private hostMessage(template: unknown) {
+    const message = this.matcher.substitute(template) as Record<string, unknown>
+    if (message.serverKey === "$serverKey") {
+      const hello = [...this.current().sent].reverse().find((sent) => typeof sent.clientKey === "string")
+      if (!hello) throw new Error("$serverKey with no handshake sent")
+      const host = new HostKeys()
+      this.key = host.deriveKey(hello.clientKey as string, this.client().id)
+      message.serverKey = host.serverKey
+    }
+    const storage = message.storage as Record<string, Record<string, string | null>> | undefined
+    if (storage) {
+      if (!this.key) throw new Error("storage received before the handshake was answered")
+      const key = this.key
+      message.storage = Object.fromEntries(
+        Object.entries(storage).map(([scope, entries]) => [
+          scope,
+          Object.fromEntries(
+            Object.entries(entries).map(([name, value]) => [name, value === null ? null : hostCipher(key, value)]),
+          ),
+        ]),
+      )
+    }
+    return message
+  }
+
+  private store(scope: string): ClientStorage {
+    const app = this.client()
     switch (scope) {
       case "session":
-        return this.app.sessionStorage
+        return app.sessionStorage
       case "persistent":
-        return this.app.persistentStorage
+        return app.persistentStorage
       case "persistent-secure":
-        return this.app.persistentStorage.secure
+        return app.persistentStorage.secure
       default:
         throw new Error("Unknown storage scope: " + scope)
     }
   }
 
-  async run(step: Step) {
-    if ("start" in step) {
-      this.app.onStart()
-      const socket = await waitFor(() => FakeWebSocket.latest())
-      socket.hostOpen()
-    } else if ("expectSent" in step) {
-      const message = await waitFor(() => this.nextSent())
-      expect(matches(step.expectSent, message), JSON.stringify(message)).toBeNull()
-      if (typeof message.clientKey === "string") {
-        this.clientKey = message.clientKey
-      }
-    } else if ("expectNothingSent" in step) {
-      await new Promise((resolve) => setTimeout(resolve, QUIET_MS))
-      expect(this.unread()).toEqual([])
-    } else if ("receive" in step) {
-      this.socket().hostSend(this.substitute(step.receive))
-    } else if ("expectOutdated" in step) {
-      await this.expectOutdated()
-    } else if ("expectStorage" in step) {
-      const { scope, key, value } = step.expectStorage as { scope: string; key: string; value: string }
-      await waitFor(() => this.storage(scope).get(key) === value).catch(() => undefined)
-      expect(this.storage(scope).get(key)).toBe(value)
-    } else if ("expectScope" in step) {
-      const { vsid, values } = step.expectScope as { vsid: string; values: Record<string, unknown> }
-      const scopeOf = () => this.app.viewMap.get(vsid)?.getValues()
-      await waitFor(() => matches(values, scopeOf()) === null).catch(() => undefined)
-      expect(matches(values, scopeOf()), JSON.stringify(scopeOf())).toBeNull()
-    } else {
-      throw new Error("Unknown step: " + JSON.stringify(step))
+  /** The page before a reload is gone: it stops, and its socket says nothing more. */
+  private leavePage() {
+    const app = this.app
+    if (app) {
+      app.onStop()
+      app.reconnectController.close()
+    }
+    const socket = this.socket
+    if (socket) {
+      socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null
+      socket.readyState = FakeWebSocket.CLOSED
     }
   }
 
-  private async expectOutdated() {
-    const app = this.app
-    await waitFor(() => app.contextExchanger.outdated).catch(() => undefined)
-    expect(app.contextExchanger.outdated).toBe(true)
-
-    const scope = app.viewMap.get(BROWSER_VSID)!.getValues() as BrowserScope
-    expect(scope.outdated).toBe(true)
-    expect(scope.alertArgs).toEqual([OUTDATED_MESSAGE])
-
-    // The host closes with 4002; the client does not reconnect, even when asked to.
-    const connections = FakeWebSocket.instances.length
-    this.socket().hostClose(4002)
-    app.connect()
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(FakeWebSocket.instances.length).toBe(connections)
-    expect(app.reconnectController.reconnectHandler).toBe(0)
-    expect(scope.error).toBeUndefined()
-
-    // The alert's OK reloads the page.
-    const reloads = (location as unknown as { reloads: number }).reloads
-    app.submit(BROWSER_VSID, ON_ALERT_OK)
-    expect((location as unknown as { reloads: number }).reloads).toBe(reloads + 1)
+  async run(step: Step) {
+    if ("start" in step) {
+      const { hash, noWebCrypto, kept } = step.start as {
+        hash: string
+        noWebCrypto?: boolean
+        kept?: Record<string, Record<string, string>>
+      }
+      this.leavePage()
+      history().reset(hash)
+      const channelCrypto = this.makeCrypto(noWebCrypto === true)
+      if (!channelCrypto) throw new Error("no channel cryptography for this page")
+      const app = (this.app = new ScopeCoordinator("~cf:", { channelCrypto }))
+      started.push(app)
+      for (const [scope, entries] of Object.entries(kept ?? {})) {
+        for (const [key, value] of Object.entries(entries)) {
+          this.store(scope).set(key, value)
+        }
+      }
+      app.reloadPage = () => {
+        this.reloaded = true
+      }
+      this.reloaded = false
+      this.key = null
+      const before = this.socket
+      app.onStart()
+      this.socket = await waitFor(() => FakeWebSocket.latest() !== before && FakeWebSocket.latest())
+      this.consumed = 0
+      this.historyBase = history().length
+      this.socket.hostOpen()
+    } else if ("expectSent" in step) {
+      const message = await waitFor(() => this.nextSent())
+      this.matcher.match(step.expectSent, message)
+    } else if ("expectNothingSent" in step) {
+      await delay(QUIET_MS)
+      const left = this.current()
+        .sent.slice(this.consumed)
+        .map(withoutKeepAlives)
+        .filter((message) => message !== null)
+      this.consumed = this.current().sent.length
+      expect(left).toEqual([])
+    } else if ("receive" in step) {
+      this.current().hostSend(this.hostMessage(step.receive))
+      // the client handles what came before the next step looks
+      const exchanger = this.client().contextExchanger
+      for (let idle = exchanger.whenIdle(); ; ) {
+        await idle
+        const next = exchanger.whenIdle()
+        if (next === idle) break
+        idle = next
+      }
+      await delay(20)
+    } else if ("setField" in step) {
+      const { vsid, name, value } = step.setField as { vsid: string; name: string; value: unknown }
+      this.client().setFormField(this.matcher.substitute(vsid) as string, name, value)
+    } else if ("fire" in step) {
+      const { vsid, event } = step.fire as { vsid: string; event: number }
+      this.client().submit(this.matcher.substitute(vsid) as string, event)
+    } else if ("expectScope" in step) {
+      const { vsid, scope } = step.expectScope as { vsid: string; scope: unknown }
+      const id = this.matcher.substitute(vsid) as string
+      await eventually(() => {
+        const view = this.client().viewMap.get(id)
+        if (!view) throw new Error(`no view ${id}`)
+        this.matcher.match(scope, view.getValues())
+      })
+    } else if ("expectNoView" in step) {
+      const id = this.matcher.substitute(step.expectNoView) as string
+      expect(this.client().viewMap.has(id), `the view ${id} is still there`).toBe(false)
+    } else if ("expectOutdated" in step) {
+      const app = this.client()
+      if (step.expectOutdated === true) {
+        await waitFor(() => app.outdated, 1000).catch(() => undefined)
+      }
+      expect(app.outdated).toBe(step.expectOutdated)
+      if (app.outdated) {
+        // a page that stopped does not reconnect
+        expect(app.reconnectController.reconnectHandler).toBe(0)
+      }
+    } else if ("closeSocket" in step) {
+      this.current().hostClose(step.closeSocket as number)
+      await delay(20)
+    } else if ("socketError" in step) {
+      this.current().onerror?.({})
+    } else if ("expectReconnect" in step) {
+      const before = this.current()
+      this.socket = await waitFor(() => FakeWebSocket.latest() !== before && FakeWebSocket.latest(), RECONNECT_WAIT_MS)
+      this.consumed = 0
+      this.key = null
+      this.socket.hostOpen()
+    } else if ("expectKept" in step) {
+      const kept = step.expectKept as Record<string, unknown>
+      await eventually(() => {
+        for (const [scope, entries] of Object.entries(kept)) {
+          this.matcher.match(entries, this.store(scope).all(), `$.${scope}`)
+        }
+      }, 1000)
+    } else if ("expectAddress" in step) {
+      const { hash, entries } = step.expectAddress as { hash: string; entries: number }
+      expect(globalThis.location.hash).toBe(`#${this.matcher.substitute(hash)}`)
+      expect(history().length - this.historyBase, "the entries added").toBe(entries)
+    } else if ("back" in step) {
+      const from = globalThis.location.hash
+      history().back()
+      await waitFor(() => globalThis.location.hash !== from)
+      await delay(20) // the browser tells popstate after the address changed
+    } else if ("expectReload" in step) {
+      expect(this.reloaded).toBe(step.expectReload)
+    } else {
+      throw new Error("Unknown step: " + JSON.stringify(step))
+    }
   }
 }
 
@@ -224,22 +294,29 @@ afterEach(() => {
     socket.hostClose(1000)
   }
   for (const app of started.splice(0)) {
+    app.onStop()
     app.reconnectController.close()
   }
   vi.unstubAllGlobals()
 })
 
-for (const [cryptoName, makeCrypto] of cryptos) {
+for (const { name: cryptoName, make } of cryptos) {
   describe(`conformance (${cryptoName})`, () => {
     test("has fixtures", () => {
       expect(fixtures.length).toBeGreaterThan(0)
     })
 
     for (const { name, fixture } of fixtures) {
-      test(`${name}: ${fixture.description}`, async () => {
-        const runner = new ClientRunner(makeCrypto())
-        for (const step of fixture.steps) {
-          await runner.run(step)
+      const needsNoWebCrypto = fixture.steps.some((step) => step.start?.noWebCrypto === true)
+      const run = needsNoWebCrypto && make(true) === null ? test.skip : test
+      run(`${name}: ${fixture.description}`, { timeout: 30_000 }, async () => {
+        const runner = new ClientRunner(make)
+        for (const [index, step] of fixture.steps.entries()) {
+          try {
+            await runner.run(step)
+          } catch (error) {
+            throw new Error(`step ${index + 1} ${JSON.stringify(step)}: ${(error as Error).message}`, { cause: error })
+          }
         }
       })
     }

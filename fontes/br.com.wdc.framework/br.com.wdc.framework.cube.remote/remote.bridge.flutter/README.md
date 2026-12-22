@@ -17,12 +17,15 @@ lib/
                                     # a patch, "~": true, is merged into it);
                                     # notifies the widget via forceUpdate()
       ClientStorage                 # Client storage contract (session / persistent, with a secure view)
+      PageHistory                   # The browser's history of the page (the web shell implements it
+                                    # over window.history; none on desktop and mobile)
       ChannelCrypto                 # Primitives of protocol version 2: P-256 keys (SPKI), ECDH,
                                     # HKDF-SHA256, AES-256-GCM values (Base64(IV ‖ ciphertext ‖ tag))
       DataSecurity                  # The current connection's key: begin/complete handshake, cipher
-      FlushRequestContext           # Handshake on every connection, then serializes and sends
-                                    # events to the host (requests made meanwhile wait); applies
-                                    # the host's messages, held while a navigation's loads are pending
+      FlushRequestContext           # Handshake on every connection, then the queue of requests
+                                    # (each sent again until the host says it ran it) and the
+                                    # keep-alives; applies the host's messages, held while a
+                                    # navigation's loads are pending
       ReconnectController           # Linear backoff for WebSocket reconnection: min(2000·n, 120000) ms
       ViewGarbageCollector          # Cleanup of ViewScopes of views removed by the host
       types.dart                    # Shared types (CoordinatorConfig, SecretValue, ...)
@@ -34,9 +37,12 @@ lib/
       SlotView                      # View that renders the child the server assigned to the slot
 test/
   channel_crypto_test.dart          # Primitives: RFC 5869 HKDF vector, JDK interop vector, SPKI, GCM
-  conformance_test.dart             # Runs ../conformance/client/*.json over a fake WebSocket
-  channel_lifecycle_test.dart       # Secret fields, reconnection with a new key, close 4002,
-                                    # the hold of a pending navigation (its time limit, a drop)
+  conformance_test.dart             # Runs ../conformance/client/*.json over a fake WebSocket and a
+                                    # fake browser history (05, a page without Web Crypto, is
+                                    # skipped: the bridge's cryptography is pure Dart)
+  channel_lifecycle_test.dart       # Secret fields, reconnection with a new key, close 4002/4004/4001,
+                                    # the hold of a pending navigation (its time limit, a drop),
+                                    # the alert's OK once stopped, the address without a history
 ```
 
 ## Dependencies
@@ -65,6 +71,9 @@ final coordinator = ScopeCoordinator(
   CoordinatorConfig(
     appId: appId,
     baseWebSocketUrl: baseWsUrl,
+    // the web shell only: what the bridge keeps in the tab, and the browser's history
+    tabStorage: tabStorage,
+    history: windowHistory,
   ),
 );
 coordinator.registerView(LoginView.viewId, (vsid, _) => LoginView(key: ValueKey(vsid), vsid: vsid));
@@ -95,18 +104,26 @@ class _LoginViewState extends BaseViewState<LoginView> {
 }
 ```
 
+## Requests
+
+The wire is remote protocol 2, specified by [conformance/README.md](../conformance/README.md) and its fixtures. Requests are numbered from 0 with the page (nothing of the count is kept across a reload) and each one stays queued until the host says it ran it: every message carries a `requestId`, the host's answers say the last one run, and a new connection sends again, after its handshake, what had no answer. The keep-alive is a request of its own, the browser view's event `2`. A page is new (`newPage: true`, `requestId: -1` in the handshake) until the host answers one of its handshakes.
+
 ## Pending loads
 
-A navigation whose loads are still on their way comes in a message with `uri` and `"pending": true` ([docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md) §9.3). The bridge holds it, with every message after it, until one comes without `"pending": true`, or `pendingHold` (1000 ms) passes; then it applies them all, in order, before the next frame: the user keeps seeing the screen they were on, then sees the new one with its data. Everything in a held message waits — scopes, `uri`, storage, released views, the requests it answers (the "submitting" state stays meanwhile). A message with `"pending": true` and no `uri` is applied at once. When the connection ends, what is held is applied then, with the key of the connection it came on: the host counts it as delivered — its storage and the requests it answered must not be lost.
+A navigation whose loads are still on their way comes in a message with `uri` and `"pending": true`. The bridge holds it, with every message after it, until one comes without `"pending": true`, or `pendingHold` (1000 ms) passes; then it applies them all, in order, before the next frame: the user keeps seeing the screen they were on, then sees the new one with its data. Everything in a held message waits — scopes, `uri`, storage, released views (the "submitting" state stays meanwhile); only the requests it answers leave the queue at once, so that none goes again. A message with `"pending": true` and no `uri` is applied at once. When the connection ends, what is held is applied then, with the key of the connection it came on: the host counts it as delivered — its storage must not be lost.
+
+## The address and the history
+
+The host's `uri` is the client's `path`, which the next handshake carries (a host that lost the session makes it again there). Where there is a browser history (`CoordinatorConfig.history`, the web shell's), the bridge shows it: the page's first address and the answer to a Back or Forward take the place of the browser's entry, any other address is a new entry, and the address the page is at already adds none; while a Back waits for its answer, an address that answers an earlier request (the handshake's answer) changes nothing. On desktop and mobile there is no history: `onUriChanged` hears each address (the shells keep the last one).
 
 ## Security — protocol version 2
 
 The normative specification is [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6; the JVM ends do the same in `ChannelCrypto.java` (`framework.commons`).
 
-1. **Handshake on every connection** (the first one and each reconnection): the first and only message is `{"protocol": 2, "clientKey": "<Base64 SPKI of an ephemeral P-256 public key>"}`. Nothing else — no request, no ping — goes out before the host answers `{"protocol": 2, "serverKey": "..."}`. Requests made meanwhile wait and go out after it, in order, behind the bootstrap message (with the client storage, ciphered with the new key).
+1. **Handshake on every connection** (the first one and each reconnection): the first message is `{"requestId": <last answered, or -1>, "ping": true, "newPage": ..., "path": ..., "clientKey": "<Base64 SPKI of an ephemeral P-256 public key>", "protocol": 2}`. Nothing else goes out before the host answers `{"protocol": 2, "serverKey": "...", "requestId": ...}`. Right after the answer the first message goes: the requests that waited, or a keep-alive when none did, with the client storage, ciphered with the new key. The handshake never carries the storage.
 2. **Connection key**: `HKDF-SHA256(ikm = ECDH x-coordinate (32 bytes), salt = UTF-8 appId, info = "wdc-cube-remote/aes-256-gcm/v1", 32 bytes)`. A reconnection agrees on a new one; nothing long-lived is kept.
 3. **Ciphered values** (storage values both ways, `p.password`): AES-256-GCM, 128-bit tag, a random 12-byte IV per value, on the wire as `Base64(IV ‖ ciphertext ‖ tag)`. A form field set with `setSecretFormField` holds a `SecretValue` and is ciphered when its request goes out, so it never travels in plaintext and always under the key of the connection that carries it. A storage value that does not authenticate is refused.
-4. **Refusal**: `{"error": "unsupported-protocol", "protocols": [...]}` and/or close `4002` → the coordinator does not reconnect, sets `isOutdated`, puts `outdated: true` on the browser view's scope and calls `onOutdated`; the shell tells the user the app is out of date. Close `4001` (forged `appId`, or a rejected key) calls `onSessionInvalid`.
+4. **Refusal**: `{"error": "unsupported-protocol", "protocols": [...]}` and/or close `4002`, or close `4004` (another tab, window or app instance took the session over) → the coordinator stops: it sends nothing more, does not reconnect, sets `isOutdated`, puts the browser's alert on its scope (`alertMessage: {"id": -1, "args": [<text>]}`, the text `outdatedText` or `takenOverText`, which the application may give in the user's language) and calls `onOutdated`; the alert's OK calls `onReload`. Close `4001` (an `appId` the host does not accept, or a rejected key) calls `onSessionInvalid`, where the shell forgets the id and reloads; refused again before a handshake was answered (`CoordinatorConfig.tabStorage` keeps that across the reload), the coordinator stops instead. Any other close (a drop, `4003` host full, `1011` session not made) reconnects, waiting longer at each attempt.
 5. **Navigation signature**: the `sign` parameter of each address is the host's (HMAC-SHA256); the client only sends it back.
 
 ## Tests

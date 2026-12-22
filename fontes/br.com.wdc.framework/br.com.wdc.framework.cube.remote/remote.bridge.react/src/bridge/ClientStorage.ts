@@ -20,7 +20,7 @@ export interface ClientStorage {
   set(key: string, value: string): void
   remove(key: string): void
 
-  /** All entries in this scope. Used when building the WebSocket bootstrap payload. */
+  /** All entries in this scope. Sent to the host in the first message after each handshake. */
   all(): Record<string, string>
 }
 
@@ -56,11 +56,11 @@ export class InMemoryClientStorage implements ClientStorage {
 export const SECURE_KEY_PREFIX = "sec."
 
 /**
- * The keys the bridge itself keeps in `sessionStorage`, outside any namespace: the tab's session id, its request
- * count, and the mark of a reload for a refused session. They are not the app's: the session scope neither sends
+ * The keys the bridge itself keeps in `sessionStorage`, outside any namespace: the tab's session id and the mark of a
+ * reload for a refused session. They are not the app's: the session scope neither sends
  * them to the host nor lets the host write them, whatever its namespace (an empty one included).
  */
-export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set(["app_id", "req_seq", "reloaded_for_4001"])
+export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set(["app_id", "reloaded_for_4001"])
 
 // ---------------------------------------------------------------------------
 // sessionStorage-backed (session scope — survives F5, not tab close)

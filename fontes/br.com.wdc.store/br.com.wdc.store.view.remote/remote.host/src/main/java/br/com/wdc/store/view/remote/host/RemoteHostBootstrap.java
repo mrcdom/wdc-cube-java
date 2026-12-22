@@ -12,7 +12,7 @@ import org.slf4j.LoggerFactory;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
-import br.com.wdc.framework.cube.remote.RemoteHostModule;
+import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.framework.domain.config.AppConfig;
 import io.javalin.config.JavalinConfig;

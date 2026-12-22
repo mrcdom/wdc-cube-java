@@ -3,7 +3,6 @@ package br.com.wdc.store.view.remote.host;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import br.com.wdc.framework.commons.log.Log;
@@ -16,7 +15,6 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
-import br.com.wdc.framework.cube.remote.RemoteDataSecurity;
 import br.com.wdc.store.presentation.StoreApplication;
 
 /**
@@ -177,24 +175,8 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 			app.cleanUp.push(() -> registry.remove(appId, app));
 			app.support.setTimeSpan(registry.getSessionTimeSpan());
 
-			// The connection's key, before the bootstrap storage, which comes ciphered with it
-			app.support.getDataSecurity().useKey((byte[]) request.get(RemoteDataSecurity.CHANNEL_KEY));
-
-			// Populate client storage from bootstrap payload (both scopes)
-			app.support.getClientStorage().loadFromBootstrap(request.get("storage"));
-
-			var path = app.getFragment();
-			var browserViewId = app.getSupport().getBrowserPresenter().getView().instanceId();
-
-			Map<String, Object> browserFormData = (Map<String, Object>) request.get(browserViewId);
-			if (browserFormData != null) {
-				var requestPath = (String) browserFormData.get("p.path");
-				if (StringUtils.isNotBlank(requestPath)) {
-					path = requestPath;
-				}
-			}
-
-			app.safeGo(path);
+			// with the connection's key, what the client keeps and the address it is at
+			app.support.start(request);
 		} catch (Exception caught) {
 			app.release();
 			return ExceptionUtils.rethrow(caught);

@@ -15,6 +15,7 @@ export 'src/bridge/scope_coordinator.dart';
 export 'src/bridge/view_garbage_collector.dart';
 export 'src/bridge/reconnect_controller.dart';
 export 'src/bridge/flush_request_context.dart';
+export 'src/bridge/page_history.dart';
 
 export 'src/views/base_view.dart';
 export 'src/views/slot_view.dart';

@@ -64,6 +64,23 @@ public final class ScopeMap {
     }
 
     /**
+     * Sets a field of a view's scope that the client keeps itself (the browser's {@code error} while it reconnects, the
+     * {@code alertMessage} of a page that stopped), making the scope if there is none; {@code null} removes the field.
+     * The host never sends such a field: a scope it sends whole replaces it.
+     */
+    public void setField(String instanceId, String field, Object value) {
+        map.compute(instanceId, (id, before) -> {
+            var values = new HashMap<String, Object>(before != null ? before.values() : Map.of());
+            if (value == null) {
+                values.remove(field);
+            } else {
+                values.put(field, value);
+            }
+            return new ScopeSnapshot(id, values);
+        });
+    }
+
+    /**
      * Removes views listed in the server {@code "releasedViews"} array.
      */
     public void applyReleased(List<String> releasedIds) {
@@ -123,7 +140,7 @@ public final class ScopeMap {
     }
 
     /**
-     * Clears all scopes (used on reconnect).
+     * Clears all scopes (a page that starts again).
      */
     public void clear() {
         map.clear();

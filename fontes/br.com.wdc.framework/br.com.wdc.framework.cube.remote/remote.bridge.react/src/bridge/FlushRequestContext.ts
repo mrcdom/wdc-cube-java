@@ -1,6 +1,14 @@
-import type { ScopeCoordinator } from "./ScopeCoordinator"
+import type { ScopeCoordinator, StopReason } from "./ScopeCoordinator"
 import { SecretValue, type BrowserScope, type FormMapType } from "./types"
-import { BROWSER_VSID, CAUTHED, KEEP_ALIVE_INTERVAL, PENDING_HOLD_MS } from "./constants"
+import {
+  BROWSER_VSID,
+  CAUTHED,
+  CLOSE_SESSION_INVALID,
+  CLOSE_SESSION_REPLACED,
+  CLOSE_UNSUPPORTED_PROTOCOL,
+  KEEP_ALIVE_INTERVAL,
+  PENDING_HOLD_MS,
+} from "./constants"
 import { PROTOCOL } from "./ChannelCrypto"
 
 /** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
@@ -26,6 +34,15 @@ export class FlushRequestContext {
   }
 
   socket: WebSocket | null
+  /**
+   * Whether the host answered a handshake of this page, on any of its sockets. Until then none of the page's requests
+   * went out, so the host ran none: the handshake says the page is new (`newPage`). After it, the page is not new, even
+   * while it saw no request answered: the ones it sent on a socket that dropped may have run, and the host answers
+   * with the last one that did.
+   */
+  private pageAnswered = false
+  /** The request of the last Back or Forward whose answer has not been drawn; `null` when none waits. */
+  historyRequestId: number | null = null
   requestMap = new Map<number, FormMapType>()
   lastSentRequestId = -1
   requestCount = 0
@@ -37,11 +54,13 @@ export class FlushRequestContext {
   private readonly userRequestIds = new Set<number>()
   /** The connection is open and waits for the host's answer to its handshake: nothing else may go out. */
   private handshaking = false
-  /** The first message after the handshake answer (the bootstrap) has not gone out yet. */
-  private bootstrapPending = false
-  /** The host refused this bridge's protocol version: no message goes out, no reconnection is tried. */
+  /**
+   * The first message after the handshake answer has not gone out yet: it goes at once, with the requests that waited
+   * or a keep-alive, and carries what the page keeps (`storage`).
+   */
+  private firstMessageDue = false
+  /** The page stopped (refused version, session taken over, no secure channel): nothing goes out, no reconnection. */
   outdated = false
-  pendingStorage: Record<string, unknown> | null = null
   /** Incoming messages, handled one at a time, in order (the handshake answer is asynchronous). */
   private inbox: Promise<void> = Promise.resolve()
   /** Outgoing requests, one flush at a time, in order (ciphering a secret is asynchronous). */
@@ -57,17 +76,17 @@ export class FlushRequestContext {
   constructor(app: ScopeCoordinator) {
     this.app = app
     this.socket = null
-
-    // Restore request counter from sessionStorage (survives F5)
-    const savedSeq = sessionStorage.getItem("req_seq")
-    if (savedSeq) {
-      const parsed = Number.parseInt(savedSeq, 10)
-      if (!Number.isNaN(parsed) && parsed > 0) {
-        this.requestCount = parsed
-      }
-    }
-
     document.addEventListener("visibilitychange", this.onVisibilityChange)
+  }
+
+  /** The request just submitted is a Back or Forward of the browser's: its answer gives the entry the browser is at. */
+  historyRequested() {
+    this.historyRequestId = this.requestCount - 1
+  }
+
+  /** Resolves once the messages that came so far are handled. */
+  whenIdle(): Promise<void> {
+    return this.inbox
   }
 
   submit(formMap: FormMapType, vsid: string, eventId: number, silent = false) {
@@ -85,7 +104,6 @@ export class FlushRequestContext {
       this.userRequestIds.add(formMap.requestId)
     }
 
-    this.persistState()
     this.resetKeepAliveTimer()
     this.flush()
   }
@@ -114,7 +132,7 @@ export class FlushRequestContext {
 
       for (const key of Object.keys(requestItemObj)) {
         const value = requestItemObj[key]
-        if (value) {
+        if (value && key !== "requestId") {
           if (key === "event") {
             for (const item of value as string[]) {
               ;(requestObj.event as string[]).push(item)
@@ -133,44 +151,38 @@ export class FlushRequestContext {
       hasData = true
     }
 
-    if (hasData || this.bootstrapPending) {
-      // secrets ciphered now, with the key of the connection they go on
-      await this.cipherSecrets(requestObj)
-      if (this.socket !== socket || !this.isReady()) {
-        return // the connection changed meanwhile: the next one's handshake flushes these again
+    if (!hasData) {
+      if (this.firstMessageDue) {
+        // the first message after the handshake goes even with nothing queued: it brings what the page keeps
+        this.app.onKeepAlive()
       }
-      if (hasData) {
-        this.lastSentRequestId = requestObj.requestId as number
-      }
-      if (this.bootstrapPending) {
-        this.addCurrentPath(requestObj)
-      }
-      this.bootstrapPending = false
-      if (this.pendingStorage) {
-        requestObj.storage = this.pendingStorage
-        this.pendingStorage = null
-      }
-      socket.send(JSON.stringify(requestObj))
-      if (this.userRequestIds.size > 0) {
-        this.startSubmitting()
-      }
-    }
-  }
-
-  /**
-   * The bootstrap carries the address the client is at (the browser view's `p.path`): a host that no longer has
-   * the session — released, expired, or on another instance — makes it again at that address, not at the root.
-   */
-  private addCurrentPath(requestObj: Record<string, unknown>) {
-    const path = this.app.path
-    if (!path) {
       return
     }
-    const form = (requestObj[BROWSER_VSID] as Record<string, unknown> | undefined) ?? {}
-    if (form["p.path"] === undefined) {
-      form["p.path"] = path
+
+    // secrets ciphered now, with the key of the connection they go on
+    await this.cipherSecrets(requestObj)
+    let storage: Record<string, unknown> | null = null
+    if (this.firstMessageDue) {
+      try {
+        storage = await this.app.storageForTheHost()
+      } catch (error) {
+        CAUTHED(error) // the first message goes without the storage
+      }
     }
-    requestObj[BROWSER_VSID] = form
+    if (this.socket !== socket || !this.isReady()) {
+      return // the connection changed meanwhile: the next one's handshake flushes these again
+    }
+    this.lastSentRequestId = requestObj.requestId as number
+    if (this.firstMessageDue) {
+      this.firstMessageDue = false
+      if (storage) {
+        requestObj.storage = storage
+      }
+    }
+    socket.send(JSON.stringify(requestObj))
+    if (this.userRequestIds.size > 0) {
+      this.startSubmitting()
+    }
   }
 
   /** Ciphers, in place, each secret value of the request's form data with the current connection key. */
@@ -211,6 +223,7 @@ export class FlushRequestContext {
       }
       this.socket = null
       this.handshaking = false
+      this.firstMessageDue = false
       app.isConnected = false
       // what is held came on this connection, which the host counts as delivered: it is applied, its storage and
       // its answered requests included (§15.3: a reattached session then sends every scope whole again)
@@ -226,17 +239,28 @@ export class FlushRequestContext {
     socket.onopen = () => {
       app.isConnected = true
       this.handshaking = true
-      this.bootstrapPending = false
-      this.pendingStorage = null
+      this.firstMessageDue = false
       app.dataSecurity
         .beginHandshake()
-        .then((hello) => {
+        .then(({ clientKey }) => {
           if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify(hello))
+            socket.send(
+              JSON.stringify({
+                requestId: this.lastProcessedId,
+                ping: true,
+                newPage: !this.pageAnswered,
+                path: app.path,
+                clientKey,
+                protocol: PROTOCOL,
+              }),
+            )
           }
         })
-        .catch((error) => {
-          CAUTHED(error)
+        .catch((error: unknown) => {
+          // without Web Crypto (a page on plain HTTP, with a channel cryptography that needs it) the page can't make
+          // its key, and a host refuses a handshake without one: stop, and tell the user why
+          console.warn("[bridge] the session cannot be secured:", error)
+          this.markOutdated("insecure")
           socket.close()
         })
     }
@@ -249,14 +273,14 @@ export class FlushRequestContext {
       if (this.socket !== socket) {
         return // a connection this bridge let go of already: what the host says on it is about no page
       }
-      if (event.code === 4004) {
+      if (event.code === CLOSE_SESSION_REPLACED) {
         // another tab or window took the session over: stop, and do not reconnect, which would take it back
-        this.markOutdated(true)
+        this.markOutdated("replaced")
         handleDisconnect(event)
         return
       }
-      if (event.code === 4001) {
-        // Session rejected by the server (reload_required): discard the stored app_id before reloading — otherwise
+      if (event.code === CLOSE_SESSION_INVALID) {
+        // Session rejected by the server: discard the stored app_id before reloading — otherwise
         // the reload reconnects with the same invalid id. If the new page's session is refused too, before any
         // handshake was answered, reloading again would loop: the page is out of date instead.
         if (sessionStorage.getItem(RELOADED_FOR_4001) !== null) {
@@ -267,10 +291,13 @@ export class FlushRequestContext {
         }
         sessionStorage.removeItem("app_id")
         sessionStorage.setItem(RELOADED_FOR_4001, "1")
-        globalThis.location.reload()
+        this.socket = null
+        app.isConnected = false
+        this.stopKeepAliveChecks()
+        app.reloadPage()
         return
       }
-      if (event.code === 4002) {
+      if (event.code === CLOSE_UNSUPPORTED_PROTOCOL) {
         this.markOutdated()
       }
       handleDisconnect(event)
@@ -284,53 +311,77 @@ export class FlushRequestContext {
     }
   }
 
-  /** The answer to the handshake: the connection's key, then the bootstrap; or the refusal of the version. */
-  private async handleHandshakeAnswer(socket: WebSocket, answer: Record<string, unknown>) {
-    if (answer.error === "unsupported-protocol") {
-      this.markOutdated()
-      return
-    }
+  /**
+   * The answer to the handshake: the connection's key, and the last request the host ran — the queue drops what it
+   * answered and sends the rest again, in the first message, which goes at once. The rest of it (an address, scopes)
+   * is drawn as in any message. Returns whether the answer is this connection's.
+   */
+  private async handleHandshakeAnswer(socket: WebSocket, answer: HostMessage & Record<string, unknown>) {
     if (answer.protocol !== PROTOCOL || typeof answer.serverKey !== "string") {
       throw new Error("Unexpected handshake answer: " + JSON.stringify(answer))
     }
 
     const app = this.app
     if (!(await app.dataSecurity.completeHandshake(answer.serverKey, app.id))) {
-      return // a newer connection began its handshake meanwhile: this answer is for no connection
-    }
-    sessionStorage.removeItem(RELOADED_FOR_4001) // the session was taken: a later 4001 may reload again
-
-    let storage: Record<string, unknown> | null = null
-    try {
-      storage = await app.buildBootstrapStorage()
-    } catch (error) {
-      CAUTHED(error) // the bootstrap goes out without the storage
+      return false // a newer connection began its handshake meanwhile: this answer is for no connection
     }
     if (this.socket !== socket) {
-      return
+      return false
     }
+    sessionStorage.removeItem(RELOADED_FOR_4001) // the session was taken: a later 4001 may reload again
     this.handshaking = false
-    this.bootstrapPending = true
-    this.pendingStorage = storage
+    this.pageAnswered = true
+
+    const answered = typeof answer.requestId === "number" ? answer.requestId : this.lastProcessedId
+    this.dropAnswered(answered)
+    this.lastSentRequestId = Math.max(answered, this.lastProcessedId)
+    // the host ran, under this session id, requests this page did not make (another page's): this page numbers its
+    // next one after them, or the host would take it for one it already ran
+    if (answered >= this.requestCount) {
+      this.requestCount = answered + 1
+    }
+
+    this.firstMessageDue = true
     this.initKeepAliveChecks()
-    this.flush()
+    return true
   }
 
   private async handleMessage(socket: WebSocket, data: string) {
     const app = this.app
-    const response = JSON.parse(data) as HostMessage
-
-    if (this.handshaking) {
-      try {
-        await this.handleHandshakeAnswer(socket, response)
-      } catch (error) {
-        CAUTHED(error)
-        socket.close()
-      }
+    let response: HostMessage & Record<string, unknown>
+    try {
+      response = JSON.parse(data)
+    } catch (error) {
+      CAUTHED(error)
+      return
+    }
+    if (response === null || typeof response !== "object" || Array.isArray(response)) {
       return
     }
 
-    if (app.reconnectController.count > 0) {
+    if (response.error === "unsupported-protocol") {
+      // the host does not speak this bridge's version (`protocols` says which it does): the page is out of date
+      console.warn(`[bridge] the host speaks protocol ${JSON.stringify(response.protocols)}, this page ${PROTOCOL}`)
+      this.markOutdated()
+      socket.close()
+      return
+    }
+
+    if (this.handshaking) {
+      try {
+        if (!(await this.handleHandshakeAnswer(socket, response))) {
+          return
+        }
+      } catch (error) {
+        CAUTHED(error)
+        socket.close()
+        return
+      }
+      // the first message goes at once, also while what the answer draws is held
+      this.flush()
+    } else if (app.reconnectController.count > 0) {
+      // the connection is back once the host answers past the handshake: a session it could not make closes the
+      // socket right after the handshake's answer (1011), and the next attempt waits longer
       app.reconnectController.reset()
     }
 
@@ -393,46 +444,51 @@ export class FlushRequestContext {
     }
   }
 
+  /** The queue drops the requests the host says it ran, up to `requestId`. */
+  private dropAnswered(requestId: number) {
+    for (let i = this.lastProcessedId + 1; i <= requestId; i++) {
+      this.requestMap.delete(i)
+      this.userRequestIds.delete(i)
+      this.lastProcessedId = i
+    }
+  }
+
   private applyMessage(response: HostMessage) {
     const app = this.app
 
+    if (typeof response.requestId === "number") {
+      this.dropAnswered(response.requestId)
+    }
+
+    // while a Back or Forward waits for its answer, the browser is at the entry the user went to: an address from
+    // before that answer (the one the answer to a handshake brings) changes nothing
+    const back = this.historyRequestId
+    if (response.uri && (back === null || (typeof response.requestId === "number" && response.requestId >= back))) {
+      app.path = response.uri
+      // the page's first address, and the answer to a Back, take the place of the browser's entry
+      showAddress(response.uri, back !== null || app.firstAddressDue)
+      app.firstAddressDue = false
+      this.historyRequestId = null
+    }
+
+    if (response.scopes) {
+      app.applyScopes(response.scopes)
+    }
+
+    // after the scopes that let go of them
     if (response.releasedViews) {
       app.viewGarbageCollector.release(response.releasedViews)
     }
     if (response.activeViews) {
       app.viewGarbageCollector.sweep(response.activeViews)
     }
-
-    if (response.requestId != null) {
-      for (let i = this.lastProcessedId + 1; i <= response.requestId; i++) {
-        this.requestMap.delete(i)
-        this.userRequestIds.delete(i)
-        this.lastProcessedId = i
-      }
-    }
-
-    if (response.uri) {
-      app.path = response.uri
-      const hashValue = `#${response.uri}`
-      if (app.firstUriResponse || app.navigatingFromPopState) {
-        app.firstUriResponse = false
-        app.navigatingFromPopState = false
-        globalThis.history.replaceState(null, "", hashValue)
-      } else {
-        globalThis.history.pushState(null, "", hashValue)
-      }
-    }
-
-    if (response.scopes) {
-      app.applyScopes(response.scopes)
-    }
   }
 
   /**
-   * Stop, never reconnect, and tell the user: the host refused this bridge's protocol version, or (`replaced`) another
-   * tab or window took the session over.
+   * Stop, never reconnect, and tell the user why: the host refused this bridge's protocol version, another tab or
+   * window took the session over (`replaced`), or the session can't be secured (`insecure`).
    */
-  private markOutdated(replaced = false) {
+  private markOutdated(reason: StopReason = "outdated") {
     if (this.outdated) {
       return
     }
@@ -443,7 +499,7 @@ export class FlushRequestContext {
     this.userRequestIds.clear()
     this.stopSubmitting()
     this.app.reconnectController.close()
-    this.app.showOutdated(replaced)
+    this.app.showOutdated(reason)
   }
 
   close() {
@@ -469,9 +525,8 @@ export class FlushRequestContext {
     if (this.isReady()) {
       this.pendingKeepAlive = globalThis.setTimeout(() => {
         this.pendingKeepAlive = 0
-        this.persistState()
         if (this.isReady()) {
-          this.socket?.send(JSON.stringify({ ping: true }))
+          this.app.onKeepAlive()
         }
       }, 80)
     }
@@ -529,13 +584,27 @@ export class FlushRequestContext {
     }
   }
 
-  private persistState() {
-    sessionStorage.setItem("req_seq", String(this.requestCount))
-  }
-
   private readonly keepAlive = () => {
     this.stopKeepAliveChecks()
     this.keepAliveNow()
     this.keepAliveHandler = globalThis.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
+  }
+}
+
+/**
+ * Shows `uri` as the page's address. The page's first one and the answer to a Back or Forward take the place of the
+ * browser's entry (`replace`): the first would otherwise leave behind the address the page was opened at, which Back
+ * would revisit, and the answer to a Back is the entry the browser is at. Any other address is a new entry; the
+ * address the page is at already, none.
+ */
+function showAddress(uri: string, replace: boolean) {
+  const hash = `#${uri}`
+  if (globalThis.location.hash === hash) {
+    return
+  }
+  if (replace) {
+    globalThis.history.replaceState(null, "", hash)
+  } else {
+    globalThis.history.pushState(null, "", hash)
   }
 }

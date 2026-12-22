@@ -108,15 +108,15 @@ public class UnexpectedErrorAlertTest {
     public void theCause_isTheOnlyArgument() {
         browser.alertUnexpectedError(LOG, "submitting event", new IllegalStateException("eventCode(99)"));
 
-        assertEquals(Integer.valueOf(RemoteBrowserPresenter.ALERT_UNEXPECTED_ERROR), browser.scope.alertId.get());
-        assertEquals("what failed stays in the log", List.of("eventCode(99)"), browser.scope.alertArgs.get());
+        assertEquals(RemoteBrowserPresenter.ALERT_UNEXPECTED_ERROR, browser.scope.alertMessage.get().id());
+        assertEquals("what failed stays in the log", List.of("eventCode(99)"), browser.scope.alertMessage.get().args());
     }
 
     @Test
     public void withoutACause_thereIsNoArgument() {
         browser.alertUnexpectedError(LOG, "submitting event", null);
 
-        assertEquals(Integer.valueOf(RemoteBrowserPresenter.ALERT_UNEXPECTED_ERROR), browser.scope.alertId.get());
-        assertEquals(List.of(), browser.scope.alertArgs.get());
+        assertEquals(RemoteBrowserPresenter.ALERT_UNEXPECTED_ERROR, browser.scope.alertMessage.get().id());
+        assertEquals(List.of(), browser.scope.alertMessage.get().args());
     }
 }

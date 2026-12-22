@@ -99,6 +99,7 @@
 										<exclude>io.github.mrcdom.wdc.java:framework-jooq</exclude>
 										<exclude>io.github.mrcdom.wdc.java:framework-api-server</exclude>
 										<exclude>io.github.mrcdom.wdc.java:framework-cube-remote-backend</exclude>
+										<exclude>io.github.mrcdom.wdc.java:framework-cube-remote-backend-javalin</exclude>
 									</excludes>
 								</bannedDependencies>
 							</rules>

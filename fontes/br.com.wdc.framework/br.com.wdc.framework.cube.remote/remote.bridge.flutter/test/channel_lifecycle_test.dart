@@ -10,6 +10,14 @@ import 'support/fake_channel.dart';
 
 const _appId = 'lifecycle.session';
 const _timeout = Duration(seconds: 2);
+const _handshakeKeys = {
+  'requestId',
+  'ping',
+  'newPage',
+  'path',
+  'clientKey',
+  'protocol',
+};
 
 class _Host {
   final List<FakeChannel> channels = [];
@@ -45,7 +53,7 @@ class _Host {
   /// Answers the handshake the client sent on the current channel.
   Future<void> answerHandshake() async {
     final hello = await nextSent();
-    expect(hello.keys.toSet(), {'protocol', 'clientKey'});
+    expect(hello.keys.toSet(), _handshakeKeys);
     final pair = ChannelCrypto.newKeyPair();
     key = ChannelCrypto.deriveKey(
       pair.privateKey,
@@ -100,6 +108,8 @@ void main() {
       final firstToken =
           (first['storage'] as Map)['persistent']['authToken'] as String;
       expect(ChannelCrypto.decipher(firstKey, firstToken), 'tok-1');
+      host.channel.receive(jsonEncode({'requestId': first['requestId']}));
+      await pumpEventQueue();
 
       host.channel.serverClose(1006);
       await pumpEventQueue();
@@ -110,8 +120,9 @@ void main() {
 
       await host.answerHandshake();
       expect(host.key, isNot(firstKey));
+      // nothing waited: the storage goes with a keep-alive
       final bootstrap = await host.nextSent();
-      expect(bootstrap['event'], isEmpty);
+      expect(bootstrap.containsKey('event'), isFalse);
       final token =
           (bootstrap['storage'] as Map)['persistent']['authToken'] as String;
       expect(ChannelCrypto.decipher(host.key!, token), 'tok-1');
@@ -137,7 +148,10 @@ void main() {
       await pumpEventQueue();
       expect(host.coordinator.isOutdated, isTrue);
       expect(outdated, 1);
-      expect(host.coordinator.viewMap[browserVsid]!.values['outdated'], isTrue);
+      expect(host.coordinator.viewMap[browserVsid]!.values['alertMessage'], {
+        'id': -1,
+        'args': [outdatedMessage],
+      });
       host.coordinator.connect();
       await pumpEventQueue();
       expect(host.channels, hasLength(1));
@@ -159,9 +173,10 @@ void main() {
       await pumpEventQueue();
       expect(host.coordinator.isOutdated, isTrue);
       expect(outdated, 1);
-      final browser = host.coordinator.viewMap[browserVsid]!.values;
-      expect(browser['outdated'], isTrue);
-      expect(browser['replaced'], isTrue);
+      expect(host.coordinator.viewMap[browserVsid]!.values['alertMessage'], {
+        'id': -1,
+        'args': [takenOverMessage],
+      });
       host.coordinator.connect();
       await pumpEventQueue();
       expect(host.channels, hasLength(1));
@@ -189,7 +204,7 @@ void main() {
       expect(host.uris.last.path, '/dispatcher/second.session');
       expect(host.uris.first.path, '/dispatcher/$_appId');
       final hello = await host.nextSent();
-      expect(hello.keys.toSet(), {'protocol', 'clientKey'});
+      expect(hello.keys.toSet(), _handshakeKeys);
       host.coordinator.onStop();
     },
   );
@@ -362,6 +377,66 @@ void main() {
         0,
         reason: 'the host answered: the session works',
       );
+      host.coordinator.onStop();
+    },
+  );
+
+  test(
+    "once stopped, the client sends nothing, and the alert's OK reloads the page, in the application's words",
+    () async {
+      final host = _Host();
+      var reloads = 0;
+      host.coordinator.onReload = () => reloads++;
+      host.coordinator.outdatedText = 'Esta página está desatualizada.';
+      host.coordinator.onStart();
+      await pumpEventQueue();
+      await host.nextSent();
+
+      host.channel.serverClose(closeUnsupportedProtocol);
+      await pumpEventQueue();
+      expect(host.coordinator.viewMap[browserVsid]!.values['alertMessage'], {
+        'id': -1,
+        'args': ['Esta página está desatualizada.'],
+      });
+
+      host.coordinator.submit('c0ffee000001:1', 1);
+      host.coordinator.submit(browserVsid, browserAlertOk);
+      expect(reloads, 1);
+      host.coordinator.onStop();
+    },
+  );
+
+  test(
+    "without a browser history, the host's address is the client's path",
+    () async {
+      final host = _Host();
+      final navigated = <String>[];
+      host.coordinator.onUriChanged = navigated.add;
+      host.coordinator.path = 'kept?sign=k';
+      host.coordinator.onStart();
+      await pumpEventQueue();
+      final hello = await host.channel.nextSent(_timeout);
+      expect((jsonDecode(hello!) as Map)['path'], 'kept?sign=k');
+      host.channel.receive(
+        jsonEncode({
+          'requestId': -1,
+          'ping': true,
+          'protocol': 2,
+          'serverKey': ChannelCrypto.encodePublicKey(
+            ChannelCrypto.newKeyPair().publicKey,
+          ),
+        }),
+      );
+      await pumpEventQueue();
+      final start = await host.nextSent();
+      expect((start[browserVsid] as Map)['p.path'], 'kept?sign=k');
+
+      host.channel.receive(
+        jsonEncode({'requestId': start['requestId'], 'uri': 'home?sign=h'}),
+      );
+      await pumpEventQueue();
+      expect(host.coordinator.path, 'home?sign=h');
+      expect(navigated, ['home?sign=h']);
       host.coordinator.onStop();
     },
   );

@@ -41,9 +41,13 @@ class BrowserViewClass extends BaseViewClass<ViewProps, BrowserScope> {
       )
     }
 
+    // drawn whenever the scope comes with it: the same alert shown again comes again as the same value
     let alertView: ReactNode
-    if (scope.alertId) {
-      alertView = <AppAlert code={scope.alertId} args={scope.alertArgs ?? []} onDismiss={this.emitAlertOk} />
+    const alert = scope.alertMessage
+    if (alert) {
+      alertView = (
+        <AppAlert code={alert.id} args={alert.args ?? []} stopped={bridge.isStopped()} onDismiss={this.emitAlertOk} />
+      )
     }
 
     return (
@@ -75,15 +79,20 @@ export default BaseViewClass.FC(BrowserViewClass, BROWSER_VID)
 type AppAlertProps = {
   code: number
   args: string[]
+  /** The page stopped: the alert is the bridge's own, its text in its first argument, and its OK reloads the page. */
+  stopped: boolean
   onDismiss?: () => void
 }
 
 /** The host's alert of an unexpected error; its argument, when present, is the cause's message. */
 const ALERT_UNEXPECTED_ERROR = -1
 
-/** The alert's text in the user's language; an application's own alert brings its text as its first argument. */
-function alertText(code: number, args: string[]): string {
-  if (code === ALERT_UNEXPECTED_ERROR) {
+/**
+ * The alert's text in the user's language; an application's own alert brings its text as its first argument, and so
+ * does the bridge's, when the page stopped.
+ */
+function alertText(code: number, args: string[], stopped: boolean): string {
+  if (code === ALERT_UNEXPECTED_ERROR && !stopped) {
     return args[0] ? t("error.unexpectedWithCause", { cause: args[0] }) : t("error.unexpected")
   }
   return args[0] ? args[0] : t("error.unexpected")
@@ -99,7 +108,7 @@ function AppAlert(props: AppAlertProps) {
         <div className={clsx(Sel.fontBold, Sel.textSm)} style={{ color: "var(--app-error-text)" }}>
           {t("alert.title")}
         </div>
-        <span className={Sel.alertErrorText}>{alertText(props.code, props.args)}</span>
+        <span className={Sel.alertErrorText}>{alertText(props.code, props.args, props.stopped)}</span>
       </div>
       <ActionButton quiet size="s" onClick={props.onDismiss} style={{ marginLeft: "auto" }}>
         {t("alert.ok")}

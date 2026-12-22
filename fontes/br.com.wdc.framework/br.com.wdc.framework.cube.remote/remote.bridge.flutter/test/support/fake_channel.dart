@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 import 'package:stream_channel/stream_channel.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-/// A WebSocket channel the test drives: what the client sends is queued
-/// (keep-alives left out), and the test pushes what the host says.
+/// A WebSocket channel the test drives: what the client sends is queued, and
+/// the test pushes what the host says.
+///
+/// The browser's keep-alives are left out, as the conformance fixtures say:
+/// the event `7b32e816a191:0:2` is removed from every message, and a message
+/// left with nothing but its `requestId` is skipped.
 class FakeChannel with StreamChannelMixin<dynamic> implements WebSocketChannel {
   final StreamController<dynamic> _incoming = StreamController<dynamic>();
   final List<String> _sent = [];
@@ -19,15 +24,26 @@ class FakeChannel with StreamChannelMixin<dynamic> implements WebSocketChannel {
   /// The host closes the connection with [code].
   void serverClose(int code) {
     _closeCode = code;
-    _incoming.close();
+    if (!_incoming.isClosed) _incoming.close();
+  }
+
+  /// The connection fails (the browser tells an error).
+  void serverError() {
+    if (!_incoming.isClosed) _incoming.addError(StateError('socket error'));
   }
 
   /// Whether the client closed the connection.
   bool get closedByClient => _sink._done.isCompleted;
 
   void _onSent(String message) {
-    if (jsonDecode(message) case {'ping': true}) return;
-    _sent.add(message);
+    final decoded = jsonDecode(message) as Map<String, dynamic>;
+    final events = decoded['event'];
+    if (events is List) {
+      events.remove('$browserVsid:$browserKeepAlive');
+      if (events.isEmpty) decoded.remove('event');
+    }
+    if (decoded.keys.every((key) => key == 'requestId')) return;
+    _sent.add(jsonEncode(decoded));
     _sentSignal?.complete();
     _sentSignal = null;
   }
@@ -83,7 +99,7 @@ class FakeSink implements WebSocketSink {
     _channel._closeCode ??= closeCode ?? 1000;
     if (!_done.isCompleted) {
       _done.complete();
-      _channel._incoming.close();
+      if (!_channel._incoming.isClosed) _channel._incoming.close();
     }
     return _done.future;
   }

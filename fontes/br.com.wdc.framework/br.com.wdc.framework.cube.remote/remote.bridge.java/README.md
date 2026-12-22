@@ -1,6 +1,6 @@
 # remote.bridge.java
 
-Java bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol in plain Java — connects to `remote.host` over WebSocket, agrees on each connection's key with the host (the handshake of protocol 2: ECDH P-256, HKDF-SHA256), navigates the presenter hierarchy, submits events and reads the received scopes (the view state each presenter publishes).
+Java bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol (version 2, specified in [`../conformance/README.md`](../conformance/README.md)) in plain Java — connects to `remote.host` over WebSocket, agrees on each connection's key with the host (ECDH P-256, HKDF-SHA256), navigates the presenter hierarchy, submits events and reads the received scopes (the view state each presenter publishes).
 
 It is the Java counterpart of the React (`remote.bridge.react`) and TeaVM (`remote.bridge.teavm`) bridges — same protocol semantics, different technology.
 
@@ -12,20 +12,36 @@ Provide the connectivity infrastructure for any Java client that needs to talk t
 
 | Class | Responsibility |
 |-------|----------------|
-| `HostClient` | Entry point: creates sessions with the host, manages the WebSocket connection lifecycle |
-| `HostClientSession` | Active session: submits events (`submit()`), receives a `HostResponse` with the scope delta |
+| `HostClient` | Entry point: one page of the remote protocol — `connect()` returns once the page's start is answered, `open()` at once; submits events (`submit()`, `setFormField()`), moves the history (`navigate()`), waits for answers (`awaitResponseFor()`, `awaitUntil()`) and reads the scopes |
+| `HostClient.Options` | How a page starts: the address (`withPath`), what the tab and the client keep (`withSessionStorage`, `withPersistentStorage`), what a reload does, the reconnection's delays, the texts of the browser's alert |
+| `HostClientSession` | The protocol's state, under one lock: the session id, the handshake of each socket, the queue of requests, the reconnection, the hold of a pending navigation, the storage |
+| `Transport` | How the sockets open: the JDK's WebSocket, or the fake one of `ClientConformanceTest` |
+| `SecretValue` | A form value ciphered as its request goes out, with the key of that socket (`HostClient.secret(text)`) |
+| `MapClientStorage` | The storage a client keeps when it is given none: in memory, listing what it keeps, with a secure view of its own |
 | `AbstractPresenterClient` | Base for presenter-typed clients — makes it easy to script flows (e.g. login, purchase) |
 
-`HostClient` exposes two storage scopes per session:
+### The page
 
-| Method | Backing | Lifecycle |
-|--------|---------|-----------|
-| `clientSessionStore()` | `InMemoryClientStorage` | Lasts as long as the connection exists |
-| `clientPersistentStore()` | `InMemoryClientStorage` by default (via `connect(url)`); customizable via `connect(url, storage)` | Configurable |
+A page numbers its requests from `0`, and each waits in a queue until the host says it ran it: every message carries a `requestId`, and the requests not sent yet go together in one message. Each socket starts with the handshake — `{"requestId": <last answered, or -1>, "ping": true, "newPage": <true until a handshake was answered>, "path", "clientKey", "protocol": 2}` — and nothing else goes on it before the host answers. Right after the answer the first message goes, with what the page keeps (`storage`): the requests from the first one the host did not run (the page's start, event `-1` of the browser, with its `p.path`), or the keep-alive (event `2` of the browser) when none waits. The keep-alive goes again every 15 s.
 
-A navigation's message that says more is coming — `uri` with `"pending": true` (protocol §9.3) — is held by `HostClientSession`, together with every message after it, until one arrives without `"pending": true` or 1000 ms pass; then the held messages are applied in order, at once (scopes, `uri`, released views), and reach the waits (`awaitResponse`, `awaitResponseFor`, `awaitUntil`) together. A held answer is therefore at most a second late: the default waits (10 s) cover it. A message with `"pending": true` and no `uri` is applied at once. When the connection ends, what is held is applied.
+A socket that drops is one failed attempt, shown on the client's copy of the browser's scope (`error`: `numAttempt`, `delay`); the next socket opens after `min(2 s · n, 2 min)`, and the count starts again once the host answers past a handshake. Close codes:
 
-The persistent storage is bootstrapped to the server at `connect()` time — it lets the server restore the previous session's state (e.g. auto-login via refresh token).
+| Code | What the client does |
+|------|----------------------|
+| 4001 | The session is not accepted: the tab forgets its id and the page reloads (by default, `HostClient` starts the page again, with a new id); refused again before any handshake was answered, the page stops |
+| 4002 | The host does not speak protocol 2: the page stops |
+| 4004 | Another connection took the session over: the page stops, and does not reconnect |
+| 4003, 1011, any other | A reconnection, with the same id |
+
+A page that stops (`isOutdated()`) sends nothing more and says why in the browser's `alertMessage` (`{"id": -1, "args": [text]}`); its OK (event `1` of the browser) reloads it. The browser's scope carries the host's alert in the same field: the same alert shown again arrives as the same value again.
+
+What the client keeps goes to the host in the first message after each handshake, ciphered with that socket's key, by scope: `session` (the tab's storage, `clientSessionStore()`, which also keeps the session id apart), `persistent` (`clientPersistentStore()`) and `persistent-secure` (its `secure()` view). What the host changes in it comes in its answers and is kept by the client: a value is kept, `null` removes the key.
+
+A navigation's message that says more is coming — `uri` with `"pending": true` — is held, together with every message after it, until one arrives without `"pending": true` or 1000 ms pass; then the held messages are applied in order, at once (scopes, `uri`, released views), and reach the waits (`awaitResponse`, `awaitResponseFor`, `awaitUntil`) together. A held answer is therefore at most a second late: the default waits (10 s) cover it. A message with `"pending": true` and no `uri` is applied at once. When the socket ends, what is held is applied.
+
+### Conformance
+
+`ClientConformanceTest` runs every client fixture of `../conformance/client` (`-Dconformance.client=<folder>` runs another copy) against `HostClient`, with a fake socket. `14-history.json` and `15-back-across-a-drop.json` are skipped: they check the browser's history (its entries, a Back of the user's), which a Java client has none of — its address is the last `uri` the host sent, which `navigate()` moves as a Back does.
 
 ### Models
 

@@ -51,6 +51,7 @@
 | `framework-jooq` | 2.0.0 (the framework's) |
 | `framework-cube` | 2.0.0 (the framework's) |
 | `framework-cube-remote-backend` | 2.0.0 (the framework's) |
+| `framework-cube-remote-backend-javalin` | 2.0.0 (the framework's) |
 | `framework-cube-remote-bridge-java` | 2.0.0 (the framework's) |
 | `framework-cube-remote-bridge-teavm` | 2.0.0 (the framework's) |
 

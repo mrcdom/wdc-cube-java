@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.Test;
 
 import br.com.wdc.framework.cube.PresenterBase;
-import io.javalin.websocket.WsContext;
+
 
 /**
  * What the registry tells about its sessions, for several instances of a host: each session made here, and the release
@@ -49,7 +49,7 @@ public class RemoteApplicationRegistryTest {
         }
 
         @Override
-        public WsContext getWsSession() {
+        public WebSocketConnection getWsSession() {
             return null;
         }
 

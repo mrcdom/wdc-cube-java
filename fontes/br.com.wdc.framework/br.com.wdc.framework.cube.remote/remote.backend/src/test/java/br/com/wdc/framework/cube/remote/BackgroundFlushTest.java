@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Test;
 
 import br.com.wdc.framework.cube.PresenterBase;
-import io.javalin.websocket.WsContext;
+
 
 /**
  * The background flush serves every dirty session from one thread: one that is busy (a slow navigation holds it, or its
@@ -59,7 +59,7 @@ public class BackgroundFlushTest {
         }
 
         @Override
-        public WsContext getWsSession() {
+        public WebSocketConnection getWsSession() {
             return null;
         }
 

@@ -43,6 +43,7 @@ abstract final class MessageKeys {
   static const String cn1Connecting = 'cn1.connecting';
   static const String cn1ConnectionLost = 'cn1.connectionLost';
   static const String cn1RenderError = 'cn1.renderError';
+  static const String connectionInsecurePage = 'connection.insecurePage';
   static const String connectionNotConnected = 'connection.notConnected';
   static const String connectionOutdatedApp = 'connection.outdatedApp';
   static const String connectionOutdatedPage = 'connection.outdatedPage';
@@ -175,6 +176,7 @@ const Map<String, Map<String, String>> _texts = {
     'cn1.connecting': 'Connecting to server...',
     'cn1.connectionLost': 'Connection lost. Reconnecting...',
     'cn1.renderError': 'Error rendering the screen.',
+    'connection.insecurePage': 'This page needs a secure connection (HTTPS) to work.',
     'connection.notConnected': 'Not connected.',
     'connection.outdatedApp': 'This app is out of date. Please update it to connect to the server.',
     'connection.outdatedPage': 'This page is out of date. Reload it to continue.',
@@ -305,6 +307,7 @@ const Map<String, Map<String, String>> _texts = {
     'cn1.connecting': 'Conectando ao servidor...',
     'cn1.connectionLost': 'Conexão perdida. Reconectando...',
     'cn1.renderError': 'Erro ao exibir a tela.',
+    'connection.insecurePage': 'Esta página precisa de uma conexão segura (HTTPS) para funcionar.',
     'connection.notConnected': 'Sem conexão.',
     'connection.outdatedApp': 'Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.',
     'connection.outdatedPage': 'Esta página está desatualizada. Recarregue-a para continuar.',

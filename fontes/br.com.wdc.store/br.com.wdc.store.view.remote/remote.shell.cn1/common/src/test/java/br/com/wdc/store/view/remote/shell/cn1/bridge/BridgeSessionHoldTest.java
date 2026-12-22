@@ -12,8 +12,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * The hold of a navigation whose loads are pending ({@link NavigationHold}, protocol §9.3), with the messages of the
- * conformance fixture {@code client/05-pending-navigation.json}: a navigation's message that says more is coming is
+ * The hold of a navigation whose loads are pending ({@link NavigationHold}), with the messages of the conformance
+ * fixture {@code client/10-pending-navigation.json}: a navigation's message that says more is coming is
  * held, with those after it, until one says nothing more is, or the hold's time is over; a pending message with no
  * address is applied at once.
  */

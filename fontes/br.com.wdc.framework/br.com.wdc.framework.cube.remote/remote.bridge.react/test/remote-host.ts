@@ -91,8 +91,29 @@ export function hostDecipher(key: Buffer, value: string) {
   return Buffer.concat([decipher.update(bytes.subarray(12, bytes.length - 16)), decipher.final()]).toString("utf8")
 }
 
-export function isPing(message: Record<string, unknown>) {
-  return message.ping === true && Object.keys(message).length === 1
+/** The browser view's keep-alive event, which a client may send at any time, alone or with other requests. */
+export const KEEP_ALIVE_EVENT = "7b32e816a191:0:2"
+
+/**
+ * The message without its keep-alive events (conformance/README.md → Client steps); `null` when nothing is left
+ * but its `requestId`.
+ */
+export function withoutKeepAlives(message: Record<string, unknown>): Record<string, unknown> | null {
+  const copy = { ...message }
+  if (Array.isArray(copy.event) && copy.event.includes(KEEP_ALIVE_EVENT)) {
+    const kept = (copy.event as string[]).filter((event) => event !== KEEP_ALIVE_EVENT)
+    if (kept.length === 0) {
+      delete copy.event
+    } else {
+      copy.event = kept
+    }
+  }
+  return Object.keys(copy).every((key) => key === "requestId") ? null : copy
+}
+
+/** Whether the message is a keep-alive and nothing else. */
+export function isKeepAlive(message: Record<string, unknown>) {
+  return withoutKeepAlives(message) === null
 }
 
 export async function waitFor<T>(probe: () => T | undefined | null | false, timeoutMs = 3000): Promise<T> {

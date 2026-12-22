@@ -14,7 +14,7 @@ import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
-import br.com.wdc.framework.cube.remote.RemoteHostModule;
+import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.domain.product.ProductCriteria;
 import br.com.wdc.store.domain.product.ProductRepository;
 import br.com.wdc.store.domain.purchase.PurchaseCriteria;
@@ -202,7 +202,7 @@ class RemoteChannelFaultProperties {
                     .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
                     .join();
             var pair = ChannelCrypto.newKeyPair();
-            ws.sendText("{\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}",
+            ws.sendText("{\"requestId\":-1,\"newPage\":false,\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}",
                     true)
                     .join();
             var answer = listener.next();
@@ -216,7 +216,7 @@ class RemoteChannelFaultProperties {
                     .get("serverKey")
                     .getAsString();
             var key = ChannelCrypto.deriveKey(pair.getPrivate(), ChannelCrypto.decodePublicKey(serverKey), appId);
-            ws.sendText("{\"event\":[]}", true)
+            ws.sendText("{\"requestId\":0,\"event\":[]}", true)
                     .join();
             return new Connection(ws, listener, key);
         }

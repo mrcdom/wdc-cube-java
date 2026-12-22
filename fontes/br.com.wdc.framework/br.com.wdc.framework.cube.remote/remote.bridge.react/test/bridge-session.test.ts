@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 import { SessionStorageClientStorage } from "@/bridge/ClientStorage"
 import { ScopeCoordinator } from "@/bridge/ScopeCoordinator"
-import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, isPing, waitFor } from "./remote-host"
+import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, isKeepAlive, waitFor } from "./remote-host"
 
 const started: ScopeCoordinator[] = []
 
@@ -43,7 +43,7 @@ async function connect(app: ScopeCoordinator, socket: FakeWebSocket) {
   return key
 }
 
-const sentAfterHandshake = (socket: FakeWebSocket) => socket.sent.slice(1).filter((message) => !isPing(message))
+const sentAfterHandshake = (socket: FakeWebSocket) => socket.sent.slice(1).filter((message) => !isKeepAlive(message))
 
 test("requests made before the handshake answer wait, and go out after it in order", async () => {
   const app = newApp()
@@ -56,17 +56,20 @@ test("requests made before the handshake answer wait, and go out after it in ord
   app.setFormField("aaaaaaaaaaaa:1", "p.y", 2)
   app.submit("aaaaaaaaaaaa:1", 4)
   await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(socket.sent.map((message) => Object.keys(message).sort())).toEqual([["clientKey", "protocol"]])
+  expect(socket.sent.map((message) => Object.keys(message).sort())).toEqual([
+    ["clientKey", "newPage", "path", "ping", "protocol", "requestId"],
+  ])
+  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, ping: true, protocol: 2 })
 
   const hello = socket.sent[0]
   const host = new HostKeys()
   host.deriveKey(hello.clientKey as string, app.id)
   socket.hostSend({ protocol: 2, serverKey: host.serverKey })
 
-  const [bootstrap] = await waitFor(() => (sentAfterHandshake(socket).length > 0 ? sentAfterHandshake(socket) : null))
-  expect(bootstrap.event).toEqual(["7b32e816a191:0:-1", "aaaaaaaaaaaa:1:3", "aaaaaaaaaaaa:1:4"])
-  expect(bootstrap["aaaaaaaaaaaa:1"]).toEqual({ "p.x": 1, "p.y": 2 })
-  expect(bootstrap.protocol).toBeUndefined()
+  const [first] = await waitFor(() => (sentAfterHandshake(socket).length > 0 ? sentAfterHandshake(socket) : null))
+  expect(first.event).toEqual(["7b32e816a191:0:-1", "aaaaaaaaaaaa:1:3", "aaaaaaaaaaaa:1:4"])
+  expect(first["aaaaaaaaaaaa:1"]).toEqual({ "p.x": 1, "p.y": 2 })
+  expect(first.protocol).toBeUndefined()
 })
 
 test("a value ciphered before the handshake waits for the connection key", async () => {
@@ -84,7 +87,7 @@ test("a value ciphered before the handshake waits for the connection key", async
   expect(hostDecipher(key, value)).toBe("s3cret")
 })
 
-test("a reconnection agrees on a new key, and the bootstrap storage is ciphered with it", async () => {
+test("a reconnection agrees on a new key, and the storage of its first message is ciphered with it", async () => {
   const app = newApp()
   app.onStart()
   const first = await waitFor(() => FakeWebSocket.latest())
@@ -100,8 +103,8 @@ test("a reconnection agrees on a new key, and the bootstrap storage is ciphered 
   const secondKey = await connect(app, second)
   expect(secondKey.equals(firstKey)).toBe(false)
 
-  const [bootstrap] = await waitFor(() => (sentAfterHandshake(second).length > 0 ? sentAfterHandshake(second) : null))
-  const storage = bootstrap.storage as Record<string, Record<string, string>>
+  const [opening] = await waitFor(() => (sentAfterHandshake(second).length > 0 ? sentAfterHandshake(second) : null))
+  const storage = opening.storage as Record<string, Record<string, string>>
   expect(hostDecipher(secondKey, storage.persistent.token)).toBe("t-1")
   expect(() => hostDecipher(firstKey, storage.persistent.token)).toThrow()
 })
@@ -217,8 +220,10 @@ test("a session another tab took over (4004) stops this page, says so, and does 
 
   expect(app.contextExchanger.outdated).toBe(true)
   const browser = app.viewMap.get("7b32e816a191:0")?.getValues() as Record<string, unknown>
-  expect(browser.outdated).toBe(true)
-  expect(browser.alertArgs).toEqual(["This page was opened in another tab or window. Reload it to continue here."])
+  expect(browser.alertMessage).toEqual({
+    id: -1,
+    args: ["This page was opened in another tab or window. Reload it to continue here."],
+  })
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(FakeWebSocket.instances).toHaveLength(1)
 })
@@ -386,17 +391,17 @@ test("a host that answers no session id is told in the console, and asked again"
 
 test("the session scope keeps the bridge's own keys to itself, whatever its namespace", () => {
   sessionStorage.setItem("app_id", "the-tab")
-  sessionStorage.setItem("req_seq", "7")
+  sessionStorage.setItem("reloaded_for_4001", "1")
   sessionStorage.setItem("cart", "[]")
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
   const storage = new SessionStorageClientStorage("")
 
   expect(storage.all()).toEqual({ cart: "[]" })
   storage.set("app_id", "the-host-says")
-  storage.remove("req_seq")
+  storage.remove("reloaded_for_4001")
 
   expect(sessionStorage.getItem("app_id")).toBe("the-tab")
-  expect(sessionStorage.getItem("req_seq")).toBe("7")
+  expect(sessionStorage.getItem("reloaded_for_4001")).toBe("1")
   expect(warn).toHaveBeenCalledTimes(2)
   warn.mockRestore()
 })
@@ -426,4 +431,18 @@ test("a session the host could not make (1011) waits longer each time: only an a
   expect(reconnect.count).toBe(2)
   third.hostSend({ requestId: 0 })
   await waitFor(() => reconnect.count === 0 || null)
+})
+
+test("the keep-alive is a request of its own, the browser view's event 2; the page keeps no request count", async () => {
+  const app = newApp()
+  app.onStart()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, socket)
+  const [start] = await waitFor(() => (sentAfterHandshake(socket).length > 0 ? sentAfterHandshake(socket) : null))
+  expect(start.requestId).toBe(0)
+
+  app.onKeepAlive()
+  const keepAlive = await waitFor(() => socket.sent.find((message) => message.requestId === 1))
+  expect(keepAlive).toEqual({ requestId: 1, event: ["7b32e816a191:0:2"] })
+  expect(sessionStorage.getItem("req_seq")).toBeNull()
 })

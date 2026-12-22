@@ -42,6 +42,7 @@ export type MessageKey =
   | "cn1.connecting"
   | "cn1.connectionLost"
   | "cn1.renderError"
+  | "connection.insecurePage"
   | "connection.notConnected"
   | "connection.outdatedApp"
   | "connection.outdatedPage"
@@ -182,6 +183,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cn1.connecting": "Connecting to server...",
     "cn1.connectionLost": "Connection lost. Reconnecting...",
     "cn1.renderError": "Error rendering the screen.",
+    "connection.insecurePage": "This page needs a secure connection (HTTPS) to work.",
     "connection.notConnected": "Not connected.",
     "connection.outdatedApp": "This app is out of date. Please update it to connect to the server.",
     "connection.outdatedPage": "This page is out of date. Reload it to continue.",
@@ -312,6 +314,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cn1.connecting": "Conectando ao servidor...",
     "cn1.connectionLost": "Conexão perdida. Reconectando...",
     "cn1.renderError": "Erro ao exibir a tela.",
+    "connection.insecurePage": "Esta página precisa de uma conexão segura (HTTPS) para funcionar.",
     "connection.notConnected": "Sem conexão.",
     "connection.outdatedApp": "Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.",
     "connection.outdatedPage": "Esta página está desatualizada. Recarregue-a para continuar.",

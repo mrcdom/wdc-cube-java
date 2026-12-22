@@ -1,13 +1,18 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Timers;
+import java.util.LinkedHashMap;
 
 /**
- * Controls reconnection with exponential backoff. The count of attempts goes back to zero only once the host answers
- * a message after the handshake ({@link #reset}): a socket that opens, or a handshake answered, does not prove the
- * session works, and a session the host cannot make closes right after them (1011), to be tried again later.
+ * Controls reconnection with a growing wait. A socket that drops is one failed attempt, shown on the client's own copy
+ * of the browser's scope as {@value #ERROR_FIELD}: {@code {"cause", "numAttempt", "delay"}} (the host never sends
+ * it). The count of attempts goes back to zero only once the host answers a message after the handshake
+ * ({@link #reset}): a socket that opens, or a handshake answered, does not prove the session works, and a session the
+ * host cannot make closes right after them (1011), to be tried again later.
  */
 public class ReconnectController {
+
+    /** The browser scope's field of the failed attempt. */
+    public static final String ERROR_FIELD = "error";
 
     private final ScopeCoordinator app;
 
@@ -27,7 +32,7 @@ public class ReconnectController {
 
     public void close() {
         if (reconnectHandler != 0) {
-            Timers.clearInterval(reconnectHandler);
+            app.browser.clearInterval(reconnectHandler);
             reconnectHandler = 0;
         }
     }
@@ -39,16 +44,21 @@ public class ReconnectController {
 
         var bvScope = app.viewMap.get(ScopeCoordinator.BROWSER_VSID);
         if (bvScope != null) {
-            var values = bvScope.getValues();
-            values.put("error.cause", cause);
-            values.put("error.numAttempt", count);
-            values.put("error.delay", delay);
+            showAttempt(bvScope);
             bvScope.forceUpdate();
         }
 
         if (reconnectHandler == 0) {
-            reconnectHandler = Timers.setInterval((Timers.TimerCallback) this::check, 1000);
+            reconnectHandler = app.browser.setInterval(this::check, 1000);
         }
+    }
+
+    private void showAttempt(ViewScope bvScope) {
+        var error = new LinkedHashMap<String, Object>();
+        error.put("cause", cause);
+        error.put("numAttempt", count);
+        error.put("delay", delay);
+        bvScope.getValues().put(ERROR_FIELD, error);
     }
 
     private void check() {
@@ -63,20 +73,16 @@ public class ReconnectController {
             return;
         }
 
-        var values = bvScope.getValues();
-        values.put("error.cause", cause);
-        values.put("error.numAttempt", count);
-        values.put("error.delay", delay);
-
         if (delay > 0) {
             delay -= 1000;
             if (delay < 0) delay = 0;
         }
 
+        showAttempt(bvScope);
         bvScope.forceUpdate();
 
         if (delay <= 0) {
-            Timers.setTimeout((Timers.TimerCallback) app::assureContextExchangerIsConnected, 16);
+            app.browser.setTimeout(app::assureContextExchangerIsConnected, 16);
         }
     }
 
@@ -86,39 +92,24 @@ public class ReconnectController {
      */
     void pause() {
         var browserView = app.viewMap.get(ScopeCoordinator.BROWSER_VSID);
-        if (browserView != null) {
-            var values = browserView.getValues();
-            values.remove("error.cause");
-            values.remove("error.numAttempt");
-            values.remove("error.delay");
+        if (browserView != null && browserView.getValues().remove(ERROR_FIELD) != null) {
             browserView.forceUpdate();
         }
         delay = 0;
-        if (reconnectHandler != 0) {
-            Timers.clearInterval(reconnectHandler);
-            reconnectHandler = 0;
-        }
+        close();
     }
 
     /** The host answered on this connection: the session works, and the count of attempts starts over. */
     public void reset() {
         var browserView = app.viewMap.get(ScopeCoordinator.BROWSER_VSID);
-        if (browserView != null) {
-            var values = browserView.getValues();
-            values.remove("error.cause");
-            values.remove("error.numAttempt");
-            values.remove("error.delay");
+        if (browserView != null && browserView.getValues().remove(ERROR_FIELD) != null) {
             browserView.forceUpdate();
         }
 
         count = 0;
         delay = 0;
         cause = "";
-
-        if (reconnectHandler != 0) {
-            Timers.clearInterval(reconnectHandler);
-            reconnectHandler = 0;
-        }
+        close();
     }
 
     public void checkNow() {

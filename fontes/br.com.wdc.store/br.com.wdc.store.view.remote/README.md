@@ -112,7 +112,8 @@ Generic pieces, in framework `remote.backend` (`br.com.wdc.framework.cube.remote
 | `RemoteAppSecurity` | HMAC-SHA256 signing of session ids and navigation URLs |
 | `RemoteDataSecurity` | The connection's key (agreed by ECDH P-256 + HKDF) and AES-GCM for sensitive data, an IV per value |
 | `ScopeSerializer` | Serialization of the scopes' `Prop` fields to JSON |
-| `javalin/DispatcherController` | WebSocket endpoint `/dispatcher/{id}` |
+| `RemoteDispatcher` | The protocol's socket side, with no transport (handshake, refusals, session making) |
+| `javalin/DispatcherController` (`remote.backend.javalin`) | WebSocket endpoint `/dispatcher/{id}`, which hands each socket to the `RemoteDispatcher` |
 
 ### remote.shell.react (Node.js — Parcel)
 

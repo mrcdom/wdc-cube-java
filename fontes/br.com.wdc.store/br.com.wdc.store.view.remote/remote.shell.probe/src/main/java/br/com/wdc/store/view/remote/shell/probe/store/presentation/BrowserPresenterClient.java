@@ -19,13 +19,14 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
  *         └── contentViewId → active page
  * </pre>
  *
- * Scope fields: {@code instanceId}, {@code alertId}, {@code alertArgs}, {@code contentViewId}.
+ * Scope fields: {@code alertMessage} ({@code {id, args}}, or none), {@code contentViewId}; and the client's own
+ * {@code error} ({@code {numAttempt, delay}}) while it reconnects.
  *
  * <pre>
  * Events:
  *   1  → onAlertOk()     no params
  *   2  → onKeepAlive()   no params
- *  -1  → start(path)     page start: every view again, whole — HostClient.start()
+ *  -1  → start(path)     page start: the client sends it itself, with the address it starts at
  *  -2  → navigate(path)  history (back/forward) to a signed address — HostClient.navigate()
  * </pre>
  */
@@ -68,32 +69,34 @@ public class BrowserPresenterClient extends AbstractPresenterClient {
     }
 
     /**
-     * Returns the current alert code ({@code 0} when no alert is active).
+     * Returns the code of the alert on screen ({@code alertMessage.id}; {@code -1} is an unexpected error, or the
+     * client's own when the page stopped), {@code 0} when there is none.
      */
     public int alertId() {
         var s = scope();
         if (s == null) return 0;
-        var v = s.getLong("alertId");
-        return v != null ? v.intValue() : 0;
+        return s.getMap("alertMessage").get("id") instanceof Number id ? id.intValue() : 0;
     }
 
     /**
-     * Returns the current alert arguments as strings, or an empty list when no alert is active.
+     * Returns the arguments of the alert on screen ({@code alertMessage.args}) as strings, or an empty list when no
+     * alert is active.
      */
-    @SuppressWarnings("unchecked")
     public List<String> alertArgs() {
         var s = scope();
         if (s == null) return List.of();
-        Object v = s.values().get("alertArgs");
-        if (v instanceof List<?> l) return (List<String>) l;
+        if (s.getMap("alertMessage").get("args") instanceof List<?> args) {
+            return args.stream().map(String::valueOf).toList();
+        }
         return List.of();
     }
 
     /**
-     * Returns {@code true} if an alert dialog is currently active ({@code alertId != 0}).
+     * Returns {@code true} if an alert dialog is currently active.
      */
     public boolean hasAlert() {
-        return alertId() != 0;
+        var s = scope();
+        return s != null && !s.getMap("alertMessage").isEmpty();
     }
 
     // :: Composition helpers

@@ -6,7 +6,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Scope;
-import io.javalin.websocket.WsContext;
 
 /**
  * Contract for a remote-capable application instance.
@@ -42,12 +41,8 @@ public interface RemoteApplication {
 
     // :: WebSocket session
 
-    default WsContext getWsSession() {
+    default WebSocketConnection getWsSession() {
         return getSupport().getWsSession();
-    }
-
-    default void setWsSession(WsContext ctx) {
-        getSupport().setWsSession(ctx);
     }
 
     /** See {@link RemoteApplicationSupport#claimIfIdle}. */
@@ -60,10 +55,6 @@ public interface RemoteApplication {
         return getSupport().isReleased();
     }
 
-    /** Lets go of the connection, if it is still the one attached; see {@link RemoteApplicationSupport#detachWsSession}. */
-    default boolean detachWsSession(String wsSessionId) {
-        return getSupport().detachWsSession(wsSessionId);
-    }
 
     /** The client's address: the {@code X-Real-IP} the proxy in front sets or, with none, the connection's own. */
     default String getClientIp() {

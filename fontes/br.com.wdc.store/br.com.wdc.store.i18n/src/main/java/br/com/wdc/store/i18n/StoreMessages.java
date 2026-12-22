@@ -52,6 +52,7 @@ public final class StoreMessages {
     public static final String CN1_CONNECTING = "cn1.connecting";
     public static final String CN1_CONNECTION_LOST = "cn1.connectionLost";
     public static final String CN1_RENDER_ERROR = "cn1.renderError";
+    public static final String CONNECTION_INSECURE_PAGE = "connection.insecurePage";
     public static final String CONNECTION_NOT_CONNECTED = "connection.notConnected";
     public static final String CONNECTION_OUTDATED_APP = "connection.outdatedApp";
     public static final String CONNECTION_OUTDATED_PAGE = "connection.outdatedPage";
@@ -185,6 +186,7 @@ public final class StoreMessages {
         enus.put(CN1_CONNECTING, "Connecting to server...");
         enus.put(CN1_CONNECTION_LOST, "Connection lost. Reconnecting...");
         enus.put(CN1_RENDER_ERROR, "Error rendering the screen.");
+        enus.put(CONNECTION_INSECURE_PAGE, "This page needs a secure connection (HTTPS) to work.");
         enus.put(CONNECTION_NOT_CONNECTED, "Not connected.");
         enus.put(CONNECTION_OUTDATED_APP, "This app is out of date. Please update it to connect to the server.");
         enus.put(CONNECTION_OUTDATED_PAGE, "This page is out of date. Reload it to continue.");
@@ -315,6 +317,7 @@ public final class StoreMessages {
         ptbr.put(CN1_CONNECTING, "Conectando ao servidor...");
         ptbr.put(CN1_CONNECTION_LOST, "Conex\u00e3o perdida. Reconectando...");
         ptbr.put(CN1_RENDER_ERROR, "Erro ao exibir a tela.");
+        ptbr.put(CONNECTION_INSECURE_PAGE, "Esta p\u00e1gina precisa de uma conex\u00e3o segura (HTTPS) para funcionar.");
         ptbr.put(CONNECTION_NOT_CONNECTED, "Sem conex\u00e3o.");
         ptbr.put(CONNECTION_OUTDATED_APP, "Este aplicativo est\u00e1 desatualizado. Atualize-o para se conectar ao servidor.");
         ptbr.put(CONNECTION_OUTDATED_PAGE, "Esta p\u00e1gina est\u00e1 desatualizada. Recarregue-a para continuar.");

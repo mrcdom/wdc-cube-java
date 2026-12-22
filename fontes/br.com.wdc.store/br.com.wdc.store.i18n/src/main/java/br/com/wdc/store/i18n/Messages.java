@@ -178,6 +178,11 @@ public final class Messages {
         return Message.of(StoreMessages.CN1_RENDER_ERROR);
     }
 
+    /** This page needs a secure connection (HTTPS) to work. */
+    public static Message connectionInsecurePage() {
+        return Message.of(StoreMessages.CONNECTION_INSECURE_PAGE);
+    }
+
     /** Not connected. */
     public static Message connectionNotConnected() {
         return Message.of(StoreMessages.CONNECTION_NOT_CONNECTED);

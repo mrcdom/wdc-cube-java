@@ -29,11 +29,18 @@ public interface ClientStorage {
     String SECURE_KEY_PREFIX = "sec.";
 
     /**
-     * The keys the bridge itself keeps in {@code sessionStorage}, outside any namespace: the tab's session id, its
-     * request count, and the mark of a reload for a refused session. They are not the app's: the session scope neither
-     * sends them to the host nor lets the host write them, whatever its namespace (an empty one included).
+     * The keys the bridge itself keeps in {@code sessionStorage}, outside any namespace: the tab's session id and the
+     * mark of a reload for a refused session. They are not the app's: the session scope neither sends them to the host
+     * nor lets the host write them, whatever its namespace (an empty one included).
      */
-    Set<String> BRIDGE_SESSION_KEYS = Set.of("app_id", "req_seq", "reloaded_for_4001");
+    Set<String> BRIDGE_SESSION_KEYS = Set.of("app_id", "reloaded_for_4001");
+
+    /**
+     * The prefix of the keys the bridge itself keeps in {@code localStorage} (the last address visited, which a native
+     * shell restores). They are not the app's: the persistent scope neither sends them to the host nor lets the host
+     * write them, whatever its namespace (an empty one included).
+     */
+    String BRIDGE_LOCAL_PREFIX = "wdc-bridge:";
 
 
     /** Returns a view that uses secure backing (or {@code this} if already secure). */
@@ -170,10 +177,20 @@ public interface ClientStorage {
         public String get(String key) { return lsGetItem(syncNamespace + key); }
 
         @Override
-        public void set(String key, String value) { lsSetItem(syncNamespace + key, value); }
+        public void set(String key, String value) {
+            if (!isBridgeKey(key)) lsSetItem(syncNamespace + key, value);
+        }
 
         @Override
-        public void remove(String key) { lsRemoveItem(syncNamespace + key); }
+        public void remove(String key) {
+            if (!isBridgeKey(key)) lsRemoveItem(syncNamespace + key);
+        }
+
+        private boolean isBridgeKey(String key) {
+            if (!(syncNamespace + key).startsWith(BRIDGE_LOCAL_PREFIX)) return false;
+            Console.warn("[storage] the persistent scope may not write the bridge's own key: " + key);
+            return true;
+        }
 
         @Override
         public Map<String, String> all() {
@@ -181,7 +198,7 @@ public interface ClientStorage {
             int len = lsLength();
             for (int i = 0; i < len; i++) {
                 String rawKey = lsKey(i);
-                if (rawKey == null || !rawKey.startsWith(syncNamespace)) continue;
+                if (rawKey == null || !rawKey.startsWith(syncNamespace) || rawKey.startsWith(BRIDGE_LOCAL_PREFIX)) continue;
                 String shortKey = rawKey.substring(syncNamespace.length());
                 if (shortKey.startsWith(SECURE_KEY_PREFIX)) continue;
                 String v = lsGetItem(rawKey);
