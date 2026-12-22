@@ -61,6 +61,16 @@
               }
             }
           },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
           "429" : {
             "description" : "`api.TOO_MANY_REQUESTS`: Too many requests. Wait and try again.",
             "content" : {
@@ -211,6 +221,16 @@
           },
           "400" : {
             "description" : "`api.INVALID_INPUT`: The request has an invalid value.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -799,7 +819,7 @@
             }
           },
           "400" : {
-            "description" : "`api.INVALID_INPUT`: The request has an invalid value.\n\n`product.INVALID_PRICE`: The price must be more than zero, at most one million dollars, in whole cents.",
+            "description" : "`product.INVALID_PRICE`: The price must be more than zero, at most one million dollars, in whole cents.\n\n`api.INVALID_INPUT`: The request has an invalid value.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -830,6 +850,16 @@
           },
           "404" : {
             "description" : "`product.NOT_FOUND`: No such product.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -988,7 +1018,7 @@
             }
           },
           "400" : {
-            "description" : "`api.INVALID_INPUT`: The request has an invalid value.\n\n`purchase.INVALID_ITEM`: A line of the purchase has no product, or a quantity under 1.",
+            "description" : "`purchase.INVALID_ITEM`: A line of the purchase has no product, or a quantity under 1.\n\n`api.INVALID_INPUT`: The request has an invalid value.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1009,6 +1039,16 @@
           },
           "404" : {
             "description" : "`purchase.PRODUCT_NOT_FOUND`: A product of the purchase does not exist.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
             "content" : {
               "application/json" : {
                 "schema" : {

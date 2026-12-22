@@ -89,6 +89,7 @@
   "apiError.api.invalidInput": "The request has an invalid value.",
   "apiError.api.notFound": "The server does not know this request.",
   "apiError.api.methodNotAllowed": "The server does not take this request this way.",
+  "apiError.api.inProgress": "This request is still being carried out. Try again in a moment.",
   "apiError.api.tooManyRequests": "Too many requests. Try again in {seconds,number} s.",
   "apiError.api.unavailable": "The service is unavailable now. Try again in a moment.",
   "apiError.api.internal": "Something went wrong on the server.",

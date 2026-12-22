@@ -1,7 +1,9 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -17,6 +19,14 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.security.JceCryptoProvider;
+import br.com.wdc.framework.api.security.Scram;
+import br.com.wdc.store.api.session.SessionRenew;
+import br.com.wdc.store.api.session.SessionResume;
+import br.com.wdc.store.api.session.SignIn;
+import br.com.wdc.store.api.session.SignInChallenge;
+import br.com.wdc.store.api.session.SignInChallenge.UserName;
 import br.com.wdc.store.domain.purchase.PurchaseCriteria;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
 import br.com.wdc.store.scripts.sgbd.DBReset;
@@ -27,8 +37,9 @@ import br.com.wdc.store.test.util.TestEnvironment;
 /**
  * A write runs once per request id ({@code X-Request-Id}), requester, method and address, however many times the
  * request arrives — as when a browser sends a call again on its own after the connection it reused dropped. The
- * requester is the user, whatever session or token carries the call; for a public write, the client that sent it
- * ({@code X-Client-Id}).
+ * requester is the user and the client ({@code X-Client-Id}), whatever session or token carries the call; without a
+ * user, the client alone, and the body is part of the call. A write that gives credentials (a sign-in, a resume, a
+ * renewal) keeps no answer: a copy is carried out again.
  */
 public class IdempotentWritesRestTest {
 
@@ -55,10 +66,21 @@ public class IdempotentWritesRestTest {
     }
 
     private static Answer post(String path, String body, RestSession session, String requestId) throws Exception {
+        return send(path, body, session, null, requestId);
+    }
+
+    /** A POST with what it is given: no session, client or id when {@code null}. */
+    private static Answer send(String path, String body, RestSession session, String clientId, String requestId)
+            throws Exception {
         var request = HttpRequest.newBuilder(URI.create(env.baseUrl() + "/api" + path))
-                .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + session.session()
-                        .accessToken());
+                .header("Content-Type", "application/json");
+        if (session != null) {
+            request.header("Authorization", "Bearer " + session.session()
+                    .accessToken());
+        }
+        if (clientId != null) {
+            request.header("X-Client-Id", clientId);
+        }
         if (requestId != null) {
             request.header("X-Request-Id", requestId);
         }
@@ -134,18 +156,85 @@ public class IdempotentWritesRestTest {
         assertNotEquals(mine.body(), hers.body());
     }
 
-    // :: A public write is kept for the client that sent it (X-Client-Id)
+    @Test
+    public void theSameIdFromAnotherClientOfTheUser_isAnotherWrite() throws Exception {
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
+        var request = newId();
+        var mine = send("/purchases", oneCoffeeMaker(), jdoe, "tab-1", request);
+        var otherTab = send("/purchases", oneCoffeeMaker(), jdoe, "tab-2", request);
+        assertEquals(200, mine.status());
+        assertEquals(200, otherTab.status());
+        assertNotEquals("the answer is kept for the user and the client", mine.body(), otherTab.body());
+        assertEquals(before + 2, purchasesOf(jdoe));
+
+        var again = send("/purchases", oneCoffeeMaker(), jdoe, "tab-1", request);
+        assertEquals("the same client's copy", mine, again);
+        assertEquals(before + 2, purchasesOf(jdoe));
+    }
+
+    // :: A public write is kept for the client that sent it (X-Client-Id), and for its body
 
     private static Answer challenge(String clientId, String requestId) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create(env.baseUrl() + "/api/auth/challenge"))
-                .header("Content-Type", "application/json")
-                .header("X-Request-Id", requestId);
-        if (clientId != null) {
-            request.header("X-Client-Id", clientId);
-        }
-        var response = HTTP.send(request.POST(HttpRequest.BodyPublishers.ofString("{\"userName\":\"jdoe\"}"))
-                .build(), HttpResponse.BodyHandlers.ofString());
-        return new Answer(response.statusCode(), response.body());
+        return challenge(clientId, requestId, "jdoe");
+    }
+
+    private static Answer challenge(String clientId, String requestId, String userName) throws Exception {
+        return send("/auth/challenge", "{\"userName\":\"" + userName + "\"}", null, clientId, requestId);
+    }
+
+    @Test
+    public void aPublicWriteWithAnotherBody_isAnotherWrite() throws Exception {
+        var client = newId();
+        var request = newId();
+        var mine = challenge(client, request, "jdoe");
+        var another = challenge(client, request, "jroe");
+        assertEquals(200, another.status());
+        assertNotEquals("without a user, the client is only what it says: the body tells the call too", mine.body(),
+                another.body());
+    }
+
+    // :: A write that gives credentials keeps no answer
+
+    @Test
+    public void aSignInSentAgain_isCarriedOutAgain_andItsSpentNonceRefusesIt() throws Exception {
+        var challenge = TestEnvironment.actions(ApiSession.ANONYMOUS)
+                .run(new SignInChallenge()
+                        .withUser(new UserName("jdoe")))
+                .challenge();
+        var proof = new Scram(new JceCryptoProvider())
+                .respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations())
+                .proof();
+        var body = "{\"userName\":\"jdoe\",\"proof\":\"" + proof + "\",\"nonce\":\"" + challenge.nonce() + "\"}";
+        var client = newId();
+        var request = newId();
+        var first = send("/auth/login", body, null, client, request);
+        var copy = send("/auth/login", body, null, client, request);
+        assertEquals(200, first.status());
+        assertEquals("a copy never gets the first one's tokens", 401, copy.status());
+    }
+
+    @Test
+    public void aResumeSentAgain_isAnotherSession() throws Exception {
+        var persistentToken = RestSession.signIn("jdoe")
+                .signedIn()
+                .persistentToken();
+        var body = "{\"token\":\"" + persistentToken + "\"}";
+        var client = newId();
+        var request = newId();
+        var first = send("/auth/resume", body, null, client, request);
+        var copy = send("/auth/resume", body, null, client, request);
+        assertEquals(200, first.status());
+        assertEquals(200, copy.status());
+        assertNotEquals("carried out again: its own session", first.body(), copy.body());
+    }
+
+    @Test
+    public void theWritesThatGiveCredentials_keepNoAnswer() {
+        assertFalse(SignIn.CONTRACT.keepsAnswer());
+        assertFalse(SessionResume.CONTRACT.keepsAnswer());
+        assertFalse(SessionRenew.CONTRACT.keepsAnswer());
+        assertTrue("a challenge gives none", SignInChallenge.CONTRACT.keepsAnswer());
     }
 
     @Test

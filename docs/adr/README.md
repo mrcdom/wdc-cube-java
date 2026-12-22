@@ -37,7 +37,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0029](0029-sessions-in-the-database-and-a-mesh-between-instances.md) | Sessions in the database, held in memory once read; the instances tell each other over a WebSocket mesh | Accepted; amended by 0059 |
 | [0030](0030-compose-setup-with-two-instances.md) | A compose setup with two instances, its image made from what Maven built | Accepted |
 | [0031](0031-remote-transaction-owned-by-user-and-client.md) | A remote transaction belongs to the user's client context, not to the user alone | Superseded by 0041 |
-| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052, 0060 |
+| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052, 0060, 0061 |
 | [0033](0033-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Superseded by 0041 |
 | [0034](0034-a-login-is-unique-whatever-its-case.md) | A login is unique whatever its case | Accepted |
 | [0035](0035-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted; amended by 0041, 0054 |
@@ -65,6 +65,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0057](0057-a-navigation-finishes-whole-before-the-next-one-and-its-failures-go-together.md) | A navigation finishes whole before the next one, and its failures go together | Accepted; amends 0037, 0039, 0045 |
 | [0058](0058-the-remote-wire-numbers-every-message-and-knows-no-transport.md) | The remote wire numbers every message, and its host knows no transport | Accepted; amends 0023, 0040 |
 | [0059](0059-a-session-holds-no-key-pair-and-the-backend-makes-its-jwt-secret.md) | A session holds no key pair, and the backend makes its JWT secret when none is configured | Accepted; amends 0029 |
-| [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) | An action declares its contract, and the application holds what runs it | Accepted; supersedes parts of 0041, 0049; amends 0032 |
+| [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) | An action declares its contract, and the application holds what runs it | Accepted; supersedes parts of 0041, 0049; amends 0032; amended by 0061 |
+| [0061](0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md) | A failure says only what the action declares, and a write that gives credentials keeps no answer | Accepted; amends 0032, 0060 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

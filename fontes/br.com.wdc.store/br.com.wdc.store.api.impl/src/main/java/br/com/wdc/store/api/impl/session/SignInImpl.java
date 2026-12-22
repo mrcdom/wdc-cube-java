@@ -2,13 +2,13 @@ package br.com.wdc.store.api.impl.session;
 
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
-import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.store.api.session.SignIn;
 import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 
 /**
  * Anyone may answer a challenge. A wrong proof, an unknown or spent nonce and an unknown user get the same answer;
- * the failure is counted and the nonce spent, whatever the answer — the service keeps its own transactions.
+ * the failure is counted and the nonce spent, whatever the answer — the service keeps its own transactions. A user who
+ * failed too often is told {@code api.TOO_MANY_REQUESTS}, with the seconds to wait.
  */
 public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnTransactions {
 
@@ -16,14 +16,9 @@ public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnT
     public SignedIn run(SignIn action, ApiContext context) {
         AddressRateLimit.AUTH.check(context.clientAddress());
         var credentials = action.credentials();
-        var service = Sessions.service();
-        try {
-            // the client keeps the user signed in: the persistent token is made for what the proof was checked against
-            return Sessions.signedIn(service.login(credentials.userName(), credentials.proof(), credentials.nonce(),
-                    true));
-        } catch (TooManyRequestsException refused) {
-            throw Sessions.tooMany(refused);
-        }
+        // the client keeps the user signed in: the persistent token is made for what the proof was checked against
+        return Sessions.signedIn(Sessions.service()
+                .login(credentials.userName(), credentials.proof(), credentials.nonce(), true));
     }
 
 }

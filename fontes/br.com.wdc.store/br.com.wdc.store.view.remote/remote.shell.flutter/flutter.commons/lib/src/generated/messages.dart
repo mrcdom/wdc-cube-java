@@ -13,6 +13,7 @@ abstract final class MessageKeys {
   static const String alertOk = 'alert.ok';
   static const String alertTitle = 'alert.title';
   static const String apiErrorApiForbidden = 'apiError.api.forbidden';
+  static const String apiErrorApiInProgress = 'apiError.api.inProgress';
   static const String apiErrorApiInternal = 'apiError.api.internal';
   static const String apiErrorApiInvalidInput = 'apiError.api.invalidInput';
   static const String apiErrorApiMethodNotAllowed = 'apiError.api.methodNotAllowed';
@@ -146,6 +147,7 @@ const Map<String, Map<String, String>> _texts = {
     'alert.ok': 'OK',
     'alert.title': 'Warning!',
     'apiError.api.forbidden': 'You may not do this.',
+    'apiError.api.inProgress': 'This request is still being carried out. Try again in a moment.',
     'apiError.api.internal': 'Something went wrong on the server.',
     'apiError.api.invalidInput': 'The request has an invalid value.',
     'apiError.api.methodNotAllowed': 'The server does not take this request this way.',
@@ -277,6 +279,7 @@ const Map<String, Map<String, String>> _texts = {
     'alert.ok': 'OK',
     'alert.title': 'Atenção!',
     'apiError.api.forbidden': 'Você não tem permissão para isso.',
+    'apiError.api.inProgress': 'Esta requisição ainda está sendo executada. Tente de novo em um instante.',
     'apiError.api.internal': 'Algo deu errado no servidor.',
     'apiError.api.invalidInput': 'A requisição tem um valor inválido.',
     'apiError.api.methodNotAllowed': 'O servidor não atende esta requisição desta forma.',

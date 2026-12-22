@@ -11,7 +11,8 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.domain.exception.AccessDeniedException;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
-import br.com.wdc.framework.domain.exception.OfflineException;
+import br.com.wdc.framework.domain.exception.NotFoundException;
+import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.framework.domain.security.SecurityContext;
 import br.com.wdc.framework.domain.transaction.TransactionService;
 
@@ -19,6 +20,21 @@ import br.com.wdc.framework.domain.transaction.TransactionService;
  * Runs the implementation of an action, the same way for the dispatcher and for the runner in the same process: it
  * resolves the user of the access token, refuses an action that is not public without one, runs a write inside the
  * module's transaction, and lets only expected failures reach the caller as they are.
+ * <p>
+ * A failure leaves as an {@link ApiException}:
+ * <ol>
+ * <li>the domain's turned into the item of {@link Api.Error} it means, with the item's own text — the domain's may tell
+ * what the caller may not know: an {@link AccessDeniedException} is {@link Api.Error#FORBIDDEN}, a
+ * {@link NotFoundException} {@link Api.Error#NOT_FOUND}, a {@link TooManyRequestsException}
+ * {@link Api.Error#TOO_MANY_REQUESTS} (with the {@code seconds} to wait, when it knows them), and an
+ * {@link InvalidRequestException} {@link Api.Error#INVALID_INPUT}, the one that keeps the domain's detail, which says
+ * what to change in the request; the data out of reach ({@link DatabaseOutage}) is {@link Api.Error#UNAVAILABLE};
+ * anything else {@link Api.Error#INTERNAL}, with the detail only in the log;</li>
+ * <li>then, what the implementation answers goes as it is when the action may answer it
+ * ({@link ActionContract#declares}): one of its declared failures, or one of {@link Api.Error} that is not
+ * {@link Api.Error#isDeclaredByTheAction() declared by the action}. Any other is the server's mistake, logged and
+ * {@link Api.Error#INTERNAL}.</li>
+ * </ol>
  */
 public final class ApiInvoker {
 
@@ -39,8 +55,9 @@ public final class ApiInvoker {
      * The user of an access token; {@code null} for no token, or one the server does not know (expired, or its session
      * ended).
      *
-     * @throws ApiException {@link Api.Error#UNAVAILABLE} when the database does not answer ({@link OfflineException});
-     *                      {@link Api.Error#INTERNAL} for any other failure, whose detail stays in the log
+     * @throws ApiException a failure translated as an action's is: {@link Api.Error#UNAVAILABLE} when the database is
+     *                      out of reach ({@link DatabaseOutage}); {@link Api.Error#INTERNAL} for an unexpected one,
+     *                      whose detail stays in the log
      */
     public SecurityContext callerOf(String accessToken) {
         if (accessToken == null || accessToken.isBlank()) {
@@ -48,12 +65,8 @@ public final class ApiInvoker {
         }
         try {
             return authenticator.resolve(accessToken);
-        } catch (OfflineException offline) {
-            LOG.warn("The access token could not be resolved: the database does not answer: {}", offline.getMessage());
-            throw new ApiException(Api.Error.UNAVAILABLE, Api.Error.UNAVAILABLE.message(), offline);
-        } catch (RuntimeException | Error unexpected) {
-            LOG.error("The access token could not be resolved", unexpected);
-            throw new ApiException(Api.Error.INTERNAL, Api.Error.INTERNAL.message(), unexpected);
+        } catch (RuntimeException | Error failure) {
+            throw translated("The access token", failure);
         }
     }
 
@@ -74,11 +87,8 @@ public final class ApiInvoker {
      * @param caller        the signed-in user, resolved from the session; {@code null} for none
      * @param clientAddress the address of whoever called over REST; {@code null} in the same process
      * @return the answer: its body, the headers the implementation put, and how long it took
-     * @throws ApiException an expected failure; {@link Api.Error#SESSION_EXPIRED} for an action that is not public
-     *                      called without a user; {@link Api.Error#UNAVAILABLE} when the database does not answer
-     *                      ({@link OfflineException}); {@link Api.Error#FORBIDDEN} for an {@link AccessDeniedException};
-     *                      {@link Api.Error#INVALID_INPUT} for a request the domain refuses
-     *                      ({@link InvalidRequestException}); {@link Api.Error#INTERNAL} for any other
+     * @throws ApiException an expected failure, as the class tells; {@link Api.Error#SESSION_EXPIRED} for an action
+     *                      that is not public called without a user
      */
     public Answer invoke(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
             String clientAddress) {
@@ -99,26 +109,57 @@ public final class ApiInvoker {
                 body = implementation.run(action, context);
             }
             return new Answer(body, Map.copyOf(context.answerHeaders()), Duration.ofNanos(System.nanoTime() - started));
-        } catch (ApiException failure) {
-            if (!contract.declares(failure.error())) {
-                // a failure the action does not declare is the server's mistake: the client is told it as one
-                LOG.error(describe(contract) + " answered " + failure.code() + ", which it does not declare", failure);
-                throw new ApiException(Api.Error.INTERNAL, Api.Error.INTERNAL.message(), failure);
-            }
-            throw failure;
-        } catch (OfflineException offline) {
-            LOG.warn("{}: the database does not answer: {}", describe(contract), offline.getMessage());
-            throw new ApiException(Api.Error.UNAVAILABLE, Api.Error.UNAVAILABLE.message(), offline);
-        } catch (AccessDeniedException denied) {
-            LOG.warn("{}: {}", describe(contract), denied.getMessage());
-            throw new ApiException(Api.Error.FORBIDDEN, Api.Error.FORBIDDEN.message(), denied);
-        } catch (InvalidRequestException invalid) {
-            LOG.warn("{}: {}", describe(contract), invalid.getMessage());
-            throw new ApiException(Api.Error.INVALID_INPUT, Api.Error.INVALID_INPUT.message(), invalid);
-        } catch (RuntimeException | Error unexpected) {
-            LOG.error(describe(contract) + " failed", unexpected);
-            throw new ApiException(Api.Error.INTERNAL, Api.Error.INTERNAL.message(), unexpected);
+        } catch (RuntimeException | Error failure) {
+            throw failureOf(contract, failure);
         }
+    }
+
+    /** What {@code failure} of the implementation of {@code contract} tells the caller. */
+    static ApiException failureOf(ActionContract<?, ?, ?> contract, Throwable failure) {
+        var translated = translated(describe(contract), failure);
+        if (contract.declares(translated.error())) {
+            return translated;
+        }
+        // a failure the action does not declare is the server's mistake: the client is told it as one
+        LOG.error(describe(contract) + " answered " + translated.code() + ", which it does not declare", failure);
+        return new ApiException(Api.Error.INTERNAL, Api.Error.INTERNAL.message(), failure);
+    }
+
+    /** {@code failure} as the {@link ApiException} it means; {@code what} names what failed, for the log. */
+    private static ApiException translated(String what, Throwable failure) {
+        return switch (failure) {
+            case ApiException expected -> expected;
+            case AccessDeniedException denied -> {
+                LOG.warn("{}: {}", what, denied.getMessage());
+                yield new ApiException(Api.Error.FORBIDDEN, Api.Error.FORBIDDEN.message(), denied);
+            }
+            case NotFoundException notFound -> {
+                LOG.warn("{}: {}", what, notFound.getMessage());
+                yield new ApiException(Api.Error.NOT_FOUND, Api.Error.NOT_FOUND.message(), notFound);
+            }
+            case TooManyRequestsException tooMany -> {
+                LOG.warn("{}: {}", what, tooMany.getMessage());
+                var seconds = tooMany.retryAfterSeconds();
+                yield new ApiException(Api.Error.TOO_MANY_REQUESTS,
+                        seconds == null ? Map.of() : Map.of("seconds", String.valueOf(seconds)));
+            }
+            case InvalidRequestException invalid -> {
+                LOG.warn("{}: {}", what, invalid.getMessage());
+                // the one that keeps its detail: it says what to change in the request
+                var detail = invalid.getMessage() == null || invalid.getMessage().isBlank()
+                        ? Api.Error.INVALID_INPUT.message()
+                        : invalid.getMessage();
+                yield new ApiException(Api.Error.INVALID_INPUT, detail, invalid);
+            }
+            default -> {
+                if (DatabaseOutage.isOutage(failure)) {
+                    LOG.warn(what + ": the data is out of reach", failure);
+                    yield new ApiException(Api.Error.UNAVAILABLE, Api.Error.UNAVAILABLE.message(), failure);
+                }
+                LOG.error(what + " failed", failure);
+                yield new ApiException(Api.Error.INTERNAL, Api.Error.INTERNAL.message(), failure);
+            }
+        };
     }
 
     private static String describe(ActionContract<?, ?, ?> contract) {

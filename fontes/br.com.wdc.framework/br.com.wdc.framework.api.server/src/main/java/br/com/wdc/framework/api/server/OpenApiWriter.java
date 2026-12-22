@@ -211,27 +211,35 @@ public final class OpenApiWriter {
         };
     }
 
-    /** The failures the action may answer with, by status. */
+    /**
+     * The failures the action may answer with, by status; within a status, those it declares first, then those the
+     * server answers by itself: a refused request when it takes one, no session when it needs one, a copy still being
+     * carried out when it is a write that keeps its answer, and the two any call may meet.
+     */
     private static Map<Integer, List<ApiError>> failuresOf(ActionContract<?, ?, ?> contract) {
-        var errors = new ArrayList<ApiError>();
-        if (!contract.isPublic()) {
-            errors.add(Api.Error.SESSION_EXPIRED);
-        }
+        var errors = new ArrayList<ApiError>(contract.errors());
         if (!contract.params().isEmpty() || contract.body() != null) {
-            errors.add(Api.Error.INVALID_INPUT);
+            addOnce(errors, Api.Error.INVALID_INPUT);
         }
-        for (var error : contract.errors()) {
-            if (!errors.contains(error)) {
-                errors.add(error);
-            }
+        if (!contract.isPublic()) {
+            addOnce(errors, Api.Error.SESSION_EXPIRED);
         }
-        errors.add(Api.Error.UNAVAILABLE);
-        errors.add(Api.Error.INTERNAL);
+        if (contract.keepsAnswer()) {
+            addOnce(errors, Api.Error.IN_PROGRESS);
+        }
+        addOnce(errors, Api.Error.UNAVAILABLE);
+        addOnce(errors, Api.Error.INTERNAL);
         var byStatus = new TreeMap<Integer, List<ApiError>>();
         for (var error : errors) {
             byStatus.computeIfAbsent(error.status(), status -> new ArrayList<>()).add(error);
         }
         return byStatus;
+    }
+
+    private static void addOnce(List<ApiError> errors, ApiError error) {
+        if (!errors.contains(error)) {
+            errors.add(error);
+        }
     }
 
     /**

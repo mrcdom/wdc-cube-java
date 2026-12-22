@@ -64,6 +64,8 @@ public final class SessionResume implements ApiAction<SessionResume.Outcome> {
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
             markPublic();
+            // it gives credentials: a copy is carried out again, never given the first one's tokens
+            keepNoAnswer();
         }
 
         @Override

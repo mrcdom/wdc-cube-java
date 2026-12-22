@@ -58,6 +58,7 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
     private final List<ActionParam<?>> params = new ArrayList<>();
     private ActionBody<?> body;
     private boolean isPublic;
+    private boolean keepsAnswer = true;
     private String description;
     private volatile boolean validated;
 
@@ -68,7 +69,10 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
      *                API's description
      * @param summary one line, for whoever reads the API's description
      * @param answer  the codec and the type of the answer's body
-     * @param errors  the failures of its subject it may answer; those of {@link Api.Error} need no declaring
+     * @param errors  the failures it may answer: those of its subject, and those of {@link Api.Error} that
+     *                {@link Api.Error#isDeclaredByTheAction() the action declares} ({@code FORBIDDEN},
+     *                {@code NOT_FOUND}, {@code TOO_MANY_REQUESTS}); the other ones of {@link Api.Error} need no
+     *                declaring
      */
     protected ActionContract(HttpMethod method, String route, String subject, String summary, ActionAnswer<B> answer,
             ApiError... errors) {
@@ -121,6 +125,15 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
     /** Declares that the action runs without a session (a sign-in, an image): its implementation gets no user. */
     protected final void markPublic() {
         this.isPublic = true;
+    }
+
+    /**
+     * Declares that a copy of this write is carried out again instead of getting the first one's answer: a write whose
+     * answer must never be given twice, one that gives credentials (a sign-in, a renewal). A copy, captured or not,
+     * runs again, and the write's own one-time checks refuse it.
+     */
+    protected final void keepNoAnswer() {
+        this.keepsAnswer = false;
     }
 
     /** Says more about the action, for the API's description. */
@@ -189,7 +202,7 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
         return answer;
     }
 
-    /** The failures it declares, besides those of {@link Api.Error}. */
+    /** The failures it declares, besides those of {@link Api.Error} any action may answer. */
     public final List<ApiError> errors() {
         return errors;
     }
@@ -214,15 +227,27 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
         return method.isWrite();
     }
 
+    /**
+     * Whether it is a write whose answer the server keeps: a copy of the call (the same
+     * {@value Api#REQUEST_ID_HEADER}) gets the first one's answer instead of being carried out again. A write that
+     * {@link #keepNoAnswer() keeps no answer} runs every time it comes.
+     */
+    public final boolean keepsAnswer() {
+        return method.isWrite() && keepsAnswer;
+    }
+
     /** The name of the action: the simple name of the class the contract is declared in ({@code ProductQuery}). */
     public final String actionName() {
         var owner = getClass().getEnclosingClass();
         return owner != null ? owner.getSimpleName() : getClass().getSimpleName();
     }
 
-    /** Whether it declares {@code error}; those of {@link Api.Error} need no declaring. */
+    /**
+     * Whether its implementation may answer {@code error}: one it declares, or one of {@link Api.Error} that is not
+     * {@link Api.Error#isDeclaredByTheAction() declared by the action}.
+     */
     public final boolean declares(ApiError error) {
-        return error instanceof Api.Error || errors.contains(error);
+        return errors.contains(error) || error instanceof Api.Error common && !common.isDeclaredByTheAction();
     }
 
     /** The declared failure, or the one of {@link Api.Error}, with {@code code}; {@code null} for none. */

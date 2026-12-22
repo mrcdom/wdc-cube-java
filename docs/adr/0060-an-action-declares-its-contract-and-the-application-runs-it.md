@@ -1,7 +1,7 @@
 # 0060. An action declares its contract, and the application holds what runs it
 
 - **Date:** 2026-12-22
-- **Status:** Accepted; supersedes the parts of [0041](0041-presenters-reach-the-server-through-actions.md) on the action's `RUN`, its recorded `remote` and the registry's recording, and the parts of [0049](0049-an-action-answers-its-outcome.md) on the `remote` and the binding; amends [0032](0032-a-call-is-carried-out-once.md) (the requester of a write is its user, or its client)
+- **Status:** Accepted; supersedes the parts of [0041](0041-presenters-reach-the-server-through-actions.md) on the action's `RUN`, its recorded `remote` and the registry's recording, and the parts of [0049](0049-an-action-answers-its-outcome.md) on the `remote` and the binding; amends [0032](0032-a-call-is-carried-out-once.md) (the requester of a write is its user, or its client); amended by [0061](0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md) (the requester of a write is its user and its client; `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` only from an action that declares them)
 
 ## Context
 

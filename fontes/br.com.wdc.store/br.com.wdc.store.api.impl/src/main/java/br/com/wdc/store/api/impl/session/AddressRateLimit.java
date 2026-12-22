@@ -64,7 +64,7 @@ final class AddressRateLimit {
                 (key, current) -> current == null || current.minute != minute ? new Window(minute) : current);
         if (window.count.incrementAndGet() > limit) {
             long remaining = MINUTE - Math.floorMod(now, MINUTE);
-            throw new ApiException(Api.Error.TOO_MANY_REQUESTS, "Too many authentication requests",
+            throw new ApiException(Api.Error.TOO_MANY_REQUESTS,
                     Map.of("seconds", Long.toString((remaining + 999) / 1000)));
         }
     }

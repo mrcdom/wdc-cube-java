@@ -167,6 +167,8 @@ public class LoginSecurityRestTest {
         var retryAfter = Long.parseLong(refused.headers().firstValue("Retry-After").orElseThrow());
         assertTrue("about 30 s: " + retryAfter, retryAfter > 0 && retryAfter <= 30);
         assertTrue(refused.body(), refused.body().contains("\"seconds\""));
+        assertTrue("the code's own text, never the domain's: " + refused.body(), refused.body()
+                .contains("\"" + Api.Error.TOO_MANY_REQUESTS.message() + "\""));
 
         // a client gets it as the failure, with the wait
         var session = new StoreSession(TestEnvironment::actions);

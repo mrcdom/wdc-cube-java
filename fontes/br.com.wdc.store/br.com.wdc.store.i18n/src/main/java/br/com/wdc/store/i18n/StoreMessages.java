@@ -22,6 +22,7 @@ public final class StoreMessages {
     public static final String ALERT_OK = "alert.ok";
     public static final String ALERT_TITLE = "alert.title";
     public static final String API_ERROR_API_FORBIDDEN = "apiError.api.forbidden";
+    public static final String API_ERROR_API_IN_PROGRESS = "apiError.api.inProgress";
     public static final String API_ERROR_API_INTERNAL = "apiError.api.internal";
     public static final String API_ERROR_API_INVALID_INPUT = "apiError.api.invalidInput";
     public static final String API_ERROR_API_METHOD_NOT_ALLOWED = "apiError.api.methodNotAllowed";
@@ -156,6 +157,7 @@ public final class StoreMessages {
         enus.put(ALERT_OK, "OK");
         enus.put(ALERT_TITLE, "Warning!");
         enus.put(API_ERROR_API_FORBIDDEN, "You may not do this.");
+        enus.put(API_ERROR_API_IN_PROGRESS, "This request is still being carried out. Try again in a moment.");
         enus.put(API_ERROR_API_INTERNAL, "Something went wrong on the server.");
         enus.put(API_ERROR_API_INVALID_INPUT, "The request has an invalid value.");
         enus.put(API_ERROR_API_METHOD_NOT_ALLOWED, "The server does not take this request this way.");
@@ -287,6 +289,7 @@ public final class StoreMessages {
         ptbr.put(ALERT_OK, "OK");
         ptbr.put(ALERT_TITLE, "Aten\u00e7\u00e3o!");
         ptbr.put(API_ERROR_API_FORBIDDEN, "Voc\u00ea n\u00e3o tem permiss\u00e3o para isso.");
+        ptbr.put(API_ERROR_API_IN_PROGRESS, "Esta requisi\u00e7\u00e3o ainda est\u00e1 sendo executada. Tente de novo em um instante.");
         ptbr.put(API_ERROR_API_INTERNAL, "Algo deu errado no servidor.");
         ptbr.put(API_ERROR_API_INVALID_INPUT, "A requisi\u00e7\u00e3o tem um valor inv\u00e1lido.");
         ptbr.put(API_ERROR_API_METHOD_NOT_ALLOWED, "O servidor n\u00e3o atende esta requisi\u00e7\u00e3o desta forma.");

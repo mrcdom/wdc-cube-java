@@ -28,6 +28,11 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_API_FORBIDDEN);
     }
 
+    /** This request is still being carried out. Try again in a moment. */
+    public static Message apiErrorApiInProgress() {
+        return Message.of(StoreMessages.API_ERROR_API_IN_PROGRESS);
+    }
+
     /** Something went wrong on the server. */
     public static Message apiErrorApiInternal() {
         return Message.of(StoreMessages.API_ERROR_API_INTERNAL);

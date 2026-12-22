@@ -362,14 +362,94 @@ public class ApiRoundTripTest {
     }
 
     @Test
-    public void aWritesAnswerIsKeptForItsUser_whateverTheToken() {
+    public void aWritesAnswerIsKeptForItsUserAndClient_whateverTheToken() {
         validTokens = Set.of(TOKEN, "token-2");
         var body = "{\"name\":\"pen\",\"tags\":[]}".getBytes(StandardCharsets.UTF_8);
         var first = dispatcher.dispatch(request("POST", "/items", body, "id-1", "Bearer " + TOKEN, "client-1"));
-        var renewed = dispatcher.dispatch(request("POST", "/items", body, "id-1", "Bearer token-2", "client-2"));
+        var renewed = dispatcher.dispatch(request("POST", "/items", body, "id-1", "Bearer token-2", "client-1"));
         assertEquals(200, first.status());
         assertArrayEquals("the same user's call, after a renewal", first.body(), renewed.body());
         assertEquals(1, creates.get());
+
+        var otherBody = "{\"name\":\"pencil\",\"tags\":[]}".getBytes(StandardCharsets.UTF_8);
+        var otherTab = dispatcher.dispatch(request("POST", "/items", otherBody, "id-1", "Bearer " + TOKEN,
+                "client-2"));
+        assertEquals(200, otherTab.status());
+        assertEquals("another client of the same user is another call", 2, creates.get());
+    }
+
+    @Test
+    public void aWriteWithoutAUser_isKeptForItsBodyToo() {
+        var anonymous = new ApiRegistry(this::transactions, this::resolve)
+                .register(PublicCreate.CONTRACT, (action, context) -> (long) creates.incrementAndGet())
+                .requireExactly(List.of(PublicCreate.CONTRACT));
+        var publicDispatcher = new ApiDispatcher(anonymous);
+        publicDispatcher.dispatch(request("POST", "/public", "{\"a\":1}".getBytes(), "id-1", null, "client-1"));
+        var another = publicDispatcher.dispatch(request("POST", "/public", "{\"a\":2}".getBytes(), "id-1", null,
+                "client-1"));
+        assertEquals(200, another.status());
+        assertEquals("a client that chose the same ids for another request gets its own answer", 2, creates.get());
+    }
+
+    @Test
+    public void aWriteThatKeepsNoAnswer_isCarriedOutEachTime() {
+        var signIns = new ApiRegistry(this::transactions, this::resolve)
+                .register(PublicSignIn.CONTRACT, (action, context) -> (long) creates.incrementAndGet())
+                .requireExactly(List.of(PublicSignIn.CONTRACT));
+        var publicDispatcher = new ApiDispatcher(signIns);
+        var body = "{}".getBytes(StandardCharsets.UTF_8);
+        var first = publicDispatcher.dispatch(request("POST", "/sign-in", body, "id-1", null, "client-1"));
+        var again = publicDispatcher.dispatch(request("POST", "/sign-in", body, "id-1", null, "client-1"));
+        assertFalse("a copy never gets the first one's credentials", java.util.Arrays.equals(first.body(),
+                again.body()));
+        assertEquals(2, creates.get());
+        assertFalse(PublicSignIn.CONTRACT.keepsAnswer());
+        assertTrue(PublicCreate.CONTRACT.keepsAnswer());
+        assertFalse("a read keeps nothing", ItemQuery.CONTRACT.keepsAnswer());
+    }
+
+    @Test
+    public void aCopyWhileTheFirstStillRuns_isInProgress_andTheFirstIsKept() throws Exception {
+        var started = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var slow = new ApiRegistry(this::transactions, this::resolve)
+                .register(PublicCreate.CONTRACT, (action, context) -> {
+                    started.countDown();
+                    try {
+                        release.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return (long) creates.incrementAndGet();
+                })
+                .requireExactly(List.of(PublicCreate.CONTRACT));
+        var slowDispatcher = new ApiDispatcher(slow, new IdempotentCalls(50L));
+        var body = "{}".getBytes(StandardCharsets.UTF_8);
+        try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var first = pool.submit(() -> slowDispatcher.dispatch(request("POST", "/public", body, "id-1", null,
+                    "client-1")));
+            started.await();
+            var copy = slowDispatcher.dispatch(request("POST", "/public", body, "id-1", null, "client-1"));
+            assertEquals(409, copy.status());
+            assertTrue(new String(copy.body(), StandardCharsets.UTF_8).contains("\"api.IN_PROGRESS\""));
+            release.countDown();
+            assertEquals(200, first.get().status());
+            var later = slowDispatcher.dispatch(request("POST", "/public", body, "id-1", null, "client-1"));
+            assertArrayEquals("sent again later, it gets the first one's answer", first.get().body(), later.body());
+        }
+        assertEquals(1, creates.get());
+    }
+
+    @Test
+    public void aWriteThatFailed_isNotKept() {
+        var body = "{\"name\":\"pen\",\"tags\":[]}".getBytes(StandardCharsets.UTF_8);
+        dispatcher.dispatch(request("POST", "/items", Map.of(), body, "id-1"));
+        var duplicate = dispatcher.dispatch(request("POST", "/items", Map.of(), body, "id-2"));
+        assertEquals(409, duplicate.status());
+        items.clear();
+        var again = dispatcher.dispatch(request("POST", "/items", Map.of(), body, "id-2"));
+        assertEquals("the copy of a write that failed is carried out", 200, again.status());
+        assertEquals(3, creates.get());
     }
 
     @Test
@@ -426,6 +506,38 @@ public class ApiRoundTripTest {
 
         @Override
         public ActionContract<?, ?, Outcome> contract() {
+            return CONTRACT;
+        }
+    }
+
+    /** A public write that gives credentials: it keeps no answer. */
+    private static final class PublicSignIn implements ApiAction<PublicCreate.Outcome> {
+
+        static final ActionContract<PublicSignIn, Long, PublicCreate.Outcome> CONTRACT = new ActionContract<>(
+                HttpMethod.POST, "/sign-in", "item", "Gives credentials", ActionAnswer.of(Codecs.LONG, Long.class)) {
+            {
+                markPublic();
+                keepNoAnswer();
+            }
+
+            @Override
+            protected void write(ActionRequest request, PublicSignIn action) {
+                // nothing to send
+            }
+
+            @Override
+            protected PublicSignIn read(ActionRequest request) {
+                return new PublicSignIn();
+            }
+
+            @Override
+            protected PublicCreate.Outcome outcome(ApiReply<Long> reply) {
+                return new PublicCreate.Outcome(reply.body());
+            }
+        };
+
+        @Override
+        public ActionContract<?, ?, PublicCreate.Outcome> contract() {
             return CONTRACT;
         }
     }

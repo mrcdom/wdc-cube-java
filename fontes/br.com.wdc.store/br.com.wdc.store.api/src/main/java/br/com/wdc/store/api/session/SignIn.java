@@ -68,6 +68,8 @@ public final class SignIn implements ApiAction<SignIn.Outcome> {
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
             markPublic();
+            // it gives credentials: a copy is carried out again, and the nonce the first one spent refuses it
+            keepNoAnswer();
         }
 
         @Override

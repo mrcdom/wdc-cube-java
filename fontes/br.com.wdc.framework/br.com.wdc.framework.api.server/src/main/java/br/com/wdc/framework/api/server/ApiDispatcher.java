@@ -27,8 +27,12 @@ import br.com.wdc.framework.domain.security.SecurityContext;
  * status and {@link ApiErrorBody}.
  * <p>
  * A write that carries a {@value Api#REQUEST_ID_HEADER} is carried out once per call: its answer is kept for the user
- * who made it, or, for a public write made without one (a sign-in), for the client that names itself in
- * {@value Api#CLIENT_ID_HEADER}. A public write that names no client and no user is carried out each time.
+ * who made it and the client that names itself in {@value Api#CLIENT_ID_HEADER}, or, for a write made without a user
+ * (a sign-in challenge), for that client and that very body; never for an address. A copy that comes while the first
+ * still runs waits for it, and is answered {@link Api.Error#IN_PROGRESS} past the wait. A write that names no client
+ * and no user, and one whose contract {@linkplain ActionContract#keepsAnswer() keeps no answer} (one that gives
+ * credentials), is carried out each time. A write that failed is not kept, and the answer is encoded after the
+ * implementation's transaction committed.
  */
 public final class ApiDispatcher {
 
@@ -38,7 +42,7 @@ public final class ApiDispatcher {
 
     private final List<Route> routes;
     private final ApiInvoker invoker;
-    private final IdempotentCalls idempotent = new IdempotentCalls();
+    private final IdempotentCalls idempotent;
 
     /** A contract with its route, read once. */
     private record Route(ActionContract<?, ?, ?> contract, RoutePattern pattern) {
@@ -46,6 +50,12 @@ public final class ApiDispatcher {
 
     /** @param registry a registry that has started ({@link ApiRegistry#requireExactly}) */
     public ApiDispatcher(ApiRegistry registry) {
+        this(registry, new IdempotentCalls());
+    }
+
+    /** @param idempotent the answers kept; a test passes one with a short wait */
+    ApiDispatcher(ApiRegistry registry, IdempotentCalls idempotent) {
+        this.idempotent = idempotent;
         this.invoker = registry.invoker();
         var found = new ArrayList<Route>();
         for (var contract : registry.contracts()) {
@@ -90,13 +100,19 @@ public final class ApiDispatcher {
             var action = actionOf(contract, requestOf(variables, request));
 
             var requestId = request.header().apply(Api.REQUEST_ID_HEADER);
-            if (contract.isWrite() && requestId != null && !requestId.isBlank()) {
+            if (contract.keepsAnswer() && requestId != null && !requestId.isBlank()) {
                 if (requestId.length() > IdempotentCalls.MAX_ID_LENGTH) {
                     throw invalid(Api.REQUEST_ID_HEADER + " is longer than " + IdempotentCalls.MAX_ID_LENGTH);
                 }
                 var owner = ownerOf(caller, request);
                 if (owner != null) {
                     var call = request.method() + " " + path + queryText(request.query());
+                    if (!isSignedIn(caller)) {
+                        // the owner is then only what the client says it is: the answer kept goes back only to a copy
+                        // of the same request, never to another client that chose the same ids
+                        call += "\nbody:" + IdempotentCalls.sha256(request.body() == null ? new byte[0]
+                                : request.body());
+                    }
                     return idempotent.run(owner, requestId, call, () -> answer(contract, action, caller, request));
                 }
             }
@@ -107,21 +123,24 @@ public final class ApiDispatcher {
     }
 
     /**
-     * Whose kept answers a write goes with: the user's, signed in; else the client's that names itself; {@code null}
-     * for neither.
+     * Whose kept answers a write goes with: the user's and the client's, signed in ({@code user:<id>/client:<id>}, or
+     * {@code user:<id>} when the client does not name itself); else the client's that names itself
+     * ({@code client:<id>}); {@code null} for neither. Never the address: clients behind one share it.
      */
     private static String ownerOf(SecurityContext caller, ApiRequest request) {
-        if (caller != null && caller.userId() != null) {
-            return "user:" + caller.userId();
-        }
         var clientId = request.header().apply(Api.CLIENT_ID_HEADER);
-        if (clientId == null || clientId.isBlank()) {
-            return null;
-        }
-        if (clientId.length() > IdempotentCalls.MAX_ID_LENGTH) {
+        if (clientId != null && clientId.length() > IdempotentCalls.MAX_ID_LENGTH) {
             throw invalid(Api.CLIENT_ID_HEADER + " is longer than " + IdempotentCalls.MAX_ID_LENGTH);
         }
-        return "client:" + clientId.trim();
+        var client = clientId == null || clientId.isBlank() ? null : "client:" + clientId.trim();
+        if (isSignedIn(caller)) {
+            return "user:" + caller.userId() + (client == null ? "" : "/" + client);
+        }
+        return client;
+    }
+
+    private static boolean isSignedIn(SecurityContext caller) {
+        return caller != null && caller.userId() != null;
     }
 
     private ApiResponse answer(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
