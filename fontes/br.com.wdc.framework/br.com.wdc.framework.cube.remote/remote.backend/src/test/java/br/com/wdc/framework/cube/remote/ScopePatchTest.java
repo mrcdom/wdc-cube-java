@@ -143,6 +143,20 @@ public class ScopePatchTest {
     }
 
     @Test
+    public void aTouchedPropGoesAlone_withTheValueItHolds() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+
+        page.title.touch();
+        var written = write(view);
+
+        assertEquals(Set.of("#", "~", "title"), fieldsOf(written));
+        assertEquals("Products", written.get("title").getAsString());
+    }
+
+    @Test
     public void anUpdateOfTheWholeScopeWritesItWhole() {
         var app = new FakeApp();
         var page = new PageScope();

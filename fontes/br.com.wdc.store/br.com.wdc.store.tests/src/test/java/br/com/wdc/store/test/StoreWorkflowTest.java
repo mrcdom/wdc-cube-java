@@ -92,6 +92,33 @@ public class StoreWorkflowTest extends BasePresentationTest {
         Assert.assertNotNull("A product should have been selected", productView.scope.product.get());
     }
 
+    /**
+     * A purchase loads the products again: the same products, as equal values, are no change, so a remote client does
+     * not get the list again.
+     */
+    @Test
+    public void aPurchase_loadsTheProductsAgain_andTheSameProductsAreNoChange() {
+        var homeView = gotoRestricted();
+        var rootView = this.app.getRootView();
+        var products = homeView.getProductsPanelScope().products;
+        Assert.assertNotNull("the products are shown", products.get());
+        var before = products.get();
+        var stamped = products.changedAt();
+
+        homeView.getProductsPanelScope().onOpenProduct.run(DBReset.FLASH_DRIVE_2GB_ID);
+        homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
+        ProductViewMock.cast(this.app.viewOf(homeView.scope.content.get())).scope.onAddToCart.run(1);
+        homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
+        CartViewMock.cast(this.app.viewOf(homeView.scope.content.get())).scope.onBuy.run();
+        homeView = HomeViewMock.cast(this.app.viewOf(rootView.scope.content.get()));
+        Assert.assertNotNull("bought", ReceiptViewMock.cast(this.app.viewOf(homeView.scope.content.get()))
+                .scope.receipt.get());
+
+        Assert.assertEquals("the same products", before, products.get());
+        Assert.assertEquals("not stamped again: a remote client does not get them again", stamped,
+                products.changedAt());
+    }
+
     @Test
     public void testBuyProduct() {
         new LoginKeys(this.app).flip();

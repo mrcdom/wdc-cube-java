@@ -1,6 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.products.structs;
 
 import java.io.Serializable;
+import java.util.Objects;
 import java.util.Optional;
 
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
@@ -28,6 +29,27 @@ public class ProductInfo implements Serializable {
         item.description = product.description();
         item.image = "image/product/" + item.id + ".png";
         return item;
+    }
+
+    /** Equal by value: a list of equal items set again into a prop is no change, and does not go to the client again. */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof ProductInfo other)) {
+            return false;
+        }
+        return id == other.id
+                && Objects.equals(image, other.image)
+                && Objects.equals(name, other.name)
+                && Objects.equals(description, other.description)
+                && Double.compare(price, other.price) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, image, name, description, price);
     }
 
 }

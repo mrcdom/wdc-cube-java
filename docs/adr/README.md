@@ -45,7 +45,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0037](0037-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amended by 0039 |
 | [0038](0038-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted; amended by 0055 |
 | [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) | What a failed navigation cannot undo waits for its commit | Accepted |
-| [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023 |
+| [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023; amended by 0056 |
 | [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035 |
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028 |
 | [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
@@ -61,5 +61,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0053](0053-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends 0044 |
 | [0054](0054-the-persistent-sign-in-is-a-server-side-record.md) | The persistent sign-in is a server-side record | Accepted; amends 0035 |
 | [0055](0055-a-presenter-asks-and-tells-through-the-applications-dialogs.md) | A presenter asks and tells through the application's dialogs, one at a time | Accepted; amends 0038 |
+| [0056](0056-a-value-set-again-equal-is-no-change-and-a-prop-is-drawn-again-alone.md) | A value set again equal is no change, and a prop is drawn again alone | Accepted; amends 0040 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

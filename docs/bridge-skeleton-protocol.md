@@ -419,7 +419,7 @@ A scope goes **whole** the first time its view is written, and **as a patch** af
 
 **When the scope goes whole again (server):**
 - the first write of a view (a scope that comes back to the screen gets a new view, and goes whole);
-- the presenter asks for a redraw of the whole scope (`update()`: something changed inside a value already set, which no prop saw);
+- the presenter asks for a redraw of the whole scope (`update()`: something changed that no prop holds; a prop drawn again with `touch()` goes alone, in a patch);
 - the client may have lost or misread what it had: a reconnection (§15.3), a start (`onStart`, event `-1`), an event to a vsid the server does not know (§12).
 
 The server takes the change clock **before** reading the values it writes: a change that the write misses is stamped after it, and goes in the next one. A write may carry a value twice; it never misses one.
