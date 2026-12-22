@@ -350,3 +350,64 @@ test("Flutter web remote shell: removing a cart item asks first; No keeps it, Ye
   await expect(page.getByRole("button", { name: "Cart 0" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Checkout" })).toHaveCount(0)
 })
+
+// :: The key the web frontends encrypt the secure storage with (IndexedDB) is the origin's, and the sign-in's
+// persistent token is stored with it: a page opened after a sign-in comes back signed in by itself. Two pages open
+// at once first, with no key yet: they keep one of the keys they make, and in the remote shells each gets a session
+// id of its own.
+
+async function flutterSemantics(page) {
+  await page.locator("flt-semantics-placeholder").waitFor({ state: "attached" })
+  await page.evaluate(() => document.querySelector("flt-semantics-placeholder").click())
+}
+
+for (const shell of [
+  {
+    name: "React",
+    path: "/remote.shell.react/",
+    ready: (page) => expect(page.getByRole("button", { name: "Sign in" })).toBeVisible(),
+    signIn: (page) => signInReact(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+  },
+  {
+    name: "TeaVM remote shell",
+    path: "/remote.shell.teavm/",
+    ready: expectSwcSignIn,
+    signIn: (page) => signInSwc(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+  },
+  {
+    name: "teavm.web",
+    path: "/teavm.web/",
+    ready: expectSwcSignIn,
+    signIn: (page) => signInSwc(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+  },
+  {
+    name: "Flutter web remote shell",
+    path: "/remote.shell.flutter/",
+    ready: async (page) => {
+      await flutterSemantics(page)
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible()
+    },
+    signIn: (page) => signInFlutter(page, "jdoe"),
+    home: (page) => expect(page.getByText("John Doe")).toBeVisible(),
+    opened: flutterSemantics,
+  },
+]) {
+  test(`${shell.name}: two pages that open at once share the storage key; a later page resumes the sign-in`, async ({ context }) => {
+    const first = await context.newPage()
+    const second = await context.newPage()
+    await Promise.all([first.goto(shell.path), second.goto(shell.path)])
+    await Promise.all([shell.ready(first), shell.ready(second)])
+
+    await shell.signIn(first)
+    await shell.home(first)
+
+    const later = await context.newPage()
+    await later.goto(shell.path)
+    await shell.opened?.(later)
+    await shell.home(later)
+  })
+}
+

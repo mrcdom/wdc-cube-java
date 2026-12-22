@@ -169,27 +169,30 @@ void main() {
     },
   );
 
-  test('after close 4001, the shell moves to a new session id and the next connection opens on it', () async {
-    final host = _Host();
-    host.coordinator.onSessionInvalid = () {
-      host.coordinator.useSession('second.session');
-      host.coordinator.onStop();
+  test(
+    'after close 4001, the shell moves to a new session id and the next connection opens on it',
+    () async {
+      final host = _Host();
+      host.coordinator.onSessionInvalid = () {
+        host.coordinator.useSession('second.session');
+        host.coordinator.onStop();
+        host.coordinator.onStart();
+      };
       host.coordinator.onStart();
-    };
-    host.coordinator.onStart();
-    await pumpEventQueue();
-    await host.nextSent();
+      await pumpEventQueue();
+      await host.nextSent();
 
-    host.channel.serverClose(closeReloadRequired);
-    await pumpEventQueue();
+      host.channel.serverClose(closeReloadRequired);
+      await pumpEventQueue();
 
-    expect(host.coordinator.id, 'second.session');
-    expect(host.uris.last.path, '/dispatcher/second.session');
-    expect(host.uris.first.path, '/dispatcher/$_appId');
-    final hello = await host.nextSent();
-    expect(hello.keys.toSet(), {'protocol', 'clientKey'});
-    host.coordinator.onStop();
-  });
+      expect(host.coordinator.id, 'second.session');
+      expect(host.uris.last.path, '/dispatcher/second.session');
+      expect(host.uris.first.path, '/dispatcher/$_appId');
+      final hello = await host.nextSent();
+      expect(hello.keys.toSet(), {'protocol', 'clientKey'});
+      host.coordinator.onStop();
+    },
+  );
 
   test('a server key that is not a P-256 point drops the connection', () async {
     final host = _Host();
@@ -297,6 +300,27 @@ void main() {
       expect(host.coordinator.viewMap['aaaaaaaaaaaa:1']!.values['name'], 'A');
       expect(navigated, ['home']);
       host.coordinator.onStop();
+    },
+  );
+
+  test(
+    "a plain scope's key with the prefix the secure scope is kept under is refused",
+    () {
+      final host = _Host();
+      host.persistent.set('sec.token', 'kept');
+      host.persistent.set('theme', 'dark');
+
+      host.coordinator.applyStorageDelta({
+        'persistent': {'sec.token': null, 'theme': null},
+      });
+
+      expect(host.persistent.get('sec.token'), 'kept');
+      expect(host.persistent.get('theme'), isNull);
+
+      host.coordinator.applyStorageDelta({
+        'persistent-secure': {'sec.token': null},
+      });
+      expect(host.persistent.secure.get('sec.token'), isNull);
     },
   );
 }

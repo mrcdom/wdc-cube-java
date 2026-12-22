@@ -30,6 +30,8 @@ import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.mock.StoreApplicationMock;
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
+import br.com.wdc.store.presentation.StorageKeys;
+import br.com.wdc.store.presentation.StoreSession;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
 
@@ -89,6 +91,27 @@ public class RemoteViewFollowsTheUserTest {
         signIn("jdoe");
 
         assertEquals(1, apiSessionsOf(DBReset.JOHN_DOE_ID));
+    }
+
+    /**
+     * A view's application ends (its page closed, or its remote session let go of): the session of the API it held
+     * ends with it, and the persistent sign-in stays, for the page that comes back to sign in with.
+     */
+    @Test
+    public void aReleasedView_endsItsSessionOfTheApi_andKeepsThePersistentSignIn() {
+        signIn("jdoe");
+        var token = app.clientPersistentStore()
+                .secure()
+                .get(StorageKeys.AUTH_TOKEN);
+        assertNotNull("the sign-in is remembered", token);
+
+        app.release();
+
+        assertEquals("its session ended", 0, apiSessionsOf(DBReset.JOHN_DOE_ID));
+        var comeBack = new StoreSession();
+        assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
+        comeBack.close();
+        assertEquals(0, apiSessionsOf(DBReset.JOHN_DOE_ID));
     }
 
     @Test

@@ -26,8 +26,8 @@ Manages the lifecycle of remote sessions (security handshake, event reception, s
 | Class | Responsibility |
 |-------|----------------|
 | `DispatcherController` | WebSocket `ws://.../dispatcher/{appId}` — validates the `appId`, receives shell events, runs dispatch, returns the scope delta |
-| `SessionInitController` | `GET /api/session/init` (and `/{ctx}/api/session/init`) — returns `{appId}` to clients without page cookies; HTTP 503 when the server is at capacity |
-| `IndexHtmlController` | `before` handler on `/{ctx}/index.html` — plants the `app_id` session cookie |
+| `SessionInitController` | `GET /api/session/init` (and `/{ctx}/api/session/init`) — returns a new `{appId}` to each client (a browser tab with none, a desktop or mobile application); HTTP 503 when the server is at capacity |
+| `IndexHtmlController` | `before` handler on `/{ctx}/index.html` — anti-cache headers |
 
 ## Dependencies
 

@@ -142,44 +142,70 @@ function sharedKey(): Promise<CryptoKey> {
   return keyPromise
 }
 
-/** Opens (or creates) the `_sec` IndexedDB and returns the stored AES key,
- *  generating and persisting a new one if none exists yet. */
+/** How long the key may take to come from IndexedDB before the storage works in memory only. */
+const KEY_TIMEOUT_MS = 3000
+
+/**
+ * Opens (or creates) the `_sec` IndexedDB and returns the stored AES key, generating and persisting a new one if none
+ * exists yet. Two pages that both find none each generate one, and only the first to add it keeps it: the other reads
+ * the key that stayed, so the values either page encrypts can be read by both. An IndexedDB that does not answer in
+ * {@link KEY_TIMEOUT_MS} (blocked by another page, for one) rejects, and the storage works in memory only.
+ */
 function openOrCreateKey(): Promise<CryptoKey> {
   if (typeof crypto === "undefined" || !crypto.subtle) {
     return Promise.reject(new Error("Web Crypto is not available (not a secure context)"))
   }
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 1)
+  return new Promise<CryptoKey>((resolve, reject) => {
+    let db: IDBDatabase | null = null
+    // the key is read once: the database is closed, so it blocks no other page
+    const close = () => db?.close()
+    const timer = setTimeout(() => {
+      close()
+      reject(new Error("IndexedDB did not answer in time"))
+    }, KEY_TIMEOUT_MS)
+    const done = (key: CryptoKey) => {
+      clearTimeout(timer)
+      close()
+      resolve(key)
+    }
+    const fail = (error: unknown) => {
+      clearTimeout(timer)
+      close()
+      reject(error)
+    }
 
+    const req = indexedDB.open(IDB_NAME, 1)
     req.onupgradeneeded = (e) => {
       ;(e.target as IDBOpenDBRequest).result.createObjectStore(IDB_STORE)
     }
-
-    req.onerror = () => reject(req.error)
-
+    req.onblocked = () => fail(new Error("IndexedDB is blocked by another page"))
+    req.onerror = () => fail(req.error)
     req.onsuccess = () => {
-      const db = req.result
-      const tx = db.transaction(IDB_STORE, "readwrite")
-      const store = tx.objectStore(IDB_STORE)
-      const get = store.get(IDB_KEY)
-
-      get.onsuccess = () => {
-        if (get.result) {
-          resolve(get.result as CryptoKey)
+      const opened = req.result
+      db = opened
+      const read = (then: (key: CryptoKey | undefined) => void) => {
+        const get = opened.transaction(IDB_STORE, "readonly").objectStore(IDB_STORE).get(IDB_KEY)
+        get.onsuccess = () => then(get.result as CryptoKey | undefined)
+        get.onerror = () => fail(get.error)
+      }
+      read((stored) => {
+        if (stored) {
+          done(stored)
           return
         }
-        // No key yet — generate one
         crypto.subtle
           .generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
           .then((key) => {
-            const tx2 = db.transaction(IDB_STORE, "readwrite")
-            tx2.objectStore(IDB_STORE).put(key, IDB_KEY)
-            resolve(key)
+            const tx = opened.transaction(IDB_STORE, "readwrite")
+            tx.objectStore(IDB_STORE).add(key, IDB_KEY)
+            tx.oncomplete = () => done(key)
+            // another page added its key first (the add fails, and the transaction aborts): that one stays, and this
+            // page uses it
+            tx.onabort = () =>
+              read((kept) => (kept ? done(kept) : fail(tx.error ?? new Error("The key was not stored"))))
           })
-          .catch(reject)
-      }
-
-      get.onerror = () => reject(get.error)
+          .catch(fail)
+      })
     }
   })
 }

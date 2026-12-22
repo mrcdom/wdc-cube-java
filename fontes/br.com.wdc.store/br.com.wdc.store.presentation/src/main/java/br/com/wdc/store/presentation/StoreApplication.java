@@ -64,6 +64,19 @@ public abstract class StoreApplication extends CubeApplication {
 		return this.session;
 	}
 
+	/**
+	 * Releases every presenter, then ends the API session on the server: no one uses it after this application. The
+	 * persistent sign-in stays, so the client that keeps its token comes back signed in.
+	 */
+	@Override
+	public void release() {
+		try {
+			super.release();
+		} finally {
+			this.session.close();
+		}
+	}
+
 	public Subject getSubject() {
 		return this.subject;
 	}

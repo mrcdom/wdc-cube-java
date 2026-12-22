@@ -15,7 +15,7 @@ void main() async {
   // The language of the texts: the browser's, once
   StoreI18n.init();
 
-  final appId = _resolveAppId();
+  final appId = await _resolveAppId();
   final protocol = web.window.location.protocol == 'http:' ? 'ws://' : 'wss://';
   final baseWsUrl = '$protocol${web.window.location.host}';
 
@@ -113,42 +113,32 @@ void main() async {
   runApp(const StoreApp());
 }
 
-/// Resolves app_id: sessionStorage takes priority (survives refresh),
-/// cookie is only used on the very first load (then removed).
-/// Matches React's behavior: sessionStorage > cookie > fallback.
-String _resolveAppId() {
-  // Always consume (remove) the cookie so it doesn't interfere
-  final fromCookie = _consumeCookie('app_id');
-
-  // SessionStorage survives F5 — use it if present
+/// The tab's session id: the one in its session storage (it survives F5), or, for a tab with none, its own from the
+/// host (`/api/session/init`), each answer another, so two pages that load at the same instant never share one. A
+/// host that does not answer (unreachable, or full) is asked again, waiting longer each time, up to 30 s.
+Future<String> _resolveAppId() async {
   final stored = web.window.sessionStorage.getItem('app_id');
   if (stored != null && stored.isNotEmpty) {
     return stored;
   }
-
-  // First load: use the cookie value and persist to sessionStorage
-  if (fromCookie != null) {
-    web.window.sessionStorage.setItem('app_id', fromCookie);
-    return fromCookie;
-  }
-
-  // Fallback: generate a fake ID (server won't validate it)
-  return '${DateTime.now().millisecondsSinceEpoch}.fake';
-}
-
-/// Reads and removes a cookie by name. Returns null if not found.
-String? _consumeCookie(String name) {
-  final cookies = web.document.cookie;
-  for (final part in cookies.split(';')) {
-    final trimmed = part.trim();
-    if (trimmed.startsWith('$name=')) {
-      final value = trimmed.substring(name.length + 1);
-      // Remove cookie
-      web.document.cookie = '$name=; path=/; max-age=0';
-      return value;
+  for (var wait = 1000; ; wait = wait * 2 > 30000 ? 30000 : wait * 2) {
+    try {
+      final answer = await web.window
+          .fetch('/api/session/init'.toJS, web.RequestInit(cache: 'no-store'))
+          .toDart;
+      if (answer.ok) {
+        final json = (await answer.json().toDart).dartify();
+        final appId = json is Map ? json['appId'] : null;
+        if (appId is String && appId.isNotEmpty) {
+          web.window.sessionStorage.setItem('app_id', appId);
+          return appId;
+        }
+      }
+    } catch (error) {
+      web.console.warn('[session] no session id from the host: $error'.toJS);
     }
+    await Future<void>.delayed(Duration(milliseconds: wait));
   }
-  return null;
 }
 
 class StoreApp extends StatelessWidget {

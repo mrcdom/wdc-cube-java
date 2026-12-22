@@ -56,7 +56,7 @@ dependencies:
     path: ../../../../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.flutter
 ```
 
-Initialize the bridge in `main.dart` (the shell gets the `appId` from the `app_id` cookie in the browser, or from `GET /api/session/init` on desktop/mobile) and register a factory per `CLASS_ID`:
+Initialize the bridge in `main.dart` (the shell gets the `appId` from `GET /api/session/init`; in the browser it keeps it in session storage, so an F5 reuses it) and register a factory per `CLASS_ID`:
 
 ```dart
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';

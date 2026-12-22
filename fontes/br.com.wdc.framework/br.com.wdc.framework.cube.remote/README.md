@@ -54,8 +54,8 @@ Main server-side classes:
 | `ScopeSerializer` | Serializes the scope → JSON via reflection, whole or as a patch of the props changed since a stamp (`"~": true`); a scope inside it is emitted as `"<field>ViewId"`, a list of scopes as `"<field>ViewIds"` |
 | `RemoteHostModule` | Javalin module that registers the WS and HTTP routes |
 | `DispatcherController` | WebSocket controller — receives events and dispatches them to the `CubeSkeleton` |
-| `IndexHtmlController` | `before` handler on `/{ctx}/index.html`: plants the `app_id` session cookie |
-| `SessionInitController` | `GET /api/session/init` → `{appId}` for clients without page cookies |
+| `IndexHtmlController` | `before` handler on `/{ctx}/index.html`: anti-cache headers |
+| `SessionInitController` | `GET /api/session/init` → `{appId}`, a new session id for each client, browser pages included |
 | `RemoteAppSecurity` / `RemoteDataSecurity` | Session and data security |
 
 ---

@@ -45,12 +45,12 @@ public final class RemoteHostModule<T extends RemoteApplication> {
         this.registry = registry;
         this.contextPaths = contextPaths;
         this.dispatcherController = new DispatcherController(registry, security);
-        this.indexHtmlController = new IndexHtmlController(security);
+        this.indexHtmlController = new IndexHtmlController();
         this.sessionInitController = new SessionInitController(security, registry::isFull);
     }
 
     /**
-     * Registers all routes (WebSocket dispatcher + session cookies) for this module.
+     * Registers all routes (WebSocket dispatcher, index.html headers, session init) for this module.
      */
     public void configure(JavalinConfig config) {
         dispatcherController.configure(config, contextPaths);

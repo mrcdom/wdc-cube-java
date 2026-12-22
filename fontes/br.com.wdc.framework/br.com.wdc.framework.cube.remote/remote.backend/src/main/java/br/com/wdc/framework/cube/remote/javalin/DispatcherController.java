@@ -42,6 +42,11 @@ public final class DispatcherController {
     private static final int CLOSE_UNSUPPORTED_PROTOCOL = 4002;
     private static final int CLOSE_CAPACITY_EXCEEDED = 4003;
     private static final int CLOSE_SESSION_REPLACED = 4004;
+    /**
+     * The session could not be made (its first navigation failed): the client reconnects, as after any drop, and its
+     * next bootstrap — with what it stores and the address it is at — makes it again.
+     */
+    private static final int CLOSE_SESSION_NOT_MADE = 1011;
 
     /** The versions of the remote protocol this host speaks. */
     public static final int PROTOCOL = 2;
@@ -163,6 +168,11 @@ public final class DispatcherController {
          */
         private volatile WsContext wsSession;
         private volatile String activeWsSessionId;
+        /**
+         * The connection whose first message after the handshake (the bootstrap, with what the client stores) is still
+         * to come; {@code null} once it came.
+         */
+        private String bootstrapDueOn;
 
         Handler(String appId, RemoteAppSecurity security,
                 RemoteApplicationRegistry<? extends RemoteApplication> registry) {
@@ -261,8 +271,29 @@ public final class DispatcherController {
                 long started = System.nanoTime();
                 boolean failed = true;
                 try {
+                    var bootstrap = takeBootstrap(ctx);
                     var existing = registry.get(appId);
-                    RemoteApplication app = getOrCreateApp(existing, request);
+                    RemoteApplication app;
+                    try {
+                        app = getOrCreateApp(existing, request);
+                    } catch (CapacityExceededException full) {
+                        throw full;
+                    } catch (RuntimeException notMade) {
+                        LOG.error("The session " + RemoteAppSecurity.logName(this.appId)
+                                + " could not be made: the client reconnects to make it again", notMade);
+                        ctx.closeSession(CLOSE_SESSION_NOT_MADE, "session_not_made");
+                        return;
+                    }
+                    var clientStorage = app.getSupport()
+                            .getClientStorage();
+                    if (app != existing && !bootstrap) {
+                        // made from a message with no storage: what the client holds comes with its next bootstrap
+                        clientStorage.markUnknown();
+                    } else if (app == existing && bootstrap) {
+                        // What the client stores, against the session's copy: a change written to a connection
+                        // that was going away goes again on this one
+                        clientStorage.reconcile(request.get("storage"));
+                    }
                     processRequest(app, request, app != existing);
                     failed = false;
                 } finally {
@@ -427,6 +458,7 @@ public final class DispatcherController {
                     return;
                 }
                 this.channelKey = key;
+                this.bootstrapDueOn = ctx.sessionId();
                 ctx.send("{\"protocol\":" + PROTOCOL + ",\"serverKey\":\"" + serverKey + "\"}");
 
                 app = registry.get(appId);
@@ -439,6 +471,15 @@ public final class DispatcherController {
             if (app != null) {
                 registry.arrived(appId);
             }
+        }
+
+        /** Whether the message is the bootstrap of its connection, the first after the handshake: asked once. */
+        private synchronized boolean takeBootstrap(WsMessageContext ctx) {
+            if (!ctx.sessionId().equals(this.bootstrapDueOn)) {
+                return false;
+            }
+            this.bootstrapDueOn = null;
+            return true;
         }
 
         /** The session the message goes to: {@code existing}, or one made from the message. */

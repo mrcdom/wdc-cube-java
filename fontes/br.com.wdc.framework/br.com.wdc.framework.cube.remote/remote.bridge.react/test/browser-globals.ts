@@ -62,3 +62,12 @@ g.history = {
 }
 g.addEventListener ??= () => {}
 g.removeEventListener ??= () => {}
+
+/** The host's session init: each call another signed id, as the host's own (`/api/session/init`). */
+let sessionIds = 0
+g.fetch = async (url: string) => {
+  if (String(url).endsWith("/api/session/init")) {
+    return new Response(JSON.stringify({ appId: `session-${++sessionIds}` }), { status: 200 })
+  }
+  return new Response("", { status: 404 })
+}

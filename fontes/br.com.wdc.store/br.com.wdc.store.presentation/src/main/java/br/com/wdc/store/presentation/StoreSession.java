@@ -20,8 +20,8 @@ import br.com.wdc.store.api.session.SignInChallenge.UserName;
 /**
  * The application's session of the store's API: what every action the presenters call goes with. It starts with a
  * sign-in ({@link #signIn}) or with the token a sign-in left to be remembered ({@link #resume}), renews its access
- * token when the server refuses it as expired, and ends with {@link #signOut}. Before it starts and after it ends it has
- * no token, and only the public actions answer.
+ * token when the server refuses it as expired, and ends with {@link #signOut} (or with its application, {@link #close}).
+ * Before it starts and after it ends it has no token, and only the public actions answer.
  */
 public final class StoreSession implements ApiSession {
 
@@ -149,6 +149,23 @@ public final class StoreSession implements ApiSession {
         }
         if (refresh != null || persistent != null) {
             quietlySignOut(refresh, persistent);
+        }
+    }
+
+    /**
+     * Ends the session, here and on the server, when its application ends; the persistent sign-in it started with
+     * stays, for the client that keeps its token to sign in with it again. A server that cannot be reached leaves the
+     * session to expire there.
+     */
+    public void close() {
+        String refresh;
+        synchronized (this) {
+            refresh = refreshToken;
+            accessToken = null;
+            refreshToken = null;
+        }
+        if (refresh != null) {
+            quietlySignOut(refresh, null);
         }
     }
 

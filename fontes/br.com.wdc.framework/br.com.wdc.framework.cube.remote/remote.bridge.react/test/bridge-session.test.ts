@@ -281,3 +281,35 @@ test("what is held when the connection drops is applied, its storage included", 
   expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getValues()).toMatchObject({ name: "A" })
   expect(app.path).toBe("home")
 })
+
+test("a plain scope's key with the prefix the secure scope is kept under is refused; the secure scope takes it", () => {
+  const app = newApp()
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  const entries = app.decipherStorageDelta({
+    session: { "sec.draft": null },
+    persistent: { "sec.token": null, theme: null },
+    "persistent-secure": { "sec.token": null },
+  })
+  expect(entries.map((entry) => [entry.key, entry.storage === app.persistentStorage.secure])).toEqual([
+    ["theme", false],
+    ["sec.token", true],
+  ])
+  expect(warn).toHaveBeenCalledTimes(2)
+})
+
+test("a tab with no session id asks the host for its own: two pages that start at once get two", async () => {
+  const first = newApp()
+  sessionStorage.clear() // the other tab's session storage
+  const second = newApp()
+  first.onStart()
+  second.onStart()
+  await waitFor(() => FakeWebSocket.instances.length >= 2 || null)
+
+  expect(first.id).not.toBe("")
+  expect(second.id).not.toBe("")
+  expect(first.id).not.toBe(second.id)
+  expect(FakeWebSocket.instances.map((socket) => socket.url)).toEqual([
+    expect.stringContaining(`/dispatcher/${first.id}`),
+    expect.stringContaining(`/dispatcher/${second.id}`),
+  ])
+})

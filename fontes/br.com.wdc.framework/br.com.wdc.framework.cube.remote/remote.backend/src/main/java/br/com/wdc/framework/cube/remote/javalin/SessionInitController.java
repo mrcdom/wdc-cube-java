@@ -7,10 +7,10 @@ import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 
 /**
- * REST endpoint for non-browser clients (desktop, mobile) to obtain a session.
+ * REST endpoint every client obtains a session id from: a browser page whose tab holds none, a desktop or mobile app.
  * <p>
- * Returns a JSON payload with {@code appId} (server-signed), so the client can open the WebSocket without relying on
- * cookies from an HTML page; the channel key is agreed on the WebSocket itself.
+ * Returns a JSON payload with {@code appId} (server-signed), each call its own, so two pages that load at the same
+ * instant never share one; the channel key is agreed on the WebSocket itself.
  * <p>
  * Endpoint: {@code GET /<context>/api/session/init}
  */

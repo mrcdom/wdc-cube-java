@@ -163,39 +163,65 @@ public final class EncryptedLocalStorage implements ClientStorage {
                 callback({_idbFailed: true});
                 return;
             }
-            var req = indexedDB.open('_sec', 1);
+            // Called back once: with the key, or with the sentinel when IndexedDB fails or does not answer in 3 s
+            // (blocked by another page, for one); the database is closed then, so it blocks no other page
+            var db = null;
+            var settled = false;
+            var finish = function(result) {
+                if (settled) { return; }
+                settled = true;
+                clearTimeout(timer);
+                if (db) { db.close(); }
+                callback(result);
+            };
+            var failed = function(why) {
+                console.warn('[EncryptedLocalStorage] ' + why + ': the storage works in memory only');
+                finish({_idbFailed: true});
+            };
+            var timer = setTimeout(function() { failed('IndexedDB did not answer in time'); }, 3000);
+            var req;
+            try {
+                req = indexedDB.open('_sec', 1);
+            } catch (e) {
+                failed('IndexedDB unavailable');
+                return;
+            }
             req.onupgradeneeded = function(e) {
                 e.target.result.createObjectStore('k');
             };
-            req.onerror = function() {
-                console.warn('[EncryptedLocalStorage] IndexedDB unavailable');
-                // fall back: pass a null-like sentinel
-                callback({_idbFailed: true});
-            };
+            req.onblocked = function() { failed('IndexedDB is blocked by another page'); };
+            req.onerror = function() { failed('IndexedDB unavailable'); };
             req.onsuccess = function() {
-                var db = req.result;
-                var tx = db.transaction('k', 'readwrite');
-                var store = tx.objectStore('k');
-                var getReq = store.get(0);
-                getReq.onsuccess = function() {
-                    if (getReq.result) {
-                        callback(getReq.result);
+                db = req.result;
+                var read = function(then) {
+                    var getReq = db.transaction('k', 'readonly').objectStore('k').get(0);
+                    getReq.onsuccess = function() { then(getReq.result); };
+                    getReq.onerror = function() { failed('the key could not be read'); };
+                };
+                read(function(stored) {
+                    if (stored) {
+                        finish(stored);
                         return;
                     }
                     crypto.subtle.generateKey(
                         { name: 'AES-GCM', length: 256 }, false,
                         ['encrypt', 'decrypt']
                     ).then(function(key) {
-                        db.transaction('k', 'readwrite').objectStore('k').put(key, 0);
-                        callback(key);
+                        // Another page that found no key either may add its own first: that one stays (the add
+                        // fails, and the transaction aborts), and this page reads and uses it
+                        var tx = db.transaction('k', 'readwrite');
+                        tx.objectStore('k').add(key, 0);
+                        tx.oncomplete = function() { finish(key); };
+                        tx.onabort = function() {
+                            read(function(kept) {
+                                if (kept) { finish(kept); } else { failed('the key could not be stored'); }
+                            });
+                        };
                     }).catch(function(e) {
                         console.error('[EncryptedLocalStorage] generateKey failed:', e);
-                        callback({_idbFailed: true});
+                        finish({_idbFailed: true});
                     });
-                };
-                getReq.onerror = function() {
-                    callback({_idbFailed: true});
-                };
+                });
             };
             """)
     private static native void openOrCreateKey(JsObjectConsumer callback);

@@ -12,7 +12,7 @@ Web shell for the **WDC Store** application, using the **Remote Presentation** p
 ## Prerequisites
 
 - **Flutter 3.44+** (`flutter --version`)
-- **Backend running** on port 8080 — it serves the app and plants the session cookie (`app_id`)
+- **Backend running** on port 8080 — it serves the app and its session ids (`/api/session/init`)
 
 ## Running
 
