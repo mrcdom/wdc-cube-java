@@ -85,18 +85,22 @@ export class ReconnectController {
     }
   }
 
+  /** The browser view no longer shows an attempt: its error goes, and the rest of its scope stays. */
+  private clearAttempt() {
+    const browserView = this.app.viewMap.get(BROWSER_VSID)
+    if (browserView && "error" in browserView.getValues()) {
+      delete browserView.getValues().error
+      browserView.forceUpdate()
+    }
+  }
+
   /**
    * A connection is open: the countdown stops and the attempt is no longer shown, but the count stays, so a session
    * the host closes again right away (1011) is tried again after a longer wait. Only an answer after the handshake
    * starts the count over (`reset`).
    */
   pause() {
-    const browserView = this.app.viewMap.get(BROWSER_VSID)
-    if (browserView) {
-      const browserScope = browserView.getValues()
-      browserScope.error = undefined
-      browserView.setValues(browserScope)
-    }
+    this.clearAttempt()
     this.delay = 0
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
@@ -104,13 +108,7 @@ export class ReconnectController {
 
   /** The host answered on this connection: the session works, and the count of attempts starts over. */
   reset() {
-    const app = this.app
-    const browserView = app.viewMap.get(BROWSER_VSID)
-    if (browserView) {
-      const browserScope = browserView.getValues()
-      browserScope.error = undefined
-      browserView.setValues(browserScope)
-    }
+    this.clearAttempt()
 
     this.count = 0
     this.delay = 0
