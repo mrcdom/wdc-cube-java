@@ -11,8 +11,9 @@ public final class SessionRenewImpl implements ApiImpl<SessionRenew, SignedIn>, 
     @Override
     public SignedIn run(SessionRenew action, ApiContext context) {
         AddressRateLimit.AUTH.check(context.clientAddress());
-        var token = Sessions.required(action.refreshToken() == null ? null : action.refreshToken().token(), "token");
-        return Sessions.signedIn(Sessions.service().refresh(token));
+        return Sessions.signedIn(Sessions.service()
+                .refresh(action.refreshToken()
+                        .token()));
     }
 
 }

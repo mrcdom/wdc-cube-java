@@ -21,13 +21,13 @@ import org.junit.Test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import br.com.wdc.framework.api.ApiRun;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.api.product.ProductListQuery;
+import br.com.wdc.store.test.util.ActionIntercepts;
 import br.com.wdc.store.test.util.RemoteChannelListener;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -51,6 +51,7 @@ public class RemoteDeliveriesTest {
     private static final String LOGIN = "c677cda52d14";
     private static final String HOME_PRODUCTS = "a1b2c3d4e5f6";
 
+    private static final ActionIntercepts INTERCEPTS = new ActionIntercepts();
     private static final Defer CLEAN_UP = new Defer();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static Javalin javalin;
@@ -59,7 +60,7 @@ public class RemoteDeliveriesTest {
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
         var registry = new RemoteApplicationRegistry<>(StoreApplicationImpl::createApp);
-        StoreApplicationImpl.initialize(security, registry);
+        StoreApplicationImpl.initialize(security, registry, INTERCEPTS.overTheEnvironment());
         var module = new RemoteHostModule<>(security, registry, new String[0]);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)
@@ -76,19 +77,17 @@ public class RemoteDeliveriesTest {
 
     @Test
     public void theHomeGoesOutAtOnce_andItsProductsFollow() throws Exception {
-        var products = ProductListQuery.RUN.get();
         var loadStarted = new CountDownLatch(1);
         var letLoad = new CountDownLatch(1);
-        ApiRun<ProductListQuery, ProductListQuery.Outcome> held = (action, session) -> {
+        INTERCEPTS.around(ProductListQuery.class, (action, next) -> {
             loadStarted.countDown();
             try {
                 letLoad.await(10, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            return products.run(action, session);
-        };
-        ProductListQuery.RUN.set(held);
+            return next.run(action);
+        });
         try {
             var base = "http://127.0.0.1:" + javalin.port();
             var init = HTTP.send(HttpRequest.newBuilder(URI.create(base + "/api/session/init"))
@@ -143,9 +142,8 @@ public class RemoteDeliveriesTest {
             }
         } finally {
             letLoad.countDown();
-            ProductListQuery.RUN.set(products);
+            INTERCEPTS.clear(ProductListQuery.class);
         }
-        assertEquals(products, ProductListQuery.RUN.get());
     }
 
     private static JsonObject nextMatching(RemoteChannelListener listener,

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
 import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
@@ -203,7 +203,7 @@ public class CartManager {
      * purchase is recorded: the cart's price is what the screen showed, not what is charged. A failed attempt keeps its
      * checkout id: the next one, of the same cart, is the same purchase, whether or not the server had made it.
      */
-    public Long commit(ApiSession session) {
+    public Long commit(ActionRunner actions) {
         var lines = new ArrayList<PurchaseLine>();
         for (var item : this.cart) {
             lines.add(new PurchaseLine(item.id, item.quantity));
@@ -211,10 +211,9 @@ public class CartManager {
         if (this.checkoutId == null) {
             this.checkoutId = UUID.randomUUID().toString();
         }
-        var purchaseId = new PurchaseCreate()
+        var purchaseId = actions.run(new PurchaseCreate()
                 .withCheckoutId(this.checkoutId)
-                .withLines(lines)
-                .run(session)
+                .withLines(lines))
                 .purchaseId();
         this.clear();
 

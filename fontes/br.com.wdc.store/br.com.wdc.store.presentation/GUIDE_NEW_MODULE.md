@@ -110,8 +110,8 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
 
     private void loadItems() {
         // The new list requests the redraw (the view will be marked dirty and sent to the frontend)
-        this.scope.items.set(new WishlistQuery()
-                .run(this.app.getSession())
+        this.scope.items.set(this.app.actions()
+                .run(new WishlistQuery())
                 .entries()
                 .stream()
                 .map(WishlistItem::of)
@@ -135,30 +135,49 @@ The presenter reaches the server only through actions ([presentation README → 
 package br.com.wdc.store.api.wishlist;
 
 /** The wishlist of the signed-in user. */
-public class WishlistQuery {
+public final class WishlistQuery implements ApiAction<WishlistQuery.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<WishlistQuery, Outcome>> RUN = new AtomicReference<>(
-            WishlistQuery::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /** What it answers: the entries, and how long the call took. */
     public record Outcome(List<WishlistEntry> entries, ApiTiming timing) {
     }
 
-    @Operation(summary = "The wishlist of the signed-in user")
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(WishlistQuery action, ApiSession session) {
-        var reply = HttpCall.current().get("/wishlist")
-                .call(session, Codecs.listOf(WishlistEntry.CODEC));
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code GET /wishlist}. */
+    public static final class Contract extends ActionContract<WishlistQuery, List<WishlistEntry>, Outcome> {
+
+        private Contract() {
+            super(HttpMethod.GET, "/wishlist", "wishlist", "The wishlist of the signed-in user",
+                    ActionAnswer.listOf(WishlistEntry.CODEC, WishlistEntry.class));
+        }
+
+        @Override
+        protected void write(ActionRequest request, WishlistQuery action) {
+            // it takes nothing
+        }
+
+        @Override
+        protected WishlistQuery read(ActionRequest request) {
+            return new WishlistQuery();
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<List<WishlistEntry>> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 }
 ```
 
-The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it in a `WishlistApiImpls.register(...)` of the subject's package, called from `StoreApiImpls.registry(...)`, and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
+An action with request values keeps them in private final fields, each `withXxx(...)` answering a copy, and its contract declares each one as a typed parameter (`path("itemId", ParamType.LONG, "The item")`, `query(...)`, `queryList(...)`) or the body (`body(codec, type, doc)`), set in `write` and read back in `read`. List the contract in `StoreApi.ALL`.
+
+The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it with its contract (`registry.register(WishlistQuery.CONTRACT, new WishlistQueryImpl())`) in a `WishlistApiImpls.register(...)` of the subject's package, called from `StoreApiImpls.registry(...)`, and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
 
 The presenter turns the answer into its structs (`WishlistItem.of(entry)`), in `structs/`.
 
@@ -350,7 +369,7 @@ And in the frontend, add a button or link that emits the corresponding event.
 ## Summary — Checklist
 
 - [ ] **API** (if the module needs data)
-  - [ ] The action in `br.com.wdc.store.api.<subject>` (`RUN`, `run(session)`, a straight-line `remote`), its records with their codecs, and an error item with its catalog text if it has a failure of its own
+  - [ ] The action in `br.com.wdc.store.api.<subject>` (immutable, `ApiAction<Outcome>`, its `CONTRACT` listed in `StoreApi.ALL`), its records with their codecs, and an error item with its catalog text if it has a failure of its own
   - [ ] The implementation in `br.com.wdc.store.api.impl.<subject>`, registered in its subject's `XxxApiImpls` (a new subject: its own, called from `StoreApiImpls.registry(...)`)
   - [ ] `GenerateOpenApi`, to write `docs/openapi.json` again
 

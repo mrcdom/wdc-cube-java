@@ -34,10 +34,10 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0026](0026-metrics-and-health.md) | Metrics with Micrometer in Prometheus format, behind a token; live and ready health checks | Accepted |
 | [0027](0027-design-tokens.md) | One set of design tokens, generated for every view technology | Accepted |
 | [0028](0028-ui-texts-in-one-catalog.md) | The UI texts in one catalog per language, translated by the views from keys | Accepted; amended by 0042 |
-| [0029](0029-sessions-in-the-database-and-a-mesh-between-instances.md) | Sessions in the database, held in memory once read; the instances tell each other over a WebSocket mesh | Accepted |
+| [0029](0029-sessions-in-the-database-and-a-mesh-between-instances.md) | Sessions in the database, held in memory once read; the instances tell each other over a WebSocket mesh | Accepted; amended by 0059 |
 | [0030](0030-compose-setup-with-two-instances.md) | A compose setup with two instances, its image made from what Maven built | Accepted |
 | [0031](0031-remote-transaction-owned-by-user-and-client.md) | A remote transaction belongs to the user's client context, not to the user alone | Superseded by 0041 |
-| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052 |
+| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052, 0060 |
 | [0033](0033-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Superseded by 0041 |
 | [0034](0034-a-login-is-unique-whatever-its-case.md) | A login is unique whatever its case | Accepted |
 | [0035](0035-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted; amended by 0041, 0054 |
@@ -46,7 +46,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0038](0038-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted; amended by 0055 |
 | [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) | What a failed navigation cannot undo waits for its commit | Accepted |
 | [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023; amended by 0056, 0058 |
-| [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035 |
+| [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035; partly superseded by 0060 |
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028 |
 | [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
 | [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted; amended by 0053 |
@@ -54,7 +54,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0046](0046-the-client-side-holds-no-server-code.md) | The client side holds no server code, and the build says so | Accepted; amends 0024 |
 | [0047](0047-the-error-a-scope-shows-is-one-prop.md) | The error a scope shows is one prop: its code and its message together | Accepted |
 | [0048](0048-an-action-holds-its-own-structures.md) | An action holds its own structures; a subject's shared ones are in its `Structs` | Accepted |
-| [0049](0049-an-action-answers-its-outcome.md) | An action answers its `Outcome`: the body, the timing and what the headers carry | Accepted |
+| [0049](0049-an-action-answers-its-outcome.md) | An action answers its `Outcome`: the body, the timing and what the headers carry | Accepted; partly superseded by 0060 |
 | [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) | An action for some roles declares them and checks them in its implementation | Accepted |
 | [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) | The generated view contract sends each event and types each scope's state | Accepted |
 | [0052](0052-a-purchase-is-made-once-per-checkout.md) | A purchase is made once per checkout | Accepted; amends 0032 |
@@ -64,5 +64,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0056](0056-a-value-set-again-equal-is-no-change-and-a-prop-is-drawn-again-alone.md) | A value set again equal is no change, and a prop is drawn again alone | Accepted; amends 0040 |
 | [0057](0057-a-navigation-finishes-whole-before-the-next-one-and-its-failures-go-together.md) | A navigation finishes whole before the next one, and its failures go together | Accepted; amends 0037, 0039, 0045 |
 | [0058](0058-the-remote-wire-numbers-every-message-and-knows-no-transport.md) | The remote wire numbers every message, and its host knows no transport | Accepted; amends 0023, 0040 |
+| [0059](0059-a-session-holds-no-key-pair-and-the-backend-makes-its-jwt-secret.md) | A session holds no key pair, and the backend makes its JWT secret when none is configured | Accepted; amends 0029 |
+| [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) | An action declares its contract, and the application holds what runs it | Accepted; supersedes parts of 0041, 0049; amends 0032 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

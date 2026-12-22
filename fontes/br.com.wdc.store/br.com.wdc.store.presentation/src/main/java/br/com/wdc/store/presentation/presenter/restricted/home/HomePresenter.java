@@ -258,9 +258,9 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         }
         for (var entry : snapshot.quantities().entrySet()) {
             try {
-                var product = new ProductQuery()
-                        .withProductId(entry.getKey())
-                        .run(this.app.getSession())
+                var product = this.app.actions()
+                        .run(new ProductQuery()
+                                .withProductId(entry.getKey()))
                         .product();
                 this.cart.addProduct(ProductInfo.of(product), entry.getValue());
             } catch (ApiException caught) {
@@ -349,14 +349,13 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         var call = new PurchasesPageQuery()
                 .withPage(panel.page.get())
                 .withPageSize(panel.pageSize.get());
-        var session = this.app.getSession();
+        var actions = this.app.actions();
         this.purchasesLoad.start(() -> {
-            var result = call.run(session)
+            var result = actions.run(call)
                     .page();
             // A page past the last one: the last page
             if (result.items().isEmpty() && result.totalPages() > 0) {
-                result = call.withPage(result.totalPages() - 1)
-                        .run(session)
+                result = actions.run(call.withPage(result.totalPages() - 1))
                         .page();
             }
             return result;
@@ -377,10 +376,9 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     /** The products, off the turn of the actions: the Home shows up, and the list once it comes. */
     private void loadProducts() {
-        var session = this.app.getSession();
-        this.productsLoad.start(() -> new ProductListQuery()
-                .withLimit(1000)
-                .run(session)
+        var actions = this.app.actions();
+        this.productsLoad.start(() -> actions.run(new ProductListQuery()
+                .withLimit(1000))
                 .products()
                 .stream()
                 .map(ProductInfo::of)

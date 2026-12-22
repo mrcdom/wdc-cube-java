@@ -31,7 +31,6 @@ public interface AuthenticationService {
             String accessToken,
             String refreshToken,
             Instant expiresAt,
-            String publicKey,
             String serverSignature,
             String persistentToken) {}
 

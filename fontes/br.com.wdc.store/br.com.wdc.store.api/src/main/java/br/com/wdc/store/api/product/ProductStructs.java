@@ -92,6 +92,11 @@ public final class ProductStructs {
         }
 
         @Override
+        public String subject() {
+            return "product";
+        }
+
+        @Override
         public int status() {
             return status;
         }

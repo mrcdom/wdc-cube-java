@@ -62,12 +62,12 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         var shown = cents(this.scope.total.get());
         var prices = new HashMap<Long, Double>();
         try {
-            var read = new ProductPricesQuery()
-                    .withProductId(this.cart.getCartItems()
-                            .stream()
-                            .map(item -> item.id)
-                            .toList())
-                    .run(this.app.getSession())
+            var read = this.app.actions()
+                    .run(new ProductPricesQuery()
+                            .withProductId(this.cart.getCartItems()
+                                    .stream()
+                                    .map(item -> item.id)
+                                    .toList()))
                     .prices();
             for (var price : read) {
                 if (price.productId() != null && price.price() != null) {
@@ -98,7 +98,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
         Long purchaseId;
         try {
-            purchaseId = this.cart.commit(this.app.getSession());
+            purchaseId = this.cart.commit(this.app.actions());
         } catch (ApiException caught) {
             if (caught.is(PurchaseStructs.Error.INVALID_ITEM)) {
                 this.alertThereIsItemWhichValueIsLessThanOne();

@@ -139,7 +139,7 @@ Environment="SERVER_PORT=8080"
 
 ## Security
 
-`[security] jwt.secret` is required: the backend does not start without it (`StoreConfig.requireJwtSecret`), and every action but the public ones needs a session.
+`[security] jwt.secret` signs the sessions, and every action but the public ones needs a session. A configured one is the one used, and a weak one stops the start (`StoreConfig.requireJwtSecret`); with none, the backend generates a random one on its first start (`supports.JwtSecretSupport`: 32 bytes from `SecureRandom`, in hex), writes it into `config/application.local.toml`, which git ignores, logs a warning saying so, and reads it there on the next starts. With `[cluster] peers` none is generated: the instances of a mesh all need the same one, and the backend does not start without it.
 
 ### Authentication Flow
 
@@ -157,7 +157,7 @@ Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min
 
 `ApiDispatcher` (`framework.api.server`, adapted to Javalin by `JavalinApiRoutes`) answers every request under `/api`:
 - Reads the Bearer token; an action that is not public is refused without one — 401 `api.SESSION_EXPIRED` — before its request is read
-- `ApiInvoker` resolves the token to its session's user, populates `SecurityContext.CURRENT` while the implementation runs, and opens the transaction of a write
+- `ApiInvoker` resolves the token to its session's user, hands that user to the implementation in its `ApiContext` (`context.user()`), and opens the transaction of a write
 - Each implementation (`store.api.impl`) decides who may take it ([security-architecture.md](../../docs/security-architecture.md#authorization-per-action)); an `AccessDeniedException` becomes 403 `api.FORBIDDEN`, the database out of reach 503 `api.UNAVAILABLE`
 
 ### Startup Order

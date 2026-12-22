@@ -23,9 +23,9 @@ import org.eclipse.swt.widgets.Shell;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.HttpActionRunner;
 import br.com.wdc.framework.api.JdkApiTransport;
-import br.com.wdc.framework.api.RestHttpCall;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage;
 import br.com.wdc.framework.cube.Scope;
@@ -146,7 +146,8 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 		LOG.info("Connecting to {}", serverUrl);
 		// The product images come from the store's API, over REST
 		var base = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
-		HttpCall.BEAN.set(new RestHttpCall(new JdkApiTransport(URI.create(base + "/api"))));
+		ProductImageCache.getInstance()
+				.useActions(new HttpActionRunner(new JdkApiTransport(URI.create(base + "/api")), ApiSession.ANONYMOUS));
 
 		var savedIntent = persistentStorage.get(STORAGE_KEY_INTENT);
 		var path = savedIntent != null && !savedIntent.startsWith("login") ? savedIntent : null;
@@ -414,7 +415,7 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 			}
 			this.hostClient = null;
 		}
-		HttpCall.BEAN.set(null);
 		ProductImageCache.getInstance().dispose();
+		ProductImageCache.getInstance().useActions(null);
 	}
 }

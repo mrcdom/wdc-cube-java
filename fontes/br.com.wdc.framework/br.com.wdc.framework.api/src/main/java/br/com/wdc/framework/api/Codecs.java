@@ -191,6 +191,53 @@ public final class Codecs {
         };
     }
 
+    /**
+     * The codec of a value that may be absent: an answer that may have no body reads as {@code null}
+     * ({@link ActionAnswer#optional}).
+     */
+    public static <T> JsonCodec<T> nullable(JsonCodec<T> codec) {
+        return codec instanceof Nullable<T> already ? already : new Nullable<>(codec);
+    }
+
+    /** A codec whose value may be absent. */
+    public static final class Nullable<T> implements JsonCodec<T> {
+
+        private final JsonCodec<T> codec;
+
+        private Nullable(JsonCodec<T> codec) {
+            this.codec = java.util.Objects.requireNonNull(codec, "codec");
+        }
+
+        @Override
+        public void write(ExtensibleObjectOutput out, T value) {
+            if (value == null) {
+                out.nullValue();
+            } else {
+                codec.write(out, value);
+            }
+        }
+
+        @Override
+        public T read(ExtensibleObjectInput in) {
+            return isNull(in) ? null : codec.read(in);
+        }
+    }
+
+    /**
+     * {@code value}, which a request must have: a field of a request's body missing, {@code null} or a blank text, is
+     * {@link Api.Error#INVALID_INPUT}. A codec checks it both when it writes and when it reads.
+     *
+     * @param name the name of the field
+     * @param what what the field belongs to, for the message ({@code "the credentials"})
+     */
+    public static <T> T required(T value, String name, String what) {
+        if (value == null || (value instanceof String text && text.isBlank())) {
+            throw new ApiException(Api.Error.INVALID_INPUT, "The field '" + name + "' of " + what + " is required",
+                    java.util.Map.of());
+        }
+        return value;
+    }
+
     /** Whether the next value is {@code null}, which is then consumed. */
     public static boolean isNull(ExtensibleObjectInput in) {
         if (in.peek() == SerializationToken.NULL) {

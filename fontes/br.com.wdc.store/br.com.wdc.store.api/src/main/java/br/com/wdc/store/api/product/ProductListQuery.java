@@ -1,25 +1,25 @@
 package br.com.wdc.store.api.product;
 
-import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
+import br.com.wdc.framework.api.HttpMethod;
+import br.com.wdc.framework.api.ParamType;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 
 /**
  * The products, by name, as the products panel lists them (without their descriptions).
  */
-public class ProductListQuery {
+public final class ProductListQuery implements ApiAction<ProductListQuery.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<ProductListQuery, Outcome>> RUN = new AtomicReference<>(
-            ProductListQuery::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -30,29 +30,55 @@ public class ProductListQuery {
     public record Outcome(List<ProductItem> products, ApiTiming timing) {
     }
 
-    @Schema(description = "How many products at most")
-    private Integer limit;
+    private final Integer limit;
+
+    public ProductListQuery() {
+        this(null);
+    }
+
+    private ProductListQuery(Integer limit) {
+        this.limit = limit;
+    }
 
     /** How many at most. */
     public ProductListQuery withLimit(Integer limit) {
-        this.limit = limit;
-        return this;
+        return new ProductListQuery(limit);
     }
 
     public Integer limit() {
         return limit;
     }
 
-    @Operation(summary = "Lists the products by name")
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(ProductListQuery action, ApiSession session) {
-        var reply = HttpCall.current().get("/products")
-                .query("limit", action.limit)
-                .call(session, Codecs.listOf(ProductItem.CODEC));
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code GET /products}. */
+    public static final class Contract extends ActionContract<ProductListQuery, List<ProductItem>, Outcome> {
+
+        private final ActionParam<Integer> limit = query("limit", ParamType.INT, "How many products at most");
+
+        private Contract() {
+            super(HttpMethod.GET, "/products", "product", "Lists the products by name",
+                    ActionAnswer.listOf(ProductItem.CODEC, ProductItem.class));
+        }
+
+        @Override
+        protected void write(ActionRequest request, ProductListQuery action) {
+            request.set(limit, action.limit());
+        }
+
+        @Override
+        protected ProductListQuery read(ActionRequest request) {
+            return new ProductListQuery()
+                    .withLimit(request.get(limit));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<List<ProductItem>> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
 }

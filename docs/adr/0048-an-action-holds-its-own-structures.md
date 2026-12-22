@@ -13,7 +13,7 @@ Each subject of the store's API (`product`, `purchase`, `session`) was one packa
 
 - A record only one action takes or answers is nested in that action: `PurchaseCreate.PurchaseLine`, `PurchasesPageQuery.PurchasePage` and its `PurchaseSummary`, `ReceiptQuery.Receipt` and its `ReceiptLine`, `ProductPricesQuery.ProductPrice`, `SignIn.Credentials`, `SignInChallenge.Challenge` and `UserName`.
 - What more than one action of the subject uses is nested in the subject's `XxxStructs`, a final class with no instances: `ProductStructs.ProductItem`, `SessionStructs.SignedIn`, `SessionToken`, `SessionUser`.
-- The subject's failures are `XxxStructs.Error`. The code of an error drops the suffix `Structs` of the class it is nested in as it drops `Error` (`ApiError.SUFFIXES`), so the codes stay `product.NOT_FOUND`, `purchase.INVALID_ITEM`, `session.INVALID_CREDENTIALS`.
+- The subject's failures are `XxxStructs.Error`. Each error enum declares its subject (`ApiError.subject()`, a literal: a client compiled to JavaScript keeps no class names), and the code is the subject and the item's name: `product.NOT_FOUND`, `purchase.INVALID_ITEM`, `session.INVALID_CREDENTIALS`.
 - What every subject shares stays in the framework's `Api` (`Api.Error`).
 
 A record keeps its simple name, so the schemas of `docs/openapi.json` keep theirs.

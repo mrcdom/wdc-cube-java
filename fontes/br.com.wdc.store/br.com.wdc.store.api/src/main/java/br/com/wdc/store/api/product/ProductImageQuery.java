@@ -1,24 +1,22 @@
 package br.com.wdc.store.api.product;
 
-import java.util.concurrent.atomic.AtomicReference;
-
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
-import br.com.wdc.framework.api.Public;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
+import br.com.wdc.framework.api.HttpMethod;
+import br.com.wdc.framework.api.ParamType;
 
 /**
- * The picture of a product, as PNG.
+ * The picture of a product, as PNG. Anyone may see it: it is answered without a session.
  */
-public class ProductImageQuery {
+public final class ProductImageQuery implements ApiAction<ProductImageQuery.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<ProductImageQuery, Outcome>> RUN = new AtomicReference<>(
-            ProductImageQuery::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -29,31 +27,56 @@ public class ProductImageQuery {
     public record Outcome(byte[] image, ApiTiming timing) {
     }
 
-    @Schema(description = "The product")
-    private Long productId;
+    private final Long productId;
+
+    public ProductImageQuery() {
+        this(null);
+    }
+
+    private ProductImageQuery(Long productId) {
+        this.productId = productId;
+    }
 
     /** The product. */
     public ProductImageQuery withProductId(Long productId) {
-        this.productId = productId;
-        return this;
+        return new ProductImageQuery(productId);
     }
 
     public Long productId() {
         return productId;
     }
 
-    @Operation(summary = "Reads the picture of a product")
-    @Public
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(ProductImageQuery action, ApiSession session) {
-        var reply = HttpCall.current().get("/products/{productId}/image")
-                .path("productId", action.productId)
-                .errors(ProductStructs.Error.NOT_FOUND)
-                .call(session, Codecs.BYTES);
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code GET /products/{productId}/image}, public. */
+    public static final class Contract extends ActionContract<ProductImageQuery, byte[], Outcome> {
+
+        private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
+
+        private Contract() {
+            super(HttpMethod.GET, "/products/{productId}/image", "product", "Reads the picture of a product",
+                    ActionAnswer.bytes(), ProductStructs.Error.NOT_FOUND);
+            markPublic();
+        }
+
+        @Override
+        protected void write(ActionRequest request, ProductImageQuery action) {
+            request.set(productId, action.productId());
+        }
+
+        @Override
+        protected ProductImageQuery read(ActionRequest request) {
+            return new ProductImageQuery()
+                    .withProductId(request.get(productId));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<byte[]> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
 }

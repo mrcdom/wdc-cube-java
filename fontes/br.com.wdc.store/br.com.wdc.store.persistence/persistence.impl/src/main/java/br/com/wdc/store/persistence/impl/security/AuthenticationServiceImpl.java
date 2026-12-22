@@ -149,7 +149,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 				? persistentLogins.create(user.id(), UserRepositoryImpl.sessionStampOf(user.userName(), user.roles(),
 						passwordOf(user)))
 				: null;
-		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
+		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
 				serverSignature, persistentToken);
 	}
 
@@ -170,7 +170,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 		// a refresh proves nothing about the password: no server signature
 		return new AuthResult(session.userId(), accessToken, session.refreshToken(), session.expiresAt(),
-				session.publicKeyBase64(), null, null);
+				null, null);
 	}
 
 	@Override
@@ -294,7 +294,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 				cache.jwtSecret());
 
 		LOG.info("Auto-login via persistent token for user: {} ({})", user.userName(), user.id());
-		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
+		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
 				null, null);
 	}
 

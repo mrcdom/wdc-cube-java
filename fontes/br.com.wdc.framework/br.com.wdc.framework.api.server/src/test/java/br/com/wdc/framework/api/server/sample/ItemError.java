@@ -16,6 +16,11 @@ public enum ItemError implements ApiError {
     }
 
     @Override
+    public String subject() {
+        return "item";
+    }
+
+    @Override
     public int status() {
         return status;
     }

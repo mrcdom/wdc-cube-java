@@ -1,11 +1,17 @@
 package br.com.wdc.store.presentation;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
+
+import br.com.wdc.framework.api.ActionRunner;
+import br.com.wdc.framework.api.ApiSession;
 
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.Dialogs;
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.RootPresenter;
@@ -40,9 +46,18 @@ public abstract class StoreApplication extends CubeApplication {
 	protected Subject subject;
 
 	/** The session of the store's API every action of the presenters goes with. */
-	protected final StoreSession session = new StoreSession();
+	protected final StoreSession session;
 
 	protected CartManager cart;
+
+	/**
+	 * @param actionsOf what makes the runner of the application's actions for its session: in the server's process
+	 *                  (a remote view, a desktop application), or over REST (the browser)
+	 */
+	protected StoreApplication(Function<ApiSession, ActionRunner> actionsOf) {
+		this.session = new StoreSession(Objects.requireNonNull(actionsOf, "actionsOf"));
+		this.session.onRenewed(this::userRenewed);
+	}
 
 	// :: Getters and Setters
 
@@ -62,6 +77,22 @@ public abstract class StoreApplication extends CubeApplication {
 
 	public StoreSession getSession() {
 		return this.session;
+	}
+
+	/** What runs the presenters' actions, with the application's session. */
+	public ActionRunner actions() {
+		return this.session.actions();
+	}
+
+	/**
+	 * The user a renewal of the session answered: the subject, when it is them, takes the roles they hold now, so a
+	 * screen offers what the user may do now (the server checks again).
+	 */
+	protected void userRenewed(SessionUser user) {
+		var current = this.subject;
+		if (current != null && Objects.equals(current.getId(), user.id())) {
+			current.setRoles(user.roles());
+		}
 	}
 
 	/**

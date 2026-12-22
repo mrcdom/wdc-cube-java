@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.BeforeClass;
@@ -19,7 +20,8 @@ import org.junit.Test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import br.com.wdc.framework.api.server.ActionModel;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.store.api.StoreApi;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.scripts.codegen.GenerateOpenApi;
 
@@ -27,7 +29,7 @@ import br.com.wdc.store.scripts.codegen.GenerateOpenApi;
  * Guardrail for the OpenAPI document.
  *
  * <p>
- * The document is written from what each action records of its call: method, route, query, body, answer and errors.
+ * The document is written from each action's contract: method, route, parameters, body, answer and errors.
  * These tests do not check the prose, which remains up to whoever edits it; they check what is verifiable: that the
  * document is valid JSON, that no reference points to a nonexistent schema, and that each action is there with its
  * route, its session and every failure it declares.
@@ -45,13 +47,13 @@ public class OpenApiSpecTest {
     /** {@code fontes/}, from this module's folder. */
     private static final Path FONTES = Path.of("../..").toAbsolutePath().normalize();
 
-    private static List<ActionModel> models;
+    private static List<ActionContract<?, ?, ?>> models;
     private static String json;
     private static JsonObject spec;
 
     @BeforeClass
     public static void describe() {
-        models = StoreApiImpls.registry(token -> null).start();
+        models = StoreApi.ALL;
         json = GenerateOpenApi.toJson(models, "/api");
         spec = JsonParser.parseString(json).getAsJsonObject();
     }
@@ -104,7 +106,7 @@ public class OpenApiSpecTest {
 
         for (var model : models) {
             var operation = operationOf(model);
-            assertEquals(model.describe(), model.type().getSimpleName(),
+            assertEquals(describe(model), model.actionName(),
                     operation.get("operationId").getAsString());
         }
     }
@@ -116,10 +118,10 @@ public class OpenApiSpecTest {
             var operation = operationOf(model);
             var responses = operation.getAsJsonObject("responses");
             if (model.isPublic()) {
-                assertFalse(model.describe() + " is public: it asks for no session", operation.has("security"));
+                assertFalse(describe(model) + " is public: it asks for no session", operation.has("security"));
             } else {
-                assertTrue(model.describe() + " asks for the bearer token", operation.has("security"));
-                assertTrue(model.describe() + " documents the expired session",
+                assertTrue(describe(model) + " asks for the bearer token", operation.has("security"));
+                assertTrue(describe(model) + " documents the expired session",
                         responses.getAsJsonObject("401").get("description").getAsString()
                                 .contains("`api.SESSION_EXPIRED`"));
             }
@@ -133,19 +135,30 @@ public class OpenApiSpecTest {
             var responses = operationOf(model).getAsJsonObject("responses");
             for (var error : model.errors()) {
                 var status = String.valueOf(error.status());
-                assertTrue(model.describe() + " does not document the status " + status, responses.has(status));
+                assertTrue(describe(model) + " does not document the status " + status, responses.has(status));
                 var description = responses.getAsJsonObject(status).get("description").getAsString();
-                assertTrue(model.describe() + " does not document " + error.code(),
+                assertTrue(describe(model) + " does not document " + error.code(),
                         description.contains("`" + error.code() + "`"));
             }
         }
     }
 
-    private static JsonObject operationOf(ActionModel model) {
-        var path = spec.getAsJsonObject("paths").getAsJsonObject(model.route().route());
-        assertTrue("missing the path of " + model.describe(), path != null);
-        var operation = path.getAsJsonObject(model.method().toLowerCase(Locale.ROOT));
-        assertTrue("missing the operation of " + model.describe(), operation != null);
+    /** The server does exactly the actions the document describes. */
+    @Test
+    public void theServerDoesEveryDocumentedAction() {
+        assertEquals(Set.copyOf(models), Set.copyOf(StoreApiImpls.registry(token -> null)
+                .contracts()));
+    }
+
+    private static String describe(ActionContract<?, ?, ?> model) {
+        return model + " (" + model.actionName() + ")";
+    }
+
+    private static JsonObject operationOf(ActionContract<?, ?, ?> model) {
+        var path = spec.getAsJsonObject("paths").getAsJsonObject(model.route());
+        assertTrue("missing the path of " + describe(model), path != null);
+        var operation = path.getAsJsonObject(model.method().name().toLowerCase(Locale.ROOT));
+        assertTrue("missing the operation of " + describe(model), operation != null);
         return operation;
     }
 

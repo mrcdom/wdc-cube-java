@@ -1,27 +1,31 @@
 package br.com.wdc.store.api.purchase;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionBody;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.ParamType;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * The receipt of a purchase of the signed-in user.
  */
-public class ReceiptQuery {
+public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<ReceiptQuery, Outcome>> RUN = new AtomicReference<>(
-            ReceiptQuery::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -32,30 +36,55 @@ public class ReceiptQuery {
     public record Outcome(Receipt receipt, ApiTiming timing) {
     }
 
-    @Schema(description = "The purchase")
-    private Long purchaseId;
+    private final Long purchaseId;
+
+    public ReceiptQuery() {
+        this(null);
+    }
+
+    private ReceiptQuery(Long purchaseId) {
+        this.purchaseId = purchaseId;
+    }
 
     /** The purchase. */
     public ReceiptQuery withPurchaseId(Long purchaseId) {
-        this.purchaseId = purchaseId;
-        return this;
+        return new ReceiptQuery(purchaseId);
     }
 
     public Long purchaseId() {
         return purchaseId;
     }
 
-    @Operation(summary = "Reads the receipt of a purchase")
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(ReceiptQuery action, ApiSession session) {
-        var reply = HttpCall.current().get("/purchases/{purchaseId}/receipt")
-                .path("purchaseId", action.purchaseId)
-                .errors(PurchaseStructs.Error.NOT_FOUND)
-                .call(session, Receipt.CODEC);
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code GET /purchases/{purchaseId}/receipt}. */
+    public static final class Contract extends ActionContract<ReceiptQuery, Receipt, Outcome> {
+
+        private final ActionParam<Long> purchaseId = path("purchaseId", ParamType.LONG, "The purchase");
+
+        private Contract() {
+            super(HttpMethod.GET, "/purchases/{purchaseId}/receipt", "purchase", "Reads the receipt of a purchase",
+                    ActionAnswer.of(Receipt.CODEC, Receipt.class), PurchaseStructs.Error.NOT_FOUND);
+        }
+
+        @Override
+        protected void write(ActionRequest request, ReceiptQuery action) {
+            request.set(purchaseId, action.purchaseId());
+        }
+
+        @Override
+        protected ReceiptQuery read(ActionRequest request) {
+            return new ReceiptQuery()
+                    .withPurchaseId(request.get(purchaseId));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Receipt> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
     /**

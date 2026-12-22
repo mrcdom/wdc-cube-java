@@ -1,17 +1,17 @@
 package br.com.wdc.store.scripts.codegen;
 
 import java.nio.file.Path;
-import java.util.List;
+import java.util.Collection;
 import java.util.Map;
 
-import br.com.wdc.framework.api.server.ActionModel;
+import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.server.OpenApiWriter;
-import br.com.wdc.store.api.impl.StoreApiImpls;
+import br.com.wdc.store.api.StoreApi;
 
 import io.swagger.v3.oas.models.info.Info;
 
 /**
- * Writes the OpenAPI document of the store's actions ({@link StoreApiImpls}, by {@link OpenApiWriter}) to
+ * Writes the OpenAPI document of the store's actions ({@link StoreApi#ALL}, by {@link OpenApiWriter}) to
  * {@code docs/openapi.json}: the contract of the API, committed, so that every change to it — an action, a field, a
  * failure — shows in a diff and is accepted on purpose. {@code OpenApiSpecTest} fails while the file does not match
  * what the code describes.
@@ -38,13 +38,12 @@ public final class GenerateOpenApi {
 
     /** The document (path relative to {@code fontes/} → content), for the backend, which serves the API at /api. */
     public static Map<Path, String> render(Path fontes) {
-        return Map.of(TARGET, toJson(StoreApiImpls.registry(token -> null)
-                .start(), "/api") + "\n");
+        return Map.of(TARGET, toJson(StoreApi.ALL, "/api") + "\n");
     }
 
     /** The document of the actions, published at {@code server} ({@code /api}). */
-    public static String toJson(List<ActionModel> models, String server) {
-        return OpenApiWriter.toJson(models, INFO, server);
+    public static String toJson(Collection<? extends ActionContract<?, ?, ?>> contracts, String server) {
+        return OpenApiWriter.toJson(contracts, INFO, server);
     }
 
     private static final Info INFO = new Info()

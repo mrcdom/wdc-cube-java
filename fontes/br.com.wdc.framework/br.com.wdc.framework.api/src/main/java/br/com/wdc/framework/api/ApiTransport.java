@@ -6,7 +6,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What sends one HTTP request of {@link RestHttpCall}: the JVM's {@link JdkApiTransport}, the browser's on TeaVM.
+ * What sends one HTTP request of an {@link HttpActionRunner}: the JVM's {@link JdkApiTransport}, the browser's on
+ * TeaVM. It knows nothing of sessions: {@link SessionTransport} adds the credentials.
  */
 public interface ApiTransport {
 
@@ -22,7 +23,7 @@ public interface ApiTransport {
      */
     Response send(String method, String path, Map<String, String> headers, byte[] body);
 
-    /** A new random id, unguessable and unique across clients: what names a call. */
+    /** A new random id, unguessable and unique across clients: what names a call, or a client. */
     default String newId() {
         return java.util.UUID.randomUUID().toString();
     }

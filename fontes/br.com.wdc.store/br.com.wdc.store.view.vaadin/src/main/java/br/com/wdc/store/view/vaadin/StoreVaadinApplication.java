@@ -25,6 +25,7 @@ import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootScope;
@@ -111,7 +112,9 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         }
     }
 
+    /** The presenters run the store's actions in this process ({@link StoreApiImpls#actions}). */
     public StoreVaadinApplication(UI ui) {
+        super(StoreApiImpls::actions);
         this.ui = ui;
         this.i18n = new I18n(localeOf(ui));
         this.cache = cacheOf(VaadinSession.getCurrent());

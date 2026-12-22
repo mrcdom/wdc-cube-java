@@ -191,10 +191,9 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         var homeView = signIn(this.app);
         var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 1);
         var before = purchasesOfJdoe();
-        var bound = PurchaseCreate.RUN.get();
         var lose = new AtomicBoolean(true);
-        PurchaseCreate.RUN.set((action, session) -> {
-            var outcome = bound.run(action, session);
+        this.intercepts.around(PurchaseCreate.class, (action, next) -> {
+            var outcome = next.run(action);
             if (lose.getAndSet(false)) {
                 // the server made the purchase, and its answer never came back
                 throw new ApiException(Api.Error.UNAVAILABLE);
@@ -212,7 +211,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
             assertEquals("the same checkout: nothing bought twice", before + 1, purchasesOfJdoe());
             ReceiptViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
         } finally {
-            PurchaseCreate.RUN.set(bound);
+            this.intercepts.clear(PurchaseCreate.class);
         }
     }
 
@@ -221,10 +220,9 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         var homeView = signIn(this.app);
         var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 1);
         var before = purchasesOfJdoe();
-        var bound = PurchaseCreate.RUN.get();
         var lose = new AtomicBoolean(true);
-        PurchaseCreate.RUN.set((action, session) -> {
-            var outcome = bound.run(action, session);
+        this.intercepts.around(PurchaseCreate.class, (action, next) -> {
+            var outcome = next.run(action);
             if (lose.getAndSet(false)) {
                 throw new ApiException(Api.Error.UNAVAILABLE);
             }
@@ -239,7 +237,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
 
             assertEquals("the first, then the changed cart", before + 2, purchasesOfJdoe());
         } finally {
-            PurchaseCreate.RUN.set(bound);
+            this.intercepts.clear(PurchaseCreate.class);
         }
     }
 

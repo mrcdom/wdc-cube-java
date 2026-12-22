@@ -11,9 +11,9 @@ public final class SessionResumeImpl implements ApiImpl<SessionResume, SignedIn>
     @Override
     public SignedIn run(SessionResume action, ApiContext context) {
         AddressRateLimit.AUTH.check(context.clientAddress());
-        var token = Sessions.required(action.persistentToken() == null ? null : action.persistentToken().token(),
-                "token");
-        return Sessions.signedIn(Sessions.service().loginWithPersistentToken(token));
+        return Sessions.signedIn(Sessions.service()
+                .loginWithPersistentToken(action.persistentToken()
+                        .token()));
     }
 
 }

@@ -39,6 +39,11 @@ public final class Api {
         }
 
         @Override
+        public String subject() {
+            return "api";
+        }
+
+        @Override
         public int status() {
             return status;
         }
@@ -51,6 +56,12 @@ public final class Api {
 
     /** The header that names a call, so a write sent again is carried out once. */
     public static final String REQUEST_ID_HEADER = "X-Request-Id";
+
+    /**
+     * The header that names the client: a random id each application makes once and sends on every request. A write's
+     * answer kept to be given again ({@value #REQUEST_ID_HEADER}) is the user's, or, for a public write, this client's.
+     */
+    public static final String CLIENT_ID_HEADER = "X-Client-Id";
 
     private Api() {
         // prevent instantiation

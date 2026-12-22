@@ -12,7 +12,8 @@ public final class SignInChallengeImpl implements ApiImpl<SignInChallenge, Chall
     @Override
     public Challenge run(SignInChallenge action, ApiContext context) {
         AddressRateLimit.AUTH.check(context.clientAddress());
-        var userName = Sessions.required(action.user() == null ? null : action.user().userName(), "userName");
+        var userName = action.user()
+                .userName();
         try {
             var challenge = Sessions.service().challenge(userName);
             return new Challenge(challenge.nonce(), challenge.salt(), challenge.iterations(),

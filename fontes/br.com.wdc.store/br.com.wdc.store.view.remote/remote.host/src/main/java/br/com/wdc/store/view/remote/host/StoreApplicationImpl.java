@@ -2,9 +2,12 @@ package br.com.wdc.store.view.remote.host;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
+import br.com.wdc.framework.api.ActionRunner;
+import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.util.Defer;
@@ -15,6 +18,7 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.presentation.StoreApplication;
 
 /**
@@ -29,13 +33,25 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	private static RemoteAppSecurity appSecurity;
 	private static RemoteApplicationRegistry<StoreApplicationImpl> registry;
+	private static volatile Function<ApiSession, ActionRunner> actionsOf = StoreApiImpls::actions;
 
 	/**
-	 * Initializes module-level references. Called once during bootstrap.
+	 * Initializes module-level references. Called once during bootstrap. The remote views run the store's actions in
+	 * this process ({@link StoreApiImpls#actions}).
 	 */
 	public static void initialize(RemoteAppSecurity sec, RemoteApplicationRegistry<StoreApplicationImpl> reg) {
+		initialize(sec, reg, StoreApiImpls::actions);
+	}
+
+	/**
+	 * Initializes module-level references, with what runs the actions of each remote view's session. Called once during
+	 * bootstrap.
+	 */
+	public static void initialize(RemoteAppSecurity sec, RemoteApplicationRegistry<StoreApplicationImpl> reg,
+			Function<ApiSession, ActionRunner> actions) {
 		appSecurity = sec;
 		registry = reg;
+		actionsOf = actions;
 	}
 
 	public static RemoteApplicationRegistry<StoreApplicationImpl> getRegistry() {
@@ -49,7 +65,9 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	// :: Constructor
 
+	/** A remote view's presenters run the store's actions as {@link #initialize} was told. */
 	public StoreApplicationImpl(String id) {
+		super(actionsOf);
 		this.support = new RemoteApplicationSupport(id, new HostCallbacks(), appSecurity);
 		this.support.postConstruct(this);
 	}

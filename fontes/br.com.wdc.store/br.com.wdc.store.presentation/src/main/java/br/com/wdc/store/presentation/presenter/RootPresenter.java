@@ -116,8 +116,8 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
         }
         SessionUser now;
         try {
-            now = new SessionQuery()
-                    .run(this.app.getSession())
+            now = this.app.actions()
+                    .run(new SessionQuery())
                     .user();
         } catch (ApiException refused) {
             if (!refused.is(Api.Error.SESSION_EXPIRED)) {

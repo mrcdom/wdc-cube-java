@@ -115,7 +115,7 @@ public class RemoteViewFollowsTheUserTest {
         app.release();
 
         assertEquals("its session ended", 0, apiSessionsOf(DBReset.JOHN_DOE_ID));
-        var comeBack = new StoreSession();
+        var comeBack = new StoreSession(TestEnvironment::actions);
         assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
         comeBack.close();
         assertEquals(0, apiSessionsOf(DBReset.JOHN_DOE_ID));
@@ -128,7 +128,7 @@ public class RemoteViewFollowsTheUserTest {
     @Test
     public void aSignInThatComesAfterTheRelease_isEnded_withThePersistentSignInItMade() {
         var before = persistentSignInsOf(DBReset.JOHN_DOE_ID);
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         session.close();
 
         assertThrows(IllegalStateException.class, () -> session.signIn("jdoe", "jdoe"));
@@ -155,7 +155,7 @@ public class RemoteViewFollowsTheUserTest {
         assertEquals("the client still keeps it", token, app.clientPersistentStore()
                 .secure()
                 .get(StorageKeys.AUTH_TOKEN));
-        var comeBack = new StoreSession();
+        var comeBack = new StoreSession(TestEnvironment::actions);
         assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
         comeBack.close();
     }

@@ -136,7 +136,7 @@ public class LoginSecurityRestTest {
 
     @Test
     public void aWrongPassword_isRefused_andTheServerSeesNoPassword() {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         var e = assertThrows(ApiException.class, () -> session.signIn("jdoe", "not-jdoe"));
         assertTrue(e.code(), e.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse(session.isOpen());
@@ -169,7 +169,8 @@ public class LoginSecurityRestTest {
         assertTrue(refused.body(), refused.body().contains("\"seconds\""));
 
         // a client gets it as the failure, with the wait
-        var e = assertThrows(ApiException.class, () -> new StoreSession().signIn("jroe", "jroe"));
+        var session = new StoreSession(TestEnvironment::actions);
+        var e = assertThrows(ApiException.class, () -> session.signIn("jroe", "jroe"));
         assertTrue(e.code(), e.is(Api.Error.TOO_MANY_REQUESTS));
         var seconds = Long.parseLong(e.params().get("seconds"));
         assertTrue("a wait to tell: " + seconds, seconds > 0);
@@ -183,8 +184,8 @@ public class LoginSecurityRestTest {
         var persistent = RestSession.signIn("admin")
                 .signedIn()
                 .persistentToken();
-        var e = assertThrows(ApiException.class, () -> new SessionQuery()
-                .run(ApiSession.bearer(persistent))
+        var asTheToken = TestEnvironment.actions(ApiSession.bearer(persistent));
+        var e = assertThrows(ApiException.class, () -> asTheToken.run(new SessionQuery())
                 .user());
         assertTrue(e.code(), e.is(Api.Error.SESSION_EXPIRED));
 
@@ -197,9 +198,8 @@ public class LoginSecurityRestTest {
     // :: Helpers
 
     private static AuthenticationService.ChallengeResult challenge(String userName) {
-        var challenge = new SignInChallenge()
-                .withUser(new UserName(userName))
-                .run(ApiSession.ANONYMOUS)
+        var challenge = TestEnvironment.actions(ApiSession.ANONYMOUS).run(new SignInChallenge()
+                .withUser(new UserName(userName)))
                 .challenge();
         return new AuthenticationService.ChallengeResult(challenge.nonce(), challenge.salt(), challenge.iterations(),
                 Instant.parse(challenge.expiresAt()));

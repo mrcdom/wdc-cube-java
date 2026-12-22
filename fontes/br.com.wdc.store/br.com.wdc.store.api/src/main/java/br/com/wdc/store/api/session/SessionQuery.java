@@ -1,22 +1,21 @@
 package br.com.wdc.store.api.session;
 
-import br.com.wdc.store.api.session.SessionStructs.SessionUser;
-import java.util.concurrent.atomic.AtomicReference;
-
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.HttpCall;
-import io.swagger.v3.oas.annotations.Operation;
+import br.com.wdc.framework.api.HttpMethod;
+import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 
 /**
  * The signed-in user, while the session holds; {@code SESSION_EXPIRED} once it ended.
  */
-public class SessionQuery {
+public final class SessionQuery implements ApiAction<SessionQuery.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<SessionQuery, Outcome>> RUN = new AtomicReference<>(
-            SessionQuery::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -27,15 +26,33 @@ public class SessionQuery {
     public record Outcome(SessionUser user, ApiTiming timing) {
     }
 
-    @Operation(summary = "Reads the signed-in user")
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(SessionQuery action, ApiSession session) {
-        var reply = HttpCall.current().get("/session")
-                .call(session, SessionUser.CODEC);
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code GET /session}. */
+    public static final class Contract extends ActionContract<SessionQuery, SessionUser, Outcome> {
+
+        private Contract() {
+            super(HttpMethod.GET, "/session", "session", "Reads the signed-in user",
+                    ActionAnswer.of(SessionUser.CODEC, SessionUser.class));
+        }
+
+        @Override
+        protected void write(ActionRequest request, SessionQuery action) {
+            // it sends nothing: the session says who
+        }
+
+        @Override
+        protected SessionQuery read(ActionRequest request) {
+            return new SessionQuery();
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<SessionUser> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
 }

@@ -48,7 +48,7 @@ graph TD
 | **Mobile/Desktop/Web** | Flutter 3 + Material Design | WebSocket (JSON delta) | `view.remote` |
 | **Web (SSR)** | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
 | **Native Desktop** | Eclipse SWT 3.135.0 | Direct, in memory | `view.swt` |
-| **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (the actions, `RestHttpCall`) | `view.teavm` |
+| **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (the actions, `HttpActionRunner`) | `view.teavm` |
 
 **Key features:**
 
@@ -108,8 +108,8 @@ graph TD
 | **framework.commons** | Functional interfaces with checked exceptions (`ThrowingFunction`, `ThrowingConsumer`, etc.), extensible serialization, SQL abstractions (`SqlDataSource`), utilities (`CoerceUtils`, `DateUtil`, `Defer`), cryptography (`ChannelCrypto` for the remote channel, `Base62`), multiplatform logging (`Log` — a lightweight facade with JUL and SLF4J backends), concurrency (`ScheduledExecutor`) |
 | **framework.cube** | Engine of the Cube MVP pattern: `CubeApplication`, `CubePresenter`, `AbstractCubePresenter`, `Scope`/`Prop`/`ScopeSlot`, `CubePlace`, `CubeIntent`, `CubeNavigation` — no view concept: drawing a scope is up to each rendering technology |
 | **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `ModelCodec`, `Criteria`/`Criterion`, `Projection*`, base exceptions (`BusinessException`, `AccessDeniedException`, ...), security contracts (`SecurityContext`, `AuthenticationService`), `AppConfig`, `TransactionService` |
-| **framework.api** | The contract of the actions ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md)): `ApiRun`, `ApiSession`, `ApiError`/`ApiException`, `HttpCall` and its REST implementation `RestHttpCall`, `JsonCodec`/`Codecs` — no reflection, so it compiles to TeaVM |
-| **framework.api.server** | Runs the actions on the server: `ApiRegistry` (records each action's call, binds `RUN` to its implementation), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP), `JavalinApiRoutes`, `OpenApiWriter` |
+| **framework.api** | The contract of the actions ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md), [ADR 0060](docs/adr/0060-an-action-declares-its-contract-and-the-application-runs-it.md)): `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiSession`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs` — no reflection, so it compiles to TeaVM |
+| **framework.api.server** | Runs the actions on the server: `ApiRegistry` (one implementation per contract), `LocalActionRunner` (an action run in the process), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP), `JavalinApiRoutes`, `OpenApiWriter` |
 | **framework.jooq** | JSON query helpers over jOOQ (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
 | **framework.persistence** | CMT-style transactions in dual JTA/JDBC mode (`TransactionServiceImpl`, `TransactionScope`) |
 | **framework.cube.remote** | Remote protocol of the Cube MVP engine: WebSocket backend (`ScopeSerializer`, `RemoteViewImpl`) and client bridges (Java, TeaVM, React, Flutter) |
@@ -305,7 +305,7 @@ Every Java host starts from an explicit **work directory**, given by `--workdir=
 # port = 8080    # Javalin only
 
 [security]
-# jwt.secret = "..."   # required, at least 32 bytes, kept in application.local.toml (start-server.sh writes one)
+# jwt.secret = "..."   # at least 32 bytes; when absent, the backend generates one into application.local.toml
 
 [management]
 # token = "..."   # enables GET /metrics (Prometheus format), with Authorization: Bearer <token>
@@ -375,7 +375,7 @@ A change of a user's login, password or roles, or the user's deletion, ends the 
 jwt.secret = "your-secret-key-here"
 ```
 
-`jwt.secret` is required: the backend does not start without it.
+A configured `jwt.secret` is the one used, and one shorter than 32 bytes stops the start. With none, the backend generates a random one on its first start, writes it into `config/application.local.toml` (not committed) with a warning in the log, and reads it there on the next starts. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
 
 ## Cube MVP Pattern
 

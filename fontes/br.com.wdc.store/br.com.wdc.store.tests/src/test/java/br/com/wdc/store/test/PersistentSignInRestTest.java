@@ -61,9 +61,8 @@ public class PersistentSignInRestTest {
     }
 
     private static SignedIn resume(String token) {
-        return new SessionResume()
-                .withPersistentToken(new SessionToken(token))
-                .run(ApiSession.ANONYMOUS)
+        return TestEnvironment.actions(ApiSession.ANONYMOUS).run(new SessionResume()
+                .withPersistentToken(new SessionToken(token)))
                 .signedIn();
     }
 
@@ -123,7 +122,7 @@ public class PersistentSignInRestTest {
         var token = RestSession.signIn("jdoe")
                 .signedIn()
                 .persistentToken();
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         assertNotNull(session.resume(token));
 
         session.signOut();
@@ -137,9 +136,8 @@ public class PersistentSignInRestTest {
                 .signedIn()
                 .persistentToken();
 
-        new SignOut()
-                .withPersistentToken(token)
-                .run(ApiSession.ANONYMOUS);
+        TestEnvironment.actions(ApiSession.ANONYMOUS).run(new SignOut()
+                .withPersistentToken(token));
 
         assertRefused(token);
     }

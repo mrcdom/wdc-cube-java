@@ -56,10 +56,6 @@ public class EnUserSession extends TableImpl<Record> {
 
     public final TableField<Record, LocalDateTime> EXPIRES_AT = createField(DSL.name("EXPIRES_AT"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "");
 
-    public final TableField<Record, String> PUBLIC_KEY = createField(DSL.name("PUBLIC_KEY"), SQLDataType.VARCHAR(1000).nullable(false), this, "");
-
-    public final TableField<Record, String> PRIVATE_KEY = createField(DSL.name("PRIVATE_KEY"), SQLDataType.VARCHAR(4000).nullable(false), this, "");
-
     private EnUserSession(Name alias, Table<Record> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

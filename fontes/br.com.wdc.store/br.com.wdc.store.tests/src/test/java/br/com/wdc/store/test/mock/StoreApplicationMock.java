@@ -4,10 +4,13 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.lang3.NotImplementedException;
 
+import br.com.wdc.framework.api.ActionRunner;
+import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.CubePresenter;
@@ -31,6 +34,7 @@ import br.com.wdc.store.test.mock.viewimpl.ProductsPanelViewMock;
 import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock;
 import br.com.wdc.store.test.mock.viewimpl.RootViewMock;
+import br.com.wdc.store.test.util.TestEnvironment;
 
 public class StoreApplicationMock extends StoreApplication {
 
@@ -45,6 +49,16 @@ public class StoreApplicationMock extends StoreApplication {
             CartScope.CartItemScope.class, (app, s) -> new CartItemViewMock(app, (CartScope.CartItemScope) s),
             HomeScope.ProductsPanelScope.class, (app, s) -> new ProductsPanelViewMock(app, (HomeScope.ProductsPanelScope) s),
             HomeScope.PurchasesPanelScope.class, (app, s) -> new PurchasesPanelViewMock(app, (HomeScope.PurchasesPanelScope) s));
+
+    /** The presenters run the store's actions as the test environment that runs gives them. */
+    public StoreApplicationMock() {
+        super(TestEnvironment::actions);
+    }
+
+    /** The presenters run the store's actions through {@code actionsOf}. */
+    public StoreApplicationMock(Function<ApiSession, ActionRunner> actionsOf) {
+        super(actionsOf);
+    }
 
     /** The views made so far; weak on the scope, so a scope that went away takes its view with it. */
     private final Map<Scope, AbstractViewMock<?>> views = Collections.synchronizedMap(new WeakHashMap<>());

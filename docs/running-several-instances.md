@@ -7,11 +7,11 @@ The demo runs two instances behind nginx in the compose setup of [`br.com.wdc.st
 ## What every instance shares
 
 - **The database.** All the data, and also what makes a user's session outlive one instance:
-  - the sessions (`EN_USER_SESSION`), with their key pairs, the private key encrypted under `security.jwt.secret`;
+  - the sessions (`EN_USER_SESSION`): who, with which roles, the refresh token and when the access token expires;
   - the sign-in challenges in flight (`EN_AUTH_NONCE`): a challenge answered by one instance and the login sent to another find the same nonce, used up once;
   - the failed sign-ins per account (`EN_LOGIN_FAILURE`): attempts spread over the instances count as one.
 - **The configuration**, in particular:
-  - `[security] jwt.secret`: it signs the access tokens, encrypts the sessions' private keys in the database, makes the salts answered for unknown users, and gives the key the instances of the mesh prove to each other. Instances with different secrets reject each other's tokens, sessions and mesh connections.
+  - `[security] jwt.secret`: it signs the access tokens, makes the salts answered for unknown users, and gives the key the instances of the mesh prove to each other. Instances with different secrets reject each other's tokens and mesh connections. A single instance without one generates its own on the first start; with `[cluster] peers` and none, the backend does not start.
   - `[remote] signingKey`: it signs the remote view's session ids and addresses. When it is missing, each instance generates its own on the first start (into its `application.local.toml`), and they reject each other's session ids.
 - **The deployed web clients** (`frontend/` in the work directory), the same version everywhere.
 

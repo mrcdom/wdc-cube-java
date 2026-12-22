@@ -19,9 +19,9 @@ A practical guide for developers who build on the framework: how to authenticate
 
 | Concern | The framework gives you (`framework-domain`, `framework-api`, `framework-api-server`, `framework-jooq`, `framework-cube-remote`) | You write |
 |---------|--------------------------------------------------------------------------------------|-----------|
-| Who the requester is | `SecurityContext` (user id, name, **role names**) and its per-thread holder `SecurityContext.CURRENT`, set by `ApiInvoker` while an action runs | The `ApiAuthenticator` that resolves an access token to its user (WDC Store's calls `AuthenticationService.resolveToken`) |
+| Who the requester is | `SecurityContext` (user id, name, **role names**), resolved by `ApiInvoker` for each call of an action | The `ApiAuthenticator` that resolves an access token to its user (WDC Store's calls `AuthenticationService.resolveToken`) |
 | Logging in | `Scram`/`ScramVerifier` (SCRAM-SHA-256), `PasswordUtil`, `CryptoProvider` (`framework-api`, both sides); the `AuthenticationService` contract and `PasswordVerifiers` (`framework-domain`, the server) | The implementation: users, sessions, tokens, limits on guessing; the sign-in actions |
-| Who may take each action | `@Public`, `ApiContext.requireUser()`, `ApiException` with your `ApiError` items; a session required before the request is read | The rule of each action, in its implementation |
+| Who may take each action | `markPublic()` in the action's contract, `ApiContext.requireUser()`, `ApiException` with your `ApiError` items; a session required before the request is read | The rule of each action, in its implementation |
 | Disjunctions in queries | `Criteria.anyOf`, `CriterionTranslator.anyOf` / `translateAny`, `CriterionCodec.refuseAnyOf` | One line in each repository and each codec |
 | Remote presentation channel | Signed session ids, handshake, encryption of sensitive values, signed navigation | Production keys, TLS, and scoping the ids your presenters receive |
 
@@ -31,16 +31,13 @@ A practical guide for developers who build on the framework: how to authenticate
 
 ### The requester
 
-Every layer finds the requester in `SecurityContext.CURRENT`. `ApiInvoker` sets it while an action's implementation runs — from the session's access token, through the `ApiAuthenticator` you give the `ApiRegistry` — and clears it afterwards; the implementation also gets it as `ApiContext.user()`. Its `roles()` are **the names of the user's roles**, for an action that is not for every signed-in user.
+An action's implementation finds the requester in `ApiContext.user()`: `ApiInvoker` resolves it for each call, from the session's access token, through the `ApiAuthenticator` you give the `ApiRegistry`. Its `roles()` are **the names of the user's roles**, for an action that is not for every signed-in user.
 
 ```java
 public interface SecurityContext {
-    ThreadLocal<SecurityContext> CURRENT = new ThreadLocal<>();
     Long userId();
     String userName();
     Set<String> roles();          // "ADMIN", "CUSTOMER", ...
-    PrivateKey privateKey();      // the session's key
-    String publicKeyBase64();
 }
 ```
 
@@ -65,23 +62,29 @@ WDC Store's implementation, `AuthenticationServiceImpl`, is a complete example, 
 
 ## 3. Authorizing your actions
 
-Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a `run(session)` that runs in the server's process or over REST. Each action has one implementation on the server (`ApiImpl<Action, Result>`), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
+Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a contract (`ActionContract`) that says how it goes over REST; the application's `ActionRunner` carries it out, in the server's process or over REST. Each action has one implementation on the server (`ApiImpl<Action, Body>`), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
 
 ### 3.1 Public or not
 
-An action is refused without a session — `Api.Error.SESSION_EXPIRED`, 401, before its request is read — unless its `run` is marked `@Public`. Keep `@Public` for what an anonymous client must reach: the sign-in actions and, in WDC Store, the product image.
+An action is refused without a session — `Api.Error.SESSION_EXPIRED`, 401, before its request is read — unless its contract marks it public. Keep public only what an anonymous client must reach: the sign-in actions and, in WDC Store, the product image. A client sends no access token on a public action.
 
 ```java
-@Public
-@Operation(summary = "The image of a product")
-public byte[] run(ApiSession session) {
-    return RUN.get().run(this, session);
+public static final class Contract extends ActionContract<ProductImageQuery, byte[], Outcome> {
+
+    private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
+
+    private Contract() {
+        super(HttpMethod.GET, "/products/{productId}/image", "product", "Reads the picture of a product",
+                ActionAnswer.bytes(), ProductStructs.Error.NOT_FOUND);
+        markPublic();
+    }
+    // write, read and outcome
 }
 ```
 
 ### 3.2 Decide in the implementation
 
-The implementation gets the action and an `ApiContext`: the user (`null` only for a public action), the session and the client's address. Take the user from the context, never from the request:
+The implementation gets the action and an `ApiContext`: the user (`null` only for a public action) and the client's address. Take the user from the context, never from the request:
 
 ```java
 public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
@@ -183,10 +186,10 @@ In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, t
 ## 6. Checklist
 
 - [ ] An `AuthenticationService` is registered, and the `ApiRegistry` resolves access tokens through it; sessions are signed wherever the actions run.
-- [ ] Only the actions an anonymous client must reach are `@Public`.
+- [ ] Only the actions an anonymous client must reach are public (`markPublic()`).
 - [ ] Every implementation takes the user from `ApiContext`, never from the request, and scopes every id it receives to that user.
 - [ ] No action answers a secret (passwords, tokens); fields the server decides are not in any request.
-- [ ] Expected failures are `ApiError` items, declared in the action's REST call.
+- [ ] Expected failures are `ApiError` items, declared in the action's contract.
 - [ ] Each repository translates `anyOf`; each codec refuses it.
 - [ ] Action tests run in the process and over REST, signed in, per user.
 - [ ] Presenters hand every id received in an event to an action that scopes it.

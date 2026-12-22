@@ -93,9 +93,11 @@ cors.allowCredentials = true
 sessionTtlSeconds = 0
 
 [security]
-# Secret that signs the sessions of the API (its access tokens): at least 32 bytes. Required: without it the backend
-# does not start. Keep it in application.local.toml, never here: work/bin/start-server.sh writes a random one there on
-# the first start. Every instance of a mesh has the same one.
+# Secret that signs the sessions of the API (its access tokens): at least 32 bytes. Keep it in application.local.toml,
+# never here. When none is set, the backend generates a random one on its first start, writes it to
+# config/application.local.toml (not committed) with a warning in the log, and reads it there on the next starts.
+# Every instance of a mesh has the same one: with [cluster] peers, none is generated and the backend does not start
+# without it.
 # jwt.secret = "<the output of: openssl rand -hex 32>"
 # Sign-in requests over REST (/api/auth: challenge, login, resume, refresh) per client address and minute; 0 = no
 # limit (default: 60).

@@ -28,6 +28,7 @@ import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -84,7 +85,9 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	private volatile boolean historyDirty;
 	private String lastIntent;
 
+	/** The presenters run the store's actions in this process ({@link StoreApiImpls#actions}). */
 	public StoreSwtApplication(Display display, Shell shell) {
+		super(StoreApiImpls::actions);
 		this.display = display;
 		this.shell = shell;
 		this.renderTimerRunnable = ThrowingRunnable.noop();

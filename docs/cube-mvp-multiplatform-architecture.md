@@ -122,8 +122,8 @@ The modules are organized into two groups:
 | `framework.commons` | Functional interfaces with checked exceptions, extensible serialization, SQL abstraction, cryptography (`ChannelCrypto`: the remote channel's ECDH, HKDF and AES-GCM), Base62, multiplatform logging |
 | `framework.domain` | Generic domain abstractions: `Repository`, `Page`, criteria, projections, `TransactionService`, security |
 | `framework.persistence` | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`, `TransactionScope` |
-| `framework.api` | The contract of the actions: `ApiRun`, `ApiSession`, `ApiError`, `HttpCall`/`RestHttpCall`, `JsonCodec`; compiles to TeaVM |
-| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `ApiInvoker`, `ApiDispatcher`, `JavalinApiRoutes`, `OpenApiWriter` |
+| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner`/`HttpActionRunner`, `ApiSession`, `ApiError`, `JsonCodec`; compiles to TeaVM |
+| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `JavalinApiRoutes`, `OpenApiWriter` |
 | `framework.cube` | Cube MVP engine: presenters, views, navigation, intents, slots |
 | `framework.cube.remote` | Remote Presentation protocol: scope serialization, WebSocket dispatcher, bridges for React/Flutter/TeaVM |
 | `framework.jooq` | jOOQ support: JSON query helpers (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`); the `DSLContext` is injected by the application (no global holder) |

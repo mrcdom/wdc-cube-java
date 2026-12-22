@@ -1,36 +1,34 @@
 package br.com.wdc.framework.api.server;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.ParameterizedType;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionRequest;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiErrorBody;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
+import br.com.wdc.framework.domain.security.SecurityContext;
 
 /**
  * Answers the requests to the API, with no web server of its own: the backend hands it each request under the API's
- * base and sends what it gives back. It has no rule of the application, and runs no action's {@code remote}.
+ * base and sends what it gives back. It has no rule of the application.
  * <p>
- * For each request it finds the action by the route and the method — of two routes that match, the one with fewer
- * variable segments — makes a new action and fills its fields from the route, the query and the body, runs its
- * implementation through the {@link ApiInvoker} with the session of the {@code Authorization} header, and writes the
- * answer: JSON, the bytes themselves for an answer in bytes, nothing (204) for none. A failure goes as its status and
- * {@link ApiErrorBody}. A write that carries a {@value Api#REQUEST_ID_HEADER} is carried out once per call.
+ * For each request it finds the action's contract by the route and the method — of two routes that match, the one
+ * with fewer variable segments —, resolves the user of the {@code Authorization} header, reads the action out of the
+ * route, the query and the body through the contract, runs its implementation through the {@link ApiInvoker}, and
+ * writes the answer: JSON, the bytes themselves for an answer in bytes, nothing (204) for none. A failure goes as its
+ * status and {@link ApiErrorBody}.
+ * <p>
+ * A write that carries a {@value Api#REQUEST_ID_HEADER} is carried out once per call: its answer is kept for the user
+ * who made it, or, for a public write made without one (a sign-in), for the client that names itself in
+ * {@value Api#CLIENT_ID_HEADER}. A public write that names no client and no user is carried out each time.
  */
 public final class ApiDispatcher {
 
@@ -38,77 +36,112 @@ public final class ApiDispatcher {
     private static final String BEARER = "Bearer ";
     private static final Map<String, String> NO_STORE = Map.of("Cache-Control", "no-store");
 
-    private final List<ActionModel> models;
+    private final List<Route> routes;
     private final ApiInvoker invoker;
     private final IdempotentCalls idempotent = new IdempotentCalls();
 
-    /** @param registry a registry that has started */
+    /** A contract with its route, read once. */
+    private record Route(ActionContract<?, ?, ?> contract, RoutePattern pattern) {
+    }
+
+    /** @param registry a registry that has started ({@link ApiRegistry#requireExactly}) */
     public ApiDispatcher(ApiRegistry registry) {
-        this.models = registry.models();
         this.invoker = registry.invoker();
+        var found = new ArrayList<Route>();
+        for (var contract : registry.contracts()) {
+            found.add(new Route(contract, new RoutePattern(contract.route())));
+        }
+        this.routes = List.copyOf(found);
     }
 
     /** Answers one request. */
     public ApiResponse dispatch(ApiRequest request) {
         try {
             var path = request.path() == null || request.path().isEmpty() ? "/" : request.path();
-            ActionModel found = null;
+            Route found = null;
             Map<String, String> variables = null;
             var routeMatched = false;
-            for (var model : models) {
-                var values = model.route().match(path);
+            for (var route : routes) {
+                var values = route.pattern().match(path);
                 if (values == null) {
                     continue;
                 }
                 routeMatched = true;
-                if (model.method().equalsIgnoreCase(request.method())
-                        && (found == null || model.route().variables() < found.route().variables())) {
-                    found = model;
+                if (route.contract().method().name().equalsIgnoreCase(request.method())
+                        && (found == null || route.pattern().variables() < found.pattern().variables())) {
+                    found = route;
                     variables = values;
                 }
             }
             if (found == null) {
                 throw new ApiException(routeMatched ? Api.Error.METHOD_NOT_ALLOWED : Api.Error.NOT_FOUND);
             }
-            var model = found;
-            var session = sessionOf(request);
-            if (!model.isPublic() && session == ApiSession.ANONYMOUS) {
-                // who is asking comes before what is asked
+            var contract = found.contract();
+
+            // who is asking comes before what is asked
+            var token = tokenOf(request);
+            if (token == null && !contract.isPublic()) {
                 throw new ApiException(Api.Error.SESSION_EXPIRED);
             }
-            var action = actionOf(model, variables, request);
+            var caller = invoker.callerOf(token);
+            if (caller == null && !contract.isPublic()) {
+                throw new ApiException(Api.Error.SESSION_EXPIRED);
+            }
+            var action = actionOf(contract, requestOf(variables, request));
 
             var requestId = request.header().apply(Api.REQUEST_ID_HEADER);
-            if (model.isWrite() && requestId != null && !requestId.isBlank()) {
+            if (contract.isWrite() && requestId != null && !requestId.isBlank()) {
                 if (requestId.length() > IdempotentCalls.MAX_ID_LENGTH) {
                     throw invalid(Api.REQUEST_ID_HEADER + " is longer than " + IdempotentCalls.MAX_ID_LENGTH);
                 }
-                var authorization = request.header().apply("Authorization");
-                var requester = authorization != null ? authorization : "address:" + request.clientAddress();
-                var call = request.method() + " " + path + queryText(request.query());
-                return idempotent.run(requester, requestId, call, () -> answer(model, action, session, request));
+                var owner = ownerOf(caller, request);
+                if (owner != null) {
+                    var call = request.method() + " " + path + queryText(request.query());
+                    return idempotent.run(owner, requestId, call, () -> answer(contract, action, caller, request));
+                }
             }
-            return answer(model, action, session, request);
+            return answer(contract, action, caller, request);
         } catch (ApiException failure) {
             return failureOf(failure);
         }
     }
 
-    private ApiResponse answer(ActionModel model, Object action, ApiSession session, ApiRequest request) {
+    /**
+     * Whose kept answers a write goes with: the user's, signed in; else the client's that names itself; {@code null}
+     * for neither.
+     */
+    private static String ownerOf(SecurityContext caller, ApiRequest request) {
+        if (caller != null && caller.userId() != null) {
+            return "user:" + caller.userId();
+        }
+        var clientId = request.header().apply(Api.CLIENT_ID_HEADER);
+        if (clientId == null || clientId.isBlank()) {
+            return null;
+        }
+        if (clientId.length() > IdempotentCalls.MAX_ID_LENGTH) {
+            throw invalid(Api.CLIENT_ID_HEADER + " is longer than " + IdempotentCalls.MAX_ID_LENGTH);
+        }
+        return "client:" + clientId.trim();
+    }
+
+    private ApiResponse answer(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
+            ApiRequest request) {
         try {
-            var answer = invoker.invoke(model, action, session, request.clientAddress());
+            var answer = invoker.invoke(contract, action, caller, request.clientAddress());
             var headers = new LinkedHashMap<String, String>(answer.headers());
             headers.putAll(NO_STORE);
             headers.put(ApiTiming.SERVER_TIMING_HEADER, ApiTiming.serverTimingOf(answer.time()));
             var result = answer.body();
-            if (result == null) {
+            if (result == null || contract.answer().isNone()) {
                 return new ApiResponse(204, null, new byte[0], headers);
             }
-            if ((Object) model.answerCodec() == Codecs.BYTES) {
+            if (contract.answer().isBytes()) {
                 return new ApiResponse(200, "application/octet-stream", (byte[]) result, headers);
             }
+            @SuppressWarnings("unchecked")
+            var codec = (br.com.wdc.framework.api.JsonCodec<Object>) contract.answer().codec();
             var out = new JsonStreamWriter();
-            model.answerCodec().write(out, result);
+            codec.write(out, result);
             return new ApiResponse(200, JSON, out.result().getBytes(StandardCharsets.UTF_8), headers);
         } catch (ApiException failure) {
             return failureOf(failure);
@@ -125,111 +158,50 @@ public final class ApiDispatcher {
         return new ApiResponse(failure.error().status(), JSON, out.result().getBytes(StandardCharsets.UTF_8), headers);
     }
 
-    private static ApiSession sessionOf(ApiRequest request) {
+    private static String tokenOf(ApiRequest request) {
         var authorization = request.header().apply("Authorization");
         if (authorization == null || !authorization.startsWith(BEARER)) {
-            return ApiSession.ANONYMOUS;
+            return null;
         }
         var token = authorization.substring(BEARER.length()).trim();
-        return token.isEmpty() ? ApiSession.ANONYMOUS : ApiSession.bearer(token);
+        return token.isEmpty() ? null : token;
     }
 
-    // :: The action from the request
-
-    private static Object actionOf(ActionModel model, Map<String, String> variables, ApiRequest request) {
-        Object action;
+    /** The action of the request; a contract that fails on what it got refuses it as invalid. */
+    private static Object actionOf(ActionContract<?, ?, ?> contract, ActionRequest received) {
         try {
-            var constructor = model.type().getDeclaredConstructor();
-            constructor.setAccessible(true);
-            action = constructor.newInstance();
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot make " + model.type().getName(), e);
+            return contract.actionOf(received);
+        } catch (ApiException refused) {
+            throw refused;
+        } catch (RuntimeException unreadable) {
+            throw invalid("The request is not what " + contract.actionName() + " takes: " + unreadable.getMessage());
         }
-        for (var variable : model.pathFields().entrySet()) {
-            var text = URLDecoder.decode(variables.get(variable.getKey()), StandardCharsets.UTF_8);
-            ActionRecorder.set(variable.getValue(), action, valueOf(variable.getValue(), List.of(text),
-                    variable.getKey()));
-        }
-        var query = request.query() == null ? Map.<String, List<String>>of() : request.query();
-        for (var param : model.queryFields().entrySet()) {
-            var values = query.get(param.getKey());
-            if (values != null && !values.isEmpty()) {
-                ActionRecorder.set(param.getValue(), action, valueOf(param.getValue(), values, param.getKey()));
-            }
-        }
-        if (model.bodyField() != null) {
-            var body = request.body();
-            if (body == null || body.length == 0) {
-                throw invalid("The request has no body");
-            }
-            Object value;
+    }
+
+    /** The request as the contract reads it: the route's values decoded, the query, the body as JSON. */
+    private static ActionRequest requestOf(Map<String, String> variables, ApiRequest request) {
+        var received = new ActionRequest();
+        for (var variable : variables.entrySet()) {
+            String value;
             try {
-                value = model.bodyCodec().read(new JsonStreamReader(new String(body, StandardCharsets.UTF_8)));
-            } catch (RuntimeException e) {
-                throw invalid("The body is not what the action takes: " + e.getMessage());
+                value = URLDecoder.decode(variable.getValue(), StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException malformed) {
+                throw invalid(variable.getKey() + " is not well encoded");
             }
-            ActionRecorder.set(model.bodyField(), action, value);
+            received.pathValue(variable.getKey(), value);
         }
-        return action;
-    }
-
-    private static Object valueOf(Field field, List<String> values, String name) {
-        var type = field.getType();
-        try {
-            if (Collection.class.isAssignableFrom(type)) {
-                var element = elementOf(field);
-                Collection<Object> collection = Set.class.isAssignableFrom(type)
-                        ? new LinkedHashSet<>()
-                        : new ArrayList<>();
-                for (var text : values) {
-                    collection.add(scalarOf(element, text));
+        if (request.query() != null) {
+            for (var param : request.query().entrySet()) {
+                for (var value : param.getValue()) {
+                    received.queryValue(param.getKey(), value);
                 }
-                return Set.class.isAssignableFrom(type) ? Set.copyOf(collection) : List.copyOf(collection);
             }
-            if (values.size() > 1) {
-                throw invalid(name + " takes one value, and got " + values.size());
-            }
-            return scalarOf(type, values.get(0));
-        } catch (ApiException failure) {
-            throw failure;
-        } catch (RuntimeException e) {
-            throw invalid(name + " is not a " + type.getSimpleName());
         }
-    }
-
-    private static Class<?> elementOf(Field field) {
-        if (field.getGenericType() instanceof ParameterizedType parameterized
-                && parameterized.getActualTypeArguments()[0] instanceof Class<?> element) {
-            return element;
+        var body = request.body();
+        if (body != null && body.length > 0) {
+            received.bodyJson(new String(body, StandardCharsets.UTF_8));
         }
-        return String.class;
-    }
-
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    private static Object scalarOf(Class<?> type, String text) {
-        if (type == String.class) {
-            return text;
-        }
-        if (type == Long.class || type == long.class) {
-            return Long.valueOf(text.trim());
-        }
-        if (type == Integer.class || type == int.class) {
-            return Integer.valueOf(text.trim());
-        }
-        if (type == Double.class || type == double.class) {
-            return Double.valueOf(text.trim());
-        }
-        if (type == Boolean.class || type == boolean.class) {
-            var trimmed = text.trim();
-            if (!trimmed.equals("true") && !trimmed.equals("false")) {
-                throw new IllegalArgumentException(text);
-            }
-            return Boolean.valueOf(trimmed);
-        }
-        if (type.isEnum()) {
-            return Enum.valueOf((Class<? extends Enum>) type, text.trim());
-        }
-        throw new IllegalStateException("A route or query value cannot be a " + type.getName());
+        return received;
     }
 
     private static ApiException invalid(String why) {
@@ -252,9 +224,11 @@ public final class ApiDispatcher {
         return sb.toString();
     }
 
-    /** The actions it answers (for the backend's documentation and tests). */
-    public List<ActionModel> models() {
-        return Objects.requireNonNull(models);
+    /** The contracts it answers (for the backend's documentation and tests). */
+    public List<ActionContract<?, ?, ?>> contracts() {
+        return routes.stream()
+                .<ActionContract<?, ?, ?>>map(Route::contract)
+                .toList();
     }
 
 }

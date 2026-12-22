@@ -34,7 +34,7 @@ public final class SessionStructs {
                 }
                 out.beginObject();
                 out.name("token");
-                Codecs.STRING.write(out, value.token);
+                Codecs.STRING.write(out, Codecs.required(value.token, "token", "the token"));
                 out.endObject();
             }
 
@@ -52,7 +52,7 @@ public final class SessionStructs {
                     }
                 }
                 in.endObject();
-                return new SessionToken(token);
+                return new SessionToken(Codecs.required(token, "token", "the token"));
             }
         };
 
@@ -216,6 +216,11 @@ public final class SessionStructs {
         Error(int status, String message) {
             this.status = status;
             this.message = message;
+        }
+
+        @Override
+        public String subject() {
+            return "session";
         }
 
         @Override

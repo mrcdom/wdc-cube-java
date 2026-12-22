@@ -103,10 +103,10 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             return;
         }
         try {
-            var product = new ProductPriceUpdate()
-                    .withProductId(productId)
-                    .withPrice(price)
-                    .run(this.app.getSession())
+            var product = this.app.actions()
+                    .run(new ProductPriceUpdate()
+                            .withProductId(productId)
+                            .withPrice(price))
                     .product();
             this.scope.product.set(ProductInfo.of(product));
             this.scope.error.clear();
@@ -162,9 +162,9 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         if (this.scope.product.get() == null || !Objects.equals(newProductId, oldProductId)) {
             ProductItem product;
             try {
-                product = new ProductQuery()
-                        .withProductId(newProductId)
-                        .run(this.app.getSession())
+                product = this.app.actions()
+                        .run(new ProductQuery()
+                                .withProductId(newProductId))
                         .product();
             } catch (ApiException caught) {
                 if (caught.is(ProductStructs.Error.NOT_FOUND)) {

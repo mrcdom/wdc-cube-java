@@ -13,7 +13,7 @@ import org.junit.Test;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.store.api.impl.StoreApiImpls;
+import br.com.wdc.store.api.StoreApi;
 import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.ApiErrorMessages;
@@ -27,7 +27,7 @@ public class ApiErrorTextsTest {
 
     private static List<ApiError> everyError() {
         var errors = new LinkedHashSet<ApiError>(List.of(Api.Error.values()));
-        for (var model : StoreApiImpls.registry(token -> null).start()) {
+        for (var model : StoreApi.ALL) {
             errors.addAll(model.errors());
         }
         return new ArrayList<>(errors);

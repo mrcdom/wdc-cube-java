@@ -10,8 +10,7 @@ import java.util.function.BiFunction;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.browser.Window;
 
-import br.com.wdc.framework.api.HttpCall;
-import br.com.wdc.framework.api.RestHttpCall;
+import br.com.wdc.framework.api.HttpActionRunner;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
@@ -83,7 +82,12 @@ public class StoreTeaVMApplication extends StoreApplication {
     /** The view of each scope drawn, until it is released. */
     private final Map<Scope, AbstractViewTeaVM<?>> views = new IdentityHashMap<>();
 
+    /**
+     * The presenters reach the server through the store's actions, over REST, with a client id of this tab's own. A
+     * reload resumes the session with the token the sign-in left in the secure storage.
+     */
     public StoreTeaVMApplication(String apiBaseUrl, String shellId) {
+        super(session -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"), session));
         this.apiBaseUrl = apiBaseUrl;
         this.persistentStore = new BrowserLocalStorage(shellId);
 
@@ -95,10 +99,6 @@ public class StoreTeaVMApplication extends StoreApplication {
 
         // Sets up the browser ScheduledExecutor
         ScheduledExecutor.BEAN.set(new ScheduledExecutorBrowser());
-
-        // The presenters reach the server through the store's actions, over REST. A reload resumes the session with
-        // the token the sign-in left in the secure storage
-        HttpCall.BEAN.set(new RestHttpCall(new FetchApiTransport(apiBaseUrl + "/api")));
 
         // Listens to popstate (browser Back/Forward)
         Window.current().addEventListener("popstate", evt -> onPopState());

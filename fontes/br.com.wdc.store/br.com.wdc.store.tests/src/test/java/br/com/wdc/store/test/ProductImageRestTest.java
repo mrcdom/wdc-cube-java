@@ -28,9 +28,8 @@ public class ProductImageRestTest {
 
     @Test
     public void anyoneReadsAnImage() {
-        var image = new ProductImageQuery()
-                .withProductId(DBReset.THREAD_SEAL_TAPE_ID)
-                .run(ApiSession.ANONYMOUS)
+        var image = TestEnvironment.actions(ApiSession.ANONYMOUS).run(new ProductImageQuery()
+                .withProductId(DBReset.THREAD_SEAL_TAPE_ID))
                 .image();
 
         assertTrue(image.length > 0);
@@ -40,9 +39,8 @@ public class ProductImageRestTest {
     @Test
     public void aProductThatDoesNotExist_hasNoImage() {
         try {
-            new ProductImageQuery()
-                    .withProductId(999_999L)
-                    .run(ApiSession.ANONYMOUS)
+            TestEnvironment.actions(ApiSession.ANONYMOUS).run(new ProductImageQuery()
+                    .withProductId(999_999L))
                     .image();
             fail("no product, no image");
         } catch (ApiException expected) {

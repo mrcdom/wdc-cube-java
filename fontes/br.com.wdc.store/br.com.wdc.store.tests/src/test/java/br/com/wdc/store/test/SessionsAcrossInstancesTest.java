@@ -1,16 +1,12 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
 
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -124,8 +120,7 @@ public class SessionsAcrossInstancesTest {
         assertNotNull(onB);
         assertEquals(onA.userId(), onB.userId());
         assertEquals(onA.roles(), onB.roles());
-        assertEquals("the same key, read back from the database", onA.publicKeyBase64(), onB.publicKeyBase64());
-        assertEquals(onA.privateKey(), onB.privateKey());
+        assertEquals(onA.userName(), onB.userName());
         assertSame("held once read", onB, b.resolveToken(signedIn.accessToken()));
     }
 
@@ -147,11 +142,11 @@ public class SessionsAcrossInstancesTest {
 
         var renewed = a.refresh(signedIn.refreshToken());
         assertNotNull(renewed);
-        assertNotEquals(signedIn.publicKey(), renewed.publicKey());
+        assertNotEquals(signedIn.refreshToken(), renewed.refreshToken());
 
         var after = b.resolveToken(renewed.accessToken());
-        assertNotEquals(before.publicKeyBase64(), after.publicKeyBase64());
-        assertEquals(renewed.publicKey(), after.publicKeyBase64());
+        assertNotSame("told, b reads the renewed one", before, after);
+        assertEquals(before.userId(), after.userId());
         assertNull("spent: renewed once, on whichever instance", b.refresh(signedIn.refreshToken()));
         assertNotNull("the new one renews on the other instance", b.refresh(renewed.refreshToken()));
     }
@@ -193,27 +188,6 @@ public class SessionsAcrossInstancesTest {
         var signedIn = signIn(a, a);
         var fresh = instance(SessionEvents.NONE);
         assertNotNull(fresh.refresh(signedIn.refreshToken()));
-    }
-
-    /** Each session's private key is sealed under an IV of its own: AES-GCM with an IV twice gives the key away. */
-    @Test
-    public void everySealedPrivateKey_hasAnIVOfItsOwn() {
-        signIn(a, a);
-        var renewed = a.refresh(signIn(a, a).refreshToken());
-        assertNotNull(renewed);
-        var ivs = new HashSet<String>();
-        for (var sealed : StoreDSLContext.BEAN.get()
-                .select(Tables.EN_USER_SESSION.PRIVATE_KEY)
-                .from(Tables.EN_USER_SESSION)
-                .fetch(Tables.EN_USER_SESSION.PRIVATE_KEY)) {
-            assertTrue(sealed, sealed.startsWith("v1:"));
-            var iv = Arrays.copyOf(Base64.getDecoder()
-                    .decode(sealed.substring(3)), 12);
-            assertFalse("not an all-zero IV", Arrays.equals(iv, new byte[12]));
-            assertTrue("an IV used once", ivs.add(Base64.getEncoder()
-                    .encodeToString(iv)));
-        }
-        assertTrue("several sessions sealed: " + ivs.size(), ivs.size() >= 2);
     }
 
     /** A logout with a refresh token already spent — renewed elsewhere — does not end the session that goes on. */

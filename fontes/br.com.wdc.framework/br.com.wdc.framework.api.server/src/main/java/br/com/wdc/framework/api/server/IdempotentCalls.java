@@ -18,7 +18,8 @@ import java.util.function.Supplier;
  * A client sends each write with an id of its own ({@value br.com.wdc.framework.api.Api#REQUEST_ID_HEADER}). An HTTP
  * client may send a call again by itself — a browser does, when the connection it reused drops before the answer —
  * and the server may have carried the first one out: the write would be made twice. Here the answer of a write that
- * succeeded is kept, for its requester, its id and its call (method and address as sent), for {@link #RETENTION_MS}:
+ * succeeded is kept, for its owner (the user, or the client of a public write), its id and its call (method and
+ * address as sent), for {@link #RETENTION_MS}:
  * the same call again gets that answer, and is not carried out. One that comes while the first is still running waits
  * for it.
  * <p>
@@ -52,7 +53,8 @@ final class IdempotentCalls {
      * The answer of {@code write} for the call, carried out unless the same call (requester, id and call) already was
      * or is being carried out.
      *
-     * @param requester who calls: the same call of another requester is another call
+     * @param requester whose the call is ({@code user:<id>}, {@code client:<id>}): the same call of another
+     *                  requester is another call
      * @param requestId the id the client gave the call
      * @param call      the method and the address as sent
      */

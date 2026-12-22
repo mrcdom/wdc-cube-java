@@ -1,8 +1,6 @@
 package br.com.wdc.store.api.impl.product;
 
-import java.util.Map;
 
-import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
@@ -16,9 +14,6 @@ public final class ProductImageQueryImpl implements ApiImpl<ProductImageQuery, b
 
     @Override
     public byte[] run(ProductImageQuery action, ApiContext context) {
-        if (action.productId() == null) {
-            throw new ApiException(Api.Error.INVALID_INPUT, "productId is required", Map.of());
-        }
         byte[] image;
         try {
             image = ProductRepository.BEAN.get().fetchImage(action.productId());

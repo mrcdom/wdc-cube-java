@@ -1,27 +1,31 @@
 package br.com.wdc.store.api.purchase;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionBody;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.ParamType;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * A page of the signed-in user's purchases, the most recent first.
  */
-public class PurchasesPageQuery {
+public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<PurchasesPageQuery, Outcome>> RUN = new AtomicReference<>(
-            PurchasesPageQuery::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -32,22 +36,26 @@ public class PurchasesPageQuery {
     public record Outcome(PurchasePage page, ApiTiming timing) {
     }
 
-    @Schema(description = "The page, from 0", minimum = "0")
-    private Integer page;
+    private final Integer page;
+    private final Integer pageSize;
 
-    @Schema(description = "How many purchases a page has", minimum = "1")
-    private Integer pageSize;
+    public PurchasesPageQuery() {
+        this(null, null);
+    }
+
+    private PurchasesPageQuery(Integer page, Integer pageSize) {
+        this.page = page;
+        this.pageSize = pageSize;
+    }
 
     /** The page, from 0. */
     public PurchasesPageQuery withPage(Integer page) {
-        this.page = page;
-        return this;
+        return new PurchasesPageQuery(page, pageSize);
     }
 
     /** How many purchases a page has. */
     public PurchasesPageQuery withPageSize(Integer pageSize) {
-        this.pageSize = pageSize;
-        return this;
+        return new PurchasesPageQuery(page, pageSize);
     }
 
     public Integer page() {
@@ -58,17 +66,40 @@ public class PurchasesPageQuery {
         return pageSize;
     }
 
-    @Operation(summary = "Lists the signed-in user's purchases")
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(PurchasesPageQuery action, ApiSession session) {
-        var reply = HttpCall.current().get("/purchases")
-                .query("page", action.page)
-                .query("pageSize", action.pageSize)
-                .call(session, PurchasePage.CODEC);
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code GET /purchases?page=0&pageSize=10}. */
+    public static final class Contract extends ActionContract<PurchasesPageQuery, PurchasePage, Outcome> {
+
+        private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0").atLeast(0);
+        private final ActionParam<Integer> pageSize = query("pageSize", ParamType.INT,
+                "How many purchases a page has").atLeast(1);
+
+        private Contract() {
+            super(HttpMethod.GET, "/purchases", "purchase", "Lists the signed-in user's purchases",
+                    ActionAnswer.of(PurchasePage.CODEC, PurchasePage.class));
+        }
+
+        @Override
+        protected void write(ActionRequest request, PurchasesPageQuery action) {
+            request.set(page, action.page());
+            request.set(pageSize, action.pageSize());
+        }
+
+        @Override
+        protected PurchasesPageQuery read(ActionRequest request) {
+            return new PurchasesPageQuery()
+                    .withPage(request.get(page))
+                    .withPageSize(request.get(pageSize));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<PurchasePage> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
     /**

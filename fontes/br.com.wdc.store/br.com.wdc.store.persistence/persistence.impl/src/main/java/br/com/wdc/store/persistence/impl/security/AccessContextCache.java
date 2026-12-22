@@ -1,9 +1,5 @@
 package br.com.wdc.store.persistence.impl.security;
 
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -32,7 +28,6 @@ public final class AccessContextCache {
 
 	private static final Log LOG = Log.getLogger(AccessContextCache.class);
 
-	private static final int RSA_KEY_SIZE = 2048;
 	private static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(30);
 	private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
 
@@ -51,7 +46,7 @@ public final class AccessContextCache {
 
 	public AccessContextCache(String jwtSecret, SessionEvents events) {
 		this.jwtSecret = jwtSecret;
-		this.store = new SessionStore(jwtSecret);
+		this.store = new SessionStore();
 		this.events = events;
 		events.listen(this::changedElsewhere, this::missedNotices);
 	}
@@ -68,8 +63,8 @@ public final class AccessContextCache {
 	 * each device has its own independent session.
 	 */
 	public AccessContext createSession(Long userId, String userName, Set<String> roles) {
-		var ctx = new AccessContext(UUID.randomUUID().toString(), userId, userName, roles, generateRsaKeyPair(),
-				expiryFromNow(), UUID.randomUUID().toString());
+		var ctx = new AccessContext(UUID.randomUUID().toString(), userId, userName, roles, expiryFromNow(),
+				UUID.randomUUID().toString());
 		store.insert(ctx);
 		hold(ctx);
 
@@ -78,7 +73,7 @@ public final class AccessContextCache {
 	}
 
 	/**
-	 * Renews the access token using the refresh token: the same session, with a new refresh token and a new key, and
+	 * Renews the access token using the refresh token: the same session, with a new refresh token, and
 	 * the user's current roles and login ({@code currentUser}). Returns null if the refresh token is unknown, already
 	 * used, or past its window, or the user no longer exists (the session then ends).
 	 */
@@ -102,8 +97,7 @@ public final class AccessContextCache {
 			return null;
 		}
 		var renewed = new AccessContext(existing.sessionId(), existing.userId(), user.userName(),
-				Role.names(Role.parse(user.roles())), generateRsaKeyPair(), expiryFromNow(),
-				UUID.randomUUID().toString());
+				Role.names(Role.parse(user.roles())), expiryFromNow(), UUID.randomUUID().toString());
 		if (!store.renew(renewed, refreshToken)) {
 			// renewed meanwhile, here or on another instance: this refresh token is spent
 			drop(existing.sessionId());
@@ -118,7 +112,7 @@ public final class AccessContextCache {
 	}
 
 	/**
-	 * The live (unexpired) session of the id an access token carries: its roles and its RSA key. From memory when this
+	 * The live (unexpired) session of the id an access token carries: who, with which roles. From memory when this
 	 * instance holds it; otherwise, or when the copy held expired, from the database.
 	 */
 	public AccessContext getBySessionId(String sessionId) {
@@ -281,15 +275,5 @@ public final class AccessContextCache {
 		bySessionId.clear();
 		sessionIdByRefreshToken.clear();
 		LOG.info("Session copies dropped: notices from other instances may have been missed");
-	}
-
-	private static KeyPair generateRsaKeyPair() {
-		try {
-			var gen = KeyPairGenerator.getInstance("RSA");
-			gen.initialize(RSA_KEY_SIZE, new SecureRandom());
-			return gen.generateKeyPair();
-		} catch (NoSuchAlgorithmException e) {
-			throw new AssertionError("RSA not available", e);
-		}
 	}
 }

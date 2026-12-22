@@ -26,7 +26,9 @@ import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
  * A write runs once per request id ({@code X-Request-Id}), requester, method and address, however many times the
- * request arrives — as when a browser sends a call again on its own after the connection it reused dropped.
+ * request arrives — as when a browser sends a call again on its own after the connection it reused dropped. The
+ * requester is the user, whatever session or token carries the call; for a public write, the client that sent it
+ * ({@code X-Client-Id}).
  */
 public class IdempotentWritesRestTest {
 
@@ -111,15 +113,66 @@ public class IdempotentWritesRestTest {
     }
 
     @Test
-    public void theSameIdFromAnotherSession_isAnotherWrite() throws Exception {
+    public void theSameIdFromAnotherSessionOfTheUser_isTheSameWrite() throws Exception {
         var mine = RestSession.signIn("jdoe");
-        var theirs = RestSession.signIn("jdoe");
+        var renewedElsewhere = RestSession.signIn("jdoe");
         var before = purchasesOf(mine);
         var request = newId();
         var first = buy(mine, request);
-        var second = buy(theirs, request);
-        assertNotEquals(first.body(), second.body());
-        assertEquals(before + 2, purchasesOf(mine));
+        var again = buy(renewedElsewhere, request);
+        assertEquals("the write is the user's, whatever token carries it", first, again);
+        assertEquals(before + 1, purchasesOf(mine));
+    }
+
+    @Test
+    public void theSameIdFromAnotherUser_isAnotherWrite() throws Exception {
+        var jdoe = RestSession.signIn("jdoe");
+        var jroe = RestSession.signIn("jroe");
+        var request = newId();
+        var mine = buy(jdoe, request);
+        var hers = buy(jroe, request);
+        assertNotEquals(mine.body(), hers.body());
+    }
+
+    // :: A public write is kept for the client that sent it (X-Client-Id)
+
+    private static Answer challenge(String clientId, String requestId) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(env.baseUrl() + "/api/auth/challenge"))
+                .header("Content-Type", "application/json")
+                .header("X-Request-Id", requestId);
+        if (clientId != null) {
+            request.header("X-Client-Id", clientId);
+        }
+        var response = HTTP.send(request.POST(HttpRequest.BodyPublishers.ofString("{\"userName\":\"jdoe\"}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        return new Answer(response.statusCode(), response.body());
+    }
+
+    @Test
+    public void aPublicWriteSentAgainByItsClient_answersTheSame() throws Exception {
+        var client = newId();
+        var request = newId();
+        var first = challenge(client, request);
+        var again = challenge(client, request);
+        assertEquals(200, first.status());
+        assertEquals("the challenge it made, not another one", first, again);
+    }
+
+    @Test
+    public void aPublicWritesAnswer_isNotGivenToAnotherClient() throws Exception {
+        var request = newId();
+        var mine = challenge(newId(), request);
+        var theirs = challenge(newId(), request);
+        assertEquals(200, theirs.status());
+        assertNotEquals("another client's challenge is its own", mine.body(), theirs.body());
+    }
+
+    @Test
+    public void aPublicWriteWithoutAClient_isCarriedOutEachTime() throws Exception {
+        var request = newId();
+        var first = challenge(null, request);
+        var again = challenge(null, request);
+        assertNotEquals(first.body(), again.body());
     }
 
     @Test

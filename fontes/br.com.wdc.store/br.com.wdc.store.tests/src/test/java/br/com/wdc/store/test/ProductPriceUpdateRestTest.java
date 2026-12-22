@@ -34,10 +34,9 @@ public class ProductPriceUpdateRestTest {
     public void anAdministrator_changesThePrice() {
         var admin = RestSession.signIn("admin");
 
-        var product = new ProductPriceUpdate()
+        var product = admin.actions().run(new ProductPriceUpdate()
                 .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                .withPrice(9.99)
-                .run(admin.api())
+                .withPrice(9.99))
                 .product();
 
         assertEquals(9.99, product.price(), 0.0);
@@ -49,26 +48,24 @@ public class ProductPriceUpdateRestTest {
     public void aCustomer_isForbidden() {
         var customer = RestSession.signIn("jdoe");
 
-        var refused = assertThrows(ApiException.class, () -> new ProductPriceUpdate()
+        var refused = assertThrows(ApiException.class, () -> customer.actions().run(new ProductPriceUpdate()
                 .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                .withPrice(0.01)
-                .run(customer.api()));
+                .withPrice(0.01)));
 
         assertTrue(refused.code(), refused.is(Api.Error.FORBIDDEN));
         assertEquals(403, refused.error().status());
-        assertEquals(16.0, new ProductQuery()
-                .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                .run(customer.api())
+        assertEquals(16.0, customer.actions().run(new ProductQuery()
+                .withProductId(DBReset.FLASH_DRIVE_2GB_ID))
                 .product()
                 .price(), 0.0);
     }
 
     @Test
     public void noSession_isAnExpiredOne() {
-        var refused = assertThrows(ApiException.class, () -> new ProductPriceUpdate()
+        var anonymous = TestEnvironment.actions(ApiSession.ANONYMOUS);
+        var refused = assertThrows(ApiException.class, () -> anonymous.run(new ProductPriceUpdate()
                 .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                .withPrice(1.0)
-                .run(ApiSession.ANONYMOUS));
+                .withPrice(1.0)));
 
         assertTrue(refused.code(), refused.is(Api.Error.SESSION_EXPIRED));
     }

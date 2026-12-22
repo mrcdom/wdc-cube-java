@@ -3,6 +3,8 @@ package br.com.wdc.store.test.util;
 import java.net.URI;
 import java.nio.file.Paths;
 import java.sql.SQLException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import javax.sql.DataSource;
@@ -10,9 +12,10 @@ import javax.sql.DataSource;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.rules.ExternalResource;
 
-import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.ActionRunner;
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.HttpActionRunner;
 import br.com.wdc.framework.api.JdkApiTransport;
-import br.com.wdc.framework.api.RestHttpCall;
 import br.com.wdc.framework.api.server.ApiDispatcher;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
@@ -47,6 +50,9 @@ public class TestEnvironment extends ExternalResource {
     public enum Mode {
         LOCAL, REST
     }
+
+    /** How the clients made in a test run the store's actions: set by the environment that runs. */
+    private static final AtomicReference<Function<ApiSession, ActionRunner>> ACTIONS = new AtomicReference<>();
 
     /** The secret the environment signs the sessions with. */
     public static final String JWT_SECRET = "test-jwt-secret-of-the-store-test-environment";
@@ -88,6 +94,21 @@ public class TestEnvironment extends ExternalResource {
     /** Address of the embedded web server (REST mode); the actions answer at {@code <baseUrl>/api}. */
     public String baseUrl() {
         return "http://127.0.0.1:" + javalin.port();
+    }
+
+    /**
+     * A runner of the store's actions for a client's session, as the environment that runs gives it: in this process
+     * (LOCAL) or over HTTP (REST). With no environment running, in this process ({@link StoreApiImpls#actions}), as
+     * {@link BaseBusinessTest} starts them.
+     */
+    public static ActionRunner actions(ApiSession session) {
+        var actionsOf = ACTIONS.get();
+        return actionsOf != null ? actionsOf.apply(session) : StoreApiImpls.actions(session);
+    }
+
+    /** A runner over HTTP to this environment's server (REST mode), for {@code session}. */
+    public ActionRunner restActions(ApiSession session) {
+        return new HttpActionRunner(new JdkApiTransport(URI.create(baseUrl() + "/api")), session);
     }
 
     /** The registry of the store's actions, started. */
@@ -195,15 +216,16 @@ public class TestEnvironment extends ExternalResource {
         purchaseRepo = PurchaseRepository.BEAN.get();
         purchaseItemRepo = PurchaseItemRepository.BEAN.get();
 
+        Function<ApiSession, ActionRunner> actionsOf;
         if (mode == Mode.LOCAL) {
             registry = StoreApiImpls.start(cleanUp);
+            actionsOf = StoreApiImpls::actions;
         } else {
             // the server's side: the actions published over HTTP, as the backend does
             registry = StoreApiImpls.registry(token -> {
                 var service = AuthenticationService.BEAN.get();
                 return service == null ? null : service.resolveToken(token);
             });
-            registry.start();
             var dispatcher = new ApiDispatcher(registry);
             javalin = Javalin.create(config -> {
                 config.http.maxRequestSize = 10_000_000L;
@@ -215,10 +237,10 @@ public class TestEnvironment extends ExternalResource {
             });
 
             // the client's side: each action called here goes over HTTP
-            var before = HttpCall.BEAN.get();
-            HttpCall.BEAN.set(new RestHttpCall(new JdkApiTransport(URI.create(baseUrl() + "/api"))));
-            cleanUp.push(() -> HttpCall.BEAN.set(before));
+            actionsOf = this::restActions;
         }
+        var before = ACTIONS.getAndSet(actionsOf);
+        cleanUp.push(() -> ACTIONS.set(before));
     }
 
     @Override

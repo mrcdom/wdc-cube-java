@@ -70,11 +70,4 @@ final class Sessions {
                 seconds == null ? Map.of() : Map.of("seconds", String.valueOf(seconds)));
     }
 
-    static String required(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new ApiException(Api.Error.INVALID_INPUT, name + " is required", Map.of());
-        }
-        return value;
-    }
-
 }

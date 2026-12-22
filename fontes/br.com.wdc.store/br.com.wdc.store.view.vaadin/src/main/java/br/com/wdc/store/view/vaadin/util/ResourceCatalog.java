@@ -7,6 +7,7 @@ import com.vaadin.flow.server.streams.DownloadResponse;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductImageQuery;
 
@@ -66,9 +67,9 @@ public class ResourceCatalog {
     /** The product's image; {@code null} when the product has none, or no longer exists. */
     private static byte[] imageOf(long productId) {
         try {
-            return new ProductImageQuery()
-                    .withProductId(productId)
-                    .run(ApiSession.ANONYMOUS)
+            return StoreApiImpls.actions(ApiSession.ANONYMOUS)
+                    .run(new ProductImageQuery()
+                            .withProductId(productId))
                     .image();
         } catch (ApiException caught) {
             if (caught.is(ProductStructs.Error.NOT_FOUND)) {

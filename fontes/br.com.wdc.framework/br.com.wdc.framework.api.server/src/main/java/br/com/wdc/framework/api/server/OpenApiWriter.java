@@ -1,6 +1,5 @@
 package br.com.wdc.framework.api.server;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
@@ -8,13 +7,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.api.ApiType;
+import br.com.wdc.framework.api.ParamType;
 import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -46,9 +48,8 @@ import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.tags.Tag;
 
 /**
- * The OpenAPI document of the actions a registry publishes, made from what the recording of each one learned (its
- * method, route, parameters, body, answer and failures) and from its annotations: the {@code @Operation} of its
- * {@code run} and the {@code @Schema} of its fields and of the types it takes and gives.
+ * The OpenAPI document of the actions a server publishes, made from their contracts (method, route, subject, summary,
+ * parameters, body, answer and failures) and from the {@code @Schema} of the records they take and give.
  * <p>
  * Every failure goes as its status and an {@code ApiErrorBody}; each status lists the codes that answer with it. A
  * public action needs no session; the others take the access token as {@code Authorization: Bearer}.
@@ -66,20 +67,20 @@ public final class OpenApiWriter {
     /**
      * The document, as JSON.
      *
-     * @param models the actions, as {@link ApiRegistry#start()} gives them
-     * @param info   the title, description and version of the API
-     * @param server where the API answers ({@code /api})
+     * @param contracts the actions' contracts
+     * @param info      the title, description and version of the API
+     * @param server    where the API answers ({@code /api})
      */
-    public static String toJson(List<ActionModel> models, Info info, String server) {
+    public static String toJson(Collection<? extends ActionContract<?, ?, ?>> contracts, Info info, String server) {
         try {
-            return Json.pretty(document(models, info, server));
+            return Json.pretty(document(contracts, info, server));
         } catch (RuntimeException e) {
             throw new IllegalStateException("The OpenAPI document could not be written", e);
         }
     }
 
     /** The document. */
-    public static OpenAPI document(List<ActionModel> models, Info info, String server) {
+    public static OpenAPI document(Collection<? extends ActionContract<?, ?, ?>> contracts, Info info, String server) {
         var components = new Components()
                 .addSecuritySchemes(BEARER, new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP)
@@ -91,14 +92,15 @@ public final class OpenApiWriter {
         var paths = new TreeMap<String, PathItem>();
         var tags = new TreeMap<String, Tag>();
 
-        var ordered = new ArrayList<>(models);
-        ordered.sort(Comparator.comparing((ActionModel model) -> model.route().route())
-                .thenComparing(ActionModel::method));
-        for (var model : ordered) {
-            var subject = subjectOf(model.type());
+        var ordered = new ArrayList<ActionContract<?, ?, ?>>(contracts);
+        ordered.sort(Comparator.comparing((ActionContract<?, ?, ?> contract) -> contract.route())
+                .thenComparing(contract -> contract.method().name()));
+        for (var contract : ordered) {
+            var subject = contract.subject();
             tags.putIfAbsent(subject, new Tag().name(subject));
-            var item = paths.computeIfAbsent(model.route().route(), route -> new PathItem());
-            item.operation(PathItem.HttpMethod.valueOf(model.method()), operationOf(model, subject, schemas));
+            var item = paths.computeIfAbsent(contract.route(), route -> new PathItem());
+            item.operation(PathItem.HttpMethod.valueOf(contract.method().name()),
+                    operationOf(contract, subject, schemas));
         }
         schemas.forEach(components::addSchemas);
 
@@ -119,39 +121,40 @@ public final class OpenApiWriter {
                     + ApiTiming.SERVER_TIMING_METRIC + ";dur=12.5")
             .schema(new StringSchema());
 
-    private static Operation operationOf(ActionModel model, String subject, Map<String, Schema<?>> schemas) {
+    private static Operation operationOf(ActionContract<?, ?, ?> contract, String subject,
+            Map<String, Schema<?>> schemas) {
         var operation = new Operation()
-                .operationId(model.type().getSimpleName())
+                .operationId(contract.actionName())
                 .addTagsItem(subject);
-        var annotation = model.run().getAnnotation(io.swagger.v3.oas.annotations.Operation.class);
-        if (annotation != null) {
-            operation.summary(blankToNull(annotation.summary()));
-            operation.description(blankToNull(annotation.description()));
-        }
+        operation.summary(blankToNull(contract.summary()));
+        operation.description(blankToNull(contract.description()));
 
-        for (var path : model.pathFields().entrySet()) {
-            operation.addParametersItem(parameterOf(new PathParameter(), path.getKey(), path.getValue(), schemas)
-                    .required(true));
+        for (var param : contract.params()) {
+            if (param.location() == ActionParam.Location.PATH) {
+                operation.addParametersItem(parameterOf(new PathParameter(), param).required(true));
+            }
         }
-        for (var query : model.queryFields().entrySet()) {
-            operation.addParametersItem(parameterOf(new QueryParameter(), query.getKey(), query.getValue(), schemas));
+        for (var param : contract.params()) {
+            if (param.location() == ActionParam.Location.QUERY) {
+                operation.addParametersItem(parameterOf(new QueryParameter(), param));
+            }
         }
-        if (model.bodyField() != null) {
-            var body = model.bodyField();
+        if (contract.body() != null) {
+            var body = contract.body();
             operation.requestBody(new RequestBody()
                     .required(true)
-                    .description(descriptionOf(body))
+                    .description(blankToNull(body.doc()))
                     .content(new Content().addMediaType(JSON, new MediaType()
-                            .schema(schemaOf(body.getGenericType(), schemas)))));
+                            .schema(schemaOf(body.type(), schemas)))));
         }
 
         var responses = new ApiResponses();
-        var answer = model.answerType();
-        if (answer == Void.class || answer == void.class) {
+        var answer = contract.answer();
+        if (answer.isNone()) {
             responses.addApiResponse("204", new ApiResponse()
                     .description("Done; no answer")
                     .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, SERVER_TIMING));
-        } else if (answer == byte[].class) {
+        } else if (answer.isBytes()) {
             responses.addApiResponse("200", new ApiResponse()
                     .description("The bytes")
                     .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, SERVER_TIMING)
@@ -162,44 +165,62 @@ public final class OpenApiWriter {
                     .description("The answer")
                     .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, SERVER_TIMING)
                     .content(new Content().addMediaType(JSON, new MediaType()
-                            .schema(schemaOf(answer, schemas)))));
+                            .schema(schemaOf(answer.type(), schemas)))));
         }
-        failuresOf(model).forEach((status, errors) -> responses.addApiResponse(Integer.toString(status),
+        failuresOf(contract).forEach((status, errors) -> responses.addApiResponse(Integer.toString(status),
                 new ApiResponse()
                         .description(describe(errors))
                         .content(new Content().addMediaType(JSON, new MediaType()
                                 .schema(new Schema<>().$ref(ERROR_BODY))))));
         operation.responses(responses);
 
-        if (!model.isPublic()) {
+        if (!contract.isPublic()) {
             operation.addSecurityItem(new SecurityRequirement().addList(BEARER));
         }
         return operation;
     }
 
-    private static Parameter parameterOf(Parameter parameter, String name, Field field,
-            Map<String, Schema<?>> schemas) {
-        var schema = schemaOf(field.getGenericType(), schemas);
-        var described = field.getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
-        if (described != null) {
-            bounds(schema, described);
+    private static Parameter parameterOf(Parameter parameter, ActionParam<?> param) {
+        Schema<?> schema = schemaOf(param.type());
+        if (param.isMany()) {
+            schema = new ArraySchema().items(schema);
         }
-        parameter.name(name)
-                .description(descriptionOf(field))
+        if (param.minimum() != null) {
+            schema.minimum(new BigDecimal(param.minimum()));
+        }
+        if (param.maximum() != null) {
+            schema.maximum(new BigDecimal(param.maximum()));
+        }
+        parameter.name(param.name())
+                .description(blankToNull(param.doc()))
                 .schema(schema);
         return parameter;
     }
 
+    private static Schema<?> schemaOf(ParamType<?> type) {
+        return switch (type.schemaType()) {
+            case "integer" -> "int64".equals(type.schemaFormat()) ? new IntegerSchema().format("int64")
+                    : new IntegerSchema();
+            case "number" -> new NumberSchema().format(type.schemaFormat());
+            case "boolean" -> new BooleanSchema();
+            default -> {
+                var schema = new StringSchema();
+                type.enumNames().forEach(schema::addEnumItem);
+                yield schema;
+            }
+        };
+    }
+
     /** The failures the action may answer with, by status. */
-    private static Map<Integer, List<ApiError>> failuresOf(ActionModel model) {
+    private static Map<Integer, List<ApiError>> failuresOf(ActionContract<?, ?, ?> contract) {
         var errors = new ArrayList<ApiError>();
-        if (!model.isPublic()) {
+        if (!contract.isPublic()) {
             errors.add(Api.Error.SESSION_EXPIRED);
         }
-        if (!model.pathFields().isEmpty() || !model.queryFields().isEmpty() || model.bodyField() != null) {
+        if (!contract.params().isEmpty() || contract.body() != null) {
             errors.add(Api.Error.INVALID_INPUT);
         }
-        for (var error : model.errors()) {
+        for (var error : contract.errors()) {
             if (!errors.contains(error)) {
                 errors.add(error);
             }
@@ -244,6 +265,13 @@ public final class OpenApiWriter {
     }
 
     // :: Schemas
+
+    private static Schema<?> schemaOf(ApiType type, Map<String, Schema<?>> schemas) {
+        if (type.isList()) {
+            return new ArraySchema().items(schemaOf(type.element(), schemas));
+        }
+        return schemaOf((Type) type.raw(), schemas);
+    }
 
     private static Schema<?> schemaOf(Type type, Map<String, Schema<?>> schemas) {
         if (type instanceof ParameterizedType parameterized
@@ -315,17 +343,6 @@ public final class OpenApiWriter {
                 .addProperty("params", new MapSchema()
                         .additionalProperties(new StringSchema())
                         .description("The values the message speaks of, by name"));
-    }
-
-    private static String descriptionOf(Field field) {
-        var schema = field.getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
-        return schema == null ? null : blankToNull(schema.description());
-    }
-
-    /** The subject of the action: the last part of its package ({@code product}). */
-    private static String subjectOf(Class<?> type) {
-        var name = type.getPackageName();
-        return name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     }
 
     private static String blankToNull(String text) {

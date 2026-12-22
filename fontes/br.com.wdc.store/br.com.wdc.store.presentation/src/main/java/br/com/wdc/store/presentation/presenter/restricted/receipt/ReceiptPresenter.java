@@ -86,9 +86,9 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
 
     private ReceiptForm loadReceipt(Long purchaseId) {
         try {
-            return ReceiptForm.of(new ReceiptQuery()
-                    .withPurchaseId(purchaseId)
-                    .run(this.app.getSession())
+            return ReceiptForm.of(this.app.actions()
+                    .run(new ReceiptQuery()
+                            .withPurchaseId(purchaseId))
                     .receipt());
         } catch (ApiException caught) {
             if (caught.is(PurchaseStructs.Error.NOT_FOUND)) {

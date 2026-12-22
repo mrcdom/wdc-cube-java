@@ -1,48 +1,40 @@
 package br.com.wdc.framework.api.server;
 
-import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 
-import br.com.wdc.framework.api.Api;
-import br.com.wdc.framework.api.ApiError;
-import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.api.ApiReply;
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.HttpCall;
-import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.domain.transaction.TransactionService;
 
 /**
- * Ties each action of a contract to its implementation on the server. The composition root registers them all, then
- * {@link #start()} records every action — a mismatch stops the start — and {@link #bindLocal} makes the actions called
- * in this process run their implementations instead of going over REST.
+ * The implementations of the server's actions, one per action's contract. It is the only place that does an action:
+ * the presenters that run in the server's process ({@link LocalActionRunner}) and the REST routes
+ * ({@link ApiDispatcher}) both come here, through its {@link ApiInvoker}.
  *
  * <pre>
  * var registry = new ApiRegistry(StoreTransactions.BEAN::get, authenticator)
- *         .register(ProductQuery.class, new ProductQueryImpl())
- *         .register(PurchaseCreate.class, new PurchaseCreateImpl());
- * registry.start();
- * registry.bindLocal();
+ *         .register(ProductQuery.CONTRACT, new ProductQueryImpl())
+ *         .register(PurchaseCreate.CONTRACT, new PurchaseCreateImpl());
+ * registry.requireExactly(StoreApi.ALL);
  * </pre>
+ *
+ * {@link #requireExactly} starts it: from then on it takes no more implementations.
  */
 public final class ApiRegistry {
 
-    /** What each action's {@code RUN} held the first time a registry saw it: its call over REST. */
-    private static final Map<Class<?>, ApiRun<Object, Object>> REMOTES = new ConcurrentHashMap<>();
+    private static final String VARIABLE = "\\{[A-Za-z][A-Za-z0-9]*\\}";
 
     private final Supplier<TransactionService> transactions;
     private final ApiAuthenticator authenticator;
-    private final Map<Class<?>, ApiImpl<Object, Object>> implementations = new LinkedHashMap<>();
-    private List<ActionModel> models;
-    private ApiInvoker invoker;
+    private final Map<ActionContract<?, ?, ?>, ApiImpl<Object, Object>> implementations = new LinkedHashMap<>();
+    private volatile ApiInvoker invoker;
 
     /**
      * @param transactions  the transactions of the module the implementations write to
@@ -54,164 +46,81 @@ public final class ApiRegistry {
     }
 
     /**
-     * Registers the implementation of an action.
+     * Registers what the action of {@code contract} does. One implementation per contract.
      *
-     * @throws IllegalStateException when the action already has one, or the registry has started
+     * @throws IllegalStateException when the contract already has one, or the registry has started
      */
     @SuppressWarnings("unchecked")
-    public synchronized <A> ApiRegistry register(Class<A> action, ApiImpl<A, ?> implementation) {
-        if (models != null) {
-            throw new IllegalStateException("The registry has started: " + action.getName() + " came too late");
+    public synchronized <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
+            ApiImpl<A, B> implementation) {
+        Objects.requireNonNull(contract, "contract");
+        Objects.requireNonNull(implementation, "implementation");
+        if (invoker != null) {
+            throw new IllegalStateException("The registry has started: " + contract + " came too late");
         }
-        if (implementations.putIfAbsent(action, (ApiImpl<Object, Object>) implementation) != null) {
-            throw new IllegalStateException("The action " + action.getName() + " was registered twice");
+        if (implementations.putIfAbsent(contract, (ApiImpl<Object, Object>) (ApiImpl<?, ?>) implementation) != null) {
+            throw new IllegalStateException(contract + " already has an implementation");
         }
         return this;
     }
 
     /**
-     * Records every action registered, once, and gives what it learned. Two actions on the same method and route stop
-     * the start.
+     * Checks that the registry does every action of {@code declared}, and no other, and starts it. It fails when one of
+     * {@code declared} has no implementation, an implementation is for a contract not declared there, a contract is
+     * not sound ({@link ActionContract#validate()}), or two contracts take the same method and route.
+     *
+     * @return this registry, started
      */
-    public synchronized List<ActionModel> start() {
-        if (models != null) {
-            return models;
-        }
-        var recorded = new ArrayList<ActionModel>();
-        var routes = new LinkedHashMap<String, Class<?>>();
-        for (var type : implementations.keySet()) {
-            var model = ActionRecorder.record(type, remoteOf(type));
-            var key = model.method() + " " + model.route().route().replaceAll("\\{[^}]*}", "{}");
-            var other = routes.putIfAbsent(key, type);
-            if (other != null) {
-                throw new IllegalStateException(type.getName() + " and " + other.getName() + " share " + key);
+    public synchronized ApiRegistry requireExactly(Collection<? extends ActionContract<?, ?, ?>> declared) {
+        declared.forEach(ActionContract::validate);
+        var missing = new TreeSet<String>();
+        for (var contract : declared) {
+            if (!implementations.containsKey(contract)) {
+                missing.add(contract + " (" + contract.actionName() + ")");
             }
-            recorded.add(model);
         }
-        models = List.copyOf(recorded);
-        invoker = new ApiInvoker(transactions, authenticator, Map.copyOf(implementations));
-        return models;
+        var extra = new TreeSet<String>();
+        for (var contract : implementations.keySet()) {
+            if (!declared.contains(contract)) {
+                extra.add(contract + " (" + contract.actionName() + ")");
+            }
+        }
+        var routes = new LinkedHashMap<String, ActionContract<?, ?, ?>>();
+        var twice = new TreeSet<String>();
+        for (var contract : declared) {
+            var key = contract.method() + " " + contract.route().replaceAll(VARIABLE, "{}");
+            var other = routes.putIfAbsent(key, contract);
+            if (other != null && other != contract) {
+                twice.add(key + " (" + other.actionName() + ", " + contract.actionName() + ")");
+            }
+        }
+        if (!missing.isEmpty() || !extra.isEmpty() || !twice.isEmpty()) {
+            var text = new StringBuilder("The implementations do not match the declared actions.");
+            if (!missing.isEmpty()) {
+                text.append(" Without an implementation: ").append(missing);
+            }
+            if (!extra.isEmpty()) {
+                text.append(" Not declared: ").append(extra);
+            }
+            if (!twice.isEmpty()) {
+                text.append(" The same method and route twice: ").append(twice);
+            }
+            throw new IllegalStateException(text.toString());
+        }
+        if (invoker == null) {
+            invoker = new ApiInvoker(transactions, authenticator, Map.copyOf(implementations));
+        }
+        return this;
     }
 
-    /** What the recording learned about each action; the registry must have started. */
-    public List<ActionModel> models() {
-        return Objects.requireNonNull(models, "The registry has not started");
+    /** The contracts it does, in the order they were registered. */
+    public synchronized List<ActionContract<?, ?, ?>> contracts() {
+        return List.copyOf(new ArrayList<>(implementations.keySet()));
     }
 
-    /** What runs the implementations; the registry must have started. */
+    /** What runs the implementations; the registry must have started ({@link #requireExactly}). */
     public ApiInvoker invoker() {
-        return Objects.requireNonNull(invoker, "The registry has not started");
-    }
-
-    /**
-     * Binds each action's {@code RUN} to its implementation, so that whoever calls it in this process does not go over
-     * REST. An access token refused as expired is renewed once through the session, as over REST.
-     */
-    public synchronized void bindLocal() {
-        var running = invoker();
-        for (var model : models()) {
-            ActionRecorder.runOf(model.type()).set(new LocalRun(model, running));
-        }
-    }
-
-    /** Gives each action its call over REST back: for tests, and for a server that stops. */
-    public synchronized void unbindLocal() {
-        for (var model : models()) {
-            ActionRecorder.runOf(model.type()).set(model.remote());
-        }
-    }
-
-    private static ApiRun<Object, Object> remoteOf(Class<?> type) {
-        return REMOTES.computeIfAbsent(type, t -> {
-            var held = ActionRecorder.runOf(t).get();
-            return held instanceof LocalRun local ? local.model.remote() : held;
-        });
-    }
-
-    /**
-     * The {@code RUN} of an action bound to its implementation. It runs the action's own {@code remote}, so that the
-     * {@code Outcome} is made in one place whichever way the action goes; its one call reaches the implementation with
-     * the action itself, with nothing written or read.
-     */
-    private record LocalRun(ActionModel model, ApiInvoker invoker) implements ApiRun<Object, Object> {
-
-        @Override
-        public Object run(Object action, ApiSession session) {
-            return HttpCall.using(new LocalCall(this, action), () -> model.remote().run(action, session));
-        }
-
-        ApiInvoker.Answer invoke(Object action, ApiSession session) {
-            var token = session == null ? null : session.accessToken();
-            try {
-                return invoker.invoke(model, action, session, null);
-            } catch (ApiException failure) {
-                if (failure.is(Api.Error.SESSION_EXPIRED) && token != null && session.renew(token)) {
-                    return invoker.invoke(model, action, session, null);
-                }
-                throw failure;
-            }
-        }
-    }
-
-    /**
-     * The one call of an action's {@code remote} in the same process: the route, its values and the body are the
-     * action's own, already in hand, so it only hands the action to its implementation and times it.
-     */
-    private record LocalCall(LocalRun run, Object action) implements HttpCall, HttpCall.Request {
-
-        @Override
-        public Request get(String route) {
-            return this;
-        }
-
-        @Override
-        public Request post(String route) {
-            return this;
-        }
-
-        @Override
-        public Request put(String route) {
-            return this;
-        }
-
-        @Override
-        public Request patch(String route) {
-            return this;
-        }
-
-        @Override
-        public Request delete(String route) {
-            return this;
-        }
-
-        @Override
-        public Request path(String name, Object value) {
-            return this;
-        }
-
-        @Override
-        public Request query(String name, Object value) {
-            return this;
-        }
-
-        @Override
-        public <T> Request body(T value, JsonCodec<T> codec) {
-            return this;
-        }
-
-        @Override
-        public Request errors(ApiError... errors) {
-            return this;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <R> ApiReply<R> call(ApiSession session, JsonCodec<R> answer) {
-            var started = System.nanoTime();
-            var done = run.invoke(action, session);
-            var total = Duration.ofNanos(System.nanoTime() - started);
-            return new ApiReply<>((R) done.body(), new ApiTiming(done.time(), total), done.headers());
-        }
+        return Objects.requireNonNull(invoker, "The registry has not started: requireExactly was not called");
     }
 
 }

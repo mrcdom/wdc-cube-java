@@ -1,7 +1,7 @@
 # 0032. A call is carried out once: the client names its transactions and its writes
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (supersedes the `begin` of [0010](0010-client-driven-remote-transactions.md)); amended by [0041](0041-presenters-reach-the-server-through-actions.md) (the id names an action call; the remote transactions are gone), [0052](0052-a-purchase-is-made-once-per-checkout.md) (a purchase is made once per checkout)
+- **Status:** Accepted (supersedes the `begin` of [0010](0010-client-driven-remote-transactions.md)); amended by [0041](0041-presenters-reach-the-server-through-actions.md) (the id names an action call; the remote transactions are gone), [0052](0052-a-purchase-is-made-once-per-checkout.md) (a purchase is made once per checkout), [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) (a write is matched by its user, or by its client id for a public write)
 
 ## Context
 

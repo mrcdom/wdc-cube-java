@@ -16,13 +16,11 @@ public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnT
     public SignedIn run(SignIn action, ApiContext context) {
         AddressRateLimit.AUTH.check(context.clientAddress());
         var credentials = action.credentials();
-        var userName = Sessions.required(credentials == null ? null : credentials.userName(), "userName");
-        var proof = Sessions.required(credentials.proof(), "proof");
-        var nonce = Sessions.required(credentials.nonce(), "nonce");
         var service = Sessions.service();
         try {
             // the client keeps the user signed in: the persistent token is made for what the proof was checked against
-            return Sessions.signedIn(service.login(userName, proof, nonce, true));
+            return Sessions.signedIn(service.login(credentials.userName(), credentials.proof(), credentials.nonce(),
+                    true));
         } catch (TooManyRequestsException refused) {
             throw Sessions.tooMany(refused);
         }

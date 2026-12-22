@@ -6,17 +6,20 @@ package br.com.wdc.framework.api.server;
  * reaches the repositories and services itself. A write (an action called with {@code POST}, {@code PUT},
  * {@code PATCH} or {@code DELETE}) runs inside the module's transaction, opened by whoever runs the implementation.
  *
+ * It answers the body of the action's answer alone ({@code null} for an action that answers none); the action's
+ * contract makes its {@code Outcome} of it.
+ *
  * @param <A> the action of the contract
- * @param <R> the answer of the action
+ * @param <B> the body of the action's answer
  */
 @FunctionalInterface
-public interface ApiImpl<A, R> {
+public interface ApiImpl<A, B> {
 
     /**
      * Runs the action. An expected failure is an {@link br.com.wdc.framework.api.ApiException}; anything else reaches
      * the caller as {@link br.com.wdc.framework.api.Api.Error#INTERNAL}, with the detail only in the log.
      */
-    R run(A action, ApiContext context);
+    B run(A action, ApiContext context);
 
     /**
      * Marks the implementation of a write that keeps its own transactions, and is not run inside one: one whose

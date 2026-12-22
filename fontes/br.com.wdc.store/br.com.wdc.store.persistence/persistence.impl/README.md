@@ -30,7 +30,7 @@ graph TD
     root --> security["security/ — authentication (authorization lives in the actions)"]
     security --> AccessCtx["AccessContext"]
     security --> AccessCache["AccessContextCache<br/><small>Sessions held in memory once read</small>"]
-    security --> SessionStore["SessionStore<br/><small>EN_USER_SESSION, private key encrypted</small>"]
+    security --> SessionStore["SessionStore<br/><small>EN_USER_SESSION</small>"]
     security --> SessionEvents["SessionEvents<br/><small>Sessions changed, told to the other instances</small>"]
     security --> AuthImpl["AuthenticationServiceImpl"]
     security --> JwtUtil["JwtUtil (HMAC-SHA256)"]

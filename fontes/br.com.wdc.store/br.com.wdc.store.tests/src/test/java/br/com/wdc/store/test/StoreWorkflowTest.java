@@ -31,6 +31,7 @@ import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock;
 import br.com.wdc.store.test.util.BasePresentationTest;
+import br.com.wdc.store.test.util.TestEnvironment;
 
 public class StoreWorkflowTest extends BasePresentationTest {
 
@@ -289,11 +290,10 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
     @Test
     public void aReceipt_keepsTheIdsOfItsItems_inOrder() {
-        var admin = new StoreSession();
+        var admin = new StoreSession(TestEnvironment::actions);
         admin.signIn("admin", "admin");
-        var receipt = new ReceiptQuery()
-                .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID)
-                .run(admin)
+        var receipt = admin.actions().run(new ReceiptQuery()
+                .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
                 .receipt();
 
         var ids = receipt.items()
@@ -310,13 +310,12 @@ public class StoreWorkflowTest extends BasePresentationTest {
     public void aZeroQuantityAtCheckout_isRefused_andWritesNothing() {
         var before = PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria());
-        var admin = new StoreSession();
+        var admin = new StoreSession(TestEnvironment::actions);
         admin.signIn("admin", "admin");
 
-        var failure = Assert.assertThrows(ApiException.class, () -> new PurchaseCreate()
+        var failure = Assert.assertThrows(ApiException.class, () -> admin.actions().run(new PurchaseCreate()
                 .withCheckoutId("zero-quantity")
-                .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0)))
-                .run(admin)
+                .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0))))
                 .purchaseId());
         Assert.assertTrue(failure.is(PurchaseStructs.Error.INVALID_ITEM));
 

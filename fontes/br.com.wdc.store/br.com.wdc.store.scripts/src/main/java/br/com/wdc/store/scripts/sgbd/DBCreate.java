@@ -116,6 +116,7 @@ public class DBCreate {
 		productNameAsWritten();
 		indexForeignKeys();
 		widenSessionLogin();
+		sessionWithoutKeyPair();
 		purchaseCheckoutId();
 		// a user written without roles is a customer — also in a database created before the default
 		dsl.execute("ALTER TABLE EN_USER ALTER COLUMN ROLES SET DEFAULT 'CUSTOMER'");
@@ -167,8 +168,8 @@ public class DBCreate {
 	}
 
 	/**
-	 * The users' sessions ({@code AccessContextCache}): who, with which roles, the refresh token, when the access token
-	 * expires (UTC), and the session's RSA key pair — the private key encrypted with a key derived from the JWT secret.
+	 * The users' sessions ({@code AccessContextCache}): who, with which roles, the refresh token, and when the access
+	 * token expires (UTC).
 	 */
 	private void createTableUserSession() {
 		dsl.execute("""
@@ -179,8 +180,6 @@ public class DBCreate {
 				    ROLES VARCHAR(255),
 				    REFRESH_TOKEN VARCHAR(36) NOT NULL,
 				    EXPIRES_AT TIMESTAMP NOT NULL,
-				    PUBLIC_KEY VARCHAR(1000) NOT NULL,
-				    PRIVATE_KEY VARCHAR(4000) NOT NULL,
 				    CONSTRAINT PK_USER_SESSION PRIMARY KEY (SESSION_ID),
 				    CONSTRAINT UK_USER_SESSION_REFRESH UNIQUE (REFRESH_TOKEN)
 				)""");
@@ -331,6 +330,20 @@ public class DBCreate {
 				.hasLength() && userName.getDataType()
 						.length() < 255) {
 			dsl.execute("ALTER TABLE EN_USER_SESSION ALTER COLUMN USERNAME SET DATA TYPE VARCHAR(255)");
+		}
+	}
+
+	/**
+	 * A session holds no key pair: a database from before kept an RSA pair per session ({@code PUBLIC_KEY}, and
+	 * {@code PRIVATE_KEY} encrypted under the JWT secret) that nothing read. The columns are dropped; the sessions stay,
+	 * and their clients go on signed in.
+	 */
+	private void sessionWithoutKeyPair() {
+		for (var columnName : new String[] { "PUBLIC_KEY", "PRIVATE_KEY" }) {
+			if (column("EN_USER_SESSION", columnName) != null) {
+				dsl.execute("ALTER TABLE EN_USER_SESSION DROP COLUMN " + columnName);
+				LOG.info("EN_USER_SESSION: {} dropped", columnName);
+			}
 		}
 	}
 

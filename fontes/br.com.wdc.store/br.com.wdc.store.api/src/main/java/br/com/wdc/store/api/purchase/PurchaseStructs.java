@@ -29,6 +29,11 @@ public final class PurchaseStructs {
         }
 
         @Override
+        public String subject() {
+            return "purchase";
+        }
+
+        @Override
         public int status() {
             return status;
         }

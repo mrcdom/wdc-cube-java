@@ -1,17 +1,13 @@
 package br.com.wdc.store.persistence.impl.security;
 
-import java.security.KeyPair;
-import java.security.PrivateKey;
-import java.security.PublicKey;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Set;
 
 import br.com.wdc.framework.domain.security.SecurityContext;
 
 /**
  * {@link SecurityContext} implementation for an authenticated session.
- * Holds the session id, the userId, the roles and the ephemeral RSA key pair.
+ * Holds the session id, the user's id, login and roles, when its access token expires and its refresh token.
  */
 public final class AccessContext implements SecurityContext {
 
@@ -19,17 +15,15 @@ public final class AccessContext implements SecurityContext {
 	private final Long userId;
 	private final String userName;
 	private final Set<String> roles;
-	private final KeyPair rsaKeyPair;
 	private final Instant expiresAt;
 	private final String refreshToken;
 
 	public AccessContext(String sessionId, Long userId, String userName, Set<String> roles,
-			KeyPair rsaKeyPair, Instant expiresAt, String refreshToken) {
+			Instant expiresAt, String refreshToken) {
 		this.sessionId = sessionId;
 		this.userId = userId;
 		this.userName = userName;
 		this.roles = roles;
-		this.rsaKeyPair = rsaKeyPair;
 		this.expiresAt = expiresAt;
 		this.refreshToken = refreshToken;
 	}
@@ -52,20 +46,6 @@ public final class AccessContext implements SecurityContext {
 	@Override
 	public Set<String> roles() {
 		return roles;
-	}
-
-	@Override
-	public PrivateKey privateKey() {
-		return rsaKeyPair.getPrivate();
-	}
-
-	public PublicKey publicKey() {
-		return rsaKeyPair.getPublic();
-	}
-
-	@Override
-	public String publicKeyBase64() {
-		return Base64.getEncoder().encodeToString(rsaKeyPair.getPublic().getEncoded());
 	}
 
 	public Instant expiresAt() {

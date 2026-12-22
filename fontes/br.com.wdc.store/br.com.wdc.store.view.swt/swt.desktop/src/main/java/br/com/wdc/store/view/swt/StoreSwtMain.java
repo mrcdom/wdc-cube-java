@@ -20,6 +20,7 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.util.Defer;
+import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
@@ -233,6 +234,8 @@ public class StoreSwtMain {
         }
         StoreRepositoryBootstrap.initializeSecurity(StoreConfig.requireJwtSecret(jwtSecret), cleanUp);
         StoreApiImpls.start(cleanUp);
+        ProductImageCache.getInstance().useActions(StoreApiImpls.actions(ApiSession.ANONYMOUS));
+        cleanUp.push(() -> ProductImageCache.getInstance().useActions(null));
 
         LOG.info("Backend initialized with database {}", db.url());
     }

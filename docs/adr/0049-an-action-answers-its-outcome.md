@@ -1,7 +1,7 @@
 # 0049. An action answers its `Outcome`: the body, the timing and what the headers carry
 
 - **Date:** 2026-12-18
-- **Status:** Accepted; amends [0041](0041-presenters-reach-the-server-through-actions.md)
+- **Status:** Accepted; amends [0041](0041-presenters-reach-the-server-through-actions.md); its parts on the `remote` and the binding are superseded by [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) (the contract makes the `Outcome`, and a runner carries the action out)
 
 ## Context
 

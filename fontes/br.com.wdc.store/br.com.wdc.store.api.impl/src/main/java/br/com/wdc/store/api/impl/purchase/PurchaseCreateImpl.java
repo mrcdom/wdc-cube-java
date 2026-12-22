@@ -35,7 +35,7 @@ public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
     public Long run(PurchaseCreate action, ApiContext context) {
         var userId = context.requireUser().userId();
         var checkoutId = action.checkoutId();
-        if (checkoutId == null || !CHECKOUT_ID.matcher(checkoutId).matches()) {
+        if (!CHECKOUT_ID.matcher(checkoutId).matches()) {
             throw new ApiException(Api.Error.INVALID_INPUT, "checkoutId is 1 to 64 letters, digits, '-' or '_'",
                     Map.of());
         }

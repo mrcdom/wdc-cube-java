@@ -12,7 +12,7 @@ import io.javalin.http.HandlerType;
 
 /**
  * Publishes the actions of an {@link ApiRegistry} over HTTP, at {@code <prefix>/api}: one route of the web server per
- * action, as the action declared it, each handed to the {@link ApiDispatcher}.
+ * action, as its contract declares it, each handed to the {@link ApiDispatcher}.
  *
  * <p>
  * Every answer under {@code <prefix>/api} carries the same headers, errors and refusals included:
@@ -37,7 +37,7 @@ public final class JavalinApiRoutes {
      * Publishes the actions at {@code <prefix>/api}.
      *
      * @param prefix     {@code ""} or a frontend context ({@code /react})
-     * @param registry   a registry that has started
+     * @param registry   a registry that has started ({@link ApiRegistry#requireExactly})
      * @param dispatcher its dispatcher
      */
     public static void configure(JavalinConfig config, String prefix, ApiRegistry registry, ApiDispatcher dispatcher) {
@@ -55,13 +55,13 @@ public final class JavalinApiRoutes {
 
         // the web server takes the first route that matches: a fixed segment goes before a variable one
         // (/products/prices before /products/{productId})
-        var models = registry.models()
+        var contracts = registry.contracts()
                 .stream()
-                .sorted(Comparator.comparingInt(model -> model.route().variables()))
+                .sorted(Comparator.comparingInt(contract -> contract.routeVariables().size()))
                 .toList();
-        for (var model : models) {
-            var type = HandlerType.findOrCreate(model.method().toUpperCase(Locale.ROOT));
-            config.routes.addHttpHandler(type, base + model.route().route(), ctx -> answer(ctx, base, dispatcher));
+        for (var contract : contracts) {
+            var type = HandlerType.findOrCreate(contract.method().name());
+            config.routes.addHttpHandler(type, base + contract.route(), ctx -> answer(ctx, base, dispatcher));
         }
     }
 

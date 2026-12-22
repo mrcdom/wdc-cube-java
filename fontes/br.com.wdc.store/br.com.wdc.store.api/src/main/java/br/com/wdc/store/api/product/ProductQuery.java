@@ -1,23 +1,23 @@
 package br.com.wdc.store.api.product;
 
-import br.com.wdc.store.api.product.ProductStructs.ProductItem;
-import java.util.concurrent.atomic.AtomicReference;
-
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.HttpCall;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
+import br.com.wdc.framework.api.HttpMethod;
+import br.com.wdc.framework.api.ParamType;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 
 /**
  * A product, with its description.
  */
-public class ProductQuery {
+public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<ProductQuery, Outcome>> RUN = new AtomicReference<>(
-            ProductQuery::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -28,30 +28,55 @@ public class ProductQuery {
     public record Outcome(ProductItem product, ApiTiming timing) {
     }
 
-    @Schema(description = "The product")
-    private Long productId;
+    private final Long productId;
+
+    public ProductQuery() {
+        this(null);
+    }
+
+    private ProductQuery(Long productId) {
+        this.productId = productId;
+    }
 
     /** The product. */
     public ProductQuery withProductId(Long productId) {
-        this.productId = productId;
-        return this;
+        return new ProductQuery(productId);
     }
 
     public Long productId() {
         return productId;
     }
 
-    @Operation(summary = "Reads a product")
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(ProductQuery action, ApiSession session) {
-        var reply = HttpCall.current().get("/products/{productId}")
-                .path("productId", action.productId)
-                .errors(ProductStructs.Error.NOT_FOUND)
-                .call(session, ProductItem.CODEC);
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code GET /products/{productId}}. */
+    public static final class Contract extends ActionContract<ProductQuery, ProductItem, Outcome> {
+
+        private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
+
+        private Contract() {
+            super(HttpMethod.GET, "/products/{productId}", "product", "Reads a product",
+                    ActionAnswer.of(ProductItem.CODEC, ProductItem.class), ProductStructs.Error.NOT_FOUND);
+        }
+
+        @Override
+        protected void write(ActionRequest request, ProductQuery action) {
+            request.set(productId, action.productId());
+        }
+
+        @Override
+        protected ProductQuery read(ActionRequest request) {
+            return new ProductQuery()
+                    .withProductId(request.get(productId));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<ProductItem> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
 }

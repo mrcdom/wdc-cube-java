@@ -6,7 +6,8 @@ import br.com.wdc.framework.commons.function.ThrowingSupplier;
 /**
  * A call that runs off the turn of the actions — a load from the server — and whose answer comes back in a turn of its
  * own, to the presenter that started it. Made by the presenter ({@code delivery(done, failed)}), usually once, in a
- * field, and started as often as the screen needs: {@code purchases.start(() -> new PurchasesPageQuery()...run(session))}.
+ * field, and started as often as the screen needs:
+ * {@code purchases.start(() -> actions.run(new PurchasesPageQuery()...))}.
  *
  * <p>
  * While the call runs, the screen keeps answering: the other actions, Back, another start. The answer is applied as an

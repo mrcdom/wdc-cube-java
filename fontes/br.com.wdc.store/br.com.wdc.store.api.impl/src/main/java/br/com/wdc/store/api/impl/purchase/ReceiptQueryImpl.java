@@ -2,9 +2,7 @@ package br.com.wdc.store.api.impl.purchase;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Map;
 
-import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
@@ -26,9 +24,6 @@ public final class ReceiptQueryImpl implements ApiImpl<ReceiptQuery, Receipt> {
     @Override
     public Receipt run(ReceiptQuery action, ApiContext context) {
         var userId = context.requireUser().userId();
-        if (action.purchaseId() == null) {
-            throw new ApiException(Api.Error.INVALID_INPUT, "purchaseId is required", Map.of());
-        }
         var found = PurchaseRepository.BEAN.get()
                 .fetch(new PurchaseCriteria()
                         .withPurchaseId(action.purchaseId())

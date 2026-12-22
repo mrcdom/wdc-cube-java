@@ -10,8 +10,8 @@ import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 
+import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductImageQuery;
 
@@ -36,8 +36,15 @@ public class ProductImageCache {
 
     private volatile ImageLoads<Image> loads;
 
+    private volatile ActionRunner actions;
+
     public static ProductImageCache getInstance() {
         return INSTANCE;
+    }
+
+    /** The runner the images are asked through (the image query is public: no sign-in is needed). */
+    public void useActions(ActionRunner actions) {
+        this.actions = actions;
     }
 
     /**
@@ -80,7 +87,7 @@ public class ProductImageCache {
                 current = this.loads;
                 if (current == null) {
                     current = new ImageLoads<>(
-                            ProductImageCache::fetch,
+                            this::fetch,
                             bytes -> new Image(display, new ImageData(new ByteArrayInputStream(bytes))),
                             Image::dispose,
                             this.reader,
@@ -93,11 +100,14 @@ public class ProductImageCache {
     }
 
     /** The product's image; {@code null} when the product has none, or no longer exists. */
-    private static byte[] fetch(long productId) {
+    private byte[] fetch(long productId) {
+        var runner = this.actions;
+        if (runner == null) {
+            throw new IllegalStateException("The product images have no runner of the store's actions");
+        }
         try {
-            return new ProductImageQuery()
-                    .withProductId(productId)
-                    .run(ApiSession.ANONYMOUS)
+            return runner.run(new ProductImageQuery()
+                    .withProductId(productId))
                     .image();
         } catch (ApiException caught) {
             if (caught.is(ProductStructs.Error.NOT_FOUND)) {
