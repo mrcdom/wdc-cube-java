@@ -400,3 +400,30 @@ test("the session scope keeps the bridge's own keys to itself, whatever its name
   expect(warn).toHaveBeenCalledTimes(2)
   warn.mockRestore()
 })
+
+test("a session the host could not make (1011) waits longer each time: only an answer after the handshake starts the count over", async () => {
+  const app = newApp()
+  app.onStart()
+  const reconnect = app.reconnectController
+
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+  first.hostClose(1011)
+  expect(reconnect.count).toBe(1)
+
+  app.assureContextExchangerIsConnected()
+  const second = await waitFor(() => FakeWebSocket.latest() !== first && FakeWebSocket.latest())
+  second.hostOpen()
+  reconnect.check() // a tick with the socket open pauses, and keeps the count
+  expect(reconnect.count).toBe(1)
+  second.hostClose(1011)
+  expect(reconnect.count).toBe(2)
+
+  app.assureContextExchangerIsConnected()
+  const third = await waitFor(() => FakeWebSocket.latest() !== second && FakeWebSocket.latest())
+  await connect(app, third)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(reconnect.count).toBe(2)
+  third.hostSend({ requestId: 0 })
+  await waitFor(() => reconnect.count === 0 || null)
+})

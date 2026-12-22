@@ -278,7 +278,8 @@ public final class DispatcherController {
                         app = getOrCreateApp(existing, request);
                     } catch (CapacityExceededException full) {
                         throw full;
-                    } catch (RuntimeException notMade) {
+                    } catch (Exception notMade) {
+                        // any failure, a checked one rethrown as it was included: the client is told to try again
                         LOG.error("The session " + RemoteAppSecurity.logName(this.appId)
                                 + " could not be made: the client reconnects to make it again", notMade);
                         ctx.closeSession(CLOSE_SESSION_NOT_MADE, "session_not_made");

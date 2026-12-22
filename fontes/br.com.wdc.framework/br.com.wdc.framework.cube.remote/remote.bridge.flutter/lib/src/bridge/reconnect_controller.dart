@@ -3,7 +3,11 @@ import 'dart:async';
 import 'constants.dart';
 import 'scope_coordinator.dart';
 
-/// Manages exponential-backoff reconnection to the WebSocket server.
+/// Manages exponential-backoff reconnection to the WebSocket server. The count
+/// of attempts goes back to zero only once the host answers a message after
+/// the handshake ([reset]): a socket that opens, or a handshake answered, does
+/// not prove the session works, and a session the host cannot make closes
+/// right after them (1011), to be tried again later.
 class ReconnectController {
   final ScopeCoordinator app;
   late String url;
@@ -28,12 +32,19 @@ class ReconnectController {
 
     _updateBrowserError();
 
-    _reconnectTimer ??= Timer.periodic(const Duration(seconds: 1), (_) => check());
+    _reconnectTimer ??= Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => check(),
+    );
   }
 
   void check() {
-    if (app.viewMap[browserVsid] == null || app.isConnected) {
+    if (app.viewMap[browserVsid] == null) {
       reset();
+      return;
+    }
+    if (app.isConnected) {
+      pause();
       return;
     }
 
@@ -49,6 +60,18 @@ class ReconnectController {
     }
   }
 
+  /// A connection is open: the countdown stops and the attempt is no longer
+  /// shown, but the count stays, so a session the host closes again right away
+  /// is tried again after a longer wait.
+  void pause() {
+    app.viewMap[browserVsid]?.removeField('error');
+    delay = 0;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+  }
+
+  /// The host answered on this connection: the session works, and the count
+  /// of attempts starts over.
   void reset() {
     final browserView = app.viewMap[browserVsid];
     if (browserView != null) {

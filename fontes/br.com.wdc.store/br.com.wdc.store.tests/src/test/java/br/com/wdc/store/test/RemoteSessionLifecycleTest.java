@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.ClassRule;
@@ -384,6 +385,26 @@ public class RemoteSessionLifecycleTest {
                     .clientPersistentStore()
                     .get("kept"));
             second.close();
+        } finally {
+            whenMade = app -> {
+            };
+        }
+    }
+
+    /**
+     * A checked failure the making rethrows as it was (an {@code IOException} of the first navigation) closes the
+     * connection with 1011 too, and does not leave the client waiting for an answer.
+     */
+    @Test
+    public void aSessionWhoseMakingThrowsACheckedFailure_closesItsConnectionToo() throws Exception {
+        whenMade = app -> ExceptionUtils.rethrow(new java.io.IOException("the database is away"));
+        try {
+            var appId = newSessionId();
+            var first = open(appId);
+            first.handshake();
+            first.send("{\"requestId\":0,\"event\":[]}");
+            assertEquals("closed for the client to reconnect", 1011, first.closed.get(5, TimeUnit.SECONDS)
+                    .intValue());
         } finally {
             whenMade = app -> {
             };

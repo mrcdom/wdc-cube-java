@@ -3,7 +3,9 @@ package br.com.wdc.framework.cube.remote.bridge.teavm;
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Timers;
 
 /**
- * Controls reconnection with exponential backoff.
+ * Controls reconnection with exponential backoff. The count of attempts goes back to zero only once the host answers
+ * a message after the handshake ({@link #reset}): a socket that opens, or a handshake answered, does not prove the
+ * session works, and a session the host cannot make closes right after them (1011), to be tried again later.
  */
 public class ReconnectController {
 
@@ -57,7 +59,7 @@ public class ReconnectController {
         }
 
         if (app.isConnected) {
-            reset();
+            pause();
             return;
         }
 
@@ -78,6 +80,27 @@ public class ReconnectController {
         }
     }
 
+    /**
+     * A connection is open: the countdown stops and the attempt is no longer shown, but the count stays, so a session
+     * the host closes again right away is tried again after a longer wait.
+     */
+    void pause() {
+        var browserView = app.viewMap.get(ScopeCoordinator.BROWSER_VSID);
+        if (browserView != null) {
+            var values = browserView.getValues();
+            values.remove("error.cause");
+            values.remove("error.numAttempt");
+            values.remove("error.delay");
+            browserView.forceUpdate();
+        }
+        delay = 0;
+        if (reconnectHandler != 0) {
+            Timers.clearInterval(reconnectHandler);
+            reconnectHandler = 0;
+        }
+    }
+
+    /** The host answered on this connection: the session works, and the count of attempts starts over. */
     public void reset() {
         var browserView = app.viewMap.get(ScopeCoordinator.BROWSER_VSID);
         if (browserView != null) {
