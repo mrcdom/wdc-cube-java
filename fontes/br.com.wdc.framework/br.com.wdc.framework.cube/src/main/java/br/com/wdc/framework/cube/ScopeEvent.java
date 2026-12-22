@@ -77,7 +77,10 @@ public abstract class ScopeEvent {
         bound = true;
     }
 
-    /** Runs the bound body guarded, in a turn of the actions; an event no presenter bound leaves a trace. */
+    /**
+     * Runs the bound body in a turn of the actions, guarded as an action of the presenter that holds the scope
+     * ({@link AbstractPresenter#onActionFailure}); an event no presenter bound leaves a trace.
+     */
     final void guarded(ThrowingRunnable body, Object values) {
         if (!bound) {
             Log.getLogger(ScopeEvent.class).debug("{}: event code {} not bound ({})",
@@ -89,14 +92,20 @@ public abstract class ScopeEvent {
             throw new IllegalStateException(owner.getClass().getSimpleName() + ": the event code " + code
                     + " ran in a scope no presenter holds");
         }
+        var presenter = owner.presenter();
         app.runExclusively(() -> {
+            if (presenter != null) {
+                presenter.guarded(body);
+                return;
+            }
             try {
                 body.runThrows();
             } catch (Exception caught) {
                 app.alertUnexpectedError("During the event " + code + " of " + owner.getClass().getSimpleName(),
                         caught);
+            } finally {
+                app.updateHistory();
             }
-            app.updateHistory();
         });
     }
 }

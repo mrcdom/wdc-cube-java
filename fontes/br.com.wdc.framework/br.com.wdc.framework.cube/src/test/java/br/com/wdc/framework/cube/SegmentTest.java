@@ -1,8 +1,11 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
@@ -49,12 +52,13 @@ public class SegmentTest {
     // ── Tests ──────────────────────────────────────────────────────────
 
     @Test
-    public void untilSomethingDrawsItTheSegmentRedrawsItsOwner() {
+    public void untilSomethingDrawsItAChangeInTheSegmentRedrawsNothing() {
         var p = new PagePresenter();
 
         p.panel.page.set(3);
 
-        assertEquals("The owner draws the segment it holds", 1, p.pageDrawing.updates);
+        assertEquals("The owner is not redrawn: its drawing draws the segment as it is", 0, p.pageDrawing.updates);
+        assertEquals(Integer.valueOf(3), p.panel.page.get());
     }
 
     @Test
@@ -69,7 +73,7 @@ public class SegmentTest {
     }
 
     @Test
-    public void whenNothingDrawsItAnyMoreTheOwnerIsRedrawnAgain() {
+    public void whenNothingDrawsItAnyMoreAChangeRedrawsNoOne() {
         var p = new PagePresenter();
         p.panel.setUpdater(p.panelDrawing);
 
@@ -77,7 +81,26 @@ public class SegmentTest {
         p.panel.page.set(3);
 
         assertEquals(0, p.panelDrawing.updates);
-        assertEquals(1, p.pageDrawing.updates);
+        assertEquals(0, p.pageDrawing.updates);
+    }
+
+    static class ListScope extends Scope {
+        final Prop<PageScope.PanelScope> first = prop(new PageScope.PanelScope());
+        final Prop<List<PageScope.PanelScope>> rows = prop(List.of());
+    }
+
+    @Test
+    public void theScopesItsPropsHold_belongToTheOwnersApplication_aloneOrInACollection() {
+        var app = new GuardedActionTest.RecordingApp();
+        var scope = new ListScope();
+        var row = new PageScope.PanelScope();
+
+        scope.attach(app);
+        scope.rows.set(List.of(row));
+
+        assertSame("one it started with", app, scope.first.get().application());
+        assertSame("one that came in a list", app, row.application());
+        assertNull("one in no prop", new PageScope.PanelScope().application());
     }
 
     @Test

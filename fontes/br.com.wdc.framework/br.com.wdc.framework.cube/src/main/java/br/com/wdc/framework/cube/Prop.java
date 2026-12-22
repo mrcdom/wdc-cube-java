@@ -29,16 +29,28 @@ public class Prop<T> {
     /** A failed navigation leaves it as it set it ({@link Scope#keptProp}). */
     private final boolean kept;
 
+    /** Set only by the framework ({@link Dialogs}): {@link #set} and {@link #setSilently} refuse. */
+    private final boolean sealed;
+
+    /** It held a scope, alone or in a collection: what draws it follows it, so it is never written silently. */
+    private volatile boolean heldScope;
+
     private volatile T value;
 
     /** When the value last changed, on the clock of {@link Scope#stamp()}: 0 while it holds its initial value. */
     private volatile long changedAt;
 
     Prop(Scope owner, T initial, boolean kept) {
+        this(owner, initial, kept, false);
+    }
+
+    Prop(Scope owner, T initial, boolean kept, boolean sealed) {
         this.owner = owner;
         this.kept = kept;
+        this.sealed = sealed;
         this.value = frozen(initial);
-        owner.adopt(this.value);
+        this.heldScope = holdsScope(this.value);
+        owner.register(this);
     }
 
     /** Whether a failed navigation leaves it as it set it. */
@@ -52,17 +64,31 @@ public class Prop<T> {
     }
 
     /**
-     * When the value last changed through {@link #set} (or a failed navigation gave it back), on the clock of
-     * {@link Scope#stamp()}: 0 while it holds its initial value. A value written with {@link #setSilently} does not
-     * count — what wrote it already has it. A change is stamped once its value is in place: a stamp taken with
-     * {@link Scope#stamp()} before reading the value is behind every change the value read may lack.
+     * When the value last changed through {@link #set} (or a failed navigation gave it back, or {@link #touch} asked for
+     * it to be drawn again), on the clock of {@link Scope#stamp()}: 0 while it holds its initial value. A value written
+     * with {@link #setSilently} does not count — what wrote it already has it. While a change is being made it is
+     * {@link Long#MAX_VALUE}, later than any stamp: a writing that reads the prop meanwhile takes it, whatever value it
+     * finds. The change is stamped once its value is in place, so the stamp is later than one taken before reading the
+     * value ({@link Scope#stamp()}), and a value read before it was in place goes again the next time.
      */
     public long changedAt() {
         return changedAt;
     }
 
-    /** Replaces the value; tells the scope only when it changed. */
+    /**
+     * Replaces the value; tells the scope only when it changed.
+     *
+     * @throws IllegalStateException on a prop only the framework sets (a dialog's)
+     */
     public void set(T newValue) {
+        if (sealed) {
+            throw new IllegalStateException("Only the framework sets this prop: ask through the application's dialogs");
+        }
+        put(newValue);
+    }
+
+    /** {@link #set}, for the framework's own props too. */
+    void put(T newValue) {
         if (Objects.equals(value, newValue)) {
             return;
         }
@@ -71,9 +97,11 @@ public class Prop<T> {
         if (journal != null && !kept) {
             journal.record(this, value, frozen);
         }
+        changedAt = Scope.STAMPING;
         value = frozen;
-        changedAt = Scope.nextStamp();
+        heldScope |= holdsScope(frozen);
         owner.adopt(frozen);
+        changedAt = Scope.nextStamp();
         owner.changed();
     }
 
@@ -84,6 +112,7 @@ public class Prop<T> {
      * value does not change.
      */
     public void touch() {
+        changedAt = Scope.STAMPING;
         changedAt = Scope.nextStamp();
         owner.changed();
     }
@@ -97,9 +126,10 @@ public class Prop<T> {
         if (Objects.equals(value, previous)) {
             return;
         }
+        changedAt = Scope.STAMPING;
         value = (T) previous;
-        changedAt = Scope.nextStamp();
         owner.adopt(previous);
+        changedAt = Scope.nextStamp();
         owner.changed();
     }
 
@@ -108,9 +138,34 @@ public class Prop<T> {
      * as it goes — what the user types, mirrored with no redraw at each key — and for a view that, while drawing,
      * consumes a one-shot message (an error shown once), where a redraw would take the message away. A navigation that
      * fails meanwhile leaves the value written here.
+     *
+     * @throws IllegalStateException on a prop that holds scopes (what draws them follows the prop, so a change is set),
+     *             and on one only the framework sets
      */
     public void setSilently(T newValue) {
+        if (sealed) {
+            throw new IllegalStateException("Only the framework sets this prop: ask through the application's dialogs");
+        }
+        if (heldScope || holdsScope(newValue)) {
+            throw new IllegalStateException(
+                    "This prop holds scopes: change it with set, which what draws them follows");
+        }
         value = frozen(newValue);
+    }
+
+    /** Whether {@code value} is a scope, or a collection with one. */
+    private static boolean holdsScope(Object value) {
+        if (value instanceof Scope) {
+            return true;
+        }
+        if (value instanceof Iterable<?> items) {
+            for (var item : items) {
+                if (item instanceof Scope) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** {@code value} as a prop keeps it: a collection is copied, unmodifiable. */

@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -202,5 +203,45 @@ public class CubePlaceTest {
         assertTrue(app.go("nope"));
         assertSame(Tree.ROOT, app.getLastPlace());
         assertFalse(app.getRootPlace().isUnresolved());
+    }
+
+    @Test
+    public void aPlaceOfAnotherTree_isResolvedByItsNameInThisOne() {
+        var app = new TestApp();
+        var otherRoot = CubePlace.root("other-root", (TestApp a) -> new LoggingPresenter(a, "x"));
+        var otherA1 = otherRoot.child("a1", (TestApp a) -> new LoggingPresenter(a, "x"));
+        var otherOnly = otherRoot.child("only-there", (TestApp a) -> new LoggingPresenter(a, "x"));
+
+        assertSame(Tree.A1, app.resolvePlace(otherA1));
+        assertSame(Tree.ROOT, app.resolvePlace(otherOnly));
+        assertSame(Tree.B, app.resolvePlace(Tree.B));
+    }
+
+    @Test
+    public void aPlaceNameRefusesWhatAnAddressCannotCarryInAName() {
+        for (var name : new String[] { "", " ", "a?b", "a&b", "a#b", "a=b", "a b" }) {
+            assertThrows(name, IllegalArgumentException.class,
+                    () -> Tree.ROOT.child(name, (TestApp a) -> new LoggingPresenter(a, "x")));
+        }
+    }
+
+    @Test
+    public void anAddress_keepsWhatFollowsTheFirstQuestionMark_inItsParameters() {
+        var intent = CubeIntent.parse("a1?q=what?&n=1");
+
+        assertEquals("a1", intent.getPlace()
+                .getName());
+        assertEquals("what?", intent.getParameterAsString("q", null));
+        assertEquals("1", intent.getParameterAsString("n", null));
+    }
+
+    @Test
+    public void anIntentWithNoPlace_readsAsUnknown_andAnAttributeIsRemoved() {
+        var intent = new CubeIntent();
+        intent.setAttribute("k", "v");
+
+        assertEquals("unknown", intent.toString());
+        assertEquals("v", intent.removeAttribute("k"));
+        assertNull(intent.getAttribute("k"));
     }
 }

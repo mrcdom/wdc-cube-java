@@ -11,6 +11,13 @@ import java.util.function.Function;
  */
 public record ScopeError<M>(int code, M message) {
 
+    /** No error is {@code null}: there is no code 0. */
+    public ScopeError {
+        if (code == 0) {
+            throw new IllegalArgumentException("An error has a code other than 0: no error is null");
+        }
+    }
+
     /**
      * The error a remote client got, {@code {"code": 1, "message": ...}}, with its message read by {@code messageOf};
      * {@code null} when there is none.

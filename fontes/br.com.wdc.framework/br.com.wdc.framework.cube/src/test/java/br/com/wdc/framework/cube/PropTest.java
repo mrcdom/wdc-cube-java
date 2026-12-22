@@ -120,6 +120,37 @@ public class PropTest {
         assertEquals(0, scope.message.changedAt());
     }
 
+    /** A value that, as the scope looks into it while it comes in, reads when its prop says it changed. */
+    static final class Peek implements Iterable<Object> {
+        Prop<Peek> prop;
+        long seen;
+
+        @Override
+        public java.util.Iterator<Object> iterator() {
+            seen = prop.changedAt();
+            return java.util.Collections.emptyIterator();
+        }
+    }
+
+    static class PeekScope extends Scope {
+        final Prop<Peek> value = prop();
+    }
+
+    @Test
+    public void whileAChangeIsMade_thePropReadsAsChangedAfterAnyStamp_andIsStampedOnceItsValueIsIn() {
+        var scope = new PeekScope();
+        scope.attach(new CubePlaceTest.TestApp());
+        var peek = new Peek();
+        peek.prop = scope.value;
+        var before = Scope.stamp();
+
+        scope.value.set(peek);
+
+        assertEquals("a writing that reads it meanwhile takes it", Long.MAX_VALUE, peek.seen);
+        assertTrue(scope.value.changedAt() > before);
+        assertTrue(scope.value.changedAt() < Long.MAX_VALUE);
+    }
+
     @Test
     public void theSameValueAndASilentWriteAreNotStamped() {
         var scope = new CounterScope();

@@ -62,5 +62,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0054](0054-the-persistent-sign-in-is-a-server-side-record.md) | The persistent sign-in is a server-side record | Accepted; amends 0035 |
 | [0055](0055-a-presenter-asks-and-tells-through-the-applications-dialogs.md) | A presenter asks and tells through the application's dialogs, one at a time | Accepted; amends 0038 |
 | [0056](0056-a-value-set-again-equal-is-no-change-and-a-prop-is-drawn-again-alone.md) | A value set again equal is no change, and a prop is drawn again alone | Accepted; amends 0040 |
+| [0057](0057-a-navigation-finishes-whole-before-the-next-one-and-its-failures-go-together.md) | A navigation finishes whole before the next one, and its failures go together | Accepted; amends 0037, 0039, 0045 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

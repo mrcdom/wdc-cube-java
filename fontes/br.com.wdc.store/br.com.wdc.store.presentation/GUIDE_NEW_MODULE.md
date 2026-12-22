@@ -406,5 +406,5 @@ HomeScope.WishlistPanelScope.class,
 
 The segment:
 - Has **no** presenter, keys class, or place
-- Its view is created when the parent's view requests it while drawing (`this.viewOf(scope.wishlistPanel.get())`); from then on, a change in the segment redraws only that view (until then, it redraws the owner). The presenter never releases it: when the parent's view draws without it (the segment left the `Prop`, or the parent itself was let go), the rendering technology releases it
+- Its view is created when the parent's view requests it while drawing (`this.viewOf(scope.wishlistPanel.get())`); a change in the segment redraws only that view (until then, nothing draws it, and the parent's drawing draws it as it is). The presenter never releases it: when the parent's view draws without it (the segment left the `Prop`, or the parent itself was let go), the rendering technology releases it
 - On the remote host `RemoteViewImpl.forScope` reads the `CLASS_ID`: nothing to register; the parent references it as `"wishlistPanelViewId"`

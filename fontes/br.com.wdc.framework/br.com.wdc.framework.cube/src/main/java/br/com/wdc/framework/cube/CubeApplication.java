@@ -14,7 +14,8 @@ public abstract class CubeApplication {
     
     private static final Log LOG = Log.getLogger(CubeApplication.class.getSimpleName());
 
-	protected Map<Integer, CubePresenter> presenterMap;
+	/** The presenters alive, by place id: replaced whole when a navigation is accepted, never changed in place. */
+	protected volatile Map<Integer, CubePresenter> presenterMap;
 
 	protected Map<String, Object> attributeMap;
 
@@ -309,11 +310,20 @@ public abstract class CubeApplication {
 		this.navigationAccepted.add(listener);
 	}
 
-	/** A navigation was accepted: tells the listeners, in the order they came. */
-	final void navigationAccepted() {
+	/**
+	 * A navigation was accepted: tells the listeners, in the order they came, each one whatever failed before it.
+	 * Returns the first failure, the others suppressed in it; {@code null} when none failed.
+	 */
+	final Throwable navigationAccepted() {
+		Throwable failure = null;
 		for (var listener : List.copyOf(this.navigationAccepted)) {
-			listener.run();
+			try {
+				listener.run();
+			} catch (Throwable listenerFailed) {
+				failure = CubeNavigation.joined(failure, listenerFailed);
+			}
 		}
+		return failure;
 	}
 
 	/**
@@ -323,9 +333,11 @@ public abstract class CubeApplication {
 	 * subscription, a load whose answer comes later.
 	 *
 	 * <p>
-	 * The effects run in the order they were asked for, with no navigation in progress: what they change in the props is
-	 * not journaled, and a navigation they ask for is a navigation of its own. A failure of one does not stop the others;
-	 * the first reaches the caller of the navigation, as a failure of the history does, with the composition kept.
+	 * The effects run in the order they were asked for, after the history, while the accepted navigation still holds
+	 * the slot: what they change in the props is not journaled, an effect an effect asks for runs at once, and a
+	 * navigation they ask for runs once every effect ran and the slot was given back. A failure of one does not stop the
+	 * others; the first reaches the caller of the navigation, with the composition kept and the other failures
+	 * suppressed in it.
 	 * </p>
 	 */
 	public final void afterCommit(Runnable effect) {
@@ -370,7 +382,21 @@ public abstract class CubeApplication {
 		return place;
 	}
 
-	CubeNavigation<?> navigation;
+	/** The navigation that holds the slot; {@code null} when none runs. */
+	volatile CubeNavigation<?> navigation;
+
+	/** Guards the slot, and wakes whoever waits for it ({@link #navigate}). */
+	private final Object navigationMonitor = new Object();
+
+	/** The last navigation asked from another thread that waits for the slot: an earlier one gives up. */
+	private Object waitingNavigation;
+
+	/** How many navigations ended, and whether the last one was accepted. */
+	private long navigationsEnded;
+	private boolean lastNavigationAccepted;
+
+	/** A navigation asked while an accepted one finishes, on its thread: it runs once that one gave the slot back. */
+	private Runnable deferredNavigation;
 
 	/** Checks, in tests, that each navigation could be undone ({@link UndoProbe}); {@code null} otherwise. */
 	NavigationProbe probe;
@@ -384,13 +410,31 @@ public abstract class CubeApplication {
 	/**
 	 * Goes to the place, walking its path from the root. {@code false} when some presenter interrupted the walk. When it
 	 * fails, the composition from before comes back as it was before the failure is thrown (see {@link CubeNavigation}).
+	 *
+	 * <p>
+	 * While another navigation holds the slot:
+	 * </p>
+	 * <ul>
+	 * <li>asked on its thread before its composition was accepted (a presenter in {@code applyParameters}), it is a
+	 * redirect: it interrupts that one and takes over what it made;</li>
+	 * <li>asked on its thread once its composition was accepted (a listener, the history, an effect), it runs as soon as
+	 * that one gives the slot back, and returns {@code true} meanwhile; the last one asked is the one that runs;</li>
+	 * <li>asked on another thread, it waits for the slot. Only the last one that waits goes on: an earlier one gives up
+	 * ({@code false}), and so does the one that waits when the navigation it waited for fails.</li>
+	 * </ul>
 	 */
 	public boolean navigate(CubePlace target, CubeIntent intent) {
+		var current = this.navigation;
+		if (current != null && current.thread == Thread.currentThread() && current.isCommitted()) {
+			this.deferredNavigation = () -> this.navigate(target, intent);
+			return true;
+		}
 		var probe = this.probe;
-		if (probe != null && this.navigation == null) {
+		if (probe != null && current == null) {
 			probe.beforeNavigation(this, target, intent);
 		}
-		return this.newNavigation().execute(target, intent);
+		var navigation = this.newNavigation();
+		return navigation != null && navigation.execute(target, intent);
 	}
 
 	/** Goes to the place named in the address ({@code name?param=value}). */
@@ -405,47 +449,113 @@ public abstract class CubeApplication {
 		return this.navigate(place, intent);
 	}
 
-	/** The place of the tree with the same name; the root when there is none. */
+	/**
+	 * The place of this application's tree with the same name; the root when there is none. A place of this tree is
+	 * itself; one of another tree is found by its name, like an unresolved one.
+	 */
 	public CubePlace resolvePlace(CubePlace place) {
 		var root = this.getRootPlace();
 		if (place == null) {
 			return root;
 		}
-		if (!place.isUnresolved()) {
+		if (!place.isUnresolved() && place.getPath()
+				.get(0) == root) {
 			return place;
 		}
 		var found = root.find(place.getName());
 		return found != null ? found : root;
 	}
 
+	/**
+	 * Takes the slot for a new navigation: at once when it is free; as a redirect of the one that holds it, on its
+	 * thread; after waiting for it, on another thread ({@link #navigate}). {@code null} when it gave up.
+	 */
 	CubeNavigation<?> newNavigation() {
-        if (this.navigation != null) {
-            // checked before interrupting: the navigation in progress then rolls back and gives its slot back
-            if (this.navigation.reflowCount > 10) {
-                throw new IllegalStateException("Navigation recursion detected");
-            }
+		var me = Thread.currentThread();
+		synchronized (this.navigationMonitor) {
+			Object waiting = null;
+			while (this.navigation != null && this.navigation.thread != me) {
+				if (waiting == null) {
+					waiting = new Object();
+					this.waitingNavigation = waiting;
+				}
+				var ended = this.navigationsEnded;
+				try {
+					while (this.navigationsEnded == ended) {
+						this.navigationMonitor.wait();
+					}
+				} catch (InterruptedException e) {
+					me.interrupt();
+					if (this.waitingNavigation == waiting) {
+						this.waitingNavigation = null;
+					}
+					return null;
+				}
+				if (this.waitingNavigation != waiting) {
+					return null; // a later request took its place
+				}
+				if (!this.lastNavigationAccepted) {
+					this.waitingNavigation = null;
+					return null; // the navigation it waited for failed
+				}
+			}
+			if (waiting != null) {
+				this.waitingNavigation = null;
+			}
 
-            this.navigation.interrupt();
+			var current = this.navigation;
+			var newContext = new CubeNavigation<>(this);
+			if (current != null) {
+				// checked before interrupting: the navigation in progress then rolls back and gives its slot back
+				if (current.reflowCount > 10) {
+					throw new IllegalStateException("Navigation recursion detected");
+				}
 
-            var newContext = new CubeNavigation<>(this);
-            newContext.reflowCount = this.navigation.reflowCount + 1;
+				current.interrupt();
 
-            // Migrate created presenters from interrupted navigation
-            newContext.newPresenterMap.putAll(this.navigation.newPresenterMap);
-            // and its journal: a failure goes back to the composition from before the first navigation
-            newContext.journal = this.navigation.journal;
-            // and what waits for the commit
-            newContext.effects = this.navigation.effects;
-            // and, for a probe, that it must not commit
-            newContext.trial = this.navigation.trial;
+				newContext.reflowCount = current.reflowCount + 1;
 
-            this.navigation = newContext;
-            return newContext;
-        } else {
-            var newContext = new CubeNavigation<>(this);
-            this.navigation = newContext;
-            return newContext;
-        }
+				// Migrate created presenters from interrupted navigation
+				newContext.newPresenterMap.putAll(current.newPresenterMap);
+				// and its journal: a failure goes back to the composition from before the first navigation
+				newContext.journal = current.journal;
+				// and what waits for the commit
+				newContext.effects = current.effects;
+				// and, for a probe, that it must not commit
+				newContext.trial = current.trial;
+			}
+			this.navigation = newContext;
+			return newContext;
+		}
+	}
+
+	/**
+	 * {@code ended} gives the slot back, if it still holds it (a navigation it redirected may have taken it), and wakes
+	 * whoever waits for it; then runs the navigation asked while it finished. Returns how that one failed, or
+	 * {@code null}.
+	 */
+	final Throwable endNavigation(CubeNavigation<?> ended, boolean accepted) {
+		synchronized (this.navigationMonitor) {
+			if (this.navigation == ended) {
+				this.navigation = null;
+			}
+			// a probe's trial is no end: what waits for the slot waits for the navigation that follows it
+			if (!ended.trial || accepted) {
+				this.navigationsEnded++;
+				this.lastNavigationAccepted = accepted;
+				this.navigationMonitor.notifyAll();
+			}
+		}
+		var deferred = this.deferredNavigation;
+		this.deferredNavigation = null;
+		if (deferred != null && accepted) {
+			try {
+				deferred.run();
+			} catch (Throwable failed) {
+				return failed;
+			}
+		}
+		return null;
 	}
 
 	// Abstract

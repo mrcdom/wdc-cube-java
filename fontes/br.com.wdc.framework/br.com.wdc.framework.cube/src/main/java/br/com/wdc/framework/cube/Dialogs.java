@@ -84,8 +84,8 @@ public final class Dialogs<M> {
     public void confirm(AbstractPresenter<?, ?> owner, M message, M title, ThrowingConsumer<Boolean> answer) {
         Objects.requireNonNull(answer);
         var scope = new ConfirmScope<M>();
-        scope.message.set(message);
-        scope.title.set(title);
+        scope.message.put(message);
+        scope.title.put(title);
         var entry = new Entry(owner, scope);
         scope.onYes.bind(() -> answered(entry, () -> answer.acceptThrows(true)));
         scope.onNo.bind(() -> answered(entry, () -> answer.acceptThrows(false)));
@@ -104,9 +104,9 @@ public final class Dialogs<M> {
     public void alert(AbstractPresenter<?, ?> owner, AlertSeverity severity, M message, M title,
             ThrowingRunnable closed) {
         var scope = new AlertScope<M>();
-        scope.severity.set(Objects.requireNonNull(severity));
-        scope.message.set(message);
-        scope.title.set(title);
+        scope.severity.put(Objects.requireNonNull(severity));
+        scope.message.put(message);
+        scope.title.put(title);
         var entry = new Entry(owner, scope);
         scope.onClose.bind(() -> answered(entry, closed != null ? closed : ThrowingRunnable.noop()));
         enqueue(entry);

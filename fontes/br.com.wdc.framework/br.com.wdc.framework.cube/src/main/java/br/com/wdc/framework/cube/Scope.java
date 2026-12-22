@@ -1,8 +1,10 @@
 package br.com.wdc.framework.cube;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -21,8 +23,8 @@ import java.util.function.Consumer;
  * <p>
  * A scope can hold smaller scopes (declared as its inner classes): segments of the screen with their own props and
  * actions, but no presenter of their own. The presenter binds their actions and sets them into a prop of the owner;
- * the rendering technology draws each one as it draws any scope. Until something draws it, a change in a segment
- * redraws its owner; from then on, only what draws the segment. When a scope leaves the props that held it, it is the
+ * the rendering technology draws each one as it draws any scope. A change in a segment redraws only what draws the
+ * segment: until the owner's drawing asks for it, nothing does, and the owner's drawing then draws it as it is. When a scope leaves the props that held it, it is the
  * rendering technology that lets go of what drew it: the presenter does not take part. For a remote client the segment
  * has its own {@link #skeleton(String) skeleton}, dispatching to the actions it declares with an event code
  * ({@link #event}, {@link #eventOf}).
@@ -32,16 +34,31 @@ public abstract class Scope {
     /** The clock of changes: each change of a prop, and each {@link #update()}, takes the next tick. */
     private static final AtomicLong CLOCK = new AtomicLong();
 
+    /**
+     * A stamp while a change is being made ({@link Prop#changedAt()}, {@link #updatedAt()}): later than any tick, so that a
+     * writing that reads the scope meanwhile takes the change.
+     */
+    static final long STAMPING = Long.MAX_VALUE;
+
     private volatile Runnable updater;
 
     /** When {@link #update()} last asked for the whole scope to be drawn again, on the clock of {@link #stamp()}. */
     private volatile long updatedAt;
 
-    /** The scope that holds this one, when it adopted it: who is told of a change while nothing draws this one. */
-    private volatile Scope owner;
-
-    /** The application of the presenter made with this scope ({@link AbstractPresenter}). */
+    /**
+     * The application this scope belongs to: set when the presenter is made with it ({@link AbstractPresenter}), and
+     * passed on to every scope held in a prop of this one, alone or in a collection, as it comes in.
+     */
     private volatile CubeApplication app;
+
+    /**
+     * The presenter whose actions this scope's events are: the one made with it, or, for a segment or a row, the one of
+     * the scope that first held it. A failure of an event goes to it ({@link AbstractPresenter#onActionFailure}).
+     */
+    private volatile AbstractPresenter<?, ?> presenter;
+
+    /** The props of this scope, as they were made. */
+    private final List<Prop<?>> props = new ArrayList<>();
 
     /** The actions a remote client fires on this scope, by event code, in the order the scope declares them. */
     private final Map<Integer, ScopeEvent> events = new LinkedHashMap<>();
@@ -56,6 +73,11 @@ public abstract class Scope {
     /** A prop with an initial value. */
     protected final <T> Prop<T> prop(T initial) {
         return new Prop<>(this, initial, false);
+    }
+
+    /** A prop only the framework sets ({@link Dialogs}): {@link Prop#set} refuses it. */
+    final <T> Prop<T> sealedProp() {
+        return new Prop<>(this, null, false, true);
     }
 
     /** The error the screen shows ({@link ErrorProp}): none to begin with. */
@@ -85,11 +107,12 @@ public abstract class Scope {
     }
 
     /**
-     * Asks for a redraw of the whole scope: of what draws it, or of its owner while nothing does. What changed is not
+     * Asks for a redraw of the whole scope, of what draws it. What changed is not
      * known, so a remote client gets every field again. A change a prop can name is drawn with {@link Prop#touch()},
      * which sends that field alone; this is for what no prop holds.
      */
     public final void update() {
+        updatedAt = STAMPING;
         updatedAt = nextStamp();
         changed();
     }
@@ -107,14 +130,12 @@ public abstract class Scope {
         return CLOCK.incrementAndGet();
     }
 
-    /** When {@link #update()} last asked for the whole scope to be drawn again: 0 if it never did. */
+    /**
+     * When {@link #update()} last asked for the whole scope to be drawn again: 0 if it never did, {@link Long#MAX_VALUE}
+     * while it asks.
+     */
     public final long updatedAt() {
         return updatedAt;
-    }
-
-    /** The scope that holds this one, when it adopted it. */
-    public final Scope owner() {
-        return owner;
     }
 
     /**
@@ -162,59 +183,81 @@ public abstract class Scope {
         this.syncScope = syncScope;
     }
 
+    /** A prop made for this scope: a scope it starts with belongs to this scope's application once it has one. */
+    final void register(Prop<?> prop) {
+        this.props.add(prop);
+        adopt(prop.get());
+    }
+
     /**
-     * A scope set into a prop of this one (alone or in a collection) that still has no one to tell of its changes is
-     * adopted: its changes redraw this scope until something draws it.
+     * A scope that comes into a prop of this one (a segment, a row), alone or in a collection, belongs to the same
+     * application.
      */
     final void adopt(Object value) {
+        var application = this.app;
+        if (application == null && this.presenter == null) {
+            return;
+        }
         if (value instanceof Scope child) {
-            adoptScope(child);
+            child.attach(application, this.presenter);
         } else if (value instanceof Iterable<?> items) {
             for (var item : items) {
                 if (item instanceof Scope child) {
-                    adoptScope(child);
+                    child.attach(application, this.presenter);
                 }
             }
         }
     }
 
-    private void adoptScope(Scope child) {
-        if (child != this && child.updater == null && child.owner == null) {
-            child.owner = this;
-        }
-    }
-
-    /** The presenter made with this scope belongs to this application. */
-    final void attach(CubeApplication app) {
-        this.app = app;
+    /** This scope, and every scope held in its props, belongs to this application. */
+    final void attach(CubeApplication application) {
+        attach(application, null);
     }
 
     /**
-     * The journal of the navigation running in this scope's application: of the presenter that bound it or, for a
-     * segment or a row, of the first scope up the owners that has one. {@code null} outside a navigation, and for a
-     * scope no presenter reaches (a remote shell's, or one not yet set into a prop).
+     * This scope, and every scope held in its props, belongs to this application; its events are the actions of
+     * {@code owner} unless it has a presenter already (a presenter's own scope, set into its parent's slot).
+     */
+    final void attach(CubeApplication application, AbstractPresenter<?, ?> owner) {
+        var adopted = this.presenter == null && owner != null;
+        if (this.app == application && !adopted) {
+            return;
+        }
+        this.app = application;
+        if (adopted) {
+            this.presenter = owner;
+        }
+        for (var prop : this.props) {
+            adopt(prop.get());
+        }
+    }
+
+    /**
+     * The presenter this scope belongs to: the one made with it, or, for a segment or a row, the one of the scope that
+     * first held it. {@code null} while none holds it.
+     */
+    public final AbstractPresenter<?, ?> presenter() {
+        return this.presenter;
+    }
+
+    /**
+     * The journal of the navigation running in this scope's application. {@code null} outside a navigation, and for a
+     * scope that belongs to no application (a remote shell's, or one not yet set into a prop).
      *
      * @throws IllegalStateException on a thread other than the navigation's
      */
     final PropJournal journal() {
-        for (var scope = this; scope != null; scope = scope.owner) {
-            var application = scope.app;
-            if (application != null) {
-                var navigation = application.navigation;
-                return navigation != null ? navigation.journalFor(this) : null;
-            }
+        var application = this.app;
+        if (application == null) {
+            return null;
         }
-        return null;
+        var navigation = application.navigation;
+        return navigation != null ? navigation.journalFor(this) : null;
     }
 
-    /** The application this scope's presenter belongs to: its own, or that of the first scope up the owners. */
+    /** The application this scope belongs to; {@code null} while it belongs to none. */
     final CubeApplication application() {
-        for (var scope = this; scope != null; scope = scope.owner) {
-            if (scope.app != null) {
-                return scope.app;
-            }
-        }
-        return null;
+        return this.app;
     }
 
     /** The skeleton of this scope for a remote client: each event goes to the action declared with its code. */
@@ -246,15 +289,11 @@ public abstract class Scope {
         };
     }
 
+    /** Tells what draws this scope that it changed; while nothing draws it, no one is told. */
     final void changed() {
         var u = this.updater;
         if (u != null) {
             u.run();
-            return;
-        }
-        var o = this.owner;
-        if (o != null) {
-            o.changed();
         }
     }
 }

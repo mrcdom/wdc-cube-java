@@ -28,8 +28,8 @@ public class CubeIntent {
         // If we have a not blank URI, then we will proceed with URI parsing
         var intent = new CubeIntent();
         if (StringUtils.isNotBlank(placeStr)) {
-            // First, we are going to brake the URI into two parts
-            String[] parts = placeStr.split("\\?");
+            // the place's name, and what follows the first '?': a '?' in a value belongs to it
+            String[] parts = placeStr.split("\\?", 2);
             intent.setPlace(CubePlace.unresolved(parts[0]));
             if (parts.length > 1) {
                 QueryStringParser.parse(intent, parts[1], StandardCharsets.UTF_8);
@@ -93,7 +93,7 @@ public class CubeIntent {
         }
     }
 
-    public Object remoteAttribute(String name) {
+    public Object removeAttribute(String name) {
         if (this.attributes == null) {
             return null;
         } else {
@@ -787,13 +787,15 @@ public class CubeIntent {
         return builder.toString();
     }
 
+    /** The address of this intent: the place's name ({@code unknown} with none), then its parameters. */
     @Override
     public String toString() {
+        var placeName = this.place != null ? this.place.getName() : "unknown";
         String queryString = this.getQueryString();
         if (StringUtils.isBlank(queryString)) {
-            return this.place.getName();
+            return placeName;
         } else {
-            return this.place.getName() + '?' + queryString;
+            return placeName + '?' + queryString;
         }
     }
 

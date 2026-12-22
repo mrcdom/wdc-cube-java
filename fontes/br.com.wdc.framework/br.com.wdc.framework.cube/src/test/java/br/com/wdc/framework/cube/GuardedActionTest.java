@@ -232,4 +232,75 @@ public class GuardedActionTest {
         ActionOf.<Long>noop().run(1L);
         ActionOf2.<String, String>noop().run("a", "b");
     }
+
+    static class PanelOwnerScope extends Scope {
+        static final class Panel extends Scope {
+            public final Event onPick = event(1);
+        }
+
+        public final Event onSave = event(1);
+        public final Prop<Panel> panel = prop(new Panel());
+    }
+
+    /** A presenter that handles its own failures, as a screen with a message area does. */
+    static class HandlingPresenter extends AbstractCubePresenter<RecordingApp, PanelOwnerScope> {
+
+        final List<String> handled = new ArrayList<>();
+
+        HandlingPresenter(RecordingApp app) {
+            super(app, new PanelOwnerScope());
+            scope.onSave.bind(this::onSave);
+            scope.panel.get().onPick.bind(this::onPick);
+        }
+
+        private void onSave() {
+            throw new IllegalStateException("save failed");
+        }
+
+        private void onPick() {
+            throw new IllegalStateException("pick failed");
+        }
+
+        @Override
+        protected void onActionFailure(Exception caught) {
+            handled.add(caught.getMessage());
+            if (caught.getMessage().startsWith("pick")) {
+                throw new IllegalStateException("the handler failed too");
+            }
+        }
+    }
+
+    @Test
+    public void anEventThatFails_goesToThePresenterThatHoldsItsScope_aSegmentsToo_andTheAddressFollowsRegardless() {
+        var app = new RecordingApp();
+        var p = new HandlingPresenter(app);
+
+        p.scope.onSave.run();
+        assertThrows(IllegalStateException.class, () -> p.scope.panel.get().onPick.run());
+
+        assertEquals(List.of("save failed", "pick failed"), p.handled);
+        assertEquals("not the application's", List.of(), app.failures);
+        assertEquals("republished after both, the failed handler too", 2, app.historyUpdates);
+    }
+
+    @Test
+    public void anErrorHasACodeOtherThanZero() {
+        assertThrows(IllegalArgumentException.class, () -> new ScopeError<>(0, "none"));
+    }
+
+    @Test
+    public void aDialogsPropsAreTheFrameworks() {
+        var alert = new AlertScope<String>();
+
+        assertThrows(IllegalStateException.class, () -> alert.message.set("by hand"));
+        assertThrows(IllegalStateException.class, () -> alert.message.setSilently("by hand"));
+    }
+
+    @Test
+    public void aPropThatHoldsScopes_isNeverWrittenSilently() {
+        var scope = new PanelOwnerScope();
+
+        assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(new PanelOwnerScope.Panel()));
+        assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(null));
+    }
 }

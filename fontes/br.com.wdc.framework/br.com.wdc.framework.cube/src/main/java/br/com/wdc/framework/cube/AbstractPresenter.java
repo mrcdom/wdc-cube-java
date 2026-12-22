@@ -39,7 +39,7 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     protected AbstractPresenter(A app, S scope) {
         this.app = app;
         this.scope = scope;
-        scope.attach(app);
+        scope.attach(app, this);
     }
 
     @Override
@@ -56,45 +56,25 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     protected final Action action(ThrowingRunnable fn) {
         return () -> app.runExclusively(() -> {
-            try {
-                fn.runThrows();
-            } catch (Exception caught) {
-                this.onActionFailure(caught);
-            }
-            this.afterAction();
+            this.guarded(() -> fn.runThrows());
         });
     }
 
     protected final <T> ActionOf<T> actionOf(ThrowingConsumer<T> fn) {
         return value -> app.runExclusively(() -> {
-            try {
-                fn.acceptThrows(value);
-            } catch (Exception caught) {
-                this.onActionFailure(caught);
-            }
-            this.afterAction();
+            this.guarded(() -> fn.acceptThrows(value));
         });
     }
 
     protected final <T, U> ActionOf2<T, U> actionOf2(ThrowingBiConsumer<T, U> fn) {
         return (first, second) -> app.runExclusively(() -> {
-            try {
-                fn.acceptThrows(first, second);
-            } catch (Exception caught) {
-                this.onActionFailure(caught);
-            }
-            this.afterAction();
+            this.guarded(() -> fn.acceptThrows(first, second));
         });
     }
 
     protected final <T, U, V> ActionOf3<T, U, V> actionOf3(ThrowingTriConsumer<T, U, V> fn) {
         return (first, second, third) -> app.runExclusively(() -> {
-            try {
-                fn.acceptThrows(first, second, third);
-            } catch (Exception caught) {
-                this.onActionFailure(caught);
-            }
-            this.afterAction();
+            this.guarded(() -> fn.acceptThrows(first, second, third));
         });
     }
 
@@ -117,14 +97,18 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         this.released = true;
     }
 
-    /** Runs {@code body} in a turn of the actions, as an action does: guarded, then the address republished. */
+    /**
+     * Runs {@code body} as an action does, in the turn of the actions it is called in: a failure it does not handle goes
+     * to {@link #onActionFailure}, and the address is republished whatever happened.
+     */
     final void guarded(ThrowingRunnable body) {
         try {
             body.runThrows();
         } catch (Exception caught) {
             this.onActionFailure(caught);
+        } finally {
+            this.afterAction();
         }
-        this.afterAction();
     }
 
     /** A failure the action did not handle. */

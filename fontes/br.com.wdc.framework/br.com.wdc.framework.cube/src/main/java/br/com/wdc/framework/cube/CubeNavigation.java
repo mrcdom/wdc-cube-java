@@ -31,11 +31,14 @@ public class CubeNavigation<T extends CubeApplication> {
      */
     PropJournal journal;
 
-    /** The composition was accepted: a failure from here on (a release, the history) is not undone. */
-    private boolean committed;
+    /**
+     * The composition was accepted: a failure from here on (a release, the history, an effect) is not undone, and what
+     * changes in the props is not journaled.
+     */
+    private volatile boolean committed;
 
-    /** Going back: an effect asked for from here on (by a release) runs at once. */
-    private boolean rollingBack;
+    /** Going back, or running the effects: an effect asked for from here on runs at once. */
+    private boolean effectsDone;
 
     /**
      * What runs once the composition is accepted ({@link CubeApplication#afterCommit}); handed to the navigation that
@@ -66,10 +69,11 @@ public class CubeNavigation<T extends CubeApplication> {
      * When it fails, with any {@link Throwable}, and was not interrupted, the composition from before it comes back as it
      * was, without walking the places again: the presenters it created are released (leaves first), every prop it
      * changed gets its value back and is drawn again, and the slot is given back; then the failure is thrown to the
-     * caller. No {@code applyParameters} runs on the way back, so no rule that depends on data can lead elsewhere. What
-     * the navigation asked to run once it is accepted ({@link CubeApplication#afterCommit}) never runs. A failure once the
-     * composition was accepted (releasing what it left out, the history, an effect) reaches the caller with the new
-     * composition kept: it is not undone.
+     * caller, with what failed on the way back {@linkplain Throwable#addSuppressed suppressed} in it. No
+     * {@code applyParameters} runs on the way back, so no rule that depends on data can lead elsewhere. What the
+     * navigation asked to run once it is accepted ({@link CubeApplication#afterCommit}) never runs. A failure once the
+     * composition was accepted (releasing what it left out, a listener, the history, an effect) reaches the caller with
+     * the new composition kept: it is not undone, and the others go along with the first.
      * </p>
      */
     public boolean execute(CubePlace target, CubeIntent targetIntent) {
@@ -141,9 +145,17 @@ public class CubeNavigation<T extends CubeApplication> {
         this.notInterruped = false;
     }
 
-    /** Keeps {@code effect} for the commit; {@code false} when the navigation is going back, and it should run at once. */
+    /** Whether the composition was accepted: the navigation is finishing (its listeners, its history, its effects). */
+    boolean isCommitted() {
+        return this.committed;
+    }
+
+    /**
+     * Keeps {@code effect} for the commit; {@code false} when the navigation is going back or already running its
+     * effects, and it should run at once.
+     */
     boolean addEffect(Runnable effect) {
-        if (this.rollingBack) {
+        if (this.effectsDone) {
             return false;
         }
         this.effects.add(effect);
@@ -152,9 +164,13 @@ public class CubeNavigation<T extends CubeApplication> {
 
     /**
      * A prop is about to change while this navigation runs: on its thread it goes to the journal; on another thread it
-     * is refused, since that change would be undone with a navigation it is not part of, or interleave with it.
+     * is refused, since that change would be undone with a navigation it is not part of, or interleave with it. Once the
+     * composition was accepted nothing is journaled: {@code null}.
      */
     PropJournal journalFor(Scope scope) {
+        if (this.committed) {
+            return null;
+        }
         if (Thread.currentThread() != this.thread) {
             throw new IllegalStateException("A prop of " + scope.getClass()
                     .getSimpleName()
@@ -164,88 +180,114 @@ public class CubeNavigation<T extends CubeApplication> {
     }
 
     private void rollback(Throwable caught) {
-        this.rollingBack = true;
+        this.effectsDone = true;
         this.effects.clear();
         try {
             // The presenters made for the failed composition go first: what their release changes is undone too
-            for (var presenterId : this.curPresenterMap.keySet()) {
-                this.newPresenterMap.remove(presenterId);
-            }
-            if (!this.newPresenterMap.isEmpty()) {
-                releasePresenters(this.newPresenterMap);
+            try {
+                for (var presenterId : this.curPresenterMap.keySet()) {
+                    this.newPresenterMap.remove(presenterId);
+                }
+                if (!this.newPresenterMap.isEmpty()) {
+                    releasePresenters(this.newPresenterMap);
+                }
+            } catch (Throwable releaseFailed) {
+                suppress(caught, releaseFailed);
+            } finally {
                 this.newPresenterMap.clear();
             }
-        } finally {
             try {
                 this.journal.undo();
-            } catch (RuntimeException undoFailed) {
-                caught.addSuppressed(undoFailed);
-            } finally {
-                // the slot first: a history that fails must not leave the application thinking a navigation runs
-                this.app.navigation = null;
+            } catch (Throwable undoFailed) {
+                suppress(caught, undoFailed);
+            }
+        } finally {
+            try {
                 this.app.updateHistory();
+            } catch (Throwable historyFailed) {
+                suppress(caught, historyFailed);
+            } finally {
+                this.app.endNavigation(this, false);
             }
         }
     }
 
+    /**
+     * The new composition takes the place of the old: the presenter map is replaced at once, the presenters left out are
+     * released, the listeners are told, the history follows, and then what waited for the commit runs
+     * ({@link CubeApplication#afterCommit}); the slot is given back last, so a navigation waiting for it starts only
+     * after the effects. The navigation is accepted by then: nothing changed from here on is undone, and an effect an
+     * effect asks for runs at once. Every step runs whatever failed before it; the first failure is thrown, the others
+     * suppressed in it.
+     */
     private void commit(List<PresenterHolder> nextPresenters) {
         this.committed = true;
+        Throwable failure = null;
         try {
-            // Build the final presenter map from accepted presenters
-            var finalMap = new HashMap<Integer, CubePresenter>();
+            // The final presenter map, from the accepted presenters, takes the place of the old one at once: a reader off
+            // the turn finds either one whole
+            var finalMap = this.app.createPresenterMap();
             for (var holder : nextPresenters) {
                 finalMap.put(holder.id, holder.presenter);
-                newPresenterMap.remove(holder.id);
-                curPresenterMap.remove(holder.id);
             }
-
-            // Release the presenters left out (leaf-first): the current ones off the new path, and the ones made here —
-            // or by a navigation this one interrupted — that it did not keep
-            newPresenterMap.putAll(curPresenterMap);
-            releasePresenters(newPresenterMap);
-
-            // Update the existing map in-place
-            this.app.presenterMap.clear();
-            this.app.presenterMap.putAll(finalMap);
-        } finally {
-            // where the composition ended: the target, or the presenter that stopped it (goAhead = false)
-            this.app.lastPlace = nextPresenters.isEmpty()
-                    ? this.targetPlace
-                    : nextPresenters.get(nextPresenters.size() - 1).place;
-            this.journal.discard();
-            this.app.navigation = null;
-            Throwable failed = null;
-            try {
-                this.app.navigationAccepted();
-            } catch (RuntimeException | Error listenerFailed) {
-                failed = listenerFailed;
+            // The presenters left out: the current ones off the new path, and the ones made here — or by a navigation
+            // this one interrupted — that it did not keep
+            var leftOut = new HashMap<Integer, CubePresenter>(this.curPresenterMap);
+            leftOut.putAll(this.newPresenterMap);
+            for (var holder : nextPresenters) {
+                leftOut.remove(holder.id);
             }
+            this.newPresenterMap.clear();
+            this.app.presenterMap = finalMap;
+            releasePresenters(leftOut);
+        } catch (Throwable releaseFailed) {
+            failure = releaseFailed;
+        }
+        // where the composition ended: the target, or the presenter that stopped it (goAhead = false)
+        this.app.lastPlace = nextPresenters.isEmpty()
+                ? this.targetPlace
+                : nextPresenters.get(nextPresenters.size() - 1).place;
+        this.journal.discard();
+        try {
+            failure = joined(failure, this.app.navigationAccepted());
             try {
                 this.app.updateHistory();
-            } catch (RuntimeException | Error historyFailed) {
-                failed = historyFailed;
+            } catch (Throwable historyFailed) {
+                failure = joined(failure, historyFailed);
             }
-            runEffects(failed);
+            this.effectsDone = true;
+            var toRun = new ArrayList<>(this.effects);
+            this.effects.clear();
+            for (var effect : toRun) {
+                try {
+                    effect.run();
+                } catch (Throwable effectFailed) {
+                    failure = joined(failure, effectFailed);
+                }
+            }
+        } finally {
+            failure = joined(failure, this.app.endNavigation(this, true));
+        }
+        if (failure != null) {
+            throw Rethrow.asRuntimeException(failure);
         }
     }
 
-    /** Runs what waited for the commit, all of it; then throws {@code first}, or the first failure of an effect. */
-    private void runEffects(Throwable first) {
-        var toRun = new ArrayList<>(this.effects);
-        this.effects.clear();
-        for (var effect : toRun) {
-            try {
-                effect.run();
-            } catch (RuntimeException | Error failed) {
-                if (first == null) {
-                    first = failed;
-                } else {
-                    first.addSuppressed(failed);
-                }
-            }
+    /** {@code next} goes along with {@code first}: the first one if there was none. */
+    static Throwable joined(Throwable first, Throwable next) {
+        if (next == null || next == first) {
+            return first;
         }
-        if (first != null) {
-            throw Rethrow.asRuntimeException(first);
+        if (first == null) {
+            return next;
+        }
+        first.addSuppressed(next);
+        return first;
+    }
+
+    private static void suppress(Throwable caught, Throwable failed) {
+        if (failed != caught) {
+            caught.addSuppressed(failed);
         }
     }
 
