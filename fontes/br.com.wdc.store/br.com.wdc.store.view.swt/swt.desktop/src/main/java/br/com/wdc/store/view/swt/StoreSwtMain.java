@@ -169,7 +169,7 @@ public class StoreSwtMain {
         }
     }
 
-    private void init(Defer cleanUp) throws Exception {
+    void init(Defer cleanUp) throws Exception {
         var config = StoreConfig.Internals.load(workDir);
         this.devMode = config.getBoolean("dev.mode", false);
 

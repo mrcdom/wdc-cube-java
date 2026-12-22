@@ -92,6 +92,8 @@ $JAVA25_HOME/bin/java -XstartOnFirstThread -jar target/swt.desktop-1.0.0.jar --w
 
 > The application includes an embedded backend (H2 file database in `swt.desktop/work/data` + repositories) and requires no external server. It does not start without a work directory (`--workdir=<folder>` or `STORE_WORKDIR`); the module's own is `swt.desktop/work/`, with `config/application.toml`.
 
+> `StoreSwtApplicationReleaseTest` makes the application on a display with a shell that is never opened (nothing shows on the screen), signs in, releases it and checks that the session ended. On macOS the module's tests run on the main thread (the `macos-ui-thread` profile passes `-XstartOnFirstThread`); where there is no display, as on a build machine with no screen, the test is skipped.
+
 ## Screenshots
 
 ### Login
