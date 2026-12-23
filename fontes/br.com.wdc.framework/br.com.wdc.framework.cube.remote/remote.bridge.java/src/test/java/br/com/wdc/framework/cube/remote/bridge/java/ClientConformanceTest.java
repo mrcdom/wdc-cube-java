@@ -207,12 +207,7 @@ public class ClientConformanceTest {
                 .withReconnectDelay(Duration.ofMillis(100), Duration.ofSeconds(1))
                 .withTransport(transport)
                 .withSessionIds(() -> "session-" + sessionIds.incrementAndGet());
-        if (start.has("noWebCrypto") && start.get("noWebCrypto")
-                .getAsBoolean()) {
-            options.withKeyPairs(() -> {
-                throw new IllegalStateException("no crypto");
-            });
-        }
+        // a page without Web Crypto (noWebCrypto) is a browser's case: a Java client always has its cryptography
         int before = transport.sockets.size();
         client = HostClient.open(options);
         assertTrue("the client opened no socket", transport.awaitSockets(before + 1, WAIT));

@@ -70,7 +70,9 @@ public class ClientConformanceTest {
     private static void run(Map<String, Object> step, ClientHarness harness, FixtureMatcher matcher) {
         if (step.get("start") instanceof Map<?, ?> start) {
             var kept = start.get("kept") instanceof Map<?, ?> k ? (Map<String, Map<String, String>>) k : Map.<String, Map<String, String>>of();
-            harness.start((String) start.get("hash"), Boolean.TRUE.equals(start.get("noWebCrypto")), kept);
+            // a page without Web Crypto (plain HTTP) loads the pure JS fallback, with the same parameters: its session
+            // is secured as any other
+            harness.start((String) start.get("hash"), false, kept);
         } else if (step.containsKey("expectSent")) {
             var sent = harness.nextSent();
             if (sent == null) {

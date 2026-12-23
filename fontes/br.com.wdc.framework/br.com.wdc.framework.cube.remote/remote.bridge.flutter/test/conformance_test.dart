@@ -20,13 +20,7 @@ const _expectTimeout = Duration(seconds: 2);
 const _reconnectTimeout = Duration(seconds: 6);
 
 /// Why a fixture does not run against this bridge, by file name.
-const _skipped = {
-  // The bridge's cryptography is pure Dart (pointycastle), on the web as
-  // elsewhere: it never lacks Web Crypto, and secures the session on plain
-  // HTTP too.
-  '05-no-web-crypto.json':
-      'the bridge does not use Web Crypto: its cryptography is pure Dart',
-};
+const _skipped = <String, String>{};
 
 void main() {
   final fixtures =

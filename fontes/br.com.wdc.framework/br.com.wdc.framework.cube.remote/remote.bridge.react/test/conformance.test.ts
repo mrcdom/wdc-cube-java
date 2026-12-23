@@ -30,16 +30,15 @@ const fixtures = readdirSync(FIXTURES)
   .map((name) => ({ name, fixture: JSON.parse(readFileSync(join(FIXTURES, name), "utf8")) as Fixture }))
 
 /**
- * The channel cryptography of each run, for a page with Web Crypto or without it (`noWebCrypto`). The pure JS one is
- * what the bridge takes where Web Crypto is missing (ADR 0023): with it a page without Web Crypto secures its session,
- * so the fixtures of a page that can't (`noWebCrypto`) run with Web Crypto alone, which then has no `crypto.subtle`.
+ * The channel cryptography of each run. A page without Web Crypto (`noWebCrypto`, plain HTTP) takes the pure JS one, as
+ * the bridge does where `crypto.subtle` is missing (ADR 0023), in both runs.
  */
 const cryptos: { name: string; make: (noWebCrypto: boolean) => ChannelCrypto | null }[] = [
   {
     name: "Web Crypto",
-    make: (noWebCrypto) => new WebChannelCrypto(noWebCrypto ? (undefined as unknown as SubtleCrypto) : crypto.subtle),
+    make: (noWebCrypto) => (noWebCrypto ? new NobleChannelCrypto() : new WebChannelCrypto(crypto.subtle)),
   },
-  { name: "pure JS", make: (noWebCrypto) => (noWebCrypto ? null : new NobleChannelCrypto()) },
+  { name: "pure JS", make: () => new NobleChannelCrypto() },
 ]
 
 const history = () => globalThis.history as unknown as FakeHistory

@@ -137,4 +137,15 @@ public class ClientProtocolTest {
         harness.client.submit(BROWSER, ScopeCoordinator.ON_ALERT_OK);
         assertTrue(harness.tab.reloaded);
     }
+
+    @Test
+    public void aPageWithNoCryptographyAtAll_sendsNothing_andSaysItNeedsASecureConnection() {
+        // no Web Crypto and no pure JS fallback loaded: the session can't be secured, and a host refuses a handshake
+        // without a key
+        var harness = new ClientHarness();
+        harness.start("", true, Map.of());
+
+        assertTrue("nothing goes out", harness.sentWithin(500).isEmpty());
+        assertTrue("the page stops, and does not reconnect", harness.client.isOutdated());
+    }
 }

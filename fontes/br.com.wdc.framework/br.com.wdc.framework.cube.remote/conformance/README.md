@@ -2,6 +2,8 @@
 
 The messages between a remote Cube host (presenters on the server) and its clients (the browser draws scopes and sends events), version **2**, and the fixtures any implementation — a host or a client, in any language — runs to show it speaks it. The full description of the protocol, with the reasons behind it, is [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md).
 
+These files are a copy of the reference set, which the published TypeScript bridge carries in its `conformance/` folder: a new fixture is written there first. `FixturesMatchTheReferenceTest` (in `remote.backend`) compares the copy with a reference folder, file by file and by its JSON, when one is given (`-Dwdc.conformance.reference=<folder with host/ and client/>`, or `WDC_CONFORMANCE_REFERENCE`); without one it is skipped.
+
 Who runs them:
 
 | End | Runner |
@@ -91,6 +93,8 @@ The host answers a handshake with a version it does not speak — or with none �
 | `host/06-new-page.json` | `newPage`: a page that reconnects before any answer, and one that is new |
 | `host/07-scope-patch.json` | Whole the first time, then a patch of the fields changed; the views of the fields left out stay; a handshake on a started session sends every view whole |
 | `host/08-invalid-client-key.json` | A handshake whose `clientKey` the host cannot read: no answer, and the socket closed with 4001 |
+| `host/09-active-views.json` | The answer to a handshake on a started session lists every view the host has (`activeViews`), once |
+| `host/10-active-views-of-a-session-made-anew.json` | A page that is not new, whose session the host made anew: the answer that starts it lists its views after its scopes |
 
 | Client fixture | What it shows |
 |---|---|
@@ -98,7 +102,7 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/02-events-and-released-views.json` | What the user typed goes with the event; scopes replaced; a released view dropped |
 | `client/03-unsupported-protocol.json` | A host of another version: the client stops and says the page is out of date |
 | `client/04-session-invalid.json` | Close code 4001: forget the id and reload; refused again, stop |
-| `client/05-no-web-crypto.json` | No Web Crypto: nothing sent, and the user told the page needs a secure connection |
+| `client/05-plain-http.json` | No Web Crypto (plain HTTP): the pure JS cryptography secures the session with the same parameters, and what the page keeps goes and comes ciphered |
 | `client/06-session-taken-over.json` | Close code 4004: the client stops, and does not reconnect or reload |
 | `client/07-reconnection.json` | A socket that drops: one failed attempt, a new handshake, the unanswered requests again |
 | `client/08-answer-ahead-of-the-page.json` | A handshake answered with a request the page has not made: the next one is numbered after it |
@@ -109,6 +113,11 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/13-scope-patch.json` | A scope with `"~": true` is merged field by field (present replaces, `null` removes, absent stays); one without replaces the whole |
 | `client/14-history.json` | The first address takes the place of the browser's entry, later ones are new entries, the address the page is at adds none, and the answer to a Back takes the place of the entry the browser went to |
 | `client/15-back-across-a-drop.json` | A Back while the socket is down: the address of the handshake's answer, from before the Back's own, changes nothing; the answer to the Back takes the place of the entry |
+| `client/16-active-views.json` | After a reconnection, a view the host does not list in `activeViews` is let go of |
+| `client/17-capacity-exceeded.json` | A host at its most sessions closes with `4003`: the client does not reload, and says so |
+| `client/18-active-views-of-a-session-made-anew.json` | A session made anew lists its live views after its scopes: a view of the session before is let go of, one it sends again lives |
+| `client/19-progress-address.json` | One history entry per step of the user's: its progress makes the entry, and the later addresses of the step take its place |
+| `client/20-progress-address-across-a-drop-and-two-steps.json` | A dropped socket ends the step; two steps taken before the first is answered are two entries |
 
 ### Host steps
 
@@ -127,7 +136,7 @@ Host fixtures run against the **conformance application**, which each host imple
 
 | Step | What the runner does |
 |---|---|
-| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. With `"noWebCrypto": true`, the page has no Web Crypto (`crypto.subtle`), as on plain HTTP. With `"kept": {"<scope>": {"<key>": "<value>"}}`, the page already keeps those values for the application when it starts (scopes `session`, `persistent`, `persistent-secure`). |
+| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. With `"noWebCrypto": true`, the page has no Web Crypto (`crypto.subtle`), as on plain HTTP: a browser client takes its pure JS cryptography, with the same parameters. With `"kept": {"<scope>": {"<key>": "<value>"}}`, the page already keeps those values for the application when it starts (scopes `session`, `persistent`, `persistent-secure`). |
 | `{"expectSent": {…}}` | The next message the client sends must match. The browser's keep-alives are left out: the runner removes the event `7b32e816a191:0:2` from every message (a client may send it at any time, alone or merged with other requests), and skips a message left with nothing but its `requestId`. For the same reason a client fixture captures request ids instead of naming them. |
 | `{"expectNothingSent": true}` | The client sends nothing (other than keep-alives) for a while. |
 | `{"receive": {…}}` | The host's message arrives. |
