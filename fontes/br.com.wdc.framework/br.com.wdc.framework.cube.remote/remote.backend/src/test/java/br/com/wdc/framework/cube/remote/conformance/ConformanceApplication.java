@@ -149,6 +149,16 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         return holder.registry;
     }
 
+    /** Runs each time the presenters' computed state is committed, before it: for the tests. */
+    volatile Runnable onCommitComputedState = () -> {
+    };
+
+    @Override
+    public void commitComputedState() {
+        this.onCommitComputedState.run();
+        super.commitComputedState();
+    }
+
     @Override
     public RemoteApplicationSupport getRemote() {
         return this.support;

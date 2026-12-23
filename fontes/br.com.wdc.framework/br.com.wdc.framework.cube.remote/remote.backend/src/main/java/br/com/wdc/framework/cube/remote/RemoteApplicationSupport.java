@@ -138,6 +138,9 @@ public class RemoteApplicationSupport {
      */
     private final ReentrantLock writeLock = new ReentrantLock();
 
+    /** The presenters' computed state waits for a turn of the actions an action held when the last write was made. */
+    private volatile boolean computedDue;
+
     /** The last message told the client that more is coming ({@code "pending": true}). */
     private volatile boolean pendingAnnounced;
     private final AtomicBoolean dirtyQueued = new AtomicBoolean(false);
@@ -614,18 +617,10 @@ public class RemoteApplicationSupport {
      * socket before may never have arrived. What changed in the client's storage waits for the next message: the
      * client deciphers it with the key this answer gives.
      */
-    public void acceptHandshake(WebSocketConnection connection, byte[] key, String serverKey,
+    public HandshakeAnswer acceptHandshake(WebSocketConnection connection, byte[] key, String serverKey,
             Map<String, Object> request) {
+        // held until the answer is sent: no message, and no flush, reaches the connection before it
         this.messageLock.lock();
-        try {
-            this.acceptHandshakeOf(connection, key, serverKey, request);
-        } finally {
-            this.messageLock.unlock();
-        }
-    }
-
-    private void acceptHandshakeOf(WebSocketConnection connection, byte[] key, String serverKey,
-            Map<String, Object> request) {
         this.writeLock.lock();
         try {
             long answered;
@@ -640,11 +635,39 @@ public class RemoteApplicationSupport {
             }
             this.attach(connection, key);
             this.resetForReconnect();
-            this.commitComputedState();
-            var views = this.drainDirtyViews();
-            this.writeAndSendResponse(answered, serverKey, views);
-        } finally {
+            return new HandshakeAnswer(answered, serverKey);
+        } catch (RuntimeException | Error failed) {
             this.writeLock.unlock();
+            this.messageLock.unlock();
+            throw failed;
+        }
+    }
+
+    /**
+     * The answer to a handshake {@link #acceptHandshake} took: it holds the session's message and write locks until it
+     * is sent, on the same thread, once the dispatcher let go of its connection's lock — a takeover or a close of the
+     * connection does not wait for the answer.
+     */
+    public final class HandshakeAnswer {
+
+        private final long answered;
+        private final String serverKey;
+
+        private HandshakeAnswer(long answered, String serverKey) {
+            this.answered = answered;
+            this.serverKey = serverKey;
+        }
+
+        public void send() {
+            var support = RemoteApplicationSupport.this;
+            try {
+                support.commitComputedState();
+                var views = support.drainDirtyViews();
+                support.writeAndSendResponse(this.answered, this.serverKey, views);
+            } finally {
+                support.writeLock.unlock();
+                support.messageLock.unlock();
+            }
         }
     }
 
@@ -659,7 +682,7 @@ public class RemoteApplicationSupport {
     public boolean flushDirtyViews() {
         this.dirtyQueued.set(false);
 
-        if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue())
+        if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue() && !this.computedDue)
                 || this.wsSession == null) {
             return true;
         }
@@ -765,23 +788,41 @@ public class RemoteApplicationSupport {
 
     /**
      * The presenters' computed state (the browser's content: the root presenter's scope), before the dirty views are
-     * taken, so that what it changes goes in the same write. Not while a request's events are being carried out: a
-     * navigation halfway has no root presenter yet, and the browser would let go of every view; the request's own
-     * write, once they are done, computes it.
+     * taken, so that what it changes goes in the same write. It is the presenters' code, and runs in a turn of the
+     * actions, as all of theirs: when an action holds the turn (a load's answer, an action of the host's), the write
+     * does not wait for it — what changed goes at once — and the computed state goes in a write after the action
+     * ({@link #computedDue}). Not while a request's events are being carried out: a navigation halfway has no root
+     * presenter yet, and the browser would let go of every view; the request's own write, once they are done,
+     * computes it.
      */
     private void commitComputedState() {
-        this.lock.lock();
-        try {
-            if (this.dispatching) {
-                return;
+        if (this.dispatching) {
+            return;
+        }
+        var cubeApp = host.getCubeApp();
+        Runnable commit = () -> {
+            this.lock.lock();
+            try {
+                if (this.dispatching) {
+                    return;
+                }
+                this.computedDue = false;
+                if (cubeApp != null) {
+                    cubeApp.commitComputedState();
+                }
+                this.browserPresenter.commitComputedState();
+            } finally {
+                this.lock.unlock();
             }
-            var cubeApp = host.getCubeApp();
-            if (cubeApp != null) {
-                cubeApp.commitComputedState();
+        };
+        if (cubeApp == null) {
+            commit.run();
+        } else if (!cubeApp.tryRunAction(commit)) {
+            this.computedDue = true;
+            var registry = host.getRegistry();
+            if (registry != null) {
+                registry.enqueueDirty(this.getOwnerAsRemoteApp());
             }
-            this.browserPresenter.commitComputedState();
-        } finally {
-            this.lock.unlock();
         }
     }
 

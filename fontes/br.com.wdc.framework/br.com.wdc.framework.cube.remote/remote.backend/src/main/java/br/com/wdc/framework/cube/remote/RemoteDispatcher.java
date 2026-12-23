@@ -223,6 +223,7 @@ public final class RemoteDispatcher {
             }
 
             RemoteApplication app;
+            RemoteApplicationSupport.HandshakeAnswer accepted = null;
             synchronized (this) {
                 // A connection a newer one replaced while this handshake was under way: its key and its socket stay
                 // out — the newer connection's handshake agrees on its own
@@ -239,7 +240,7 @@ public final class RemoteDispatcher {
                     app = null;
                 }
                 if (app != null) {
-                    app.getRemote()
+                    accepted = app.getRemote()
                             .acceptHandshake(from, key, serverKey, request);
                 } else {
                     // no session yet: it starts with the next message, which brings what the client keeps
@@ -250,6 +251,10 @@ public final class RemoteDispatcher {
                     answer.put("protocol", RemoteProtocol.VERSION);
                     from.sendText(GSON.toJson(answer));
                 }
+            }
+            // out of the connection's lock: a takeover or a close of this connection does not wait for the answer
+            if (accepted != null) {
+                accepted.send();
             }
             if (app != null) {
                 registry.arrived(this.appId);

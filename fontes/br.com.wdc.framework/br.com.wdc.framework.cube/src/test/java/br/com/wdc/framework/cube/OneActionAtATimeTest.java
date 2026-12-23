@@ -60,6 +60,44 @@ public class OneActionAtATimeTest {
     }
 
     @Test
+    public void tryRunAction_runsWhenNoActionHoldsTheTurn_andTellsItDidNotWhenOneDoes() throws Exception {
+        var app = new GuardedActionTest.RecordingApp();
+        var calls = Collections.synchronizedList(new ArrayList<String>());
+
+        assertTrue(app.tryRunAction(() -> calls.add("free")));
+
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var holding = new Thread(() -> app.runAction(() -> {
+            started.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        holding.start();
+        assertTrue(started.await(5, TimeUnit.SECONDS));
+
+        assertFalse("an action holds the turn", app.tryRunAction(() -> calls.add("busy")));
+
+        release.countDown();
+        holding.join(5000);
+        assertTrue(app.tryRunAction(() -> calls.add("free again")));
+        assertEquals(List.of("free", "free again"), calls);
+    }
+
+    @Test
+    public void tryRunAction_insideAnAction_runsAtOnce() {
+        var app = new GuardedActionTest.RecordingApp();
+        var calls = new ArrayList<String>();
+
+        app.runAction(() -> calls.add(app.tryRunAction(() -> calls.add("inner")) ? "ran" : "refused"));
+
+        assertEquals(List.of("inner", "ran"), calls);
+    }
+
+    @Test
     public void anActionThatRunsAnotherRunsItAtOnce() {
         var p = new BuyPresenter(new GuardedActionTest.RecordingApp());
 

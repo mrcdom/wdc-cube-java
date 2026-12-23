@@ -139,6 +139,37 @@ public abstract class CubeApplication {
 	}
 
 	/**
+	 * Runs {@code body} as the application's action when no other is in progress or waiting, and tells whether it ran:
+	 * for a caller that must not wait for the turn and tries again later (the remote host's flush, which writes the
+	 * screen with its derived fields only between two actions). Inside an action, on its thread, it runs at once, as
+	 * {@link #runAction} does.
+	 */
+	public final boolean tryRunAction(Runnable body) {
+		synchronized (this.actionMonitor) {
+			var current = Thread.currentThread();
+			if (this.actionThread == current) {
+				this.actionDepth++;
+			} else if (this.actionThread == null && this.nextTurn == this.turnNow) {
+				this.nextTurn++;
+				this.actionThread = current;
+				this.actionDepth = 1;
+			} else {
+				return false;
+			}
+		}
+		try {
+			body.run();
+		} finally {
+			synchronized (this.actionMonitor) {
+				if (--this.actionDepth == 0) {
+					this.giveTurn();
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Waits, inside an action, for an answer another action gives — the click on an "Are you sure?" dialog — and returns
 	 * it. Meanwhile the action lets the others run: the click that answers, Back, a push. Once the answer is given, the
 	 * action waits for its turn again, behind the ones that arrived before, and goes on. What it read before waiting may
