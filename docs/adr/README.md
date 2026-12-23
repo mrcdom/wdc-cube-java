@@ -83,5 +83,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) | A released presenter runs and asks nothing more, and a scope declares its rows and its silent events | Accepted |
 | [0076](0076-the-application-says-what-outlives-its-connection-and-the-host-writes-nothing-before-a-session-is-made.md) | The application says what outlives its connection, and the host writes nothing before a session is made | Accepted |
 | [0077](0077-a-renewal-stores-what-it-read-and-every-failure-of-the-api-has-its-body.md) | A renewal stores what it read, and every failure of the API has its body | Accepted |
+| [0078](0078-the-typescript-bridge-is-the-protocols-package-and-its-react-side-and-stops-once.md) | The TypeScript bridge is the protocol's package and its React side, and it stops once | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

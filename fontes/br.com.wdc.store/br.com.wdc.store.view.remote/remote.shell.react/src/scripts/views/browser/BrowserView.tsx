@@ -1,13 +1,9 @@
 import React, { ReactNode } from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps, BROWSER_VID, type BrowserScope, BaseViewClass } from "@root/bridge"
+import bridge, { type ViewProps, BROWSER_VID, ON_ALERT_OK, type BrowserScope, BaseViewClass } from "@root/bridge"
 import { t } from "@root/utils/I18n"
 import { ActionButton, ProgressCircle } from "@root/swc"
 import Sel from "./browser-sel"
-
-// :: Actions
-
-const ON_ALERT_OK = 1
 
 // :: View
 

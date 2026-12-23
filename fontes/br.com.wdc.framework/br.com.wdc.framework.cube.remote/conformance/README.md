@@ -11,7 +11,7 @@ Who runs them:
 | Host (`remote.backend`, the `RemoteDispatcher` with the conformance application, in the process) | `HostConformanceTest` in `remote.backend` |
 | Host over its WebSocket route (`remote.backend.javalin`) | `DispatcherControllerTest` in `remote.backend.javalin` |
 | Java bridge (`remote.bridge.java`) | `ClientConformanceTest` in `remote.bridge.java` |
-| React bridge (`remote.bridge.react`) | `conformance.test.ts` (Vitest) |
+| TypeScript bridge (`remote.bridge.typescript`, which the React bridge builds on) | `conformance.test.ts` (Vitest) |
 | Flutter bridge (`remote.bridge.flutter`) | `conformance_test.dart` (skips 05: its cryptography is pure Dart, so it never lacks Web Crypto; 14 and 15 run over a fake browser history) |
 | TeaVM bridge (`remote.bridge.teavm`) | `ClientConformanceTest` in `remote.bridge.teavm` (on the JVM, the bridge's browser calls over a fake browser; 14 and 15 run over its history) |
 
