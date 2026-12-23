@@ -141,7 +141,7 @@ check("a challenge asked of A is answered on B", sign_in(STORE_A, USER, PASSWORD
 admin = sign_in(STORE_A, "admin", "admin")
 if check("admin signs in on A", admin is not None):
     _, products = call(STORE_A, "/api/products", token=admin["accessToken"])
-    image_path = f"/api/products/{json.loads(products)[0]['id']}/image"
+    image_path = f"/image/product/{json.loads(products)[0]['id']}.png"
     _, image_a = call(STORE_A, image_path)
     _, image_b = call(STORE_B, image_path)
     check("a product's image is served by both instances", image_a[:4] == b"\x89PNG" and image_a == image_b)
