@@ -68,6 +68,8 @@ public class StoreCn1RemoteApp extends Lifecycle {
     private final Map<String, AbstractCn1View> views = new HashMap<>();
     /** Views to re-render on the next flush (single primitive, like SWT's {@code dirtyViews}). */
     private final Set<AbstractCn1View> dirty = new LinkedHashSet<>();
+    /** The views the server let go of that were still on screen: dropped once a drawing leaves them off it. */
+    private final Set<String> releasedByServer = new HashSet<>();
     /** The form's only child: holds the root view (and the splash) — "mount only on transition" guard. */
     private Slot rootSlot;
     /** Splash (connecting/error) — built once, reused via setState. */
@@ -224,6 +226,9 @@ public class StoreCn1RemoteApp extends Lifecycle {
      * {@link #flush()}.
      */
     private void onPush(List<String> received, List<String> released, List<String> active) {
+        // a view the server sends is alive, whatever it said before (a session made anew hands out the ids of the one
+        // before)
+        releasedByServer.removeAll(received);
         for (String vsid : released) {
             release(vsid);
         }
@@ -250,13 +255,32 @@ public class StoreCn1RemoteApp extends Lifecycle {
         requestFlush();
     }
 
-    /** Lets go of a view the server no longer has, with its scope, unless it is mounted or is the browser's. */
+    /**
+     * Lets go of a view the server no longer has, with its scope; one still on screen goes once a drawing leaves it off
+     * the screen. The browser's view stays.
+     */
     private void release(String vsid) {
-        if (BridgeSession.BROWSER_VSID.equals(vsid) || isMounted(views.get(vsid))) {
+        if (BridgeSession.BROWSER_VSID.equals(vsid)) {
             return;
         }
+        if (isMounted(views.get(vsid))) {
+            releasedByServer.add(vsid);
+            return;
+        }
+        releasedByServer.remove(vsid);
         evict(vsid);
         session.forget(vsid);
+    }
+
+    /** Lets go of the views the server released while they were on screen and that a drawing took off it. */
+    private void dropReleasedOffScreen() {
+        for (String vsid : new ArrayList<>(releasedByServer)) {
+            if (!isMounted(views.get(vsid))) {
+                releasedByServer.remove(vsid);
+                evict(vsid);
+                session.forget(vsid);
+            }
+        }
     }
 
     /** Whether the view's element is in the form's tree (on screen). */
@@ -377,6 +401,7 @@ public class StoreCn1RemoteApp extends Lifecycle {
                 v.doUpdate();
             }
             form.revalidate();
+            dropReleasedOffScreen();
         } catch (Exception e) {
             com.codename1.io.Log.e(e);
             showSplash(true, Texts.text(StoreMessages.CN1_RENDER_ERROR), null);

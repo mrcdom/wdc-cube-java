@@ -48,8 +48,8 @@ import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
  *   <li>The tab's session id ({@code app_id} in its {@linkplain Options#withSessionStorage storage}), or a new one from
  *       {@code GET /api/session/init}</li>
  *   <li>WS connect {@code ws://host/dispatcher/{appId}} (sub-protocol {@code wdc})</li>
- *   <li>Handshake: {@code {"requestId": <last answered, -1>, "ping": true, "newPage": true, "path": ..., "clientKey":
- *       ..., "protocol": 2}} -> {@code {"requestId", "ping", "serverKey", "protocol"}}; both ends derive the
+ *   <li>Handshake: {@code {"requestId": <last answered, -1>, "newPage": true, "path": ..., "clientKey":
+ *       ..., "protocol": 2}} -> {@code {"requestId", "serverKey", "protocol"}}; both ends derive the
  *       connection's key (ECDH P-256, HKDF-SHA256)</li>
  *   <li>The first message after it, with what the page keeps ({@code storage}): the page's start, {@code
  *       {"requestId": 0, "event": ["7b32e816a191:0:-1"], "7b32e816a191:0": {"p.path": path}}}, which the host answers

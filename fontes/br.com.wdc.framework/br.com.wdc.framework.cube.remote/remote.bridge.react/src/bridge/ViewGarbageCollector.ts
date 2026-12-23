@@ -1,53 +1,58 @@
 import type { ScopeCoordinator } from "./ScopeCoordinator"
+import { BROWSER_VSID } from "./constants"
 
 /**
- * ViewBinding GC driven by server authority.
- *
- * The server tells which views it released (`releasedViews`, in any message), and which are active (`activeViews`, in
- * the answer to a handshake on a started session, with every view whole).
- * The client removes from the viewMap any view that:
- *   1. is NOT in the server's list
- *   2. is NOT mounted (no active bindView)
+ * Drops the bindings of the views the server let go of. The server says which it released (`releasedViews`, in any
+ * message) and, once after a reconnection or in the answer that starts a session made again, which it still has
+ * (`activeViews`). A view on screen when it is released is dropped as soon as it leaves the screen; one the server sends
+ * again (a session made anew hands out the ids of the one before) is alive, whatever the server said before.
  */
 export class ViewGarbageCollector {
   private readonly app: ScopeCoordinator
+  /** The views on screen now. */
   private readonly mountedViews = new Set<string>()
+  /** The views the server let go of that were still on screen: dropped when they leave it. */
+  private readonly releasedByServer = new Set<string>()
 
   constructor(app: ScopeCoordinator) {
     this.app = app
   }
 
+  /** The view is on screen. */
   mount(vsid: string) {
     this.mountedViews.add(vsid)
   }
 
+  /** The view left the screen: dropped now if the server let go of it meanwhile. */
   unmount(vsid: string) {
     this.mountedViews.delete(vsid)
+    if (this.releasedByServer.delete(vsid)) {
+      this.app.viewMap.delete(vsid)
+    }
   }
 
-  /**
-   * Removes specific views the server has released .
-   * Only removes a view that is not mounted.
-   */
-  release(releasedViews: string[]) {
-    for (const vsid of releasedViews) {
-      if (!this.mountedViews.has(vsid)) {
+  /** The server let go of these views (`releasedViews`): each one is dropped now, or as soon as it leaves the screen. */
+  released(vsids: string[]) {
+    for (const vsid of vsids) {
+      if (this.mountedViews.has(vsid)) {
+        this.releasedByServer.add(vsid)
+      } else {
         this.app.viewMap.delete(vsid)
       }
     }
   }
 
   /**
-   * Full reconciliation: removes any view not listed by the server
-   * and not mounted (full sweep).
+   * The views the server still has (`activeViews`). A view it does not list was released while the socket was down, its
+   * `releasedViews` lost with that socket, or belonged to the session before the one made again: it is released now.
    */
-  sweep(activeViews: string[]) {
-    const serverActive = new Set(activeViews)
+  active(vsids: string[]) {
+    const alive = new Set(vsids)
+    this.released([...this.app.viewMap.keys()].filter((vsid) => vsid !== BROWSER_VSID && !alive.has(vsid)))
+  }
 
-    for (const vsid of this.app.viewMap.keys()) {
-      if (!serverActive.has(vsid) && !this.mountedViews.has(vsid)) {
-        this.app.viewMap.delete(vsid)
-      }
-    }
+  /** The server sent this view: it is alive, whatever it said before. */
+  sent(vsid: string) {
+    this.releasedByServer.delete(vsid)
   }
 }

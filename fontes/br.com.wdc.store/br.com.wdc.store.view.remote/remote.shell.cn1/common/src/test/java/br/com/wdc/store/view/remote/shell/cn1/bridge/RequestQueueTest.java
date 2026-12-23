@@ -39,7 +39,7 @@ class RequestQueueTest {
         Map<String, Object> hello = queue.hello("/", "key", 2);
         assertEquals(-1L, hello.get("requestId"));
         assertEquals(Boolean.TRUE, hello.get("newPage"));
-        assertEquals(Boolean.TRUE, hello.get("ping"));
+        assertFalse(hello.containsKey("ping"));
         assertFalse(hello.containsKey("event"));
 
         queue.handshakeAnswered(-1);

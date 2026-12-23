@@ -27,6 +27,9 @@ public abstract class ScopeEvent {
 
     private final List<FormParam<?>> params;
 
+    /** Whether a remote view fires it without the user; set only by the scope's declaration. */
+    private volatile boolean silent;
+
     /** What the event does, as its subclass types it; {@code null} while no presenter binds it. Read once per use. */
     private volatile Object body;
 
@@ -49,6 +52,18 @@ public abstract class ScopeEvent {
     /** The values it reads from the form data, in order: each with its name and whether the client ciphers it. */
     public final List<FormParam<?>> formParams() {
         return params;
+    }
+
+    /**
+     * Whether a remote view fires it without the user ({@code silent()} on the declaration): what the view measured, as
+     * how many rows fit. It goes as any other, but the page does not show itself busy waiting for its answer.
+     */
+    public final boolean isSilent() {
+        return silent;
+    }
+
+    final void markSilent() {
+        this.silent = true;
     }
 
     /** Whether a presenter bound it: one no presenter bound does nothing but leave a trace. */

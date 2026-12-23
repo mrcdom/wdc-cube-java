@@ -29,7 +29,7 @@ final class Handshake {
     }
 
     /**
-     * The first message of a connection: {@code {"requestId", "ping": true, "clientKey", "protocol": 2, "path",
+     * The first message of a connection: {@code {"requestId", "clientKey", "protocol": 2, "path",
      * "newPage"}}, nothing else.
      *
      * @param lastAnswered the last request the page saw answered, {@code -1} when none
@@ -40,7 +40,6 @@ final class Handshake {
     static Map<String, Object> hello(long lastAnswered, boolean newPage, String path, String clientKey) {
         var message = new LinkedHashMap<String, Object>();
         message.put("requestId", lastAnswered);
-        message.put("ping", true);
         message.put("clientKey", clientKey);
         message.put("protocol", PROTOCOL);
         message.put("path", path != null ? path : "");

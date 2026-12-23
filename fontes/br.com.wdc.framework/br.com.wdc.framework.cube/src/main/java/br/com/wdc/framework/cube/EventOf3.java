@@ -16,6 +16,15 @@ public final class EventOf3<T, U, V> extends ScopeEvent implements ActionOf3<T, 
         super(owner, code, List.of(first, second, third));
     }
 
+    /**
+     * Marks it as fired by a remote view without the user ({@link #isSilent()}):
+     * {@code eventOf(3, FormParam.asInt("p.capacity")).silent()}.
+     */
+    public EventOf3<T, U, V> silent() {
+        markSilent();
+        return this;
+    }
+
     /** What the event does, once. */
     public void bind(ThrowingTriConsumer<T, U, V> body) {
         bindBody(body);

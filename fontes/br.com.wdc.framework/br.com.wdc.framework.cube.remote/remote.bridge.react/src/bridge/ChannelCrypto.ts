@@ -192,12 +192,13 @@ export class NobleChannelCrypto implements ChannelCrypto {
       deriveKey: async (peerPublicKey, appId) => {
         const peer = decodeSpki(Base64.decode(peerPublicKey))
         // The compressed shared point is 0x02/0x03 ‖ x: the x-coordinate is what ECDH gives.
-        const shared = p256.getSharedSecret(secretKey, peer, true).slice(1)
+        const point = p256.getSharedSecret(secretKey, peer, true)
+        const shared = point.subarray(1)
         const { salt, info } = hkdfInputs(appId)
         try {
           return await this.importKey(await this.hkdfSha256(shared, salt, info, KEY_LENGTH))
         } finally {
-          shared.fill(0)
+          point.fill(0)
         }
       },
     }

@@ -353,6 +353,12 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 				submitEvent(vsid, code, form);
 			}
 
+			/** The shell shows no busy state: it goes as any other. */
+			@Override
+			public void sendSilent(int code, Map<String, Object> form) {
+				send(code, form);
+			}
+
 			/** The text, ciphered with the key of the socket its request goes on. */
 			@Override
 			public Object secret(String clearText) {

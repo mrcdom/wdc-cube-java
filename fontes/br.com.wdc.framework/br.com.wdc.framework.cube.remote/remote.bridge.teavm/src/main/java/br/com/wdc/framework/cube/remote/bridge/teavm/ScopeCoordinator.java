@@ -261,20 +261,21 @@ public class ScopeCoordinator {
      * opened at, which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address
      * is a new entry; the address the page is at already, none.
      */
-    void showAddress(String uri, boolean replace) {
+    boolean showAddress(String uri, boolean replace) {
         path = uri;
         boolean first = firstAddressDue;
         firstAddressDue = false;
         persistUri(uri);
         var hash = "#" + uri;
         if (hash.equals(browser.locationHash())) {
-            return;
+            return false;
         }
         if (replace || first) {
             browser.replaceHash(hash);
         } else {
             browser.pushHash(hash);
         }
+        return true;
     }
 
     /**
@@ -355,6 +356,7 @@ public class ScopeCoordinator {
                 var vsidObj = map.get("#");
                 if (vsidObj instanceof String vsid) {
                     ViewBinding viewScope = viewMap.computeIfAbsent(vsid, ViewBinding::new);
+                    viewGarbageCollector.sent(vsid);
 
                     if (ensureViewInstance(vsid)) {
                         if (created == null) {

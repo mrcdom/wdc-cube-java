@@ -50,6 +50,12 @@ abstract class BaseViewState<T extends BaseView> extends State<T> {
     coordinator.submit(widget.vsid, eventId);
   }
 
+  /// Submits an event the view fires without the user (what it measured):
+  /// the page does not show itself busy waiting for its answer.
+  void submitSilent(int eventId) {
+    coordinator.submitSilent(widget.vsid, eventId);
+  }
+
   /// Sets a form field value before submitting.
   void setFormField(String fieldName, dynamic value) {
     coordinator.setFormField(widget.vsid, fieldName, value);

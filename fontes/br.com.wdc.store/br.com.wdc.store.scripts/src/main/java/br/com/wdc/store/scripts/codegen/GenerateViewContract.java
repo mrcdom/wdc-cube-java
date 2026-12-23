@@ -139,8 +139,11 @@ public final class GenerateViewContract {
         }
     }
 
-    /** One event: the field that holds it, its code, its doc and the values it sends. */
-    public record EventContract(String field, int code, String doc, List<WireParam> values) {
+    /**
+     * One event: the field that holds it, its code, its doc, the values it sends, and whether the view fires it without
+     * the user ({@code silent}: it goes without showing the page busy).
+     */
+    public record EventContract(String field, int code, String doc, List<WireParam> values, boolean silent) {
 
         /** The form data names it reads, in order. */
         public List<String> params() {
@@ -326,7 +329,7 @@ public final class GenerateViewContract {
                 var field = fieldOf(type, declared.field());
                 events.add(new EventContract(declared.field(), declared.code(),
                         model.docOf(field.getDeclaringClass(), field.getName()),
-                        model.paramsOf(field, declared.params(), declared.ciphered())));
+                        model.paramsOf(field, declared.params(), declared.ciphered()), declared.silent()));
             }
             events.sort(Comparator.comparingInt(EventContract::code));
             out.add(new ScopeContract(type, classId, model.docOf(type), List.copyOf(events), model.stateOf(type)));
@@ -605,7 +608,8 @@ public final class GenerateViewContract {
                             .append("(vsid, \"").append(value.name()).append("\", ").append(value.argument())
                             .append(")\n");
                 }
-                out.append("    bridge.submit(vsid, ").append(event.code()).append(")\n");
+                out.append("    bridge.").append(event.silent() ? "submitSilent" : "submit").append("(vsid, ")
+                        .append(event.code()).append(")\n");
                 out.append("  }\n");
             }
             out.append("}\n");
@@ -732,7 +736,8 @@ public final class GenerateViewContract {
                     out.append("    view.").append(value.ciphered() ? "setSecretFormField" : "setFormField")
                             .append("('").append(value.name()).append("', ").append(value.argument()).append(");\n");
                 }
-                out.append("    view.submit(").append(event.code()).append(");\n");
+                out.append("    view.").append(event.silent() ? "submitSilent" : "submit").append('(')
+                        .append(event.code()).append(");\n");
                 out.append("  }\n");
             }
             out.append("}\n");
@@ -898,6 +903,12 @@ public final class GenerateViewContract {
                         /** Sends the event of the given code with its form data. */
                         void send(int code, Map<String, Object> form);
 
+                        /**
+                         * Sends an event the view fires without the user (what it measured): the page does not show
+                         * itself busy waiting for its answer. A client with no busy state sends it as any other.
+                         */
+                        void sendSilent(int code, Map<String, Object> form);
+
                         /** What goes in the form data for a text the client ciphers with the key of its connection. */
                         Object secret(String clearText);
                     }
@@ -1030,7 +1041,8 @@ public final class GenerateViewContract {
                         .append(value.ciphered() ? "sink.secret(" + value.argument() + ")" : value.argument())
                         .append(");\n");
             }
-            out.append(indent).append("    sink.send(").append(event.code()).append(", form);\n");
+            out.append(indent).append("    sink.").append(event.silent() ? "sendSilent" : "send").append('(')
+                    .append(event.code()).append(", form);\n");
             out.append(indent).append("}\n");
         }
         out.append("    }\n");

@@ -56,6 +56,12 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
             this.form = form;
         }
 
+        /** The probe shows no busy state: it goes as any other. */
+        @Override
+        public void sendSilent(int code, Map<String, Object> form) {
+            send(code, form);
+        }
+
         @Override
         public Object secret(String clearText) {
             return HostClient.secret(clearText);

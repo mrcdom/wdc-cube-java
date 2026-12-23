@@ -22,7 +22,7 @@ public class ClientProtocolTest {
         var harness = new ClientHarness();
         harness.start("", false, Map.of());
         assertNotNull(harness.nextSent()); // the handshake
-        harness.receive(Map.of("requestId", -1, "ping", true, "serverKey", "$serverKey", "protocol", 2));
+        harness.receive(Map.of("requestId", -1, "serverKey", "$serverKey", "protocol", 2));
         var start = harness.nextSent();
         assertEquals(List.of(BROWSER + ":-1"), start.get("event"));
         harness.receive(Map.of("requestId", start.get("requestId")));
@@ -46,7 +46,7 @@ public class ClientProtocolTest {
         harness.awaitReconnect();
         var hello = harness.nextSent();
         assertEquals(first - 1, requestIdOf(hello)); // the last one answered: the start
-        harness.receive(Map.of("requestId", first, "ping", true, "serverKey", "$serverKey", "protocol", 2));
+        harness.receive(Map.of("requestId", first, "serverKey", "$serverKey", "protocol", 2));
 
         var again = harness.nextSent();
         assertEquals(second, requestIdOf(again));
@@ -60,7 +60,7 @@ public class ClientProtocolTest {
         harness.closeSocket(1006);
         harness.awaitReconnect();
         harness.nextSent();
-        harness.receive(Map.of("requestId", 1000, "ping", true, "serverKey", "$serverKey", "protocol", 2));
+        harness.receive(Map.of("requestId", 1000, "serverKey", "$serverKey", "protocol", 2));
 
         harness.client.submit(VIEW, 1);
         assertTrue(requestIdOf(harness.nextSent()) > 1000);
@@ -73,7 +73,7 @@ public class ClientProtocolTest {
         harness.awaitReconnect();
         harness.nextSent();
         int before = harness.socket.sent.size();
-        harness.receive(Map.of("requestId", 0, "ping", true, "serverKey", "$serverKey", "protocol", 2));
+        harness.receive(Map.of("requestId", 0, "serverKey", "$serverKey", "protocol", 2));
         harness.page.runUntilIdle();
 
         assertEquals(before + 1, harness.socket.sent.size());

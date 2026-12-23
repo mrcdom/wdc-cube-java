@@ -201,18 +201,21 @@ class ScopeCoordinator {
   /// Shows [uri], the host's address, as the page's: the first one of the
   /// page and the answer to a Back or Forward ([replace]) take the place of
   /// the browser's entry, any other is a new entry, and the address the page
-  /// is at already adds none.
-  void showAddress(String uri, {required bool replace}) {
+  /// is at already adds none. Answers whether the browser's address changed.
+  bool showAddress(String uri, {required bool replace}) {
     path = uri;
     final history = this.history;
+    var changed = false;
     if (history != null && history.address != uri) {
       if (replace) {
         history.replace(uri);
       } else {
         history.push(uri);
       }
+      changed = true;
     }
     onUriChanged(uri);
+    return changed;
   }
 
   /// Moves to another session id — after the host closed with 4001 and the
@@ -239,6 +242,7 @@ class ScopeCoordinator {
         viewBinding = ViewBinding(vsid);
         viewMap[vsid] = viewBinding;
       }
+      viewGarbageCollector.sent(vsid);
       if (scope[scopePatchKey] == true) {
         viewBinding.mergeValues(scope);
       } else {

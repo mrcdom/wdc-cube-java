@@ -15,6 +15,15 @@ public final class Event extends ScopeEvent implements Action {
         super(owner, code, List.of());
     }
 
+    /**
+     * Marks it as fired by a remote view without the user ({@link #isSilent()}):
+     * {@code eventOf(3, FormParam.asInt("p.capacity")).silent()}.
+     */
+    public Event silent() {
+        markSilent();
+        return this;
+    }
+
     /** Whether the body runs as it comes, outside the turn of the actions ({@link #bindUnguarded}). */
     private volatile boolean unguarded;
 

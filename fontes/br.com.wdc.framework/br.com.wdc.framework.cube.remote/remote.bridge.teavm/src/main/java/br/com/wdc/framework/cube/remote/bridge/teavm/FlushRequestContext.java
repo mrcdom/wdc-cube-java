@@ -1,7 +1,9 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +62,14 @@ public class FlushRequestContext {
     private Browser.Socket socket;
     private final Map<Long, Map<String, Object>> requestMap = new LinkedHashMap<>();
     private final Set<Long> userRequestIds = new HashSet<>();
+    /**
+     * The step of the user's each message belongs to: {@code true} when it ends the step (it answers the user's first
+     * request still open), {@code false} when it comes during it (an action's progress). A message outside a step has
+     * none.
+     */
+    private final Map<Map<String, Object>, Boolean> stepEnds = new IdentityHashMap<>();
+    /** Whether the step of the user's that runs already made its entry in the browser's history. */
+    private boolean stepAddressShown;
 
     long lastSentRequestId = -1;
     long requestCount = 0;
@@ -430,6 +440,8 @@ public class FlushRequestContext {
         stopKeepAliveChecks();
         cancelPendingKeepAlive();
         userRequestIds.clear();
+        stepEnds.clear();
+        stepAddressShown = false;
         setSubmitting(false);
         app.reconnectController.close();
         app.showStopped(message);
@@ -495,6 +507,8 @@ public class FlushRequestContext {
         stopKeepAliveChecks();
         cancelPendingKeepAlive();
         userRequestIds.clear();
+        stepEnds.clear();
+        stepAddressShown = false;
         setSubmitting(false);
     }
 
@@ -531,7 +545,11 @@ public class FlushRequestContext {
             app.reconnectController.reset();
         }
 
-        dropAnswered(Handshake.answeredRequestId(response));
+        long answered = Handshake.answeredRequestId(response);
+        if (!userRequestIds.isEmpty() && answered >= 0) {
+            stepEnds.put(response, Collections.min(userRequestIds) <= answered);
+        }
+        dropAnswered(answered);
         hold(response);
 
         // what the host changed in the page's storage: kept as it comes, also while the drawing is held
@@ -598,11 +616,20 @@ public class FlushRequestContext {
     private void draw(Map<String, Object> response) {
         // while a Back or Forward waits for its answer, the browser is at the entry the user went to: an address from
         // before that answer (the one the answer to a handshake brings) changes nothing
+        Boolean step = stepEnds.remove(response);
         if (response.get("uri") instanceof String uri
                 && (historyRequestId < 0 || Handshake.answeredRequestId(response) >= historyRequestId)) {
-            // the page's first address, and the answer to a Back, take the place of the browser's entry
-            app.showAddress(uri, historyRequestId >= 0);
+            // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
+            // address of a step after the one that made its entry (an action's progress, and then its answer): one
+            // entry per step
+            boolean replace = historyRequestId >= 0 || (step != null && stepAddressShown);
+            if (app.showAddress(uri, replace) && step != null) {
+                stepAddressShown = true;
+            }
             historyRequestId = -1;
+        }
+        if (Boolean.TRUE.equals(step)) {
+            stepAddressShown = false;
         }
 
         if (response.get("scopes") instanceof List<?> list) {
@@ -611,11 +638,11 @@ public class FlushRequestContext {
 
         // after the scopes that let go of them
         if (response.get("releasedViews") instanceof List<?> releasedList) {
-            app.viewGarbageCollector.release((List<String>) releasedList);
+            app.viewGarbageCollector.released(releasedList);
         }
 
         if (response.get("activeViews") instanceof List<?> activeList) {
-            app.viewGarbageCollector.sweep((List<String>) activeList);
+            app.viewGarbageCollector.active(activeList);
         }
     }
 

@@ -12,6 +12,12 @@ public final class ViewContract {
         /** Sends the event of the given code with its form data. */
         void send(int code, Map<String, Object> form);
 
+        /**
+         * Sends an event the view fires without the user (what it measured): the page does not show
+         * itself busy waiting for its answer. A client with no busy state sends it as any other.
+         */
+        void sendSilent(int code, Map<String, Object> form);
+
         /** What goes in the form data for a text the client ciphers with the key of its connection. */
         Object secret(String clearText);
     }

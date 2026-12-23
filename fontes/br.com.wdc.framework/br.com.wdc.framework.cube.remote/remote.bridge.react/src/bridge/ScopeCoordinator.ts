@@ -251,6 +251,7 @@ export class ScopeCoordinator {
         continue
       }
       const vsid = scope["#"]
+      this.viewGarbageCollector.sent(vsid)
 
       const viewBinding = this.viewBinding(vsid)
       if (scope[PATCH] === true) {

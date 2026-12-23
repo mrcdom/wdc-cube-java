@@ -123,4 +123,20 @@ public class ViewContractTest {
         assertTrue(values.stream().anyMatch(value -> value.name().equals("p.password") && value.ciphered()));
         assertTrue(values.stream().anyMatch(value -> value.name().equals("p.userName") && !value.ciphered()));
     }
+
+    @Test
+    public void whatTheViewMeasures_goesSilent_andWhatTheUserDoesDoesNot() {
+        var output = GenerateViewContract.render(FONTES).files();
+        var react = output.entrySet().stream()
+                .filter(e -> e.getKey().toString().endsWith("generated/contract/presenter/restricted/home/HomeScope.ts"))
+                .map(java.util.Map.Entry::getValue)
+                .findFirst()
+                .orElseThrow();
+        var capacity = react.substring(react.indexOf("onItemSizeCapacityChanged = ("));
+        capacity = capacity.substring(0, capacity.indexOf("\n  }"));
+        assertTrue(capacity, capacity.contains("bridge.submitSilent(vsid, 3)"));
+        var page = react.substring(react.indexOf("onPageChange = ("));
+        page = page.substring(0, page.indexOf("\n  }"));
+        assertTrue(page, page.contains("bridge.submit(vsid, 2)"));
+    }
 }

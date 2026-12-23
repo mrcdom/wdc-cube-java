@@ -66,7 +66,8 @@ public class ClientConformanceTest {
      * user's): a Java client has no browser history to check them against. Its address is the last {@code uri} the
      * host sent, and {@link HostClient#navigate} moves it as a Back does.
      */
-    private static final Set<String> NO_BROWSER_HISTORY = Set.of("14-history.json", "15-back-across-a-drop.json");
+    private static final Set<String> NO_BROWSER_HISTORY = Set.of("14-history.json", "15-back-across-a-drop.json",
+            "19-progress-address.json", "20-progress-address-across-a-drop-and-two-steps.json");
 
     @Parameters(name = "{0}")
     public static Collection<Object[]> fixtures() throws IOException {

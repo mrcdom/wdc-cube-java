@@ -148,10 +148,20 @@ public abstract class AbstractRemoteView implements RemoteView {
 
         @Override
         public void send(int code, Map<String, Object> form) {
+            putForm(form);
+            submit(code);
+        }
+
+        @Override
+        public void sendSilent(int code, Map<String, Object> form) {
+            putForm(form);
+            ScopeCoordinator.INSTANCE.submitSilent(vsid, code);
+        }
+
+        private void putForm(Map<String, Object> form) {
             for (var entry : form.entrySet()) {
                 ScopeCoordinator.INSTANCE.setFormField(vsid, entry.getKey(), entry.getValue());
             }
-            submit(code);
         }
 
         @Override

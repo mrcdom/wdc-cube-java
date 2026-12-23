@@ -16,6 +16,15 @@ public final class EventOf2<T, U> extends ScopeEvent implements ActionOf2<T, U> 
         super(owner, code, List.of(first, second));
     }
 
+    /**
+     * Marks it as fired by a remote view without the user ({@link #isSilent()}):
+     * {@code eventOf(3, FormParam.asInt("p.capacity")).silent()}.
+     */
+    public EventOf2<T, U> silent() {
+        markSilent();
+        return this;
+    }
+
     /** What the event does, once. */
     public void bind(ThrowingBiConsumer<T, U> body) {
         bindBody(body);

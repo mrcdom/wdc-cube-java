@@ -57,9 +57,9 @@ test("requests made before the handshake answer wait, and go out after it in ord
   app.submit("aaaaaaaaaaaa:1", 4)
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(socket.sent.map((message) => Object.keys(message).sort())).toEqual([
-    ["clientKey", "newPage", "path", "ping", "protocol", "requestId"],
+    ["clientKey", "newPage", "path", "protocol", "requestId"],
   ])
-  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, ping: true, protocol: 2 })
+  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, protocol: 2 })
 
   const hello = socket.sent[0]
   const host = new HostKeys()
@@ -124,7 +124,7 @@ test("a storage value that does not authenticate is refused, the others are kept
   expect(app.persistentStore.get("forged")).toBeNull()
 })
 
-test("no ping goes out before the handshake answer", async () => {
+test("no keep-alive goes out before the handshake answer", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] })
   try {
     const app = newApp()

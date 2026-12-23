@@ -1,8 +1,10 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -199,8 +201,23 @@ public class GuardedActionTest {
         var declared = DeclaredEvents.of(FormScope.class);
         assertEquals(List.of(1, 2, 3, 4, 5), List.copyOf(declared.keySet()));
         assertEquals(List.of("p.id", "p.qty", "p.note"), declared.get(5).params());
-        assertEquals(new DeclaredEvents.Declared("onModify", 3, List.of("p.id", "p.qty"), Set.of()), declared.get(3));
+        assertEquals(new DeclaredEvents.Declared("onModify", 3, List.of("p.id", "p.qty"), Set.of(), false),
+                declared.get(3));
         assertEquals("the client ciphers the secret", Set.of("p.secret"), declared.get(4).ciphered());
+    }
+
+    static class MeasuringScope extends Scope {
+        public final EventOf<Integer> onMeasured = eventOf(1, FormParam.asInt("p.capacity"))
+                .silent();
+        public final Event onClick = event(2);
+    }
+
+    @Test
+    public void anEventTheViewFiresWithoutTheUser_isDeclaredSilent() {
+        var declared = DeclaredEvents.of(MeasuringScope.class);
+        assertTrue("what the view measured goes silent", declared.get(1).silent());
+        assertFalse("a click is the user's", declared.get(2).silent());
+        assertTrue(new MeasuringScope().onMeasured.isSilent());
     }
 
     static class TwoOnOneCode extends Scope {

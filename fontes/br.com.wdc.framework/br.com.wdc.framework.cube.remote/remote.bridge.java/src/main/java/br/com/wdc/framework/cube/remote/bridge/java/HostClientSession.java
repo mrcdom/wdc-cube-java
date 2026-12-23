@@ -302,7 +302,6 @@ final class HostClientSession {
         }
         var hello = new LinkedHashMap<String, Object>();
         hello.put("requestId", lastProcessedId);
-        hello.put("ping", true);
         hello.put("newPage", !pageAnswered);
         hello.put("path", path);
         hello.put("clientKey", ChannelCrypto.encodePublicKey(keyPair.getPublic()));
@@ -715,6 +714,15 @@ final class HostClientSession {
                 released.add(String.valueOf(vsid));
             }
             scopeMap.applyReleased(released);
+        }
+        // the views the host still has, after a reconnection or in the answer that starts a session made again: any
+        // other was released while the socket was down, or belonged to the session before
+        if (message.get("activeViews") instanceof List<?> list) {
+            var alive = new ArrayList<String>();
+            for (Object vsid : list) {
+                alive.add(String.valueOf(vsid));
+            }
+            scopeMap.applyActive(alive, BROWSER_VSID);
         }
 
         var storage = message.get("storage") instanceof Map<?, ?> m ? (Map<String, Object>) m : null;

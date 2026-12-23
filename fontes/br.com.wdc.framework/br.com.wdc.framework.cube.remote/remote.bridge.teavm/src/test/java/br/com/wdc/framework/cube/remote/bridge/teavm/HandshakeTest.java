@@ -14,7 +14,7 @@ public class HandshakeTest {
     public void helloCarriesTheLastAnswerTheNewPageTheAddressTheVersionAndTheKey() {
         var hello = Handshake.hello(-1, true, "start?sign=a", "MFkw");
 
-        assertEquals("{\"requestId\":-1,\"ping\":true,\"clientKey\":\"MFkw\",\"protocol\":2,"
+        assertEquals("{\"requestId\":-1,\"clientKey\":\"MFkw\",\"protocol\":2,"
                 + "\"path\":\"start?sign=a\",\"newPage\":true}", JsonParser.stringify(hello));
         assertFalse(hello.containsKey("event"));
         assertFalse(hello.containsKey("storage"));
@@ -32,7 +32,7 @@ public class HandshakeTest {
     @Test
     public void theAnsweredRequestIdIsMinusOneWhenTheMessageNamesNone() {
         assertEquals(40L, Handshake.answeredRequestId(JsonParser.parseObject("{\"requestId\":40}")));
-        assertEquals(-1L, Handshake.answeredRequestId(JsonParser.parseObject("{\"ping\":true}")));
+        assertEquals(-1L, Handshake.answeredRequestId(JsonParser.parseObject("{\"protocol\":2}")));
     }
 
     @Test

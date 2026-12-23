@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -86,6 +87,15 @@ public final class ScopeMap {
     public void applyReleased(List<String> releasedIds) {
         if (releasedIds == null) return;
         releasedIds.forEach(map::remove);
+    }
+
+    /**
+     * Keeps only the views listed in the server {@code "activeViews"} array, and {@code kept}, the browser view, which
+     * the client keeps itself.
+     */
+    public void applyActive(List<String> activeIds, String kept) {
+        var alive = new HashSet<>(activeIds);
+        map.keySet().removeIf(id -> !id.equals(kept) && !alive.contains(id));
     }
 
     /**

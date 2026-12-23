@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -18,7 +19,7 @@ import 'scope_coordinator.dart';
 /// host's messages, and tracking the "submitting" state.
 ///
 /// On each connection the first message is the handshake
-/// `{"requestId", "ping": true, "newPage", "path", "clientKey", "protocol": 2}`;
+/// `{"requestId", "newPage", "path", "clientKey", "protocol": 2}`;
 /// nothing else goes out before the host answers it with its `serverKey`.
 /// Right after the answer the first message goes: the requests that waited,
 /// or a keep-alive when none did, with what the client keeps (`storage`).
@@ -55,6 +56,15 @@ class FlushRequestContext {
   Timer? _submittingTimer;
   Timer? _submittingTimeout;
   final Set<int> _userRequestIds = {};
+
+  /// The step of the user's each message belongs to: `true` when it ends the
+  /// step (it answers the user's first request still open), `false` when it
+  /// comes during it (an action's progress). A message outside a step has none.
+  final Expando<bool> _stepEnds = Expando<bool>();
+
+  /// Whether the step of the user's that runs already made its entry in the
+  /// browser's history: its later addresses take that entry's place.
+  bool _stepAddressShown = false;
 
   /// The messages held since one that followed a step of the user's and said
   /// more is coming (`"pending": true` with a `uri`), in the order they came;
@@ -98,6 +108,7 @@ class FlushRequestContext {
   void newPage() {
     _requestMap.clear();
     _userRequestIds.clear();
+    _stepAddressShown = false;
     _requestCount = 0;
     _lastSentRequestId = -1;
     _lastProcessedId = -1;
@@ -186,7 +197,6 @@ class FlushRequestContext {
           channel.sink.add(
             jsonEncode({
               'requestId': _lastProcessedId,
-              'ping': true,
               'newPage': !_pageAnswered,
               'path': app.path,
               'clientKey': app.dataSecurity.beginHandshake(),
@@ -299,6 +309,7 @@ class FlushRequestContext {
     _stopKeepAliveChecks();
     _cancelPendingKeepAlive();
     _userRequestIds.clear();
+    _stepAddressShown = false;
     _stopSubmitting();
   }
 
@@ -336,6 +347,9 @@ class FlushRequestContext {
     // What was sent and not answered stays queued: it goes again after the
     // next handshake, less what its answer says the host already ran.
     _userRequestIds.clear();
+    // The step that ran ends here: its requests go again, and their answers
+    // make no step of their own.
+    _stepAddressShown = false;
     _stopSubmitting();
     if (!app.isOutdated) {
       app.reconnectController.reconnect(cause);
@@ -356,6 +370,9 @@ class FlushRequestContext {
 
     final answered = response['requestId'];
     if (answered is int) {
+      if (_userRequestIds.isNotEmpty) {
+        _stepEnds[response] = _userRequestIds.reduce(min) <= answered;
+      }
       _acknowledge(answered);
     }
     _receive(response);
@@ -408,6 +425,7 @@ class FlushRequestContext {
   }
 
   void _applyMessage(Map<String, dynamic> response) {
+    final step = _stepEnds[response];
     final uri = response['uri'];
     if (uri is String) {
       // While a Back or Forward waits for its answer, the browser is at the
@@ -417,11 +435,22 @@ class FlushRequestContext {
       final requestId = response['requestId'];
       if (back == null || (requestId is int && requestId >= back)) {
         // The page's first address, and the answer to a Back, take the place
-        // of the browser's entry.
-        app.showAddress(uri, replace: back != null || app.firstAddressDue);
+        // of the browser's entry; so does every address of a step after the
+        // one that made its entry (an action's progress, and then its
+        // answer): one entry per step.
+        final replace =
+            back != null ||
+            app.firstAddressDue ||
+            (step != null && _stepAddressShown);
+        if (app.showAddress(uri, replace: replace) && step != null) {
+          _stepAddressShown = true;
+        }
         app.firstAddressDue = false;
         _historyRequestId = null;
       }
+    }
+    if (step == true) {
+      _stepAddressShown = false;
     }
 
     if (response['storage'] != null) {
@@ -434,12 +463,12 @@ class FlushRequestContext {
 
     // After the scopes that let go of them.
     if (response['releasedViews'] != null) {
-      app.viewGarbageCollector.release(
+      app.viewGarbageCollector.released(
         response['releasedViews'] as List<dynamic>,
       );
     }
     if (response['activeViews'] != null) {
-      app.viewGarbageCollector.sweep(response['activeViews'] as List<dynamic>);
+      app.viewGarbageCollector.active(response['activeViews'] as List<dynamic>);
     }
   }
 

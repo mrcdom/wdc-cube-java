@@ -52,6 +52,15 @@ export class FlushRequestContext {
   private submittingTimer = 0
   private submittingTimeout = 0
   private readonly userRequestIds = new Set<number>()
+  /**
+   * The step of the user's each message came in: `in` while one runs (an action's progress), `ends` for the message that
+   * answers it. Each request of the user's is a step: two clicks before an answer are two, and the answer to the first
+   * ends its step. Taken as the message arrives, before its answered requests are dropped, and read when it is drawn,
+   * which a hold may delay.
+   */
+  private readonly steps = new WeakMap<HostMessage, "in" | "ends">()
+  /** The running step has made a new entry in the browser's history: its later addresses take the place of it. */
+  private stepAddressShown = false
   /** The connection is open and waits for the host's answer to its handshake: nothing else may go out. */
   private handshaking = false
   /**
@@ -230,6 +239,8 @@ export class FlushRequestContext {
       this.releaseHeldLater(this.held)
       this.stopKeepAliveChecks()
       this.userRequestIds.clear()
+      // the step that ran ends here: its requests go again, and their answers make no step of their own
+      this.stepAddressShown = false
       this.stopSubmitting()
       if (!this.outdated) {
         app.reconnectController.reconnect(cause)
@@ -247,7 +258,6 @@ export class FlushRequestContext {
             socket.send(
               JSON.stringify({
                 requestId: this.lastProcessedId,
-                ping: true,
                 newPage: !this.pageAnswered,
                 path: app.path,
                 clientKey,
@@ -385,6 +395,10 @@ export class FlushRequestContext {
       app.reconnectController.reset()
     }
 
+    if (this.userRequestIds.size > 0 && typeof response.requestId === "number") {
+      this.steps.set(response, Math.min(...this.userRequestIds) <= response.requestId ? "ends" : "in")
+    }
+
     if (this.held) {
       this.held.push(response)
       if (response.pending !== true) {
@@ -463,12 +477,20 @@ export class FlushRequestContext {
     // while a Back or Forward waits for its answer, the browser is at the entry the user went to: an address from
     // before that answer (the one the answer to a handshake brings) changes nothing
     const back = this.historyRequestId
+    const step = this.steps.get(response)
     if (response.uri && (back === null || (typeof response.requestId === "number" && response.requestId >= back))) {
       app.path = response.uri
-      // the page's first address, and the answer to a Back, take the place of the browser's entry
-      showAddress(response.uri, back !== null || app.firstAddressDue)
+      // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every address
+      // of a step after the one that made its entry (an action's progress, and then its answer): one entry per step
+      const replace = back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
+      if (showAddress(response.uri, replace) && step !== undefined) {
+        this.stepAddressShown = true
+      }
       app.firstAddressDue = false
       this.historyRequestId = null
+    }
+    if (step === "ends") {
+      this.stepAddressShown = false
     }
 
     if (response.scopes) {
@@ -477,10 +499,10 @@ export class FlushRequestContext {
 
     // after the scopes that let go of them
     if (response.releasedViews) {
-      app.viewGarbageCollector.release(response.releasedViews)
+      app.viewGarbageCollector.released(response.releasedViews)
     }
     if (response.activeViews) {
-      app.viewGarbageCollector.sweep(response.activeViews)
+      app.viewGarbageCollector.active(response.activeViews)
     }
   }
 
@@ -595,16 +617,17 @@ export class FlushRequestContext {
  * Shows `uri` as the page's address. The page's first one and the answer to a Back or Forward take the place of the
  * browser's entry (`replace`): the first would otherwise leave behind the address the page was opened at, which Back
  * would revisit, and the answer to a Back is the entry the browser is at. Any other address is a new entry; the
- * address the page is at already, none.
+ * address the page is at already, none. Whether the address changed.
  */
-function showAddress(uri: string, replace: boolean) {
+function showAddress(uri: string, replace: boolean): boolean {
   const hash = `#${uri}`
   if (globalThis.location.hash === hash) {
-    return
+    return false
   }
   if (replace) {
     globalThis.history.replaceState(null, "", hash)
   } else {
     globalThis.history.pushState(null, "", hash)
   }
+  return true
 }

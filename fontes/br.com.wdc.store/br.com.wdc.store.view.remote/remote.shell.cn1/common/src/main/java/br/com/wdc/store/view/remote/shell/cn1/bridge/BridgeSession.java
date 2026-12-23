@@ -36,7 +36,7 @@ import com.codename1.ui.CN;
  * The wire is the remote protocol, version {@value #PROTOCOL} ({@code conformance/README.md} of the remote
  * framework). The page's requests are numbered from {@code 0} and wait in a {@link RequestQueue} until the host says
  * it ran them. Each connection starts with the handshake ({@link Cn1Crypto}): {@code {"requestId": <last answered>,
- * "ping": true, "newPage", "path", "clientKey", "protocol": 2}}, and nothing else goes out until the host answers with
+ * "newPage", "path", "clientKey", "protocol": 2}}, and nothing else goes out until the host answers with
  * its {@code serverKey}; both ends then hold the connection's AES-256 key, which ciphers the storage values and
  * sensitive parameters (e.g. the password). Right after the answer the first message goes, with the client storage:
  * the requests from the first one the host did not run — the page's start (event {@code -1} of the browser, with the
@@ -54,7 +54,7 @@ import com.codename1.ui.CN;
  * </p>
  *
  * <p>
- * Once the handshake is answered, the keep-alive goes every {@link #PING_INTERVAL_MS}: the server extends the
+ * Once the handshake is answered, the keep-alive goes every {@link #KEEP_ALIVE_INTERVAL_MS}: the server extends the
  * session's life and answers with the views it released ({@code releasedViews}), which the shell reconciles with the
  * views it has mounted.
  * </p>
@@ -79,7 +79,7 @@ public final class BridgeSession {
     private static final String INTENT_PREF = "wdc.lastIntent";
 
     /** How often the keep-alive goes to the server. */
-    private static final long PING_INTERVAL_MS = 15000L;
+    private static final long KEEP_ALIVE_INTERVAL_MS = 15000L;
 
     /** Connection and response timeout of {@code /api/session/init}. */
     private static final int SESSION_INIT_TIMEOUT_MS = 10000;
@@ -440,7 +440,7 @@ public final class BridgeSession {
                     }
                 });
             }
-        }, PING_INTERVAL_MS, PING_INTERVAL_MS);
+        }, KEEP_ALIVE_INTERVAL_MS, KEEP_ALIVE_INTERVAL_MS);
     }
 
     private synchronized void stopPinging() {

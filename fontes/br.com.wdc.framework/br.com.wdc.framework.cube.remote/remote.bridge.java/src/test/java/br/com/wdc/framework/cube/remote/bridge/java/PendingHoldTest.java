@@ -59,7 +59,7 @@ public class PendingHoldTest {
                 .getAsJsonObject();
         assertTrue(hello.has("clientKey"));
         var pair = ChannelCrypto.newKeyPair();
-        ws.send("{\"requestId\":-1,\"ping\":true,\"protocol\":2,\"serverKey\":\""
+        ws.send("{\"requestId\":-1,\"protocol\":2,\"serverKey\":\""
                 + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}");
         var start = JsonParser.parseString(sent.poll(5, TimeUnit.SECONDS))
                 .getAsJsonObject();

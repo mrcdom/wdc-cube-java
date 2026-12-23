@@ -155,7 +155,7 @@ public final class HomeScopeContract {
         public void onItemSizeCapacityChanged(Integer capacity) {
             Map<String, Object> form = new HashMap<String, Object>();
             form.put("p.capacity", capacity);
-            sink.send(3, form);
+            sink.sendSilent(3, form);
         }
     }
 

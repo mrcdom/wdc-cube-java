@@ -52,7 +52,7 @@ public class BrowserPresenterClient extends AbstractPresenterClient {
         return submit(1);
     }
 
-    /** Sends a keep-alive ping to extend the server session lifetime. */
+    /** Sends the keep-alive (the browser view's event 2) to extend the server session lifetime. */
     public HostResponse onKeepAlive() throws InterruptedException, TimeoutException {
         return submit(2);
     }

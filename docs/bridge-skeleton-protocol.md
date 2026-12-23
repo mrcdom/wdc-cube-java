@@ -448,10 +448,10 @@ The **server is the authority** over which views exist. The client never creates
 - **Release:** when a view is removed, its vsid is enqueued and sent as `releasedViews` in the next message, after its scopes.
 
 **On the client (view garbage collector):**
-- Keeps the set of currently **mounted** views (rendered in the UI tree).
-- `release(releasedViews)` — **eager GC (~15 s)**: removes from the local map each vsid released by the server that is **not** mounted.
-- `sweep(activeViews)` — **full sweep**, after a handshake on a started session: removes from the local map every vsid that is **not** in `activeViews` **and** is not mounted.
-- General rule: the client only removes a view if (1) it is not on the server's list **and** (2) it is not mounted. The Browser View is never removed.
+- Keeps the set of currently **mounted** views (rendered in the UI tree). The server is the authority on what lives: the client collects on no timer of its own.
+- `released(releasedViews)`: each vsid is removed from the local map now or, when it is mounted, as soon as it leaves the UI tree.
+- `active(activeViews)`, after a handshake on a started session or in the answer that starts a session made again: every vsid **not** listed is released as above.
+- `sent(vsid)`: a view the server sends is alive, whatever it said before (a session made anew hands out the ids of the one before). The Browser View is never removed.
 
 ---
 
@@ -466,7 +466,7 @@ Navigation is **server-driven** and the URL is **signed** to prevent the client 
 2. Recomputes `expected = sign("address", intent.toString())` and compares it in constant time.
 3. If the received signature ≠ expected → the URL was tampered with: the client's intent is **discarded** and the server navigates to its current state instead (the last place with the parameters the presenters publish; the root place when there is none), forcing a history update. This way, the client cannot forge navigation to arbitrary unsigned parameters/places.
 
-**Reflection in the history (browser):** the `uri` field is applied to the browser history as a hash (`#`): *replace* on the first URI response and on navigation coming from back/forward; *push* in all other cases. The shell derives the initial route from the URL hash at boot.
+**Reflection in the history (browser):** the `uri` field is applied to the browser history as a hash (`#`): *replace* on the first URI response and on navigation coming from back/forward; otherwise one entry per step of the user's: a step is a request of the user's, ended by the message that answers the first of them still open; its first new address is a *push*, and its later ones (an action's progress, then its answer) *replace* that entry. A dropped socket ends the step. An address that comes with no step running is a *push*. The shell derives the initial route from the URL hash at boot.
 
 ---
 
@@ -537,7 +537,7 @@ The first two keys are the bridge's own, kept outside any namespace. The session
 3. **Numbers its requests from `0`**, and says `"newPage": true` in its handshakes until one is answered: the host, which ran the requests of the page before under the same session, counts from the start again.
 4. **Security:** the secure storage is decrypted again using the at-rest encryption key persisted locally (which survives F5).
 5. **Reconnects the WebSocket** to `/dispatcher/{appId}`; on open, does the handshake (§6) with the address it is at, then sends the bootstrap `storage`, ciphered with the new connection key, in its first message.
-6. **Restores the route:** derives the `path` from the URL hash and submits `p.path` with event `-1`. The server responds with `uri`. The first address of the page and the answer to a Back or Forward take the place of the browser's entry (`replaceState`); any other is a new entry (`pushState`), and the address the page is at already adds none. While a Back or Forward waits for its answer, an address in a message that answers an earlier request changes nothing.
+6. **Restores the route:** derives the `path` from the URL hash and submits `p.path` with event `-1`. The server responds with `uri`. The first address of the page and the answer to a Back or Forward take the place of the browser's entry (`replaceState`); a step of the user's makes one entry (`pushState`), which its later addresses replace; and the address the page is at already adds none. While a Back or Forward waits for its answer, an address in a message that answers an earlier request changes nothing.
 
 ### 15.3 Sequence (Server Side)
 
@@ -577,10 +577,9 @@ A minimal client core may not implement automatic reconnection — in that case,
 | Background flush (dirty views) | 50 ms | server |
 | Expiration check | 30 s | server |
 | Session TTL (default) | 3 min | server |
-| Eager view GC (via `releasedViews`) | ~15 s | client |
 | Response timeout | 10 s | client |
 | WS connection timeout | 10 s | client |
-| "submitting" spinner | appears after 200 ms, disappears after ≤15 s | client |
+| "submitting" spinner | appears after 200 ms, disappears after ≤15 s; not for an event the scope declares `.silent()` (what a view measures), which the generated emitter sends with `submitSilent`, nor for the Browser View's | client |
 | Reconnection backoff | `min(2000·n, 120000)` ms | client |
 
 **Configurable TTL (server):**

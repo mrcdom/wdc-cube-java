@@ -12,7 +12,6 @@ const _appId = 'lifecycle.session';
 const _timeout = Duration(seconds: 2);
 const _handshakeKeys = {
   'requestId',
-  'ping',
   'newPage',
   'path',
   'clientKey',
@@ -420,7 +419,6 @@ void main() {
       host.channel.receive(
         jsonEncode({
           'requestId': -1,
-          'ping': true,
           'protocol': 2,
           'serverKey': ChannelCrypto.encodePublicKey(
             ChannelCrypto.newKeyPair().publicKey,

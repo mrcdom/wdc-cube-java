@@ -43,7 +43,6 @@ final class RequestQueue {
     Map<String, Object> hello(String path, String clientKey, int protocol) {
         Map<String, Object> hello = new HashMap<String, Object>();
         hello.put("requestId", Long.valueOf(lastProcessedId));
-        hello.put("ping", Boolean.TRUE);
         hello.put("newPage", Boolean.valueOf(!pageAnswered));
         hello.put("path", path);
         hello.put("clientKey", clientKey);
