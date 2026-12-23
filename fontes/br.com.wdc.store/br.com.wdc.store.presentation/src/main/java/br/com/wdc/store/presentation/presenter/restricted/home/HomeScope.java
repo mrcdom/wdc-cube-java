@@ -47,8 +47,7 @@ public class HomeScope extends Scope {
 
         public final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInt("p.page"));
         /** The view measured how many rows fit: it says so without the user, and the page does not show itself busy. */
-        public final EventOf<Integer> onItemSizeCapacityChanged = eventOf(3, FormParam.asInt("p.capacity"))
-                .silent();
+        public final EventOf<Integer> onItemSizeCapacityChanged = silentEventOf(3, FormParam.asInt("p.capacity"));
         public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));
 
     }

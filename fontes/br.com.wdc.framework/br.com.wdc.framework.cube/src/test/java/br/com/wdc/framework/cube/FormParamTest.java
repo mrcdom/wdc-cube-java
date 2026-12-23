@@ -30,4 +30,20 @@ public class FormParamTest {
         assertThrows(ClientInputException.class, () -> FormParam.asInt("p.page")
                 .read(Map.of("p.page", 4294967297d), null));
     }
+
+    @Test
+    public void aDecoderThatThrowsIllegalState_isTheClientsMistake_butDecipheringIsTheServers() {
+        var odd = FormParam.<Integer> of("p.size", value -> {
+            throw new IllegalStateException("not a size");
+        });
+        assertThrows(ClientInputException.class, () -> odd.read(Map.of("p.size", "x"), null));
+        var unsupported = FormParam.<Integer> of("p.size", value -> {
+            throw new UnsupportedOperationException("no sizes");
+        });
+        assertThrows(ClientInputException.class, () -> unsupported.read(Map.of("p.size", "x"), null));
+
+        assertThrows("a ciphered value read with no application", IllegalStateException.class,
+                () -> FormParam.ciphered("p.password")
+                        .read(Map.of("p.password", "c2VjcmV0"), null));
+    }
 }

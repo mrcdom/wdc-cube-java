@@ -5,6 +5,7 @@ import java.util.List;
 import br.com.wdc.framework.cube.Action;
 import br.com.wdc.framework.cube.ActionOf;
 import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
 
 /** The todos of one list. */
@@ -20,7 +21,7 @@ public final class ListScope extends Scope {
     public final Prop<Boolean> loading = prop(false);
     /** Which load the list waits for: an answer of another one is dropped (R1). */
     public final Prop<Long> loadToken = prop(0L);
-    public final Prop<List<TodoRowScope>> rows = prop(List.of());
+    public final ScopesProp<TodoRowScope> rows = scopes();
     /** What the user is typing in the new todo field: mirrored by the view, no redraw (R4). */
     public final Prop<String> newTodoText = prop("");
     /** Derived from the rows before each paint (R10). */

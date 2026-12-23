@@ -27,16 +27,17 @@ public abstract class ScopeEvent {
 
     private final List<FormParam<?>> params;
 
-    /** Whether a remote view fires it without the user; set only by the scope's declaration. */
-    private volatile boolean silent;
+    /** Whether a remote view fires it without the user: given by the scope's declaration, and never changed. */
+    private final boolean silent;
 
     /** What the event does, as its subclass types it; {@code null} while no presenter binds it. Read once per use. */
     private volatile Object body;
 
-    ScopeEvent(Scope owner, int code, List<FormParam<?>> params) {
+    ScopeEvent(Scope owner, int code, List<FormParam<?>> params, boolean silent) {
         this.owner = owner;
         this.code = code;
         this.params = List.copyOf(params);
+        this.silent = silent;
     }
 
     /** The event code, unique in the scope. */
@@ -55,15 +56,11 @@ public abstract class ScopeEvent {
     }
 
     /**
-     * Whether a remote view fires it without the user ({@code silent()} on the declaration): what the view measured, as
+     * Whether a remote view fires it without the user (declared with {@code silentEventOf(...)}): what the view measured, as
      * how many rows fit. It goes as any other, but the page does not show itself busy waiting for its answer.
      */
     public final boolean isSilent() {
         return silent;
-    }
-
-    final void markSilent() {
-        this.silent = true;
     }
 
     /** Whether a presenter bound it: one no presenter bound does nothing but leave a trace. */
@@ -140,7 +137,7 @@ public abstract class ScopeEvent {
             try {
                 call.runThrows();
             } catch (Exception caught) {
-                app.alertUnexpectedError("During the event " + code + " of " + owner.getClass().getSimpleName(),
+                app.alertUnexpectedError(Log.getLogger(owner.getClass()), "During the event " + code + " of " + owner.getClass().getSimpleName(),
                         caught);
             } finally {
                 app.updateHistory();

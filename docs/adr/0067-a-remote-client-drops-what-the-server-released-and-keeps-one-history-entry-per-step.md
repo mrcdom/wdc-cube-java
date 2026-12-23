@@ -1,7 +1,7 @@
 # 0067. A remote client drops what the server released, and keeps one history entry per step
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md))
 
 ## Context
 

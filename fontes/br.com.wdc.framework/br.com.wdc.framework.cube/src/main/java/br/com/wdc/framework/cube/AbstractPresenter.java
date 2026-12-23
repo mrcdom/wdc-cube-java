@@ -13,9 +13,9 @@ import br.com.wdc.framework.commons.function.ThrowingTriConsumer;
  * What every presenter has: the application, its scope (given when it is made) and the guarded actions. The presenter only makes scopes:
  * drawing them, and letting go of what drew them once they leave, is up to the rendering technology.
  * <p>
- * An action is bound once, usually in the constructor, into a field of the scope
- * ({@code scope.onBuy = action(this::buy)}). The guard catches whatever the body did not handle and hands it to
- * {@link CubeApplication#alertUnexpectedError}; at the end, failing or not, the application republishes the address,
+ * An action is bound once, usually in the constructor, to an event of the scope ({@code scope.onBuy.bind(this::onBuy)}),
+ * or made with {@code action(this::buy)} for one no client fires. The guard catches whatever the body did not handle
+ * and hands it to {@link CubeApplication#alertUnexpectedError}; at the end, failing or not, the application republishes the address,
  * since the action may have changed what the presenters publish. Expected failures (an invalid item, an offline
  * database) stay in the body, which turns them into messages in the scope. The actions of one application run one at
  * a time ({@link CubeApplication#runAction}).
@@ -90,10 +90,14 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         return new Delivery<>(this, done, failed);
     }
 
-    /** A call whose answer comes back later ({@link #delivery(ThrowingConsumer, ThrowingConsumer)}); its failure goes to the log. */
+    /**
+     * A call whose answer comes back later ({@link #delivery(ThrowingConsumer, ThrowingConsumer)}); its failure goes to
+     * {@link #onActionFailure}, as an action's does.
+     */
     protected final <T> Delivery<T> delivery(ThrowingConsumer<T> done) {
-        return new Delivery<>(this, done, failure -> Log.getLogger(getClass())
-                .warn("A load of " + getClass().getSimpleName() + " failed", failure));
+        return new Delivery<>(this, done, failure -> {
+            throw failure;
+        });
     }
 
     /** Whether the navigation let go of this presenter: an answer that comes after it is not applied. */
@@ -115,9 +119,14 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     /**
      * Runs {@code body} as an action does, in the turn of the actions it is called in: a failure it does not handle goes
-     * to {@link #onActionFailure}, and the address is republished whatever happened.
+     * to {@link #onActionFailure}, and the address is republished whatever happened. Nothing runs for a released
+     * presenter (an action kept in a field and called after the navigation that let it go).
      */
     final void guarded(ThrowingRunnable body) {
+        if (this.released) {
+            Log.getLogger(getClass()).debug("An action of a released presenter: nothing runs");
+            return;
+        }
         try {
             body.runThrows();
         } catch (Exception caught) {
@@ -129,7 +138,7 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     /** A failure the action did not handle. */
     protected void onActionFailure(Exception caught) {
-        app.alertUnexpectedError("During an action of " + getClass().getSimpleName(), caught);
+        app.alertUnexpectedError(Log.getLogger(getClass()), "During an action of " + getClass().getSimpleName(), caught);
     }
 
     private void afterAction() {

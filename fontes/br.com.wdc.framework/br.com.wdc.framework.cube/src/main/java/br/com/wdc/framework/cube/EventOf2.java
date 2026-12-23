@@ -12,18 +12,10 @@ import br.com.wdc.framework.commons.function.ThrowingBiConsumer;
  */
 public final class EventOf2<T, U> extends ScopeEvent implements ActionOf2<T, U> {
 
-    EventOf2(Scope owner, int code, FormParam<T> first, FormParam<U> second) {
-        super(owner, code, List.of(first, second));
+    EventOf2(Scope owner, int code, FormParam<T> first, FormParam<U> second, boolean silent) {
+        super(owner, code, List.of(first, second), silent);
     }
 
-    /**
-     * Marks it as fired by a remote view without the user ({@link #isSilent()}):
-     * {@code eventOf(3, FormParam.asInt("p.capacity")).silent()}.
-     */
-    public EventOf2<T, U> silent() {
-        markSilent();
-        return this;
-    }
 
     /** What the event does, once. */
     public void bind(ThrowingBiConsumer<T, U> body) {

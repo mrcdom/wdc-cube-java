@@ -279,7 +279,7 @@ A message of the presenter (`{"key": ..., "args": {...}}` on the wire) is read w
 
 ### Child views
 
-A segment or list row with a scope of its own goes out as a view id: a `Prop<XxxScope>` field as `"<field>ViewId"`, a `Prop<List<XxxRowScope>>` as `"<field>ViewIds"`. The parent gets the child's element with `getChildViewElement(vsid)` and mounts it with `VNode.slot(element)` — see `RootView` (`contentViewId`) and `CartView` (`rowsViewIds`).
+A segment or list row with a scope of its own goes out as a view id: a `Prop<XxxScope>` field as `"<field>ViewId"`, a `ScopesProp<XxxRowScope>` (declared with `scopes()`) as `"<field>ViewIds"`. The parent gets the child's element with `getChildViewElement(vsid)` and mounts it with `VNode.slot(element)` — see `RootView` (`contentViewId`) and `CartView` (`rowsViewIds`).
 
 ### submit() and setFormField() — Emitting Events
 

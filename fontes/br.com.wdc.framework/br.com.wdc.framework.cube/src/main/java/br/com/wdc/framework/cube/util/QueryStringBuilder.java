@@ -3,7 +3,6 @@ package br.com.wdc.framework.cube.util;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
 
@@ -14,19 +13,24 @@ public class QueryStringBuilder {
 
     StringBuilder query = new StringBuilder();
 
+    /**
+     * Appends {@code name=value}, the value percent-encoded: an empty value is written {@code name=}, and reads back
+     * empty, one of spaces is encoded as any other; only a {@code null} is left out.
+     */
     public void appendValue(final String name, final Object value) {
-        if (value != null) {
-            var svalue = CoerceUtils.asString(value);
-            if (StringUtils.isNotBlank(svalue)) {
-                if (!this.query.isEmpty()) {
-                    this.query.append('&');
-                }
-                encode(this.query, name);
-                this.query.append('=');
-                encode(this.query, svalue);
-            }
-
+        if (value == null) {
+            return;
         }
+        var svalue = CoerceUtils.asString(value);
+        if (svalue == null) {
+            return;
+        }
+        if (!this.query.isEmpty()) {
+            this.query.append('&');
+        }
+        encode(this.query, name);
+        this.query.append('=');
+        encode(this.query, svalue);
     }
 
     public QueryStringBuilder append(final Map<String, Object> parameters) {

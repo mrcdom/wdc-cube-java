@@ -8,6 +8,7 @@ import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.i18n.Message;
 
@@ -36,7 +37,7 @@ public class CartScope extends Scope {
     }
 
     /** The rows, in the cart's order; changing a quantity redraws only its row (and the total). */
-    public final Prop<List<CartItemScope>> rows = prop(Collections.emptyList());
+    public final ScopesProp<CartItemScope> rows = scopes();
     public final Prop<Double> total = prop(0.0);
     public final ErrorProp<Message> error = errorProp();
 

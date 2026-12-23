@@ -19,7 +19,11 @@ import java.util.Set;
  * through {@link #set}, so what changes is seen, drawn and, inside a navigation, journaled.
  * </p>
  * <p>
- * Only the framework extends it ({@link ErrorProp}): its constructor is not public.
+ * A list of scopes goes in a {@link ScopesProp} ({@link Scope#scopes()}): this one refuses it, when it is made and each
+ * time it is set, since its rows would neither belong to the application nor go as views.
+ * </p>
+ * <p>
+ * Only the framework extends it ({@link ErrorProp}, {@link ScopesProp}): its constructor is not public.
  * </p>
  */
 public class Prop<T> {
@@ -31,6 +35,9 @@ public class Prop<T> {
 
     /** Set only by the framework ({@link Dialogs}): {@link #set} and {@link #setSilently} refuse. */
     private final boolean sealed;
+
+    /** Declared to hold a list of scopes ({@link ScopesProp}): only then are a collection's scopes adopted. */
+    private final boolean scopes;
 
     /** It held a scope, alone or in a collection: what draws it follows it, so it is never written silently. */
     private volatile boolean heldScope;
@@ -45,12 +52,22 @@ public class Prop<T> {
     }
 
     Prop(Scope owner, T initial, boolean kept, boolean sealed) {
+        this(owner, initial, kept, sealed, false);
+    }
+
+    Prop(Scope owner, T initial, boolean kept, boolean sealed, boolean scopes) {
         this.owner = owner;
         this.kept = kept;
         this.sealed = sealed;
-        this.value = frozen(initial);
+        this.scopes = scopes;
+        this.value = frozen(checked(initial));
         this.heldScope = holdsScope(this.value);
         owner.register(this);
+    }
+
+    /** Whether it is declared to hold a list of scopes ({@link Scope#scopes()}). */
+    public boolean holdsScopes() {
+        return scopes;
     }
 
     /** Whether a failed navigation leaves it as it set it. */
@@ -92,7 +109,7 @@ public class Prop<T> {
         if (Objects.equals(value, newValue)) {
             return;
         }
-        var frozen = frozen(newValue);
+        var frozen = frozen(checked(newValue));
         var journal = owner.journal();
         if (journal != null && !kept) {
             journal.record(this, value, frozen);
@@ -100,7 +117,7 @@ public class Prop<T> {
         changedAt = Scope.STAMPING;
         value = frozen;
         heldScope |= holdsScope(frozen);
-        owner.adopt(frozen);
+        owner.adopt(frozen, scopes);
         changedAt = Scope.nextStamp();
         owner.tellUpdater();
     }
@@ -128,7 +145,7 @@ public class Prop<T> {
         }
         changedAt = Scope.STAMPING;
         value = (T) previous;
-        owner.adopt(previous);
+        owner.adopt(previous, scopes);
         changedAt = Scope.nextStamp();
         owner.tellUpdater();
     }
@@ -151,6 +168,19 @@ public class Prop<T> {
                     "This prop holds scopes: change it with set, which what draws them follows");
         }
         value = frozen(newValue);
+    }
+
+    /** {@code value}, refused when it is a list of scopes and this prop is not declared to hold one. */
+    private <V> V checked(V value) {
+        if (!scopes && value instanceof Iterable<?> items) {
+            for (var item : items) {
+                if (item instanceof Scope) {
+                    throw new IllegalArgumentException(owner.nameOf(this)
+                            + " holds scopes in a list: declare it with scopes()");
+                }
+            }
+        }
+        return value;
     }
 
     /** Whether {@code value} is a scope, or a collection with one. */

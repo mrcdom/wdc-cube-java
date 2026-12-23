@@ -164,4 +164,41 @@ public class DialogsTest {
         var alert = (AlertScope<String>) dialogs.current();
         assertEquals("next", alert.message.get());
     }
+
+    @Test
+    public void aPresenterReleased_takesItsDialogsAwayUnanswered_andTheNextOneOfAnotherOwnerComes() {
+        atHome();
+        var other = new AbstractCubePresenter<FailedNavigationTest.App, EmptyScope>(app, new EmptyScope()) {
+        };
+        var home = home();
+        dialogs.confirm(home, "keep?", yes -> answers.add("keep " + yes));
+        dialogs.alert(home, AlertSeverity.INFO, "home's notice");
+        dialogs.alert(other, AlertSeverity.INFO, "other's notice", null, () -> answers.add("other closed"));
+        var asked = confirmOnScreen();
+
+        home.markReleased();
+        app.presenterReleased((CubePresenter) home);
+
+        @SuppressWarnings("unchecked")
+        var alert = (AlertScope<String>) dialogs.current();
+        assertEquals("other's notice", alert.message.get());
+        assertEquals(1, dialogs.size());
+        asked.onYes.run();
+        assertEquals("the released presenter's dialog is gone unanswered", List.of(), answers);
+
+        alert.onClose.run();
+        assertEquals(List.of("other closed"), answers);
+    }
+
+    @Test
+    public void aPresenterReleasedByANavigation_takesItsDialogsAway() {
+        atHome();
+        dialogs.confirm(home(), "first?", yes -> answers.add("first " + yes));
+
+        assertTrue(app.flip(Places.DETAIL, app.newIntent()));
+
+        assertNull(dialogs.current());
+        assertEquals(0, dialogs.size());
+        assertEquals(List.of(), answers);
+    }
 }

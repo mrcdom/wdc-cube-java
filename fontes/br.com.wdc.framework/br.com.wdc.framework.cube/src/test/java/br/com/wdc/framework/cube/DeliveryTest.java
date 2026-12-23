@@ -210,4 +210,32 @@ public class DeliveryTest {
         }
         assertEquals(0, theApp.deliveriesPending());
     }
+
+    @Test
+    public void aDeliveryWithoutFailed_takesItsFailureToOnActionFailure_andWithFailed_onlyItRuns() {
+        var app = new HeldApp();
+        var shown = new ArrayList<String>();
+        class Loading extends AbstractCubePresenter<HeldApp, EmptyScope> {
+            final Delivery<String> plain = delivery(shown::add);
+            final Delivery<String> handled = delivery(shown::add, failure -> shown.add("handled"));
+
+            Loading(HeldApp held) {
+                super(held, new EmptyScope());
+            }
+        }
+        var p = new Loading(app);
+        app.runAction(() -> p.plain.start(() -> {
+            throw new IllegalStateException("plain");
+        }));
+        app.held.get(0).run();
+        assertEquals("the failure reaches the presenter's onActionFailure, and its alert", 1, app.failures.size());
+        assertEquals("plain", app.failures.get(0).getMessage());
+
+        app.runAction(() -> p.handled.start(() -> {
+            throw new IllegalStateException("handled");
+        }));
+        app.held.get(1).run();
+        assertEquals(List.of("handled"), shown);
+        assertEquals("with failed given, only it runs", 1, app.failures.size());
+    }
 }

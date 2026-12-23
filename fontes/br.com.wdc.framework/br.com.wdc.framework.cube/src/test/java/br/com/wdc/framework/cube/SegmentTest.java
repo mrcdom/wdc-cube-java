@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -86,7 +87,25 @@ public class SegmentTest {
 
     static class ListScope extends Scope {
         final Prop<PageScope.PanelScope> first = prop(new PageScope.PanelScope());
-        final Prop<List<PageScope.PanelScope>> rows = prop(List.of());
+        final ScopesProp<PageScope.PanelScope> rows = scopes();
+        final Prop<List<PageScope.PanelScope>> plain = prop(List.of());
+    }
+
+    static class MadeWithScopes extends Scope {
+        final Prop<List<PageScope.PanelScope>> plain = prop(List.of(new PageScope.PanelScope()));
+    }
+
+    @Test
+    public void aPlainProp_refusesAListOfScopes_byTheFieldsName_whenSetAndWhenMade() {
+        var scope = new ListScope();
+
+        var refused = assertThrows(IllegalArgumentException.class,
+                () -> scope.plain.set(List.of(new PageScope.PanelScope())));
+        assertEquals("ListScope.plain holds scopes in a list: declare it with scopes()", refused.getMessage());
+        assertEquals(List.of(), scope.plain.get());
+
+        var made = assertThrows(IllegalArgumentException.class, MadeWithScopes::new);
+        assertTrue(made.getMessage(), made.getMessage().endsWith("holds scopes in a list: declare it with scopes()"));
     }
 
     @Test

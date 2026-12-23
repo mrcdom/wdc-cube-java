@@ -65,6 +65,29 @@ public abstract class Scope {
 
     private Consumer<Map<String, Object>> syncScope;
 
+    /**
+     * The name of {@code prop}'s field in this scope's class, for a message: {@code "CartScope.rows"}. Where the field
+     * cannot be found (while it is being made, or with no reflection), the class's name and {@code "a prop"}.
+     */
+    final String nameOf(Prop<?> prop) {
+        var type = getClass();
+        try {
+            for (Class<?> c = type; c != null && c != Scope.class; c = c.getSuperclass()) {
+                for (var field : c.getDeclaredFields()) {
+                    if (Prop.class.isAssignableFrom(field.getType())) {
+                        field.setAccessible(true);
+                        if (field.get(this) == prop) {
+                            return type.getSimpleName() + "." + field.getName();
+                        }
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException unreachable) {
+            // no reflection here: the class's name alone
+        }
+        return "A prop of " + type.getSimpleName();
+    }
+
     /** A prop with no value. */
     protected final <T> Prop<T> prop() {
         return new Prop<>(this, null, false);
@@ -73,6 +96,14 @@ public abstract class Scope {
     /** A prop with an initial value. */
     protected final <T> Prop<T> prop(T initial) {
         return new Prop<>(this, initial, false);
+    }
+
+    /**
+     * An observed list of scopes, the rows of a list ({@link ScopesProp}): its rows belong to this scope's application,
+     * and a remote client gets it as {@code "<name>ViewIds"}. No rows to begin with.
+     */
+    protected final <S extends Scope> ScopesProp<S> scopes() {
+        return new ScopesProp<>(this);
     }
 
     /** A prop only the framework sets ({@link Dialogs}): {@link Prop#set} refuses it. */
@@ -143,7 +174,7 @@ public abstract class Scope {
      * binds it ({@code scope.onBuy.bind(this::onBuy)}).
      */
     protected final Event event(int code) {
-        return declare(new Event(this, code));
+        return declare(new Event(this, code, false));
     }
 
     /**
@@ -151,18 +182,45 @@ public abstract class Scope {
      * {@code public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));}.
      */
     protected final <T> EventOf<T> eventOf(int code, FormParam<T> param) {
-        return declare(new EventOf<>(this, code, param));
+        return declare(new EventOf<>(this, code, param, false));
     }
 
     /** An action a remote client fires with two values it reads from the form data. */
     protected final <T, U> EventOf2<T, U> eventOf2(int code, FormParam<T> first, FormParam<U> second) {
-        return declare(new EventOf2<>(this, code, first, second));
+        return declare(new EventOf2<>(this, code, first, second, false));
     }
 
     /** An action a remote client fires with three values it reads from the form data. */
     protected final <T, U, V> EventOf3<T, U, V> eventOf3(int code, FormParam<T> first, FormParam<U> second,
             FormParam<V> third) {
-        return declare(new EventOf3<>(this, code, first, second, third));
+        return declare(new EventOf3<>(this, code, first, second, third, false));
+    }
+
+    /**
+     * An action a remote view fires without the user, with no values: what it goes by is the view's own (a timer, a
+     * measure). It goes as any other, but the page does not show itself busy waiting for its answer.
+     */
+    protected final Event silentEvent(int code) {
+        return declare(new Event(this, code, true));
+    }
+
+    /**
+     * An action a remote view fires without the user, with a value it measured:
+     * {@code public final EventOf<Integer> onItemSizeCapacityChanged = silentEventOf(3, FormParam.asInt("p.capacity"));}.
+     */
+    protected final <T> EventOf<T> silentEventOf(int code, FormParam<T> param) {
+        return declare(new EventOf<>(this, code, param, true));
+    }
+
+    /** An action a remote view fires without the user, with two values ({@link #silentEventOf}). */
+    protected final <T, U> EventOf2<T, U> silentEventOf2(int code, FormParam<T> first, FormParam<U> second) {
+        return declare(new EventOf2<>(this, code, first, second, true));
+    }
+
+    /** An action a remote view fires without the user, with three values ({@link #silentEventOf}). */
+    protected final <T, U, V> EventOf3<T, U, V> silentEventOf3(int code, FormParam<T> first, FormParam<U> second,
+            FormParam<V> third) {
+        return declare(new EventOf3<>(this, code, first, second, third, true));
     }
 
     private <E extends ScopeEvent> E declare(E event) {
@@ -186,21 +244,21 @@ public abstract class Scope {
     /** A prop made for this scope: a scope it starts with belongs to this scope's application once it has one. */
     final void register(Prop<?> prop) {
         this.props.add(prop);
-        adopt(prop.get());
+        adopt(prop.get(), prop.holdsScopes());
     }
 
     /**
-     * A scope that comes into a prop of this one (a segment, a row), alone or in a collection, belongs to the same
-     * application.
+     * A scope that comes into a prop of this one belongs to the same application: a segment, alone in a prop, and the
+     * rows of a list declared with {@link #scopes()} ({@code list}).
      */
-    final void adopt(Object value) {
+    final void adopt(Object value, boolean list) {
         var application = this.app;
         if (application == null && this.presenter == null) {
             return;
         }
         if (value instanceof Scope child) {
             child.attach(application, this.presenter);
-        } else if (value instanceof Iterable<?> items) {
+        } else if (list && value instanceof Iterable<?> items) {
             for (var item : items) {
                 if (item instanceof Scope child) {
                     child.attach(application, this.presenter);
@@ -229,7 +287,7 @@ public abstract class Scope {
             this.presenter = owner;
         }
         for (var prop : this.props) {
-            adopt(prop.get());
+            adopt(prop.get(), prop.holdsScopes());
         }
     }
 

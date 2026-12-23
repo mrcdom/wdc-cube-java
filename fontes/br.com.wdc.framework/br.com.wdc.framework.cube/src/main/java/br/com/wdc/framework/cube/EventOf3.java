@@ -12,18 +12,10 @@ import br.com.wdc.framework.commons.function.ThrowingTriConsumer;
  */
 public final class EventOf3<T, U, V> extends ScopeEvent implements ActionOf3<T, U, V> {
 
-    EventOf3(Scope owner, int code, FormParam<T> first, FormParam<U> second, FormParam<V> third) {
-        super(owner, code, List.of(first, second, third));
+    EventOf3(Scope owner, int code, FormParam<T> first, FormParam<U> second, FormParam<V> third, boolean silent) {
+        super(owner, code, List.of(first, second, third), silent);
     }
 
-    /**
-     * Marks it as fired by a remote view without the user ({@link #isSilent()}):
-     * {@code eventOf(3, FormParam.asInt("p.capacity")).silent()}.
-     */
-    public EventOf3<T, U, V> silent() {
-        markSilent();
-        return this;
-    }
 
     /** What the event does, once. */
     public void bind(ThrowingTriConsumer<T, U, V> body) {

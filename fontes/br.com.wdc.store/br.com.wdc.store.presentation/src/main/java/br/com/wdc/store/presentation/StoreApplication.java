@@ -167,16 +167,12 @@ public abstract class StoreApplication extends CubeApplication {
 	 */
 	public abstract String getClientAddress();
 
-	@Override
-	public void alertUnexpectedError(String message, Throwable error) {
-		this.alertUnexpectedError(LOG, message, error);
-	}
-
 	/**
 	 * Shows an unexpected error: an action's failure by the text of its code ({@link ApiErrorMessages}), any other by
 	 * its cause ({@code error.unexpectedWithCause}), translated by the view; {@code message}, the code's own
 	 * description of what failed, goes to the log only. An action refused because the session ended signs out.
 	 */
+	@Override
 	public void alertUnexpectedError(Log logger, String message, Throwable caught) {
 		var log = logger != null ? logger : LOG;
 		var failure = apiFailureOf(caught);

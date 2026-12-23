@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.todomvc;
 
+import br.com.wdc.framework.commons.log.Log;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -95,7 +96,7 @@ public final class TodoApp extends CubeApplication {
     }
 
     @Override
-    public void alertUnexpectedError(String message, Throwable error) {
+    public void alertUnexpectedError(Log logger, String message, Throwable error) {
         alerted.add(error);
         if (appScope != null) {
             appScope.errorSeq.set(appScope.errorSeq.get() + 1);

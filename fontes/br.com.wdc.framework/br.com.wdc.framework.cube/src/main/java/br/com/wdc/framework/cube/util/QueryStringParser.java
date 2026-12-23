@@ -1,16 +1,14 @@
 package br.com.wdc.framework.cube.util;
 
 import java.io.UnsupportedEncodingException;
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.nio.charset.Charset;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.apache.commons.lang3.StringUtils;
 
+import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.cube.CubeIntent;
 
 /**
@@ -19,16 +17,6 @@ import br.com.wdc.framework.cube.CubeIntent;
 public final class QueryStringParser {
 
     private static final Logger logger = Logger.getLogger(QueryStringParser.class.getName());
-
-    private static final Map<Class<?>, Function<String, Object>> NUMERIC_PARSERS = Map.of(
-            BigDecimal.class, BigDecimal::new,
-            Double.class, Double::valueOf,
-            Float.class, Float::valueOf,
-            BigInteger.class, BigInteger::new,
-            Long.class, Long::valueOf,
-            Integer.class, Integer::valueOf,
-            Short.class, Short::valueOf,
-            Byte.class, Byte::valueOf);
 
     private QueryStringParser() {
 
@@ -88,35 +76,10 @@ public final class QueryStringParser {
         return -1;
     }
 
-    private static Object castValueTo(final String value, final Class<?> clazz) {
-        if (value == null) {
-            return null;
-        }
-
-        if (clazz == String.class) {
-            return value;
-        }
-
-        if (clazz == Character.class) {
-            return value.isEmpty() ? null : value.charAt(0);
-        }
-
-        var parser = NUMERIC_PARSERS.get(clazz);
-        if (parser != null) {
-            try {
-                return parser.apply(value);
-            } catch (NumberFormatException ignored) {
-                return null;
-            }
-        }
-
-        return null;
-    }
-
     /**
-     * Put name and value pair in map. When name already exist, add value to array of values.
+     * Puts the name and value pair in the intent: a name read again keeps every value, in the order read.
      *
-     * @param url   The map to populate
+     * @param url   The intent to populate
      * @param name  The parameter name
      * @param value The parameter value
      */
@@ -125,23 +88,12 @@ public final class QueryStringParser {
 
         if (oldValue == null) {
             url.setParameter(name, value);
-        } else if (oldValue.getClass().isArray()) {
-            var arrayType = oldValue.getClass().getComponentType();
-            int arrayLength = ReflectArrayCompat.getLength(oldValue);
-
-            if (arrayLength == 0) {
-                var array = ArrayUtils.newInstance(arrayType, 1);
-                ReflectArrayCompat.set(array, 0, castValueTo(value, arrayType));
-            } else {
-                var array = ArrayUtils.newInstance(arrayType, arrayLength + 1);
-                System.arraycopy(oldValue, 0, array, 0, arrayLength);
-                ReflectArrayCompat.set(array, arrayLength, castValueTo(value, arrayType));
-            }
+        } else if (oldValue instanceof String[] values) {
+            var array = Arrays.copyOf(values, values.length + 1);
+            array[values.length] = value;
+            url.setParameter(name, array);
         } else {
-            var arrayType = oldValue.getClass();
-            var array = ArrayUtils.newInstance(arrayType, 2);
-            ReflectArrayCompat.set(array, 0, oldValue);
-            ReflectArrayCompat.set(array, 1, castValueTo(value, arrayType));
+            url.setParameter(name, new String[] { CoerceUtils.asString(oldValue), value });
         }
     }
 

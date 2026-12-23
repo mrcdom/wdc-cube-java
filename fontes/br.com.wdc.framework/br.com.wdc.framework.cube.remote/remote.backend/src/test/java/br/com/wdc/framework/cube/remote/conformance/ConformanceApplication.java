@@ -16,6 +16,7 @@ import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
@@ -35,7 +36,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         public static final String CLASS_ID = "c0ffee000001";
 
         public final Prop<Integer> count = prop(0);
-        public final Prop<List<RowScope>> rows = prop(List.of());
+        public final ScopesProp<RowScope> rows = scopes();
 
         public final Event onIncrement = event(1);
         public final EventOf<String> onAddRow = eventOf(2, FormParam.asString("p.label"));

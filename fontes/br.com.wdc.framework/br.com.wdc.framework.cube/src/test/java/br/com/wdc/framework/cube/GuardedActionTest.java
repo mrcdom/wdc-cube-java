@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube;
 
+import br.com.wdc.framework.commons.log.Log;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
@@ -28,7 +29,7 @@ public class GuardedActionTest {
         }
 
         @Override
-        public void alertUnexpectedError(String message, Throwable error) {
+        public void alertUnexpectedError(Log logger, String message, Throwable error) {
             failures.add(error);
         }
     }
@@ -207,8 +208,7 @@ public class GuardedActionTest {
     }
 
     static class MeasuringScope extends Scope {
-        public final EventOf<Integer> onMeasured = eventOf(1, FormParam.asInt("p.capacity"))
-                .silent();
+        public final EventOf<Integer> onMeasured = silentEventOf(1, FormParam.asInt("p.capacity"));
         public final Event onClick = event(2);
     }
 
@@ -388,5 +388,18 @@ public class GuardedActionTest {
     public void aDecoderThatFails_isTheClientsMistake() {
         var param = FormParam.<Integer> of("p.n", value -> Integer.parseInt(String.valueOf(value)));
         assertThrows(ClientInputException.class, () -> param.read(Map.of("p.n", "x"), new RecordingApp()));
+    }
+
+    @Test
+    public void anActionTakenBeforeThePresenterWasReleased_andCalledAfter_runsNothing() {
+        var app = new RecordingApp();
+        var p = new ButtonsPresenter(app);
+        Action kept = p.ok;
+
+        p.markReleased();
+        kept.run();
+
+        assertEquals(List.of(), p.calls);
+        assertEquals("nothing republishes the address for it", 0, app.historyUpdates);
     }
 }

@@ -70,15 +70,22 @@ public final class FormParam<T> {
     /**
      * The value of the field in the form data, decoded.
      *
-     * @throws ClientInputException  if the value does not decode: the client sent what the action cannot take
+     * @throws ClientInputException  if the value does not decode: the client sent what the action cannot take, whatever
+     *             the decoder threw
      * @throws IllegalStateException  for a ciphered value no application or key deciphers, the server's failure
      * @throws UnsupportedOperationException for a ciphered value in an application with no remote client
      */
     public T read(Map<String, Object> formData, CubeApplication app) {
         try {
             return decoder.apply(app, formData.get(name));
-        } catch (ClientInputException | IllegalStateException | UnsupportedOperationException e) {
+        } catch (ClientInputException e) {
             throw e;
+        } catch (IllegalStateException | UnsupportedOperationException e) {
+            // only deciphering fails as the server's: any other decoder's failure is the client's input
+            if (ciphered) {
+                throw e;
+            }
+            throw new ClientInputException("form value '" + name + "' does not convert: " + e.getMessage(), e);
         } catch (RuntimeException e) {
             throw new ClientInputException("form value '" + name + "' does not convert: " + e.getMessage(), e);
         }

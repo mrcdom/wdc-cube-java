@@ -206,7 +206,7 @@ public class CartScope extends Scope {
     // A row of the cart: a segment with its own view and actions (see below)
     public static class CartItemScope extends Scope { /* ... */ }
 
-    public final Prop<List<CartItemScope>> rows = prop(Collections.emptyList());
+    public final ScopesProp<CartItemScope> rows = scopes();
     public final Prop<Double> total = prop(0.0);
     // The error shown, or none: a code and a Message (br.com.wdc.store.i18n), a catalog key and its arguments,
     // which each view translates
@@ -279,7 +279,7 @@ The `HomePresenter` binds the segment's events (`productsPanel.onOpenProduct.bin
 
 In remote mode the segment is a view like any other: it has its own `classId`, its own skeleton (the code-based dispatch of the events it declares), and the parent references it by the view id (`"productsPanelViewId"`).
 
-**List rows are segments too.** Each cart row is a `CartScope.CartItemScope`, with its own view and actions bound to the item itself (`onRemove`, `onModifyQuantity(quantity)` — the row does not send the product id back: it *is* the item). The `CartScope` holds `Prop<List<CartItemScope>> rows`, which the serializer writes as `"rowsViewIds": [...]`, in order. The `CartPresenter` reuses the row by product id while the item stays, creates the row for a new item (the view is born when the cart requests it), and drops the row of an item that left from the list — the cart's view, drawing without it, releases its view; changing a quantity redraws only that row, and the total (`CartScope.total`) comes from the server.
+**List rows are segments too.** Each cart row is a `CartScope.CartItemScope`, with its own view and actions bound to the item itself (`onRemove`, `onModifyQuantity(quantity)` — the row does not send the product id back: it *is* the item). The `CartScope` declares its rows with `scopes()` (`ScopesProp<CartItemScope> rows`; a plain `prop` refuses a list of scopes), which the serializer writes as `"rowsViewIds": [...]`, in order. The `CartPresenter` reuses the row by product id while the item stays, creates the row for a new item (the view is born when the cart requests it), and drops the row of an item that left from the list — the cart's view, drawing without it, releases its view; changing a quantity redraws only that row, and the total (`CartScope.total`) comes from the server.
 
 ---
 

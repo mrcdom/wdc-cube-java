@@ -1,9 +1,12 @@
 package br.com.wdc.framework.cube.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertNull;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -261,5 +264,34 @@ public class QueryStringParserTest {
 		var intent = parseQuery(text);
 		assertEquals(value, intent.getParameterValue("q"));
 		assertEquals("42", intent.getParameterValue("id"));
+	}
+
+	// ── A name repeated, and values written back ───────────────────────
+
+	@Test
+	public void aNameRepeated_keepsEveryValue_inOrder_andIsWrittenBackTheSame() {
+		var intent = parseQuery("a=1&a=2&a=3");
+		assertArrayEquals(new String[] { "1", "2", "3" }, (String[]) intent.getParameterValue("a"));
+
+		Map<String, Object> parameters = new LinkedHashMap<>();
+		parameters.put("a", intent.getParameterValue("a"));
+		assertEquals("a=1&a=2&a=3", new QueryStringBuilder().append(parameters).toString());
+	}
+
+	@Test
+	public void anEmptyValue_isWrittenAsNameEquals_andReadsBackEmpty() {
+		Map<String, Object> parameters = new LinkedHashMap<>();
+		parameters.put("a", "");
+		parameters.put("b", " ");
+		parameters.put("c", null);
+		parameters.put("d", " ~*");
+		var written = new QueryStringBuilder().append(parameters).toString();
+
+		assertEquals("a=&b=%20&d=%20~%2A", written);
+		var read = parseQuery(written);
+		assertEquals("", read.getParameterValue("a"));
+		assertEquals(" ", read.getParameterValue("b"));
+		assertNull(read.getParameterValue("c"));
+		assertEquals(" ~*", read.getParameterValue("d"));
 	}
 }

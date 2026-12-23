@@ -58,6 +58,7 @@ public final class Dialogs<M> {
     public Dialogs(CubeApplication app, Consumer<Scope> show) {
         this.app = Objects.requireNonNull(app);
         this.show = Objects.requireNonNull(show);
+        app.whenPresenterReleased(this::dropAll);
         app.whenNavigationAccepted(this::dropAll);
     }
 
@@ -135,6 +136,18 @@ public final class Dialogs<M> {
         show.accept(current());
         if (!entry.owner().isReleased()) {
             entry.owner().guarded(answer);
+        }
+    }
+
+    /** {@code owner} was released: its dialogs go away unanswered, and the next one of another owner comes. */
+    private void dropAll(CubePresenter owner) {
+        var shown = queue.peekFirst();
+        if (!queue.removeIf(entry -> entry.owner() == owner)) {
+            return;
+        }
+        var next = queue.peekFirst();
+        if (next != shown) {
+            show.accept(next != null ? next.scope() : null);
         }
     }
 

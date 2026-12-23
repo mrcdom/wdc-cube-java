@@ -11,18 +11,10 @@ import br.com.wdc.framework.commons.function.ThrowingRunnable;
  */
 public final class Event extends ScopeEvent implements Action {
 
-    Event(Scope owner, int code) {
-        super(owner, code, List.of());
+    Event(Scope owner, int code, boolean silent) {
+        super(owner, code, List.of(), silent);
     }
 
-    /**
-     * Marks it as fired by a remote view without the user ({@link #isSilent()}):
-     * {@code eventOf(3, FormParam.asInt("p.capacity")).silent()}.
-     */
-    public Event silent() {
-        markSilent();
-        return this;
-    }
 
     /** Whether the body runs as it comes, outside the turn of the actions ({@link #bindUnguarded}). */
     private volatile boolean unguarded;

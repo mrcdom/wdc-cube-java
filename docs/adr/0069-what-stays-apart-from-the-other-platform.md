@@ -1,7 +1,7 @@
 # 0069. What stays apart from the other platform
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md))
 
 ## Context
 

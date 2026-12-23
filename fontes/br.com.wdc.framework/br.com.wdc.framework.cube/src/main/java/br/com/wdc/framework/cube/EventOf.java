@@ -12,18 +12,10 @@ import br.com.wdc.framework.commons.function.ThrowingConsumer;
  */
 public final class EventOf<T> extends ScopeEvent implements ActionOf<T> {
 
-    EventOf(Scope owner, int code, FormParam<T> param) {
-        super(owner, code, List.of(param));
+    EventOf(Scope owner, int code, FormParam<T> param, boolean silent) {
+        super(owner, code, List.of(param), silent);
     }
 
-    /**
-     * Marks it as fired by a remote view without the user ({@link #isSilent()}):
-     * {@code eventOf(3, FormParam.asInt("p.capacity")).silent()}.
-     */
-    public EventOf<T> silent() {
-        markSilent();
-        return this;
-    }
 
     /** What the event does, once. */
     public void bind(ThrowingConsumer<T> body) {

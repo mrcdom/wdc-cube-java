@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.log.Log;
@@ -108,6 +109,7 @@ public abstract class CubeApplication {
 				} catch (Exception caught) {
 				    LOG.error("releasing " + presenter.getClass() + ": " + caught.getMessage());
 				}
+				this.presenterReleased(presenter);
 			}
 		}
 	}
@@ -225,6 +227,8 @@ public abstract class CubeApplication {
 	private final Object deliveryMonitor = new Object();
 
 	private final List<Runnable> navigationAccepted = new ArrayList<>();
+
+	private final List<Consumer<CubePresenter>> presenterReleased = new ArrayList<>();
 	private int deliveriesPending;
 	private int deliveriesRunning;
 
@@ -380,6 +384,25 @@ public abstract class CubeApplication {
 		this.actionDepth = 0;
 		this.turnNow++;
 		this.actionMonitor.notifyAll();
+	}
+
+	/**
+	 * Tells {@code listener} of each presenter released, by a navigation or by {@link #release}, after its own
+	 * {@code release()} ({@link Dialogs}).
+	 */
+	final void whenPresenterReleased(Consumer<CubePresenter> listener) {
+		this.presenterReleased.add(listener);
+	}
+
+	/** {@code presenter} was released: tells the listeners, each one whatever failed before it. */
+	final void presenterReleased(CubePresenter presenter) {
+		for (var listener : List.copyOf(this.presenterReleased)) {
+			try {
+				listener.accept(presenter);
+			} catch (Exception caught) {
+				LOG.error("After releasing " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
+			}
+		}
 	}
 
 	/** Runs {@code listener} each time a navigation is accepted, before what waited for its commit ({@link Dialogs}). */
@@ -680,8 +703,11 @@ public abstract class CubeApplication {
 	
 	protected abstract Map<Integer, CubePresenter> createPresenterMap();
 
-	/** A failure nobody handled, such as one caught by a guarded action. Logs it; the application may also show it. */
-	public void alertUnexpectedError(String message, Throwable error) {
-		LOG.error(message, error);
+	/**
+	 * A failure nobody handled, such as one caught by a guarded action: the application shows it as it can. By default it
+	 * is only logged, with {@code logger}, the logger of the code that caught it (a presenter's own class).
+	 */
+	public void alertUnexpectedError(Log logger, String message, Throwable error) {
+		(logger != null ? logger : LOG).error(message, error);
 	}
 }

@@ -1,7 +1,7 @@
 # 0064. The application holds its places, its root scope and its dialogs; a released presenter lets its events go
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md))
 
 ## Context
 

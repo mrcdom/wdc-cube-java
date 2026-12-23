@@ -16,6 +16,7 @@ import com.google.gson.JsonParser;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.cube.ErrorProp;
 import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.RemoteViewReleaseTest.FakeApp;
 
@@ -34,7 +35,7 @@ public class ScopePatchTest {
         public final Prop<Integer> count = prop(0);
         public final Prop<Boolean> busy = prop(false);
         public final Prop<Scope> content = prop();
-        public final Prop<List<RowScope>> rows = prop(List.of());
+        public final ScopesProp<RowScope> rows = scopes();
     }
 
     public static class RowScope extends Scope {

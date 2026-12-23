@@ -584,7 +584,7 @@ A minimal client core may not implement automatic reconnection — in that case,
 | Session TTL (default) | 3 min | server |
 | Response timeout | 10 s | client |
 | WS connection timeout | 10 s | client |
-| "submitting" spinner | appears after 200 ms, disappears after ≤15 s; not for an event the scope declares `.silent()` (what a view measures), which the generated emitter sends with `submitSilent`, nor for the Browser View's | client |
+| "submitting" spinner | appears after 200 ms, disappears after ≤15 s; not for an event the scope declares silent, `silentEventOf(...)` (what a view measures), which the generated emitter sends with `submitSilent`, nor for the Browser View's | client |
 | Reconnection backoff | `min(2000·n, 120000)` ms | client |
 
 **Configurable TTL (server):**

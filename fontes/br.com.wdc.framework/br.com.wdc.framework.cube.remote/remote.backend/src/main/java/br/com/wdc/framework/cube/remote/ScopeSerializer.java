@@ -18,6 +18,7 @@ import br.com.wdc.framework.cube.ActionOf2;
 import br.com.wdc.framework.cube.ActionOf3;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.ScopesProp;
 
 /**
  * Command class that serializes a {@link Scope} to JSON: whole, or as a patch of what changed since the client last had
@@ -37,7 +38,7 @@ import br.com.wdc.framework.cube.Scope;
  * <li>A {@link Prop} field is written as its value.</li>
  * <li>A field holding a {@link Scope} (a presenter's below, a segment) is written as {@code "<name>ViewId": vsid}, the id
  * of the view that draws it.</li>
- * <li>A field holding a list of segments (rows) is written as {@code "<name>ViewIds": [vsid, ...]}, in order.</li>
+ * <li>A list of segments (rows), declared with {@code scopes()}, is written as {@code "<name>ViewIds": [vsid, ...]}, in order.</li>
  * <li>Numeric primitives and boolean primitives are always serialized.</li>
  * <li>A patch carries the props changed after the stamp it is written since ({@link Prop#changedAt()}), and every field
  * that is not a prop (nothing tells when such a field changed). A field a patch carries that the whole scope would
@@ -252,6 +253,9 @@ public final class ScopeSerializer {
 
     /** What the field's declared type (a {@code Prop}'s, its type argument) says it holds. */
     private static Kind declaredKind(Field field) {
+        if (isSegmentList(field)) {
+            return Kind.SEGMENT_LIST;
+        }
         Type type = field.getGenericType();
         if (type instanceof ParameterizedType prop && prop.getRawType() == Prop.class) {
             type = prop.getActualTypeArguments()[0];
@@ -282,18 +286,9 @@ public final class ScopeSerializer {
         return c.isAssignableFrom(Scope.class) ? maybeScope : Kind.VALUE;
     }
 
-    /** Whether the field is a {@code Prop<List<X>>} (or any collection) of a {@link Scope} type: a list of segments. */
+    /** Whether the field is a list of scopes, declared with {@code scopes()} ({@link ScopesProp}): rows. */
     private static boolean isSegmentList(Field field) {
-        Type type = field.getGenericType();
-        if (type instanceof ParameterizedType prop && prop.getRawType() == Prop.class) {
-            type = prop.getActualTypeArguments()[0];
-        }
-        if (type instanceof ParameterizedType coll && coll.getRawType() instanceof Class<?> raw
-                && Collection.class.isAssignableFrom(raw)
-                && coll.getActualTypeArguments()[0] instanceof Class<?> element) {
-            return Scope.class.isAssignableFrom(element);
-        }
-        return false;
+        return ScopesProp.class.isAssignableFrom(field.getType());
     }
 
     private void writeValue(Object value) {

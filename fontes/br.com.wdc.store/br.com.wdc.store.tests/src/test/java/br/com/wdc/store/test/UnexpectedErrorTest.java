@@ -30,8 +30,8 @@ public class UnexpectedErrorTest extends BasePresentationTest {
         var root = this.app.getRootView().scope;
         assertEquals(Integer.valueOf(0), root.errorSeq.get());
 
-        this.app.alertUnexpectedError("test", new IllegalStateException("same"));
-        this.app.alertUnexpectedError("test", new IllegalStateException("same"));
+        this.app.alertUnexpectedError(null, "test", new IllegalStateException("same"));
+        this.app.alertUnexpectedError(null, "test", new IllegalStateException("same"));
 
         assertEquals(Integer.valueOf(2), root.errorSeq.get());
         assertEquals(Messages.errorUnexpectedWithCause("same"), root.errorMessage.get());
@@ -141,7 +141,7 @@ public class UnexpectedErrorTest extends BasePresentationTest {
         var failing = new HomeFailsApp() {
             @Override
             void homeFails() {
-                alertUnexpectedError("while the Home opens", new IllegalStateException("told to the user"));
+                alertUnexpectedError(null, "while the Home opens", new IllegalStateException("told to the user"));
                 super.homeFails();
             }
         };
@@ -166,7 +166,7 @@ public class UnexpectedErrorTest extends BasePresentationTest {
         try {
             assertNull("no presenter yet", fresh.getRootPresenter());
 
-            fresh.alertUnexpectedError("before the first navigation", new IllegalStateException("early"));
+            fresh.alertUnexpectedError(null, "before the first navigation", new IllegalStateException("early"));
 
             assertEquals(Integer.valueOf(1), fresh.getRootScope().errorSeq.get());
             assertEquals(Messages.errorUnexpectedWithCause("early"), fresh.getRootScope().errorMessage.get());

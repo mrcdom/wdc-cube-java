@@ -291,7 +291,7 @@ public class CubeNavigation<T extends CubeApplication> {
         }
     }
 
-    private static void releasePresenters(Map<Integer, CubePresenter> presenterInstanceMap) {
+    private void releasePresenters(Map<Integer, CubePresenter> presenterInstanceMap) {
         var presenterIds = new ArrayList<Integer>();
         for (var presenterId : presenterInstanceMap.keySet()) {
             presenterIds.add(presenterId);
@@ -310,6 +310,7 @@ public class CubeNavigation<T extends CubeApplication> {
                 } catch (Exception caught) {
                     LOG.error("Releasing presenter: " + caught.getMessage());
                 }
+                this.app.presenterReleased(presenter);
             }
         }
     }
