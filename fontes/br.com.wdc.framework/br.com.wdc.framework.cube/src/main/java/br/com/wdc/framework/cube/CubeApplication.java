@@ -430,6 +430,15 @@ public abstract class CubeApplication {
 	/** The navigation that holds the slot; {@code null} when none runs. */
 	volatile CubeNavigation<?> navigation;
 
+	/**
+	 * Whether a navigation holds the slot: from the moment it takes it until the effects of its commit ran, or its rollback
+	 * ended. What it changes meanwhile is a screen half built, or one its failure will undo: a host that writes off the
+	 * turn of the actions (an action's progress) waits for it to end.
+	 */
+	public boolean isNavigating() {
+		return this.navigation != null;
+	}
+
 	/** Guards the slot, and wakes whoever waits for it ({@link #flip}). */
 	private final Object navigationMonitor = new Object();
 

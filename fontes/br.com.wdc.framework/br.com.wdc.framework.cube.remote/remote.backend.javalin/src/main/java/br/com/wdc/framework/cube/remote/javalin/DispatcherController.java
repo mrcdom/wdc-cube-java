@@ -3,8 +3,8 @@ package br.com.wdc.framework.cube.remote.javalin;
 import java.util.concurrent.TimeUnit;
 
 import br.com.wdc.framework.commons.log.Log;
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteDispatcher;
 import io.javalin.config.JavalinConfig;
@@ -25,9 +25,8 @@ public final class DispatcherController {
 
     private final RemoteDispatcher dispatcher;
 
-    public DispatcherController(RemoteApplicationRegistry<? extends RemoteApplication> registry,
-            RemoteAppSecurity security) {
-        this.dispatcher = new RemoteDispatcher(registry, security);
+    public DispatcherController(RemoteApplicationRegistry<? extends RemoteApplication> registry) {
+        this.dispatcher = new RemoteDispatcher(registry);
     }
 
     /** Registers the WebSocket route at the root and under each context path. */

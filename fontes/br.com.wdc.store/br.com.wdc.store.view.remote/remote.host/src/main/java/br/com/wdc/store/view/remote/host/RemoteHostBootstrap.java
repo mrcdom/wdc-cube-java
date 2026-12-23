@@ -102,12 +102,11 @@ public final class RemoteHostBootstrap {
         var appConfig = StoreConfig.getConfig();
 
         // The key that signs session ids and addresses: from [remote] signingKey, generated on the first start
-        System.setProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY, ensureSigningKey(appConfig));
+        var security = RemoteAppSecurity.withEncodedKey(ensureSigningKey(appConfig), "remote.signingKey");
 
         int maxSessions = appConfig.getInt("server.maxSessions", -1);
 
-        var security = RemoteAppSecurity.fromSystemProperty();
-        var registry = new RemoteApplicationRegistry<>(StoreApplicationImpl::createApp);
+        var registry = new RemoteApplicationRegistry<>(security, StoreApplicationImpl::createApp);
 
         if (maxSessions > 0) {
             registry.setMaxSessions(maxSessions);
@@ -123,10 +122,10 @@ public final class RemoteHostBootstrap {
             LOG.info("Session TTL configured: {}s", sessionTtlSeconds);
         }
 
-        StoreApplicationImpl.initialize(security, registry);
+        StoreApplicationImpl.initialize(registry);
 
         String[] contextPaths = discoverFrontendContextPaths();
-        module = new RemoteHostModule<>(security, registry, contextPaths);
+        module = new RemoteHostModule<>(registry, contextPaths);
         module.configure(config);
     }
 

@@ -73,6 +73,11 @@ public interface RemoteApplication {
         return getRemote().isExpired(now);
     }
 
+    /** See {@link RemoteApplicationSupport#waitsAfterDrop}. */
+    default boolean waitsAfterDrop() {
+        return getRemote().waitsAfterDrop();
+    }
+
     default void resetForReconnect() {
         getRemote().resetForReconnect();
     }
@@ -115,8 +120,8 @@ public interface RemoteApplication {
     }
 
     /** See {@link RemoteApplicationSupport#sendCreationResponse}. */
-    default void sendCreationResponse(Map<String, Object> request) {
-        getRemote().sendCreationResponse(request);
+    default void sendCreationResponse(Map<String, Object> request, boolean pageHadViews) {
+        getRemote().sendCreationResponse(request, pageHadViews);
     }
 
     /** @return {@code false} when the session was busy and nothing was flushed: the registry tries it again later */

@@ -31,7 +31,6 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	private static final Log LOG = Log.getLogger(StoreApplicationImpl.class);
 
-	private static RemoteAppSecurity appSecurity;
 	private static RemoteApplicationRegistry<StoreApplicationImpl> registry;
 	private static volatile Function<ApiSession, ActionRunner> actionsOf = StoreApiImpls::actions;
 
@@ -39,17 +38,16 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	 * Initializes module-level references. Called once during bootstrap. The remote views run the store's actions in
 	 * this process ({@link StoreApiImpls#actions}).
 	 */
-	public static void initialize(RemoteAppSecurity sec, RemoteApplicationRegistry<StoreApplicationImpl> reg) {
-		initialize(sec, reg, StoreApiImpls::actions);
+	public static void initialize(RemoteApplicationRegistry<StoreApplicationImpl> reg) {
+		initialize(reg, StoreApiImpls::actions);
 	}
 
 	/**
 	 * Initializes module-level references, with what runs the actions of each remote view's session. Called once during
 	 * bootstrap.
 	 */
-	public static void initialize(RemoteAppSecurity sec, RemoteApplicationRegistry<StoreApplicationImpl> reg,
+	public static void initialize(RemoteApplicationRegistry<StoreApplicationImpl> reg,
 			Function<ApiSession, ActionRunner> actions) {
-		appSecurity = sec;
 		registry = reg;
 		actionsOf = actions;
 	}
@@ -68,7 +66,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	/** A remote view's presenters run the store's actions as {@link #initialize} was told. */
 	public StoreApplicationImpl(String id) {
 		super(actionsOf);
-		this.support = new RemoteApplicationSupport(id, new HostCallbacks(), appSecurity);
+		this.support = new RemoteApplicationSupport(id, new HostCallbacks(), registry.getSecurity());
 		this.support.postConstruct(this);
 	}
 
@@ -209,11 +207,6 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		@Override
 		public RemoteApplicationRegistry<?> getRegistry() {
 			return registry;
-		}
-
-		@Override
-		public RemoteAppSecurity getAppSecurity() {
-			return appSecurity;
 		}
 
 		@Override

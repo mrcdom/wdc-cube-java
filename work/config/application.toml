@@ -87,8 +87,9 @@ cors.allowAll = true
 # TTL (seconds) for authenticated sessions after WebSocket disconnect.
 # The session stays in memory so the user can reconnect without losing state.
 #   -1 or omitted = default (180s / 3 min) — recommended for production
-#        0        = disable cache; session released immediately on disconnect
-#                   (recommended for load tests — avoids zombie session accumulation)
+#        0        = no session outlives its connection: each waits only 30 s for
+#                   its client after a disconnect (recommended for load tests —
+#                   avoids zombie session accumulation)
 #   any positive  = custom TTL in seconds
 sessionTtlSeconds = 0
 

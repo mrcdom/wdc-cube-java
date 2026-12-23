@@ -58,6 +58,19 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             this.scope.onAddRow.bind(this::onAddRow);
         }
 
+        /** What a navigation does to the counter before it is accepted: nothing, unless a test needs it slow or failing. */
+        static volatile java.util.function.Consumer<CounterScope> duringApply = scope -> {
+            // NOOP
+        };
+
+        @Override
+        public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
+            if (!initialization) {
+                duringApply.accept(this.scope);
+            }
+            return super.applyParameters(intent, initialization, deepest);
+        }
+
         // :: Events
 
         private void onIncrement() {
@@ -111,11 +124,6 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             }
 
             @Override
-            public RemoteAppSecurity getAppSecurity() {
-                return security;
-            }
-
-            @Override
             public void performGo(CubeIntent intent) {
                 ConformanceApplication.this.flip(intent);
             }
@@ -133,7 +141,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         var holder = new Object() {
             RemoteApplicationRegistry<ConformanceApplication> registry;
         };
-        holder.registry = new RemoteApplicationRegistry<>((id, request) -> {
+        holder.registry = new RemoteApplicationRegistry<>(security, (id, request) -> {
             var app = new ConformanceApplication(id, security, holder.registry);
             app.support.start(request);
             return app;

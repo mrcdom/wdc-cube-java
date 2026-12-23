@@ -33,11 +33,6 @@ public class HostActionsOneAtATimeTest {
             }
 
             @Override
-            public RemoteAppSecurity getAppSecurity() {
-                return null;
-            }
-
-            @Override
             public void performGo(CubeIntent intent) {
                 // NOOP
             }

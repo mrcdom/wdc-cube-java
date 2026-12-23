@@ -77,7 +77,7 @@ public class DispatcherControllerTest {
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
         var registry = ConformanceApplication.registry(security);
-        var module = new RemoteHostModule<>(security, registry);
+        var module = new RemoteHostModule<>(registry);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)
                 .start("127.0.0.1", 0);

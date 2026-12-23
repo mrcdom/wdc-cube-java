@@ -111,7 +111,7 @@ public final class RemoteProtocol {
     /**
      * Why {@code request} is not a message of the protocol, or {@code null} when it is one: a JSON object whose
      * {@code requestId} is an id ({@link #requestIdOf}; {@link #NEW_PAGE} in a handshake), whose {@code event} is a list
-     * of strings, whose {@code ping} and {@code newPage} are booleans and whose {@code clientKey} is a string. Such a
+     * of strings, whose {@code newPage} is a boolean and whose {@code clientKey} is a string. Such a
      * message is the client's mistake: the host discards it with a line in the log.
      */
     public static String malformed(Map<String, Object> request) {
@@ -129,9 +129,6 @@ public final class RemoteProtocol {
         var event = request.get("event");
         if (event != null && !(event instanceof List<?> items && items.stream().allMatch(String.class::isInstance))) {
             return "its event is not a list of strings";
-        }
-        if (request.containsKey("ping") && !(request.get("ping") instanceof Boolean)) {
-            return "its ping is not a boolean";
         }
         if (request.containsKey("newPage") && !(request.get("newPage") instanceof Boolean)) {
             return "its newPage is not a boolean";

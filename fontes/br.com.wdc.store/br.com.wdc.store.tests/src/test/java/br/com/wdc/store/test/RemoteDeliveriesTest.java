@@ -59,9 +59,9 @@ public class RemoteDeliveriesTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        var registry = new RemoteApplicationRegistry<>(StoreApplicationImpl::createApp);
-        StoreApplicationImpl.initialize(security, registry, INTERCEPTS.overTheEnvironment());
-        var module = new RemoteHostModule<>(security, registry, new String[0]);
+        var registry = new RemoteApplicationRegistry<>(security, StoreApplicationImpl::createApp);
+        StoreApplicationImpl.initialize(registry, INTERCEPTS.overTheEnvironment());
+        var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)
                 .start("127.0.0.1", 0);

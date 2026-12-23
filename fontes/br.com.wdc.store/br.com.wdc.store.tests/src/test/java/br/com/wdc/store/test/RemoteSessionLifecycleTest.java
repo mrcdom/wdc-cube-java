@@ -36,6 +36,7 @@ import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteDataSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
+import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
 import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
@@ -70,13 +71,13 @@ public class RemoteSessionLifecycleTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        registry = new RemoteApplicationRegistry<>((id, request) -> {
+        registry = new RemoteApplicationRegistry<>(security, (id, request) -> {
             var app = StoreApplicationImpl.createApp(id, request);
             whenMade.accept(app);
             return app;
         });
-        StoreApplicationImpl.initialize(security, registry);
-        var module = new RemoteHostModule<>(security, registry, new String[0]);
+        StoreApplicationImpl.initialize(registry);
+        var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)
                 .start("127.0.0.1", 0);
@@ -217,8 +218,8 @@ public class RemoteSessionLifecycleTest {
 
     /**
      * A second connection of a session opens and closes before its handshake, while the first is attached; then the first
-     * closes. The session is let go of — no connection holds it — instead of being kept alive forever by the first,
-     * already gone.
+     * closes. The session waits its grace for its client, and is let go of after it — no connection holds it — instead of
+     * being kept alive forever by the first, already gone.
      */
     @Test
     public void aSessionWhoseConnectionsAreAllGone_isLetGoOf() throws Exception {
@@ -233,7 +234,7 @@ public class RemoteSessionLifecycleTest {
                 .getWsSession() == null);
         second.close();
 
-        waitUntil("the session is released", () -> registry.get(appId) == null);
+        assertReleasedAfterItsGrace(appId);
     }
 
     /** A connection that takes a session over is attached by its handshake, and gets every live view. */
@@ -258,8 +259,21 @@ public class RemoteSessionLifecycleTest {
         assertEquals("the replaced connection is told so, and closed", 4004, first.closed.get(5, TimeUnit.SECONDS)
                 .intValue());
         second.close();
-        waitUntil("released once its last connection closed", () -> registry.get(appId) == null);
-        assertNull(registry.get(appId));
+        assertReleasedAfterItsGrace(appId);
+    }
+
+    /**
+     * A session without a user whose last socket closed waits {@link RemoteApplicationSupport#GRACE_AFTER_DROP} for its
+     * client: still here until then, released by the sweep after it.
+     */
+    private void assertReleasedAfterItsGrace(String appId) throws Exception {
+        waitUntil("its life cut to the grace", () -> registry.get(appId)
+                .waitsAfterDrop());
+        registry.removeExpireds(System.currentTimeMillis());
+        assertNotNull("still within its grace", registry.get(appId));
+
+        registry.removeExpireds(System.currentTimeMillis() + RemoteApplicationSupport.GRACE_AFTER_DROP.toMillis() + 1000);
+        assertNull("released after it", registry.get(appId));
     }
 
     /**

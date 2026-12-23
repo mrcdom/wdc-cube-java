@@ -81,7 +81,7 @@ public class BackgroundFlushTest {
 
     @Test
     public void aBusySession_waitsForTheNextTick_andTheOthersAreServed() {
-        var registry = new RemoteApplicationRegistry<FlushingApp>((id, request) -> null);
+        var registry = new RemoteApplicationRegistry<FlushingApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> null);
         var log = new ArrayList<String>();
         var busy = new FlushingApp("busy", log);
         busy.busy = true;
@@ -106,7 +106,7 @@ public class BackgroundFlushTest {
      */
     @Test
     public void aSessionWhoseFlushThrows_doesNotStopTheFlush() {
-        var registry = new RemoteApplicationRegistry<FlushingApp>((id, request) -> null);
+        var registry = new RemoteApplicationRegistry<FlushingApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> null);
         var log = new ArrayList<String>();
         var failing = new FlushingApp("failing", log);
         failing.failure = new AssertionError("Missing WebSocket Session");

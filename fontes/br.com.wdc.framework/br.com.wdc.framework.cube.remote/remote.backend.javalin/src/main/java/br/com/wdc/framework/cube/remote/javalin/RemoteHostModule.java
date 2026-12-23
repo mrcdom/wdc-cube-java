@@ -14,9 +14,9 @@ import io.javalin.config.JavalinConfig;
  * <p>
  * Example:
  * <pre>
- * var security = RemoteAppSecurity.createDefault();
- * var registry = new RemoteApplicationRegistry&lt;&gt;(myFactory);
- * var module = new RemoteHostModule(security, registry, "store", "admin");
+ * var security = RemoteAppSecurity.withKey(signingKey);
+ * var registry = new RemoteApplicationRegistry&lt;&gt;(security, myFactory);
+ * var module = new RemoteHostModule(registry, "store", "admin");
  *
  * // During Javalin configuration:
  * module.configure(javalinConfig);
@@ -38,15 +38,13 @@ public final class RemoteHostModule<T extends RemoteApplication> {
     private final IndexHtmlController indexHtmlController;
     private final SessionInitController sessionInitController;
 
-    public RemoteHostModule(RemoteAppSecurity security,
-                            RemoteApplicationRegistry<T> registry,
-                            String... contextPaths) {
-        this.security = security;
+    public RemoteHostModule(RemoteApplicationRegistry<T> registry, String... contextPaths) {
+        this.security = registry.getSecurity();
         this.registry = registry;
         this.contextPaths = contextPaths;
-        this.dispatcherController = new DispatcherController(registry, security);
+        this.dispatcherController = new DispatcherController(registry);
         this.indexHtmlController = new IndexHtmlController();
-        this.sessionInitController = new SessionInitController(security, registry::isFull);
+        this.sessionInitController = new SessionInitController(registry);
     }
 
     /**

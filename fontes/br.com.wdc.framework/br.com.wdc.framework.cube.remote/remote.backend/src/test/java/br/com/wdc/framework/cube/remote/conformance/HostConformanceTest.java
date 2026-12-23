@@ -56,7 +56,7 @@ public class HostConformanceTest {
     }
 
     /** The socket of the session: what the host sends is recorded, and so is how it closed it. */
-    private static final class FakeConnection implements WebSocketConnection {
+    static final class FakeConnection implements WebSocketConnection {
 
         final String id = UUID.randomUUID().toString();
         final List<String> sent = new ArrayList<>();
@@ -83,7 +83,7 @@ public class HostConformanceTest {
         var fixture = JsonParser.parseString(Files.readString(this.file)).getAsJsonObject();
         var security = RemoteAppSecurity.withKey(UUID.randomUUID().toString().getBytes());
         var registry = ConformanceApplication.registry(security);
-        var dispatcher = new RemoteDispatcher(registry, security);
+        var dispatcher = new RemoteDispatcher(registry);
         var appId = security.newSessionId();
         var connection = new FakeConnection();
         dispatcher.connected(appId, connection);
@@ -124,7 +124,7 @@ public class HostConformanceTest {
     }
 
     /** {@code "$clientKey"}: a new P-256 public key, as a client makes one for its handshake. */
-    private static JsonElement withClientKey(JsonElement message) {
+    static JsonElement withClientKey(JsonElement message) {
         var obj = message.getAsJsonObject();
         if (obj.has("clientKey") && "$clientKey".equals(obj.get("clientKey").getAsString())) {
             try {

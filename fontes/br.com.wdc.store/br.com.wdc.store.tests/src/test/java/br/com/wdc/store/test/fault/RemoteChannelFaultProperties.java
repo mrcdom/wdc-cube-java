@@ -63,9 +63,9 @@ class RemoteChannelFaultProperties {
         env.start();
         env.resetDatabase();
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        var registry = new RemoteApplicationRegistry<>(StoreApplicationImpl::createApp);
-        StoreApplicationImpl.initialize(security, registry);
-        var module = new RemoteHostModule<>(security, registry, new String[0]);
+        var registry = new RemoteApplicationRegistry<>(security, StoreApplicationImpl::createApp);
+        StoreApplicationImpl.initialize(registry);
+        var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure).start("127.0.0.1", 0);
         ERRORS.start();

@@ -63,11 +63,12 @@ The registry schedules its periodic tasks on `ScheduledExecutor.BEAN` when it st
 
 While a submit is being processed, a view marked dirty asks for an immediate flush (`triggerImmediateFlush`), which runs through `ScheduledExecutor.BEAN.execute(...)` (rate-limited to one wake-up every 10–16 ms per session).
 
-The session limits come from `application.toml` (`RemoteHostBootstrap`): `server.maxSessions` (`-1` = unlimited) and `server.sessionTtlSeconds` (`0` = release on disconnect; default TTL 3 min).
+The session limits come from `application.toml` (`RemoteHostBootstrap`): `server.maxSessions` (`-1` = unlimited) and `server.sessionTtlSeconds` (`0` = no session outlives its connection: each waits 30 s for its client after a disconnect; default TTL 3 min).
 
 ## Synchronization
 
 - `RemoteApplicationSupport` guards a session's client→server state sync, navigation (`safeGo`), alerts and the `commitComputedState` pass with a `ReentrantLock`.
+- One message of a session runs at a time, from its start to its answer (a second `ReentrantLock`, taken first): a handshake, the session's start or another message never comes between; the flush does not take it.
 - `CubeApplication` runs the actions of a session one at a time, in a `synchronized` block (`runAction`).
 - On Java 25, a virtual thread that blocks inside `synchronized` releases its carrier thread (JEP 491), so neither form pins a carrier thread.
 

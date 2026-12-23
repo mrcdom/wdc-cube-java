@@ -41,10 +41,9 @@ public final class RemoteDispatcher {
 
     private final ConcurrentHashMap<String, Endpoint> endpoints = new ConcurrentHashMap<>();
 
-    public RemoteDispatcher(RemoteApplicationRegistry<? extends RemoteApplication> registry,
-            RemoteAppSecurity security) {
+    public RemoteDispatcher(RemoteApplicationRegistry<? extends RemoteApplication> registry) {
         this.registry = registry;
-        this.security = security;
+        this.security = registry.getSecurity();
     }
 
     /**
@@ -247,9 +246,6 @@ public final class RemoteDispatcher {
                     var answer = new HashMap<String, Object>();
                     answer.put("requestId", RemoteProtocol.isNewPage(request) ? RemoteProtocol.NEW_PAGE
                             : RemoteProtocol.answeredIdOf(request));
-                    if (Boolean.TRUE.equals(request.get("ping"))) {
-                        answer.put("ping", true);
-                    }
                     answer.put("serverKey", serverKey);
                     answer.put("protocol", RemoteProtocol.VERSION);
                     from.sendText(GSON.toJson(answer));
@@ -258,6 +254,11 @@ public final class RemoteDispatcher {
             if (app != null) {
                 registry.arrived(this.appId);
             }
+        }
+
+        /** Whether the page that made the handshake is not new: it still holds the views of a session before. */
+        private synchronized boolean pageHadViews() {
+            return this.handshake != null && !RemoteProtocol.isNewPage(this.handshake);
         }
 
         /** Whether the message is the first after its connection's handshake: asked once. */
@@ -304,7 +305,7 @@ public final class RemoteDispatcher {
                 app.extendLife();
                 try {
                     if (app != existing) {
-                        app.sendCreationResponse(request);
+                        app.sendCreationResponse(request, this.pageHadViews());
                     } else {
                         app.sendResponse(request);
                     }
@@ -353,6 +354,10 @@ public final class RemoteDispatcher {
                 if (this.isCurrent(from) && this.channelKey != null) {
                     app.getRemote()
                             .attach(this.connection, this.channelKey);
+                } else if (!this.isCurrent(from) && !registry.keepsWithoutConnection(app)) {
+                    // the connection it was made for closed meanwhile: it waits for its client as one whose socket did
+                    app.getRemote()
+                            .shortenLife();
                 }
             }
             return app;
@@ -387,8 +392,13 @@ public final class RemoteDispatcher {
                 // and is released all the same: its client is gone
                 app.getRemote()
                         .detach(closing);
-                if ((!app.isAuthenticated() || registry.isImmediateRelease()) && registry.releaseIfIdle(app)) {
-                    LOG.debug("Released session on disconnect: {}", RemoteAppSecurity.logName(this.appId));
+                // a session that does not outlive its connection waits a moment for its client; the sweep releases it
+                // then, only if no socket holds it, in one step with one attaching
+                if (!registry.keepsWithoutConnection(app)) {
+                    app.getRemote()
+                            .shortenLife();
+                    LOG.debug("Session {} without a connection: released unless its client comes back",
+                            RemoteAppSecurity.logName(this.appId));
                 }
             }
             LOG.debug("WebSocket connection closed for session: {}", RemoteAppSecurity.logName(this.appId));

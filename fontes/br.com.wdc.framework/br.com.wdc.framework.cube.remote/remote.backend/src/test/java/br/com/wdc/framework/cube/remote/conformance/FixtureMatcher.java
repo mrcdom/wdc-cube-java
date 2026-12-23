@@ -121,8 +121,8 @@ public final class FixtureMatcher {
                 var inner = actual.getAsJsonObject().get(name);
                 if ("scopes".equals(name) && value.isJsonArray()) {
                     this.matchScopes(value.getAsJsonArray(), inner, path + ".scopes");
-                } else if ("releasedViews".equals(name) && value.isJsonArray()) {
-                    this.matchSet(value.getAsJsonArray(), inner, path + ".releasedViews");
+                } else if (("releasedViews".equals(name) || "activeViews".equals(name)) && value.isJsonArray()) {
+                    this.matchSet(value.getAsJsonArray(), inner, path + "." + name);
                 } else {
                     this.match(value, inner, path + "." + name);
                 }

@@ -62,7 +62,7 @@ public class FailedWriteTest {
         write(counterView); // the client has the counter
 
         counter.count.set(1);
-        assertThrows(RuntimeException.class, () -> support.writeAndSendResponse(null, false, null, List.of(counterView, brokenView)));
+        assertThrows(RuntimeException.class, () -> support.writeAndSendResponse(null, null, List.of(counterView, brokenView)));
 
         var next = write(counterView);
         assertFalse("whole, not a patch of what changed after the failed message", next.has("~"));

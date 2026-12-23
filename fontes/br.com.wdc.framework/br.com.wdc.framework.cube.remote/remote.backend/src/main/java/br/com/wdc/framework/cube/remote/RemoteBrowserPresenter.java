@@ -69,7 +69,7 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.remoteApp = app;
 
         this.scope.onAlertOk.bind(this::onAlertOk);
-        this.scope.onKeepAlive.bind(this::onKeepAlive);
+        this.scope.onKeepAlive.bindUnguarded(this::onKeepAlive);
         this.scope.onStart.bind(this::onStart);
         this.scope.onHistoryChanged.bind(this::onHistoryChanged);
 

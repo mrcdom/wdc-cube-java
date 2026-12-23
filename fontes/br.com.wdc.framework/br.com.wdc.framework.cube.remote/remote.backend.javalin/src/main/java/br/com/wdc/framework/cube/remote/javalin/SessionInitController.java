@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.remote.javalin;
 import java.util.function.BooleanSupplier;
 
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 
@@ -19,13 +20,9 @@ public final class SessionInitController {
     private final RemoteAppSecurity security;
     private final BooleanSupplier atCapacity;
 
-    public SessionInitController(RemoteAppSecurity security) {
-        this(security, () -> false);
-    }
-
-    public SessionInitController(RemoteAppSecurity security, BooleanSupplier atCapacity) {
-        this.security = security;
-        this.atCapacity = atCapacity;
+    public SessionInitController(RemoteApplicationRegistry<?> registry) {
+        this.security = registry.getSecurity();
+        this.atCapacity = registry::isFull;
     }
 
     /**

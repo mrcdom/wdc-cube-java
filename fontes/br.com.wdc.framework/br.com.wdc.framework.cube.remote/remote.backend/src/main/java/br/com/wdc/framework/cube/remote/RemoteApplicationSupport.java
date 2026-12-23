@@ -49,8 +49,6 @@ public class RemoteApplicationSupport {
         @SuppressWarnings("java:S1452")
         RemoteApplicationRegistry<?> getRegistry();
 
-        RemoteAppSecurity getAppSecurity();
-
         void performGo(CubeIntent intent);
 
         boolean isAuthenticated();
@@ -59,6 +57,13 @@ public class RemoteApplicationSupport {
     private static final Log LOG = Log.getLogger(RemoteApplicationSupport.class);
 
     public static final Duration DEFAULT_LIFE_SPAN = Duration.ofMinutes(3);
+
+    /**
+     * How long a session that does not outlive its connection ({@link RemoteApplicationRegistry#keepsWithoutConnection})
+     * waits for its client once its socket closed: a network that drops for a moment does not cost the page its session,
+     * nor its place on a host with a limit to them.
+     */
+    public static final Duration GRACE_AFTER_DROP = Duration.ofSeconds(30);
     /**
      * The key under which the dispatcher hands a session being made the address of its handshake ({@code path}): where
      * it goes when the message it is made from names none.
@@ -72,7 +77,9 @@ public class RemoteApplicationSupport {
     private final RemoteAppSecurity security;
 
     private Duration lifeSpan = DEFAULT_LIFE_SPAN;
-    private long expireMoment;
+    private volatile long expireMoment;
+    /** Whether the life was cut to the wait for the client ({@link #shortenLife}) and not given back since. */
+    private volatile boolean waitsAfterDrop;
     private RemoteDataSecurity dataSecurity;
     private transient volatile @SuppressWarnings("java:S2065") WebSocketConnection wsSession;
     private String clientIp = "127.0.0.1";
@@ -106,11 +113,23 @@ public class RemoteApplicationSupport {
      */
     private volatile boolean activeViewsDue;
     private String lastSentFragment;
-    private boolean historyDirty;
+    /**
+     * The address must be read again. Taken down before it is read: a navigation accepted while it is read marks it
+     * again, and its address goes in the next write.
+     */
+    private volatile boolean historyDirty;
     private boolean navigationAttempted;
     private int instanceIdGen = 1;
 
     private final ReentrantLock lock = new ReentrantLock();
+
+    /**
+     * One message at a time, from its start to its answer: a handshake, the start of the session and another message
+     * never come between a message's events and its answer. Taken first, before the application's turn and the host's
+     * lock, and never inside them; the flush does not take it — it shows what a message's events change while they run
+     * ({@link #writeLock}).
+     */
+    private final ReentrantLock messageLock = new ReentrantLock();
 
     /**
      * One message is written at a time: the answer to a request and the background flush both take the dirty views
@@ -163,8 +182,27 @@ public class RemoteApplicationSupport {
         this.lifeSpan = lifeSpan != null ? lifeSpan : DEFAULT_LIFE_SPAN;
     }
 
+    /** Gives the session its whole life again, from now. */
     public void extendLife() {
+        this.waitsAfterDrop = false;
         this.expireMoment = System.currentTimeMillis() + lifeSpan.toMillis();
+    }
+
+    /**
+     * Leaves the session at most {@link #GRACE_AFTER_DROP} more, from now: its socket closed, and it does not outlive its
+     * connection. The registry's sweep releases it once past it, unless its client connected again.
+     */
+    public void shortenLife() {
+        this.waitsAfterDrop = true;
+        this.expireMoment = Math.min(this.expireMoment, System.currentTimeMillis() + GRACE_AFTER_DROP.toMillis());
+    }
+
+    /**
+     * Whether the life was cut to the wait for the client and not given back since: one that came to outlive its
+     * connection meanwhile (a sign-in that ended after the drop) gets its whole life.
+     */
+    public boolean waitsAfterDrop() {
+        return this.waitsAfterDrop;
     }
 
     public boolean isExpired(long now) {
@@ -375,16 +413,19 @@ public class RemoteApplicationSupport {
 
     public void doUpdateHistory() {
         if (this.historyDirty) {
-            var cubeApp = host.getCubeApp();
-            var lastPlace = cubeApp.getLastPlace();
-            var intent = new CubeIntent();
-            intent.setPlace(lastPlace != null ? lastPlace : cubeApp.getRootPlace());
-            cubeApp.publishParameters(intent);
-
-            intent.setParameter("sign", security.signAddress(intent.toString()));
-
-            cubeApp.setFragment(intent.toString());
             this.historyDirty = false;
+            try {
+                var cubeApp = host.getCubeApp();
+                var lastPlace = cubeApp.getLastPlace();
+                var intent = new CubeIntent();
+                intent.setPlace(lastPlace != null ? lastPlace : cubeApp.getRootPlace());
+                cubeApp.publishParameters(intent);
+                intent.setParameter("sign", security.signAddress(intent.toString()));
+                cubeApp.setFragment(intent.toString());
+            } catch (RuntimeException | Error failed) {
+                this.historyDirty = true;
+                throw failed;
+            }
             this.navigationAttempted = true;
         }
     }
@@ -453,28 +494,28 @@ public class RemoteApplicationSupport {
     /**
      * Carries out a request and answers it: the form data, then the events, then what changed. A request runs once: one
      * whose id is not above the last one run (the client sends anew, on a new socket, what it saw no answer to) is not
-     * read again. A ping ({@code "ping": true}) is answered all the same, with the last request run.
+     * read again.
      */
     public void sendResponse(Map<String, Object> request) throws Exception {
+        this.messageLock.lock();
+        try {
+            this.answer(request);
+        } finally {
+            this.messageLock.unlock();
+        }
+    }
+
+    private void answer(Map<String, Object> request) throws Exception {
         var incomingRequestId = RemoteProtocol.requestIdOf(request.get("requestId"));
         if (incomingRequestId == null) {
             LOG.debug("Discarding request: no valid requestId");
             return;
         }
-        var isPing = Boolean.TRUE.equals(request.get("ping"));
-        if (isPing) {
-            this.extendLife();
-        }
-
         long last;
         do {
             last = this.lastRequestId.get();
             if (incomingRequestId <= last) {
-                if (isPing) {
-                    this.drainAndSend(this.lastRunRequestId.get(), true);
-                } else {
-                    LOG.debug("Discarding request: incoming={} <= last={}", incomingRequestId, last);
-                }
+                LOG.debug("Discarding request: incoming={} <= last={}", incomingRequestId, last);
                 return;
             }
         } while (!this.lastRequestId.compareAndSet(last, incomingRequestId));
@@ -495,7 +536,7 @@ public class RemoteApplicationSupport {
                 this.dispatching = false;
                 this.lastRunRequestId.accumulateAndGet(incomingRequestId, Math::max);
             }
-            this.drainAndSend(incomingRequestId, isPing);
+            this.drainAndSend(incomingRequestId);
         } catch (Exception e) {
             var exn = new java.io.IOException("Sending response");
             exn.addSuppressed(e);
@@ -509,15 +550,31 @@ public class RemoteApplicationSupport {
      * Answers the message the session was made from. The session was made from its address, so its events are not
      * carried out — they were aimed at views of a session that no longer exists — but it is answered, with its id, as
      * a request carried out: the client does not wait for it, nor send it again.
+     *
+     * @param pageHadViews whether the page is not new ({@code newPage: false} in its handshake): it still holds the views
+     *            of the session this one takes the place of, and the answer lists, after the scopes, every view this one
+     *            has. Listed before the start, the views would be the browser's alone — view ids repeat between sessions
+     *            — and the client would let go of the ones this session is about to send again
      */
-    public void sendCreationResponse(Map<String, Object> request) {
+    public void sendCreationResponse(Map<String, Object> request, boolean pageHadViews) {
+        this.messageLock.lock();
+        try {
+            this.answerCreation(request, pageHadViews);
+        } finally {
+            this.messageLock.unlock();
+        }
+    }
+
+    private void answerCreation(Map<String, Object> request, boolean pageHadViews) {
         var requestId = RemoteProtocol.requestIdOf(request.get("requestId"));
         if (requestId != null) {
             this.lastRequestId.accumulateAndGet(requestId, Math::max);
             this.lastRunRequestId.accumulateAndGet(requestId, Math::max);
         }
-        this.drainAndSend(requestId != null ? requestId : this.lastRunRequestId.get(),
-                Boolean.TRUE.equals(request.get("ping")));
+        if (pageHadViews) {
+            this.activeViewsDue = true;
+        }
+        this.drainAndSend(requestId != null ? requestId : this.lastRunRequestId.get());
     }
 
     /**
@@ -526,6 +583,15 @@ public class RemoteApplicationSupport {
      * {@code path}, or else the application's own. An address the host did not sign goes to the root.
      */
     public void start(Map<String, Object> request) {
+        this.messageLock.lock();
+        try {
+            this.startFrom(request);
+        } finally {
+            this.messageLock.unlock();
+        }
+    }
+
+    private void startFrom(Map<String, Object> request) {
         this.dataSecurity.useKey((byte[]) request.get(RemoteDataSecurity.CHANNEL_KEY));
         this.clientStorage.loadFromBootstrap(request.get("storage"));
 
@@ -550,6 +616,16 @@ public class RemoteApplicationSupport {
      */
     public void acceptHandshake(WebSocketConnection connection, byte[] key, String serverKey,
             Map<String, Object> request) {
+        this.messageLock.lock();
+        try {
+            this.acceptHandshakeOf(connection, key, serverKey, request);
+        } finally {
+            this.messageLock.unlock();
+        }
+    }
+
+    private void acceptHandshakeOf(WebSocketConnection connection, byte[] key, String serverKey,
+            Map<String, Object> request) {
         this.writeLock.lock();
         try {
             long answered;
@@ -566,7 +642,7 @@ public class RemoteApplicationSupport {
             this.resetForReconnect();
             this.commitComputedState();
             var views = this.drainDirtyViews();
-            this.writeAndSendResponse(answered, Boolean.TRUE.equals(request.get("ping")), serverKey, views);
+            this.writeAndSendResponse(answered, serverKey, views);
         } finally {
             this.writeLock.unlock();
         }
@@ -588,6 +664,12 @@ public class RemoteApplicationSupport {
             return true;
         }
 
+        // a navigation halfway shows a screen half built, or one its failure will undo — one a message runs, or one run
+        // off the turn of the messages: the flush waits for it to end, and the screen then goes with the address
+        var cubeApp = host.getCubeApp();
+        if (cubeApp != null && cubeApp.isNavigating()) {
+            return false;
+        }
         if (!this.lock.tryLock()) {
             return false;
         }
@@ -596,7 +678,7 @@ public class RemoteApplicationSupport {
                 return false;
             }
             try {
-                this.drainAndSend(null, false);
+                this.drainAndSend(null);
             } finally {
                 this.writeLock.unlock();
             }
@@ -663,7 +745,7 @@ public class RemoteApplicationSupport {
      * Takes the dirty views and writes them, with the request's id when it answers one; one writer at a time. With no
      * connection attached nothing is taken: the dirty views and the storage's changes wait for the next one.
      */
-    private void drainAndSend(Long requestId, boolean ping) {
+    private void drainAndSend(Long requestId) {
         this.writeLock.lock();
         try {
             if (this.wsSession == null) {
@@ -675,7 +757,7 @@ public class RemoteApplicationSupport {
                     && !this.settleDue()) {
                 return; // outside a request, only what changed goes: views, the address, or that nothing more is coming
             }
-            this.writeAndSendResponse(requestId, ping, null, dirtyViews);
+            this.writeAndSendResponse(requestId, null, dirtyViews);
         } finally {
             this.writeLock.unlock();
         }
@@ -798,6 +880,12 @@ public class RemoteApplicationSupport {
      * on: its events run and it is answered.
      */
     private void syncScopes(Map<String, Object> request) {
+        // a message with no form data (the keep-alive) syncs nothing, and does not wait for the turn of the actions
+        if (request.entrySet()
+                .stream()
+                .noneMatch(entry -> entry.getValue() instanceof Map && this.viewMap.containsKey(entry.getKey()))) {
+            return;
+        }
         this.exclusively(() -> {
             for (final Map.Entry<String, Object> entry : request.entrySet()) {
                 var view = this.viewMap.get(entry.getKey());
@@ -842,7 +930,7 @@ public class RemoteApplicationSupport {
      * session as after a reconnection: every view goes again whole, with the address and the live views, and the
      * storage's changes wait for the next message — a later change of the same key wins over them.
      */
-    void writeAndSendResponse(Long requestId, boolean ping, String serverKey, List<RemoteViewImpl> dirtyViews) {
+    void writeAndSendResponse(Long requestId, String serverKey, List<RemoteViewImpl> dirtyViews) {
         this.doUpdateHistory();
 
         // not in a handshake's answer, which gives the client the key it needs to read them: they go in the next one
@@ -852,7 +940,7 @@ public class RemoteApplicationSupport {
             var strWriter = new StringWriter();
             var json = new JsonExtensibleObjectOutput(new JsonWriter(strWriter));
             try {
-                this.writeResponseJson(json, requestId, ping, serverKey, dirtyViews, storageDelta);
+                this.writeResponseJson(json, requestId, serverKey, dirtyViews, storageDelta);
             } finally {
                 json.flush();
             }
@@ -871,15 +959,12 @@ public class RemoteApplicationSupport {
         }
     }
 
-    private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, boolean ping, String serverKey,
+    private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, String serverKey,
             List<RemoteViewImpl> dirtyViews, Map<String, Map<String, String>> storageDelta) {
         json.beginObject();
         {
             // the request it answers; outside one, the last request run, so the client knows what came of its queue
             json.name("requestId").value(requestId != null ? requestId : this.lastRunRequestId.get());
-            if (ping) {
-                json.name("ping").value(true);
-            }
             if (serverKey != null) {
                 json.name("serverKey").value(serverKey);
                 json.name("protocol").value(RemoteProtocol.VERSION);

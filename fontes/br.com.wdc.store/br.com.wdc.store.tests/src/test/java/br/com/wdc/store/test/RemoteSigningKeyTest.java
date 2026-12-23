@@ -2,11 +2,11 @@ package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -34,11 +34,6 @@ public class RemoteSigningKeyTest {
         var config = workDir.newFolder("config").toPath();
         Files.writeString(config.resolve("application.toml"), "[server]\nport = 8080\n");
         localToml = config.resolve("application.local.toml");
-    }
-
-    @After
-    public void tearDown() {
-        System.clearProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY);
     }
 
     @Test
@@ -80,10 +75,14 @@ public class RemoteSigningKeyTest {
         assertEquals(start(), start());
     }
 
-    /** Starts the host over the work directory; the key it signs with. */
+    /** Starts the host over the work directory; the key it signs with, as the configuration keeps it. */
     private String start() {
         StoreConfig.Internals.load(workDir.getRoot().toPath());
         Javalin.create(RemoteHostBootstrap::configure);
-        return System.getProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY);
+        StoreConfig.Internals.load(workDir.getRoot().toPath());
+        var key = StoreConfig.getConfig()
+                .get("remote.signingKey");
+        assertNotNull("it is a key", RemoteAppSecurity.withEncodedKey(key, "remote.signingKey"));
+        return key;
     }
 }
