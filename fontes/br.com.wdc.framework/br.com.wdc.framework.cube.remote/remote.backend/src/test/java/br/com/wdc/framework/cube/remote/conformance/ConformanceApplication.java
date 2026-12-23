@@ -159,6 +159,16 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         super.commitComputedState();
     }
 
+    /** Runs each time the presenters publish the address, before they do: for the tests. */
+    volatile Runnable onPublishParameters = () -> {
+    };
+
+    @Override
+    public void publishParameters(CubeIntent intent) {
+        this.onPublishParameters.run();
+        super.publishParameters(intent);
+    }
+
     @Override
     public RemoteApplicationSupport getRemote() {
         return this.support;

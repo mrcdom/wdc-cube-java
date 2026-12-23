@@ -116,13 +116,16 @@ public class RemoteApplicationSupport {
      * dead connection — views released, among them — may never have arrived.
      */
     private volatile boolean activeViewsDue;
+    /** The address the last message carried; {@code null} after a reconnection, so that the new connection gets it. */
     private String lastSentFragment;
     /**
-     * The address must be read again. Taken down before it is read: a navigation accepted while it is read marks it
-     * again, and its address goes in the next write.
+     * How many times the address was published ({@link #updateHistory}, in the turn of the actions): a message carries
+     * it when it was published since the last one that did ({@link #sentPublications}), even if it is the same. A count,
+     * not a flag, so that a write off the turn never takes a publication made while it was written as sent.
      */
-    private volatile boolean historyDirty;
-    private boolean navigationAttempted;
+    private volatile long publications;
+    /** The publications the last message that carried the address had seen; under the write lock. */
+    private long sentPublications;
     private int instanceIdGen = 1;
 
     private final ReentrantLock lock = new ReentrantLock();
@@ -418,7 +421,6 @@ public class RemoteApplicationSupport {
      */
     public void resetForReconnect() {
         this.lastSentFragment = null;
-        this.historyDirty = true;
         this.releasedViews.clear();
         this.activeViewsDue = true;
         this.updateAllViews();
@@ -426,27 +428,36 @@ public class RemoteApplicationSupport {
 
     // :: History
 
+    /**
+     * The address changed: it is read and signed now, and the next message carries it. The application calls this in the
+     * turn of the actions — at the end of an action, and of a navigation's commit or rollback —, since reading it runs
+     * each presenter's {@code publishParameters}, the presenters' code, which never runs beside an action; a write only
+     * takes what was read. An address that cannot be read is logged, and the one before stays.
+     */
     public void updateHistory() {
-        this.historyDirty = true;
+        var cubeApp = host.getCubeApp();
+        String address;
+        try {
+            var lastPlace = cubeApp.getLastPlace();
+            var intent = new CubeIntent();
+            intent.setPlace(lastPlace != null ? lastPlace : cubeApp.getRootPlace());
+            cubeApp.publishParameters(intent);
+            intent.setParameter("sign", security.signAddress(intent.toString()));
+            address = intent.toString();
+        } catch (RuntimeException failed) {
+            LOG.error("Session {}: the address could not be read", RemoteAppSecurity.logName(this.id), failed);
+            return;
+        }
+        cubeApp.setFragment(address);
+        // one writer: the turn of the actions
+        this.publications = this.publications + 1;
     }
 
-    public void doUpdateHistory() {
-        if (this.historyDirty) {
-            this.historyDirty = false;
-            try {
-                var cubeApp = host.getCubeApp();
-                var lastPlace = cubeApp.getLastPlace();
-                var intent = new CubeIntent();
-                intent.setPlace(lastPlace != null ? lastPlace : cubeApp.getRootPlace());
-                cubeApp.publishParameters(intent);
-                intent.setParameter("sign", security.signAddress(intent.toString()));
-                cubeApp.setFragment(intent.toString());
-            } catch (RuntimeException | Error failed) {
-                this.historyDirty = true;
-                throw failed;
-            }
-            this.navigationAttempted = true;
-        }
+    /** The address was published, or changed, since the last message that carried it. */
+    private boolean addressDue() {
+        var fragment = host.getCubeApp()
+                .getFragment();
+        return fragment != null && (this.publications != this.sentPublications || !fragment.equals(this.lastSentFragment));
     }
 
     // :: Navigation
@@ -454,18 +465,22 @@ public class RemoteApplicationSupport {
     public void safeGo(String path) {
         var intent = CubeIntent.parse(path);
         var actualSignature = intent.removeParameter("sign");
-        if (!security.verifyAddress(intent.toString(),
-                actualSignature == null ? null : String.valueOf(actualSignature))) {
-            this.updateHistory();
-            var cubeApp = host.getCubeApp();
-            intent = cubeApp.newIntent();
-            if (intent.getPlace() == null) {
-                intent.setPlace(cubeApp.getRootPlace());
+        var signed = security.verifyAddress(intent.toString(),
+                actualSignature == null ? null : String.valueOf(actualSignature));
+        var asked = intent;
+        // in the turn: the address the application is at is read from its presenters
+        this.exclusively(() -> {
+            var target = asked;
+            if (!signed) {
+                this.updateHistory();
+                var cubeApp = host.getCubeApp();
+                target = cubeApp.newIntent();
+                if (target.getPlace() == null) {
+                    target.setPlace(cubeApp.getRootPlace());
+                }
             }
-        }
-
-        var target = intent;
-        this.exclusively(() -> host.performGo(target));
+            host.performGo(target);
+        });
     }
 
     /**
@@ -677,9 +692,7 @@ public class RemoteApplicationSupport {
         public void send() {
             var support = RemoteApplicationSupport.this;
             try {
-                support.commitComputedState();
-                var views = support.drainDirtyViews();
-                support.writeAndSendResponse(this.answered, this.serverKey, views);
+                support.inTheTurnIfFree(computed -> support.write(this.answered, this.serverKey, computed));
             } finally {
                 support.writeLock.unlock();
                 support.messageLock.unlock();
@@ -790,55 +803,107 @@ public class RemoteApplicationSupport {
             if (this.wsSession == null) {
                 return;
             }
-            this.commitComputedState();
-            var dirtyViews = this.drainDirtyViews();
-            if (requestId == null && dirtyViews.isEmpty() && this.releasedViews.isEmpty() && !this.historyDirty
-                    && !this.settleDue()) {
-                return; // outside a request, only what changed goes: views, the address, or that nothing more is coming
-            }
-            this.writeAndSendResponse(requestId, null, dirtyViews);
+            this.inTheTurnIfFree(computed -> this.write(requestId, null, computed));
         } finally {
             this.writeLock.unlock();
         }
     }
 
+    /** A write of the host's, told whether it runs in the turn of the actions ({@link #inTheTurnIfFree}). */
+    @FunctionalInterface
+    private interface Write {
+
+        /** @return whether no computed state is owed after it: it computed it, or wrote no screen to compute it for */
+        boolean run(boolean computed);
+    }
+
     /**
-     * The presenters' computed state (the browser's content: the root presenter's scope), before the dirty views are
-     * taken, so that what it changes goes in the same write. It is the presenters' code, and runs in a turn of the
-     * actions, as all of theirs: when an action holds the turn (a load's answer, an action of the host's), the write
-     * does not wait for it — what changed goes at once — and the computed state goes in a write after the action
-     * ({@link #computedDue}). Not while a request's events are being carried out: a navigation halfway has no root
-     * presenter yet, and the browser would let go of every view; the request's own write, once they are done,
-     * computes it.
+     * Runs {@code write} in a turn of the actions when the turn is free, with the presenters' computed state, which is
+     * their code and never runs beside an action. The write does not wait for the turn: when an action holds it (a
+     * load's answer, an action of the host's), it goes at once without the computed state, and a write after the
+     * action computes it ({@link #computedDue}). While a request's events are being carried out it goes without it too:
+     * a navigation halfway has no root presenter yet, and the request's own answer computes it once they are done.
      */
-    private void commitComputedState() {
-        if (this.dispatching) {
+    private void inTheTurnIfFree(Write write) {
+        var cubeApp = host.getCubeApp();
+        if (cubeApp == null) {
+            write.run(true);
             return;
         }
-        var cubeApp = host.getCubeApp();
-        Runnable commit = () -> {
-            this.lock.lock();
-            try {
-                if (this.dispatching) {
-                    return;
-                }
+        if (this.dispatching) {
+            write.run(false);
+            return;
+        }
+        if (cubeApp.tryRunAction(() -> {
+            if (write.run(true)) {
                 this.computedDue = false;
-                if (cubeApp != null) {
-                    cubeApp.commitComputedState();
-                }
-                this.browserPresenter.commitComputedState();
-            } finally {
-                this.lock.unlock();
             }
-        };
-        if (cubeApp == null) {
-            commit.run();
-        } else if (!cubeApp.tryRunAction(commit)) {
-            this.computedDue = true;
-            var registry = host.getRegistry();
-            if (registry != null) {
-                registry.enqueueDirty(this.getOwnerAsRemoteApp());
+        })) {
+            return;
+        }
+        this.computedDue = true;
+        this.enqueueFlush();
+        write.run(false);
+    }
+
+    /**
+     * Writes a message: the answer to {@code requestId} (with the host's key after a handshake, {@code serverKey}), or,
+     * with neither, what changed outside a request. While a navigation is under way (one an action outside this request
+     * runs), it carries no screen — no views, no views released, no live views, no address —: they wait for the flush
+     * after it. A message built while a navigation started does not go; an answer then goes again without the screen.
+     */
+    private boolean write(Long requestId, String serverKey, boolean computed) {
+        var cubeApp = host.getCubeApp();
+        // read before the screen is checked: a navigation that starts from here on is seen when the message is built
+        var navigations = cubeApp != null ? cubeApp.navigationsStarted() : 0L;
+        var screen = cubeApp == null || !cubeApp.isNavigating();
+        if (!screen) {
+            this.enqueueFlush();
+        } else if (computed) {
+            this.commitComputedState();
+        }
+        var dirtyViews = screen ? this.drainDirtyViews() : List.<RemoteViewImpl>of();
+        var answer = requestId != null || serverKey != null;
+        if (!answer && dirtyViews.isEmpty() && (!screen || this.releasedViews.isEmpty() && !this.addressDue())
+                && !this.settleDue()) {
+            return screen; // outside a request, only what changed goes: views, the address, or that nothing more is coming
+        }
+        if (this.writeAndSendResponse(requestId, serverKey, dirtyViews, screen ? navigations : -1L)) {
+            return screen;
+        }
+        if (answer) {
+            this.writeAndSendResponse(requestId, serverKey, List.of(), -1L);
+        }
+        return false;
+    }
+
+    /** Asks the registry for a flush. */
+    private void enqueueFlush() {
+        var registry = host.getRegistry();
+        if (registry != null) {
+            registry.enqueueDirty(this.getOwnerAsRemoteApp());
+        }
+    }
+
+    /**
+     * The presenters' computed state (the browser's content: the root presenter's scope), in the turn
+     * ({@link #inTheTurnIfFree}), before the dirty views are taken, so that what it changes goes in the same write.
+     * Not once a request's events started: a navigation halfway has no root presenter yet, and the browser would let go
+     * of every view; the request's own write, once they are done, computes it.
+     */
+    private void commitComputedState() {
+        var cubeApp = host.getCubeApp();
+        this.lock.lock();
+        try {
+            if (this.dispatching) {
+                return;
             }
+            if (cubeApp != null) {
+                cubeApp.commitComputedState();
+            }
+            this.browserPresenter.commitComputedState();
+        } finally {
+            this.lock.unlock();
         }
     }
 
@@ -986,9 +1051,17 @@ public class RemoteApplicationSupport {
      * what each view's scope had (its patch stamp). A message that fails before it goes out therefore leaves the
      * session as after a reconnection: every view goes again whole, with the address and the live views, and the
      * storage's changes wait for the next message — a later change of the same key wins over them.
+     *
+     * @param navigations the navigations started when the screen was checked; {@code -1} for a message without the
+     *            screen. A navigation started since, or under way, keeps the message from going: it would show a screen
+     *            half built, or one its failure will undo. Then everything it held is owed again, as after a failure
+     * @return whether the message went
      */
-    void writeAndSendResponse(Long requestId, String serverKey, List<RemoteViewImpl> dirtyViews) {
-        this.doUpdateHistory();
+    boolean writeAndSendResponse(Long requestId, String serverKey, List<RemoteViewImpl> dirtyViews, long navigations) {
+        var screen = navigations >= 0;
+        var cubeApp = host.getCubeApp();
+        // read before the address: a publication made from here on goes in the next message
+        var published = this.publications;
 
         // not in a handshake's answer, which gives the client the key it needs to read them: they go in the next one
         var storageDelta = serverKey == null ? this.clientStorage.takeChanges() : null;
@@ -997,9 +1070,19 @@ public class RemoteApplicationSupport {
             var strWriter = new StringWriter();
             var json = new JsonExtensibleObjectOutput(new JsonWriter(strWriter));
             try {
-                this.writeResponseJson(json, requestId, serverKey, dirtyViews, storageDelta);
+                this.writeResponseJson(json, requestId, serverKey, dirtyViews, storageDelta, screen, published);
             } finally {
                 json.flush();
+            }
+
+            if (screen && cubeApp != null && (cubeApp.isNavigating() || cubeApp.navigationsStarted() != navigations)) {
+                this.pendingAnnounced = pendingAnnouncedBefore;
+                if (storageDelta != null) {
+                    this.clientStorage.putBack(storageDelta);
+                }
+                this.resetForReconnect();
+                this.enqueueFlush();
+                return false;
             }
 
             var jsonResponse = strWriter.toString();
@@ -1014,10 +1097,12 @@ public class RemoteApplicationSupport {
             this.resetForReconnect();
             throw e;
         }
+        return true;
     }
 
     private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, String serverKey,
-            List<RemoteViewImpl> dirtyViews, Map<String, Map<String, String>> storageDelta) {
+            List<RemoteViewImpl> dirtyViews, Map<String, Map<String, String>> storageDelta, boolean screen,
+            long published) {
         json.beginObject();
         {
             // the request it answers; outside one, the last request run, so the client knows what came of its queue
@@ -1061,10 +1146,13 @@ public class RemoteApplicationSupport {
                 json.endObject();
             }
 
-            var currentFragment = host.getCubeApp().getFragment();
-            if (currentFragment != null && (this.navigationAttempted || !currentFragment.equals(this.lastSentFragment))) {
+            // the address the application published: a write never reads it from the presenters
+            var currentFragment = screen ? host.getCubeApp()
+                    .getFragment() : null;
+            if (currentFragment != null
+                    && (published != this.sentPublications || !currentFragment.equals(this.lastSentFragment))) {
                 this.lastSentFragment = currentFragment;
-                this.navigationAttempted = false;
+                this.sentPublications = published;
                 json.name("uri").value(currentFragment);
             }
 
@@ -1099,10 +1187,10 @@ public class RemoteApplicationSupport {
                 json.endArray();
             }
 
-            // after the scopes that let go of them
+            // after the scopes that let go of them; not without the screen, whose views the client still shows
             var released = new java.util.ArrayList<String>();
             String releasedId;
-            while ((releasedId = this.releasedViews.poll()) != null) {
+            while (screen && (releasedId = this.releasedViews.poll()) != null) {
                 released.add(releasedId);
             }
             if (!released.isEmpty()) {
@@ -1114,7 +1202,7 @@ public class RemoteApplicationSupport {
                 json.endArray();
             }
 
-            if (this.activeViewsDue) {
+            if (screen && this.activeViewsDue) {
                 this.activeViewsDue = false;
                 json.name("activeViews");
                 json.beginArray();

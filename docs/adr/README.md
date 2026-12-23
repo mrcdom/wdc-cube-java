@@ -76,8 +76,9 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0068](0068-a-null-in-a-structure-is-left-out-and-the-sign-in-waits-for-the-home.md) | A null in a structure is left out, and the sign-in waits for the Home | Accepted |
 | [0069](0069-what-stays-apart-from-the-other-platform.md) | What stays apart from the other platform | Accepted |
 | [0070](0070-the-first-message-on-a-connection-answers-the-hello.md) | The first message on a connection answers the hello | Accepted |
-| [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md) | The presenters' computed state runs in a turn of the actions | Accepted |
+| [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md) | The presenters' computed state runs in a turn of the actions | Accepted (amended by 0074) |
 | [0072](0072-the-product-images-come-from-the-image-route-not-an-action.md) | The product images come from the image route, not an action | Accepted |
 | [0073](0073-the-client-address-comes-from-a-trusted-proxy.md) | The client's address comes from a trusted proxy | Accepted |
+| [0074](0074-a-write-takes-the-turn-when-free-and-never-reads-the-presenters.md) | A write takes the turn when it is free, and never reads the presenters | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

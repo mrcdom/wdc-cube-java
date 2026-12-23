@@ -1,7 +1,7 @@
 # 0071. The presenters' computed state runs in a turn of the actions
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted (amended by [0074](0074-a-write-takes-the-turn-when-free-and-never-reads-the-presenters.md))
 
 ## Context
 

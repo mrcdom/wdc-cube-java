@@ -22,7 +22,8 @@ public abstract class CubeApplication {
 
 	protected CubePlace lastPlace;
 
-	protected String fragment;
+	/** The address the application last published: read off the turn by a host that writes it to its client. */
+	protected volatile String fragment;
 
 	/**
 	 * The turn of the actions of this application ({@link #runAction}). A monitor and its {@code wait}, not a
@@ -470,6 +471,18 @@ public abstract class CubeApplication {
 		return this.navigation != null;
 	}
 
+	/**
+	 * How many navigations have started, redirects included: a host that writes off the turn of the actions reads it
+	 * before and after it builds a message, and does not send a screen a navigation started on meanwhile, even one that
+	 * already ended.
+	 */
+	public long navigationsStarted() {
+		return this.navigationsStarted;
+	}
+
+	/** Counted under the slot's monitor, read off it. */
+	private volatile long navigationsStarted;
+
 	/** Guards the slot, and wakes whoever waits for it ({@link #flip}). */
 	private final Object navigationMonitor = new Object();
 
@@ -607,6 +620,7 @@ public abstract class CubeApplication {
 				// and, for a probe, that it must not commit
 				newContext.trial = current.trial;
 			}
+			this.navigationsStarted++;
 			this.navigation = newContext;
 			return newContext;
 		}

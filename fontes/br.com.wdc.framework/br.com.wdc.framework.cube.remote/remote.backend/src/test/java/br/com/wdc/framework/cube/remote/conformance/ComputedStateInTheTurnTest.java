@@ -126,6 +126,75 @@ public class ComputedStateInTheTurnTest {
     }
 
     @Test
+    public void aWriteDuringAnActionOutsideAMessage_neverReadsTheAddressFromThePresenters() throws Exception {
+        var connection = new HostConformanceTest.FakeConnection();
+        app = started(connection);
+        var running = new AtomicBoolean();
+        var besideAnAction = new AtomicBoolean();
+        app.onPublishParameters = () -> {
+            if (running.get() && !app.isNavigating()) {
+                besideAnAction.set(true);
+            }
+        };
+        var counter = (ConformanceApplication.CounterPresenter) app.getRootPresenter();
+
+        var action = holdTheTurn(() -> counter.scope()
+                .count
+                .set(7), running);
+        assertTrue(app.flushDirtyViews());
+        assertTrue(awaitSent(connection, m -> m.contains("\"count\":7")));
+        // a keep-alive, answered while the action runs
+        dispatcher.received(appId, connection, "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}");
+        assertTrue(awaitSent(connection, m -> m.contains("\"requestId\":1")));
+        assertFalse("the presenters' publishParameters never ran beside the action", besideAnAction.get());
+
+        release.countDown();
+        action.join(5_000);
+    }
+
+    @Test
+    public void anAnswerDuringANavigationOutsideAMessage_goesWithoutTheScreen() throws Exception {
+        var connection = new HostConformanceTest.FakeConnection();
+        app = started(connection);
+        var inside = new CountDownLatch(1);
+        ConformanceApplication.CounterPresenter.duringApply = scope -> {
+            scope.count.set(99);
+            inside.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread()
+                        .interrupt();
+            }
+        };
+        try {
+            var navigation = Thread.ofVirtual()
+                    .start(() -> app.runAction(() -> app.flip(br.com.wdc.framework.cube.CubeIntent.parse("counter"))));
+            assertTrue(inside.await(5, TimeUnit.SECONDS));
+            assertTrue(app.isNavigating());
+
+            dispatcher.received(appId, connection, "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}");
+            assertTrue("answered while the navigation runs", awaitSent(connection, m -> m.contains("\"requestId\":1")));
+            String answer;
+            synchronized (connection) {
+                answer = connection.sent.get(connection.sent.size() - 1);
+            }
+            for (var field : List.of("scopes", "releasedViews", "activeViews", "uri")) {
+                assertFalse("no " + field + " in " + answer, answer.contains("\"" + field + "\""));
+            }
+
+            release.countDown();
+            navigation.join(5_000);
+            app.flushDirtyViews();
+            assertTrue("the screen goes once the navigation ended", awaitSent(connection, m -> m.contains("\"count\":99")));
+        } finally {
+            ConformanceApplication.CounterPresenter.duringApply = scope -> {
+                // NOOP
+            };
+        }
+    }
+
+    @Test
     public void aReconnectionDuringAnActionOutsideAMessage_isAnsweredAtOnce_andHoldsBackNoTakeover() throws Exception {
         var first = new HostConformanceTest.FakeConnection();
         app = started(first);
