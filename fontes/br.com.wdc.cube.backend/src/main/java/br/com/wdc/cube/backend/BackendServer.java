@@ -35,7 +35,7 @@ import io.javalin.http.staticfiles.Location;
 
 /**
  * The Javalin HTTP server of the WDC Store: serves the web frontends from {@code work/frontend}, the remote host's
- * WebSocket sessions, the REST API ({@code /api/repo}, {@code /api/auth}, {@code /api/tx}) and the product images.
+ * WebSocket sessions, the REST API of the actions ({@code /api}, with its {@code /openapi.json}) and the product images.
  */
 @SuppressWarnings({ "java:S2139", "java:S1192" })
 public class BackendServer {

@@ -5,8 +5,8 @@ import br.com.wdc.framework.api.security.Scram;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Signs users in and keeps their sessions, for all views. On the server it is the implementation itself; in a client,
- * a proxy to the server's {@code /api/auth}.
+ * Signs users in and keeps their sessions, on the server: the sign-in actions' implementations reach it, and a client
+ * signs in through those actions.
  * <p>
  * The sign-in is a SCRAM-SHA-256 exchange ({@link Scram}): {@link #challenge(String)} gives a single-use nonce and the
  * parameters of the user's verifier, the client answers with its proof ({@link #login}), and the server proves back,
@@ -27,8 +27,9 @@ public interface AuthenticationService {
      * @param nonce    nonce of the {@link #challenge(String)} made for {@code userName}
      * @param persistent whether the client keeps the user signed in: the answer then carries a persistent token, made
      *                   for what the user was when the proof was checked
-     * @return result with tokens, public key and server signature; {@code null} when the proof is wrong, the nonce is
-     *         unknown, expired or someone else's, or the user does not exist — the same answer for all
+     * @return result with the user, the tokens, their expiry, the server signature and the persistent token, if asked;
+     *         {@code null} when the proof is wrong, the nonce is unknown, expired or someone else's, or the user does
+     *         not exist — the same answer for all
      * @throws br.com.wdc.framework.domain.exception.TooManyRequestsException when the user failed too often and must
      *                                                                       wait, with the seconds to wait
      */

@@ -15,11 +15,11 @@ import java.util.function.Consumer;
  * <p>
  * The rendering technology installs who is told of a change ({@link #setUpdater}) when it starts drawing the scope, and
  * takes it back ({@link #clearUpdater}) when it stops: setting a prop to a different value asks for a redraw, so the
- * presenter does not call {@code update()} after it. A scope with no updater (one a remote shell fills from JSON) just
+ * presenter does not call {@code changed()} after it. A scope with no updater (one a remote shell fills from JSON) just
  * keeps the values.
  * <p>
  * Changing something INSIDE a value already set (an item of the list) does not go through the prop: set a new value,
- * or call the presenter's {@code update()}.
+ * or call the presenter's {@code changed()}.
  * <p>
  * A scope can hold smaller scopes (declared as its inner classes): segments of the screen with their own props and
  * actions, but no presenter of their own. The presenter binds their actions and sets them into a prop of the owner;
@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  */
 public abstract class Scope {
 
-    /** The clock of changes: each change of a prop, and each {@link #update()}, takes the next tick. */
+    /** The clock of changes: each change of a prop, and each {@link #changed()}, takes the next tick. */
     private static final AtomicLong CLOCK = new AtomicLong();
 
     /**
@@ -42,7 +42,7 @@ public abstract class Scope {
 
     private volatile Runnable updater;
 
-    /** When {@link #update()} last asked for the whole scope to be drawn again, on the clock of {@link #stamp()}. */
+    /** When {@link #changed()} last asked for the whole scope to be drawn again, on the clock of {@link #stamp()}. */
     private volatile long updatedAt;
 
     /**
@@ -162,7 +162,7 @@ public abstract class Scope {
     }
 
     /**
-     * When {@link #update()} last asked for the whole scope to be drawn again: 0 if it never did, {@link Long#MAX_VALUE}
+     * When {@link #changed()} last asked for the whole scope to be drawn again: 0 if it never did, {@link Long#MAX_VALUE}
      * while it asks.
      */
     public final long updatedAt() {
