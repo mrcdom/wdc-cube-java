@@ -22,13 +22,12 @@ public final class ProductListQueryImpl implements ApiImpl<ProductListQuery, Lis
         if (limit < 1 || limit > RowCap.MAX_ROWS) {
             throw new ApiException(Api.Error.INVALID_INPUT, "limit from 1 to " + RowCap.MAX_ROWS, Map.of());
         }
-        var criteria = new ProductCriteria()
-                .withProjection(ProductItems.projection())
-                .withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z);
-        criteria.projection()
-                .withDescription(null);
+        // the list shows no description: the projection leaves it out
         return ProductRepository.BEAN.get()
-                .fetch(criteria, 0, limit)
+                .fetch(new ProductCriteria()
+                        .withProjection(ProductItems.projection()
+                                .withDescription(null))
+                        .withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z), 0, limit)
                 .stream()
                 .map(ProductItems::of)
                 .toList();

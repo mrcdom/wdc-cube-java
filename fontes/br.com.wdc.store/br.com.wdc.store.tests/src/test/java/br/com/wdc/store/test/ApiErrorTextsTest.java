@@ -56,8 +56,10 @@ public class ApiErrorTextsTest {
     @Test
     public void theParamsAreTheArguments() {
         var failure = new ApiException(Api.Error.TOO_MANY_REQUESTS, Map.of("seconds", "37"));
-        assertEquals("Too many requests. Try again in 37 s.", ApiErrorMessages.of(failure)
-                .in("en-US"));
+        var message = ApiErrorMessages.of(failure);
+        assertEquals(Map.of("seconds", "37"), message.args());
+        // a failure brings its seconds only when the server said them: the text promises none
+        assertEquals("Too many requests. Wait a moment and try again.", message.in("en-US"));
     }
 
 }

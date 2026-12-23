@@ -58,9 +58,9 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_API_SESSION_EXPIRED);
     }
 
-    /** Too many requests. Try again in &#123;seconds,number&#125; s. */
-    public static Message apiErrorApiTooManyRequests(Number seconds) {
-        return Message.of(StoreMessages.API_ERROR_API_TOO_MANY_REQUESTS, "seconds", Message.number(seconds));
+    /** Too many requests. Wait a moment and try again. */
+    public static Message apiErrorApiTooManyRequests() {
+        return Message.of(StoreMessages.API_ERROR_API_TOO_MANY_REQUESTS);
     }
 
     /** The service is unavailable now. Try again in a moment. */
@@ -141,6 +141,11 @@ public final class Messages {
     /** Qty: */
     public static Message cartQuantity() {
         return Message.of(StoreMessages.CART_QUANTITY);
+    }
+
+    /** Remove */
+    public static Message cartRemove() {
+        return Message.of(StoreMessages.CART_REMOVE);
     }
 
     /** Remove &#123;product&#125; from the cart? */
@@ -656,10 +661,5 @@ public final class Messages {
     /** Quantity */
     public static Message vaadinQuantity() {
         return Message.of(StoreMessages.VAADIN_QUANTITY);
-    }
-
-    /** Remove */
-    public static Message vaadinRemove() {
-        return Message.of(StoreMessages.VAADIN_REMOVE);
     }
 }

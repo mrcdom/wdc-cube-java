@@ -112,6 +112,31 @@ public class UnexpectedErrorTest extends BasePresentationTest {
     }
 
     @Test
+    public void theLoginStaysLoading_whileTheHomeOpens_andStopsOnceItFailed() {
+        var seen = new java.util.ArrayList<Boolean>();
+        var login = new LoginViewMock[1];
+        var failing = new HomeFailsApp() {
+            @Override
+            void homeFails() {
+                seen.add(login[0].scope.loading.get());
+                super.homeFails();
+            }
+        };
+        try {
+            new LoginKeys(failing).flip();
+            var root = failing.getRootView().scope;
+            login[0] = LoginViewMock.cast(failing.viewOf(root.content.get()));
+
+            login[0].scope.onEnter.run("jdoe", "jdoe");
+
+            assertEquals("the fields stay disabled while the Home opens", java.util.List.of(true), seen);
+            assertEquals("and not once the sign-in was undone", Boolean.FALSE, login[0].scope.loading.get());
+        } finally {
+            failing.release();
+        }
+    }
+
+    @Test
     public void anUnexpectedErrorInANavigationThatFails_isStillShown() {
         var failing = new HomeFailsApp() {
             @Override

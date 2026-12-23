@@ -67,6 +67,12 @@ public class ViewContractTest {
     }
 
     @Test
+    public void everyScopeOfThePresentation_declaresItsClassId() {
+        assertEquals("a scope a client draws declares the id of its view", java.util.List.of(),
+                GenerateViewContract.scopesWithoutClassId());
+    }
+
+    @Test
     public void twoScopesWithOneClassId_areRefused_andNoneTakesTheBrowsers() {
         var scopes = GenerateViewContract.contract(FONTES).scopes();
         var copy = new GenerateViewContract.ScopeContract(ViewContractTest.class, scopes.get(0).classId(), null,

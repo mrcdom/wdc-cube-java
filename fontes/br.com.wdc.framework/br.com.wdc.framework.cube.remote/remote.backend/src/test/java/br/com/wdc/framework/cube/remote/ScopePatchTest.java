@@ -55,6 +55,16 @@ public class ScopePatchTest {
         public final ErrorProp<String> error = errorProp();
     }
 
+    /** A structure as a record, with a component that may be null. */
+    public record Line(String name, String image, int quantity) {
+    }
+
+    /** A scope that carries a record. */
+    public static class LineScope extends Scope {
+        public static final String CLASS_ID = "line";
+        public final Prop<Line> line = prop();
+    }
+
     /** Writes the view of {@code scope}; {@code null} when nothing was written. */
     private static JsonObject write(RemoteViewImpl view) {
         var json = new JsonStreamWriter();
@@ -269,5 +279,17 @@ public class ScopePatchTest {
 
         form.error.clear();
         assertEquals(JsonNull.INSTANCE, write(view).get("error"));
+    }
+
+    @Test
+    public void aNullComponentOfARecord_isLeftOut_asANullFieldOfAClassIs() {
+        var app = new FakeApp();
+        var scope = new LineScope();
+        scope.line.set(new Line("Ball", null, 2));
+        var view = app.viewOf(scope);
+
+        var line = write(view).getAsJsonObject("line");
+
+        assertEquals(Set.of("name", "quantity"), line.keySet());
     }
 }

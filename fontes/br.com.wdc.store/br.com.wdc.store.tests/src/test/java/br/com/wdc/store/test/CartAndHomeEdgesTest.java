@@ -151,6 +151,21 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
     }
 
     @Test
+    public void removingARowWhoseProductAlreadyLeft_asksNothing() {
+        var homeView = signIn(this.app);
+        var cartView = addToCart(homeView, DBReset.WILSON_BALL_ID, 1);
+        var row = cartView.scope.rows.get()
+                .get(0);
+        this.app.getCart()
+                .removeProduct(DBReset.WILSON_BALL_ID);
+
+        row.onRemove.run();
+
+        assertNull("nothing to ask", this.app.getDialogs()
+                .current());
+    }
+
+    @Test
     public void aPriceChangedBeforeBuying_isShown_notBought_andTheNextBuyGoesThrough() {
         var homeView = signIn(this.app);
         var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 2);

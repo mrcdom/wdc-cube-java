@@ -35,6 +35,7 @@ export type MessageKey =
   | "cart.empty"
   | "cart.emptyHint"
   | "cart.quantity"
+  | "cart.remove"
   | "cart.removeQuestion"
   | "cart.subtitle"
   | "cart.title"
@@ -138,7 +139,6 @@ export type MessageKey =
   | "vaadin.printReceipt"
   | "vaadin.productList"
   | "vaadin.quantity"
-  | "vaadin.remove"
 
 /** A text to show, as it travels from the presentation: a key and the values of its placeholders. */
 export interface Message {
@@ -160,7 +160,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "apiError.api.methodNotAllowed": "The server does not take this request this way.",
     "apiError.api.notFound": "The server does not know this request.",
     "apiError.api.sessionExpired": "Your session ended. Sign in again to continue.",
-    "apiError.api.tooManyRequests": "Too many requests. Try again in {seconds,number} s.",
+    "apiError.api.tooManyRequests": "Too many requests. Wait a moment and try again.",
     "apiError.api.unavailable": "The service is unavailable now. Try again in a moment.",
     "apiError.product.invalidPrice": "The price must be more than zero, at most one million dollars, in whole cents.",
     "apiError.product.notFound": "This product does not exist.",
@@ -177,6 +177,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cart.empty": "Your cart is empty",
     "cart.emptyHint": "Add products to get started",
     "cart.quantity": "Qty:",
+    "cart.remove": "Remove",
     "cart.removeQuestion": "Remove {product} from the cart?",
     "cart.subtitle": "Your selected products",
     "cart.title": "Cart",
@@ -280,7 +281,6 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "vaadin.printReceipt": "PRINT YOUR RECEIPT:",
     "vaadin.productList": "PRODUCT LIST",
     "vaadin.quantity": "Quantity",
-    "vaadin.remove": "Remove",
   },
   "pt-BR": {
     "alert.ok": "OK",
@@ -292,7 +292,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "apiError.api.methodNotAllowed": "O servidor não atende esta requisição desta forma.",
     "apiError.api.notFound": "O servidor não conhece esta requisição.",
     "apiError.api.sessionExpired": "Sua sessão terminou. Entre de novo para continuar.",
-    "apiError.api.tooManyRequests": "Muitas requisições. Tente de novo em {seconds,number} s.",
+    "apiError.api.tooManyRequests": "Muitas requisições. Aguarde um instante e tente de novo.",
     "apiError.api.unavailable": "O serviço está indisponível agora. Tente de novo em instantes.",
     "apiError.product.invalidPrice": "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
     "apiError.product.notFound": "Este produto não existe.",
@@ -309,6 +309,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cart.empty": "Seu carrinho está vazio",
     "cart.emptyHint": "Adicione produtos para começar",
     "cart.quantity": "Qtd.:",
+    "cart.remove": "Remover",
     "cart.removeQuestion": "Remover {product} do carrinho?",
     "cart.subtitle": "Os produtos que você escolheu",
     "cart.title": "Carrinho",
@@ -412,7 +413,6 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "vaadin.printReceipt": "IMPRIMA SEU RECIBO:",
     "vaadin.productList": "LISTA DE PRODUTOS",
     "vaadin.quantity": "Quantidade",
-    "vaadin.remove": "Remover",
   },
 }
 

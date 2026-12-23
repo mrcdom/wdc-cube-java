@@ -66,6 +66,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         try {
             signedIn = app.getSession().signIn(userName, password);
         } catch (ApiException caught) {
+            scope.loading.set(false);
             app.setSubject(null);
             if (caught.is(SessionStructs.Error.INVALID_CREDENTIALS)) {
                 this.alertUserOrPasswordNotRecognize();
@@ -78,20 +79,23 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
             }
             return;
         } catch (Exception caught) {
+            scope.loading.set(false);
             app.setSubject(null);
             if (app.getSession().isClosed()) {
                 return; // the application ended while the sign-in was on its way: the session ended with it
             }
             this.alertConnectionError(caught);
             return;
-        } finally {
+        } catch (Error broken) {
             scope.loading.set(false);
+            throw broken;
         }
 
         if (signedIn.persistentToken() != null) {
             app.clientPersistentStore().secure().set(StorageKeys.AUTH_TOKEN, signedIn.persistentToken());
         }
         app.setSubject(Subject.of(signedIn.user()));
+        // the fields stay disabled (loading) until the Home opened or the sign-in was undone
         try {
             new HomeKeys(app).flip();
         } catch (RuntimeException homeFailed) {
@@ -102,6 +106,8 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         } catch (Error broken) {
             this.undoSignIn();
             throw broken;
+        } finally {
+            scope.loading.set(false);
         }
     }
 

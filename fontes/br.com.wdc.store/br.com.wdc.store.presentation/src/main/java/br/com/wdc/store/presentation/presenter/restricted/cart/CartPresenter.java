@@ -256,10 +256,17 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
         /** Asks first, naming the product. */
         void onRemove() {
-            var row = rowsById.get(productId);
-            var name = row != null ? row.name.get() : null;
+            // a row a view still shows after its product left the cart: nothing to ask, nothing to remove
+            var item = cart.getCartItems()
+                    .stream()
+                    .filter(candidate -> candidate.id == productId)
+                    .findFirst()
+                    .orElse(null);
+            if (item == null) {
+                return;
+            }
             app.getDialogs()
-                    .confirm(CartPresenter.this, Messages.cartRemoveQuestion(name), this::removeAnswered);
+                    .confirm(CartPresenter.this, Messages.cartRemoveQuestion(item.name), this::removeAnswered);
         }
 
         /** The item goes for a yes; one already gone is not removed twice. */

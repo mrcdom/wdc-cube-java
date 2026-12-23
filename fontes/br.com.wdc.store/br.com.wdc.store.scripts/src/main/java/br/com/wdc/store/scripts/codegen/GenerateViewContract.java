@@ -417,6 +417,20 @@ public final class GenerateViewContract {
         }
     }
 
+    /**
+     * The scope classes that declare no {@code CLASS_ID}: none is drawn by any client, and the generator skips them. An
+     * abstract one is a base, not a scope of its own, and is not listed.
+     */
+    public static List<String> scopesWithoutClassId() {
+        var out = new ArrayList<String>();
+        for (var type : scopeClasses()) {
+            if (!Modifier.isAbstract(type.getModifiers()) && classIdOf(type) == null) {
+                out.add(type.getName());
+            }
+        }
+        return out;
+    }
+
     /** Every scope class compiled with the presentation, nested ones included, and the framework's dialogs. */
     @SuppressWarnings("unchecked")
     private static List<Class<? extends Scope>> scopeClasses() {

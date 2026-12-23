@@ -371,10 +371,14 @@ public final class ScopeSerializer {
     private void writeRecord(Object rec) {
         try {
             json.beginObject();
+            // a null component is left out, as a null field of a class: a structure goes whole and replaces the one
+            // before, so a null in it says nothing
             for (var component : rec.getClass().getRecordComponents()) {
-                var accessor = component.getAccessor();
-                json.name(component.getName());
-                writeValue(accessor.invoke(rec));
+                var value = component.getAccessor().invoke(rec);
+                if (value != null) {
+                    json.name(component.getName());
+                    writeValue(value);
+                }
             }
             json.endObject();
         } catch (Exception e) {
