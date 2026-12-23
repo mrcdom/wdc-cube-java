@@ -1,6 +1,6 @@
 import React from "react"
 import clsx from "clsx"
-import { BasePanelClass } from "@root/utils/ViewUtils"
+import { BasePanelClass } from "@root/bridge"
 import { Theme, ActionButton } from "@root/swc"
 import Sel from "./home-sel"
 import { t } from "@root/utils/I18n"

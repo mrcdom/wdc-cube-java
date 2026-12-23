@@ -105,7 +105,7 @@ The modules are published as `io.github.mrcdom.wdc.java:framework-*` (namespace 
 | `br.com.wdc.framework.cube.remote/remote.bridge.java` | `framework-cube-remote-bridge-java` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.teavm` | `framework-cube-remote-bridge-teavm` |
 
-`remote.bridge.react` (TypeScript) and `remote.bridge.flutter` (Dart) are not Maven artifacts and are left out.
+`remote.bridge.typescript`, `remote.bridge.react` (TypeScript) and `remote.bridge.flutter` (Dart) are not Maven artifacts and are left out.
 
 Prerequisites, once per machine:
 

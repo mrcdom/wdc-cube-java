@@ -1,7 +1,5 @@
 import React from "react"
-
-import type { ScopeCoordinator } from "./ScopeCoordinator"
-import { BROWSER_VSID } from "./constants"
+import type { ScopeCoordinator } from "wdc-cube-remote-bridge"
 
 /** Draws the view of a vsid, of the component registered for its vid. */
 export type IViewFactory = (vsid: string, props: Record<string, unknown>) => React.ReactNode
@@ -39,9 +37,15 @@ export class ReactViews {
     return viewCreator(vsid, props ?? {})
   }
 
-  /** Binds the calling function component to the scope of a vsid: a new scope draws it again. */
+  /**
+   * Binds the calling function component to the scope of a vsid: a new scope draws it again. A view the host released
+   * has no scope: drawing it is a bug of the parent, which drew a view its scope no longer names.
+   */
   bindView<T>(vsid: string) {
-    const viewBinding = this.app.viewBinding(vsid)
+    const viewBinding = this.app.findView(vsid)
+    if (!viewBinding) {
+      throw new Error(`No scope for the view ${vsid}: the host released it`)
+    }
 
     const [, setUpdateCount] = React.useState(0) // NOSONAR: bindView is called from function components only
     viewBinding.forceUpdate = () => setUpdateCount((count) => count + 1)
@@ -49,13 +53,9 @@ export class ReactViews {
     React.useEffect(() => {
       // NOSONAR: bindView is called from function components only
       this.app.viewGarbageCollector.mount(vsid)
-      return () => {
-        if (vsid !== BROWSER_VSID) {
-          this.app.viewGarbageCollector.unmount(vsid)
-        }
-      }
+      return () => this.app.viewGarbageCollector.unmount(vsid)
     }, [])
 
-    return { scope: viewBinding.getValues() as T, viewBinding }
+    return { scope: viewBinding.getScope() as T, viewBinding }
   }
 }

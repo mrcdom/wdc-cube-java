@@ -1,5 +1,6 @@
-import type { ScopeCoordinator, StopReason } from "./ScopeCoordinator"
-import { SecretValue, type BrowserScope, type FormMapType } from "./types"
+import type { ScopeCoordinator } from "./ScopeCoordinator"
+import type { BrowserScope, FormMapType } from "./types"
+import { SecretValue } from "./SecretValue"
 import {
   BROWSER_VSID,
   CAUTHED,
@@ -8,11 +9,8 @@ import {
   CLOSE_UNSUPPORTED_PROTOCOL,
   KEEP_ALIVE_INTERVAL,
   PENDING_HOLD_MS,
+  PROTOCOL_VERSION,
 } from "./constants"
-import { PROTOCOL } from "./ChannelCrypto"
-
-/** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
-const RELOADED_FOR_4001 = "app_reloaded_for_session" // one of BRIDGE_SESSION_KEYS
 
 /** A message from the host, after the handshake (docs/bridge-skeleton-protocol.md §9). */
 type HostMessage = {
@@ -252,27 +250,31 @@ export class FlushRequestContext {
       this.handshaking = true
       this.firstMessageDue = false
       app.dataSecurity
-        .beginHandshake()
-        .then(({ clientKey }) => {
-          if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
-            socket.send(
-              JSON.stringify({
-                requestId: this.lastProcessedId,
-                newPage: !this.pageAnswered,
-                path: app.path,
-                clientKey,
-                protocol: PROTOCOL,
-              }),
-            )
-          }
-        })
-        .catch((error: unknown) => {
-          // without Web Crypto (a page on plain HTTP, with a channel cryptography that needs it) the page can't make
-          // its key, and a host refuses a handshake without one: stop, and tell the user why
-          console.warn("[bridge] the session cannot be secured:", error)
-          this.markOutdated("insecure")
-          socket.close()
-        })
+        .startHandshake()
+        .then(
+          (clientKey) => {
+            if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
+              socket.send(
+                JSON.stringify({
+                  requestId: this.lastProcessedId,
+                  newPage: !this.pageAnswered,
+                  path: app.path,
+                  clientKey,
+                  protocol: PROTOCOL_VERSION,
+                }),
+              )
+            }
+          },
+          (error: unknown) => {
+            // no key pair (a channel cryptography that needs Web Crypto, on plain HTTP), so no handshake a host takes,
+            // and trying again fails the same way: stop, and tell the user why
+            console.warn("[bridge] the session cannot be secured:", error)
+            app.stop("insecure")
+            socket.close()
+          },
+        )
+        // a handshake that could not be sent is no failure to make the key: the socket's close reconnects
+        .catch(CAUTHED)
     }
 
     socket.onerror = (error) => {
@@ -285,30 +287,24 @@ export class FlushRequestContext {
       }
       if (event.code === CLOSE_SESSION_REPLACED) {
         // another tab or window took the session over: stop, and do not reconnect, which would take it back
-        this.markOutdated("replaced")
+        app.stop("takenOver")
         handleDisconnect(event)
         return
       }
       if (event.code === CLOSE_SESSION_INVALID) {
-        // Session rejected by the server: discard the stored app_id before reloading — otherwise
-        // the reload reconnects with the same invalid id. If the new page's session is refused too, before any
-        // handshake was answered, reloading again would loop: the page is out of date instead.
-        if (sessionStorage.getItem(RELOADED_FOR_4001) !== null) {
-          sessionStorage.removeItem(RELOADED_FOR_4001)
-          this.markOutdated()
+        // the host does not know the session: the page reloads, to take another, or stops when refused again
+        app.sessionInvalid()
+        if (this.outdated) {
           handleDisconnect(event)
           return
         }
-        sessionStorage.removeItem("app_id")
-        sessionStorage.setItem(RELOADED_FOR_4001, "1")
         this.socket = null
         app.isConnected = false
         this.stopKeepAliveChecks()
-        app.reloadPage()
         return
       }
       if (event.code === CLOSE_UNSUPPORTED_PROTOCOL) {
-        this.markOutdated()
+        app.stop("outdated")
       }
       handleDisconnect(event)
     }
@@ -327,7 +323,11 @@ export class FlushRequestContext {
    * is drawn as in any message. Returns whether the answer is this connection's.
    */
   private async handleHandshakeAnswer(socket: WebSocket, answer: HostMessage & Record<string, unknown>) {
-    if (answer.protocol !== PROTOCOL || typeof answer.serverKey !== "string" || typeof answer.requestId !== "number") {
+    if (
+      answer.protocol !== PROTOCOL_VERSION ||
+      typeof answer.serverKey !== "string" ||
+      typeof answer.requestId !== "number"
+    ) {
       throw new Error("Unexpected handshake answer: " + JSON.stringify(answer))
     }
 
@@ -338,7 +338,7 @@ export class FlushRequestContext {
     if (this.socket !== socket) {
       return false
     }
-    sessionStorage.removeItem(RELOADED_FOR_4001) // the session was taken: a later 4001 may reload again
+    app.sessionAccepted()
     this.handshaking = false
     this.pageAnswered = true
 
@@ -371,8 +371,10 @@ export class FlushRequestContext {
 
     if (response.error === "unsupported-protocol") {
       // the host does not speak this bridge's version (`protocols` says which it does): the page is out of date
-      console.warn(`[bridge] the host speaks protocol ${JSON.stringify(response.protocols)}, this page ${PROTOCOL}`)
-      this.markOutdated()
+      console.warn(
+        `[bridge] the host speaks protocol ${JSON.stringify(response.protocols)}, this page ${PROTOCOL_VERSION}`,
+      )
+      this.app.stop("outdated")
       socket.close()
       return
     }
@@ -507,21 +509,16 @@ export class FlushRequestContext {
   }
 
   /**
-   * Stop, never reconnect, and tell the user why: the host refused this bridge's protocol version, another tab or
-   * window took the session over (`replaced`), or the session can't be secured (`insecure`).
+   * The page stopped ({@link ScopeCoordinator.stop}): nothing more goes out, no keep-alive, the user's requests are
+   * forgotten and the activity indicator goes.
    */
-  private markOutdated(reason: StopReason = "outdated") {
-    if (this.outdated) {
-      return
-    }
+  halt() {
     this.outdated = true
     this.handshaking = false
     this.stopKeepAliveChecks()
     this.cancelPendingKeepAlive()
     this.userRequestIds.clear()
     this.stopSubmitting()
-    this.app.reconnectController.close()
-    this.app.showOutdated(reason)
   }
 
   close() {
@@ -598,7 +595,7 @@ export class FlushRequestContext {
   private applySubmitting(value: boolean) {
     const view = this.app.viewMap.get(BROWSER_VSID)
     if (view) {
-      const scope = view.getValues() as BrowserScope
+      const scope = view.getScope() as BrowserScope
       if (scope.submitting !== value) {
         scope.submitting = value
         view.forceUpdate()

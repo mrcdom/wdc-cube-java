@@ -29,7 +29,7 @@ class MemoryStorage implements Storage {
 /** The storage as a page that just loaded has it: the module loaded anew, its key not opened yet. */
 async function newPage(storage: Storage) {
   vi.resetModules()
-  const { EncryptedLocalStorage } = await import("@/bridge/EncryptedLocalStorage")
+  const { EncryptedLocalStorage } = await import("../src/EncryptedLocalStorage")
   return new EncryptedLocalStorage("", storage)
 }
 

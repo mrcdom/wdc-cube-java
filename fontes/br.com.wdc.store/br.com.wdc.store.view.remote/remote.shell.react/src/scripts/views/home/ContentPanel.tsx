@@ -1,6 +1,5 @@
 import React from "react"
-import bridge from "@root/bridge"
-import { BasePanelClass } from "@root/utils/ViewUtils"
+import bridge, { BasePanelClass } from "@root/bridge"
 
 type ContentPanelProps = {
   contentViewId?: string

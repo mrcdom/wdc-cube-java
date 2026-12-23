@@ -1,7 +1,6 @@
 import React, { ReactNode } from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps, BROWSER_VID, type BrowserScope } from "@root/bridge"
-import { BaseViewClass } from "@root/utils/ViewUtils"
+import bridge, { type ViewProps, BROWSER_VID, type BrowserScope, BaseViewClass } from "@root/bridge"
 import { t } from "@root/utils/I18n"
 import { ActionButton, ProgressCircle } from "@root/swc"
 import Sel from "./browser-sel"

@@ -154,8 +154,9 @@
 							<!-- Stays "validated" on the portal; the release is manual -->
 							<autoPublish>false</autoPublish>
 							<waitUntil>validated</waitUntil>
-							<!-- TypeScript source without a jar: the React bridge is not a Maven artifact -->
+							<!-- TypeScript source without a jar: the TypeScript bridges are not Maven artifacts -->
 							<excludeArtifacts>
+								<artifact>framework-cube-remote-bridge-typescript</artifact>
 								<artifact>framework-cube-remote-bridge-react</artifact>
 							</excludeArtifacts>
 						</configuration>

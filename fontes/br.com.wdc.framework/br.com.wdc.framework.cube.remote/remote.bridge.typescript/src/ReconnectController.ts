@@ -33,7 +33,7 @@ export class ReconnectController {
     {
       const bvView = app.viewMap.get(BROWSER_VSID)
       if (bvView) {
-        const bvScope = bvView.getValues() as BrowserScope
+        const bvScope = bvView.getScope() as BrowserScope
         bvScope.error = {
           cause: this.cause,
           numAttempt: this.count,
@@ -65,7 +65,7 @@ export class ReconnectController {
       return
     }
 
-    const bvScope = bvView.getValues() as BrowserScope
+    const bvScope = bvView.getScope() as BrowserScope
     bvScope.error = {
       cause: this.cause,
       numAttempt: this.count,
@@ -88,8 +88,8 @@ export class ReconnectController {
   /** The browser view no longer shows an attempt: its error goes, and the rest of its scope stays. */
   private clearAttempt() {
     const browserView = this.app.viewMap.get(BROWSER_VSID)
-    if (browserView && "error" in browserView.getValues()) {
-      delete browserView.getValues().error
+    if (browserView && "error" in browserView.getScope()) {
+      delete browserView.getScope().error
       browserView.forceUpdate()
     }
   }

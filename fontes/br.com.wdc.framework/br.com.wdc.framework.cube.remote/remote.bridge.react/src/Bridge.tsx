@@ -1,30 +1,29 @@
 import React from "react"
-import { type BridgeOptions, ScopeCoordinator } from "./ScopeCoordinator"
-import { BROWSER_VSID } from "./constants"
+import { type BridgeOptions, BROWSER_VSID, ScopeCoordinator } from "wdc-cube-remote-bridge"
 import { type IViewFactory, ReactViews, type ViewComponent } from "./ReactViews"
-
-export { BROWSER_VID, OUTDATED_MESSAGE } from "./constants"
-export type { BridgeOptions } from "./ScopeCoordinator"
-export type { BrowserAlert, BrowserScope } from "./types"
-export type { ViewComponent, ViewProps } from "./ReactViews"
-export { ViewBinding } from "./ViewBinding"
 
 let privateApp: ScopeCoordinator
 let views: ReactViews
 
+/** The bridge's public API: what a React shell and its views use to draw scopes and send events. */
 const publicApp = new (class {
-  configure(syncNamespace: string, options?: BridgeOptions) {
-    privateApp = new ScopeCoordinator(syncNamespace, options)
+  /**
+   * Makes the page's bridge, before anything else uses it: the prefix of the keys this page keeps in the browser's
+   * storage, apart from another page's on the same origin (`''` by default), and the alerts in the user's language, or
+   * the channel's cryptography ({@link BridgeOptions}).
+   */
+  configure(storageNamespace = "", options?: BridgeOptions) {
+    privateApp = new ScopeCoordinator(storageNamespace, options)
     views = new ReactViews(privateApp)
   }
 
   getBaseUrl() {
-    return privateApp.baseWebSocketUtl
+    return privateApp.baseWebSocketUrl
   }
 
   getScope<T>(vsid: string) {
     const viewBinding = privateApp.viewMap.get(vsid)
-    return viewBinding ? (viewBinding.getValues() as T) : ({} as T)
+    return viewBinding ? (viewBinding.getScope() as T) : ({} as T)
   }
 
   /**

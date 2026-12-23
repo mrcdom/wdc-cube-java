@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 
-import type { ChannelCrypto, ChannelKey, KeyAgreement } from "@/bridge/ChannelCrypto"
-import { DataSecurity } from "@/bridge/DataSecurity"
+import type { ChannelCrypto, ChannelKey, KeyAgreement } from "../src/ChannelCrypto"
+import { DataSecurity } from "../src/DataSecurity"
 
 /** Key agreements whose derivation waits to be released, each giving a key named after it. */
 function slowCrypto() {
@@ -32,9 +32,9 @@ describe("data security", () => {
     const { crypto, pending } = slowCrypto()
     const security = new DataSecurity(crypto)
 
-    await security.beginHandshake()
+    await security.startHandshake()
     const late = security.completeHandshake("server1", "app")
-    await security.beginHandshake()
+    await security.startHandshake()
     const current = security.completeHandshake("server2", "app")
 
     pending[1].release()

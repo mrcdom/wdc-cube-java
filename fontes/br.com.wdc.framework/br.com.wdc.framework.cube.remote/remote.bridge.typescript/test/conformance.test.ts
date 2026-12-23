@@ -7,12 +7,12 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
-import { ScopeCoordinator } from "@/bridge/ScopeCoordinator"
-import { type ChannelCrypto, NobleChannelCrypto, WebChannelCrypto } from "@/bridge/ChannelCrypto"
-import type { ClientStorage } from "@/bridge/ClientStorage"
-import type { FakeHistory } from "./browser-globals"
-import { FixtureMatcher } from "./fixture-matcher"
-import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, waitFor, withoutKeepAlives } from "./remote-host"
+import { ScopeCoordinator } from "../src/ScopeCoordinator"
+import { type ChannelCrypto, NobleChannelCrypto, WebChannelCrypto } from "../src/ChannelCrypto"
+import type { ClientStorage } from "../src/ClientStorage"
+import type { FakeHistory } from "./browserGlobals"
+import { FixtureMatcher } from "./FixtureMatcher"
+import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, waitFor, withoutKeepAlives } from "./remoteHost"
 
 /** The client fixtures; `CONFORMANCE_CLIENT_FIXTURES` names another folder of them (a mutated copy, say). */
 const FIXTURES = process.env.CONFORMANCE_CLIENT_FIXTURES ?? join(__dirname, "..", "..", "conformance", "client")
@@ -20,6 +20,8 @@ const FIXTURES = process.env.CONFORMANCE_CLIENT_FIXTURES ?? join(__dirname, ".."
 const QUIET_MS = 300
 /** How long `expectReconnect` waits for the new socket: the second attempt in a row waits 4 s. */
 const RECONNECT_WAIT_MS = 8000
+/** How long `expectNoReconnect` watches for a new socket: longer than the first wait before a reconnection (2 s). */
+const NO_RECONNECT_WAIT_MS = 3000
 
 type Step = Record<string, any>
 type Fixture = { description: string; steps: Step[] }
@@ -168,15 +170,25 @@ class ClientRunner {
 
   async run(step: Step) {
     if ("start" in step) {
-      const { hash, noWebCrypto, kept } = step.start as {
+      const { hash, noWebCrypto, keyPairFails, kept } = step.start as {
         hash: string
         noWebCrypto?: boolean
+        keyPairFails?: boolean
         kept?: Record<string, Record<string, string>>
       }
       this.leavePage()
       history().reset(hash)
-      const channelCrypto = this.makeCrypto(noWebCrypto === true)
-      if (!channelCrypto) throw new Error("no channel cryptography for this page")
+      const made = this.makeCrypto(noWebCrypto === true)
+      if (!made) throw new Error("no channel cryptography for this page")
+      // a browser that cannot make the connection's key pair, whatever the cryptography
+      const channelCrypto: ChannelCrypto =
+        keyPairFails === true
+          ? {
+              newKeyAgreement: () => Promise.reject(new Error("no key pair")),
+              hkdfSha256: (ikm, salt, info, length) => made.hkdfSha256(ikm, salt, info, length),
+              importKey: (raw) => made.importKey(raw),
+            }
+          : made
       const app = (this.app = new ScopeCoordinator("~cf:", { channelCrypto }))
       started.push(app)
       for (const [scope, entries] of Object.entries(kept ?? {})) {
@@ -229,7 +241,7 @@ class ClientRunner {
       await eventually(() => {
         const view = this.client().viewMap.get(id)
         if (!view) throw new Error(`no view ${id}`)
-        this.matcher.match(scope, view.getValues())
+        this.matcher.match(scope, view.getScope())
       })
     } else if ("mount" in step) {
       this.client().viewGarbageCollector.mount(this.matcher.substitute(step.mount) as string)
@@ -253,6 +265,11 @@ class ClientRunner {
       await delay(20)
     } else if ("socketError" in step) {
       this.current().onerror?.({})
+    } else if ("expectNoReconnect" in step) {
+      // longer than the first wait before a reconnection (2 s)
+      const before = FakeWebSocket.instances.length
+      await delay(NO_RECONNECT_WAIT_MS)
+      expect(FakeWebSocket.instances.length, "the client connected again").toBe(before)
     } else if ("expectReconnect" in step) {
       const before = this.current()
       this.socket = await waitFor(() => FakeWebSocket.latest() !== before && FakeWebSocket.latest(), RECONNECT_WAIT_MS)

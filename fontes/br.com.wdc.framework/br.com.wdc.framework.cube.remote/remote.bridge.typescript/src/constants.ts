@@ -30,6 +30,9 @@ export const ON_KEEP_ALIVE = 2
  */
 export const CLIENT_ALERT_ID = -1
 
+/** The version of the remote protocol this bridge speaks: it goes in the handshake (`protocol`). */
+export const PROTOCOL_VERSION = 2
+
 /** The default alert when the host refuses this bridge's protocol version. */
 export const OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
 

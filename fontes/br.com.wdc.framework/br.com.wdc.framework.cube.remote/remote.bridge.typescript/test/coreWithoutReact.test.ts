@@ -1,4 +1,4 @@
-/** The wire and session code (the coordinator and what it imports) knows no React: `ReactViews` and the entry do. */
+/** The protocol's client knows no UI technology: its entry and what it imports import no React. */
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { expect, test } from "vitest"
@@ -7,19 +7,15 @@ const SRC = join(__dirname, "..", "src")
 
 /** The source file an import names, or `null` for a package's. */
 function sourceOf(from: string, specifier: string) {
-  const base = specifier.startsWith("@/")
-    ? join(SRC, specifier.substring(2))
-    : specifier.startsWith(".")
-      ? resolve(dirname(from), specifier)
-      : null
-  if (!base) return null
+  if (!specifier.startsWith(".")) return null
+  const base = resolve(dirname(from), specifier)
   for (const candidate of [base, `${base}.ts`, `${base}.tsx`]) {
     if (existsSync(candidate) && candidate.match(/\.tsx?$/)) return candidate
   }
   throw new Error(`no source for ${specifier} in ${from}`)
 }
 
-test("the coordinator and what it imports import no React", () => {
+test("the entry and what it imports import no React", () => {
   const seen = new Set<string>()
   const packages = new Set<string>()
   const visit = (file: string) => {
@@ -33,11 +29,11 @@ test("the coordinator and what it imports import no React", () => {
       else packages.add(specifier)
     }
   }
-  visit(join(SRC, "bridge", "ScopeCoordinator.ts"))
+  visit(join(SRC, "index.ts"))
 
   expect(seen.size).toBeGreaterThan(5)
   expect([...packages].filter((name) => name === "react" || name.startsWith("react-") || name === "history")).toEqual(
     [],
   )
-  expect([...seen].some((file) => file.endsWith("ReactViews.ts"))).toBe(false)
+  expect([...seen].every((file) => file.endsWith(".ts"))).toBe(true)
 })

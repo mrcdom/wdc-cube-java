@@ -35,18 +35,18 @@ export class EncryptedLocalStorage implements ClientStorage {
   private readonly storage: Storage
 
   /**
-   * @param syncNamespace key namespace that qualifies entries for WebSocket sync;
+   * @param storageNamespace the prefix of the keys this page keeps, apart from another page's on the same origin;
    *                      convention: `'~<shellId>:'` (e.g. `'~rr:'`).
    *                      Prepended to every stored key and stripped in `all()`.
-   *                      Also used to derive the storage prefix: `'<syncNamespace>sec.'`.
+   *                      Also used to derive the storage prefix: `'<storageNamespace>sec.'`.
    * @param storage       backing Web Storage (`localStorage` or `sessionStorage`).
    *                      Defaults to `localStorage`.
    */
   constructor(
-    private readonly syncNamespace = "",
+    private readonly storageNamespace = "",
     storage?: Storage,
   ) {
-    this.lsPrefix = `${syncNamespace}${SECURE_KEY_PREFIX}`
+    this.lsPrefix = `${storageNamespace}${SECURE_KEY_PREFIX}`
     this.storage = storage ?? localStorage
   }
 

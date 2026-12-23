@@ -49,18 +49,27 @@ export class InMemoryClientStorage implements ClientStorage {
 }
 
 /**
- * Prefix, inside a shell's sync namespace, of the keys that belong to the `.secure` view
+ * Prefix, inside a shell's storage namespace, of the keys that belong to the `.secure` view
  * (see `EncryptedLocalStorage`). The plain views leave them out of `all()`: they are ciphertext
  * of the secure scope, not values of their own.
  */
 export const SECURE_KEY_PREFIX = "sec."
+
+/** The key, in `sessionStorage` and outside any namespace, of the tab's session id. */
+export const SESSION_ID_KEY = "app_id"
+
+/**
+ * The key, in `sessionStorage` and outside any namespace, set while the page reloads because the host refused its
+ * session (close 4001), until a handshake is answered: a second refusal before that stops the page instead.
+ */
+export const RELOADED_KEY = "app_reloaded_for_session"
 
 /**
  * The keys the bridge itself keeps in `sessionStorage`, outside any namespace: the tab's session id and the mark of a
  * reload for a refused session. They are not the app's: the session scope neither sends
  * them to the host nor lets the host write them, whatever its namespace (an empty one included).
  */
-export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set(["app_id", "app_reloaded_for_session"])
+export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set([SESSION_ID_KEY, RELOADED_KEY])
 
 // ---------------------------------------------------------------------------
 // sessionStorage-backed (session scope — survives F5, not tab close)
@@ -69,7 +78,7 @@ export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set(["app_id", "app_
 /**
  * `sessionStorage`-backed implementation.
  *
- * @param syncNamespace key namespace that qualifies entries for WebSocket sync;
+ * @param storageNamespace the prefix of the keys this page keeps, apart from another page's on the same origin;
  *                      prepended to every stored key and stripped when building `all()`.
  *                      Convention: `'~<shellId>:'` (e.g. `'~rr:'`).
  * @param secureFactory factory that produces the `.secure` view of this storage.
@@ -79,7 +88,7 @@ export class SessionStorageClientStorage implements ClientStorage {
   private _secure: ClientStorage | null = null
 
   constructor(
-    private readonly syncNamespace: string = "",
+    private readonly storageNamespace: string = "",
     private readonly secureFactory: (() => ClientStorage) | null = null,
   ) {}
 
@@ -89,21 +98,21 @@ export class SessionStorageClientStorage implements ClientStorage {
   }
 
   get(key: string): string | null {
-    return sessionStorage.getItem(this.syncNamespace + key)
+    return sessionStorage.getItem(this.storageNamespace + key)
   }
 
   set(key: string, value: string): void {
     if (this.isBridgeKey(key)) return
-    sessionStorage.setItem(this.syncNamespace + key, value)
+    sessionStorage.setItem(this.storageNamespace + key, value)
   }
 
   remove(key: string): void {
     if (this.isBridgeKey(key)) return
-    sessionStorage.removeItem(this.syncNamespace + key)
+    sessionStorage.removeItem(this.storageNamespace + key)
   }
 
   private isBridgeKey(key: string): boolean {
-    if (!BRIDGE_SESSION_KEYS.has(this.syncNamespace + key)) return false
+    if (!BRIDGE_SESSION_KEYS.has(this.storageNamespace + key)) return false
     console.warn(`[storage] the session scope may not write the bridge's own key: ${key}`)
     return true
   }
@@ -112,8 +121,8 @@ export class SessionStorageClientStorage implements ClientStorage {
     const result: Record<string, string> = {}
     for (let i = 0; i < sessionStorage.length; i++) {
       const rawKey = sessionStorage.key(i)
-      if (rawKey === null || !rawKey.startsWith(this.syncNamespace) || BRIDGE_SESSION_KEYS.has(rawKey)) continue
-      const key = rawKey.substring(this.syncNamespace.length)
+      if (rawKey === null || !rawKey.startsWith(this.storageNamespace) || BRIDGE_SESSION_KEYS.has(rawKey)) continue
+      const key = rawKey.substring(this.storageNamespace.length)
       if (key.startsWith(SECURE_KEY_PREFIX)) continue
       const v = sessionStorage.getItem(rawKey)
       if (v !== null) result[key] = v
@@ -129,18 +138,16 @@ export class SessionStorageClientStorage implements ClientStorage {
 /**
  * `localStorage`-backed implementation.
  *
- * @param syncNamespace key namespace that qualifies entries for WebSocket sync;
+ * @param storageNamespace the prefix of the keys this page keeps, apart from another page's on the same origin;
  *                      prepended to every stored key and stripped when building `all()`.
- *                      Convention: `'~<shellId>:'` (e.g. `'~rr:'`) — the `~`
- *                      marks the key as syncable and `<shellId>:` isolates the
- *                      shell's data from other shells on the same origin.
+ *                      Convention: `'~<shellId>:'` (e.g. `'~rr:'`).
  * @param secureFactory factory that produces the `.secure` view of this storage
  */
 export class LocalStorageClientStorage implements ClientStorage {
   private _secure: ClientStorage | null = null
 
   constructor(
-    private readonly syncNamespace: string = "",
+    private readonly storageNamespace: string = "",
     private readonly secureFactory: () => ClientStorage = () => new InMemoryClientStorage(),
   ) {}
 
@@ -149,23 +156,23 @@ export class LocalStorageClientStorage implements ClientStorage {
   }
 
   get(key: string): string | null {
-    return localStorage.getItem(this.syncNamespace + key)
+    return localStorage.getItem(this.storageNamespace + key)
   }
 
   set(key: string, value: string): void {
-    localStorage.setItem(this.syncNamespace + key, value)
+    localStorage.setItem(this.storageNamespace + key, value)
   }
 
   remove(key: string): void {
-    localStorage.removeItem(this.syncNamespace + key)
+    localStorage.removeItem(this.storageNamespace + key)
   }
 
   all(): Record<string, string> {
     const result: Record<string, string> = {}
     for (let i = 0; i < localStorage.length; i++) {
       const rawKey = localStorage.key(i)
-      if (rawKey === null || !rawKey.startsWith(this.syncNamespace)) continue
-      const key = rawKey.substring(this.syncNamespace.length)
+      if (rawKey === null || !rawKey.startsWith(this.storageNamespace)) continue
+      const key = rawKey.substring(this.storageNamespace.length)
       if (key.startsWith(SECURE_KEY_PREFIX)) continue
       const v = localStorage.getItem(rawKey)
       if (v !== null) result[key] = v

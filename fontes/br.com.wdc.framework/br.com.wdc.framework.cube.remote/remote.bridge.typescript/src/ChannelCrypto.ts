@@ -3,15 +3,15 @@ import { hkdf } from "@noble/hashes/hkdf"
 import { sha256 } from "@noble/hashes/sha2"
 import { gcm } from "@noble/ciphers/aes"
 
-import Base64 from "@/utils/Base64"
-import UTF8 from "@/utils/UTF8"
+import Base64 from "./utils/Base64"
+import UTF8 from "./utils/UTF8"
 
 /**
  * The cryptography of the remote channel, protocol version 2 (docs/bridge-skeleton-protocol.md §6):
  *
  * - **Key agreement**, per connection: an ephemeral ECDH P-256 key pair; public keys travel as Base64 of the
  *   X.509 SubjectPublicKeyInfo.
- * - **Connection key**: HKDF-SHA256 over the raw 32-byte ECDH x-coordinate, salted with the `appId` (UTF-8), with
+ * - **Connection key**: HKDF-SHA256 over the raw 32-byte ECDH x-coordinate, salted with the session id (UTF-8), with
  *   {@link KEY_INFO} as info, 32 bytes — an AES-256 key.
  * - **A ciphered value**: AES-256-GCM, 128-bit tag, a random 12-byte IV of its own, written as
  *   `Base64(IV ‖ ciphertext ‖ tag)`.
@@ -19,9 +19,6 @@ import UTF8 from "@/utils/UTF8"
  * Two implementations with identical parameters: Web Crypto ({@link WebChannelCrypto}), which only exists in secure
  * contexts (HTTPS or localhost), and a pure JS one ({@link NobleChannelCrypto}) for plain HTTP.
  */
-
-/** The version of the remote protocol this bridge speaks. */
-export const PROTOCOL = 2
 
 /** The HKDF info that names what the derived key is for. */
 export const KEY_INFO = "wdc-cube-remote/aes-256-gcm/v1"
@@ -42,8 +39,8 @@ export interface ChannelKey {
 export interface KeyAgreement {
   /** Base64 of the X.509 SubjectPublicKeyInfo of this end's public key. */
   readonly publicKey: string
-  /** The connection key, from the peer's public key (Base64 SubjectPublicKeyInfo) and the `appId`. */
-  deriveKey(peerPublicKey: string, appId: string): Promise<ChannelKey>
+  /** The connection key, from the peer's public key (Base64 SubjectPublicKeyInfo) and the session id. */
+  deriveKey(peerPublicKey: string, sessionId: string): Promise<ChannelKey>
 }
 
 export interface ChannelCrypto {
@@ -73,8 +70,8 @@ function split(value: string) {
   return { iv: bytes.subarray(0, IV_LENGTH), sealed: bytes.subarray(IV_LENGTH) }
 }
 
-function hkdfInputs(appId: string) {
-  return { salt: UTF8.encode(appId), info: UTF8.encode(KEY_INFO) }
+function hkdfInputs(sessionId: string) {
+  return { salt: UTF8.encode(sessionId), info: UTF8.encode(KEY_INFO) }
 }
 
 function buf(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
@@ -95,10 +92,10 @@ export class WebChannelCrypto implements ChannelCrypto {
 
     return {
       publicKey,
-      deriveKey: async (peerPublicKey, appId) => {
+      deriveKey: async (peerPublicKey, sessionId) => {
         const peer = await subtle.importKey("spki", buf(Base64.decode(peerPublicKey)), ECDH_P256, false, [])
         const shared = new Uint8Array(await subtle.deriveBits({ name: "ECDH", public: peer }, pair.privateKey, 256))
-        const { salt, info } = hkdfInputs(appId)
+        const { salt, info } = hkdfInputs(sessionId)
         try {
           return await this.importKey(await this.hkdfSha256(shared, salt, info, KEY_LENGTH))
         } finally {
@@ -189,12 +186,12 @@ export class NobleChannelCrypto implements ChannelCrypto {
 
     return {
       publicKey,
-      deriveKey: async (peerPublicKey, appId) => {
+      deriveKey: async (peerPublicKey, sessionId) => {
         const peer = decodeSpki(Base64.decode(peerPublicKey))
         // The compressed shared point is 0x02/0x03 ‖ x: the x-coordinate is what ECDH gives.
         const point = p256.getSharedSecret(secretKey, peer, true)
         const shared = point.subarray(1)
-        const { salt, info } = hkdfInputs(appId)
+        const { salt, info } = hkdfInputs(sessionId)
         try {
           return await this.importKey(await this.hkdfSha256(shared, salt, info, KEY_LENGTH))
         } finally {

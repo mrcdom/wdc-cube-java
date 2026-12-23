@@ -35,7 +35,8 @@ graph LR
 | `remote.backend` | Java 21 | Server — `RemoteDispatcher` (the socket side, transport-free), `RemoteApplication`, `RemoteApplicationSupport`, `ScopeSerializer` |
 | `remote.backend.javalin` | Java 21 | The host's routes for Javalin — `DispatcherController` (WebSocket), `SessionInitController`, `IndexHtmlController`, `RemoteHostModule` |
 | `remote.bridge.java` | Java 21 | Java bridge (fat client) — `HostClient`, `HostClientSession`, `AbstractPresenterClient`, protocol 2 handshake (ECDH P-256, AES-GCM); used by `remote.shell.probe` and `remote.shell.swt` |
-| `remote.bridge.react` | TypeScript/React | React thin-client bridge — `ScopeCoordinator`, reconnection, data security, view GC |
+| `remote.bridge.typescript` | TypeScript | Thin-client bridge with no UI technology (npm `wdc-cube-remote-bridge`) — `ScopeCoordinator`, reconnection, data security, view GC |
+| `remote.bridge.react` | TypeScript/React | Its React side (npm `wdc-cube-remote-bridge-react`) — the `bridge` API, `bindView`, `BaseViewClass`/`BasePanelClass` |
 | `remote.bridge.teavm` | Java (TeaVM) | TeaVM thin-client bridge — same logic as React, compiled to JavaScript via TeaVM |
 | `remote.bridge.flutter` | Dart/Flutter | Flutter thin-client bridge — `ScopeCoordinator`, `BaseView`/`BaseViewState`, reconnection, data security, view GC; used by the Flutter shells |
 
@@ -58,9 +59,9 @@ Main server-side classes:
 
 ---
 
-## remote.bridge.react
+## remote.bridge.typescript
 
-TypeScript module that runs in the browser:
+TypeScript module that runs in the browser, with no UI technology (`remote.bridge.react` is its React side):
 
 | File | Responsibility |
 |------|----------------|
@@ -68,7 +69,7 @@ TypeScript module that runs in the browser:
 | `FlushRequestContext.ts` | Serializes forms and sends events to the server |
 | `ReconnectController.ts` | Linear backoff for reconnection (`min(2000·n, 120000)` ms) |
 | `ViewGarbageCollector.ts` | Removes from the view map the views the server released that are not mounted |
-| `ViewBinding.ts` | Holds the scope of an individual view (its `values`) |
+| `ViewBinding.ts` | Holds the scope of an individual view (`getScope`; `setScope` replaces it, or merges a patch) |
 | `DataSecurity.ts` / `ChannelCrypto.ts` | The connection key (protocol 2 handshake: ECDH P-256 + HKDF-SHA256) and AES-GCM per value; Web Crypto, or noble on plain HTTP |
 | `ClientStorage.ts` / `EncryptedLocalStorage.ts` | Session, persistent and persistent-secure client storage (secure entries under the `sec.` prefix, encrypted at rest) |
 | `utils/` | Base64, UTF8, LangUtils |

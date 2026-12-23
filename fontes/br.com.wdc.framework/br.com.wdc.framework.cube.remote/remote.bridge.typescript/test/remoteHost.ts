@@ -68,11 +68,11 @@ export class HostKeys {
   readonly serverKey = (this.pair.publicKey.export({ format: "der", type: "spki" }) as Buffer).toString("base64")
 
   /** The connection key, as the host derives it (§6.2). */
-  deriveKey(clientKey: string, appId: string): Buffer {
+  deriveKey(clientKey: string, sessionId: string): Buffer {
     const peer = nodeCrypto.createPublicKey({ key: Buffer.from(clientKey, "base64"), format: "der", type: "spki" })
     const shared = nodeCrypto.diffieHellman({ privateKey: this.pair.privateKey, publicKey: peer })
     const info = "wdc-cube-remote/aes-256-gcm/v1"
-    return Buffer.from(nodeCrypto.hkdfSync("sha256", shared, Buffer.from(appId, "utf8"), info, 32))
+    return Buffer.from(nodeCrypto.hkdfSync("sha256", shared, Buffer.from(sessionId, "utf8"), info, 32))
   }
 }
 

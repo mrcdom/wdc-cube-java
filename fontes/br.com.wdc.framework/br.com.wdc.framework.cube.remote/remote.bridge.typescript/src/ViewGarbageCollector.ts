@@ -23,17 +23,26 @@ export class ViewGarbageCollector {
     this.mountedViews.add(vsid)
   }
 
-  /** The view left the screen: dropped now if the server let go of it meanwhile. */
+  /** The view left the screen: dropped now if the server let go of it meanwhile. The browser's view is never dropped. */
   unmount(vsid: string) {
+    if (vsid === BROWSER_VSID) {
+      return
+    }
     this.mountedViews.delete(vsid)
     if (this.releasedByServer.delete(vsid)) {
       this.app.viewMap.delete(vsid)
     }
   }
 
-  /** The server let go of these views (`releasedViews`): each one is dropped now, or as soon as it leaves the screen. */
+  /**
+   * The server let go of these views (`releasedViews`): each one is dropped now, or as soon as it leaves the screen. The
+   * browser's view is never dropped.
+   */
   released(vsids: string[]) {
     for (const vsid of vsids) {
+      if (vsid === BROWSER_VSID) {
+        continue // the browser's view is the page's own: it lives as long as the page
+      }
       if (this.mountedViews.has(vsid)) {
         this.releasedByServer.add(vsid)
       } else {
@@ -48,7 +57,7 @@ export class ViewGarbageCollector {
    */
   active(vsids: string[]) {
     const alive = new Set(vsids)
-    this.released([...this.app.viewMap.keys()].filter((vsid) => vsid !== BROWSER_VSID && !alive.has(vsid)))
+    this.released([...this.app.viewMap.keys()].filter((vsid) => !alive.has(vsid)))
   }
 
   /** The server sent this view: it is alive, whatever it said before. */

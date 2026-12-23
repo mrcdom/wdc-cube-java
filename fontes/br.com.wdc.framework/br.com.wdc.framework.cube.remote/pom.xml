@@ -20,6 +20,7 @@
 		<module>remote.backend</module>
 		<module>remote.backend.javalin</module>
 		<module>remote.bridge.java</module>
+		<module>remote.bridge.typescript</module>
 		<module>remote.bridge.react</module>
 		<module>remote.bridge.teavm</module>
 	</modules>

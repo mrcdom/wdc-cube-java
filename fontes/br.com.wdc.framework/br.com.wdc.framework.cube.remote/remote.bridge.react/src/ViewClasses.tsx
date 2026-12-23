@@ -1,10 +1,11 @@
 import React from "react"
-import app, { type ViewProps, type ViewBinding } from "@root/bridge"
+import type { ViewBinding } from "wdc-cube-remote-bridge"
+import app from "./Bridge"
+import type { ViewProps } from "./ReactViews"
 
 const ZERO_DEPS: React.DependencyList = []
 
-// :: ViewClass to Functional Component
-
+/** A view as a class: `FC` turns it into the function component registered under the scope's view id. */
 export abstract class BaseViewClass<P extends ViewProps, S> {
   vsid!: string
   scope!: S
@@ -23,7 +24,7 @@ export abstract class BaseViewClass<P extends ViewProps, S> {
     return View
 
     function View(props: P) {
-      const memo = React.useMemo(memoFactory.bind(undefined, props), ZERO_DEPS)
+      const memo = React.useMemo(() => memoFactory(props), ZERO_DEPS)
 
       const { scope, viewBinding } = app.bindView<S>(props.vsid)
       memo.vsid = props.vsid
@@ -40,8 +41,7 @@ export abstract class BaseViewClass<P extends ViewProps, S> {
   }
 }
 
-// :: PanelClass to Functional Component
-
+/** A piece of a view as a class, with no scope of its own. */
 export abstract class BasePanelClass<P> {
   initialized!: boolean
 
@@ -52,7 +52,7 @@ export abstract class BasePanelClass<P> {
     return Panel
 
     function Panel(props: P) {
-      const memo = React.useMemo(memoFactory.bind(undefined, props), ZERO_DEPS)
+      const memo = React.useMemo(() => memoFactory(props), ZERO_DEPS)
 
       if (memo.initialized) {
         return memo.render(props, false)

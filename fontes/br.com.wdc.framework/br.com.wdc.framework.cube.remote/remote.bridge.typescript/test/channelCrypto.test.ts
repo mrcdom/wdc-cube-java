@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest"
 
-import { type ChannelCrypto, NobleChannelCrypto, WebChannelCrypto, decodeSpki } from "@/bridge/ChannelCrypto"
-import Base64 from "@/utils/Base64"
-import { HostKeys, hostCipher, hostDecipher } from "./remote-host"
+import { type ChannelCrypto, NobleChannelCrypto, WebChannelCrypto, decodeSpki } from "../src/ChannelCrypto"
+import Base64 from "../src/utils/Base64"
+import { HostKeys, hostCipher, hostDecipher } from "./remoteHost"
 
 const APP_ID = "3kQ9vXbT0aLmZ2pR7yNcW4eHuJ8sDfGi.Vt5rQ1nMxB6kZp3a"
 
@@ -46,7 +46,7 @@ for (const [name, make] of implementations) {
       expect(await clientKey.decipher(hostCipher(hostKey, "ç 🙂"))).toBe("ç 🙂")
     })
 
-    test("another appId derives another key", async () => {
+    test("another session id derives another key", async () => {
       const client = await channel.newKeyAgreement()
       const server = await channel.newKeyAgreement()
       const clientKey = await client.deriveKey(server.publicKey, APP_ID)

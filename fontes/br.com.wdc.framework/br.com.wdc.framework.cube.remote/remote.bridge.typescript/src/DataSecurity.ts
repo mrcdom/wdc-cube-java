@@ -1,10 +1,10 @@
-import { type ChannelCrypto, type ChannelKey, type KeyAgreement, PROTOCOL, defaultChannelCrypto } from "./ChannelCrypto"
+import { type ChannelCrypto, type ChannelKey, type KeyAgreement, defaultChannelCrypto } from "./ChannelCrypto"
 
 /**
  * The security of the current connection: its handshake and the key it agreed on (protocol version 2,
  * docs/bridge-skeleton-protocol.md §6).
  *
- * Each connection starts with {@link beginHandshake}, which forgets the previous connection's key; ciphering and
+ * Each connection starts with {@link startHandshake}, which forgets the previous connection's key; ciphering and
  * deciphering wait until {@link completeHandshake} derives the new one.
  */
 export class DataSecurity {
@@ -29,14 +29,14 @@ export class DataSecurity {
     return this.key !== null
   }
 
-  /** Starts a connection's handshake: a new ephemeral key pair, and the message that carries its public key. */
-  async beginHandshake(): Promise<{ protocol: number; clientKey: string }> {
+  /** Starts a connection's handshake: a new ephemeral key pair, and its public key to send (Base64 SPKI). */
+  async startHandshake(): Promise<string> {
     if (this.key) {
       this.resetKey()
     }
     const agreement = await this.crypto.newKeyAgreement()
     this.agreement = agreement
-    return { protocol: PROTOCOL, clientKey: agreement.publicKey }
+    return agreement.publicKey
   }
 
   /**
@@ -45,12 +45,12 @@ export class DataSecurity {
    *
    * @returns whether the key was installed
    */
-  async completeHandshake(serverKey: string, appId: string): Promise<boolean> {
+  async completeHandshake(serverKey: string, sessionId: string): Promise<boolean> {
     const agreement = this.agreement
     if (!agreement) {
       throw new Error("No handshake in progress")
     }
-    const key = await agreement.deriveKey(serverKey, appId)
+    const key = await agreement.deriveKey(serverKey, sessionId)
     if (this.agreement !== agreement) {
       return false
     }

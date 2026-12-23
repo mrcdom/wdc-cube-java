@@ -1,9 +1,9 @@
 /** The bridge's connection lifecycle around the handshake (protocol version 2), driven through a fake host. */
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
-import { SessionStorageClientStorage } from "@/bridge/ClientStorage"
-import { ScopeCoordinator } from "@/bridge/ScopeCoordinator"
-import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, isKeepAlive, waitFor } from "./remote-host"
+import { SessionStorageClientStorage } from "../src/ClientStorage"
+import { ScopeCoordinator } from "../src/ScopeCoordinator"
+import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, isKeepAlive, waitFor } from "./remoteHost"
 
 const started: ScopeCoordinator[] = []
 
@@ -219,7 +219,7 @@ test("a session another tab took over (4004) stops this page, says so, and does 
   socket.hostClose(4004)
 
   expect(app.contextExchanger.outdated).toBe(true)
-  const browser = app.viewMap.get("7b32e816a191:0")?.getValues() as Record<string, unknown>
+  const browser = app.viewMap.get("7b32e816a191:0")?.getScope() as Record<string, unknown>
   expect(browser.alertMessage).toEqual({
     id: -1,
     args: ["This page was opened in another tab or window. Reload it to continue here."],
@@ -260,12 +260,12 @@ test("a navigation held for its pending loads is applied when they take longer t
 
   await waitFor(() => app.viewMap.get("aaaaaaaaaaaa:1"), 3000)
   expect(Date.now() - sentAt).toBeGreaterThanOrEqual(900)
-  expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getValues()).toMatchObject({ name: "A", quantity: 1 })
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getScope()).toMatchObject({ name: "A", quantity: 1 })
   expect(app.path).toBe("home")
 
   // the hold is over: what comes while the loads are still pending is applied at once
   socket.hostSend({ pending: true, scopes: [{ "#": "aaaaaaaaaaaa:1", "~": true, quantity: 2 }] })
-  await waitFor(() => app.viewMap.get("aaaaaaaaaaaa:1")!.getValues().quantity === 2)
+  await waitFor(() => app.viewMap.get("aaaaaaaaaaaa:1")!.getScope().quantity === 2)
 })
 
 test("what is held when the connection drops is applied, its storage included", async () => {
@@ -286,7 +286,7 @@ test("what is held when the connection drops is applied, its storage included", 
 
   socket.hostClose(1006)
   await waitFor(() => app.persistentStore.get("token") === "t-1", 500)
-  expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getValues()).toMatchObject({ name: "A" })
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getScope()).toMatchObject({ name: "A" })
   expect(app.path).toBe("home")
 })
 
@@ -298,7 +298,7 @@ test("a plain scope's key with the prefix the secure scope is kept under is refu
     persistent: { "sec.token": null, theme: null },
     "persistent-secure": { "sec.token": null },
   })
-  expect(entries.map((entry) => [entry.key, entry.storage === app.persistentStore.secure])).toEqual([
+  expect(entries.map((entry) => [entry.key, entry.store === app.persistentStore.secure])).toEqual([
     ["theme", false],
     ["sec.token", true],
   ])
@@ -445,4 +445,68 @@ test("the keep-alive is a request of its own, the browser view's event 2; the pa
   const keepAlive = await waitFor(() => socket.sent.find((message) => message.requestId === 1))
   expect(keepAlive).toEqual({ requestId: 1, event: ["7b32e816a191:0:2"] })
   expect(sessionStorage.getItem("req_seq")).toBeNull()
+})
+
+test("a handshake that could not be sent does not stop the page: the connection is tried again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  first.send = () => {
+    throw new Error("the socket refused the message")
+  }
+  first.hostOpen()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(app.outdated).toBe(false)
+
+  first.hostClose(1006)
+  const second = await waitFor(() => FakeWebSocket.latest() !== first && FakeWebSocket.latest(), 5000)
+  await connect(app, second)
+  expect(app.outdated).toBe(false)
+})
+
+test("a page that stops in the middle of a reconnection alerts why, without the attempt; a later reason changes nothing", async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+  const browser = app.viewMap.get("7b32e816a191:0")!
+
+  first.hostClose(1006)
+  expect(browser.getScope()).toHaveProperty("error")
+
+  // the reconnection's socket: another tab took the session over before it opened
+  const second = await waitFor(() => FakeWebSocket.latest() !== first && FakeWebSocket.latest(), 5000)
+  expect(browser.getScope()).toHaveProperty("error")
+  second.hostClose(4004)
+
+  const takenOver = {
+    id: -1,
+    args: ["This page was opened in another tab or window. Reload it to continue here."],
+  }
+  expect(app.outdated).toBe(true)
+  expect(browser.getScope()).not.toHaveProperty("error")
+  expect(browser.getScope().alertMessage).toEqual(takenOver)
+  expect(app.reconnectController.reconnectHandler).toBe(0)
+
+  app.stop("outdated")
+  expect(browser.getScope().alertMessage).toEqual(takenOver)
+  await new Promise((resolve) => setTimeout(resolve, 2500))
+  expect(FakeWebSocket.instances).toHaveLength(2)
+  expect(browser.getScope()).not.toHaveProperty("error")
+})
+
+test("a view the host released is found no more; the browser's view is never dropped", async () => {
+  const app = newApp()
+  app.applyScopes([{ "#": "aaaaaaaaaaaa:1", name: "A" }])
+  expect(app.findView("aaaaaaaaaaaa:1")?.getScope()).toEqual({ "#": "aaaaaaaaaaaa:1", name: "A" })
+
+  app.viewGarbageCollector.released(["aaaaaaaaaaaa:1", "7b32e816a191:0"])
+  expect(app.findView("aaaaaaaaaaaa:1")).toBeNull()
+  expect(app.findView("7b32e816a191:0")).not.toBeNull()
+
+  app.viewGarbageCollector.mount("7b32e816a191:0")
+  app.viewGarbageCollector.released(["7b32e816a191:0"])
+  app.viewGarbageCollector.unmount("7b32e816a191:0")
+  expect(app.findView("7b32e816a191:0")).not.toBeNull()
 })

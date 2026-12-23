@@ -1,7 +1,7 @@
 /** The bridge's Base64: every byte round-trips, the RFC 4648 vectors, and what is not Base64 is refused. */
 import { expect, test } from "vitest"
 
-import Base64 from "@/utils/Base64"
+import Base64 from "../src/utils/Base64"
 
 test("every byte value round-trips", () => {
   const all = Uint8Array.from({ length: 768 }, (_, i) => i % 256)

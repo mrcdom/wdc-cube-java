@@ -1,4 +1,5 @@
-import { SecretValue, type BrowserScope, type FormMapType } from "./types"
+import type { BrowserScope, FormMapType } from "./types"
+import { SecretValue } from "./SecretValue"
 import {
   CAUTHED,
   CLIENT_ALERT_ID,
@@ -12,7 +13,7 @@ import {
   TAKEN_OVER_MESSAGE,
 } from "./constants"
 import type { ChannelCrypto } from "./ChannelCrypto"
-import { PATCH, ViewBinding } from "./ViewBinding"
+import { ViewBinding } from "./ViewBinding"
 import { DataSecurity } from "./DataSecurity"
 import { FlushRequestContext } from "./FlushRequestContext"
 import { ReconnectController } from "./ReconnectController"
@@ -20,7 +21,9 @@ import { ViewGarbageCollector } from "./ViewGarbageCollector"
 import {
   ClientStorage,
   LocalStorageClientStorage,
+  RELOADED_KEY,
   SECURE_KEY_PREFIX,
+  SESSION_ID_KEY,
   SessionStorageClientStorage,
 } from "./ClientStorage"
 import { EncryptedLocalStorage } from "./EncryptedLocalStorage"
@@ -48,13 +51,14 @@ const SESSION_ID_RETRY_MAX_MS = 30_000
 const SESSION_ID_TIMEOUT_MS = 10_000
 
 /** Why a page stopped: the host refused its version, another tab took its session over, or it can't be secured. */
-export type StopReason = "outdated" | "replaced" | "insecure"
+export type StopReason = "outdated" | "takenOver" | "insecure"
 
 /**
  * The client side of one remote application: the session id, the WebSocket exchange (through its
- * `FlushRequestContext`), the history and the scopes the host publishes, by vsid. It knows no UI technology: a view
- * draws the scope it reads with `viewBinding`, and sets the scope's `forceUpdate` to be drawn again (`ReactViews` does it
- * for React).
+ * `FlushRequestContext`), the history and the scopes the host publishes, by vsid. It knows no UI technology: a
+ * technology binding (such as `wdc-cube-remote-bridge-react`) draws each view from its binding (`viewBinding`,
+ * `findView`), sets the binding's `forceUpdate` to draw it again, and tells the collector when a view enters and
+ * leaves the screen (`viewGarbageCollector.mount`/`unmount`).
  */
 export class ScopeCoordinator {
   /** The session id: the tab's, kept in its session storage; empty until the host gives a tab with none its own. */
@@ -71,7 +75,7 @@ export class ScopeCoordinator {
 
   isConnected = false
   path = ""
-  baseWebSocketUtl = ""
+  baseWebSocketUrl = ""
   private popStateHandler: ((event: PopStateEvent) => void) | null = null
   /**
    * Whether the next address the host gives is the page's first: it takes the place of the browser's entry (the address
@@ -91,7 +95,12 @@ export class ScopeCoordinator {
   /** Counts each start and stop: a start that resumes after a stop (or a later start) does nothing. */
   private runs = 0
 
-  constructor(syncNamespace: string, options: BridgeOptions = {}) {
+  /**
+   * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's
+   *   on the same origin (as `'~rr:'`)
+   * @param options the alerts in the user's language, and the channel's cryptography ({@link BridgeOptions})
+   */
+  constructor(storageNamespace = "", options: BridgeOptions = {}) {
     this.dataSecurity = new DataSecurity(options.channelCrypto)
     this.outdatedMessage = options.outdatedMessage ?? OUTDATED_MESSAGE
     this.takenOverMessage = options.takenOverMessage ?? TAKEN_OVER_MESSAGE
@@ -99,16 +108,15 @@ export class ScopeCoordinator {
 
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 
-    // syncNamespace (e.g. '~rr:') qualifies keys for WebSocket sync and isolates
-    // the shell's data from other shells on the same origin.
+    // storageNamespace (e.g. '~rr:') isolates the shell's data from other shells on the same origin.
     // .secure uses AES-GCM encryption via IndexedDB (shared across shells).
-    const encryptedStorage = new EncryptedLocalStorage(syncNamespace)
-    const encryptedSession = new EncryptedLocalStorage(syncNamespace, sessionStorage)
-    this.sessionStore = new SessionStorageClientStorage(syncNamespace, () => encryptedSession)
-    this.persistentStore = new LocalStorageClientStorage(syncNamespace, () => encryptedStorage)
+    const encryptedStorage = new EncryptedLocalStorage(storageNamespace)
+    const encryptedSession = new EncryptedLocalStorage(storageNamespace, sessionStorage)
+    this.sessionStore = new SessionStorageClientStorage(storageNamespace, () => encryptedSession)
+    this.persistentStore = new LocalStorageClientStorage(storageNamespace, () => encryptedStorage)
 
     // The tab's session id survives F5; a tab with none asks the host for its own
-    const stored = sessionStorage.getItem("app_id")
+    const stored = sessionStorage.getItem(SESSION_ID_KEY)
     this.id = stored ?? ""
     this.idReady = stored ? Promise.resolve() : this.newSessionId()
 
@@ -119,15 +127,15 @@ export class ScopeCoordinator {
 
     const contextPath = location.pathname.split("/")[1]
 
-    this.baseWebSocketUtl =
+    this.baseWebSocketUrl =
       (document.location.protocol === "http:" ? "ws://" : "wss://") +
       document.location.host +
       "/" +
       (contextPath ?? "unknown")
 
-    const slashPos = this.baseWebSocketUtl.indexOf("/", 10)
+    const slashPos = this.baseWebSocketUrl.indexOf("/", 10)
     if (slashPos != -1) {
-      this.baseWebSocketUtl = this.baseWebSocketUtl.substring(0, slashPos)
+      this.baseWebSocketUrl = this.baseWebSocketUrl.substring(0, slashPos)
     }
 
     this.contextExchanger = new FlushRequestContext(this)
@@ -150,7 +158,7 @@ export class ScopeCoordinator {
           const { appId } = (await answer.json()) as { appId?: unknown }
           if (typeof appId === "string" && appId) {
             this.id = appId
-            sessionStorage.setItem("app_id", appId)
+            sessionStorage.setItem(SESSION_ID_KEY, appId)
             return
           }
           console.warn("[session] the host answered no session id")
@@ -167,7 +175,7 @@ export class ScopeCoordinator {
   }
 
   getBaseWebSocketUrl() {
-    return this.baseWebSocketUtl
+    return this.baseWebSocketUrl
   }
 
   /** The scope of a vsid, made empty if the host has not published it yet. */
@@ -178,6 +186,11 @@ export class ScopeCoordinator {
       this.viewMap.set(vsid, viewBinding)
     }
     return viewBinding
+  }
+
+  /** The binding of a live view; `null` once the host released it. */
+  findView(vsid: string) {
+    return this.viewMap.get(vsid) ?? null
   }
 
   connect() {
@@ -252,13 +265,7 @@ export class ScopeCoordinator {
       }
       const vsid = scope["#"]
       this.viewGarbageCollector.sent(vsid)
-
-      const viewBinding = this.viewBinding(vsid)
-      if (scope[PATCH] === true) {
-        viewBinding.patchValues(scope)
-      } else {
-        viewBinding.setValues(scope)
-      }
+      this.viewBinding(vsid).setScope(scope)
     }
   }
 
@@ -311,17 +318,25 @@ export class ScopeCoordinator {
   }
 
   /**
-   * The bridge stopped: the host refused its protocol version, another tab took its session over, or the session
-   * can't be secured. The browser view alerts that the page must be reloaded, saying why.
+   * The page can't go on: the host refused its protocol version (`outdated`), another tab or window took its session
+   * over (`takenOver`), or it can't make the key of its connection (`insecure`). Nothing more goes out, it never
+   * reconnects — an attempt to connect again in progress is dropped, and the browser view no longer shows it — and the
+   * browser view alerts why, in the text the page gave for the reason ({@link BridgeOptions}); its OK reloads the page.
+   * A page stops once: a later reason does not replace the first.
    */
-  showOutdated(reason: StopReason) {
+  stop(reason: StopReason) {
+    if (this.outdated) {
+      return
+    }
+    this.contextExchanger.halt()
+    this.reconnectController.reset()
     const view = this.viewMap.get(BROWSER_VSID)
     if (!view) {
       return
     }
-    const scope = view.getValues() as BrowserScope
+    const scope = view.getScope() as BrowserScope
     const text =
-      reason === "replaced"
+      reason === "takenOver"
         ? this.takenOverMessage
         : reason === "insecure"
           ? this.insecureMessage
@@ -333,11 +348,32 @@ export class ScopeCoordinator {
   }
 
   /**
+   * The host does not know this page's session (close 4001): the id kept in the tab is forgotten, and the page reloads
+   * to take the one the host gives. When the reloaded page is refused too, before any handshake was answered,
+   * reloading again would loop: the page stops instead, out of date.
+   */
+  sessionInvalid() {
+    if (sessionStorage.getItem(RELOADED_KEY) !== null) {
+      sessionStorage.removeItem(RELOADED_KEY)
+      this.stop("outdated")
+      return
+    }
+    sessionStorage.removeItem(SESSION_ID_KEY)
+    sessionStorage.setItem(RELOADED_KEY, "1")
+    this.reloadPage()
+  }
+
+  /** The host accepted this page's session (it answered a handshake): a later refusal may reload the page again. */
+  sessionAccepted() {
+    sessionStorage.removeItem(RELOADED_KEY)
+  }
+
+  /**
    * What the page keeps, for the first message after a handshake: each scope's entries, ciphered with the connection's
    * key; `null` when nothing is kept.
    */
-  async storageForTheHost(): Promise<Record<string, unknown> | null> {
-    const result: Record<string, unknown> = {}
+  async storageForTheHost(): Promise<Record<string, Record<string, string>> | null> {
+    const result: Record<string, Record<string, string>> = {}
 
     const addScope = async (scopeName: string, storage: ClientStorage) => {
       const entries = storage.all()
@@ -373,7 +409,7 @@ export class ScopeCoordinator {
    */
   decipherStorageDelta(delta: Record<string, unknown>): DecipheredStorageEntry[] {
     const entries: DecipheredStorageEntry[] = []
-    const addScope = (scope: Record<string, string> | undefined, storage: ClientStorage, secure = false) => {
+    const addScope = (scope: Record<string, string> | undefined, store: ClientStorage, secure = false) => {
       if (!scope) return
       for (const [key, ciphered] of Object.entries(scope)) {
         if (!secure && key.startsWith(SECURE_KEY_PREFIX)) {
@@ -382,7 +418,7 @@ export class ScopeCoordinator {
           continue
         }
         entries.push({
-          storage,
+          store,
           key,
           value: ciphered
             ? this.dataSecurity.b64Decipher(ciphered).then(
@@ -405,14 +441,14 @@ export class ScopeCoordinator {
    * authenticate is refused (the key keeps what it had).
    */
   async storeDeciphered(entries: DecipheredStorageEntry[]): Promise<void> {
-    for (const { storage, key, value } of entries) {
+    for (const { store, key, value } of entries) {
       if (!value) {
-        storage.remove(key)
+        store.remove(key)
         continue
       }
       const deciphered = await value
       if ("text" in deciphered) {
-        storage.set(key, deciphered.text)
+        store.set(key, deciphered.text)
       } else {
         CAUTHED(deciphered.error)
       }
@@ -422,7 +458,7 @@ export class ScopeCoordinator {
 
 /** An entry of a storage delta the server sent: its value being deciphered, or `null` for its removal. */
 export type DecipheredStorageEntry = {
-  storage: ClientStorage
+  store: ClientStorage
   key: string
   value: Promise<{ text: string } | { error: unknown }> | null
 }
