@@ -18,7 +18,7 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.domain.exception.ConstraintViolationException;
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.domain.security.PasswordVerifiers;
+import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.scripts.sgbd.DBCreate;

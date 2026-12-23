@@ -32,7 +32,7 @@ public class UnexpectedErrorAlertTest {
         int ids;
 
         @Override
-        public RemoteApplicationSupport getSupport() {
+        public RemoteApplicationSupport getRemote() {
             throw new UnsupportedOperationException();
         }
 

@@ -17,7 +17,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
-import br.com.wdc.framework.domain.security.AuthenticationService.AuthResult;
+import br.com.wdc.framework.domain.security.AuthResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.store.domain.user.User;

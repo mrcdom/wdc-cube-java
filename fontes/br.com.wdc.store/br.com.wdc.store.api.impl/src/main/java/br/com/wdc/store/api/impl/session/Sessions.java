@@ -3,6 +3,7 @@ package br.com.wdc.store.api.impl.session;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.framework.domain.security.AuthResult;
 import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionStructs.SessionUser;
 import br.com.wdc.store.domain.security.Role;
@@ -46,7 +47,7 @@ final class Sessions {
     }
 
     /** The answer for a session that started or was renewed; a user that is gone ends it at once. */
-    static SignedIn signedIn(AuthenticationService.AuthResult result) {
+    static SignedIn signedIn(AuthResult result) {
         if (result == null) {
             throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
         }

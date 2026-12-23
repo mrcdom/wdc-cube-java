@@ -17,7 +17,7 @@ public class FormParamTest {
     public void aWholeNumber_isRead() {
         assertEquals(Long.valueOf(42), FormParam.asLong("p.id")
                 .read(Map.of("p.id", 42.0), null));
-        assertEquals(Integer.valueOf(3), FormParam.asInteger("p.page")
+        assertEquals(Integer.valueOf(3), FormParam.asInt("p.page")
                 .read(Map.of("p.page", 3.0), null));
     }
 
@@ -27,7 +27,7 @@ public class FormParamTest {
             assertThrows(String.valueOf(value), ClientInputException.class, () -> FormParam.asLong("p.id")
                     .read(Map.of("p.id", value), null));
         }
-        assertThrows(ClientInputException.class, () -> FormParam.asInteger("p.page")
+        assertThrows(ClientInputException.class, () -> FormParam.asInt("p.page")
                 .read(Map.of("p.page", 4294967297d), null));
     }
 }

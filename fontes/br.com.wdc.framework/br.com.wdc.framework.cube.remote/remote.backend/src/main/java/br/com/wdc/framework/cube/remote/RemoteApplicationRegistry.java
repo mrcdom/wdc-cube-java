@@ -60,13 +60,13 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     /**
      * Maximum number of concurrent application sessions. {@code -1} (default) means unlimited.
      */
-    private int maxInstances = -1;
+    private int maxSessions = -1;
 
     /**
      * TTL for authenticated sessions after WebSocket disconnect. {@code Duration.ZERO} means immediate release (no
-     * cache). Default: {@link RemoteApplicationSupport#DEFAULT_TIME_SPAN}.
+     * cache). Default: {@link RemoteApplicationSupport#DEFAULT_LIFE_SPAN}.
      */
-    private Duration sessionTimeSpan = RemoteApplicationSupport.DEFAULT_TIME_SPAN;
+    private Duration sessionLifeSpan = RemoteApplicationSupport.DEFAULT_LIFE_SPAN;
 
     /**
      * @param factory creates a new application instance given (appId, initialRequest)
@@ -78,8 +78,8 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     /**
      * Sets the maximum number of concurrent sessions. {@code -1} disables the limit (default).
      */
-    public void setMaxInstances(int maxInstances) {
-        this.maxInstances = maxInstances;
+    public void setMaxSessions(int maxSessions) {
+        this.maxSessions = maxSessions;
     }
 
     /**
@@ -146,29 +146,29 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     }
 
     /** The sessions alive now. */
-    public int size() {
+    public int activeSessionCount() {
         return instanceMap.size();
     }
 
     public boolean isFull() {
-        return maxInstances > 0 && instanceMap.size() >= maxInstances;
+        return maxSessions > 0 && instanceMap.size() >= maxSessions;
     }
 
     /**
      * Sets the TTL for authenticated sessions after WebSocket disconnect. Use {@code Duration.ZERO} to disable caching
      * (immediate release).
      */
-    public void setSessionTimeSpan(Duration sessionTimeSpan) {
-        this.sessionTimeSpan = sessionTimeSpan != null ? sessionTimeSpan : RemoteApplicationSupport.DEFAULT_TIME_SPAN;
+    public void setSessionLifeSpan(Duration sessionLifeSpan) {
+        this.sessionLifeSpan = sessionLifeSpan != null ? sessionLifeSpan : RemoteApplicationSupport.DEFAULT_LIFE_SPAN;
     }
 
-    public Duration getSessionTimeSpan() {
-        return sessionTimeSpan;
+    public Duration getSessionLifeSpan() {
+        return sessionLifeSpan;
     }
 
     /** Returns true when sessions are released immediately on disconnect (TTL = 0). */
     public boolean isImmediateRelease() {
-        return sessionTimeSpan.isZero();
+        return sessionLifeSpan.isZero();
     }
 
     public void init(Defer cleanUp) {
@@ -221,7 +221,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
             return existing;
         }
         if (isFull()) {
-            throw new CapacityExceededException(maxInstances);
+            throw new CapacityExceededException(maxSessions);
         }
         var created = new boolean[1];
         var app = instanceMap.computeIfAbsent(appId, id -> {
@@ -298,7 +298,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
         scheduler.execute(() -> {
             try {
-                if (!app.flushDirtyViewsFromRegistry()) {
+                if (!app.flushDirtyViews()) {
                     enqueueDirty(app); // busy now: the background flush takes it
                 }
             } catch (@SuppressWarnings("java:S1181") Throwable e) {
@@ -336,7 +336,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         T app;
         while ((app = dirtyAppQueue.poll()) != null) {
             try {
-                if (!app.flushDirtyViewsFromRegistry()) {
+                if (!app.flushDirtyViews()) {
                     if (busy == null) {
                         busy = new ArrayList<>();
                     }

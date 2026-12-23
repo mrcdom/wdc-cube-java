@@ -12,7 +12,7 @@ It is the TeaVM counterpart of the React (`remote.bridge.react`) and Java (`remo
 |-------|----------------|
 | `ScopeCoordinator` | Manages the WS connection and the request/response cycle, distributes scope updates to the active views, shows the host's address in the page's history |
 | `Browser` / `JsBrowser` | What the bridge asks of the page (WebSocket, timers, cryptography, the tab's keys, address and history, console); `JsBrowser` is the browser's, through TeaVM — a test supplies its own |
-| `ViewScope` | Scope of a view: receives its values from the coordinator (`setValues` for a whole scope, `mergeValues` for a patch, `"~": true`) and notifies the view via `forceUpdate()` |
+| `ViewBinding` | Scope of a view: receives its values from the coordinator (`setValues` for a whole scope, `mergeValues` for a patch, `"~": true`) and notifies the view via `forceUpdate()` |
 | `RemoteView` | Interface of the TeaVM remote views: `getVsid()`, `getElement()`, `forceUpdate()` |
 | `FlushRequestContext` | Owns the WebSocket: the handshake of each connection, then serializes and sends events to the host; manages the queue of pending flushes |
 | `Handshake` | The handshake messages of protocol version 2: the client's first message, and how the host's answer is read |

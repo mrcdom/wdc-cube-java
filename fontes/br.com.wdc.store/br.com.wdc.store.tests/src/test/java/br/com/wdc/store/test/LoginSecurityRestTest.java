@@ -28,6 +28,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.framework.domain.security.ChallengeResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.framework.api.security.ScramVerifier;
@@ -110,7 +111,7 @@ public class LoginSecurityRestTest {
         // wrong, and it alone must refuse the sign-in
         var forJdoe = challenge("jdoe");
         var forJroe = challenge("jroe");
-        var onJroesNonce = new AuthenticationService.ChallengeResult(forJroe.nonce(), forJdoe.salt(),
+        var onJroesNonce = new ChallengeResult(forJroe.nonce(), forJdoe.salt(),
                 forJdoe.iterations(), forJroe.expiresAt());
         var validProof = scram.respond("jdoe", "jdoe", onJroesNonce.nonce(), onJroesNonce.salt(), onJroesNonce.iterations()).proof();
         assertEquals("someone else's nonce", 401,
@@ -199,11 +200,11 @@ public class LoginSecurityRestTest {
 
     // :: Helpers
 
-    private static AuthenticationService.ChallengeResult challenge(String userName) {
+    private static ChallengeResult challenge(String userName) {
         var challenge = TestEnvironment.actions(ApiSession.ANONYMOUS).run(new SignInChallenge()
                 .withUser(new UserName(userName)))
                 .challenge();
-        return new AuthenticationService.ChallengeResult(challenge.nonce(), challenge.salt(), challenge.iterations(),
+        return new ChallengeResult(challenge.nonce(), challenge.salt(), challenge.iterations(),
                 Instant.parse(challenge.expiresAt()));
     }
 

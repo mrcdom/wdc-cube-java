@@ -177,7 +177,7 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
                 out.name("value");
                 Codecs.DOUBLE.write(out, value.value);
                 out.name("quantity");
-                Codecs.INTEGER.write(out, value.quantity);
+                Codecs.INT.write(out, value.quantity);
                 out.endObject();
             }
 
@@ -196,7 +196,7 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
                         case "id" -> id = Codecs.LONG.read(in);
                         case "description" -> description = Codecs.STRING.read(in);
                         case "value" -> value = Codecs.DOUBLE.read(in);
-                        case "quantity" -> quantity = Codecs.INTEGER.read(in);
+                        case "quantity" -> quantity = Codecs.INT.read(in);
                         default -> in.skipValue();
                     }
                 }

@@ -89,6 +89,9 @@ public final class Api {
      */
     public static final String CLIENT_ID_HEADER = "X-Client-Id";
 
+    /** The longest {@value #CLIENT_ID_HEADER} and {@value #REQUEST_ID_HEADER} a server accepts (a UUID has 36 characters). */
+    public static final int CLIENT_ID_MAX_LENGTH = 64;
+
     private Api() {
         // prevent instantiation
     }

@@ -128,9 +128,9 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
                 out.name("items");
                 Codecs.listOf(PurchaseSummary.CODEC).write(out, value.items);
                 out.name("page");
-                Codecs.INTEGER.write(out, value.page);
+                Codecs.INT.write(out, value.page);
                 out.name("totalPages");
-                Codecs.INTEGER.write(out, value.totalPages);
+                Codecs.INT.write(out, value.totalPages);
                 out.name("totalItems");
                 Codecs.LONG.write(out, value.totalItems);
                 out.endObject();
@@ -149,8 +149,8 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
                 while (in.hasNext()) {
                     switch (in.nextName()) {
                         case "items" -> items = Codecs.listOf(PurchaseSummary.CODEC).read(in);
-                        case "page" -> page = Codecs.INTEGER.read(in);
-                        case "totalPages" -> totalPages = Codecs.INTEGER.read(in);
+                        case "page" -> page = Codecs.INT.read(in);
+                        case "totalPages" -> totalPages = Codecs.INT.read(in);
                         case "totalItems" -> totalItems = Codecs.LONG.read(in);
                         default -> in.skipValue();
                     }

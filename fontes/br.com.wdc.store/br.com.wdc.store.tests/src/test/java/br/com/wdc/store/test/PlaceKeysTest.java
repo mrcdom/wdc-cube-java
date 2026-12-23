@@ -236,7 +236,7 @@ public class PlaceKeysTest extends BasePresentationTest {
         signIn();
         for (var address : List.of("product?pr-id=abc", "product", "product?pr-id=0", "receipt?rc-id=-1",
                 "receipt?rc-id=0", "receipt", "public", "restricted")) {
-            this.app.go(address);
+            this.app.flip(address);
             Assert.assertNull(address + ": the home shows no inner place", home().scope.content.get());
             Assert.assertSame(address, HomeKeys.PLACE, this.app.getLastPlace());
         }
@@ -261,7 +261,7 @@ public class PlaceKeysTest extends BasePresentationTest {
         Assert.assertEquals((long) DBReset.ADMIN_FIRST_PURCHASE_ID, panel.purchases.get().get(0).id);
 
         panel.onPageChange.run(0);
-        this.app.go("home?hm-page=1");
+        this.app.flip("home?hm-page=1");
         Assert.assertEquals(Integer.valueOf(1), panel.page.get());
         Assert.assertEquals("the page the address named", (long) DBReset.ADMIN_FIRST_PURCHASE_ID,
                 panel.purchases.get().get(0).id);
@@ -272,11 +272,11 @@ public class PlaceKeysTest extends BasePresentationTest {
         signIn();
         var reloaded = new br.com.wdc.store.test.mock.StoreApplicationMock();
         try {
-            reloaded.go("home?hm-page=1");
+            reloaded.flip("home?hm-page=1");
             new LoginKeys(reloaded).flip();
             var loginView = LoginViewMock.cast(reloaded.viewOf(reloaded.getRootView().scope.content.get()));
             loginView.scope.onEnter.run("admin", "admin");
-            reloaded.go("home?hm-page=1");
+            reloaded.flip("home?hm-page=1");
             var panel = HomeViewMock.cast(reloaded.viewOf(reloaded.getRootView().scope.content.get()))
                     .getPurchasesPanelScope();
             Assert.assertTrue("nothing loads before the view measures", panel.purchases.get().isEmpty());
@@ -301,7 +301,7 @@ public class PlaceKeysTest extends BasePresentationTest {
         Assert.assertTrue(this.app.newIntent().toString(),
                 this.app.newIntent().toString().contains("pr-id=" + DBReset.FLASH_DRIVE_2GB_ID));
 
-        this.app.go("receipt?rc-id=" + DBReset.ADMIN_SECOND_PURCHASE_ID);
+        this.app.flip("receipt?rc-id=" + DBReset.ADMIN_SECOND_PURCHASE_ID);
         Assert.assertTrue(this.app.newIntent().toString(),
                 this.app.newIntent().toString().contains("rc-id=" + DBReset.ADMIN_SECOND_PURCHASE_ID));
     }

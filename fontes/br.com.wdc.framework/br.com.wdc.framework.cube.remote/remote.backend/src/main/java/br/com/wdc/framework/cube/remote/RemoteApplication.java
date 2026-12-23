@@ -15,20 +15,20 @@ import br.com.wdc.framework.cube.Scope;
  * infrastructure to {@link RemoteApplicationSupport}.
  * <p>
  * Most methods have default implementations that delegate to
- * {@link #getSupport()}. Implementors only need to provide
- * {@code getSupport()}, {@code isAuthenticated()}, {@code getRootPresenter()},
+ * {@link #getRemote()}. Implementors only need to provide
+ * {@code getRemote()}, {@code isAuthenticated()}, {@code getRootPresenter()},
  * and {@code release()}.
  */
 public interface RemoteApplication {
 
     // :: Support accessor (single delegation point)
 
-    RemoteApplicationSupport getSupport();
+    RemoteApplicationSupport getRemote();
 
     // :: Identity
 
     default String getId() {
-        return getSupport().getId();
+        return getRemote().getId();
     }
 
     // :: Authentication (app-specific, no default)
@@ -36,29 +36,29 @@ public interface RemoteApplication {
     boolean isAuthenticated();
     
     default RemoteDataSecurity getDataSecurity() {
-        return this.getSupport().getDataSecurity();
+        return this.getRemote().getDataSecurity();
     }
 
     // :: WebSocket session
 
     default WebSocketConnection getWsSession() {
-        return getSupport().getWsSession();
+        return getRemote().getWsSession();
     }
 
     /** See {@link RemoteApplicationSupport#claimIfIdle}. */
     default boolean claimIfIdle() {
-        return getSupport().claimIfIdle();
+        return getRemote().claimIfIdle();
     }
 
     /** See {@link RemoteApplicationSupport#isReleased}. */
     default boolean isReleased() {
-        return getSupport().isReleased();
+        return getRemote().isReleased();
     }
 
 
     /** The client's address: the {@code X-Real-IP} the proxy in front sets or, with none, the connection's own. */
     default String getClientIp() {
-        return getSupport().getClientIp();
+        return getRemote().getClientIp();
     }
 
     // :: Lifecycle
@@ -66,62 +66,62 @@ public interface RemoteApplication {
     void release();
 
     default void extendLife() {
-        getSupport().extendLife();
+        getRemote().extendLife();
     }
 
     default boolean isExpired(long now) {
-        return getSupport().isExpired(now);
+        return getRemote().isExpired(now);
     }
 
     default void resetForReconnect() {
-        getSupport().resetForReconnect();
+        getRemote().resetForReconnect();
     }
 
     // :: View management
 
     default int nextInstanceId() {
-        return getSupport().nextInstanceId();
+        return getRemote().nextInstanceId();
     }
 
     /** The view that draws the scope for the client, made the first time a scope that holds it is written. */
     default RemoteViewImpl viewOf(Scope scope) {
-        return getSupport().viewOf(scope);
+        return getRemote().viewOf(scope);
     }
 
     default void forgetView(RemoteViewImpl view) {
-        getSupport().forgetView(view);
+        getRemote().forgetView(view);
     }
 
     default void putView(RemoteViewImpl view) {
-        getSupport().putView(view);
+        getRemote().putView(view);
     }
 
     default void removeView(String instanceId) {
-        getSupport().removeView(instanceId);
+        getRemote().removeView(instanceId);
     }
 
     default void markDirty(RemoteViewImpl view) {
-        getSupport().markDirty(view);
+        getRemote().markDirty(view);
     }
 
     default void updateAllViews() {
-        getSupport().updateAllViews();
+        getRemote().updateAllViews();
     }
 
     // :: Request processing
 
     default void sendResponse(Map<String, Object> request) throws Exception {
-        getSupport().sendResponse(request);
+        getRemote().sendResponse(request);
     }
 
     /** See {@link RemoteApplicationSupport#sendCreationResponse}. */
     default void sendCreationResponse(Map<String, Object> request) {
-        getSupport().sendCreationResponse(request);
+        getRemote().sendCreationResponse(request);
     }
 
     /** @return {@code false} when the session was busy and nothing was flushed: the registry tries it again later */
-    default boolean flushDirtyViewsFromRegistry() {
-        return getSupport().flushDirtyViewsFromRegistry();
+    default boolean flushDirtyViews() {
+        return getRemote().flushDirtyViews();
     }
 
     // :: Error handling
@@ -132,7 +132,7 @@ public interface RemoteApplication {
      * client words in its user's language; an application overrides it to show the error its own way.
      */
     default void alertUnexpectedError(Log log, String msg, Throwable e) {
-        getSupport().alertUnexpectedError(log, msg, e);
+        getRemote().alertUnexpectedError(log, msg, e);
     }
 
     // :: Navigation (app-specific, no default)
@@ -140,24 +140,24 @@ public interface RemoteApplication {
     PresenterBase getRootPresenter();
 
     default void safeGo(String path) {
-        getSupport().safeGo(path);
+        getRemote().safeGo(path);
     }
 
     // :: Registry coordination
 
     default AtomicBoolean dirtyQueued() {
-        return getSupport().dirtyQueued();
+        return getRemote().dirtyQueued();
     }
 
     default long getLastWakeupNanos() {
-        return getSupport().getLastWakeupNanos();
+        return getRemote().getLastWakeupNanos();
     }
 
     default void setLastWakeupNanos(long nanos) {
-        getSupport().setLastWakeupNanos(nanos);
+        getRemote().setLastWakeupNanos(nanos);
     }
 
     default boolean isProcessingSubmit() {
-        return getSupport().isProcessingSubmit();
+        return getRemote().isProcessingSubmit();
     }
 }

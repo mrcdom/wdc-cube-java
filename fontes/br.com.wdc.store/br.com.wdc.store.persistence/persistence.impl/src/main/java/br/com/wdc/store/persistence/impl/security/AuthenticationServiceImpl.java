@@ -16,6 +16,8 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.framework.domain.security.ChallengeResult;
+import br.com.wdc.framework.domain.security.AuthResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.framework.api.security.ScramVerifier;

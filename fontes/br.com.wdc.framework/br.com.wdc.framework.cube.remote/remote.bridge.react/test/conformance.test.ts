@@ -143,11 +143,11 @@ class ClientRunner {
     const app = this.client()
     switch (scope) {
       case "session":
-        return app.sessionStorage
+        return app.sessionStore
       case "persistent":
-        return app.persistentStorage
+        return app.persistentStore
       case "persistent-secure":
-        return app.persistentStorage.secure
+        return app.persistentStore.secure
       default:
         throw new Error("Unknown storage scope: " + scope)
     }

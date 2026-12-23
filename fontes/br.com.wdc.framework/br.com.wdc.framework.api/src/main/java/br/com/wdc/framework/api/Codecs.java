@@ -81,7 +81,7 @@ public final class Codecs {
         }
     };
 
-    public static final JsonCodec<Integer> INTEGER = new JsonCodec<>() {
+    public static final JsonCodec<Integer> INT = new JsonCodec<>() {
         @Override
         public void write(ExtensibleObjectOutput out, Integer value) {
             if (value == null) {

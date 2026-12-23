@@ -234,7 +234,7 @@ public class StoreTeaVMApplication extends StoreApplication {
      */
     public void start() {
         Console.log("StoreTeaVMApplication starting...");
-        new Thread(() -> this.runExclusively(this::restoreAndNavigate)).start();
+        new Thread(() -> this.runAction(this::restoreAndNavigate)).start();
     }
 
     private void restoreAndNavigate() {
@@ -244,7 +244,7 @@ public class StoreTeaVMApplication extends StoreApplication {
             // On boot the secret is new (F5 generates another one), so strip any old signature
             var location = intentSigner.stripSignature(hash.substring(1));
             try {
-                this.go(location);
+                this.flip(location);
             } catch (Exception e) {
                 LOG.warn("Failed to navigate to hash '" + location + "': " + e.getMessage());
                 new RootKeys(this).flip();
@@ -255,7 +255,7 @@ public class StoreTeaVMApplication extends StoreApplication {
             var savedIntent = persistentStore.get("session.intent");
             if (savedIntent != null && !savedIntent.isBlank() && !savedIntent.startsWith("login")) {
                 try {
-                    this.go(savedIntent);
+                    this.flip(savedIntent);
                 } catch (Exception e) {
                     LOG.warn("Failed to restore intent '" + savedIntent + "': " + e.getMessage());
                     new RootKeys(this).flip();
@@ -323,10 +323,10 @@ public class StoreTeaVMApplication extends StoreApplication {
 
         var location = intentSigner.stripSignature(hash);
         // one action at a time: Back during a slow action waits for it, instead of navigating under it
-        new Thread(() -> this.runExclusively(() -> {
+        new Thread(() -> this.runAction(() -> {
             this.navigatingFromBrowser = true;
             try {
-                this.go(location);
+                this.flip(location);
             } catch (Exception e) {
                 LOG.error("Failed to handle browser navigation to: " + location + " - " + e.getMessage());
             } finally {

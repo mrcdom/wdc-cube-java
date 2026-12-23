@@ -149,7 +149,7 @@ public final class RemoteDispatcher {
             }
             var app = registry.get(this.appId);
             if (app != null) {
-                app.getSupport()
+                app.getRemote()
                         .detach(replaced);
             }
             try {
@@ -240,7 +240,7 @@ public final class RemoteDispatcher {
                     app = null;
                 }
                 if (app != null) {
-                    app.getSupport()
+                    app.getRemote()
                             .acceptHandshake(from, key, serverKey, request);
                 } else {
                     // no session yet: it starts with the next message, which brings what the client keeps
@@ -284,7 +284,7 @@ public final class RemoteDispatcher {
                     if (bootstrap) {
                         // What the client stores, against the session's copy: a change written to a connection that
                         // was going away goes again on this one
-                        app.getSupport()
+                        app.getRemote()
                                 .getClientStorage()
                                 .reconcile(request.get("storage"));
                     }
@@ -343,7 +343,7 @@ public final class RemoteDispatcher {
             var app = registry.getOrCreate(this.appId, creation);
             if (!bootstrap) {
                 // made from a message with no storage: what the client holds comes with its next bootstrap
-                app.getSupport()
+                app.getRemote()
                         .getClientStorage()
                         .markUnknown();
             }
@@ -351,7 +351,7 @@ public final class RemoteDispatcher {
                 // A connection that took the session over while it was being made, and has no key yet, is attached by
                 // its own handshake: nothing may go out on it before the handshake's answer
                 if (this.isCurrent(from) && this.channelKey != null) {
-                    app.getSupport()
+                    app.getRemote()
                             .attach(this.connection, this.channelKey);
                 }
             }
@@ -385,7 +385,7 @@ public final class RemoteDispatcher {
                 // the application lets go of this connection only: one a reconnection attached meanwhile stays. It may
                 // hold none already — this connection closed before its handshake, after replacing the one attached —
                 // and is released all the same: its client is gone
-                app.getSupport()
+                app.getRemote()
                         .detach(closing);
                 if ((!app.isAuthenticated() || registry.isImmediateRelease()) && registry.releaseIfIdle(app)) {
                     LOG.debug("Released session on disconnect: {}", RemoteAppSecurity.logName(this.appId));

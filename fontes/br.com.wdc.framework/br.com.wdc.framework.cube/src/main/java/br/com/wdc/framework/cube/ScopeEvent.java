@@ -12,7 +12,7 @@ import br.com.wdc.framework.commons.log.Log;
  * it does ({@code scope.onOpenReceipt.bind(this::onOpenReceipt)}). The declaration is the whole contract with the client,
  * and the clients' side is generated from it. For the view it is an action as any other: {@code run(...)}.
  * <p>
- * It runs guarded, in a turn of the actions of the application its scope belongs to ({@link CubeApplication#runExclusively}):
+ * It runs guarded, in a turn of the actions of the application its scope belongs to ({@link CubeApplication#runAction}):
  * a failure the body did not handle goes to {@link CubeApplication#alertUnexpectedError}, and at the end, failing or
  * not, the application republishes the address, since the action may have changed what the presenters publish. The
  * application is found when the action runs, up the scope's owners: a segment or a row may be bound before it is set
@@ -93,7 +93,7 @@ public abstract class ScopeEvent {
                     + " ran in a scope no presenter holds");
         }
         var presenter = owner.presenter();
-        app.runExclusively(() -> {
+        app.runAction(() -> {
             if (presenter != null) {
                 presenter.guarded(body);
                 return;

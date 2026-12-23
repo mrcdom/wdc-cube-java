@@ -1,5 +1,5 @@
 import React from "react"
-import app, { type ViewProps, type ViewScope } from "@root/bridge"
+import app, { type ViewProps, type ViewBinding } from "@root/bridge"
 
 const ZERO_DEPS: React.DependencyList = []
 
@@ -8,13 +8,13 @@ const ZERO_DEPS: React.DependencyList = []
 export abstract class BaseViewClass<P extends ViewProps, S> {
   vsid!: string
   scope!: S
-  viewScope!: ViewScope
+  viewBinding!: ViewBinding
   initialized!: boolean
 
   abstract render(props: P, initial?: boolean): React.ReactNode
 
   protected forceUpdate() {
-    this.viewScope.forceUpdate()
+    this.viewBinding.forceUpdate()
   }
 
   static FC<P extends ViewProps, S>(ctor: new (props: P) => BaseViewClass<P, S>, viewId: string) {
@@ -25,10 +25,10 @@ export abstract class BaseViewClass<P extends ViewProps, S> {
     function View(props: P) {
       const memo = React.useMemo(memoFactory.bind(undefined, props), ZERO_DEPS)
 
-      const { scope, viewScope } = app.bindView<S>(props.vsid)
+      const { scope, viewBinding } = app.bindView<S>(props.vsid)
       memo.vsid = props.vsid
       memo.scope = scope
-      memo.viewScope = viewScope
+      memo.viewBinding = viewBinding
 
       if (memo.initialized) {
         return memo.render(props, false)

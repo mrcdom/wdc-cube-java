@@ -62,7 +62,7 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
             if (this.scope.receipt.get() == null) {
                 throw new AssertionError("Missing receipt");
             }
-            update();
+            changed();
         }
 
         this.ownerSlot.setScope(this.scope);

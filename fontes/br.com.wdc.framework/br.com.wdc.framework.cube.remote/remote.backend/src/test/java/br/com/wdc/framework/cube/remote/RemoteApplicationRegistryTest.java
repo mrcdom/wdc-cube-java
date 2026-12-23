@@ -39,7 +39,7 @@ public class RemoteApplicationRegistryTest {
         }
 
         @Override
-        public RemoteApplicationSupport getSupport() {
+        public RemoteApplicationSupport getRemote() {
             throw new UnsupportedOperationException();
         }
 

@@ -7,7 +7,7 @@ import br.com.wdc.framework.commons.function.ThrowingTriConsumer;
 
 /**
  * An action with three values that a remote client fires:
- * {@code public final EventOf3<Long, Integer, String> onModify = eventOf3(3, FormParam.asLong("p.id"), FormParam.asInteger("p.qty"), FormParam.asString("p.note"));}
+ * {@code public final EventOf3<Long, Integer, String> onModify = eventOf3(3, FormParam.asLong("p.id"), FormParam.asInt("p.qty"), FormParam.asString("p.note"));}
  * in the scope, {@code scope.onModify.bind(this::onModify)} in the presenter. See {@link ScopeEvent}.
  */
 public final class EventOf3<T, U, V> extends ScopeEvent implements ActionOf3<T, U, V> {

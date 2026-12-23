@@ -58,7 +58,7 @@ public class HostActionsOneAtATimeTest {
         var release = new CountDownLatch(1);
 
         var action = Thread.ofVirtual()
-                .start(() -> app.runExclusively(() -> {
+                .start(() -> app.runAction(() -> {
                     log.add("action starts");
                     started.countDown();
                     try {

@@ -13,7 +13,7 @@ lib/
     bridge/
       ScopeCoordinator              # Central orchestrator: view registry, WS lifecycle,
                                     # submit, history, security, form data
-      ViewScope                     # Holder of a view's scope (JSON map from the server;
+      ViewBinding                     # Holder of a view's scope (JSON map from the server;
                                     # a patch, "~": true, is merged into it);
                                     # notifies the widget via forceUpdate()
       ClientStorage                 # Client storage contract (session / persistent, with a secure view)
@@ -27,12 +27,12 @@ lib/
                                     # keep-alives; applies the host's messages, held while a
                                     # navigation's loads are pending
       ReconnectController           # Linear backoff for WebSocket reconnection: min(2000·n, 120000) ms
-      ViewGarbageCollector          # Cleanup of ViewScopes of views removed by the host
+      ViewGarbageCollector          # Cleanup of ViewBindings of views removed by the host
       types.dart                    # Shared types (CoordinatorConfig, SecretValue, ...)
       constants.dart                # Protocol constants (fixed viewIds, timeouts, close codes)
     views/
       BaseView / BaseViewState      # Base StatefulWidget for bridge-driven views; binds to the
-                                    # ViewScope via vsid, rebuilds on a new scope; scope,
+                                    # ViewBinding via vsid, rebuilds on a new scope; scope,
                                     # submit(eventId), setFormField(...), slot(vsid)
       SlotView                      # View that renders the child the server assigned to the slot
 test/

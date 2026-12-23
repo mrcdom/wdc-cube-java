@@ -1,10 +1,5 @@
-package br.com.wdc.framework.domain.security;
+package br.com.wdc.framework.api.security;
 
-import br.com.wdc.framework.api.security.CryptoProvider;
-import br.com.wdc.framework.api.security.JceCryptoProvider;
-import br.com.wdc.framework.api.security.PasswordUtil;
-import br.com.wdc.framework.api.security.Scram;
-import br.com.wdc.framework.api.security.ScramVerifier;
 
 import java.security.SecureRandom;
 

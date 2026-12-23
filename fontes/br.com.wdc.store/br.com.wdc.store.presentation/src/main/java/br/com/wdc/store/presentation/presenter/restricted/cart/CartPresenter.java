@@ -294,7 +294,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
                 this.pendingErrorClear.remove();
             }
             // the timer fires off the turn of the actions: the clear takes a turn, as an action does
-            this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runExclusively(() -> {
+            this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runAction(() -> {
                 this.scope.error.clear();
             }), Duration.ofSeconds(3));
         });

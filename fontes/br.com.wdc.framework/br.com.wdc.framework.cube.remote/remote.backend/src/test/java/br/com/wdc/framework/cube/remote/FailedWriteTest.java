@@ -80,15 +80,15 @@ public class FailedWriteTest {
         storage.session()
                 .set("b", "1");
 
-        var taken = storage.drainDeltas();
-        assertNull("taken", storage.drainDeltas());
+        var taken = storage.takeChanges();
+        assertNull("taken", storage.takeChanges());
 
         storage.session()
                 .set("b", "2"); // recorded again before the failed message is put back
-        storage.restoreDeltas(taken);
+        storage.putBack(taken);
 
-        var next = storage.drainDeltas();
-        assertEquals(Map.of("a", "1", "b", "2"), next.get(RemoteClientStorage.SCOPE_SESSION));
+        var next = storage.takeChanges();
+        assertEquals(Map.of("a", "1", "b", "2"), next.get(RemoteClientStorage.SESSION));
         assertTrue(security.b64Decipher(storage.wireValue("1"))
                 .equals("1"));
     }

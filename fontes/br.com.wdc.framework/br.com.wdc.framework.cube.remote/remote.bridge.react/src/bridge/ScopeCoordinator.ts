@@ -9,10 +9,10 @@ import {
   ON_KEEP_ALIVE,
   ON_START,
   OUTDATED_MESSAGE,
-  REPLACED_MESSAGE,
+  TAKEN_OVER_MESSAGE,
 } from "./constants"
 import type { ChannelCrypto } from "./ChannelCrypto"
-import { PATCH, ViewScope } from "./ViewScope"
+import { PATCH, ViewBinding } from "./ViewBinding"
 import { DataSecurity } from "./DataSecurity"
 import { FlushRequestContext } from "./FlushRequestContext"
 import { ReconnectController } from "./ReconnectController"
@@ -32,7 +32,7 @@ export type BridgeOptions = {
    * The alert shown when the session was opened in another tab or window, which took its connection over (close
    * 4004); its OK reloads the page.
    */
-  replacedMessage?: string
+  takenOverMessage?: string
   /**
    * The alert shown when the page can't secure its session: the channel cryptography could not make its key (no Web
    * Crypto, and a `channelCrypto` that needs it); its OK reloads the page.
@@ -53,7 +53,7 @@ export type StopReason = "outdated" | "replaced" | "insecure"
 /**
  * The client side of one remote application: the session id, the WebSocket exchange (through its
  * `FlushRequestContext`), the history and the scopes the host publishes, by vsid. It knows no UI technology: a view
- * draws the scope it reads with `viewScope`, and sets the scope's `forceUpdate` to be drawn again (`ReactViews` does it
+ * draws the scope it reads with `viewBinding`, and sets the scope's `forceUpdate` to be drawn again (`ReactViews` does it
  * for React).
  */
 export class ScopeCoordinator {
@@ -61,11 +61,11 @@ export class ScopeCoordinator {
   id: string
 
   /** Session-scoped storage: in-memory, lives while the tab is open. */
-  readonly sessionStorage: ClientStorage
+  readonly sessionStore: ClientStorage
   /** Persistent-scoped storage: backed by localStorage, survives page reload. */
-  readonly persistentStorage: ClientStorage
+  readonly persistentStore: ClientStorage
 
-  readonly viewMap = new Map<string, ViewScope>()
+  readonly viewMap = new Map<string, ViewBinding>()
 
   formMap: FormMapType = {}
 
@@ -84,7 +84,7 @@ export class ScopeCoordinator {
   readonly reconnectController: ReconnectController
   readonly viewGarbageCollector: ViewGarbageCollector
   private readonly outdatedMessage: string
-  private readonly replacedMessage: string
+  private readonly takenOverMessage: string
   private readonly insecureMessage: string
   private readonly storagesReady: Promise<void>
   private readonly idReady: Promise<void>
@@ -94,18 +94,18 @@ export class ScopeCoordinator {
   constructor(syncNamespace: string, options: BridgeOptions = {}) {
     this.dataSecurity = new DataSecurity(options.channelCrypto)
     this.outdatedMessage = options.outdatedMessage ?? OUTDATED_MESSAGE
-    this.replacedMessage = options.replacedMessage ?? REPLACED_MESSAGE
+    this.takenOverMessage = options.takenOverMessage ?? TAKEN_OVER_MESSAGE
     this.insecureMessage = options.insecureMessage ?? INSECURE_MESSAGE
 
-    this.viewMap.set(BROWSER_VSID, new ViewScope(BROWSER_VSID))
+    this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 
     // syncNamespace (e.g. '~rr:') qualifies keys for WebSocket sync and isolates
     // the shell's data from other shells on the same origin.
     // .secure uses AES-GCM encryption via IndexedDB (shared across shells).
     const encryptedStorage = new EncryptedLocalStorage(syncNamespace)
     const encryptedSession = new EncryptedLocalStorage(syncNamespace, sessionStorage)
-    this.sessionStorage = new SessionStorageClientStorage(syncNamespace, () => encryptedSession)
-    this.persistentStorage = new LocalStorageClientStorage(syncNamespace, () => encryptedStorage)
+    this.sessionStore = new SessionStorageClientStorage(syncNamespace, () => encryptedSession)
+    this.persistentStore = new LocalStorageClientStorage(syncNamespace, () => encryptedStorage)
 
     // The tab's session id survives F5; a tab with none asks the host for its own
     const stored = sessionStorage.getItem("app_id")
@@ -171,13 +171,13 @@ export class ScopeCoordinator {
   }
 
   /** The scope of a vsid, made empty if the host has not published it yet. */
-  viewScope(vsid: string) {
-    let viewScope = this.viewMap.get(vsid)
-    if (!viewScope) {
-      viewScope = new ViewScope(vsid)
-      this.viewMap.set(vsid, viewScope)
+  viewBinding(vsid: string) {
+    let viewBinding = this.viewMap.get(vsid)
+    if (!viewBinding) {
+      viewBinding = new ViewBinding(vsid)
+      this.viewMap.set(vsid, viewBinding)
     }
-    return viewScope
+    return viewBinding
   }
 
   connect() {
@@ -252,11 +252,11 @@ export class ScopeCoordinator {
       }
       const vsid = scope["#"]
 
-      const viewScope = this.viewScope(vsid)
+      const viewBinding = this.viewBinding(vsid)
       if (scope[PATCH] === true) {
-        viewScope.patchValues(scope)
+        viewBinding.patchValues(scope)
       } else {
-        viewScope.setValues(scope)
+        viewBinding.setValues(scope)
       }
     }
   }
@@ -320,7 +320,11 @@ export class ScopeCoordinator {
     }
     const scope = view.getValues() as BrowserScope
     const text =
-      reason === "replaced" ? this.replacedMessage : reason === "insecure" ? this.insecureMessage : this.outdatedMessage
+      reason === "replaced"
+        ? this.takenOverMessage
+        : reason === "insecure"
+          ? this.insecureMessage
+          : this.outdatedMessage
     delete scope.error
     scope.submitting = false
     scope.alertMessage = { id: CLIENT_ALERT_ID, args: [text] }
@@ -345,9 +349,9 @@ export class ScopeCoordinator {
       result[scopeName] = scoped
     }
 
-    await addScope("session", this.sessionStorage)
-    await addScope("persistent", this.persistentStorage)
-    await addScope("persistent-secure", this.persistentStorage.secure)
+    await addScope("session", this.sessionStore)
+    await addScope("persistent", this.persistentStore)
+    await addScope("persistent-secure", this.persistentStore.secure)
 
     return Object.keys(result).length > 0 ? result : null
   }
@@ -389,9 +393,9 @@ export class ScopeCoordinator {
       }
     }
 
-    addScope(delta["session"] as Record<string, string>, this.sessionStorage)
-    addScope(delta["persistent"] as Record<string, string>, this.persistentStorage)
-    addScope(delta["persistent-secure"] as Record<string, string>, this.persistentStorage.secure, true)
+    addScope(delta["session"] as Record<string, string>, this.sessionStore)
+    addScope(delta["persistent"] as Record<string, string>, this.persistentStore)
+    addScope(delta["persistent-secure"] as Record<string, string>, this.persistentStore.secure, true)
     return entries
   }
 

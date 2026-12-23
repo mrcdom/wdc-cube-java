@@ -4,7 +4,7 @@ import { NOOP_VOID } from "./constants"
 /** The key that marks a scope sent as a patch (docs/bridge-skeleton-protocol.md §11). */
 export const PATCH = "~"
 
-export class ViewScope {
+export class ViewBinding {
   private readonly __svid: string
   private readonly __values: Record<string, unknown> = {}
 

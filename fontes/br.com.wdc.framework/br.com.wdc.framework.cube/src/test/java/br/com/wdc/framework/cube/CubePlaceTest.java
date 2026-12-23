@@ -121,12 +121,12 @@ public class CubePlaceTest {
     public void navigationWalksThePathAndReleasesWhatLeftIt() {
         var app = new TestApp();
 
-        assertTrue(app.navigate(Tree.A1, new CubeIntent()));
+        assertTrue(app.flip(Tree.A1, new CubeIntent()));
         assertEquals(List.of("root+", "a+", "a1+!"), app.log);
         assertSame(Tree.A1, app.getLastPlace());
 
         app.log.clear();
-        assertTrue(app.navigate(Tree.B, new CubeIntent()));
+        assertTrue(app.flip(Tree.B, new CubeIntent()));
         assertEquals(List.of("root", "b+!", "a1-", "a-"), app.log);
     }
 
@@ -143,7 +143,7 @@ public class CubePlaceTest {
             @Override
             public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
                 super.applyParameters(intent, initialization, deepest);
-                app.navigate(elsewhere, new CubeIntent());
+                app.flip(elsewhere, new CubeIntent());
                 return false;
             }
         });
@@ -155,7 +155,7 @@ public class CubePlaceTest {
             }
         };
 
-        app.navigate(inside, new CubeIntent());
+        app.flip(inside, new CubeIntent());
 
         assertSame(elsewhere, app.getLastPlace());
         assertTrue("the guard the redirect left behind is released: " + app.log, app.log.contains("guard-"));
@@ -181,7 +181,7 @@ public class CubePlaceTest {
             }
         };
 
-        assertFalse(app.navigate(behind, new CubeIntent()));
+        assertFalse(app.flip(behind, new CubeIntent()));
 
         assertEquals(List.of("root+", "gate+"), app.log);
         assertSame("the place of the last presenter that took it", gate, app.getLastPlace());
@@ -191,7 +191,7 @@ public class CubePlaceTest {
     public void goResolvesThePlaceByName() {
         var app = new TestApp();
 
-        assertTrue(app.go("a1?x=1"));
+        assertTrue(app.flip("a1?x=1"));
         assertSame(Tree.A1, app.getLastPlace());
         assertEquals("a1", app.newIntent().toString());
     }
@@ -200,7 +200,7 @@ public class CubePlaceTest {
     public void goToAnUnknownNameGoesToTheRoot() {
         var app = new TestApp();
 
-        assertTrue(app.go("nope"));
+        assertTrue(app.flip("nope"));
         assertSame(Tree.ROOT, app.getLastPlace());
         assertFalse(app.getRootPlace().isUnresolved());
     }

@@ -40,9 +40,9 @@ public class RemoteClientStorage {
 
     // :: Scope constants (protocol field names)
 
-    public static final String SCOPE_SESSION           = "session";
-    public static final String SCOPE_PERSISTENT        = "persistent";
-    public static final String SCOPE_PERSISTENT_SECURE = "persistent-secure";
+    public static final String SESSION           = "session";
+    public static final String PERSISTENT        = "persistent";
+    public static final String PERSISTENT_SECURE = "persistent-secure";
 
     /** The prefix the plain scopes refuse: the browser clients keep their secure values under it. */
     public static final String SECURE_KEY_PREFIX = "sec.";
@@ -81,17 +81,17 @@ public class RemoteClientStorage {
         if (!(rawStorage instanceof Map<?, ?> storageMap)) {
             return;
         }
-        decipherScope(storageMap.get(SCOPE_SESSION), false).forEach((key, value) -> {
+        decipherScope(storageMap.get(SESSION), false).forEach((key, value) -> {
             if (value != null) {
                 sessionData.put(key, value);
             }
         });
-        decipherScope(storageMap.get(SCOPE_PERSISTENT), false).forEach((key, value) -> {
+        decipherScope(storageMap.get(PERSISTENT), false).forEach((key, value) -> {
             if (value != null) {
                 persistentData.put(key, value);
             }
         });
-        decipherScope(storageMap.get(SCOPE_PERSISTENT_SECURE), true).forEach((key, value) -> {
+        decipherScope(storageMap.get(PERSISTENT_SECURE), true).forEach((key, value) -> {
             if (value != null) {
                 persistentData.put(key, value);
                 secureKeys.add(key);
@@ -120,9 +120,9 @@ public class RemoteClientStorage {
     public void reconcile(Object rawStorage) {
         var storageMap = rawStorage instanceof Map<?, ?> map ? map : Map.of();
         if (!this.known) {
-            adopt(decipherScope(storageMap.get(SCOPE_SESSION), false), sessionData, sessionDeltas, null);
-            adopt(decipherScope(storageMap.get(SCOPE_PERSISTENT), false), persistentData, persistentDeltas, null);
-            adopt(decipherScope(storageMap.get(SCOPE_PERSISTENT_SECURE), true), persistentData,
+            adopt(decipherScope(storageMap.get(SESSION), false), sessionData, sessionDeltas, null);
+            adopt(decipherScope(storageMap.get(PERSISTENT), false), persistentData, persistentDeltas, null);
+            adopt(decipherScope(storageMap.get(PERSISTENT_SECURE), true), persistentData,
                     persistentSecureDeltas, secureKeys);
             this.known = true;
             return;
@@ -130,9 +130,9 @@ public class RemoteClientStorage {
         var plain = new HashMap<String, String>();
         var secure = new HashMap<String, String>();
         persistentData.forEach((key, value) -> (secureKeys.contains(key) ? secure : plain).put(key, value));
-        reconcileScope(decipherScope(storageMap.get(SCOPE_SESSION), false), Map.copyOf(sessionData), sessionDeltas);
-        reconcileScope(decipherScope(storageMap.get(SCOPE_PERSISTENT), false), plain, persistentDeltas);
-        reconcileScope(decipherScope(storageMap.get(SCOPE_PERSISTENT_SECURE), true), secure, persistentSecureDeltas);
+        reconcileScope(decipherScope(storageMap.get(SESSION), false), Map.copyOf(sessionData), sessionDeltas);
+        reconcileScope(decipherScope(storageMap.get(PERSISTENT), false), plain, persistentDeltas);
+        reconcileScope(decipherScope(storageMap.get(PERSISTENT_SECURE), true), secure, persistentSecureDeltas);
     }
 
     private static void adopt(Map<String, String> client, Map<String, String> data, Map<String, String> deltas,
@@ -189,14 +189,14 @@ public class RemoteClientStorage {
      * writes it). A delta recorded again while they are taken stays pending, for the next message.
      * Returns {@code null} if there are no pending deltas.
      */
-    public Map<String, Map<String, String>> drainDeltas() {
+    public Map<String, Map<String, String>> takeChanges() {
         if (sessionDeltas.isEmpty() && persistentDeltas.isEmpty() && persistentSecureDeltas.isEmpty()) {
             return null;
         }
         Map<String, Map<String, String>> result = new HashMap<>();
-        drainInto(sessionDeltas,          result, SCOPE_SESSION);
-        drainInto(persistentDeltas,       result, SCOPE_PERSISTENT);
-        drainInto(persistentSecureDeltas, result, SCOPE_PERSISTENT_SECURE);
+        drainInto(sessionDeltas,          result, SESSION);
+        drainInto(persistentDeltas,       result, PERSISTENT);
+        drainInto(persistentSecureDeltas, result, PERSISTENT_SECURE);
         return result.isEmpty() ? null : result;
     }
 
@@ -209,13 +209,13 @@ public class RemoteClientStorage {
      * Puts back deltas taken for a message that did not go out, unless the key was recorded again since: the later
      * change wins.
      */
-    public void restoreDeltas(Map<String, Map<String, String>> taken) {
+    public void putBack(Map<String, Map<String, String>> taken) {
         if (taken == null) {
             return;
         }
-        restoreInto(taken.get(SCOPE_SESSION), sessionDeltas);
-        restoreInto(taken.get(SCOPE_PERSISTENT), persistentDeltas);
-        restoreInto(taken.get(SCOPE_PERSISTENT_SECURE), persistentSecureDeltas);
+        restoreInto(taken.get(SESSION), sessionDeltas);
+        restoreInto(taken.get(PERSISTENT), persistentDeltas);
+        restoreInto(taken.get(PERSISTENT_SECURE), persistentSecureDeltas);
     }
 
     private static void restoreInto(Map<String, String> taken, Map<String, String> deltas) {

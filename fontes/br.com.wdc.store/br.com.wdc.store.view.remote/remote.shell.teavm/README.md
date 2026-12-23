@@ -15,7 +15,7 @@ graph TD
     subgraph browser["Browser (JavaScript)"]
         main["js/app.js ← Java compiled to JS by TeaVM"]
         mainClass["Main.java — Entry point: registers the view factories"]
-        bridge["remote.bridge.teavm (framework) — WS protocol, ViewScope, security"]
+        bridge["remote.bridge.teavm (framework) — WS protocol, ViewBinding, security"]
         views["views/ — 10 views and the 2 dialogs (adapters over the teavm.commons shared views)"]
         main --> mainClass
         main --> bridge
@@ -31,7 +31,7 @@ graph TD
         coordinator["ScopeCoordinator"]
         ws["WebSocket"]
         subgraph vdom["AbstractRemoteView (VDom)"]
-            scope["ViewScope (scope received from the host)"]
+            scope["ViewBinding (scope received from the host)"]
             adapt["adapts JSON → XxxScope"]
             shared["XxxSharedView.renderTree() → VNode tree"]
             diff["diff/patch → real DOM"]
@@ -47,7 +47,7 @@ graph TD
     ws <--> host
 ```
 
-The protocol infrastructure (`ScopeCoordinator`, `ViewScope`, `FlushRequestContext`, `ReconnectController`, `DataSecurity`, `Handshake`, `EncryptedLocalStorage`, `JsonParser`, `ViewGarbageCollector`) lives in the framework module `remote.bridge.teavm`; the VDom engine, the Spectrum Web Components DSL, the `Sel*` class catalogs and the shared views live in `teavm.commons` (also used by `teavm.web`).
+The protocol infrastructure (`ScopeCoordinator`, `ViewBinding`, `FlushRequestContext`, `ReconnectController`, `DataSecurity`, `Handshake`, `EncryptedLocalStorage`, `JsonParser`, `ViewGarbageCollector`) lives in the framework module `remote.bridge.teavm`; the VDom engine, the Spectrum Web Components DSL, the `Sel*` class catalogs and the shared views live in `teavm.commons` (also used by `teavm.web`).
 
 ## Project Structure
 
@@ -165,7 +165,7 @@ private interface Sel {
 |---------|-------------------|----------------------|
 | **Business logic** | None (thin client) | Complete (standalone SPA) |
 | **Communication** | Bidirectional WebSocket | REST (XMLHttpRequest) |
-| **Scope** | Received from the host (`ViewScope`) | Managed locally (Presenters) |
+| **Scope** | Received from the host (`ViewBinding`) | Managed locally (Presenters) |
 | **Presenters** | Server-side (remote.host) | Client-side (compiled together) |
 | **Rendering** | `teavm.commons` shared views | `teavm.commons` shared views |
 

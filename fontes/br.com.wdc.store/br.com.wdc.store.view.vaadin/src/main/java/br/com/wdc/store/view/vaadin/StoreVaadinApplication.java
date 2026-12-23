@@ -87,11 +87,6 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         return new ConcurrentHashMap<>();
     }
 
-    @Override
-    protected Map<String, Object> createAttributeMap() {
-        return new ConcurrentHashMap<>();
-    }
-
     /** A load off the turn of the actions runs on a virtual thread. */
     @Override
     protected void startOffTurn(Runnable call) {
@@ -317,7 +312,7 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         var location = intentSigner.stripSignature(signedLocation);
         this.navigatingFromBrowser.set(true);
         try {
-            this.go(location);
+            this.flip(location);
         } catch (Exception e) {
             LOG.error("Failed to handle browser navigation to: {}", location, e);
         } finally {

@@ -2,7 +2,6 @@ package br.com.wdc.framework.domain.security;
 
 import br.com.wdc.framework.api.security.Scram;
 
-import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -16,30 +15,6 @@ import java.util.concurrent.atomic.AtomicReference;
 public interface AuthenticationService {
 
     AtomicReference<AuthenticationService> BEAN = new AtomicReference<>();
-
-    /**
-     * Result of a successful login or refresh operation.
-     *
-     * @param serverSignature the server's SCRAM signature (Base64) over the exchange: what the client checks against
-     *                        {@link Scram.ClientResponse#serverIsAuthentic}; {@code null} on a refresh or a sign-in by
-     *                        persistent token, which prove nothing about the password
-     * @param persistentToken the token that signs the user in again on the client's next run
-     *                        ({@link #loginWithPersistentToken}), when the sign-in asked for one; {@code null} otherwise
-     */
-    record AuthResult(
-            Long userId,
-            String accessToken,
-            String refreshToken,
-            Instant expiresAt,
-            String serverSignature,
-            String persistentToken) {}
-
-    /**
-     * The server's challenge for one user's sign-in: a single-use {@code nonce} and the parameters of the user's
-     * verifier — the {@code salt} (Base64) and the {@code iterations} — so the client derives the same key. An unknown
-     * user gets made-up parameters, the same every time, so the answer does not tell whether the user exists.
-     */
-    record ChallengeResult(String nonce, String salt, int iterations, Instant expiresAt) {}
 
     /** Starts {@code userName}'s sign-in: a single-use nonce and the parameters of the user's verifier. */
     ChallengeResult challenge(String userName);

@@ -187,7 +187,7 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
                 out.name("productId");
                 Codecs.LONG.write(out, value.productId);
                 out.name("quantity");
-                Codecs.INTEGER.write(out, value.quantity);
+                Codecs.INT.write(out, value.quantity);
                 out.endObject();
             }
 
@@ -202,7 +202,7 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
                 while (in.hasNext()) {
                     switch (in.nextName()) {
                         case "productId" -> productId = Codecs.LONG.read(in);
-                        case "quantity" -> quantity = Codecs.INTEGER.read(in);
+                        case "quantity" -> quantity = Codecs.INT.read(in);
                         default -> in.skipValue();
                     }
                 }

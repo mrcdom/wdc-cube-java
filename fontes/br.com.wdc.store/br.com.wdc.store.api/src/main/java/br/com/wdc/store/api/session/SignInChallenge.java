@@ -116,7 +116,7 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
                 out.name("salt");
                 Codecs.STRING.write(out, value.salt);
                 out.name("iterations");
-                Codecs.INTEGER.write(out, value.iterations);
+                Codecs.INT.write(out, value.iterations);
                 out.name("expiresAt");
                 Codecs.STRING.write(out, value.expiresAt);
                 out.endObject();
@@ -136,7 +136,7 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
                     switch (in.nextName()) {
                         case "nonce" -> nonce = Codecs.STRING.read(in);
                         case "salt" -> salt = Codecs.STRING.read(in);
-                        case "iterations" -> iterations = Codecs.INTEGER.read(in);
+                        case "iterations" -> iterations = Codecs.INT.read(in);
                         case "expiresAt" -> expiresAt = Codecs.STRING.read(in);
                         default -> in.skipValue();
                     }

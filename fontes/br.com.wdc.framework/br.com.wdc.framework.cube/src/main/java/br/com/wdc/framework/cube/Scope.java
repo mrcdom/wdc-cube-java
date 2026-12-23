@@ -111,10 +111,10 @@ public abstract class Scope {
      * known, so a remote client gets every field again. A change a prop can name is drawn with {@link Prop#touch()},
      * which sends that field alone; this is for what no prop holds.
      */
-    public final void update() {
+    public final void changed() {
         updatedAt = STAMPING;
         updatedAt = nextStamp();
-        changed();
+        tellUpdater();
     }
 
     /**
@@ -290,7 +290,7 @@ public abstract class Scope {
     }
 
     /** Tells what draws this scope that it changed; while nothing draws it, no one is told. */
-    final void changed() {
+    final void tellUpdater() {
         var u = this.updater;
         if (u != null) {
             u.run();

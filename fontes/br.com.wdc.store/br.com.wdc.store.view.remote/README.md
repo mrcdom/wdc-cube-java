@@ -131,7 +131,7 @@ Thin client in Java compiled to JavaScript via TeaVM, using a **Virtual DOM** (V
 
 - Declarative **VNode API** — `render()` returns a virtual tree, the framework does an efficient diff
 - Bidirectional **WebSocket** for communication with the host (same protocol as the React shell)
-- **No business logic** — each view adapts the scope received via `ViewScope` and delegates rendering to a `teavm.commons` shared view
+- **No business logic** — each view adapts the scope received via `ViewBinding` and delegates rendering to a `teavm.commons` shared view
 - **useCallback(key, listener)** — cache of parameterized listeners for reference stability in the diff
 - **Stable fields** — parameterless listeners extracted into `final` fields (zero cost in the diff)
 - **Compact Sel** — aliases (`u`/`c`/`icon`) for the `SelUtility`/`SelComponents`/`SelIcons` class catalogs
@@ -147,7 +147,7 @@ graph TD
     webapp["src/main/webapp/"]
     index["index.html"]
     css["css/app.css (generated from src/main/scss)"]
-    fw["remote.bridge.teavm (framework)<br/><small>ScopeCoordinator, ViewScope, FlushRequestContext,<br/>ReconnectController, DataSecurity, ViewGarbageCollector, interop</small>"]
+    fw["remote.bridge.teavm (framework)<br/><small>ScopeCoordinator, ViewBinding, FlushRequestContext,<br/>ReconnectController, DataSecurity, ViewGarbageCollector, interop</small>"]
     commons["teavm.commons<br/><small>VNode/VDom, Swc, Sel*, shared views</small>"]
 
     root --> srcJava

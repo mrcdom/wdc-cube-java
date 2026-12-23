@@ -4,7 +4,7 @@ const String scopePatchKey = '~';
 
 /// Holds the scope of a single remote view: its [values]
 /// mirror the JSON map pushed by the server.
-class ViewScope {
+class ViewBinding {
   static void noop() {}
 
   final String vsid;
@@ -13,7 +13,7 @@ class ViewScope {
   /// Callback to trigger UI rebuild (set by the widget layer).
   void Function() forceUpdate = noop;
 
-  ViewScope(this.vsid);
+  ViewBinding(this.vsid);
 
   Map<String, dynamic> get values => _values;
 
@@ -59,4 +59,3 @@ class ViewScope {
   bool getBool(String key) => (_values[key] as bool?) ?? false;
   dynamic operator [](String key) => _values[key];
 }
-

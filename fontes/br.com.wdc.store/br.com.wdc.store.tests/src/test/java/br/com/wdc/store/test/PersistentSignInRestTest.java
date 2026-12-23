@@ -22,7 +22,7 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.framework.domain.security.PasswordVerifiers;
+import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.store.api.session.SessionResume;
 import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionStructs.SessionToken;

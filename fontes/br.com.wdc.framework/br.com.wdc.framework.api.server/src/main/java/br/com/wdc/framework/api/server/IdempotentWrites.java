@@ -30,7 +30,7 @@ import br.com.wdc.framework.api.ApiException;
  * another call is another call, and is carried out. The answers live in this instance's memory: a call sent again
  * comes right after the first, on the connection the client already has.
  */
-final class IdempotentCalls {
+final class IdempotentWrites {
 
     /** How long an answer is kept: a call sent again comes within seconds. */
     static final long RETENTION_MS = 120_000L;
@@ -38,8 +38,6 @@ final class IdempotentCalls {
     static final int MAX_ANSWERS = 20_000;
     /** How long a repeated call waits for the first one to finish. */
     static final long WAIT_MS = 30_000L;
-    /** The longest id accepted (a UUID has 36 characters). */
-    static final int MAX_ID_LENGTH = 64;
     /** A call longer than this enters the key by its SHA-256, to keep the keys bounded. */
     static final int MAX_CALL_LENGTH = 256;
 
@@ -53,12 +51,12 @@ final class IdempotentCalls {
     private final AtomicLong lastSweep = new AtomicLong();
     private final long waitMs;
 
-    IdempotentCalls() {
+    IdempotentWrites() {
         this(WAIT_MS);
     }
 
     /** @param waitMs how long a repeated call waits for the first one to finish; a test passes a short one */
-    IdempotentCalls(long waitMs) {
+    IdempotentWrites(long waitMs) {
         this.waitMs = waitMs;
     }
 

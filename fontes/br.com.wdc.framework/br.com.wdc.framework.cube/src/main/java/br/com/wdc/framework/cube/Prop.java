@@ -102,7 +102,7 @@ public class Prop<T> {
         heldScope |= holdsScope(frozen);
         owner.adopt(frozen);
         changedAt = Scope.nextStamp();
-        owner.changed();
+        owner.tellUpdater();
     }
 
     /**
@@ -114,7 +114,7 @@ public class Prop<T> {
     public void touch() {
         changedAt = Scope.STAMPING;
         changedAt = Scope.nextStamp();
-        owner.changed();
+        owner.tellUpdater();
     }
 
     /**
@@ -130,7 +130,7 @@ public class Prop<T> {
         value = (T) previous;
         owner.adopt(previous);
         changedAt = Scope.nextStamp();
-        owner.changed();
+        owner.tellUpdater();
     }
 
     /**

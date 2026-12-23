@@ -186,7 +186,7 @@ public abstract class AbstractViewSwt {
      * one may have left the screen, and the presenter it would reach has been released.
      */
     protected void safeAction(String context, Runnable action) {
-        this.app.runAction(() -> {
+        this.app.submitAction(() -> {
             if (this.released || !this.app.drawsLiveScope(this)) {
                 LOG.debug("Action '{}' dropped: its view {} left the screen", context, this.instanceId);
                 return;

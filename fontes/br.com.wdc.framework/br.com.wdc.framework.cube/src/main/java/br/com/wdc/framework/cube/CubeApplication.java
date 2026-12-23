@@ -17,14 +17,12 @@ public abstract class CubeApplication {
 	/** The presenters alive, by place id: replaced whole when a navigation is accepted, never changed in place. */
 	protected volatile Map<Integer, CubePresenter> presenterMap;
 
-	protected Map<String, Object> attributeMap;
-
 	protected CubePlace lastPlace;
 
 	protected String fragment;
 
 	/**
-	 * The turn of the actions of this application ({@link #runExclusively}). A monitor and its {@code wait}, not a
+	 * The turn of the actions of this application ({@link #runAction}). A monitor and its {@code wait}, not a
 	 * {@code java.util.concurrent} lock, because the same presenters run in the browser under TeaVM, whose threads
 	 * support monitors and nothing else.
 	 */
@@ -40,7 +38,6 @@ public abstract class CubeApplication {
 
 	protected CubeApplication() {
 		this.presenterMap = this.createPresenterMap();
-		this.attributeMap = this.createAttributeMap();
 	}
 
 	public void release() {
@@ -73,7 +70,7 @@ public abstract class CubeApplication {
 	 * order they arrived: a click and then Back run in that order. An action that runs another one, on the same thread,
 	 * runs it at once.
 	 */
-	public final void runExclusively(Runnable body) {
+	public final void runAction(Runnable body) {
 		synchronized (this.actionMonitor) {
 			var current = Thread.currentThread();
 			if (this.actionThread == current) {
@@ -211,7 +208,7 @@ public abstract class CubeApplication {
 			final Exception outcomeFailure = failure;
 			this.dispatch(() -> {
 				try {
-					this.runExclusively(() -> answer.accept(outcome, outcomeFailure));
+					this.runAction(() -> answer.accept(outcome, outcomeFailure));
 				} finally {
 					settle.run();
 				}
@@ -385,7 +382,7 @@ public abstract class CubeApplication {
 	/** The navigation that holds the slot; {@code null} when none runs. */
 	volatile CubeNavigation<?> navigation;
 
-	/** Guards the slot, and wakes whoever waits for it ({@link #navigate}). */
+	/** Guards the slot, and wakes whoever waits for it ({@link #flip}). */
 	private final Object navigationMonitor = new Object();
 
 	/** The last navigation asked from another thread that waits for the slot: an earlier one gives up. */
@@ -423,10 +420,10 @@ public abstract class CubeApplication {
 	 * ({@code false}), and so does the one that waits when the navigation it waited for fails.</li>
 	 * </ul>
 	 */
-	public boolean navigate(CubePlace target, CubeIntent intent) {
+	public boolean flip(CubePlace target, CubeIntent intent) {
 		var current = this.navigation;
 		if (current != null && current.thread == Thread.currentThread() && current.isCommitted()) {
-			this.deferredNavigation = () -> this.navigate(target, intent);
+			this.deferredNavigation = () -> this.flip(target, intent);
 			return true;
 		}
 		var probe = this.probe;
@@ -438,15 +435,15 @@ public abstract class CubeApplication {
 	}
 
 	/** Goes to the place named in the address ({@code name?param=value}). */
-	public boolean go(String address) {
-		return this.go(CubeIntent.parse(address));
+	public boolean flip(String address) {
+		return this.flip(CubeIntent.parse(address));
 	}
 
 	/** Goes to the intent's place, resolving it by name in the place tree; an unknown name goes to the root. */
-	public boolean go(CubeIntent intent) {
+	public boolean flip(CubeIntent intent) {
 		var place = this.resolvePlace(intent.getPlace());
 		intent.setPlace(place);
-		return this.navigate(place, intent);
+		return this.flip(place, intent);
 	}
 
 	/**
@@ -468,7 +465,7 @@ public abstract class CubeApplication {
 
 	/**
 	 * Takes the slot for a new navigation: at once when it is free; as a redirect of the one that holds it, on its
-	 * thread; after waiting for it, on another thread ({@link #navigate}). {@code null} when it gave up.
+	 * thread; after waiting for it, on another thread ({@link #flip}). {@code null} when it gave up.
 	 */
 	CubeNavigation<?> newNavigation() {
 		var me = Thread.currentThread();
@@ -571,14 +568,6 @@ public abstract class CubeApplication {
 	public abstract ClientStorage clientPersistentStore();
 	
 	protected abstract Map<Integer, CubePresenter> createPresenterMap();
-
-	/**
-	 * Factory for the attribute map. Override to return a thread-safe map
-	 * in multi-threaded environments (e.g. ConcurrentHashMap).
-	 */
-	protected Map<String, Object> createAttributeMap() {
-		return new java.util.HashMap<>();
-	}
 
 	/** A failure nobody handled, such as one caught by a guarded action. Logs it; the application may also show it. */
 	public void alertUnexpectedError(String message, Throwable error) {

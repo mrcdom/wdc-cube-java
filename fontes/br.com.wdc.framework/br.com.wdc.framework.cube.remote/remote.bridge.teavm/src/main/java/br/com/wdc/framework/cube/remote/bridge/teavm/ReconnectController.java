@@ -53,7 +53,7 @@ public class ReconnectController {
         }
     }
 
-    private void showAttempt(ViewScope bvScope) {
+    private void showAttempt(ViewBinding bvScope) {
         var error = new LinkedHashMap<String, Object>();
         error.put("cause", cause);
         error.put("numAttempt", count);

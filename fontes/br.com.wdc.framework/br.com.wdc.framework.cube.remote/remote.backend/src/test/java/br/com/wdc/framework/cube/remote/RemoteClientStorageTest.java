@@ -47,16 +47,16 @@ public class RemoteClientStorageTest {
                 .set("token", "t1");
         storage.persistent()
                 .set("theme", "dark");
-        storage.drainDeltas(); // as if sent on a connection that was going away
+        storage.takeChanges(); // as if sent on a connection that was going away
 
-        var client = scopes(RemoteClientStorage.SCOPE_PERSISTENT, "theme", "dark", "token", "t1", "left", "x");
+        var client = scopes(RemoteClientStorage.PERSISTENT, "theme", "dark", "token", "t1", "left", "x");
         storage.reconcile(client);
 
-        var deltas = storage.drainDeltas();
+        var deltas = storage.takeChanges();
         assertEquals("the secure value the client lacks in its secure scope", "t1",
-                deltas.get(RemoteClientStorage.SCOPE_PERSISTENT_SECURE)
+                deltas.get(RemoteClientStorage.PERSISTENT_SECURE)
                         .get("token"));
-        var plain = deltas.get(RemoteClientStorage.SCOPE_PERSISTENT);
+        var plain = deltas.get(RemoteClientStorage.PERSISTENT);
         assertFalse("a value the client holds does not go again", plain.containsKey("theme"));
         assertNull("the secure value held as a plain one is removed there", storage.wireValue(plain.get("token")));
         assertNull("a key the session does not have is removed", storage.wireValue(plain.get("left")));
@@ -68,12 +68,12 @@ public class RemoteClientStorageTest {
     public void theReconciliation_ofAClientThatHoldsNothing_sendsEverything() {
         storage.session()
                 .set("draft", "d1");
-        storage.drainDeltas();
+        storage.takeChanges();
 
         storage.reconcile(null);
 
-        assertEquals("d1", storage.drainDeltas()
-                .get(RemoteClientStorage.SCOPE_SESSION)
+        assertEquals("d1", storage.takeChanges()
+                .get(RemoteClientStorage.SESSION)
                 .get("draft"));
     }
 
@@ -81,14 +81,14 @@ public class RemoteClientStorageTest {
     public void aValueThatDoesNotDecipher_isSentAgain() {
         storage.persistent()
                 .set("theme", "dark");
-        storage.drainDeltas();
+        storage.takeChanges();
         var client = new HashMap<String, Object>();
-        client.put(RemoteClientStorage.SCOPE_PERSISTENT, Map.of("theme", "not ciphered"));
+        client.put(RemoteClientStorage.PERSISTENT, Map.of("theme", "not ciphered"));
 
         storage.reconcile(client);
 
-        assertEquals("dark", storage.drainDeltas()
-                .get(RemoteClientStorage.SCOPE_PERSISTENT)
+        assertEquals("dark", storage.takeChanges()
+                .get(RemoteClientStorage.PERSISTENT)
                 .get("theme"));
     }
 
@@ -96,10 +96,10 @@ public class RemoteClientStorageTest {
     public void aDeltaAlreadyPending_staysAsItIs() {
         storage.persistent()
                 .remove("theme");
-        storage.reconcile(scopes(RemoteClientStorage.SCOPE_PERSISTENT, "theme", "dark"));
+        storage.reconcile(scopes(RemoteClientStorage.PERSISTENT, "theme", "dark"));
 
-        assertNull(storage.wireValue(storage.drainDeltas()
-                .get(RemoteClientStorage.SCOPE_PERSISTENT)
+        assertNull(storage.wireValue(storage.takeChanges()
+                .get(RemoteClientStorage.PERSISTENT)
                 .get("theme")));
     }
 
@@ -119,13 +119,13 @@ public class RemoteClientStorageTest {
 
     @Test
     public void aReservedKeyInAPlainScopeOfTheBootstrap_isLeftOut() {
-        storage.loadFromBootstrap(scopes(RemoteClientStorage.SCOPE_PERSISTENT, "sec.token", "t", "theme", "dark"));
+        storage.loadFromBootstrap(scopes(RemoteClientStorage.PERSISTENT, "sec.token", "t", "theme", "dark"));
 
         assertNull(storage.persistent()
                 .get("sec.token"));
         assertEquals("dark", storage.persistent()
                 .get("theme"));
-        assertTrue(storage.drainDeltas() == null);
+        assertTrue(storage.takeChanges() == null);
     }
 
     @Test
@@ -133,13 +133,13 @@ public class RemoteClientStorageTest {
         storage.markUnknown();
         storage.persistent()
                 .set("theme", "light"); // written after the session was made: this one wins
-        storage.drainDeltas();
+        storage.takeChanges();
 
-        var client = scopes(RemoteClientStorage.SCOPE_PERSISTENT_SECURE, "token", "t1");
-        client.putAll(scopes(RemoteClientStorage.SCOPE_PERSISTENT, "theme", "dark", "lang", "pt-BR"));
+        var client = scopes(RemoteClientStorage.PERSISTENT_SECURE, "token", "t1");
+        client.putAll(scopes(RemoteClientStorage.PERSISTENT, "theme", "dark", "lang", "pt-BR"));
         storage.reconcile(client);
 
-        assertNull("nothing goes to the client, nothing is removed", storage.drainDeltas());
+        assertNull("nothing goes to the client, nothing is removed", storage.takeChanges());
         assertEquals("t1", storage.persistent()
                 .secure()
                 .get("token"));
@@ -150,10 +150,10 @@ public class RemoteClientStorageTest {
 
         // from then on it knows: the next bootstrap is compared
         storage.reconcile(null);
-        var deltas = storage.drainDeltas();
-        assertEquals("t1", deltas.get(RemoteClientStorage.SCOPE_PERSISTENT_SECURE)
+        var deltas = storage.takeChanges();
+        assertEquals("t1", deltas.get(RemoteClientStorage.PERSISTENT_SECURE)
                 .get("token"));
-        assertEquals("light", deltas.get(RemoteClientStorage.SCOPE_PERSISTENT)
+        assertEquals("light", deltas.get(RemoteClientStorage.PERSISTENT)
                 .get("theme"));
     }
 }

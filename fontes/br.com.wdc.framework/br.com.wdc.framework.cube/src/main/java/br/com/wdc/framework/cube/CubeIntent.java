@@ -101,11 +101,11 @@ public class CubeIntent {
         }
     }
 
-    public void setSlot(String name, ScopeSlot slot) {
+    public void setScopeSlot(String name, ScopeSlot slot) {
         this.setAttribute(name, slot);
     }
 
-    public ScopeSlot getSlot(String name) {
+    public ScopeSlot getScopeSlot(String name) {
         var value = this.getAttribute(name);
         if (value instanceof ScopeSlot v) {
             return v;

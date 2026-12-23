@@ -95,7 +95,7 @@ test("a reconnection agrees on a new key, and the storage of its first message i
   await waitFor(() => sentAfterHandshake(first).length > 0)
 
   first.hostSend({ storage: { persistent: { token: hostCipher(firstKey, "t-1") } } })
-  await waitFor(() => app.persistentStorage.get("token") === "t-1")
+  await waitFor(() => app.persistentStore.get("token") === "t-1")
 
   first.hostClose(1006)
   app.connect()
@@ -120,8 +120,8 @@ test("a storage value that does not authenticate is refused, the others are kept
   socket.hostSend({
     storage: { persistent: { forged: hostCipher(otherKey, "x"), good: hostCipher(key, "ok") } },
   })
-  await waitFor(() => app.persistentStorage.get("good") === "ok")
-  expect(app.persistentStorage.get("forged")).toBeNull()
+  await waitFor(() => app.persistentStore.get("good") === "ok")
+  expect(app.persistentStore.get("forged")).toBeNull()
 })
 
 test("no ping goes out before the handshake answer", async () => {
@@ -198,13 +198,13 @@ test("a refused session (4001) reloads once; refused again before any handshake,
 test("a session taken clears the guard: a later 4001 reloads again", async () => {
   const reload = vi.fn()
   vi.stubGlobal("location", { ...globalThis.location, reload, hash: "" })
-  sessionStorage.setItem("reloaded_for_4001", "1")
+  sessionStorage.setItem("app_reloaded_for_session", "1")
 
   const app = newApp()
   app.onStart()
   const socket = await waitFor(() => FakeWebSocket.latest())
   await connect(app, socket)
-  await waitFor(() => sessionStorage.getItem("reloaded_for_4001") === null)
+  await waitFor(() => sessionStorage.getItem("app_reloaded_for_session") === null)
 
   socket.hostClose(4001)
   expect(reload).toHaveBeenCalledTimes(1)
@@ -285,7 +285,7 @@ test("what is held when the connection drops is applied, its storage included", 
   expect(app.viewMap.get("aaaaaaaaaaaa:1")).toBeUndefined()
 
   socket.hostClose(1006)
-  await waitFor(() => app.persistentStorage.get("token") === "t-1", 500)
+  await waitFor(() => app.persistentStore.get("token") === "t-1", 500)
   expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getValues()).toMatchObject({ name: "A" })
   expect(app.path).toBe("home")
 })
@@ -298,7 +298,7 @@ test("a plain scope's key with the prefix the secure scope is kept under is refu
     persistent: { "sec.token": null, theme: null },
     "persistent-secure": { "sec.token": null },
   })
-  expect(entries.map((entry) => [entry.key, entry.storage === app.persistentStorage.secure])).toEqual([
+  expect(entries.map((entry) => [entry.key, entry.storage === app.persistentStore.secure])).toEqual([
     ["theme", false],
     ["sec.token", true],
   ])
@@ -391,17 +391,17 @@ test("a host that answers no session id is told in the console, and asked again"
 
 test("the session scope keeps the bridge's own keys to itself, whatever its namespace", () => {
   sessionStorage.setItem("app_id", "the-tab")
-  sessionStorage.setItem("reloaded_for_4001", "1")
+  sessionStorage.setItem("app_reloaded_for_session", "1")
   sessionStorage.setItem("cart", "[]")
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
   const storage = new SessionStorageClientStorage("")
 
   expect(storage.all()).toEqual({ cart: "[]" })
   storage.set("app_id", "the-host-says")
-  storage.remove("reloaded_for_4001")
+  storage.remove("app_reloaded_for_session")
 
   expect(sessionStorage.getItem("app_id")).toBe("the-tab")
-  expect(sessionStorage.getItem("reloaded_for_4001")).toBe("1")
+  expect(sessionStorage.getItem("app_reloaded_for_session")).toBe("1")
   expect(warn).toHaveBeenCalledTimes(2)
   warn.mockRestore()
 })

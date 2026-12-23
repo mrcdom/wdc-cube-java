@@ -189,7 +189,7 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	}
 
 	@Override
-	public void runAction(Runnable action) {
+	public void submitAction(Runnable action) {
 		runPresenterAction(action);
 	}
 
@@ -200,11 +200,6 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 
 	@Override
 	protected Map<Integer, CubePresenter> createPresenterMap() {
-		return new ConcurrentHashMap<>();
-	}
-
-	@Override
-	protected Map<String, Object> createAttributeMap() {
 		return new ConcurrentHashMap<>();
 	}
 
@@ -266,7 +261,7 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	public void safeGo(String intent) {
 		this.runPresenterAction(() -> {
 			try {
-				this.go(intent);
+				this.flip(intent);
 			} catch (RuntimeException caught) {
 				LOG.warn("Could not open " + intent + ": " + caught + "; going to the root");
 				new RootKeys(this).flip();

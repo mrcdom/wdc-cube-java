@@ -16,7 +16,7 @@ import br.com.wdc.framework.commons.function.ThrowingTriConsumer;
  * {@link CubeApplication#alertUnexpectedError}; at the end, failing or not, the application republishes the address,
  * since the action may have changed what the presenters publish. Expected failures (an invalid item, an offline
  * database) stay in the body, which turns them into messages in the scope. The actions of one application run one at
- * a time ({@link CubeApplication#runExclusively}).
+ * a time ({@link CubeApplication#runAction}).
  * <p>
  * An action a remote client fires is declared by the scope, with its event code and the values it reads from the form
  * data ({@code public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"))}), and the
@@ -48,32 +48,32 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     }
 
     /** Asks for a redraw of the scope: for a change inside a value already set, which no prop sees. */
-    public void update() {
-        scope.update();
+    public void changed() {
+        scope.changed();
     }
 
     // :: Actions
 
     protected final Action action(ThrowingRunnable fn) {
-        return () -> app.runExclusively(() -> {
+        return () -> app.runAction(() -> {
             this.guarded(() -> fn.runThrows());
         });
     }
 
     protected final <T> ActionOf<T> actionOf(ThrowingConsumer<T> fn) {
-        return value -> app.runExclusively(() -> {
+        return value -> app.runAction(() -> {
             this.guarded(() -> fn.acceptThrows(value));
         });
     }
 
     protected final <T, U> ActionOf2<T, U> actionOf2(ThrowingBiConsumer<T, U> fn) {
-        return (first, second) -> app.runExclusively(() -> {
+        return (first, second) -> app.runAction(() -> {
             this.guarded(() -> fn.acceptThrows(first, second));
         });
     }
 
     protected final <T, U, V> ActionOf3<T, U, V> actionOf3(ThrowingTriConsumer<T, U, V> fn) {
-        return (first, second, third) -> app.runExclusively(() -> {
+        return (first, second, third) -> app.runAction(() -> {
             this.guarded(() -> fn.acceptThrows(first, second, third));
         });
     }

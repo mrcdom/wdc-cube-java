@@ -52,6 +52,6 @@ public abstract class CubeKeys<A extends CubeApplication> {
 
     /** Navigates to {@link #place()}, with what was set on {@link #intent()}. */
     public boolean flip() {
-        return app.navigate(place, intent);
+        return app.flip(place, intent);
     }
 }

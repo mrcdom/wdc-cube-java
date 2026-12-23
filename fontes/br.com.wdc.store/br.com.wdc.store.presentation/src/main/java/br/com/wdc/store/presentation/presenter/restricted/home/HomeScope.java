@@ -45,8 +45,8 @@ public class HomeScope extends Scope {
         public final Prop<Integer> pageSize = prop(-1);
         public final Prop<Integer> totalCount = prop(0);
 
-        public final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInteger("p.page"));
-        public final EventOf<Integer> onItemSizeCapacityChanged = eventOf(3, FormParam.asInteger("p.capacity"));
+        public final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInt("p.page"));
+        public final EventOf<Integer> onItemSizeCapacityChanged = eventOf(3, FormParam.asInt("p.capacity"));
         public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"));
 
     }

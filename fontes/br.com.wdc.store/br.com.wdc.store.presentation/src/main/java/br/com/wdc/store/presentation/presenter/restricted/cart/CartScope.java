@@ -31,7 +31,7 @@ public class CartScope extends Scope {
         public final Prop<Integer> quantity = prop(0);
 
         public final Event onRemove = event(1);
-        public final EventOf<Integer> onModifyQuantity = eventOf(2, FormParam.asInteger("p.quantity"));
+        public final EventOf<Integer> onModifyQuantity = eventOf(2, FormParam.asInt("p.quantity"));
 
     }
 

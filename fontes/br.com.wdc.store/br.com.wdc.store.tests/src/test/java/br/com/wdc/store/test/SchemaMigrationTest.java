@@ -21,7 +21,7 @@ import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.api.security.ScramVerifier;
-import br.com.wdc.framework.domain.security.PasswordVerifiers;
+import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 import br.com.wdc.store.scripts.sgbd.Migration;
 import br.com.wdc.store.scripts.sgbd.MigrationRunner;

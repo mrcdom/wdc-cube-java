@@ -128,7 +128,7 @@ public final class Observability {
     private void bindRemoteViews(Defer cleanUp) {
         Gauge.builder("store.remote.sessions", () -> {
             var apps = remoteApps.get();
-            return apps == null ? 0 : apps.size();
+            return apps == null ? 0 : apps.activeSessionCount();
         })
                 .description("Remote view sessions alive on this instance")
                 .register(registry);

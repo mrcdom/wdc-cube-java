@@ -327,13 +327,13 @@ public class RemoteSessionLifecycleTest {
         var app = registry.get(appId);
 
         // Written on the first connection as it went away: taken for a message that never arrives
-        var storage = app.getSupport()
+        var storage = app.getRemote()
                 .getClientStorage();
         app.clientPersistentStore()
                 .set("note", "written as the connection went away");
         app.clientPersistentStore()
                 .remove("gone");
-        assertNotNull(storage.drainDeltas());
+        assertNotNull(storage.takeChanges());
 
         var second = open(appId);
         second.handshake();
@@ -485,7 +485,7 @@ public class RemoteSessionLifecycleTest {
         tab.send("{\"requestId\":0,\"event\":[]}");
         waitUntil("the session is made", () -> registry.get(appId) != null);
         var app = registry.get(appId);
-        app.getSupport()
+        app.getRemote()
                 .runAsAction(() -> {
                     var signedIn = app.getSession()
                             .signIn("jdoe", "jdoe");

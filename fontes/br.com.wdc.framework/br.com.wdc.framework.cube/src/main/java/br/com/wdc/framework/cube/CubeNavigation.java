@@ -174,7 +174,7 @@ public class CubeNavigation<T extends CubeApplication> {
         if (Thread.currentThread() != this.thread) {
             throw new IllegalStateException("A prop of " + scope.getClass()
                     .getSimpleName()
-                    + " changed on another thread while a navigation runs: change it in an action (runExclusively)");
+                    + " changed on another thread while a navigation runs: change it in an action (runAction)");
         }
         return this.journal;
     }

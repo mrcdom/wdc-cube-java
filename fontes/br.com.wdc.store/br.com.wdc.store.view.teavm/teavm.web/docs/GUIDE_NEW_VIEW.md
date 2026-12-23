@@ -114,7 +114,7 @@ Add `@use 'wishlist/wishlist';` to `teavm.web/src/main/scss/app.scss`. The Maven
 
 | Aspect | teavm.web (this module) | remote.shell.teavm |
 |---------|------------------------|--------------------|
-| **Scope access** | The Scope received in the constructor, passed to the shared view | `ViewScope` (JSON), adapted into a Scope instance |
+| **Scope access** | The Scope received in the constructor, passed to the shared view | `ViewBinding` (JSON), adapted into a Scope instance |
 | **Action invocation** | `safeAction("ctx", scope.onXxx::run)` | `submit(EVENT_CODE)` |
 | **Data passing** | Direct method arguments | `setFormField(key, value)` |
 | **Registration** | `VIEWS.put(XxxScope.class, (app, s) -> new XxxView(app, (XxxScope) s))` in `StoreTeaVMApplication` | `app.registerView(VIEW_ID, View::new)` (Main.java) |

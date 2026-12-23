@@ -116,7 +116,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
             @Override
             public void performGo(CubeIntent intent) {
-                ConformanceApplication.this.go(intent);
+                ConformanceApplication.this.flip(intent);
             }
 
             @Override
@@ -141,7 +141,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     }
 
     @Override
-    public RemoteApplicationSupport getSupport() {
+    public RemoteApplicationSupport getRemote() {
         return this.support;
     }
 

@@ -24,7 +24,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.7.0</version>
                 <executions>
-                    <!-- the bridge is taken from its sources (alias @wdc/remote-bridge-react): its own dependencies
+                    <!-- the bridge is taken from its sources (alias wdc-cube-remote-bridge-react): its own dependencies
                          (@noble/*) resolve from its folder -->
                     <execution>
                         <id>npm-install-bridge</id>

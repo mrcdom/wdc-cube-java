@@ -58,7 +58,7 @@ The registry schedules its periodic tasks on `ScheduledExecutor.BEAN` when it st
 
 | Task | Interval | What it does |
 |---|---|---|
-| `executeBackgroundFlush` | 50 ms (`FLUSH_INTERVAL`) | Drains the queue of sessions with dirty views and sends their states (`flushDirtyViewsFromRegistry`) |
+| `executeBackgroundFlush` | 50 ms (`FLUSH_INTERVAL`) | Drains the queue of sessions with dirty views and sends their states (`flushDirtyViews`) |
 | `removeExpireds` | 30 s (`EXPIRY_CHECK_INTERVAL`) | Releases the expired sessions that have no WebSocket; extends the life of the ones still connected |
 
 While a submit is being processed, a view marked dirty asks for an immediate flush (`triggerImmediateFlush`), which runs through `ScheduledExecutor.BEAN.execute(...)` (rate-limited to one wake-up every 10–16 ms per session).
@@ -68,7 +68,7 @@ The session limits come from `application.toml` (`RemoteHostBootstrap`): `server
 ## Synchronization
 
 - `RemoteApplicationSupport` guards a session's client→server state sync, navigation (`safeGo`), alerts and the `commitComputedState` pass with a `ReentrantLock`.
-- `CubeApplication` runs the actions of a session one at a time, in a `synchronized` block (`runExclusively`).
+- `CubeApplication` runs the actions of a session one at a time, in a `synchronized` block (`runAction`).
 - On Java 25, a virtual thread that blocks inside `synchronized` releases its carrier thread (JEP 491), so neither form pins a carrier thread.
 
 ## Cryptography

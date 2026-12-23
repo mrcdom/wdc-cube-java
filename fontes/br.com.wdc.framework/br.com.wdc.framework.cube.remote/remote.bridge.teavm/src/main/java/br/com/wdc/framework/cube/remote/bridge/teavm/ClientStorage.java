@@ -33,7 +33,7 @@ public interface ClientStorage {
      * mark of a reload for a refused session. They are not the app's: the session scope neither sends them to the host
      * nor lets the host write them, whatever its namespace (an empty one included).
      */
-    Set<String> BRIDGE_SESSION_KEYS = Set.of("app_id", "reloaded_for_4001");
+    Set<String> BRIDGE_SESSION_KEYS = Set.of("app_id", "app_reloaded_for_session");
 
     /**
      * The prefix of the keys the bridge itself keeps in {@code localStorage} (the last address visited, which a native

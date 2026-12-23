@@ -83,10 +83,10 @@ public class GuardedActionTest {
         public final Event onBuy = event(1);
         public final EventOf<Long> onRemove = eventOf(2, FormParam.asLong("p.id"));
         public final EventOf2<Long, Integer> onModify = eventOf2(3, FormParam.asLong("p.id"),
-                FormParam.asInteger("p.qty"));
+                FormParam.asInt("p.qty"));
         public final EventOf<String> onSecret = eventOf(4, FormParam.ciphered("p.secret"));
         public final EventOf3<Long, Integer, String> onNote = eventOf3(5, FormParam.asLong("p.id"),
-                FormParam.asInteger("p.qty"), FormParam.asString("p.note"));
+                FormParam.asInt("p.qty"), FormParam.asString("p.note"));
 
         @FormField
         public final Prop<String> name = prop();

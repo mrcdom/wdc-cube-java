@@ -76,7 +76,7 @@ sequenceDiagram
 | Term | Definition |
 |---|---|
 | **`appId`** | Session identifier. Signed format `part1.part2` (see §3). Goes in the WebSocket path: `/dispatcher/{appId}`. |
-| **`vsid` (ViewScope ID / instanceId)** | Identity of a view instance. Format `"<classId>:<n>"`, e.g. `7eb485e5f843:3`, `7b32e816a191:0`. `n` is the instance number. |
+| **`vsid` (view scope id / instanceId)** | Identity of a view instance. Format `"<classId>:<n>"`, e.g. `7eb485e5f843:3`, `7b32e816a191:0`. `n` is the instance number. |
 | **`classId`** | Identity of the view's *class*: the `CLASS_ID` (a 12-digit hex string) declared by the scope class the view draws. It is `parts[0]` of the vsid. |
 | **Connection key** | The AES-256 key each WebSocket connection agrees on in its handshake (§6), with which sensitive values travel. |
 | **Browser View** | Singleton root view of the shell. `classId = 7b32e816a191`, fixed vsid `7b32e816a191:0`. |
@@ -432,7 +432,7 @@ The server takes the change clock **before** reading the values it writes: a cha
 **Client-side application semantics:**
 - A scope **without** `"~"` **fully replaces** the previous scope of that vsid (total replace).
 - A scope **with** `"~": true` is **merged** into it, field by field: a field it carries replaces the one before; a `null` removes it; a field it does not carry stays as it was. A patch for a vsid the client does not have is applied to an empty scope.
-- The client indexes by vsid; `"#"` and `"~"` are not fields of the view's scope (`values` in the client's `ViewScope`).
+- The client indexes by vsid; `"#"` and `"~"` are not fields of the view's scope (`values` in the client's `ViewBinding`).
 
 ---
 
@@ -527,7 +527,7 @@ The goal is that, for the user, an F5 (or a reconnection) is imperceptible: same
 | Item | Where (browser) | Why |
 |---|---|---|
 | `appId` | browser session storage (key `app_id`) | Survives F5 → allows reusing the **same session** on the server. |
-| reload mark | browser session storage (key `reloaded_for_4001`) | Set while the page reloads for a refused session (4001): refused again before a handshake, the page is out of date. |
+| reload mark | browser session storage (key `app_reloaded_for_session`) | Set while the page reloads for a refused session (4001): refused again before a handshake, the page is out of date. |
 | session/persistent/secure storage | browser local storages | Reread by the client itself; resent encrypted to the server in the bootstrap. |
 
 The first two keys are the bridge's own, kept outside any namespace. The session scope leaves them out of what it sends and does not write them when the host asks, whatever its namespace (an empty one included).
@@ -647,7 +647,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | WebSocket endpoint | `ws(s)://host/dispatcher/{appId}` |
 | WS subprotocol | `wdc` (optional) |
 | Session id endpoint | `GET /api/session/init` → `{"appId": "..."}` |
-| Keys persisted on the client (browser) | `app_id`, `reloaded_for_4001` (in session storage; never in the session scope) |
+| Keys persisted on the client (browser) | `app_id`, `app_reloaded_for_session` (in session storage; never in the session scope) |
 | Storage scopes on the wire | `session`, `persistent`, `persistent-secure` |
 | Storage namespace prefix | `~<shellId>:` (e.g. `~rr:`) |
 | Storage key prefix reserved to `persistent-secure` | `sec.` |

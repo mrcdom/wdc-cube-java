@@ -13,7 +13,7 @@ src/
   bridge/
     ScopeCoordinator.ts       # The session id, the history, the scopes by vsid, events out; no React (see ReactViews)
     ReactViews.ts             # The React side: components registered per vid, createView, bindView (hooks)
-    ViewScope.ts              # Holds one view's scope (getValues; setValues for a whole scope, patchValues merges a patch); calls forceUpdate()
+    ViewBinding.ts              # Holds one view's scope (getValues; setValues for a whole scope, patchValues merges a patch); calls forceUpdate()
     ChannelCrypto.ts          # Protocol version 2 primitives: ECDH P-256, HKDF-SHA256, AES-256-GCM; Web Crypto
                               # when available, @noble/curves + @noble/hashes + @noble/ciphers on plain HTTP
     DataSecurity.ts           # The current connection's handshake and key; ciphering waits for the key
@@ -44,10 +44,10 @@ test/
 ## Integration with a React Shell
 
 ```tsx
-import bridge from "@wdc/remote-bridge-react"
+import bridge from "wdc-cube-remote-bridge-react"
 
 // Initialize the bridge: the namespace isolates this shell's client storage keys
-bridge.configure("~rr:") // optional 2nd argument: { outdatedMessage, replacedMessage, insecureMessage } — the alerts
+bridge.configure("~rr:") // optional 2nd argument: { outdatedMessage, takenOverMessage, insecureMessage } — the alerts
 bridge.registerComponents(BrowserView, LoginView, CartView /* , ... the shell's view components */)
 
 // In a view component (registered under the scope's CLASS_ID; vsid is its instance id), firing event 1 of the login:

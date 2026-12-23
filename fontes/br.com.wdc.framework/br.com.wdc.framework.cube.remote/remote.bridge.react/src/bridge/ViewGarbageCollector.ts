@@ -1,7 +1,7 @@
 import type { ScopeCoordinator } from "./ScopeCoordinator"
 
 /**
- * ViewScope GC driven by server authority.
+ * ViewBinding GC driven by server authority.
  *
  * The server tells which views it released (`releasedViews`, in any message), and which are active (`activeViews`, in
  * the answer to a handshake on a started session, with every view whole).

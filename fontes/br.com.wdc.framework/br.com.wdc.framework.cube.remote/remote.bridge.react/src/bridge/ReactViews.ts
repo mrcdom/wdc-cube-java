@@ -35,16 +35,16 @@ export class ReactViews {
     if (!viewCreator) {
       throw new Error(`No view registered for viewId: "${vid}"`)
     }
-    this.app.viewScope(vsid)
+    this.app.viewBinding(vsid)
     return viewCreator(vsid, props ?? {})
   }
 
   /** Binds the calling function component to the scope of a vsid: a new scope draws it again. */
   bindView<T>(vsid: string) {
-    const viewScope = this.app.viewScope(vsid)
+    const viewBinding = this.app.viewBinding(vsid)
 
     const [, setUpdateCount] = React.useState(0) // NOSONAR: bindView is called from function components only
-    viewScope.forceUpdate = () => setUpdateCount((count) => count + 1)
+    viewBinding.forceUpdate = () => setUpdateCount((count) => count + 1)
 
     React.useEffect(() => {
       // NOSONAR: bindView is called from function components only
@@ -56,6 +56,6 @@ export class ReactViews {
       }
     }, [])
 
-    return { scope: viewScope.getValues() as T, viewScope }
+    return { scope: viewBinding.getValues() as T, viewBinding }
   }
 }

@@ -28,7 +28,7 @@ public class SegmentTest {
 
         static class PanelScope extends Scope {
             final Prop<Integer> page = prop(0);
-            final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInteger("p.page"));
+            final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInt("p.page"));
         }
 
         final Prop<PanelScope> panel = prop();

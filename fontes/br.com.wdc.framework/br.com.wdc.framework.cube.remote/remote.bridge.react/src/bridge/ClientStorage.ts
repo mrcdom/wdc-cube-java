@@ -60,7 +60,7 @@ export const SECURE_KEY_PREFIX = "sec."
  * reload for a refused session. They are not the app's: the session scope neither sends
  * them to the host nor lets the host write them, whatever its namespace (an empty one included).
  */
-export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set(["app_id", "reloaded_for_4001"])
+export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set(["app_id", "app_reloaded_for_session"])
 
 // ---------------------------------------------------------------------------
 // sessionStorage-backed (session scope — survives F5, not tab close)

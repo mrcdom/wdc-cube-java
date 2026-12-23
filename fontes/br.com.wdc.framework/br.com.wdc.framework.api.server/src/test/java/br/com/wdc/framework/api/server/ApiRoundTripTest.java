@@ -423,7 +423,7 @@ public class ApiRoundTripTest {
                     return (long) creates.incrementAndGet();
                 })
                 .requireExactly(List.of(PublicCreate.CONTRACT));
-        var slowDispatcher = new ApiDispatcher(slow, new IdempotentCalls(50L));
+        var slowDispatcher = new ApiDispatcher(slow, new IdempotentWrites(50L));
         var body = "{}".getBytes(StandardCharsets.UTF_8);
         try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
             var first = pool.submit(() -> slowDispatcher.dispatch(request("POST", "/public", body, "id-1", null,

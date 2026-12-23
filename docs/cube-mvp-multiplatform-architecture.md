@@ -353,7 +353,7 @@ The `CubeNavigation` navigation engine performs transitions between states as fo
 
 The views are not redrawn by the engine: each `Prop` a Presenter changes requests the redraw of the view that draws its scope. `commitComputedState()` (an opportunity to synchronize derived state) is called on all Presenters once per paint cycle, before the dirty views are drawn: by each technology's flush of dirty views (Vaadin, SWT, teavm.web) and by the remote host before it serializes the dirty scopes. What it changes is painted in the same cycle.
 
-The actions of one application run **one at a time**, in the order they arrive: every guarded action runs inside `CubeApplication.runExclusively`, so an action that starts while another waits on I/O waits for it, and an action that runs another on the same thread runs it at once. An action that waits for the user (an "Are you sure?" dialog) waits with `CubeApplication.await(answer)`, which lets the other actions run meanwhile, the click that answers among them; not inside a navigation.
+The actions of one application run **one at a time**, in the order they arrive: every guarded action runs inside `CubeApplication.runAction`, so an action that starts while another waits on I/O waits for it, and an action that runs another on the same thread runs it at once. An action that waits for the user (an "Are you sure?" dialog) waits with `CubeApplication.await(answer)`, which lets the other actions run meanwhile, the click that answers among them; not inside a navigation.
 
 When navigating from `product?pr-id=5` to `cart`, the sequence is:
 
@@ -390,9 +390,9 @@ Returning `false` interrupts the navigation chain — the deeper Presenters are 
 ```mermaid
 classDiagram
     class CubeApplication {
-        +navigate(place, intent) boolean
+        +flip(place, intent) boolean
         +newIntent() CubeIntent
-        +go(String address) boolean
+        +flip(String address) boolean
     }
 
     class CubePresenter {
@@ -440,8 +440,8 @@ classDiagram
     class CubeIntent {
         +setParameter(key, value)
         +getParameterValue(key) Object
-        +getSlot(name) ScopeSlot
-        +setSlot(name, slot)
+        +getScopeSlot(name) ScopeSlot
+        +setScopeSlot(name, slot)
     }
 
     CubePresenter <|.. AbstractCubePresenter

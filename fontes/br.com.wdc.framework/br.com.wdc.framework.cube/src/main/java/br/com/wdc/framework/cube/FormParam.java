@@ -16,7 +16,7 @@ public final class FormParam<T> {
         return of(name, CoerceUtils::asLong);
     }
 
-    public static FormParam<Integer> asInteger(String name) {
+    public static FormParam<Integer> asInt(String name) {
         return of(name, CoerceUtils::asInteger);
     }
 

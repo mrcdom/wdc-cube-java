@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-import '../bridge/view_scope.dart';
+import '../bridge/view_binding.dart';
 import '../bridge/scope_coordinator.dart';
 
 /// Base widget for views driven by the remote bridge.
 ///
-/// Binds to a [ViewScope] via [vsid] and rebuilds when the server
+/// Binds to a [ViewBinding] via [vsid] and rebuilds when the server
 /// pushes a new scope.
 abstract class BaseView extends StatefulWidget {
   final String vsid;
@@ -17,26 +17,26 @@ abstract class BaseView extends StatefulWidget {
 ///
 /// Subclasses override [build] and read the server scope from [scope].
 abstract class BaseViewState<T extends BaseView> extends State<T> {
-  late final ViewScope viewScope;
+  late final ViewBinding viewBinding;
 
   ScopeCoordinator get coordinator => ScopeCoordinator.instance;
 
-  Map<String, dynamic> get scope => viewScope.values;
+  Map<String, dynamic> get scope => viewBinding.values;
 
   @override
   void initState() {
     super.initState();
-    viewScope = coordinator.viewMap[widget.vsid] ?? ViewScope(widget.vsid);
-    coordinator.viewMap[widget.vsid] = viewScope;
-    viewScope.forceUpdate = _rebuild;
+    viewBinding = coordinator.viewMap[widget.vsid] ?? ViewBinding(widget.vsid);
+    coordinator.viewMap[widget.vsid] = viewBinding;
+    viewBinding.forceUpdate = _rebuild;
     coordinator.viewGarbageCollector.mount(widget.vsid);
   }
 
   @override
   void dispose() {
     coordinator.viewGarbageCollector.unmount(widget.vsid);
-    if (viewScope.forceUpdate == _rebuild) {
-      viewScope.forceUpdate = ViewScope.noop;
+    if (viewBinding.forceUpdate == _rebuild) {
+      viewBinding.forceUpdate = ViewBinding.noop;
     }
     super.dispose();
   }

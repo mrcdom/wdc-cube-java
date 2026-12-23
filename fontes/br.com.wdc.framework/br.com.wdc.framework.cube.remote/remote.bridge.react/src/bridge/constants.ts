@@ -34,7 +34,7 @@ export const CLIENT_ALERT_ID = -1
 export const OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
 
 /** The default alert when the session was opened in another tab or window, which took its connection over. */
-export const REPLACED_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
+export const TAKEN_OVER_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
 
 /** The default alert when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
 export const INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."

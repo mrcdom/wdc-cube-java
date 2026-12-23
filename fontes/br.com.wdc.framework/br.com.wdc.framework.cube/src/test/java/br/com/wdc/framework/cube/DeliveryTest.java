@@ -38,7 +38,7 @@ public class DeliveryTest {
         }
 
         void ask(String answer) {
-            app.runExclusively(() -> page.start(() -> answer));
+            app.runAction(() -> page.start(() -> answer));
         }
     }
 
@@ -71,7 +71,7 @@ public class DeliveryTest {
             }
         }
         var p = new Completing(app);
-        app.runExclusively(() -> p.extra.start(() -> "extra"));
+        app.runAction(() -> p.extra.start(() -> "extra"));
         assertEquals(1, app.held.size());
         assertEquals("the screen does not wait for it", 0, app.deliveriesPending());
 
@@ -132,7 +132,7 @@ public class DeliveryTest {
             }
         }
         var p = new Failing();
-        theApp.runExclusively(() -> p.load.start(() -> {
+        theApp.runAction(() -> p.load.start(() -> {
             throw new java.io.IOException("offline");
         }));
         theApp.held.get(0).run();
@@ -160,14 +160,14 @@ public class DeliveryTest {
             }
         }
         var p = new Slow();
-        theApp.runExclusively(() -> p.load.start(() -> {
+        theApp.runAction(() -> p.load.start(() -> {
             inCall.countDown();
             release.await();
             return "loaded";
         }));
         assertTrue(inCall.await(5, TimeUnit.SECONDS));
         // another action runs while the call waits
-        theApp.runExclusively(() -> shown.add("clicked"));
+        theApp.runAction(() -> shown.add("clicked"));
         release.countDown();
         assertTrue(answered.await(5, TimeUnit.SECONDS));
         assertEquals(List.of("clicked", "loaded"), shown);
@@ -195,7 +195,7 @@ public class DeliveryTest {
             }
         }
         var p = new Many();
-        theApp.runExclusively(() -> {
+        theApp.runAction(() -> {
             for (int i = 0; i < calls; i++) {
                 p.startOne();
             }

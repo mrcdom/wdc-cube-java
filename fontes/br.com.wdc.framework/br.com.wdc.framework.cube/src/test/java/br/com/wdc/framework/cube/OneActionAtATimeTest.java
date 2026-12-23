@@ -74,7 +74,7 @@ public class OneActionAtATimeTest {
         var order = Collections.synchronizedList(new ArrayList<String>());
         var holding = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        var holder = new Thread(() -> app.runExclusively(() -> {
+        var holder = new Thread(() -> app.runAction(() -> {
             holding.countDown();
             await(release);
         }));
@@ -83,7 +83,7 @@ public class OneActionAtATimeTest {
 
         var waiting = new ArrayList<Thread>();
         for (var name : List.of("click", "back", "push", "timer")) {
-            var t = new Thread(() -> app.runExclusively(() -> order.add(name)));
+            var t = new Thread(() -> app.runAction(() -> order.add(name)));
             t.start();
             awaitWaiting(t);
             waiting.add(t);
@@ -103,22 +103,22 @@ public class OneActionAtATimeTest {
         var calls = Collections.synchronizedList(new ArrayList<String>());
         var answer = new Answer<Boolean>();
 
-        var asking = new Thread(() -> app.runExclusively(() -> {
+        var asking = new Thread(() -> app.runAction(() -> {
             calls.add("asks");
-            app.runExclusively(() -> calls.add("nested, before"));
+            app.runAction(() -> calls.add("nested, before"));
             calls.add("answered " + app.await(answer));
-            app.runExclusively(() -> calls.add("nested, after"));
+            app.runAction(() -> calls.add("nested, after"));
         }));
         asking.start();
         awaitWaiting(asking);
         assertEquals(List.of("asks", "nested, before"), calls);
 
-        var other = new Thread(() -> app.runExclusively(() -> calls.add("another action")));
+        var other = new Thread(() -> app.runAction(() -> calls.add("another action")));
         other.start();
         other.join(5_000);
         assertFalse("another action ran while it waited", other.isAlive());
 
-        app.runExclusively(() -> {
+        app.runAction(() -> {
             calls.add("the click answers");
             answer.complete(true);
             calls.add("the click ends");
@@ -136,11 +136,11 @@ public class OneActionAtATimeTest {
         answer.complete("given");
 
         assertThrows(IllegalStateException.class, () -> app.await(answer));
-        app.runExclusively(() -> assertEquals("given", app.await(answer)));
+        app.runAction(() -> assertEquals("given", app.await(answer)));
 
         app.navigation = new CubeNavigation<>(app);
         try {
-            app.runExclusively(() -> assertThrows(IllegalStateException.class, () -> app.await(answer)));
+            app.runAction(() -> assertThrows(IllegalStateException.class, () -> app.await(answer)));
         } finally {
             app.navigation = null;
         }

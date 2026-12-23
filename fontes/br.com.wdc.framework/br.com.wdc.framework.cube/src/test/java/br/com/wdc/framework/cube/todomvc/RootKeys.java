@@ -21,11 +21,11 @@ class RootKeys extends CubeKeys<TodoApp> {
     }
 
     ScopeSlot parentSlot() {
-        return intent().getSlot(PARENT_SLOT);
+        return intent().getScopeSlot(PARENT_SLOT);
     }
 
     RootKeys withParentSlot(ScopeSlot slot) {
-        intent().setSlot(PARENT_SLOT, slot);
+        intent().setScopeSlot(PARENT_SLOT, slot);
         return this;
     }
 }

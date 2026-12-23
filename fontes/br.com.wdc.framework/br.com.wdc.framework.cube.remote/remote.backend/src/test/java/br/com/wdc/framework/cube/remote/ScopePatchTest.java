@@ -163,7 +163,7 @@ public class ScopePatchTest {
         var view = app.viewOf(page);
         write(view);
 
-        page.update();
+        page.changed();
         var written = write(view);
 
         assertFalse(written.has("~"));

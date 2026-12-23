@@ -7,7 +7,7 @@ export { BROWSER_VID, OUTDATED_MESSAGE } from "./constants"
 export type { BridgeOptions } from "./ScopeCoordinator"
 export type { BrowserAlert, BrowserScope } from "./types"
 export type { ViewComponent, ViewProps } from "./ReactViews"
-export { ViewScope } from "./ViewScope"
+export { ViewBinding } from "./ViewBinding"
 
 let privateApp: ScopeCoordinator
 let views: ReactViews
@@ -23,8 +23,8 @@ const publicApp = new (class {
   }
 
   getScope<T>(vsid: string) {
-    const viewScope = privateApp.viewMap.get(vsid)
-    return viewScope ? (viewScope.getValues() as T) : ({} as T)
+    const viewBinding = privateApp.viewMap.get(vsid)
+    return viewBinding ? (viewBinding.getValues() as T) : ({} as T)
   }
 
   /**

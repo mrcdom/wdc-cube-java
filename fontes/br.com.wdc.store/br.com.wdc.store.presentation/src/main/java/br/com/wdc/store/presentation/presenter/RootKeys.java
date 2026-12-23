@@ -60,11 +60,11 @@ public class RootKeys extends CubeKeys<StoreApplication> {
 
     /** The slot where this level shows its scope; a level with content republishes it for the level below. */
     public ScopeSlot parentSlot() {
-        return intent().getSlot(A.PARENT_SLOT);
+        return intent().getScopeSlot(A.PARENT_SLOT);
     }
 
     public RootKeys withParentSlot(ScopeSlot slot) {
-        intent().setSlot(A.PARENT_SLOT, slot);
+        intent().setScopeSlot(A.PARENT_SLOT, slot);
         return this;
     }
 }

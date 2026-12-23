@@ -7,7 +7,7 @@ import java.util.Map;
  * The scope of a single view instance (identified by vsid).
  * Its values are received from the server as a flat key-value map.
  */
-public class ViewScope {
+public class ViewBinding {
 
     /** The key that marks a scope sent as a patch (docs/bridge-skeleton-protocol.md §11). */
     public static final String PATCH = "~";
@@ -16,7 +16,7 @@ public class ViewScope {
     private final Map<String, Object> values = new LinkedHashMap<>();
     private Runnable forceUpdateCallback;
 
-    public ViewScope(String vsid) {
+    public ViewBinding(String vsid) {
         this.vsid = vsid;
     }
 

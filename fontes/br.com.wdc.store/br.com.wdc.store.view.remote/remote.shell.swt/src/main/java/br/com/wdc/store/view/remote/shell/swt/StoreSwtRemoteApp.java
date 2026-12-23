@@ -122,7 +122,7 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	}
 
 	@Override
-	public void runAction(Runnable action) {
+	public void submitAction(Runnable action) {
 		// Events are non-blocking WS submits — run directly on the UI thread
 		action.run();
 	}

@@ -58,7 +58,7 @@ public class RemoteApplicationSupport {
 
     private static final Log LOG = Log.getLogger(RemoteApplicationSupport.class);
 
-    public static final Duration DEFAULT_TIME_SPAN = Duration.ofMinutes(3);
+    public static final Duration DEFAULT_LIFE_SPAN = Duration.ofMinutes(3);
     /**
      * The key under which the dispatcher hands a session being made the address of its handshake ({@code path}): where
      * it goes when the message it is made from names none.
@@ -71,7 +71,7 @@ public class RemoteApplicationSupport {
     private final Host host;
     private final RemoteAppSecurity security;
 
-    private Duration timeSpan = DEFAULT_TIME_SPAN;
+    private Duration lifeSpan = DEFAULT_LIFE_SPAN;
     private long expireMoment;
     private RemoteDataSecurity dataSecurity;
     private transient volatile @SuppressWarnings("java:S2065") WebSocketConnection wsSession;
@@ -142,13 +142,13 @@ public class RemoteApplicationSupport {
      * (i.e., after presenterMap is initialized).
      */
     public void postConstruct(RemoteApplication owner) {
-        this.expireMoment = System.currentTimeMillis() + timeSpan.toMillis();
+        this.expireMoment = System.currentTimeMillis() + lifeSpan.toMillis();
         this.dataSecurity = new RemoteDataSecurity();
         this.clientStorage.init(this.dataSecurity);
         this.owner = owner;
         this.browserPresenter = new RemoteBrowserPresenter(owner);
         this.putView(this.browserPresenter.getView());
-        this.browserPresenter.update();
+        this.browserPresenter.changed();
     }
 
     // :: Identity
@@ -159,12 +159,12 @@ public class RemoteApplicationSupport {
 
     // :: Lifecycle
 
-    public void setTimeSpan(Duration timeSpan) {
-        this.timeSpan = timeSpan != null ? timeSpan : DEFAULT_TIME_SPAN;
+    public void setLifeSpan(Duration lifeSpan) {
+        this.lifeSpan = lifeSpan != null ? lifeSpan : DEFAULT_LIFE_SPAN;
     }
 
     public void extendLife() {
-        this.expireMoment = System.currentTimeMillis() + timeSpan.toMillis();
+        this.expireMoment = System.currentTimeMillis() + lifeSpan.toMillis();
     }
 
     public boolean isExpired(long now) {
@@ -417,13 +417,13 @@ public class RemoteApplicationSupport {
     }
 
     /**
-     * Runs {@code body} one at a time with the application's actions ({@link CubeApplication#runExclusively}, which a
+     * Runs {@code body} one at a time with the application's actions ({@link CubeApplication#runAction}, which a
      * request's events take through their guard), and under this host's lock, which the writes of the computed state
      * respect. The application's monitor is taken first, in the order an action that alerts an error takes both.
      */
     private void exclusively(Runnable body) {
         host.getCubeApp()
-                .runExclusively(() -> {
+                .runAction(() -> {
                     this.lock.lock();
                     try {
                         body.run();
@@ -580,7 +580,7 @@ public class RemoteApplicationSupport {
      *
      * @return {@code false} when the session was busy and nothing was flushed
      */
-    public boolean flushDirtyViewsFromRegistry() {
+    public boolean flushDirtyViews() {
         this.dirtyQueued.set(false);
 
         if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue())
@@ -846,7 +846,7 @@ public class RemoteApplicationSupport {
         this.doUpdateHistory();
 
         // not in a handshake's answer, which gives the client the key it needs to read them: they go in the next one
-        var storageDelta = serverKey == null ? this.clientStorage.drainDeltas() : null;
+        var storageDelta = serverKey == null ? this.clientStorage.takeChanges() : null;
         var pendingAnnouncedBefore = this.pendingAnnounced;
         try {
             var strWriter = new StringWriter();
@@ -864,7 +864,7 @@ public class RemoteApplicationSupport {
         } catch (RuntimeException | Error e) {
             this.pendingAnnounced = pendingAnnouncedBefore;
             if (storageDelta != null) {
-                this.clientStorage.restoreDeltas(storageDelta);
+                this.clientStorage.putBack(storageDelta);
             }
             this.resetForReconnect();
             throw e;

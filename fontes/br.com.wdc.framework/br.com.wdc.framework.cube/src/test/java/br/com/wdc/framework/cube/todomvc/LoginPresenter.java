@@ -33,7 +33,7 @@ final class LoginPresenter extends AbstractCubePresenter<TodoApp, LoginScope> {
         app.session.signIn(user, app.clock.now());
         var next = this.scope.next.get();
         if (next != null) {
-            app.go(next);
+            app.flip(next);
         } else {
             new ListsKeys(app).flip();
         }

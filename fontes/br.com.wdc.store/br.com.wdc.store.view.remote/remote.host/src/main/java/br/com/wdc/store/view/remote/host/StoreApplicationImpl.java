@@ -77,11 +77,6 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		return new ConcurrentHashMap<>();
 	}
 
-	@Override
-	protected Map<String, Object> createAttributeMap() {
-		return new ConcurrentHashMap<>();
-	}
-
 	// :: Deliveries
 
 	/** A load off the turn of the actions runs on a virtual thread. */
@@ -180,7 +175,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	// :: RemoteApplication interface
 
 	@Override
-	public RemoteApplicationSupport getSupport() {
+	public RemoteApplicationSupport getRemote() {
 		return this.support;
 	}
 
@@ -191,7 +186,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		var app = new StoreApplicationImpl(appId);
 		try {
 			app.cleanUp.push(() -> registry.remove(appId, app));
-			app.support.setTimeSpan(registry.getSessionTimeSpan());
+			app.support.setLifeSpan(registry.getSessionLifeSpan());
 
 			// with the connection's key, what the client keeps and the address it is at
 			app.support.start(request);
@@ -223,7 +218,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 		@Override
 		public void performGo(CubeIntent intent) {
-			StoreApplicationImpl.this.go(intent);
+			StoreApplicationImpl.this.flip(intent);
 		}
 
 		@Override

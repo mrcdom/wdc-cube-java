@@ -34,7 +34,7 @@ public class DialogsTest {
     }
 
     private DialogsTest atHome() {
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
         return this;
     }
 
@@ -104,7 +104,7 @@ public class DialogsTest {
         var asked = confirmOnScreen();
 
         // the home stays under the detail: the user still went somewhere else
-        assertTrue(app.navigate(Places.DETAIL, app.newIntent()));
+        assertTrue(app.flip(Places.DETAIL, app.newIntent()));
 
         assertNull(dialogs.current());
         assertEquals(0, dialogs.size());
@@ -123,11 +123,11 @@ public class DialogsTest {
         };
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
         assertNull(dialogs.current());
         assertEquals(List.of(), shown);
 
-        assertTrue(app.navigate(Places.DETAIL, app.newIntent()));
+        assertTrue(app.flip(Places.DETAIL, app.newIntent()));
         @SuppressWarnings("unchecked")
         var alert = (AlertScope<String>) dialogs.current();
         assertEquals("inside", alert.message.get());

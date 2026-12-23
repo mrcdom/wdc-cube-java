@@ -33,7 +33,7 @@ public class BackgroundFlushTest {
         }
 
         @Override
-        public boolean flushDirtyViewsFromRegistry() {
+        public boolean flushDirtyViews() {
             dirtyQueued.set(false);
             if (failure != null) {
                 log.add(id + " failed");
@@ -49,7 +49,7 @@ public class BackgroundFlushTest {
         }
 
         @Override
-        public RemoteApplicationSupport getSupport() {
+        public RemoteApplicationSupport getRemote() {
             throw new UnsupportedOperationException();
         }
 

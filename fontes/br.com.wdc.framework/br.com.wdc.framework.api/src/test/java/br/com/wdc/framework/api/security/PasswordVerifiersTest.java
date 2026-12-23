@@ -1,4 +1,4 @@
-package br.com.wdc.framework.domain.security;
+package br.com.wdc.framework.api.security;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -7,10 +7,6 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import br.com.wdc.framework.api.security.JceCryptoProvider;
-import br.com.wdc.framework.api.security.PasswordUtil;
-import br.com.wdc.framework.api.security.Scram;
-import br.com.wdc.framework.api.security.ScramVerifier;
 
 /** What the server stores for a password: a verifier that matches the password, and only it. */
 public class PasswordVerifiersTest {

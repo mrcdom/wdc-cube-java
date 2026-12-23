@@ -11,7 +11,7 @@ import 'page_history.dart';
 import 'reconnect_controller.dart';
 import 'types.dart';
 import 'view_garbage_collector.dart';
-import 'view_scope.dart';
+import 'view_binding.dart';
 
 /// Central orchestrator: view registry, form data, history, submit routing,
 /// and WebSocket lifecycle (each connection agrees on its own key, see
@@ -28,7 +28,7 @@ class ScopeCoordinator {
   final String baseWebSocketUrl;
 
   final Map<String, ViewFactory> viewFactoryMap = {};
-  final Map<String, ViewScope> viewMap = {};
+  final Map<String, ViewBinding> viewMap = {};
 
   FormMapType formMap = {};
 
@@ -108,7 +108,7 @@ class ScopeCoordinator {
       history = config.history,
       connectChannel = config.connectChannel ?? _connectWebSocket {
     instance = this;
-    viewMap[browserVsid] = ViewScope(browserVsid);
+    viewMap[browserVsid] = ViewBinding(browserVsid);
 
     sessionStorage = config.sessionStorage ?? InMemoryClientStorage();
     persistentStorage = config.persistentStorage ?? InMemoryClientStorage();
@@ -140,7 +140,7 @@ class ScopeCoordinator {
       throw StateError('No view registered for viewId: "${parts[0]}"');
     }
 
-    viewMap.putIfAbsent(vsid, () => ViewScope(vsid));
+    viewMap.putIfAbsent(vsid, () => ViewBinding(vsid));
     return factory(vsid, props ?? {});
   }
 
@@ -234,15 +234,15 @@ class ScopeCoordinator {
       final vsid = scope['#'] as String?;
       if (vsid == null) continue;
 
-      var viewScope = viewMap[vsid];
-      if (viewScope == null) {
-        viewScope = ViewScope(vsid);
-        viewMap[vsid] = viewScope;
+      var viewBinding = viewMap[vsid];
+      if (viewBinding == null) {
+        viewBinding = ViewBinding(vsid);
+        viewMap[vsid] = viewBinding;
       }
       if (scope[scopePatchKey] == true) {
-        viewScope.mergeValues(scope);
+        viewBinding.mergeValues(scope);
       } else {
-        viewScope.setValues(Map<String, dynamic>.from(scope));
+        viewBinding.setValues(Map<String, dynamic>.from(scope));
       }
     }
   }

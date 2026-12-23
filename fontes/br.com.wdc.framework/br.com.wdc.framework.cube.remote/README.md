@@ -17,7 +17,7 @@ graph LR
     subgraph Client
         Bridge["Bridge<br/>(React, TeaVM, Flutter or Java)"]
         Coord["ScopeCoordinator"]
-        VS["ViewScope[]"]
+        VS["ViewBinding[]"]
     end
 
     Host <-->|"WebSocket<br/>JSON frames"| Bridge
@@ -68,7 +68,7 @@ TypeScript module that runs in the browser:
 | `FlushRequestContext.ts` | Serializes forms and sends events to the server |
 | `ReconnectController.ts` | Linear backoff for reconnection (`min(2000·n, 120000)` ms) |
 | `ViewGarbageCollector.ts` | Removes from the view map the views the server released that are not mounted |
-| `ViewScope.ts` | Holds the scope of an individual view (its `values`) |
+| `ViewBinding.ts` | Holds the scope of an individual view (its `values`) |
 | `DataSecurity.ts` / `ChannelCrypto.ts` | The connection key (protocol 2 handshake: ECDH P-256 + HKDF-SHA256) and AES-GCM per value; Web Crypto, or noble on plain HTTP |
 | `ClientStorage.ts` / `EncryptedLocalStorage.ts` | Session, persistent and persistent-secure client storage (secure entries under the `sec.` prefix, encrypted at rest) |
 | `utils/` | Base64, UTF8, LangUtils |
@@ -85,7 +85,7 @@ Java/TeaVM equivalent of the React bridge:
 | `FlushRequestContext` | Server ↔ client context exchange |
 | `ReconnectController` | Linear backoff (`min(2000·n, 120000)` ms) |
 | `ViewGarbageCollector` | View GC |
-| `ViewScope` | Local copy of a view's scope (its `values`) |
+| `ViewBinding` | Local copy of a view's scope (its `values`) |
 | `DataSecurity` / `Handshake` | The connection key (protocol 2 handshake, Web Crypto ECDH + HKDF, or the shell's `crypto-compat.js` on plain HTTP) and AES-GCM per value |
 | `JsonParser` | Lightweight JSON parsing for TeaVM |
 | `RemoteView` | Interface of the client-side views: `getVsid()`, `getElement()`, `forceUpdate()` |

@@ -12,7 +12,7 @@ import {
 import { PROTOCOL } from "./ChannelCrypto"
 
 /** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
-const RELOADED_FOR_4001 = "reloaded_for_4001" // one of BRIDGE_SESSION_KEYS
+const RELOADED_FOR_4001 = "app_reloaded_for_session" // one of BRIDGE_SESSION_KEYS
 
 /** A message from the host, after the handshake (docs/bridge-skeleton-protocol.md §9). */
 type HostMessage = {

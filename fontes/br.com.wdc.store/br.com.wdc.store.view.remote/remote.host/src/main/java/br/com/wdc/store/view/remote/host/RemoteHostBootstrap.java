@@ -110,16 +110,16 @@ public final class RemoteHostBootstrap {
         var registry = new RemoteApplicationRegistry<>(StoreApplicationImpl::createApp);
 
         if (maxSessions > 0) {
-            registry.setMaxInstances(maxSessions);
+            registry.setMaxSessions(maxSessions);
             LOG.info("Session limit configured: maxSessions={}", maxSessions);
         }
 
         int sessionTtlSeconds = appConfig.getInt("server.sessionTtlSeconds", -1);
         if (sessionTtlSeconds == 0) {
-            registry.setSessionTimeSpan(Duration.ZERO);
+            registry.setSessionLifeSpan(Duration.ZERO);
             LOG.info("Session TTL disabled: sessions released immediately on disconnect");
         } else if (sessionTtlSeconds > 0) {
-            registry.setSessionTimeSpan(Duration.ofSeconds(sessionTtlSeconds));
+            registry.setSessionLifeSpan(Duration.ofSeconds(sessionTtlSeconds));
             LOG.info("Session TTL configured: {}s", sessionTtlSeconds);
         }
 

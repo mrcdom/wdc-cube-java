@@ -16,7 +16,7 @@ import org.teavm.jso.dom.html.HTMLElement;
  * <li>Reconnection with exponential backoff (via ReconnectController)</li>
  * <li>View garbage collection (via ViewGarbageCollector)</li>
  * <li>View factory registry (viewId → view constructor)</li>
- * <li>Scope distribution (vsid → ViewScope)</li>
+ * <li>Scope distribution (vsid → ViewBinding)</li>
  * <li>Form field collection and event submission</li>
  * <li>The page's address and history</li>
  * </ul>
@@ -57,7 +57,7 @@ public class ScopeCoordinator {
     static final int CLIENT_ALERT = -1;
 
     /** Marks, in the tab, a reload for a refused session (4001), until a handshake is answered. */
-    static final String RELOADED_FOR_4001 = "reloaded_for_4001"; // one of ClientStorage.BRIDGE_SESSION_KEYS
+    static final String RELOADED_FOR_4001 = "app_reloaded_for_session"; // one of ClientStorage.BRIDGE_SESSION_KEYS
     /** The tab's session id. */
     static final String SESSION_ID_KEY = "app_id"; // one of ClientStorage.BRIDGE_SESSION_KEYS
 
@@ -68,7 +68,7 @@ public class ScopeCoordinator {
 
     /** The session id: the tab's, kept in its session storage; empty until the host gives a tab with none its own. */
     public String id;
-    public final Map<String, ViewScope> viewMap = new LinkedHashMap<>();
+    public final Map<String, ViewBinding> viewMap = new LinkedHashMap<>();
     public boolean isConnected = false;
     public String path = "";
 
@@ -107,7 +107,7 @@ public class ScopeCoordinator {
         this.browser = browser;
         this.dataSecurity = new DataSecurity(browser);
         this.intentKey = ClientStorage.BRIDGE_LOCAL_PREFIX + syncNamespace + "intent";
-        viewMap.put(BROWSER_VSID, new ViewScope(BROWSER_VSID));
+        viewMap.put(BROWSER_VSID, new ViewBinding(BROWSER_VSID));
 
         // The tab's session id survives F5; a tab with none asks the host for its own when it starts
         String stored = browser.sessionItem(SESSION_ID_KEY);
@@ -354,7 +354,7 @@ public class ScopeCoordinator {
                 var map = (Map<String, Object>) scopeMap;
                 var vsidObj = map.get("#");
                 if (vsidObj instanceof String vsid) {
-                    ViewScope viewScope = viewMap.computeIfAbsent(vsid, ViewScope::new);
+                    ViewBinding viewScope = viewMap.computeIfAbsent(vsid, ViewBinding::new);
 
                     if (ensureViewInstance(vsid)) {
                         if (created == null) {
@@ -363,7 +363,7 @@ public class ScopeCoordinator {
                         created.add(vsid);
                     }
 
-                    if (Boolean.TRUE.equals(map.get(ViewScope.PATCH))) {
+                    if (Boolean.TRUE.equals(map.get(ViewBinding.PATCH))) {
                         viewScope.mergeValues(map);
                     } else {
                         viewScope.setValues(map);
@@ -463,7 +463,7 @@ public class ScopeCoordinator {
         return vsid != null ? viewInstanceMap.get(vsid) : null;
     }
 
-    public ViewScope getViewScope(String vsid) {
+    public ViewBinding getViewScope(String vsid) {
         return vsid != null ? viewMap.get(vsid) : null;
     }
 

@@ -65,11 +65,11 @@ public final class TodoApp extends CubeApplication {
     }
 
     @Override
-    public boolean navigate(CubePlace target, CubeIntent intent) {
+    public boolean flip(CubePlace target, CubeIntent intent) {
         if (intent.getAttribute(TARGET) == null) {
             intent.setAttribute(TARGET, target);
         }
-        return super.navigate(target, intent);
+        return super.flip(target, intent);
     }
 
     /** The address the navigation in transit goes to: where the login sends the user back (R8). */

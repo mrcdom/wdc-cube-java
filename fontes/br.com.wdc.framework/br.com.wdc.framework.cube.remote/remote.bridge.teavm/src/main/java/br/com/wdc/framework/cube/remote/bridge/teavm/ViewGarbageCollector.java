@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * ViewScope GC driven by server authority.
+ * ViewBinding GC driven by server authority.
  *
  * The server periodically reports (via the ping response) which views are active.
  * The client removes from the viewMap any view that:
