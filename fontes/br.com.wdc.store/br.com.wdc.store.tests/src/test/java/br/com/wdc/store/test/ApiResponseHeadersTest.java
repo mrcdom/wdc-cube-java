@@ -15,6 +15,7 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
+import br.com.wdc.store.test.util.RestSession;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /** The security, cache and timing headers on every API response, errors included. */
@@ -26,11 +27,13 @@ public class ApiResponseHeadersTest {
     @Rule
     public ExternalResource resetDb = new ResetDatabaseRule(env);
 
-    private HttpResponse<String> get(String path) throws Exception {
+    private HttpResponse<String> get(String path, String... headers) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(env.baseUrl() + path))
-                .GET()
-                .build();
-        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+                .GET();
+        for (var i = 0; i < headers.length; i += 2) {
+            request.header(headers[i], headers[i + 1]);
+        }
+        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private static void assertHeaders(HttpResponse<String> response) {
@@ -46,7 +49,10 @@ public class ApiResponseHeadersTest {
 
     @Test
     public void aSuccessfulAnswer_carriesTheHeaders() throws Exception {
-        var response = get("/api/products/" + DBReset.COFFEE_MAKER_ID + "/image");
+        var token = RestSession.signIn("jdoe")
+                .api()
+                .accessToken();
+        var response = get("/api/products/" + DBReset.COFFEE_MAKER_ID, "Authorization", "Bearer " + token);
 
         assertEquals(200, response.statusCode());
         assertHeaders(response);

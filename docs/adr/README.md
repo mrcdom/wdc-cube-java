@@ -70,12 +70,13 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0062](0062-the-schema-changes-by-recorded-migrations.md) | The schema changes by recorded migrations, each run once | Accepted; amends 0059 |
 | [0063](0063-one-name-per-concept.md) | One name per concept, in every client | Accepted |
 | [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md) | The application holds its places, its root scope and its dialogs; a released presenter lets its events go | Accepted |
-| [0065](0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md) | The API refuses what it documents, and the backend keeps its secret in a file of its own | Accepted |
+| [0065](0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md) | The API refuses what it documents, and the backend keeps its secret in a file of its own | Accepted (the image action: superseded by 0072) |
 | [0066](0066-a-remote-message-runs-whole-and-a-session-without-user-waits-for-its-client.md) | A remote message runs whole, and a session without a user waits for its client | Accepted |
 | [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) | A remote client drops what the server released, and keeps one history entry per step | Accepted |
 | [0068](0068-a-null-in-a-structure-is-left-out-and-the-sign-in-waits-for-the-home.md) | A null in a structure is left out, and the sign-in waits for the Home | Accepted |
 | [0069](0069-what-stays-apart-from-the-other-platform.md) | What stays apart from the other platform | Accepted |
 | [0070](0070-the-first-message-on-a-connection-answers-the-hello.md) | The first message on a connection answers the hello | Accepted |
 | [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md) | The presenters' computed state runs in a turn of the actions | Accepted |
+| [0072](0072-the-product-images-come-from-the-image-route-not-an-action.md) | The product images come from the image route, not an action | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

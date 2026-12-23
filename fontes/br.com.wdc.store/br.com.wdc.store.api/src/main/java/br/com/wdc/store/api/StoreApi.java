@@ -3,7 +3,6 @@ package br.com.wdc.store.api;
 import java.util.List;
 
 import br.com.wdc.framework.api.ActionContract;
-import br.com.wdc.store.api.product.ProductImageQuery;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
 import br.com.wdc.store.api.product.ProductPricesQuery;
@@ -36,7 +35,6 @@ public final class StoreApi {
             ProductListQuery.CONTRACT,
             ProductPricesQuery.CONTRACT,
             ProductQuery.CONTRACT,
-            ProductImageQuery.CONTRACT,
             ProductPriceUpdate.CONTRACT,
             PurchasesPageQuery.CONTRACT,
             ReceiptQuery.CONTRACT,

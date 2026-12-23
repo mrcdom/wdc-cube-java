@@ -1,7 +1,7 @@
 # 0065. The API refuses what it documents, and the backend keeps its secret in a file of its own
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted (the image action: superseded by [0072](0072-the-product-images-come-from-the-image-route-not-an-action.md))
 
 ## Context
 

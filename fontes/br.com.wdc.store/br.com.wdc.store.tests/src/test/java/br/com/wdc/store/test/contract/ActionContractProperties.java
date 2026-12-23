@@ -8,7 +8,6 @@ import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.server.LocalActionRunner;
-import br.com.wdc.store.api.product.ProductImageQuery;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
 import br.com.wdc.store.api.product.ProductPricesQuery;
@@ -124,8 +123,6 @@ class ActionContractProperties {
                 .injectNull(0.1);
         return Arbitraries.<ApiAction<?>> oneOf(
                 ids.map(id -> new ProductQuery()
-                        .withProductId(id)),
-                ids.map(id -> new ProductImageQuery()
                         .withProductId(id)),
                 sizes.map(limit -> new ProductListQuery()
                         .withLimit(limit)),

@@ -153,7 +153,6 @@ A write sent again with the same `X-Request-Id` is carried out once: its answer 
 | Action | Rule |
 |--------|------|
 | `ProductListQuery`, `ProductQuery`, `ProductPricesQuery` | Any signed-in user; a list is sliced within the row cap |
-| `ProductImageQuery` | Public — the catalog's pictures |
 | `ProductPriceUpdate` | Only a user with one of its `ROLES` — ADMIN or MANAGER ([ADR 0050](adr/0050-an-action-for-some-roles-declares-and-checks-them.md)): checked first, so a customer learns nothing about the product (403 even for one that does not exist); a price is more than zero, at most one million dollars, in whole cents (`product.INVALID_PRICE`) |
 | `PurchaseCreate` | Records a purchase **for the user of the session**: the request names no user. It carries product ids and quantities only — no date (the server's) and no price: each item costs what its product costs when it is recorded, read by the repository in the `INSERT` itself |
 | `PurchasesPageQuery`, `ReceiptQuery` | Only the signed-in user's own purchases: a receipt is looked up by id **and** buyer, so another user's is "not found" (`purchase.NOT_FOUND`) |

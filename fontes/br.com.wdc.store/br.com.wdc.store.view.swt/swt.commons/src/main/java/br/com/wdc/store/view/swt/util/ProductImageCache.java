@@ -10,11 +10,6 @@ import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 
-import br.com.wdc.framework.api.ActionRunner;
-import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.store.api.product.ProductStructs;
-import br.com.wdc.store.api.product.ProductImageQuery;
-
 /**
  * The product images as SWT images, read from the repository away from the UI thread ({@link ImageLoads}).
  * <p>
@@ -36,15 +31,22 @@ public class ProductImageCache {
 
     private volatile ImageLoads<Image> loads;
 
-    private volatile ActionRunner actions;
+    private volatile Source images;
+
+    /** Where the images come from: the image of a product, {@code null} when it has none or no longer exists. */
+    @FunctionalInterface
+    public interface Source {
+
+        byte[] imageOf(long productId);
+    }
 
     public static ProductImageCache getInstance() {
         return INSTANCE;
     }
 
-    /** The runner the images are asked through (the image query is public: no sign-in is needed). */
-    public void useActions(ActionRunner actions) {
-        this.actions = actions;
+    /** Where the images come from (they need no sign-in); {@code null} for none. */
+    public void useImages(Source images) {
+        this.images = images;
     }
 
     /**
@@ -101,20 +103,11 @@ public class ProductImageCache {
 
     /** The product's image; {@code null} when the product has none, or no longer exists. */
     private byte[] fetch(long productId) {
-        var runner = this.actions;
-        if (runner == null) {
-            throw new IllegalStateException("The product images have no runner of the store's actions");
+        var source = this.images;
+        if (source == null) {
+            throw new IllegalStateException("The product images have no source");
         }
-        try {
-            return runner.run(new ProductImageQuery()
-                    .withProductId(productId))
-                    .image();
-        } catch (ApiException caught) {
-            if (caught.is(ProductStructs.Error.NOT_FOUND)) {
-                return null;
-            }
-            throw caught;
-        }
+        return source.imageOf(productId);
     }
 
     private static void onUiThread(Display display, Runnable task) {

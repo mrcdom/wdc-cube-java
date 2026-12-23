@@ -66,16 +66,17 @@ Your presenters reach the server through **actions** (`framework-api`): a class 
 
 ### 3.1 Public or not
 
-An action is refused without a session — `Api.Error.SESSION_EXPIRED`, 401, before its request is read — unless its contract marks it public. Keep public only what an anonymous client must reach: the sign-in actions and, in WDC Store, the product image. A client sends no access token on a public action.
+An action is refused without a session — `Api.Error.SESSION_EXPIRED`, 401, before its request is read — unless its contract marks it public. Keep public only what an anonymous client must reach: in WDC Store, the sign-in actions. A client sends no access token on a public action.
 
 ```java
-public static final class Contract extends ActionContract<ProductImageQuery, byte[], Outcome> {
+public static final class Contract extends ActionContract<SignInChallenge, Challenge, Outcome> {
 
-    private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
+    private final ActionBody<UserName> user = body(UserName.CODEC, UserName.class, "Who signs in");
 
     private Contract() {
-        super(HttpMethod.GET, "/products/{productId}/image", "product", "Reads the picture of a product",
-                ActionAnswer.bytes(), ProductStructs.Error.NOT_FOUND);
+        super(HttpMethod.POST, "/auth/challenge", "session",
+                "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
+                ActionAnswer.of(Challenge.CODEC, Challenge.class), Api.Error.TOO_MANY_REQUESTS);
         markPublic();
     }
     // write, read and outcome

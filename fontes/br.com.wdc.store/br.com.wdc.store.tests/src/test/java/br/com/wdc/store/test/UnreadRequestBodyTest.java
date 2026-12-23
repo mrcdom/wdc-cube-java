@@ -16,6 +16,7 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
+import br.com.wdc.store.test.util.RestSession;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
@@ -42,6 +43,9 @@ public class UnreadRequestBodyTest {
      * @return the status line of the first answer
      */
     private static String answerOnlyAfterTheWholeBody(String method, String path, String headers) throws Exception {
+        var token = RestSession.signIn("jdoe")
+                .api()
+                .accessToken();
         var url = URI.create(env.baseUrl());
         try (var socket = new Socket(url.getHost(), url.getPort())) {
             socket.setSoTimeout(10_000);
@@ -59,7 +63,8 @@ public class UnreadRequestBodyTest {
             out.flush();
             var first = readResponse(in);
 
-            out.write(("GET /api/products/" + DBReset.COFFEE_MAKER_ID + "/image HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            out.write(("GET /api/products/" + DBReset.COFFEE_MAKER_ID + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer "
+                    + token + "\r\n\r\n")
                     .getBytes(StandardCharsets.ISO_8859_1));
             out.flush();
             var second = readResponse(in);
@@ -98,7 +103,11 @@ public class UnreadRequestBodyTest {
 
     @Test
     public void aRouteThatRefusesThePath() throws Exception {
-        assertEquals("HTTP/1.1 400 Bad Request", answerOnlyAfterTheWholeBody("GET", "/api/products/abc/image", ""));
+        var token = RestSession.signIn("jdoe")
+                .api()
+                .accessToken();
+        assertEquals("HTTP/1.1 400 Bad Request",
+                answerOnlyAfterTheWholeBody("GET", "/api/products/abc", "Authorization: Bearer " + token + "\r\n"));
     }
 
     @Test

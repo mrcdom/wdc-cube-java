@@ -177,7 +177,7 @@ public final class Observability {
                 .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
     }
 
-    /** The route as declared ({@code /api/products/{productId}/image}), not the address, so that the series stay few. */
+    /** The route as declared ({@code /api/products/{productId}}), not the address, so that the series stay few. */
     private static String routeOf(Context ctx) {
         try {
             var endpoint = ctx.endpoints().matchedHttpEndpoint();

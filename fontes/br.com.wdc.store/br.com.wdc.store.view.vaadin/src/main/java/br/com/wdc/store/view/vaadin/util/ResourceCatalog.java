@@ -4,12 +4,9 @@ import java.io.ByteArrayInputStream;
 
 import com.vaadin.flow.server.streams.DownloadHandler;
 import com.vaadin.flow.server.streams.DownloadResponse;
+import br.com.wdc.framework.domain.exception.NotFoundException;
+import br.com.wdc.store.domain.product.ProductRepository;
 
-import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.impl.StoreApiImpls;
-import br.com.wdc.store.api.product.ProductStructs;
-import br.com.wdc.store.api.product.ProductImageQuery;
 
 public class ResourceCatalog {
 
@@ -64,18 +61,16 @@ public class ResourceCatalog {
         }
     }
 
-    /** The product's image; {@code null} when the product has none, or no longer exists. */
+    /**
+     * The product's image; {@code null} when the product has none, or no longer exists. From where the backend's image
+     * route reads it: this process holds the repositories.
+     */
     private static byte[] imageOf(long productId) {
         try {
-            return StoreApiImpls.actions(ApiSession.ANONYMOUS)
-                    .run(new ProductImageQuery()
-                            .withProductId(productId))
-                    .image();
-        } catch (ApiException caught) {
-            if (caught.is(ProductStructs.Error.NOT_FOUND)) {
-                return null;
-            }
-            throw caught;
+            return ProductRepository.BEAN.get()
+                    .fetchImage(productId);
+        } catch (NotFoundException noProduct) {
+            return null;
         }
     }
 

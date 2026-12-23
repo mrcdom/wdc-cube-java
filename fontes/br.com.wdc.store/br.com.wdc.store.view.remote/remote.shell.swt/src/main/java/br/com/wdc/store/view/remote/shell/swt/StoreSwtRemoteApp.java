@@ -23,9 +23,6 @@ import org.eclipse.swt.widgets.Shell;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.framework.api.HttpActionRunner;
-import br.com.wdc.framework.api.JdkApiTransport;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage;
 import br.com.wdc.framework.cube.Scope;
@@ -144,10 +141,10 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 	 */
 	public void connect(String serverUrl) throws Exception {
 		LOG.info("Connecting to {}", serverUrl);
-		// The product images come from the store's API, over REST
+		// The product images come from the backend's image route, as a browser's do
 		var base = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
 		ProductImageCache.getInstance()
-				.useActions(new HttpActionRunner(new JdkApiTransport(URI.create(base + "/api")), ApiSession.ANONYMOUS));
+				.useImages(new ProductImageRoute(URI.create(base)));
 
 		var savedIntent = persistentStorage.get(STORAGE_KEY_INTENT);
 		var path = savedIntent != null && !savedIntent.startsWith("login") ? savedIntent : null;
@@ -422,6 +419,6 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 			this.hostClient = null;
 		}
 		ProductImageCache.getInstance().dispose();
-		ProductImageCache.getInstance().useActions(null);
+		ProductImageCache.getInstance().useImages(null);
 	}
 }

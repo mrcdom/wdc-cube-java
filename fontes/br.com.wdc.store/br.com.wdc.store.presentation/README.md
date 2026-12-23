@@ -194,7 +194,7 @@ The name says the subject and the verb; the HTTP method of its route says what i
 
 | Method | Safe | Idempotent | Transaction | Store actions |
 |--------|------|------------|-------------|---------------|
-| `GET` | yes | yes | none of its own | `ProductQuery`, `ProductListQuery`, `ProductPricesQuery`, `ProductImageQuery`, `PurchasesPageQuery`, `ReceiptQuery`, `SessionQuery` |
+| `GET` | yes | yes | none of its own | `ProductQuery`, `ProductListQuery`, `ProductPricesQuery`, `PurchasesPageQuery`, `ReceiptQuery`, `SessionQuery` |
 | `POST` | no | no — but the same call sent again (same `X-Request-Id`) is carried out once | one, opened by the server | `PurchaseCreate`; the sign-in actions (`SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew`, `SignOut`), which keep their own |
 
 | `PUT` | no | yes: the same call sent again leaves the same state | one, opened by the server | `ProductPriceUpdate` |

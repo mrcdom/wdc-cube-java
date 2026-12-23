@@ -676,7 +676,7 @@ Either way the implementation runs through `ApiInvoker`: it resolves the user of
 | Method | Route (under `/api`) | Action |
 |--------|----------------------|--------|
 | `POST` | `/auth/challenge`, `/auth/login`, `/auth/logout`, `/auth/refresh`, `/auth/resume` | `SignInChallenge`, `SignIn`, `SignOut`, `SessionRenew`, `SessionResume` |
-| `GET` | `/products`, `/products/prices`, `/products/{productId}`, `/products/{productId}/image` | `ProductListQuery`, `ProductPricesQuery`, `ProductQuery`, `ProductImageQuery` |
+| `GET` | `/products`, `/products/prices`, `/products/{productId}` | `ProductListQuery`, `ProductPricesQuery`, `ProductQuery` |
 | `GET` / `POST` | `/purchases` | `PurchasesPageQuery` / `PurchaseCreate` |
 | `PUT` | `/products/{productId}/price` | `ProductPriceUpdate` (ADMIN or MANAGER) |
 | `GET` | `/purchases/{purchaseId}/receipt` | `ReceiptQuery` |

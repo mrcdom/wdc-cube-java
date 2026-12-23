@@ -53,7 +53,7 @@ After starting the server:
 - **Sign-in**: http://localhost:8080/api/auth/challenge (POST `{userName}`), then http://localhost:8080/api/auth/login (POST)
 - **The actions**: http://localhost:8080/api/* (Bearer JWT required, but for the sign-in actions and the product images) — the list is [docs/openapi.json](../../docs/openapi.json)
 - **OpenAPI**: http://localhost:8080/openapi.json
-- **Product Images**: http://localhost:8080/api/products/{productId}/image (an action) and http://localhost:8080/image/product/{productId}.png (public, no auth; also under a frontend's context, `/<context>/image/product/{productId}.png`) — see [Product images](#product-images)
+- **Product Images**: http://localhost:8080/image/product/{productId}.png (public, no auth; also under a frontend's context, `/<context>/image/product/{productId}.png`) — see [Product images](#product-images)
 
 ## Features
 
@@ -96,7 +96,7 @@ SLF4J + Logback. `LogBootstrap` loads the work directory's `config/logback.xml`,
 | Meter | What |
 |-------|------|
 | `jvm_*`, `process_*`, `system_*` | memory, GC, threads, classes, CPU, uptime |
-| `http_server_requests_seconds{method,route,status}` | every HTTP request, labeled by the route **as declared** (`/api/products/{productId}/image`); requests that match no route (static files, redirects, 404s) share `unmatched` |
+| `http_server_requests_seconds{method,route,status}` | every HTTP request, labeled by the route **as declared** (`/api/products/{productId}`); requests that match no route (static files, redirects, 404s) share `unmatched` |
 | `store_signins_total{outcome}` | sign-ins: `ok`; `refused` (wrong password, unknown user, bad nonce); `throttled` (refused while the account must wait) |
 | `store_sessions_live`, `store_sessions_renewed_total`, `store_sessions_changed_elsewhere_total` | user sessions held in memory; sessions renewed by refresh token; copies dropped because another instance renewed or ended them |
 | `store_cluster_peers`, `store_cluster_links_ready`, `store_cluster_messages_{sent,received}_total{type}`, `store_cluster_connections_total` | with `[cluster] peers`: other instances connected here; connections from here, ready; the mesh's messages; connections made |
