@@ -1,7 +1,10 @@
 package br.com.wdc.framework.cube;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -36,21 +39,68 @@ public abstract class CubeApplication {
 	private long nextTurn;
 	private long turnNow;
 
+	/** The places an address can name, by name; the root among them. */
+	private final Map<String, CubePlace> placesByName;
+	private final CubePlace rootPlace;
+
+	/** An application with no places, which never navigates. */
 	protected CubeApplication() {
+		this(List.of());
+	}
+
+	/**
+	 * @param places every place an address can name, the root of their tree ({@link CubePlace#root}) among them. Listing
+	 *               them loads the keys classes that declare them, so an address names a place whose class was never
+	 *               used before.
+	 * @throws IllegalArgumentException for two places with one name, for no root or more than one, and for a place of
+	 *                                  another tree
+	 */
+	protected CubeApplication(List<CubePlace> places) {
+		var byName = new LinkedHashMap<String, CubePlace>();
+		CubePlace root = null;
+		for (var place : places) {
+			if (place == null || place.isUnresolved()) {
+				throw new IllegalArgumentException("An application lists the places of its tree: " + place);
+			}
+			if (byName.putIfAbsent(place.getName(), place) != null) {
+				throw new IllegalArgumentException("Two places named " + place.getName());
+			}
+			if (place.getParent() == null) {
+				if (root != null) {
+					throw new IllegalArgumentException("The places have one root, and only one: " + root + ", " + place);
+				}
+				root = place;
+			}
+		}
+		if (!byName.isEmpty() && root == null) {
+			throw new IllegalArgumentException("The places have one root, and only one: none in " + byName.keySet());
+		}
+		for (var place : byName.values()) {
+			if (place.getRoot() != root) {
+				throw new IllegalArgumentException("The place " + place + " is not of the tree of " + root);
+			}
+		}
+		this.placesByName = Collections.unmodifiableMap(byName);
+		this.rootPlace = root;
 		this.presenterMap = this.createPresenterMap();
 	}
 
+	/**
+	 * Releases every presenter, the deepest first. The map of the presenters alive is replaced at once, as a
+	 * navigation's commit replaces it: whoever reads it meanwhile finds either every presenter or none.
+	 */
 	public void release() {
-		var presenterIds = new ArrayList<Integer>();
-		presenterIds.addAll(presenterMap.keySet());
+		var released = this.presenterMap;
+		this.presenterMap = this.createPresenterMap();
 
+		var presenterIds = new ArrayList<Integer>(released.keySet());
 		presenterIds.sort(Comparator.reverseOrder());
 
 		for (var presenterId : presenterIds) {
-			var presenter = presenterMap.remove(presenterId);
+			var presenter = released.get(presenterId);
 			if (presenter != null) {
-				if (presenter instanceof AbstractPresenter<?, ?> released) {
-					released.markReleased();
+				if (presenter instanceof AbstractPresenter<?, ?> leaving) {
+					leaving.markReleased();
 				}
 				try {
 					presenter.release();
@@ -59,8 +109,6 @@ public abstract class CubeApplication {
 				}
 			}
 		}
-
-		this.presenterMap.clear();
 	}
 
 	/**
@@ -421,6 +469,9 @@ public abstract class CubeApplication {
 	 * </ul>
 	 */
 	public boolean flip(CubePlace target, CubeIntent intent) {
+		if (target == null || target.getRoot() != this.getRootPlace()) {
+			throw new IllegalArgumentException("The place " + target + " is not of this application's tree");
+		}
 		var current = this.navigation;
 		if (current != null && current.thread == Thread.currentThread() && current.isCommitted()) {
 			this.deferredNavigation = () -> this.flip(target, intent);
@@ -434,33 +485,28 @@ public abstract class CubeApplication {
 		return navigation != null && navigation.execute(target, intent);
 	}
 
-	/** Goes to the place named in the address ({@code name?param=value}). */
+	/** Goes to the place named in the address ({@code name?param=value}); see {@link #placeOf}. */
 	public boolean flip(String address) {
 		return this.flip(CubeIntent.parse(address));
 	}
 
-	/** Goes to the intent's place, resolving it by name in the place tree; an unknown name goes to the root. */
+	/** Goes to the place the intent names, found by its name ({@link #placeOf}), with its parameters. */
 	public boolean flip(CubeIntent intent) {
-		var place = this.resolvePlace(intent.getPlace());
+		var named = intent.getPlace();
+		var place = this.placeOf(named != null ? named.getName() : null);
 		intent.setPlace(place);
 		return this.flip(place, intent);
 	}
 
-	/**
-	 * The place of this application's tree with the same name; the root when there is none. A place of this tree is
-	 * itself; one of another tree is found by its name, like an unresolved one.
-	 */
-	public CubePlace resolvePlace(CubePlace place) {
-		var root = this.getRootPlace();
-		if (place == null) {
-			return root;
-		}
-		if (!place.isUnresolved() && place.getPath()
-				.get(0) == root) {
-			return place;
-		}
-		var found = root.find(place.getName());
-		return found != null ? found : root;
+	/** The place named {@code placeName} among this application's places; the root when none has it. */
+	public CubePlace placeOf(String placeName) {
+		var found = placeName != null ? this.placesByName.get(placeName) : null;
+		return found != null ? found : this.getRootPlace();
+	}
+
+	/** The places an address can name, the root among them. */
+	public final Collection<CubePlace> getPlaces() {
+		return this.placesByName.values();
 	}
 
 	/**
@@ -557,7 +603,18 @@ public abstract class CubeApplication {
 
 	// Abstract
 
-	public abstract CubePlace getRootPlace();
+	/**
+	 * The root of the application's places: the first step of every navigation.
+	 *
+	 * @throws IllegalStateException in an application with no places
+	 */
+	public final CubePlace getRootPlace() {
+		if (this.rootPlace == null) {
+			throw new IllegalStateException(getClass().getSimpleName()
+					+ " has no places: give CubeApplication its places, the root among them");
+		}
+		return this.rootPlace;
+	}
 
 	public abstract void updateHistory();
 

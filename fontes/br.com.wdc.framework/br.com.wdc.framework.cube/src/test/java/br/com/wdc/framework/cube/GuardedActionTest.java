@@ -303,4 +303,73 @@ public class GuardedActionTest {
         assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(new PanelOwnerScope.Panel()));
         assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(null));
     }
+
+    // ── A released presenter ───────────────────────────────────────────
+
+    @Test
+    public void aReleasedPresentersEventsAreLetGo_theClientsSubmitIsRefused_andTheViewsRunDoesNothing() {
+        var p = new RemotePresenter(new RecordingApp());
+        var skeleton = p.skeleton();
+
+        p.markReleased();
+
+        assertEquals(false, p.scope.onBuy.isBound());
+        var failure = assertThrows(ClientInputException.class, () -> skeleton.submit(1, 1, Map.of()));
+        assertEquals("eventCode(1) of FormScope is not bound", failure.getMessage());
+        p.scope.onRemove.run(1L);
+        assertEquals(List.of(), p.calls);
+    }
+
+    @Test
+    public void aScopeAPresenterLetGo_isBoundByTheNextOne() {
+        var app = new RecordingApp();
+        var kept = new FormScope();
+        class Holder extends AbstractCubePresenter<RecordingApp, FormScope> {
+            final List<String> calls = new ArrayList<>();
+
+            Holder(RecordingApp owner, FormScope shown) {
+                super(owner, shown);
+                this.scope.onBuy.bind(this::onBuy);
+            }
+
+            private void onBuy() {
+                calls.add("buy");
+            }
+        }
+        var first = new Holder(app, kept);
+        first.markReleased();
+        var second = new Holder(app, kept);
+
+        kept.onBuy.run();
+
+        assertEquals(List.of(), first.calls);
+        assertEquals(List.of("buy"), second.calls);
+    }
+
+    @Test
+    public void aSegmentsEventRunsNothingForAReleasedPresenter() {
+        var app = new RecordingApp();
+        var p = new HandlingPresenter(app);
+        var panel = p.scope.panel.get();
+
+        p.markReleased();
+        app.runAction(() -> panel.onPick.run());
+
+        assertEquals(List.of(), p.handled);
+        assertEquals(List.of(), app.failures);
+    }
+
+    // ── Form values ────────────────────────────────────────────────────
+
+    @Test
+    public void aCipheredValueWithNoApplication_isTheServersFailure() {
+        assertThrows(IllegalStateException.class,
+                () -> FormParam.ciphered("p.secret").read(Map.of("p.secret", "x"), null));
+    }
+
+    @Test
+    public void aDecoderThatFails_isTheClientsMistake() {
+        var param = FormParam.<Integer> of("p.n", value -> Integer.parseInt(String.valueOf(value)));
+        assertThrows(ClientInputException.class, () -> param.read(Map.of("p.n", "x"), new RecordingApp()));
+    }
 }

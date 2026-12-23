@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -24,9 +25,12 @@ public class CubePlaceTest {
 
         final List<String> log = new ArrayList<>();
 
-        @Override
-        public CubePlace getRootPlace() {
-            return Tree.ROOT;
+        TestApp() {
+            this(Tree.ALL);
+        }
+
+        TestApp(List<CubePlace> places) {
+            super(places);
         }
 
         @Override
@@ -76,6 +80,7 @@ public class CubePlaceTest {
         static final CubePlace A = ROOT.child("a", (TestApp a) -> new LoggingPresenter(a, "a"));
         static final CubePlace A1 = A.child("a1", (TestApp a) -> new LoggingPresenter(a, "a1"));
         static final CubePlace B = ROOT.child("b", (TestApp a) -> new LoggingPresenter(a, "b"));
+        static final List<CubePlace> ALL = List.of(ROOT, A, A1, B);
     }
 
     // ── Tree ───────────────────────────────────────────────────────────
@@ -88,31 +93,61 @@ public class CubePlaceTest {
     }
 
     @Test
-    public void deeperPlacesHaveGreaterIds() {
+    public void aPlaceHasAGreaterIdThanItsAncestors() {
         assertTrue(Tree.A.getId() > Tree.ROOT.getId());
         assertTrue(Tree.B.getId() > Tree.ROOT.getId());
-        assertTrue(Tree.A1.getId() > Tree.B.getId());
+        assertTrue(Tree.A1.getId() > Tree.A.getId());
+        assertNotEquals(Tree.A1.getId(), Tree.B.getId());
     }
 
     @Test
-    public void findsAnyPlaceOfTheTreeByName() {
-        assertSame(Tree.A1, Tree.ROOT.find("a1"));
-        assertSame(Tree.B, Tree.A1.find("b"));
-        assertNull(Tree.ROOT.find("nope"));
+    public void theApplicationFindsItsPlacesByName() {
+        var app = new TestApp();
+
+        assertSame(Tree.A1, app.placeOf("a1"));
+        assertSame(Tree.B, app.placeOf("b"));
+        assertSame("an unknown name is the root", Tree.ROOT, app.placeOf("nope"));
+        assertSame(Tree.ROOT, app.placeOf(null));
     }
 
-    @Test(expected = IllegalArgumentException.class)
-    public void rejectsARepeatedNameInTheSameTree() {
+    @Test
+    public void theApplicationRefusesTwoPlacesWithOneName() {
         var root = CubePlace.root("r", (TestApp a) -> new LoggingPresenter(a, "r"));
         var x = root.child("x", (TestApp a) -> new LoggingPresenter(a, "x"));
-        x.child("x", (TestApp a) -> new LoggingPresenter(a, "x"));
+        var alsoX = x.child("x", (TestApp a) -> new LoggingPresenter(a, "x"));
+
+        assertThrows(IllegalArgumentException.class, () -> new TestApp(List.of(root, x, alsoX)));
     }
 
     @Test
-    public void sameNameInAnotherTreeIsFine() {
+    public void theApplicationHasOneRootAndOnlyOne() {
         var other = CubePlace.root("other", (TestApp a) -> new LoggingPresenter(a, "other"));
-        assertSame(other.child("a", (TestApp a) -> new LoggingPresenter(a, "a")), other.find("a"));
-        assertSame(Tree.A, Tree.ROOT.find("a"));
+
+        assertThrows("two roots", IllegalArgumentException.class, () -> new TestApp(List.of(Tree.ROOT, other)));
+        assertThrows("no root", IllegalArgumentException.class, () -> new TestApp(List.of(Tree.A, Tree.B)));
+        assertThrows("a place of another tree", IllegalArgumentException.class,
+                () -> new TestApp(List.of(Tree.ROOT, other.child("o", (TestApp a) -> new LoggingPresenter(a, "o")))));
+    }
+
+    @Test
+    public void anApplicationWithNoPlacesHasNoRoot() {
+        assertThrows(IllegalStateException.class, () -> new TestApp(List.of()).getRootPlace());
+    }
+
+    @Test
+    public void aNavigationToAPlaceOfAnotherTreeIsRefused() {
+        var other = CubePlace.root("elsewhere-root", (TestApp a) -> new LoggingPresenter(a, "x"));
+
+        assertThrows(IllegalArgumentException.class, () -> new TestApp().flip(other, new CubeIntent()));
+    }
+
+    @Test
+    public void theSameNameInAnotherTreeIsFine() {
+        var other = CubePlace.root("other-tree", (TestApp a) -> new LoggingPresenter(a, "other"));
+        var otherA = other.child("a", (TestApp a) -> new LoggingPresenter(a, "a"));
+
+        assertSame(otherA, new TestApp(List.of(other, otherA)).placeOf("a"));
+        assertSame(Tree.A, new TestApp().placeOf("a"));
     }
 
     // ── Navigation ─────────────────────────────────────────────────────
@@ -148,12 +183,7 @@ public class CubePlaceTest {
             }
         });
         var inside = guard.child("inside", (TestApp a) -> new LoggingPresenter(a, "inside"));
-        var app = new TestApp() {
-            @Override
-            public CubePlace getRootPlace() {
-                return root;
-            }
-        };
+        var app = new TestApp(List.of(root, elsewhere, guard, inside));
 
         app.flip(inside, new CubeIntent());
 
@@ -174,12 +204,7 @@ public class CubePlaceTest {
             }
         });
         var behind = gate.child("behind", (TestApp a) -> new LoggingPresenter(a, "behind"));
-        var app = new TestApp() {
-            @Override
-            public CubePlace getRootPlace() {
-                return root;
-            }
-        };
+        var app = new TestApp(List.of(root, gate, behind));
 
         assertFalse(app.flip(behind, new CubeIntent()));
 
@@ -206,15 +231,15 @@ public class CubePlaceTest {
     }
 
     @Test
-    public void aPlaceOfAnotherTree_isResolvedByItsNameInThisOne() {
+    public void anIntentNamingAPlaceOfAnotherTree_goesToThePlaceOfThisOneWithItsName() {
         var app = new TestApp();
         var otherRoot = CubePlace.root("other-root", (TestApp a) -> new LoggingPresenter(a, "x"));
         var otherA1 = otherRoot.child("a1", (TestApp a) -> new LoggingPresenter(a, "x"));
-        var otherOnly = otherRoot.child("only-there", (TestApp a) -> new LoggingPresenter(a, "x"));
+        var intent = new CubeIntent();
+        intent.setPlace(otherA1);
 
-        assertSame(Tree.A1, app.resolvePlace(otherA1));
-        assertSame(Tree.ROOT, app.resolvePlace(otherOnly));
-        assertSame(Tree.B, app.resolvePlace(Tree.B));
+        assertTrue(app.flip(intent));
+        assertSame(Tree.A1, app.getLastPlace());
     }
 
     @Test

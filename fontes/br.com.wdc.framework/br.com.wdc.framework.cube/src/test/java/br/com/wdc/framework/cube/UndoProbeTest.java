@@ -36,16 +36,15 @@ public class UndoProbeTest {
 
     static final class App extends CubeApplication {
 
+        App() {
+            super(List.of(ROOT, PAGE));
+        }
+
         /** The rules a page breaks, when set. */
         boolean privateField;
         boolean inPlace;
         boolean swapsCallback;
         int navigations;
-
-        @Override
-        public CubePlace getRootPlace() {
-            return ROOT;
-        }
 
         @Override
         public void updateHistory() {

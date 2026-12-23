@@ -69,5 +69,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0061](0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md) | A failure says only what the action declares, and a write that gives credentials keeps no answer | Accepted; amends 0032, 0060 |
 | [0062](0062-the-schema-changes-by-recorded-migrations.md) | The schema changes by recorded migrations, each run once | Accepted; amends 0059 |
 | [0063](0063-one-name-per-concept.md) | One name per concept, in every client | Accepted |
+| [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md) | The application holds its places, its root scope and its dialogs; a released presenter lets its events go | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

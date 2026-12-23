@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube;
 
+import br.com.wdc.framework.commons.log.Log;
+
 import java.util.function.Consumer;
 
 import br.com.wdc.framework.commons.function.ThrowingBiConsumer;
@@ -88,13 +90,27 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         return new Delivery<>(this, done, failed);
     }
 
+    /** A call whose answer comes back later ({@link #delivery(ThrowingConsumer, ThrowingConsumer)}); its failure goes to the log. */
+    protected final <T> Delivery<T> delivery(ThrowingConsumer<T> done) {
+        return new Delivery<>(this, done, failure -> Log.getLogger(getClass())
+                .warn("A load of " + getClass().getSimpleName() + " failed", failure));
+    }
+
     /** Whether the navigation let go of this presenter: an answer that comes after it is not applied. */
     public final boolean isReleased() {
         return this.released;
     }
 
+    /**
+     * The navigation let go of this presenter: what it bound to its own scope's events is let go too, so a scope that
+     * outlives it (one the application keeps, as the root's) is bound by the next presenter made with it. The events of
+     * its segments and rows are not: they go with it, and run nothing for a released presenter.
+     */
     final void markReleased() {
         this.released = true;
+        for (var event : this.scope.events()) {
+            event.unbind();
+        }
     }
 
     /**

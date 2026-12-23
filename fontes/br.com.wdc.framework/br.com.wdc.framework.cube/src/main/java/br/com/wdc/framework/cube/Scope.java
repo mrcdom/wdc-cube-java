@@ -219,7 +219,8 @@ public abstract class Scope {
      * {@code owner} unless it has a presenter already (a presenter's own scope, set into its parent's slot).
      */
     final void attach(CubeApplication application, AbstractPresenter<?, ?> owner) {
-        var adopted = this.presenter == null && owner != null;
+        var current = this.presenter;
+        var adopted = owner != null && current != owner && (current == null || current.isReleased());
         if (this.app == application && !adopted) {
             return;
         }

@@ -30,6 +30,9 @@ public final class FormParam<T> {
      */
     public static FormParam<String> ciphered(String name) {
         return new FormParam<>(name, true, (app, value) -> {
+            if (app == null) {
+                throw new IllegalStateException("form value '" + name + "' is ciphered, and no application deciphers it");
+            }
             var text = CoerceUtils.asString(value);
             if (text == null) {
                 throw new ClientInputException("form value '" + name + "' is ciphered and was not sent");
@@ -67,12 +70,14 @@ public final class FormParam<T> {
     /**
      * The value of the field in the form data, decoded.
      *
-     * @throws ClientInputException if the value does not decode: the client sent what the action cannot take
+     * @throws ClientInputException  if the value does not decode: the client sent what the action cannot take
+     * @throws IllegalStateException  for a ciphered value no application or key deciphers, the server's failure
+     * @throws UnsupportedOperationException for a ciphered value in an application with no remote client
      */
     public T read(Map<String, Object> formData, CubeApplication app) {
         try {
             return decoder.apply(app, formData.get(name));
-        } catch (ClientInputException e) {
+        } catch (ClientInputException | IllegalStateException | UnsupportedOperationException e) {
             throw e;
         } catch (RuntimeException e) {
             throw new ClientInputException("form value '" + name + "' does not convert: " + e.getMessage(), e);

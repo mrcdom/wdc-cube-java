@@ -150,7 +150,7 @@ public class RemoteViewFollowsTheUserTest {
         assertNotNull("the sign-in is remembered", token);
 
         app.getSession().close();
-        ((RootPresenter) app.getRootPresenter()).expireSession();
+        app.expireSession();
 
         assertEquals("the client still keeps it", token, app.clientPersistentStore()
                 .secure()

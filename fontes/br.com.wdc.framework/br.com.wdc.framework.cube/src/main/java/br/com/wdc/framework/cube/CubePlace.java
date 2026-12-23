@@ -2,14 +2,13 @@ package br.com.wdc.framework.cube;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 /**
  * A node of an application's place tree. The path from the root down to a place is the chain of presenters that
- * navigation walks; the place name, unique across the tree, is what goes in the address.
+ * navigation walks; the place name, unique among an application's places, is what goes in the address.
  * <p>
  * The tree is immutable and is meant to be built as constants, so every application instance shares it:
  *
@@ -18,12 +17,13 @@ import java.util.function.Function;
  * public static final CubePlace HOME = ROOT.child("home", HomePresenter::new);
  * </pre>
  *
- * The id grows with the depth ({@code level * 1000 + order}), so releasing presenters in reverse id order releases the
- * deepest first.
+ * An application lists the places an address can name ({@link CubeApplication#CubeApplication(List)}), which also
+ * loads every keys class that declares one. Ids grow in creation order, and a place is created after its parent, so a
+ * child always has a larger id than its ancestors: releasing presenters in reverse id order releases the deepest first.
  */
 public final class CubePlace {
 
-    private static final Map<Integer, Integer> LAST_ID_BY_LEVEL = new HashMap<>();
+    private static final AtomicInteger LAST_ID = new AtomicInteger(-1);
 
     /** Creates the root of a place tree. */
     public static <A extends CubeApplication> CubePlace root(String name,
@@ -48,15 +48,12 @@ public final class CubePlace {
 
     private final List<CubePlace> children = new ArrayList<>();
 
-    private final Map<String, CubePlace> byName;
-
     private CubePlace(String name) {
         this.id = -1;
         this.name = name;
         this.parent = null;
         this.factory = null;
         this.path = List.of();
-        this.byName = Map.of();
     }
 
     private CubePlace(String name, CubePlace parent, Function<? extends CubeApplication, ? extends CubePresenter> factory) {
@@ -83,25 +80,13 @@ public final class CubePlace {
         this.parent = parent;
         this.factory = factory;
         this.path = Collections.unmodifiableList(p);
-        this.id = nextId(p.size() - 1);
+        this.id = LAST_ID.incrementAndGet();
 
-        if (parent == null) {
-            this.byName = new HashMap<>();
-        } else {
-            this.byName = parent.byName;
-            parent.children.add(this);
+        if (parent != null) {
+            synchronized (parent.children) {
+                parent.children.add(this);
+            }
         }
-
-        if (this.byName.putIfAbsent(name, this) != null) {
-            throw new IllegalArgumentException("There is already a place named " + name + " in this tree");
-        }
-    }
-
-    private static synchronized int nextId(int level) {
-        var last = LAST_ID_BY_LEVEL.get(level);
-        var next = last == null ? level * 1000 : last + 1;
-        LAST_ID_BY_LEVEL.put(level, next);
-        return next;
     }
 
     /** Creates a place below this one. */
@@ -112,7 +97,7 @@ public final class CubePlace {
         return new CubePlace(name, this, factory);
     }
 
-    /** Unique per place and growing with the depth; {@code -1} for an unresolved place. */
+    /** Unique per place, and greater than its ancestors'; {@code -1} for an unresolved place. */
     public int getId() {
         return id;
     }
@@ -131,12 +116,14 @@ public final class CubePlace {
     }
 
     public List<CubePlace> getChildren() {
-        return Collections.unmodifiableList(children);
+        synchronized (children) {
+            return List.copyOf(children);
+        }
     }
 
-    /** A place of the same tree, by name; {@code null} when there is none. */
-    public CubePlace find(String placeName) {
-        return byName.get(placeName);
+    /** The root of this place's tree; an unresolved place has none. */
+    public CubePlace getRoot() {
+        return path.isEmpty() ? null : path.get(0);
     }
 
     /** Whether this is a place known only by name, outside any tree. */

@@ -18,7 +18,7 @@ import br.com.wdc.framework.cube.todomvc.support.Faults;
 /** TodoMVC with several lists, on the Cube. */
 public final class TodoApp extends CubeApplication {
 
-    /** Every place: listing them loads their keys, which declare them. */
+    /** Every place an address can name. */
     static final List<CubePlace> PLACES = List.of(RootKeys.PLACE, LoginKeys.PLACE, ListsKeys.PLACE, ListKeys.PLACE,
             TodoKeys.PLACE);
 
@@ -55,13 +55,9 @@ public final class TodoApp extends CubeApplication {
     final List<Throwable> alerted = new ArrayList<>();
 
     TodoApp(FakeClock clock, FakeServer server) {
+        super(PLACES);
         this.clock = clock;
         this.server = server;
-    }
-
-    @Override
-    public CubePlace getRootPlace() {
-        return PLACES.get(0);
     }
 
     @Override

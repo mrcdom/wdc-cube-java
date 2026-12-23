@@ -386,7 +386,7 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		synchronized (this.views) {
 			scope = this.scopes.get(view);
 		}
-		if (scope != null && this.getRootPresenter() != null && scope == this.getDialogs().current()) {
+		if (scope != null && scope == this.getDialogs().current()) {
 			return true;
 		}
 		return LiveScopes.isLive(scope, this.presenterMap.values());

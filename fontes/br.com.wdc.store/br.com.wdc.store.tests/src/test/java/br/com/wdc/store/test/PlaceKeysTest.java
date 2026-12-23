@@ -173,9 +173,9 @@ public class PlaceKeysTest extends BasePresentationTest {
     @Test
     public void anAddressResolvesToItsPlaceAndAnUnknownOneToTheRoot() {
         for (var place : StoreApplication.PLACES) {
-            Assert.assertSame(place, this.app.resolvePlace(CubeIntent.parse(place.getName()).getPlace()));
+            Assert.assertSame(place, this.app.placeOf(CubeIntent.parse(place.getName()).getPlace().getName()));
         }
-        Assert.assertSame(RootKeys.PLACE, this.app.resolvePlace(CubeIntent.parse("nowhere").getPlace()));
+        Assert.assertSame(RootKeys.PLACE, this.app.placeOf("nowhere"));
     }
 
     // ── Getters ────────────────────────────────────────────────────────

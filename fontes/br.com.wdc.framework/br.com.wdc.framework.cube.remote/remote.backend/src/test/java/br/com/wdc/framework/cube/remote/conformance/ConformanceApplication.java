@@ -97,6 +97,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
     private ConformanceApplication(String id, RemoteAppSecurity security,
             RemoteApplicationRegistry<ConformanceApplication> registry) {
+        super(List.of(PLACE));
         this.registry = registry;
         this.support = new RemoteApplicationSupport(id, new RemoteApplicationSupport.Host() {
             @Override
@@ -143,11 +144,6 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     @Override
     public RemoteApplicationSupport getRemote() {
         return this.support;
-    }
-
-    @Override
-    public CubePlace getRootPlace() {
-        return PLACE;
     }
 
     @Override

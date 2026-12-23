@@ -44,6 +44,11 @@ public class FailedNavigationTest {
 
         final List<String> log = new ArrayList<>();
         RootScope root;
+
+        App() {
+            super(Places.ALL);
+        }
+
         boolean signedIn;
         int homeFailures;
         int detailFailures;
@@ -65,11 +70,6 @@ public class FailedNavigationTest {
         /** Run by every presenter of these places when released, with its name. */
         java.util.function.Consumer<String> onRelease = name -> {
         };
-
-        @Override
-        public CubePlace getRootPlace() {
-            return Places.ROOT;
-        }
 
         /** Thrown by the next history update, when set. */
         RuntimeException historyFailure;
@@ -224,6 +224,7 @@ public class FailedNavigationTest {
         static final CubePlace HOME = ROOT.child("home", HomePresenter::new);
         static final CubePlace DETAIL = HOME.child("detail", DetailPresenter::new);
         static final CubePlace LOOP = ROOT.child("loop", (App a) -> new HomePresenter(a));
+        static final List<CubePlace> ALL = List.of(ROOT, OPEN, HOME, DETAIL, LOOP);
     }
 
     private static App appAt(CubePlace place) {

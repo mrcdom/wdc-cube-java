@@ -12,26 +12,29 @@ import br.com.wdc.framework.commons.function.ThrowingConsumer;
  */
 public final class EventOf<T> extends ScopeEvent implements ActionOf<T> {
 
-    private ThrowingConsumer<T> body;
-
     EventOf(Scope owner, int code, FormParam<T> param) {
         super(owner, code, List.of(param));
     }
 
     /** What the event does, once. */
     public void bind(ThrowingConsumer<T> body) {
-        markBound();
-        this.body = body;
+        bindBody(body);
     }
 
     @Override
     public void run(T value) {
-        guarded(() -> body.acceptThrows(value), value);
+        call(body(), value);
     }
 
     @SuppressWarnings("unchecked")
     @Override
-    void fire(Map<String, Object> formData) {
-        run((T) read(0, formData));
+    void fire(Object body, Map<String, Object> formData) {
+        call(body, (T) read(0, formData));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void call(Object body, T value) {
+        var typed = (ThrowingConsumer<T>) body;
+        guarded(typed == null ? null : () -> typed.acceptThrows(value));
     }
 }

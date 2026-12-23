@@ -2,6 +2,7 @@ package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 import org.junit.Test;
 
@@ -131,6 +132,25 @@ public class UnexpectedErrorTest extends BasePresentationTest {
             assertEquals(Messages.errorUnexpectedWithCause("told to the user"), root.errorMessage.get());
         } finally {
             failing.release();
+        }
+    }
+
+    @Test
+    public void anUnexpectedErrorBeforeAnyNavigation_reachesTheRootScope_whichTheApplicationKeeps() {
+        var fresh = new StoreApplicationMock();
+        try {
+            assertNull("no presenter yet", fresh.getRootPresenter());
+
+            fresh.alertUnexpectedError("before the first navigation", new IllegalStateException("early"));
+
+            assertEquals(Integer.valueOf(1), fresh.getRootScope().errorSeq.get());
+            assertEquals(Messages.errorUnexpectedWithCause("early"), fresh.getRootScope().errorMessage.get());
+
+            new LoginKeys(fresh).flip();
+            assertSame("the root presenter shows the scope the application keeps", fresh.getRootScope(),
+                    fresh.getRootView().scope);
+        } finally {
+            fresh.release();
         }
     }
 }

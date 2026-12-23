@@ -12,7 +12,6 @@ import org.junit.Test;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.CubeApplication;
-import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Scope;
@@ -74,11 +73,6 @@ public class UnexpectedErrorAlertTest {
         @Override
         public void markDirty(RemoteViewImpl view) {
             // NOOP
-        }
-
-        @Override
-        public CubePlace getRootPlace() {
-            return null;
         }
 
         @Override

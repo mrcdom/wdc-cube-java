@@ -12,7 +12,6 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.store.presentation.presenter.RootPresenter;
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
 
@@ -157,7 +156,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
      * as the toast would say it (an action's failure by the text of its code).
      */
     private void alertSignInFailed(Throwable caught) {
-        scope.error.set(8, RootPresenter.unexpectedError(caught));
+        scope.error.set(8, StoreApplication.unexpectedError(caught));
         LOG.error("onEnter: the Home could not open after the sign-in", caught);
     }
 

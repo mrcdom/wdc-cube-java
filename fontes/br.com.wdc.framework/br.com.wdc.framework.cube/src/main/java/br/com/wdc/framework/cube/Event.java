@@ -11,25 +11,22 @@ import br.com.wdc.framework.commons.function.ThrowingRunnable;
  */
 public final class Event extends ScopeEvent implements Action {
 
-    private ThrowingRunnable body;
-
     Event(Scope owner, int code) {
         super(owner, code, List.of());
     }
 
     /** What the event does, once. */
     public void bind(ThrowingRunnable body) {
-        markBound();
-        this.body = body;
+        bindBody(body);
     }
 
     @Override
     public void run() {
-        guarded(body, "");
+        guarded((ThrowingRunnable) body());
     }
 
     @Override
-    void fire(Map<String, Object> formData) {
-        run();
+    void fire(Object body, Map<String, Object> formData) {
+        guarded((ThrowingRunnable) body);
     }
 }

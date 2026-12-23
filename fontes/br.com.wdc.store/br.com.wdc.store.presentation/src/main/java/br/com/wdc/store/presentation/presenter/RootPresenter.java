@@ -9,17 +9,12 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.Dialogs;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.session.SessionQuery;
 import br.com.wdc.store.api.session.SessionStructs.SessionUser;
-import br.com.wdc.store.i18n.Message;
-import br.com.wdc.store.i18n.Messages;
-import br.com.wdc.store.presentation.ApiErrorMessages;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys;
 
@@ -29,26 +24,15 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
 
     private static final Log LOG = Log.getLogger(RootPresenter.class);
 
-    // :: Public Instance Fields
-
-
     // :: Internal Instance Fields
 
     private final ScopeSlot contentSlot;
 
-    private final Dialogs<Message> dialogs;
-
     // :: Constructor
 
     public RootPresenter(StoreApplication app) {
-        super(app, new RootScope());
+        super(app, app.getRootScope());
         this.contentSlot = this::setContent;
-        this.dialogs = new Dialogs<>(app, this.scope.dialog::set);
-    }
-
-    /** The application's confirmations and alerts, drawn over the content. */
-    public Dialogs<Message> getDialogs() {
-        return this.dialogs;
     }
 
     // :: Cube API
@@ -124,82 +108,13 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
             return;
         }
         if (now == null || !Objects.equals(now.id(), subject.getId())) {
-            expireSession();
+            this.app.expireSession();
         }
-    }
-
-    /**
-     * The session ended: the user is forgotten, with the persistent token, and the login shown, which says so. The
-     * saved cart stays, under its user's id: the same user finds it after signing in again, and another user's Home
-     * leaves it out. What a client app does when the server refuses its session.
-     */
-    public void expireSession() {
-        if (this.app.getSession().isClosed()) {
-            return; // the application ended: there is no one to tell, and what the client keeps stays
-        }
-        this.app.clientPersistentStore()
-                .secure()
-                .remove(StorageKeys.AUTH_TOKEN);
-        this.app.setSubject(null);
-        this.app.getSession().signOut();
-        new LoginKeys(this.app)
-                .withSessionExpired(true)
-                .flip();
-        LOG.info("Signed out: the session ended");
     }
 
     @Override
     public void publishParameters(CubeIntent intent) {
         // NOOP
-    }
-
-    // :: Messages
-
-    public void alertUnexpectedError(String message, Exception caught) {
-        this.alertUnexpectedError(LOG, message, caught);
-    }
-
-    /**
-     * Shows an unexpected error: an action's failure by the text of its code ({@link ApiErrorMessages}), any other by
-     * its cause ({@code error.unexpectedWithCause}), translated by the view; {@code message}, the code's own
-     * description of what failed, goes to the log only. An action refused because the session ended signs out.
-     */
-    public void alertUnexpectedError(Log logger, String message, Throwable caught) {
-        var failure = apiFailureOf(caught);
-        if (failure != null && failure.is(Api.Error.SESSION_EXPIRED)) {
-            // the session ended (its user changed, or it was signed out elsewhere): sign out, whatever was asked
-            (logger != null ? logger : LOG).info("{}: the session ended", message);
-            this.expireSession();
-            return;
-        }
-        this.scope.errorMessage.set(unexpectedError(caught));
-        // The same message again is still a new error: the count tells the view to show it again
-        this.scope.errorSeq.set(this.scope.errorSeq.get() + 1);
-        (logger != null ? logger : LOG).error(message, caught);
-    }
-
-    /**
-     * What the user sees for an unexpected error, in their language: an action's failure by the text of its code
-     * ({@link ApiErrorMessages}), any other by its cause's message ({@code error.unexpectedWithCause}).
-     */
-    public static Message unexpectedError(Throwable caught) {
-        var failure = apiFailureOf(caught);
-        if (failure != null) {
-            return ApiErrorMessages.of(failure);
-        }
-        return StringUtils.isBlank(caught.getMessage())
-                ? Messages.errorUnexpected()
-                : Messages.errorUnexpectedWithCause(caught.getMessage());
-    }
-
-    /** The action's failure behind {@code caught}, or {@code null} when it is none. */
-    private static ApiException apiFailureOf(Throwable caught) {
-        for (var cause = caught; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ApiException failure) {
-                return failure;
-            }
-        }
-        return null;
     }
 
     // :: Slots

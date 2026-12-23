@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.framework.commons.log.Log;
@@ -26,7 +27,8 @@ public abstract class ScopeEvent {
 
     private final List<FormParam<?>> params;
 
-    private boolean bound;
+    /** What the event does, as its subclass types it; {@code null} while no presenter binds it. Read once per use. */
+    private volatile Object body;
 
     ScopeEvent(Scope owner, int code, List<FormParam<?>> params) {
         this.owner = owner;
@@ -51,40 +53,60 @@ public abstract class ScopeEvent {
 
     /** Whether a presenter bound it: one no presenter bound does nothing but leave a trace. */
     public final boolean isBound() {
-        return bound;
+        return body != null;
     }
 
-    /** Carries out the event a remote client fired, with the values the form data holds. */
+    /**
+     * Carries out the event a remote client fired, with the values the form data holds.
+     *
+     * @throws ClientInputException when no presenter binds it: none did yet, or the one that did was released
+     */
     final void dispatch(Map<String, Object> formData) {
-        if (!bound) {
+        var current = this.body;
+        if (current == null) {
             throw new ClientInputException("eventCode(" + code + ") of " + owner.getClass().getSimpleName()
                     + " is not bound");
         }
-        fire(formData);
+        fire(current, formData);
     }
 
-    abstract void fire(Map<String, Object> formData);
+    /** Reads the values from the form data and runs {@code body} with them ({@link #guarded}). */
+    abstract void fire(Object body, Map<String, Object> formData);
 
     final Object read(int index, Map<String, Object> formData) {
         return params.get(index).read(formData, owner.application());
     }
 
-    final void markBound() {
-        if (bound) {
+    /** The body bound now, as its subclass binds it; {@code null} when none. */
+    final Object body() {
+        return body;
+    }
+
+    final synchronized void bindBody(Object body) {
+        if (this.body != null) {
             throw new IllegalStateException(owner.getClass().getSimpleName() + ": the event code " + code
                     + " is bound twice");
         }
-        bound = true;
+        this.body = Objects.requireNonNull(body, "body");
     }
 
     /**
-     * Runs the bound body in a turn of the actions, guarded as an action of the presenter that holds the scope
-     * ({@link AbstractPresenter#onActionFailure}); an event no presenter bound leaves a trace.
+     * The presenter that bound it was released: the next one made with the same scope (one the application keeps, as
+     * the root's) binds it again.
      */
-    final void guarded(ThrowingRunnable body, Object values) {
-        if (!bound) {
-            Log.getLogger(ScopeEvent.class).debug("{}: event code {} not bound ({})",
-                    owner.getClass().getSimpleName(), code, values);
+    final synchronized void unbind() {
+        this.body = null;
+    }
+
+    /**
+     * Runs {@code call} in a turn of the actions, guarded as an action of the presenter that holds the scope
+     * ({@link AbstractPresenter#onActionFailure}). A {@code null} call, of an event no presenter binds, leaves a trace
+     * without the values, which may be a password. A presenter released by the time the turn comes runs nothing: the
+     * click was on a screen that is gone.
+     */
+    final void guarded(ThrowingRunnable call) {
+        if (call == null) {
+            Log.getLogger(ScopeEvent.class).debug("{}: event code {} not bound", owner.getClass().getSimpleName(), code);
             return;
         }
         var app = owner.application();
@@ -95,11 +117,13 @@ public abstract class ScopeEvent {
         var presenter = owner.presenter();
         app.runAction(() -> {
             if (presenter != null) {
-                presenter.guarded(body);
+                if (!presenter.isReleased()) {
+                    presenter.guarded(call);
+                }
                 return;
             }
             try {
-                body.runThrows();
+                call.runThrows();
             } catch (Exception caught) {
                 app.alertUnexpectedError("During the event " + code + " of " + owner.getClass().getSimpleName(),
                         caught);
