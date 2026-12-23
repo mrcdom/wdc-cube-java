@@ -12,6 +12,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
@@ -78,7 +79,7 @@ public class RemoteSigningKeyTest {
     /** Starts the host over the work directory; the key it signs with, as the configuration keeps it. */
     private String start() {
         StoreConfig.Internals.load(workDir.getRoot().toPath());
-        Javalin.create(RemoteHostBootstrap::configure);
+        Javalin.create(config -> RemoteHostBootstrap.configure(config, TrustedProxies.NONE));
         StoreConfig.Internals.load(workDir.getRoot().toPath());
         var key = StoreConfig.getConfig()
                 .get("remote.signingKey");

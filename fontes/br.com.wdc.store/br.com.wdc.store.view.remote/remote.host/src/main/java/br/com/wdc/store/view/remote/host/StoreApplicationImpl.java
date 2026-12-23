@@ -2,12 +2,9 @@ package br.com.wdc.store.view.remote.host;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
-import br.com.wdc.framework.api.ActionRunner;
-import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.util.Defer;
@@ -32,11 +29,11 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	private static final Log LOG = Log.getLogger(StoreApplicationImpl.class);
 
 	private static RemoteApplicationRegistry<StoreApplicationImpl> registry;
-	private static volatile Function<ApiSession, ActionRunner> actionsOf = StoreApiImpls::actions;
+	private static volatile ActionsOf actionsOf = StoreApiImpls::actions;
 
 	/**
 	 * Initializes module-level references. Called once during bootstrap. The remote views run the store's actions in
-	 * this process ({@link StoreApiImpls#actions}).
+	 * this process ({@link StoreApiImpls#actions}), counting their client's address.
 	 */
 	public static void initialize(RemoteApplicationRegistry<StoreApplicationImpl> reg) {
 		initialize(reg, StoreApiImpls::actions);
@@ -46,8 +43,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	 * Initializes module-level references, with what runs the actions of each remote view's session. Called once during
 	 * bootstrap.
 	 */
-	public static void initialize(RemoteApplicationRegistry<StoreApplicationImpl> reg,
-			Function<ApiSession, ActionRunner> actions) {
+	public static void initialize(RemoteApplicationRegistry<StoreApplicationImpl> reg, ActionsOf actions) {
 		registry = reg;
 		actionsOf = actions;
 	}
@@ -106,9 +102,10 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		return this.support.getDataSecurity().b64Decipher(b64Text);
 	}
 
+	/** The socket's client, or the last one's after it closed ({@link RemoteApplicationSupport#getClientAddress}). */
 	@Override
-	public String getClientIp() {
-		return this.support.getClientIp();
+	public String getClientAddress() {
+		return this.support.getClientAddress();
 	}
 
 	@Override

@@ -1,8 +1,7 @@
 package br.com.wdc.framework.cube.remote.javalin;
 
-import org.apache.commons.lang3.StringUtils;
-
 import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.cube.remote.WebSocketConnection;
 import io.javalin.websocket.WsContext;
 
@@ -14,9 +13,9 @@ final class JavalinWebSocketConnection implements WebSocketConnection {
     private final WsContext context;
     private final String clientIp;
 
-    JavalinWebSocketConnection(WsContext context) {
+    JavalinWebSocketConnection(WsContext context, TrustedProxies proxies) {
         this.context = context;
-        this.clientIp = resolveClientIp(context);
+        this.clientIp = resolveClientIp(context, proxies);
     }
 
     @Override
@@ -41,22 +40,23 @@ final class JavalinWebSocketConnection implements WebSocketConnection {
         return this.clientIp;
     }
 
-    private static String resolveClientIp(WsContext ctx) {
-        // X-Real-IP, which the proxy in front overwrites with the address that connected to it. The first item of
-        // X-Forwarded-For will not do: a proxy appends to what the client sent, so the client chooses it.
-        var realIp = ctx.header("X-Real-IP");
-        if (StringUtils.isNotBlank(realIp)) {
-            return realIp.trim();
-        }
+    /**
+     * The client's address: the {@code X-Real-IP} the proxy in front overwrote, when the socket comes from one of the
+     * {@code proxies}; the socket's own address otherwise. The first item of {@code X-Forwarded-For} will not do: a
+     * proxy appends to what the client sent, so the client chooses it.
+     */
+    private static String resolveClientIp(WsContext ctx, TrustedProxies proxies) {
+        String peer = null;
         try {
             // Jetty 12 (websocket-jetty-api 12.x): getRemoteSocketAddress(), not getRemoteAddress().
             if (ctx.session.getRemoteSocketAddress() instanceof java.net.InetSocketAddress isa
                     && isa.getAddress() != null) {
-                return isa.getAddress().getHostAddress();
+                peer = isa.getAddress()
+                        .getHostAddress();
             }
         } catch (Exception e) {
             LOG.debug("Could not resolve the WebSocket remote IP", e);
         }
-        return null;
+        return proxies.clientAddress(peer, ctx.header(TrustedProxies.HEADER));
     }
 }

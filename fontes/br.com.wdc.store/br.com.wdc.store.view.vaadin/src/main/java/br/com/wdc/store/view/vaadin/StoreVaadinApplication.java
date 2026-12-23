@@ -19,6 +19,7 @@ import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
 
 import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
@@ -113,6 +114,7 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         this.ui = ui;
         this.i18n = new I18n(localeOf(ui));
         this.cache = cacheOf(VaadinSession.getCurrent());
+        this.getClientAddress();
     }
 
     /** The applications kept for {@code session}; {@code null} when there is no session or it keeps none. */
@@ -335,20 +337,36 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
     }
 
 
-    @Override
-    public String getClientIp() {
-        VaadinRequest request = VaadinService.getCurrentRequest();
-        if (request == null) {
-            return "127.0.0.1";
-        }
-        // X-Real-IP, which the proxy in front overwrites with the address that connected to it. The first item of
-        // X-Forwarded-For will not do: a proxy appends to what the client sent, so the client chooses it.
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
-        }
-        return request.getRemoteAddr();
+    /**
+     * The proxies in front whose {@code X-Real-IP} names the client ({@code server.trustedProxies}); none until the
+     * start reads them.
+     */
+    private static volatile TrustedProxies trustedProxies = TrustedProxies.NONE;
+
+    /** Sets the proxies in front whose {@code X-Real-IP} names the client: read once, as the server starts. */
+    static void useTrustedProxies(TrustedProxies proxies) {
+        trustedProxies = proxies;
     }
+
+    /**
+     * The client's address: of the request being served, or the one the last request told (an action run with no
+     * request, as a load's answer). Behind a trusted proxy, the address it tells; from anyone else, the connection's.
+     */
+    @Override
+    public String getClientAddress() {
+        VaadinRequest request = VaadinService.getCurrentRequest();
+        if (request != null) {
+            var address = trustedProxies.clientAddress(request.getRemoteAddr(),
+                    request.getHeader(TrustedProxies.HEADER));
+            if (address != null) {
+                this.clientAddress = address;
+            }
+        }
+        return this.clientAddress;
+    }
+
+    /** The address the last request told ({@link #getClientAddress}). */
+    private volatile String clientAddress;
 
     private final InMemoryClientStorage sessionStore    = new InMemoryClientStorage();
     private final InMemoryClientStorage persistentStore = new InMemoryClientStorage();

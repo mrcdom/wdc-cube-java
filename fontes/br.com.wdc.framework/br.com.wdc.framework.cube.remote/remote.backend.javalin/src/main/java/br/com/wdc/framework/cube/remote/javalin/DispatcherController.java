@@ -1,8 +1,10 @@
 package br.com.wdc.framework.cube.remote.javalin;
 
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
@@ -24,9 +26,21 @@ public final class DispatcherController {
     private static final Log LOG = Log.getLogger(DispatcherController.class);
 
     private final RemoteDispatcher dispatcher;
+    private final TrustedProxies proxies;
 
+    /** Believes no {@code X-Real-IP}: the socket's address is the client's. */
     public DispatcherController(RemoteApplicationRegistry<? extends RemoteApplication> registry) {
+        this(registry, TrustedProxies.NONE);
+    }
+
+    /**
+     * @param proxies the proxies in front whose {@code X-Real-IP} names the client; from any other socket, the header
+     *                is not believed
+     */
+    public DispatcherController(RemoteApplicationRegistry<? extends RemoteApplication> registry,
+            TrustedProxies proxies) {
         this.dispatcher = new RemoteDispatcher(registry);
+        this.proxies = Objects.requireNonNull(proxies, "proxies");
     }
 
     /** Registers the WebSocket route at the root and under each context path. */
@@ -53,7 +67,7 @@ public final class DispatcherController {
 
     private void handleConnect(WsConnectContext ctx) {
         try {
-            var connection = new JavalinWebSocketConnection(ctx);
+            var connection = new JavalinWebSocketConnection(ctx, this.proxies);
             ctx.attribute("wdc.connection", connection);
             ctx.enableAutomaticPings(15, TimeUnit.SECONDS);
             this.dispatcher.connected(ctx.pathParam("id"), connection);

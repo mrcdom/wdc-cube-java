@@ -32,6 +32,10 @@
 # Use a port different from the backend (8080) to run both simultaneously.
 # port = 8090
 
+# The proxies in front whose X-Real-IP names the client: addresses and CIDR ranges, never host names. From any other
+# connection the header is not believed. None by default.
+# trustedProxies = ["10.0.0.5"]
+
 [security]
 # JWT secret of the sign-in sessions and the remember-me tokens, at least 32 bytes; the application does not start
 # without it. Keep it in application.local.toml (not committed), never here.

@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
@@ -27,7 +28,7 @@ import java.time.Duration;
  * Usage in the backend:
  * <pre>
  * // During server configuration:
- * RemoteHostBootstrap.configure(javalinConfig);
+ * RemoteHostBootstrap.configure(javalinConfig, trustedProxies);
  *
  * // During business context startup:
  * RemoteHostBootstrap.start();
@@ -97,8 +98,10 @@ public final class RemoteHostBootstrap {
     /**
      * Registers all remote.host routes on the given Javalin configuration.
      * Context paths are discovered from the work directory's {@code frontend/}.
+     *
+     * @param proxies the proxies in front whose {@code X-Real-IP} names a socket's client
      */
-    public static void configure(JavalinConfig config) {
+    public static void configure(JavalinConfig config, TrustedProxies proxies) {
         var appConfig = StoreConfig.getConfig();
 
         // The key that signs session ids and addresses: from [remote] signingKey, generated on the first start
@@ -125,7 +128,7 @@ public final class RemoteHostBootstrap {
         StoreApplicationImpl.initialize(registry);
 
         String[] contextPaths = discoverFrontendContextPaths();
-        module = new RemoteHostModule<>(registry, contextPaths);
+        module = new RemoteHostModule<>(registry, proxies, contextPaths);
         module.configure(config);
     }
 

@@ -13,6 +13,9 @@ x-store: &store
     STORE_REMOTE_SIGNING_KEY: ${STORE_REMOTE_SIGNING_KEY:?set it in .env}
     STORE_MANAGEMENT_TOKEN: ${STORE_MANAGEMENT_TOKEN:?set it in .env}
     STORE_CLUSTER_PEERS: ws://store-a:8080,ws://store-b:8080
+    # the nginx in front tells each client's address in X-Real-IP; it is believed from nginx's address only, not
+    # from the whole network, whose gateway is where the direct ports (18081, 18082) come in
+    STORE_TRUSTED_PROXIES: 172.30.0.10
     # nginx limits /api/auth per client address, for both instances together
     STORE_AUTH_REQUESTS_PER_MINUTE: "0"
   healthcheck:
@@ -59,6 +62,10 @@ services:
       store-a: { condition: service_healthy }
       store-b: { condition: service_healthy }
     ports: ["18080:8080"]
+    networks:
+      default:
+        # fixed, so the backends know which connections come from the proxy (STORE_TRUSTED_PROXIES)
+        ipv4_address: 172.30.0.10
 
   prometheus:
     image: prom/prometheus:v3.7.3
@@ -76,3 +83,10 @@ secrets:
 
 volumes:
   postgres-data:
+
+networks:
+  default:
+    # a fixed range, so nginx can have a fixed address in it; change it if it collides with a network of the host
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

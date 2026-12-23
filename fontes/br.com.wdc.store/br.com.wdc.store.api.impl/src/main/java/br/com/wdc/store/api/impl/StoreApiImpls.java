@@ -1,6 +1,7 @@
 package br.com.wdc.store.api.impl;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.api.ActionRunner;
@@ -60,14 +61,22 @@ public final class StoreApiImpls {
     /**
      * The actions of a presentation that runs in this process, for the user of {@code session}: each runs its
      * implementation here, with no network between. The server must have started ({@link #start}) by the time the
-     * first action runs.
+     * first action runs. No address is counted: the presentation has no client elsewhere.
      */
     public static ActionRunner actions(ApiSession session) {
+        return actions(session, () -> null);
+    }
+
+    /**
+     * {@link #actions(ApiSession)}, for a presentation whose client is elsewhere (a remote view): what an action counts
+     * per address (the sign-in's limit) counts {@code clientAddress}, asked at each call; {@code null} counts nothing.
+     */
+    public static ActionRunner actions(ApiSession session, Supplier<String> clientAddress) {
         return new ActionRunner() {
             @Override
             public <O> O run(ApiAction<O> action) {
                 var registry = Objects.requireNonNull(REGISTRY.get(), "The store's actions have not started");
-                return new LocalActionRunner(registry.invoker(), session).run(action);
+                return new LocalActionRunner(registry.invoker(), session, false, clientAddress).run(action);
             }
         };
     }

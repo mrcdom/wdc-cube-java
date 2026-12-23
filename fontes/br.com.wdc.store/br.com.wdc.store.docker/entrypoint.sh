@@ -12,6 +12,12 @@ if [ -n "${STORE_CORS_ALLOWED_HOSTS:-}" ]; then
   cors="cors.allowedHosts = \"$STORE_CORS_ALLOWED_HOSTS\""
 fi
 
+proxies=""
+if [ -n "${STORE_TRUSTED_PROXIES:-}" ]; then
+  # "172.30.0.10,10.0.0.0/8" → ["172.30.0.10", "10.0.0.0/8"]: the proxies whose X-Real-IP names the client
+  proxies="trustedProxies = [$(printf '%s' "$STORE_TRUSTED_PROXIES" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')]"
+fi
+
 peers=""
 if [ -n "${STORE_CLUSTER_PEERS:-}" ]; then
   # "ws://a:8080,ws://b:8080" → ["ws://a:8080", "ws://b:8080"]
@@ -30,6 +36,7 @@ reset = ${STORE_DB_RESET:-false}
 port = 8080
 devMode = false
 $cors
+$proxies
 
 [security]
 jwt.secret = "$STORE_JWT_SECRET"

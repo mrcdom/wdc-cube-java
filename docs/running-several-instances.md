@@ -60,6 +60,6 @@ When an instance stops, what it held in memory is gone: its remote view sessions
 
 - **TLS** in front, and `wss://` addresses for the mesh outside a private network.
 - **Keep `/cluster` off the public proxy**, as the compose setup's `nginx.conf` does: the instances reach each other directly.
-- **Limiting requests per address at the proxy**, where every instance's traffic passes, with nginx's `limit_req` as the compose setup's `nginx.conf` does. Behind a proxy, every client also reaches the backend from the proxy's address, so the backend's own per-address limit counts them all together: raise `[security] auth.requestsPerMinute`, or set it to `0`, and let the proxy limit.
+- **Limiting requests per address at the proxy**, where every instance's traffic passes, with nginx's `limit_req` as the compose setup's `nginx.conf` does. Each instance's own per-address limit sees only what reaches it, so with N instances an address gets up to N times the limit: set `[security] auth.requestsPerMinute` to `0` and let the proxy limit. List the proxy in `[server] trustedProxies`, by its address alone, so each backend sees the client's address the proxy tells in `X-Real-IP` ([ADR 0073](adr/0073-the-client-address-comes-from-a-trusted-proxy.md)).
 
 See also: [security-architecture.md](security-architecture.md) (sessions, limits), [bridge-skeleton-protocol.md](bridge-skeleton-protocol.md) (the remote view's sessions), [data-layer.md](data-layer.md) (the actions and their transactions).

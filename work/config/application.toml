@@ -78,6 +78,10 @@ cors.allowAll = true
 # Allows cross-origin cookies/authentication headers (default: true; false with allowAll, which refuses it).
 # cors.allowCredentials = true
 
+# The proxies in front whose X-Real-IP names the client: addresses and CIDR ranges, never host names. From any other
+# connection the header is not believed, on the REST and the remote views' sockets alike. None by default.
+# trustedProxies = ["172.30.0.10"]
+
 # Maximum number of concurrent application sessions (Host/Shell protocol).
 # Connections beyond this limit are rejected with HTTP 503 (session/init)
 # or WebSocket close code 4003 (browser clients).

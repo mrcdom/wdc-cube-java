@@ -56,7 +56,10 @@ public interface RemoteApplication {
     }
 
 
-    /** The client's address: the {@code X-Real-IP} the proxy in front sets or, with none, the connection's own. */
+    /**
+     * The client's address, for the log: the {@code X-Real-IP} a trusted proxy in front sets or, from anyone else, the
+     * connection's own; {@code 127.0.0.1} while none is known.
+     */
     default String getClientIp() {
         return getRemote().getClientIp();
     }

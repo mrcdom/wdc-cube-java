@@ -15,10 +15,11 @@ import br.com.wdc.store.domain.StoreConfig;
  * token yet —, and a password guessed by brute force goes through here. Fixed window per clock minute; above the
  * limit, {@link Api.Error#TOO_MANY_REQUESTS} with the seconds until the minute turns ({@code seconds}).
  * <p>
- * Only calls over REST count: in the same process there is no address, and the sign-in of a view whose presenters run
- * on the server is limited per account ({@code LoginThrottle}). The count is per instance, in memory: with N
- * instances, an address gets up to N times the limit. The address is the connection's: behind a proxy, every client
- * is the proxy's.
+ * Over REST and from a remote view alike: a call in the same process counts the address its application gives (a
+ * remote view's socket's, the last one's after it closed), and one with no address (an application with no client
+ * elsewhere) is held by the per-account limit alone ({@code LoginThrottle}). The count is per instance, in memory:
+ * with N instances, an address gets up to N times the limit. The address is the client's: behind a proxy listed in
+ * {@code [server] trustedProxies}, the one it tells; otherwise the connection's.
  */
 final class AddressRateLimit {
 

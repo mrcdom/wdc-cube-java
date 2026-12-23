@@ -34,7 +34,8 @@ Then open http://localhost:18080. The landing page links every web frontend. Sig
 - **Every instance has the same secrets.** They share `security.jwt.secret`, so each one accepts the others' tokens and the mesh connects; a backend started without one would generate a secret of its own, so the entrypoint requires `STORE_JWT_SECRET`. They share `remote.signingKey`, so a page served by one instance and its socket on the other accept the same session id.
 - **The browsers' address needs no setting.** A request from a page served by the backend names, in its `Origin`, the host and port it was sent to (nginx passes the `Host` it got), and the backend takes it as its own. `STORE_CORS_ALLOWED_HOSTS` lists other origins, whose pages call this API from elsewhere.
 - **Startup order:** the first instance creates the tables and loads the demo data on an empty database, and the second waits for it to be healthy.
-- **The backends' own `/api/auth` limit is off** (`auth.requestsPerMinute = 0`). Behind a proxy every client comes from the proxy's address, so nginx does the limiting, in [`nginx.conf`](nginx.conf).
+- **The backends believe nginx's `X-Real-IP`, and only nginx's** (`STORE_TRUSTED_PROXIES`, written to `server.trustedProxies`; [ADR 0073](../../../docs/adr/0073-the-client-address-comes-from-a-trusted-proxy.md)). nginx has a fixed address, `172.30.0.10`, on a network with a fixed range, `172.30.0.0/24`. Trusting the whole range would trust its gateway too, and the direct ports (18081, 18082) come in through it, so a client there could tell any address it likes. If that range collides with a network of your machine, change the subnet, nginx's address and `STORE_TRUSTED_PROXIES` together.
+- **The backends' own `/api/auth` limit is off** (`auth.requestsPerMinute = 0`). Each backend would count only what reaches it, so nginx limits per client address for both together, in [`nginx.conf`](nginx.conf).
 
 ## What `check.py` checks
 

@@ -52,11 +52,16 @@ public class StoreApplicationMock extends StoreApplication {
 
     /** The presenters run the store's actions as the test environment that runs gives them. */
     public StoreApplicationMock() {
-        super(TestEnvironment::actions);
+        super((session, clientAddress) -> TestEnvironment.actions(session));
     }
 
     /** The presenters run the store's actions through {@code actionsOf}. */
     public StoreApplicationMock(Function<ApiSession, ActionRunner> actionsOf) {
+        super((session, clientAddress) -> actionsOf.apply(session));
+    }
+
+    /** The presenters run the store's actions through {@code actionsOf}, given the application's client address. */
+    public StoreApplicationMock(ActionsOf actionsOf) {
         super(actionsOf);
     }
 
@@ -133,8 +138,8 @@ public class StoreApplicationMock extends StoreApplication {
 
 
     @Override
-    public String getClientIp() {
-        return "127.0.0.1";
+    public String getClientAddress() {
+        return null;
     }
 
     private final InMemoryClientStorage sessionStore    = new InMemoryClientStorage();

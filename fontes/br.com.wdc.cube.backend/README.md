@@ -154,7 +154,7 @@ The sign-in is SCRAM-SHA-256 ([security-architecture.md](../../docs/security-arc
 4. Server checks the proof against the stored verifier and returns `{user, accessToken, refreshToken, expiresAt, serverSignature, persistentToken}`; the client checks the server's signature
 5. Every other action must carry `Authorization: Bearer <accessToken>`
 
-Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), counted in `EN_LOGIN_FAILURE`; the sign-in actions take at most `[security] auth.requestsPerMinute` requests (default 60) per client address. Both answer 429 `api.TOO_MANY_REQUESTS` with `Retry-After`.
+Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), counted in `EN_LOGIN_FAILURE`; the sign-in actions take at most `[security] auth.requestsPerMinute` requests (default 60) per client address, over REST and from a remote view. Behind a proxy, list its address in `[server] trustedProxies` (addresses and CIDR ranges): only from it is `X-Real-IP` believed, on the REST and the remote views' sockets alike. Both answer 429 `api.TOO_MANY_REQUESTS` with `Retry-After`.
 
 ### Who may take each action
 

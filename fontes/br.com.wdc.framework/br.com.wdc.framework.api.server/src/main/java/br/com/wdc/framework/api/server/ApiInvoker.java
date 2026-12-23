@@ -86,7 +86,9 @@ public final class ApiInvoker {
      * @param action        the action, with the values of its request
      * @param caller        the signed-in user, resolved from the session; {@code null} for none. A public action is
      *                      run with none, whoever calls it
-     * @param clientAddress the address of whoever called over REST; {@code null} in the same process
+     * @param clientAddress the address of whoever called: over REST, the client's (behind a trusted proxy, the one it
+     *                      tells); in the same process, the one the application gives its runner, {@code null}
+     *                      for none
      * @return the answer: its body, the headers the implementation put, and how long it took
      * @throws ApiException an expected failure, as the class tells; {@link Api.Error#SESSION_EXPIRED} for an action
      *                      that is not public called without a user

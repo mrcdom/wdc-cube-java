@@ -2,7 +2,7 @@ package br.com.wdc.store.presentation;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -67,12 +67,23 @@ public abstract class StoreApplication extends CubeApplication {
 	private final Dialogs<Message> dialogs = new Dialogs<>(this, this.rootScope.dialog::set);
 
 	/**
-	 * @param actionsOf what makes the runner of the application's actions for its session: in the server's process
-	 *                  (a remote view, a desktop application), or over REST (the browser)
+	 * What makes the runner of the application's actions: for its session, and the address of its client, asked at
+	 * each call ({@link #getClientAddress}), for what an action counts per address.
 	 */
-	protected StoreApplication(Function<ApiSession, ActionRunner> actionsOf) {
+	@FunctionalInterface
+	public interface ActionsOf {
+
+		ActionRunner of(ApiSession session, Supplier<String> clientAddress);
+	}
+
+	/**
+	 * @param actionsOf what makes the runner of the application's actions: in the server's process (a remote view, a
+	 *                  desktop application), or over REST (the browser)
+	 */
+	protected StoreApplication(ActionsOf actionsOf) {
 		super(PLACES);
-		this.session = new StoreSession(Objects.requireNonNull(actionsOf, "actionsOf"));
+		Objects.requireNonNull(actionsOf, "actionsOf");
+		this.session = new StoreSession(api -> actionsOf.of(api, this::getClientAddress));
 		this.session.onRenewed(this::userRenewed);
 	}
 
@@ -149,8 +160,12 @@ public abstract class StoreApplication extends CubeApplication {
 
 	public abstract String b64Cipher(String text);
 
-	
-	public abstract String getClientIp();
+	/**
+	 * The address of the application's client, for what an action counts per address (the sign-in's limit): a remote
+	 * view's socket's; {@code null} for an application with no client elsewhere, or one whose actions go over the
+	 * network, where the server reads it.
+	 */
+	public abstract String getClientAddress();
 
 	@Override
 	public void alertUnexpectedError(String message, Throwable error) {

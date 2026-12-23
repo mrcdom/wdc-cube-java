@@ -31,6 +31,7 @@ import org.junit.Test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
@@ -77,7 +78,8 @@ public class RemoteSessionLifecycleTest {
             return app;
         });
         StoreApplicationImpl.initialize(registry);
-        var module = new RemoteHostModule<>(registry, new String[0]);
+        // the tabs connect from 127.0.0.1, listed as the proxy in front: its X-Real-IP names the client
+        var module = new RemoteHostModule<>(registry, new TrustedProxies(List.of("127.0.0.1")), new String[0]);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)
                 .start("127.0.0.1", 0);
@@ -465,8 +467,8 @@ public class RemoteSessionLifecycleTest {
     }
 
     /**
-     * The client's address is the one the proxy in front saw ({@code X-Real-IP}), or the connection's own; never what
-     * the client wrote in {@code X-Forwarded-For}, to which a proxy only appends.
+     * The client's address is the one a trusted proxy in front saw ({@code X-Real-IP}), or the connection's own; never
+     * what the client wrote in {@code X-Forwarded-For}, to which a proxy only appends.
      */
     @Test
     public void theClientAddress_isNotTheOneTheClientChose() throws Exception {

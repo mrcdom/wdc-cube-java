@@ -8,7 +8,7 @@ The remote host's HTTP and WebSocket routes for **Javalin 7.2**. The protocol it
 |-------|----------------|
 | `RemoteHostModule` | Registers the routes below in a Javalin config |
 | `DispatcherController` | WebSocket `ws://.../dispatcher/{appId}` (and `/{ctx}/dispatcher/{appId}`): wraps each socket in a `JavalinWebSocketConnection`, enables pings every 15 s, and passes connect, message and close to the `RemoteDispatcher` |
-| `JavalinWebSocketConnection` | A Javalin socket as a `WebSocketConnection`: its session id, `sendText`, `close` (only while open), and the client's address (`X-Real-IP`, or the socket's) |
+| `JavalinWebSocketConnection` | A Javalin socket as a `WebSocketConnection`: its session id, `sendText`, `close` (only while open), and the client's address (`X-Real-IP` from a socket of a trusted proxy, `TrustedProxies`; the socket's own otherwise) |
 | `SessionInitController` | `GET /api/session/init` (and `/{ctx}/api/session/init`): a new `{appId}` for each client (a browser tab with none, a desktop or mobile application); HTTP 503 when the server is at capacity |
 | `IndexHtmlController` | `before` handler on `/{ctx}/index.html`: anti-cache headers |
 

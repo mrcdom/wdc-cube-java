@@ -106,7 +106,7 @@ The password never travels, and the database holds nothing that signs anyone in.
 | Limit | Where | Rule | Answer |
 |-------|-------|------|--------|
 | Failed sign-ins per account | `LoginThrottle`, in the database (`EN_LOGIN_FAILURE`) | 5 free failures in a row, then a wait of 30 s doubling up to 15 min; a success clears the count; failures older than 1 h are forgotten. Each attempt counts as a failure from the moment it is made, in one step with the check of the wait (a conditional `UPDATE`), so attempts sent together are counted one after the other: past the free ones, one of them goes through, not all | 429 |
-| Sign-in actions (`/api/auth/*`) per client address, over REST | `AddressRateLimit`, in each instance's memory | `[security] auth.requestsPerMinute` (default 60, `0` = none), fixed window per minute | 429 |
+| Sign-in actions (`/api/auth/*`) per client address, over REST and from a remote view (its socket's address, the last one's after it closed) | `AddressRateLimit`, in each instance's memory | `[security] auth.requestsPerMinute` (default 60, `0` = none), fixed window per minute; the address behind a proxy listed in `[server] trustedProxies` is the one it tells in `X-Real-IP` ([ADR 0073](adr/0073-the-client-address-comes-from-a-trusted-proxy.md)) | 429 |
 
 Both answer **429** `api.TOO_MANY_REQUESTS`, with the wait in `Retry-After` and in the body (`params.seconds`); the client throws the `ApiException` back, and the login screen says how long to wait. The per-account count holds whichever way the sign-in comes in — over REST or from a view whose presenters run on the server — and across instances, since it is in the database. It is a wait, not a lock: someone who knows a login can make its owner wait, never lock them out.
 

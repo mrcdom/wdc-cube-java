@@ -474,13 +474,10 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	}
 
 
+	/** None: the application is its own client, on this machine. */
 	@Override
-	public String getClientIp() {
-		try {
-			return java.net.InetAddress.getLocalHost().getHostAddress();
-		} catch (java.net.UnknownHostException e) {
-			return "127.0.0.1";
-		}
+	public String getClientAddress() {
+		return null;
 	}
 
 	private final InMemoryClientStorage sessionStore = new InMemoryClientStorage();

@@ -18,7 +18,10 @@ public interface WebSocketConnection {
      */
     void close(int code, String reason);
 
-    /** The client's address, as the proxy in front tells it; {@code null} when unknown. */
+    /**
+     * The client's address: the one a trusted proxy in front tells, or the connection's own; {@code null} when
+     * unknown.
+     */
     default String clientIp() {
         return null;
     }

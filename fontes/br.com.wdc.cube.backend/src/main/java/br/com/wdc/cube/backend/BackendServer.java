@@ -19,8 +19,10 @@ import br.com.wdc.cube.backend.controller.ImageController;
 import br.com.wdc.cube.backend.controller.LandingPageController;
 import br.com.wdc.cube.backend.controller.WebCacheController;
 import br.com.wdc.cube.backend.observability.Observability;
+import br.com.wdc.framework.api.server.javalin.ClientAddress;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.config.AppConfig;
 import br.com.wdc.store.domain.StoreConfig;
@@ -86,6 +88,12 @@ public class BackendServer {
     private final CorsSettings corsSettings;
     private final BusinessContext businessContext = new BusinessContext();
     private final Observability observability;
+    /**
+     * The proxies in front whose {@code X-Real-IP} names the client ({@code server.trustedProxies}: addresses and CIDR
+     * ranges), for the REST and the remote views alike; none by default, and then the connection's address is the
+     * client's.
+     */
+    private final TrustedProxies trustedProxies;
     private Javalin app;
 
     public BackendServer(int port, boolean devMode) {
@@ -97,6 +105,7 @@ public class BackendServer {
         this.devMode = devMode;
         this.corsSettings = corsSettings;
         var config = StoreConfig.getConfig();
+        this.trustedProxies = new TrustedProxies(config == null ? List.of() : config.getList("server.trustedProxies"));
         this.observability = new Observability(config == null ? null : config.get("management.token"),
                 businessContext::dataSource, RemoteHostBootstrap::registry,
                 businessContext::cluster);
@@ -113,6 +122,8 @@ public class BackendServer {
         return Javalin.create(config -> {
             // Javalin 7+ built-in virtual thread support for request handling.
             config.concurrency.useVirtualThreads = true;
+            // what ctx.ip() answers, and so what the sign-in's limit counts: the client, also behind a proxy
+            ClientAddress.install(config, trustedProxies);
 
             // Configure WebSocket idle timeout at the WebSocket container level.
             // Two minutes keeps a reasonable fail-fast window while leaving ample margin
@@ -180,7 +191,7 @@ public class BackendServer {
         LandingPageController.configure(config);
 
         // Remote host: WebSocket dispatcher + session cookies
-        RemoteHostBootstrap.configure(config);
+        RemoteHostBootstrap.configure(config, trustedProxies);
 
         // The mesh between instances (cluster.peers): its route, and the remote view sessions it tells
         businessContext.configureCluster(config, cleanUp);

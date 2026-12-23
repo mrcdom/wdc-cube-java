@@ -87,7 +87,7 @@ public class StoreTeaVMApplication extends StoreApplication {
      * reload resumes the session with the token the sign-in left in the secure storage.
      */
     public StoreTeaVMApplication(String apiBaseUrl, String shellId) {
-        super(session -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"), session));
+        super((session, clientAddress) -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"), session));
         this.apiBaseUrl = apiBaseUrl;
         this.persistentStore = new BrowserLocalStorage(shellId);
 
@@ -134,12 +134,10 @@ public class StoreTeaVMApplication extends StoreApplication {
     }
 
 
+    /** None: the actions go over HTTP, where the server reads the address. */
     @Override
-    public String getClientIp() {
-        // TeaVM runs entirely in the browser — the client IP is not available
-        // on the client side. Server-side logging should use the WebSocket/HTTP
-        // connection IP instead.
-        return "127.0.0.1";
+    public String getClientAddress() {
+        return null;
     }
 
     private final BrowserSessionStorage sessionStore = new BrowserSessionStorage();

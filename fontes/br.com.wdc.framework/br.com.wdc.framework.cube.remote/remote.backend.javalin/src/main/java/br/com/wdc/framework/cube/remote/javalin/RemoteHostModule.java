@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.javalin;
 
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
@@ -38,11 +39,20 @@ public final class RemoteHostModule<T extends RemoteApplication> {
     private final IndexHtmlController indexHtmlController;
     private final SessionInitController sessionInitController;
 
+    /** Believes no {@code X-Real-IP}: each socket's address is its client's. */
     public RemoteHostModule(RemoteApplicationRegistry<T> registry, String... contextPaths) {
+        this(registry, TrustedProxies.NONE, contextPaths);
+    }
+
+    /**
+     * @param proxies the proxies in front whose {@code X-Real-IP} names a socket's client; from any other socket, the
+     *                header is not believed
+     */
+    public RemoteHostModule(RemoteApplicationRegistry<T> registry, TrustedProxies proxies, String... contextPaths) {
         this.security = registry.getSecurity();
         this.registry = registry;
         this.contextPaths = contextPaths;
-        this.dispatcherController = new DispatcherController(registry);
+        this.dispatcherController = new DispatcherController(registry, proxies);
         this.indexHtmlController = new IndexHtmlController();
         this.sessionInitController = new SessionInitController(registry);
     }

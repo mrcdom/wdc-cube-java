@@ -13,7 +13,9 @@ import br.com.wdc.framework.domain.security.SecurityContext;
  *
  * @param user          the signed-in user, resolved by the server from the session's access token and never read from
  *                      the request; {@code null} for a public action called without a session
- * @param clientAddress the address of whoever called over REST; {@code null} in the same process
+ * @param clientAddress the address of whoever called: over REST, the client's (behind a trusted proxy, the one it
+ *                      tells); in the same process, the one the application gives its runner, {@code null}
+ *                      for none
  * @param answerHeaders the headers the implementation puts in the answer ({@link #header})
  */
 public record ApiContext(SecurityContext user, String clientAddress, Map<String, String> answerHeaders) {

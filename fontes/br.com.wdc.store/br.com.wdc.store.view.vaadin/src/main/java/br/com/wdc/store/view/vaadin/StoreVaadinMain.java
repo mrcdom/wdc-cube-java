@@ -17,6 +17,7 @@ import org.eclipse.jetty.util.resource.ResourceFactory;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
@@ -48,6 +49,8 @@ public class StoreVaadinMain {
         try (var cleanUp = new Defer()) {
 
             var config = StoreConfig.Internals.load(workDir);
+            // the proxies in front whose X-Real-IP names the client: none by default
+            StoreVaadinApplication.useTrustedProxies(new TrustedProxies(config.getList("server.trustedProxies")));
             String jwtSecret;
             try {
                 jwtSecret = StoreConfig.requireJwtSecret(StoreConfig.getJwtSecret());

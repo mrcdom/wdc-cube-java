@@ -2,6 +2,7 @@ package br.com.wdc.framework.api.server;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.ActionRequest;
@@ -31,6 +32,7 @@ public final class LocalActionRunner implements ActionRunner {
     private final ApiInvoker invoker;
     private final ApiSession session;
     private final boolean throughCodecs;
+    private final Supplier<String> clientAddress;
 
     /** A runner that hands each action to its implementation as it is. */
     public LocalActionRunner(ApiInvoker invoker, ApiSession session) {
@@ -43,9 +45,23 @@ public final class LocalActionRunner implements ActionRunner {
      * @param throughCodecs whether the action and its answer go through the contract's codecs, as over REST
      */
     public LocalActionRunner(ApiInvoker invoker, ApiSession session, boolean throughCodecs) {
+        this(invoker, session, throughCodecs, () -> null);
+    }
+
+    /**
+     * @param invoker       what runs the implementations
+     * @param session       the application's session: its access token says who calls
+     * @param throughCodecs whether the action and its answer go through the contract's codecs, as over REST
+     * @param clientAddress the address of the application's client, asked at each call, for what an action counts per
+     *                      address (the sign-in's limit): a remote view gives its socket's; {@code null} for an
+     *                      application with no client elsewhere
+     */
+    public LocalActionRunner(ApiInvoker invoker, ApiSession session, boolean throughCodecs,
+            Supplier<String> clientAddress) {
         this.invoker = Objects.requireNonNull(invoker, "invoker");
         this.session = Objects.requireNonNull(session, "session");
         this.throughCodecs = throughCodecs;
+        this.clientAddress = Objects.requireNonNull(clientAddress, "clientAddress");
     }
 
     @Override
@@ -58,12 +74,13 @@ public final class LocalActionRunner implements ActionRunner {
         var received = throughCodecs ? contract.actionOf(asReceived(request)) : action;
 
         var token = contract.isPublic() ? null : session.accessToken();
+        var address = clientAddress.get();
         ApiInvoker.Answer answer;
         try {
-            answer = invoker.invoke(contract, received, token, null);
+            answer = invoker.invoke(contract, received, token, address);
         } catch (ApiException failure) {
             if (failure.is(Api.Error.SESSION_EXPIRED) && token != null && session.renew(token)) {
-                answer = invoker.invoke(contract, received, session.accessToken(), null);
+                answer = invoker.invoke(contract, received, session.accessToken(), address);
             } else {
                 throw failure;
             }

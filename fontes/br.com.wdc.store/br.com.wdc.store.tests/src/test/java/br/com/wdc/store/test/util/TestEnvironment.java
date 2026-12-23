@@ -3,6 +3,7 @@ package br.com.wdc.store.test.util;
 import java.net.URI;
 import java.nio.file.Paths;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -18,8 +19,10 @@ import br.com.wdc.framework.api.HttpActionRunner;
 import br.com.wdc.framework.api.JdkApiTransport;
 import br.com.wdc.framework.api.server.ApiDispatcher;
 import br.com.wdc.framework.api.server.ApiRegistry;
+import br.com.wdc.framework.api.server.javalin.ClientAddress;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.CryptoProvider;
@@ -59,6 +62,7 @@ public class TestEnvironment extends ExternalResource {
 
     private final Mode mode;
     private int authRequestsPerMinute;
+    private TrustedProxies trustedProxies = TrustedProxies.NONE;
     private UnaryOperator<DataSource> dataSourceWrapper = UnaryOperator.identity();
 
     private final Defer cleanUp = new Defer();
@@ -82,6 +86,15 @@ public class TestEnvironment extends ExternalResource {
      */
     public TestEnvironment withAuthRequestsPerMinute(int limit) {
         this.authRequestsPerMinute = limit;
+        return this;
+    }
+
+    /**
+     * The proxies in front whose {@code X-Real-IP} names the client, on the REST server (REST mode); none by default,
+     * and then the connection's address is the client's.
+     */
+    public TestEnvironment withTrustedProxies(String... proxies) {
+        this.trustedProxies = new TrustedProxies(List.of(proxies));
         return this;
     }
 
@@ -229,6 +242,7 @@ public class TestEnvironment extends ExternalResource {
             var dispatcher = new ApiDispatcher(registry);
             javalin = Javalin.create(config -> {
                 config.http.maxRequestSize = 10_000_000L;
+                ClientAddress.install(config, trustedProxies);
                 JavalinApiRoutes.configure(config, "", registry, dispatcher);
             }).start("127.0.0.1", 0);
             cleanUp.push(() -> {

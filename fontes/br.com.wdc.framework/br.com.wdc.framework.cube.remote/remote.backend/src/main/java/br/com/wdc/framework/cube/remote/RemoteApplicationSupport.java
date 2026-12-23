@@ -82,7 +82,11 @@ public class RemoteApplicationSupport {
     private volatile boolean waitsAfterDrop;
     private RemoteDataSecurity dataSecurity;
     private transient volatile @SuppressWarnings("java:S2065") WebSocketConnection wsSession;
-    private String clientIp = "127.0.0.1";
+    /**
+     * The client's address: of the socket attached, or of the last one while none is; {@code null} while no socket that
+     * knew it was ever attached.
+     */
+    private volatile String clientAddress;
     private final Object wsSessionLock = new Object();
     /** Let go of ({@link #release}, {@link #claimIfIdle}); guarded by {@link #wsSessionLock}. */
     private boolean released;
@@ -283,7 +287,9 @@ public class RemoteApplicationSupport {
             attached = wsSession != null && this.wsSession != wsSession;
             this.wsSession = wsSession;
             var ip = wsSession != null ? wsSession.clientIp() : null;
-            this.clientIp = ip != null ? ip : "127.0.0.1";
+            if (ip != null) {
+                this.clientAddress = ip;
+            }
         }
         // Views dirtied while there was no socket (the browser's, as the application is born) go out now
         if (attached && !this.dirtyViewMap.isEmpty()) {
@@ -303,13 +309,23 @@ public class RemoteApplicationSupport {
                 return false;
             }
             this.wsSession = null;
-            this.clientIp = "127.0.0.1";
             return true;
         }
     }
 
+    /**
+     * The client's address: of the socket attached, or of the last one after it closed, so an action that ends after its
+     * page went away still knows whom it ran for; {@code null} while no socket that knew it was ever attached. What an
+     * action counts per address (the sign-in's limit) is given this one.
+     */
+    public String getClientAddress() {
+        return this.clientAddress;
+    }
+
+    /** {@link #getClientAddress}, or {@code 127.0.0.1} when there is none: for the log. */
     public String getClientIp() {
-        return clientIp;
+        var address = this.clientAddress;
+        return address != null ? address : "127.0.0.1";
     }
 
     // :: Data security
