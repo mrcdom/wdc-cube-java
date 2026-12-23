@@ -42,12 +42,12 @@ public final class SessionInitController {
         ctx.res().setHeader("Pragma", "no-cache");
         ctx.res().setDateHeader("Expires", 0);
 
+        ctx.contentType("application/json");
         if (atCapacity.getAsBoolean()) {
             ctx.status(503).result("{\"error\":\"capacity_exceeded\"}");
             return;
         }
 
-        ctx.contentType("application/json");
         ctx.result("{\"appId\":\"" + security.newSessionId() + "\"}");
     }
 }

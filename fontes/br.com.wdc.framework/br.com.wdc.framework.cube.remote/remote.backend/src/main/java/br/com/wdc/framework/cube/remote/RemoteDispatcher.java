@@ -180,7 +180,11 @@ public final class RemoteDispatcher {
                 LOG.warn("WebSocket rejected (capacity exceeded) for session: {}", RemoteAppSecurity.logName(this.appId));
                 closeQuietly(from, RemoteProtocol.CLOSE_CAPACITY_EXCEEDED, "capacity_exceeded");
             } catch (Exception e) {
-                LOG.error("Unexpected error in WebSocket message handler", e);
+                if (isDisconnection(e)) {
+                    LOG.debug("Session {}: the client dropped while it was answered", RemoteAppSecurity.logName(this.appId));
+                } else {
+                    LOG.error("Unexpected error in WebSocket message handler", e);
+                }
             }
         }
 
@@ -212,11 +216,14 @@ public final class RemoteDispatcher {
                 serverKey = ChannelCrypto.encodePublicKey(own.getPublic());
             } catch (IllegalArgumentException invalidKey) {
                 LOG.warn("WebSocket refused: invalid client key for session: {}", RemoteAppSecurity.logName(this.appId));
-                var app = registry.get(this.appId);
-                if (app != null) {
-                    // nothing more is ciphered with the key of the connection before
-                    app.getDataSecurity()
-                            .useKey(null);
+                synchronized (this) {
+                    // only the current connection's key goes: a connection a newer one replaced leaves the newer key
+                    var app = this.isCurrent(from) ? registry.get(this.appId) : null;
+                    if (app != null) {
+                        // nothing more is ciphered with the key of the connection before
+                        app.getDataSecurity()
+                                .useKey(null);
+                    }
                 }
                 closeQuietly(from, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
                 return;
@@ -224,6 +231,7 @@ public final class RemoteDispatcher {
 
             RemoteApplication app;
             RemoteApplicationSupport.HandshakeAnswer accepted = null;
+            String newSessionAnswer = null;
             synchronized (this) {
                 // A connection a newer one replaced while this handshake was under way: its key and its socket stay
                 // out — the newer connection's handshake agrees on its own
@@ -249,12 +257,14 @@ public final class RemoteDispatcher {
                             : RemoteProtocol.answeredIdOf(request));
                     answer.put("serverKey", serverKey);
                     answer.put("protocol", RemoteProtocol.VERSION);
-                    from.sendText(GSON.toJson(answer));
+                    newSessionAnswer = GSON.toJson(answer);
                 }
             }
             // out of the connection's lock: a takeover or a close of this connection does not wait for the answer
             if (accepted != null) {
                 accepted.send();
+            } else if (newSessionAnswer != null) {
+                from.sendText(newSessionAnswer);
             }
             if (app != null) {
                 registry.arrived(this.appId);
@@ -359,7 +369,7 @@ public final class RemoteDispatcher {
                 if (this.isCurrent(from) && this.channelKey != null) {
                     app.getRemote()
                             .attach(this.connection, this.channelKey);
-                } else if (!this.isCurrent(from) && !registry.keepsWithoutConnection(app)) {
+                } else if (!this.isCurrent(from) && !(app.keepsSessionWithoutConnection() && !registry.isImmediateRelease())) {
                     // the connection it was made for closed meanwhile: it waits for its client as one whose socket did
                     app.getRemote()
                             .shortenLife();
@@ -399,7 +409,7 @@ public final class RemoteDispatcher {
                         .detach(closing);
                 // a session that does not outlive its connection waits a moment for its client; the sweep releases it
                 // then, only if no socket holds it, in one step with one attaching
-                if (!registry.keepsWithoutConnection(app)) {
+                if (!(app.keepsSessionWithoutConnection() && !registry.isImmediateRelease())) {
                     app.getRemote()
                             .shortenLife();
                     LOG.debug("Session {} without a connection: released unless its client comes back",

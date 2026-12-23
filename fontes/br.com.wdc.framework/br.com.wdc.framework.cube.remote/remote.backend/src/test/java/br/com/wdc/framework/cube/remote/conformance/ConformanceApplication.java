@@ -181,7 +181,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     }
 
     @Override
-    public boolean isAuthenticated() {
+    public boolean keepsSessionWithoutConnection() {
         return false;
     }
 

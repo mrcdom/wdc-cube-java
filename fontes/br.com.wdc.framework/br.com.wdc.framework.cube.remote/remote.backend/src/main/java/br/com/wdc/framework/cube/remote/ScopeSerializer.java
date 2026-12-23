@@ -312,6 +312,11 @@ public final class ScopeSerializer {
             return;
         }
 
+        if (value instanceof Enum<?> constant) {
+            json.value(constant.name());
+            return;
+        }
+
         if (value instanceof java.sql.Date sqlDate) {
             json.value(sqlDate.toLocalDate().format(DATE_FMT));
             return;

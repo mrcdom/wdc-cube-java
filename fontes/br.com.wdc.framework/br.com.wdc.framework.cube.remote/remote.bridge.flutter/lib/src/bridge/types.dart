@@ -1,3 +1,4 @@
+import 'package:pointycastle/export.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'client_storage.dart';
@@ -25,6 +26,9 @@ class SecretValue {
   String toString() => 'SecretValue(***)';
 }
 
+/// Makes the ephemeral key pair of a connection.
+typedef KeyPairMaker = AsymmetricKeyPair<ECPublicKey, ECPrivateKey> Function();
+
 /// Configuration needed to bootstrap the coordinator (platform provides these).
 class CoordinatorConfig {
   final String appId;
@@ -48,6 +52,10 @@ class CoordinatorConfig {
   /// Opens the WebSocket channel; [WebSocketChannel.connect] when absent.
   final ChannelConnector? connectChannel;
 
+  /// Makes the key pair of each connection; [ChannelCrypto.newKeyPair] when
+  /// absent. A failure stops the client: it cannot speak protocol 2.
+  final KeyPairMaker? newKeyPair;
+
   const CoordinatorConfig({
     required this.appId,
     required this.baseWebSocketUrl,
@@ -56,5 +64,6 @@ class CoordinatorConfig {
     this.tabStorage,
     this.history,
     this.connectChannel,
+    this.newKeyPair,
   });
 }

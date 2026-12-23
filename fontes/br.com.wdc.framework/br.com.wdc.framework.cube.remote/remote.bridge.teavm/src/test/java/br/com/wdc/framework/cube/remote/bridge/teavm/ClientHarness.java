@@ -30,13 +30,13 @@ final class ClientHarness {
     private SecretKeySpec hostKey;
 
     /** Starts a page at {@code hash}, in this tab; its socket opens. */
-    void start(String hash, boolean noWebCrypto, Map<String, Map<String, String>> kept) {
+    void start(String hash, boolean keyPairFails, Map<String, Map<String, String>> kept) {
         if (page != null) {
             page.discard();
         }
         tab.reloaded = false;
         tab.entries.set(tab.index, hash.isEmpty() ? "" : "#" + hash);
-        page = new FakeBrowser(tab, noWebCrypto);
+        page = new FakeBrowser(tab, keyPairFails);
         client = new ScopeCoordinator(page, "", tab.sessionStore, tab.persistentStore);
         kept.forEach((scope, entries) -> entries.forEach(storeOf(scope)::set));
         client.start();
@@ -182,6 +182,17 @@ final class ClientHarness {
     }
 
     /** Waits, up to 30 s of the page's time, for the client to open a new socket; the steps after are about it. */
+    /** No new socket for longer than the first wait before a reconnection. */
+    void expectNoReconnect() {
+        int before = page.sockets.size();
+        for (int waited = 0; waited < 3_000; waited += 100) {
+            page.advance(100);
+        }
+        if (page.sockets.size() != before) {
+            throw new AssertionError("the client connected again");
+        }
+    }
+
     void awaitReconnect() {
         int before = page.sockets.size();
         for (int waited = 0; waited < 30_000 && page.sockets.size() == before; waited += 100) {

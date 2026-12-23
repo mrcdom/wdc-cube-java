@@ -51,3 +51,8 @@ const String outdatedMessage =
 /// over, unless the application gives it in the user's language.
 const String takenOverMessage =
     'This page was opened in another tab or window. Reload it to continue here.';
+
+/// What the user is told when the client cannot make the key pair of the
+/// connection, unless the application gives it in the user's language.
+const String insecureMessage =
+    'This page needs a secure connection (HTTPS) to work.';

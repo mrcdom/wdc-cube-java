@@ -143,7 +143,8 @@ final class FakeBrowser implements Browser {
     }
 
     final Tab tab;
-    final boolean noWebCrypto;
+    /** Making the key pair of a connection fails, whatever the cryptography. */
+    final boolean keyPairFails;
     final List<FakeSocket> sockets = new ArrayList<>();
     final List<String> console = new ArrayList<>();
     private final List<Runnable> popStateListeners = new ArrayList<>();
@@ -152,9 +153,9 @@ final class FakeBrowser implements Browser {
     private long seq;
     private int nextId = 1;
 
-    FakeBrowser(Tab tab, boolean noWebCrypto) {
+    FakeBrowser(Tab tab, boolean keyPairFails) {
         this.tab = tab;
-        this.noWebCrypto = noWebCrypto;
+        this.keyPairFails = keyPairFails;
     }
 
     // :: Time
@@ -247,8 +248,8 @@ final class FakeBrowser implements Browser {
 
     @Override
     public void newKeyPair(BiConsumer<JSObject, String> onPair, Consumer<String> onError) {
-        if (noWebCrypto) {
-            setTimeout(() -> onError.accept("crypto.subtle unavailable and wdcCryptoFallback not loaded"), 0);
+        if (keyPairFails) {
+            setTimeout(() -> onError.accept("the key pair of the connection cannot be made"), 0);
             return;
         }
         var pair = TestCrypto.newKeyPair();

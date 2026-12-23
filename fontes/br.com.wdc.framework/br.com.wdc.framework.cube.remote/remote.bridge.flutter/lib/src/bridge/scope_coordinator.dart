@@ -53,7 +53,7 @@ class ScopeCoordinator {
 
   void Function() _unlistenHistory = _noopSync;
 
-  final DataSecurity dataSecurity = DataSecurity();
+  final DataSecurity dataSecurity;
   late final FlushRequestContext contextExchanger;
   late final ReconnectController reconnectController;
   late final ViewGarbageCollector viewGarbageCollector;
@@ -85,6 +85,11 @@ class ScopeCoordinator {
   /// gives it in the user's language.
   String takenOverText = takenOverMessage;
 
+  /// What the user is told when this client cannot make the key pair of the
+  /// connection: [insecureMessage] (English) unless the application gives it
+  /// in the user's language.
+  String insecureText = insecureMessage;
+
   /// Session-scoped storage: lives while the app is running.
   late final ClientStorage sessionStorage;
 
@@ -106,7 +111,8 @@ class ScopeCoordinator {
     : _id = config.appId,
       baseWebSocketUrl = config.baseWebSocketUrl,
       history = config.history,
-      connectChannel = config.connectChannel ?? _connectWebSocket {
+      connectChannel = config.connectChannel ?? _connectWebSocket,
+      dataSecurity = DataSecurity(config.newKeyPair) {
     instance = this;
     viewMap[browserVsid] = ViewBinding(browserVsid);
 
@@ -349,6 +355,10 @@ class ScopeCoordinator {
   /// Another connection took the session over (close 4004): stop, and tell
   /// the user through the browser's alert.
   void markTakenOver() => _stop(takenOverText);
+
+  /// The key pair of the connection cannot be made, and trying again fails
+  /// the same way: stop, and tell the user through the browser's alert.
+  void markInsecure() => _stop(insecureText);
 
   /// This client can't go on ([isOutdated]): nothing more is sent, it does
   /// not reconnect, and the browser's alert says why (its OK reloads).

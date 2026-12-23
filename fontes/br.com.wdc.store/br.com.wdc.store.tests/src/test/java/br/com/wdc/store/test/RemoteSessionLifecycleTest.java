@@ -525,4 +525,29 @@ public class RemoteSessionLifecycleTest {
                 .startsWith("login")));
         tab.close();
     }
+
+    /** Only a signed-in user's session outlives its connection; one signed out, or never signed in, does not. */
+    @Test
+    public void onlyTheSessionOfASignedInUser_outlivesItsConnection() throws Exception {
+        var appId = newSessionId();
+        var tab = open(appId);
+        tab.handshake();
+        tab.send("{\"requestId\":0,\"event\":[]}");
+        waitUntil("the session is made", () -> registry.get(appId) != null);
+        var app = registry.get(appId);
+        assertFalse("nobody signed in", app.keepsSessionWithoutConnection());
+
+        app.getRemote()
+                .runAsAction(() -> {
+                    var signedIn = app.getSession()
+                            .signIn("jdoe", "jdoe");
+                    app.setSubject(Subject.of(signedIn.user()));
+                });
+        assertTrue(app.keepsSessionWithoutConnection());
+
+        app.getRemote()
+                .runAsAction(() -> app.setSubject(null));
+        assertFalse("signed out: anonymous again", app.keepsSessionWithoutConnection());
+        tab.close();
+    }
 }

@@ -81,5 +81,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0073](0073-the-client-address-comes-from-a-trusted-proxy.md) | The client's address comes from a trusted proxy | Accepted |
 | [0074](0074-a-write-takes-the-turn-when-free-and-never-reads-the-presenters.md) | A write takes the turn when it is free, and never reads the presenters | Accepted |
 | [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) | A released presenter runs and asks nothing more, and a scope declares its rows and its silent events | Accepted |
+| [0076](0076-the-application-says-what-outlives-its-connection-and-the-host-writes-nothing-before-a-session-is-made.md) | The application says what outlives its connection, and the host writes nothing before a session is made | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

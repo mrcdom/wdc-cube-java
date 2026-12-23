@@ -56,7 +56,7 @@ public class HostConformanceTest {
     }
 
     /** The socket of the session: what the host sends is recorded, and so is how it closed it. */
-    static final class FakeConnection implements WebSocketConnection {
+    static class FakeConnection implements WebSocketConnection {
 
         final String id = UUID.randomUUID().toString();
         final List<String> sent = new ArrayList<>();

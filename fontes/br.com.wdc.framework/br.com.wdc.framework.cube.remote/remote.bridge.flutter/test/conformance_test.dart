@@ -163,6 +163,11 @@ class _Runner {
           channels.add(channel);
           return channel;
         },
+        newKeyPair: start['keyPairFails'] == true
+            ? () => throw StateError(
+                'the key pair of the connection cannot be made',
+              )
+            : null,
       ),
     );
     coordinator.onSessionInvalid = () => reloaded = true;
@@ -249,6 +254,10 @@ class _Runner {
         reason: 'the client did not connect again',
       );
       await pumpEventQueue();
+    } else if (step.containsKey('expectNoReconnect')) {
+      final before = channels.length;
+      await Future<void>.delayed(_reconnectTimeout);
+      expect(channels.length, before, reason: 'the client connected again');
     } else if (step.containsKey('expectKept')) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final expected = step['expectKept'] as Map<String, dynamic>;

@@ -1,5 +1,8 @@
 package br.com.wdc.framework.cube.remote.javalin;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.cube.remote.WebSocketConnection;
@@ -23,9 +26,18 @@ final class JavalinWebSocketConnection implements WebSocketConnection {
         return this.context.sessionId();
     }
 
+    /** One message at a time on the socket, whole; none on a closed one. */
     @Override
-    public void sendText(String text) {
+    public synchronized void sendText(String text) {
+        if (!this.context.session.isOpen()) {
+            throw new UncheckedIOException(new IOException("The WebSocket is closed"));
+        }
         this.context.send(text);
+    }
+
+    @Override
+    public boolean isOpen() {
+        return this.context.session.isOpen();
     }
 
     @Override

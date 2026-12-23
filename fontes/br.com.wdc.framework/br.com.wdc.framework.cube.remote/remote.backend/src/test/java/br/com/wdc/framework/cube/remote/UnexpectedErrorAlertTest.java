@@ -36,7 +36,7 @@ public class UnexpectedErrorAlertTest {
         }
 
         @Override
-        public boolean isAuthenticated() {
+        public boolean keepsSessionWithoutConnection() {
             return false;
         }
 

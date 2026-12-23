@@ -56,7 +56,7 @@ public class RemoteViewReleaseTest {
         }
 
         @Override
-        public boolean isAuthenticated() {
+        public boolean keepsSessionWithoutConnection() {
             return true;
         }
 

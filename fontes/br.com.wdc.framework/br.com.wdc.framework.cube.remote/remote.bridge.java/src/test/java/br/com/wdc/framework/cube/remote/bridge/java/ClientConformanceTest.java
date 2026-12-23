@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote.bridge.java;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -174,6 +175,9 @@ public class ClientConformanceTest {
         } else if (step.has("socketError")) {
             transport.current()
                     .failed();
+        } else if (step.has("expectNoReconnect")) {
+            // longer than the first wait before a reconnection
+            assertFalse("the client connected again", transport.awaitSockets(socketsSeen + 1, Duration.ofSeconds(3)));
         } else if (step.has("expectReconnect")) {
             // the socket the steps were about is gone: the client opens another, maybe before this step comes
             assertTrue("the client did not connect again", transport.awaitSockets(socketsSeen + 1, WAIT));
@@ -220,6 +224,12 @@ public class ClientConformanceTest {
                 .withTransport(transport)
                 .withSessionIds(() -> "session-" + sessionIds.incrementAndGet());
         // a page without Web Crypto (noWebCrypto) is a browser's case: a Java client always has its cryptography
+        if (start.has("keyPairFails") && start.get("keyPairFails")
+                .getAsBoolean()) {
+            options.withKeyPairs(() -> {
+                throw new IllegalStateException("the key pair of the connection cannot be made");
+            });
+        }
         int before = transport.sockets.size();
         client = HostClient.open(options);
         assertTrue("the client opened no socket", transport.awaitSockets(before + 1, WAIT));

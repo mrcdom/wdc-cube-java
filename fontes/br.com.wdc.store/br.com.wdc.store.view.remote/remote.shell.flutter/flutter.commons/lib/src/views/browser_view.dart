@@ -34,6 +34,9 @@ class _BrowserViewState extends BaseViewState<BrowserView> {
           ? MessageKeys.connectionReplacedPage
           : MessageKeys.connectionReplacedApp,
     );
+    coordinator.insecureText = StoreI18n.text(
+      MessageKeys.connectionInsecurePage,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       coordinator.onStart();
     });

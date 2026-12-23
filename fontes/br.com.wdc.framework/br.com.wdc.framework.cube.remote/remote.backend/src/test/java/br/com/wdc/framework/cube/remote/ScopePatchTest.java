@@ -66,6 +66,16 @@ public class ScopePatchTest {
         public final Prop<Line> line = prop();
     }
 
+    public enum Size {
+        SMALL, LARGE
+    }
+
+    /** A scope that carries an enum. */
+    public static class SizeScope extends Scope {
+        public static final String CLASS_ID = "size";
+        public final Prop<Size> size = prop(Size.LARGE);
+    }
+
     /** Writes the view of {@code scope}; {@code null} when nothing was written. */
     private static JsonObject write(RemoteViewImpl view) {
         var json = new JsonStreamWriter();
@@ -292,5 +302,14 @@ public class ScopePatchTest {
         var line = write(view).getAsJsonObject("line");
 
         assertEquals(Set.of("name", "quantity"), line.keySet());
+    }
+
+    @Test
+    public void anEnum_goesByTheNameOfItsConstant() {
+        var app = new FakeApp();
+        var view = app.viewOf(new SizeScope());
+
+        assertEquals("LARGE", write(view).get("size")
+                .getAsString());
     }
 }

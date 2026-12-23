@@ -72,7 +72,7 @@ public class ClientConformanceTest {
             var kept = start.get("kept") instanceof Map<?, ?> k ? (Map<String, Map<String, String>>) k : Map.<String, Map<String, String>>of();
             // a page without Web Crypto (plain HTTP) loads the pure JS fallback, with the same parameters: its session
             // is secured as any other
-            harness.start((String) start.get("hash"), false, kept);
+            harness.start((String) start.get("hash"), Boolean.TRUE.equals(start.get("keyPairFails")), kept);
         } else if (step.containsKey("expectSent")) {
             var sent = harness.nextSent();
             if (sent == null) {
@@ -113,6 +113,8 @@ public class ClientConformanceTest {
             harness.closeSocket(code.intValue());
         } else if (step.containsKey("socketError")) {
             harness.socketError();
+        } else if (step.containsKey("expectNoReconnect")) {
+            harness.expectNoReconnect();
         } else if (step.containsKey("expectReconnect")) {
             harness.awaitReconnect();
         } else if (step.get("expectAddress") instanceof Map<?, ?> address) {

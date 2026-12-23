@@ -16,7 +16,7 @@ import br.com.wdc.framework.cube.Scope;
  * <p>
  * Most methods have default implementations that delegate to
  * {@link #getRemote()}. Implementors only need to provide
- * {@code getRemote()}, {@code isAuthenticated()}, {@code getRootPresenter()},
+ * {@code getRemote()}, {@code getRootPresenter()},
  * and {@code release()}.
  */
 public interface RemoteApplication {
@@ -31,9 +31,18 @@ public interface RemoteApplication {
         return getRemote().getId();
     }
 
-    // :: Authentication (app-specific, no default)
+    // :: Life without a connection
 
-    boolean isAuthenticated();
+    /**
+     * Whether the session outlives its connection. Without it, a closed WebSocket leaves the application
+     * {@link RemoteApplicationSupport#GRACE_AFTER_DROP} for its client to come back, and then the registry releases it;
+     * with it, the application waits for the client to reconnect, until it expires. Typically: a signed-in user's
+     * session. Whatever it answers, a registry that keeps no session without its connection
+     * ({@link RemoteApplicationRegistry#isImmediateRelease}) releases it at once.
+     */
+    default boolean keepsSessionWithoutConnection() {
+        return false;
+    }
     
     default RemoteDataSecurity getDataSecurity() {
         return this.getRemote().getDataSecurity();

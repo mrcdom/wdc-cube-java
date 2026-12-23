@@ -61,7 +61,7 @@ The registry schedules its periodic tasks on `ScheduledExecutor.BEAN` when it st
 | `executeBackgroundFlush` | 50 ms (`FLUSH_INTERVAL`) | Drains the queue of sessions with dirty views and sends their states (`flushDirtyViews`) |
 | `removeExpireds` | 30 s (`EXPIRY_CHECK_INTERVAL`) | Releases the expired sessions that have no WebSocket; extends the life of the ones still connected |
 
-While a submit is being processed, a view marked dirty asks for an immediate flush (`triggerImmediateFlush`), which runs through `ScheduledExecutor.BEAN.execute(...)` (rate-limited to one wake-up every 10–16 ms per session).
+While a submit is being processed, a view marked dirty asks for a flush soon (`flushSoon`), which runs through `ScheduledExecutor.BEAN.execute(...)` (rate-limited to one wake-up every 10–16 ms per session).
 
 The session limits come from `application.toml` (`RemoteHostBootstrap`): `server.maxSessions` (`-1` = unlimited) and `server.sessionTtlSeconds` (`0` = no session outlives its connection: each waits 30 s for its client after a disconnect; default TTL 3 min).
 

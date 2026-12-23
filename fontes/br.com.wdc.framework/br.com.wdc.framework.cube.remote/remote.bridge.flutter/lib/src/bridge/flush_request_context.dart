@@ -192,6 +192,16 @@ class FlushRequestContext {
         .then((_) {
           if (!identical(_channel, channel)) return;
           _isConnecting = false;
+          final String clientKey;
+          try {
+            clientKey = app.dataSecurity.beginHandshake();
+          } catch (error) {
+            // No key pair, and none on a new try: the client stops.
+            _dropChannel();
+            channel.sink.close();
+            app.markInsecure();
+            return;
+          }
           _isOpen = true;
           // The handshake: the only message until the host answers it.
           channel.sink.add(
@@ -199,7 +209,7 @@ class FlushRequestContext {
               'requestId': _lastProcessedId,
               'newPage': !_pageAnswered,
               'path': app.path,
-              'clientKey': app.dataSecurity.beginHandshake(),
+              'clientKey': clientKey,
               'protocol': DataSecurity.protocol,
             }),
           );

@@ -55,7 +55,7 @@ public class RemoteApplicationRegistryTest {
         }
 
         @Override
-        public boolean isAuthenticated() {
+        public boolean keepsSessionWithoutConnection() {
             return false;
         }
 

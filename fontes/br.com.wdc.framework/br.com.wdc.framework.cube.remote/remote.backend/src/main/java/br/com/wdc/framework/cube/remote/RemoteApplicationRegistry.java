@@ -181,15 +181,6 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         return sessionLifeSpan.isZero();
     }
 
-    /**
-     * Whether the session outlives its connection, waiting for its client until it expires: a signed-in user's, unless
-     * no session does ({@link #isImmediateRelease}). Any other waits {@link RemoteApplicationSupport#GRACE_AFTER_DROP}
-     * once its socket closed.
-     */
-    public boolean keepsWithoutConnection(RemoteApplication app) {
-        return app.isAuthenticated() && !isImmediateRelease();
-    }
-
     public void init(Defer cleanUp) {
         if (!initialized.compareAndSet(false, true)) {
             return;
@@ -318,7 +309,11 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         }
     }
 
-    public void triggerImmediateFlush(RemoteApplication app) {
+    /**
+     * Wakes the flush for {@code app} soon: no sooner than the least gap between wake-ups
+     * ({@code WAKEUP_MIN_GAP_NANOS}), so changes made close together go in one write.
+     */
+    public void flushSoon(RemoteApplication app) {
         if (app == null) {
             return;
         }
@@ -365,7 +360,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
                 }
                 // its life was cut when its socket closed, and it came to outlive its connection since (a sign-in that
                 // ended after the drop): it gets the whole life of one that does
-                if (keepsWithoutConnection(app) && app.waitsAfterDrop()) {
+                if (app.keepsSessionWithoutConnection() && !isImmediateRelease() && app.waitsAfterDrop()) {
                     app.extendLife();
                     continue;
                 }

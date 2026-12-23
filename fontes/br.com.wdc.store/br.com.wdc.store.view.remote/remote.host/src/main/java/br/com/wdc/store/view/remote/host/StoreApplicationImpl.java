@@ -87,8 +87,9 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	// :: StoreApplication overrides
 
+	/** A signed-in user's session waits for its client to reconnect, until it expires. */
 	@Override
-	public boolean isAuthenticated() {
+	public boolean keepsSessionWithoutConnection() {
 		return this.getSubject() != null;
 	}
 
@@ -213,7 +214,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 		@Override
 		public boolean isAuthenticated() {
-			return StoreApplicationImpl.this.isAuthenticated();
+			return StoreApplicationImpl.this.getSubject() != null;
 		}
 	}
 }

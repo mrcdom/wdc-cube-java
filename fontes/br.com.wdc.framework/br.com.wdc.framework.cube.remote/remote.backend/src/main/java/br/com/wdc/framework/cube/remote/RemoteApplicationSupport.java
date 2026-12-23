@@ -59,7 +59,13 @@ public class RemoteApplicationSupport {
     public static final Duration DEFAULT_LIFE_SPAN = Duration.ofMinutes(3);
 
     /**
-     * How long a session that does not outlive its connection ({@link RemoteApplicationRegistry#keepsWithoutConnection})
+     * The session was made from a message, and the answer to it has not gone yet: no write goes before it, so the
+     * client gets the screen with the answer that makes the session, and after it.
+     */
+    private volatile boolean creationAnswerDue;
+
+    /**
+     * How long a session that does not outlive its connection ({@link RemoteApplication#keepsSessionWithoutConnection})
      * waits for its client once its socket closed: a network that drops for a moment does not cost the page its session,
      * nor its place on a host with a limit to them.
      */
@@ -244,7 +250,8 @@ public class RemoteApplicationSupport {
      */
     public boolean claimIfIdle() {
         synchronized (this.wsSessionLock) {
-            if (this.wsSession != null || this.released) {
+            // a socket that closed with no notice yet holds the session no more than none
+            if ((this.wsSession != null && this.wsSession.isOpen()) || this.released) {
                 return false;
             }
             this.released = true;
@@ -406,7 +413,7 @@ public class RemoteApplicationSupport {
         this.dirtyViewMap.put(view.instanceId(), view);
         host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
         if (this.processingSubmit) {
-            host.getRegistry().triggerImmediateFlush(this.getOwnerAsRemoteApp());
+            host.getRegistry().flushSoon(this.getOwnerAsRemoteApp());
         }
     }
 
@@ -626,6 +633,8 @@ public class RemoteApplicationSupport {
     }
 
     private void startFrom(Map<String, Object> request) {
+        // nothing goes before the answer to the message the session is made from (sendCreationResponse)
+        this.creationAnswerDue = true;
         this.dataSecurity.useKey((byte[]) request.get(RemoteDataSecurity.CHANNEL_KEY));
         this.clientStorage.loadFromBootstrap(request.get("storage"));
 
@@ -711,6 +720,11 @@ public class RemoteApplicationSupport {
     public boolean flushDirtyViews() {
         this.dirtyQueued.set(false);
 
+        // a session being made has no screen to show before the answer that makes it: that answer takes what is due
+        if (this.creationAnswerDue) {
+            return true;
+        }
+
         if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue() && !this.computedDue)
                 || this.wsSession == null) {
             return true;
@@ -735,7 +749,12 @@ public class RemoteApplicationSupport {
                 this.writeLock.unlock();
             }
         } catch (Exception e) {
-            LOG.error("Error during background flush", e);
+            if (RemoteDispatcher.isDisconnection(e)) {
+                // the socket closed meanwhile: what was not sent goes again on the next connection
+                LOG.debug("Background flush of session {}: the connection is gone", RemoteAppSecurity.logName(this.id));
+            } else {
+                LOG.error("Error during background flush", e);
+            }
         } finally {
             this.lock.unlock();
         }
@@ -805,6 +824,10 @@ public class RemoteApplicationSupport {
             }
             this.inTheTurnIfFree(computed -> this.write(requestId, null, computed));
         } finally {
+            if (requestId != null) {
+                // an answer went, or none can (no connection): a flush may go after it
+                this.creationAnswerDue = false;
+            }
             this.writeLock.unlock();
         }
     }
