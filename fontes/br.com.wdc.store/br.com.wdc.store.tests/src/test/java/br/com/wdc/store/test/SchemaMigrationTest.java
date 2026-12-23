@@ -104,6 +104,7 @@ public class SchemaMigrationTest {
         execute(connection, "ALTER TABLE EN_USER_SESSION ADD COLUMN PUBLIC_KEY VARCHAR(1000)");
         execute(connection, "ALTER TABLE EN_USER_SESSION ADD COLUMN PRIVATE_KEY VARCHAR(4000)");
         execute(connection, "ALTER TABLE EN_USER ALTER COLUMN USERNAME_KEY SET DATA TYPE VARCHAR(255)");
+        execute(connection, "ALTER TABLE EN_AUTH_NONCE ALTER COLUMN NONCE SET DATA TYPE VARCHAR(36)");
         execute(connection, userOf(1, "jdoe"));
         execute(connection, sessionOf(1, "kept"));
         execute(connection, persistentSignInOf(1, "kept"));
@@ -130,6 +131,9 @@ public class SchemaMigrationTest {
         assertEquals("the login's key is twice the login's width", "510", single(connection, "SELECT "
                 + "CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'EN_USER' AND "
                 + "COLUMN_NAME = 'USERNAME_KEY'"));
+        assertEquals("the nonce has room for 24 random bytes in Base64", "64", single(connection, "SELECT "
+                + "CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'EN_AUTH_NONCE' AND "
+                + "COLUMN_NAME = 'NONCE'"));
     }
 
     @Test

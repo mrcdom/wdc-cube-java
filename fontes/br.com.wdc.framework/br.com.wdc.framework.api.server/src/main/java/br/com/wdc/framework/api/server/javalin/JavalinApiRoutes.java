@@ -1,11 +1,17 @@
 package br.com.wdc.framework.api.server.javalin;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+
+import br.com.wdc.framework.api.ApiErrorBody;
+import br.com.wdc.framework.api.ApiException;
 
 import br.com.wdc.framework.api.server.ApiDispatcher;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.ApiRequest;
+import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 import io.javalin.http.HandlerType;
@@ -28,6 +34,10 @@ import io.javalin.http.HandlerType;
 public final class JavalinApiRoutes {
 
     private static final String STARTED_AT = JavalinApiRoutes.class.getName() + ".startedAt";
+
+    /** The methods a request under the API may come with that no action has: refused by the dispatcher. */
+    private static final List<HandlerType> FALLBACK_METHODS = List.of(HandlerType.GET, HandlerType.POST,
+            HandlerType.PUT, HandlerType.PATCH, HandlerType.DELETE);
 
     private JavalinApiRoutes() {
         // prevent instantiation
@@ -63,6 +73,26 @@ public final class JavalinApiRoutes {
             var type = HandlerType.findOrCreate(contract.method().name());
             config.routes.addHttpHandler(type, base + contract.route(), ctx -> answer(ctx, base, dispatcher));
         }
+        // after the actions' routes: a path or a method no action has is the dispatcher's to refuse, with the API's
+        // failure body (404, or 405 with the methods the path has in Allow)
+        for (var type : FALLBACK_METHODS) {
+            config.routes.addHttpHandler(type, base + "/*", ctx -> answer(ctx, base, dispatcher));
+        }
+    }
+
+    /**
+     * Answers {@code failure} with the API's failure body ({@link ApiErrorBody}): what a failure outside any action,
+     * such as an exception no one handled, answers.
+     */
+    public static void answerFailure(Context ctx, ApiException failure) {
+        var out = new JsonStreamWriter();
+        ApiErrorBody.CODEC.write(out, ApiErrorBody.of(failure));
+        ctx.status(failure.error()
+                .status());
+        ctx.header("Cache-Control", "no-store");
+        ctx.result(out.result()
+                .getBytes(StandardCharsets.UTF_8));
+        ctx.contentType("application/json");
     }
 
     private static void answer(Context ctx, String base, ApiDispatcher dispatcher) {

@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import org.eclipse.jetty.ee10.servlet.FilterHolder;
@@ -19,7 +18,10 @@ import br.com.wdc.cube.backend.controller.ImageController;
 import br.com.wdc.cube.backend.controller.LandingPageController;
 import br.com.wdc.cube.backend.controller.WebCacheController;
 import br.com.wdc.cube.backend.observability.Observability;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.javalin.ClientAddress;
+import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.net.TrustedProxies;
@@ -174,7 +176,7 @@ public class BackendServer {
     private void configureRoutes(JavalinConfig config) {
         config.routes.exception(Exception.class, (e, ctx) -> {
             LOG.error("Unhandled exception in request processing", e);
-            ctx.status(500).json(Map.of("error", "Internal server error"));
+            JavalinApiRoutes.answerFailure(ctx, new ApiException(Api.Error.INTERNAL));
         });
 
         config.routes.before(ctx -> LOG.debug("HTTP {} {}", ctx.method(), ctx.path()));

@@ -89,7 +89,8 @@ public class DBCreate {
 				new Migration0001Baseline(dsl, connection),
 				new Migration0002SessionWithoutKeyPair(dsl),
 				new Migration0003UserForeignKeys(dsl, connection),
-				new Migration0004LoginKeyWidth(dsl));
+				new Migration0004LoginKeyWidth(dsl),
+				new Migration0005NonceWidth(dsl));
 	}
 
 	public DBCreate run() throws SQLException {
@@ -233,7 +234,7 @@ public class DBCreate {
 	private void createTableAuthNonce() {
 		dsl.execute("""
 				CREATE TABLE EN_AUTH_NONCE (
-				    NONCE VARCHAR(36) NOT NULL,
+				    NONCE VARCHAR(64) NOT NULL,
 				    USERNAME VARCHAR(100) NOT NULL,
 				    EXPIRES_AT TIMESTAMP NOT NULL,
 				    CONSTRAINT PK_AUTH_NONCE PRIMARY KEY (NONCE)

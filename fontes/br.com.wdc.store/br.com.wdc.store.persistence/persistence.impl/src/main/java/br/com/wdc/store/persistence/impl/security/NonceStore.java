@@ -2,12 +2,13 @@ package br.com.wdc.store.persistence.impl.security;
 
 import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_AUTH_NONCE;
 
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.UUID;
+import java.util.Base64;
 
 import org.jooq.DSLContext;
 
@@ -23,13 +24,22 @@ public final class NonceStore {
 
 	private static final Duration NONCE_TTL = Duration.ofSeconds(60);
 
+	/** A nonce is this many random bytes, sent in Base64 URL without padding (32 characters). */
+	private static final int NONCE_BYTES = 24;
+
+	private static final SecureRandom RANDOM = new SecureRandom();
+
 	/** A new nonce and when it expires. */
 	public record Issued(String nonce, Instant expiresAt) {
 	}
 
 	/** Generates and stores a new nonce for {@code userName}'s sign-in. */
 	public Issued generate(String userName) {
-		var nonce = UUID.randomUUID().toString();
+		var bytes = new byte[NONCE_BYTES];
+		RANDOM.nextBytes(bytes);
+		var nonce = Base64.getUrlEncoder()
+				.withoutPadding()
+				.encodeToString(bytes);
 		// whole milliseconds: what the database keeps is what is answered
 		var expiresAt = Instant.now().plus(NONCE_TTL).truncatedTo(ChronoUnit.MILLIS);
 		dsl().insertInto(EN_AUTH_NONCE)

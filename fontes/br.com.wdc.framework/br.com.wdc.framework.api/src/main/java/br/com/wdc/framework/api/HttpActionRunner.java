@@ -2,6 +2,7 @@ package br.com.wdc.framework.api;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -91,7 +92,27 @@ public final class HttpActionRunner implements ActionRunner {
             return new ApiException(Api.Error.INTERNAL, contract + " answered " + failure.code()
                     + ", which the action does not declare: " + failure.message(), Map.of());
         }
-        return new ApiException(item, failure.message(), failure.params());
+        return new ApiException(item, failure.message(), paramsOf(item, failure, response));
+    }
+
+    /**
+     * The failure's parameters; a refusal for too many requests whose body says no {@code seconds} takes them from
+     * {@code Retry-After}, as a limit outside the action answers.
+     */
+    private static Map<String, String> paramsOf(ApiError item, ApiErrorBody failure, ApiTransport.Response response) {
+        var params = failure.params() == null ? Map.<String, String>of() : failure.params();
+        if (item != Api.Error.TOO_MANY_REQUESTS || params.containsKey("seconds") || response.headers() == null) {
+            return params;
+        }
+        var retryAfter = response.headers()
+                .get("retry-after");
+        if (retryAfter == null || !retryAfter.trim()
+                .matches("\\d{1,9}")) {
+            return params;
+        }
+        var withSeconds = new LinkedHashMap<>(params);
+        withSeconds.put("seconds", retryAfter.trim());
+        return withSeconds;
     }
 
     /** The failure body of an answer; {@code null} when it has none. */

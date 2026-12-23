@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Set;
@@ -100,6 +101,18 @@ public class SessionsAcrossInstancesTest {
         var challenge = asked.challenge("jdoe");
         var response = scram.respond("jdoe", "jdoe", challenge.nonce(), challenge.salt(), challenge.iterations());
         return answered.login("jdoe", response.proof(), challenge.nonce(), false);
+    }
+
+    /** A challenge's nonce is 24 random bytes in Base64 URL without padding: 32 characters, a new one each time. */
+    @Test
+    public void aChallengesNonce_is24RandomBytesInBase64Url() {
+        var first = a.challenge("jdoe")
+                .nonce();
+        var second = a.challenge("jdoe")
+                .nonce();
+
+        assertTrue(first, first.matches("[A-Za-z0-9_-]{32}"));
+        assertNotEquals(first, second);
     }
 
     @Test
@@ -231,6 +244,29 @@ public class SessionsAcrossInstancesTest {
         var renewed = a.refresh(signedIn.refreshToken());
         assertEquals(Set.of("MANAGER"), a.resolveToken(renewed.accessToken())
                 .roles());
+    }
+
+    /**
+     * The renewal stores the login and the roles it read, under the same session id: an instance that reads the
+     * session from the database gets them, not the ones signed in with.
+     */
+    @Test
+    public void aRenewedSessionReadFromTheDatabase_hasTheLoginAndRolesTheRenewalRead() {
+        var signedIn = signIn(a, a);
+        StoreDSLContext.BEAN.get()
+                .update(Tables.EN_USER)
+                .set(Tables.EN_USER.ROLES, "MANAGER")
+                .set(Tables.EN_USER.USERNAME, "jdoe2")
+                .where(Tables.EN_USER.ID.eq(DBReset.JOHN_DOE_ID))
+                .execute();
+
+        var renewed = a.refresh(signedIn.refreshToken());
+        var read = instance(SessionEvents.NONE).resolveToken(renewed.accessToken());
+
+        assertNotNull("the session the renewal kept, read from the database", read);
+        assertEquals(DBReset.JOHN_DOE_ID, read.userId());
+        assertEquals("jdoe2", read.userName());
+        assertEquals(Set.of("MANAGER"), read.roles());
     }
 
     /** A user who no longer exists renews nothing, and the session ends. */

@@ -42,7 +42,7 @@ public class EnAuthNonce extends TableImpl<Record> {
         return Record.class;
     }
 
-    public final TableField<Record, String> NONCE = createField(DSL.name("NONCE"), SQLDataType.VARCHAR(36).nullable(false), this, "");
+    public final TableField<Record, String> NONCE = createField(DSL.name("NONCE"), SQLDataType.VARCHAR(64).nullable(false), this, "");
 
     public final TableField<Record, String> USERNAME = createField(DSL.name("USERNAME"), SQLDataType.VARCHAR(100).nullable(false), this, "");
 

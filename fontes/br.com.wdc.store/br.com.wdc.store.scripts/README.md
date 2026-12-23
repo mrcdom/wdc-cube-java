@@ -54,6 +54,7 @@ A database made before a change of the schema is brought to it by a migration: a
 | `Migration0002SessionWithoutKeyPair` | `EN_USER_SESSION` without `PUBLIC_KEY` and `PRIVATE_KEY`: a session holds no key pair (ADR 0059); the sessions stay |
 | `Migration0003UserForeignKeys` | `EN_USER_SESSION` and `EN_PERSISTENT_LOGIN` refer to `EN_USER`; the rows of users no longer there are removed first |
 | `Migration0004LoginKeyWidth` | `EN_USER.USERNAME_KEY` is 510 wide, twice the login's: lower case can be longer than the text it comes from |
+| `Migration0005NonceWidth` | `EN_AUTH_NONCE.NONCE` is 64 wide: the nonce is 24 random bytes in Base64 URL, 32 characters |
 
 A new change of the schema: change the table's DDL in `DBCreate`, write the migration that brings an existing database to the same result and add it at the end of `migrations()`, and regenerate the jOOQ classes.
 

@@ -32,12 +32,15 @@ final class SessionStore {
 	}
 
 	/**
-	 * Stores the renewal of a session, only if its refresh token is still {@code oldRefreshToken}: of two instances
-	 * renewing the same token at once, one wins. {@code true} when this one did.
+	 * Stores the renewal of a session (the login and the roles it read, its refresh token and its expiry), only if its
+	 * refresh token is still {@code oldRefreshToken}: of two instances renewing the same token at once, one wins.
+	 * {@code true} when this one did.
 	 */
 	boolean renew(AccessContext renewed, String oldRefreshToken) {
 		var t = EN_USER_SESSION;
 		return dsl().update(t)
+				.set(t.USERNAME, renewed.userName())
+				.set(t.ROLES, String.join(",", renewed.roles()))
 				.set(t.REFRESH_TOKEN, renewed.refreshToken())
 				.set(t.EXPIRES_AT, utc(renewed.expiresAt()))
 				.where(t.SESSION_ID.eq(renewed.sessionId()))
