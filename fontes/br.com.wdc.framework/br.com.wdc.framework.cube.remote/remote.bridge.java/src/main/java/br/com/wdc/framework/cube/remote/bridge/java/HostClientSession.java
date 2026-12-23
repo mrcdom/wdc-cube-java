@@ -276,6 +276,13 @@ final class HostClientSession {
         socket = config.transport().open(URI.create(wsUrl), new SocketListener(gen));
     }
 
+    /** Whether a message answers the hello: the host's key, this client's version and the last request it ran. */
+    private static boolean answersHandshake(Map<String, Object> message) {
+        return message.get("serverKey") instanceof String serverKey && !serverKey.isEmpty()
+                && message.get("protocol") instanceof Number version && version.intValue() == PROTOCOL
+                && message.get("requestId") instanceof Number;
+    }
+
     /** Forgets the socket: what it tells from now on is not heard. */
     private void dropSocket() {
         generation++;
@@ -402,6 +409,17 @@ final class HostClientSession {
 
     @SuppressWarnings("unchecked")
     private void receive(Map<String, Object> message) {
+        // the first message on the socket answers the hello: one that is no such answer (no key, another version, no
+        // request id) comes from no host this client can talk to, and the socket goes
+        if (helloSent && !helloAnswered && !"unsupported-protocol".equals(message.get("error"))
+                && !answersHandshake(message)) {
+            LOG.warn("An answer to the handshake was expected, not {}", message);
+            var gone = socket;
+            disconnected();
+            gone.close(1000, "no handshake answer");
+            return;
+        }
+
         // the connection is back once the host answers past the handshake: a session it could not make closes the
         // socket after the handshake's answer, and the next attempt waits longer
         if (attempts > 0 && message.get("serverKey") == null) {

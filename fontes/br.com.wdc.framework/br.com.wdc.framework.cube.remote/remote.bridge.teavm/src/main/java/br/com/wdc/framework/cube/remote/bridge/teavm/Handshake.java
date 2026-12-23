@@ -53,7 +53,7 @@ final class Handshake {
             return Answer.REFUSED;
         }
         if (message.get("protocol") instanceof Number version && version.doubleValue() == PROTOCOL
-                && serverKey(message) != null) {
+                && serverKey(message) != null && message.get("requestId") instanceof Number) {
             return Answer.ACCEPTED;
         }
         return Answer.UNEXPECTED;

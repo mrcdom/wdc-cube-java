@@ -214,6 +214,14 @@ class _Runner {
       final scope = coordinator.viewMap[vsid];
       expect(scope, isNotNull, reason: 'no scope $vsid');
       _match(_substitute(expected['scope']), scope!.values, r'$');
+    } else if (step.containsKey('mount')) {
+      coordinator.viewGarbageCollector.mount(
+        _substitute(step['mount']) as String,
+      );
+    } else if (step.containsKey('unmount')) {
+      coordinator.viewGarbageCollector.unmount(
+        _substitute(step['unmount']) as String,
+      );
     } else if (step.containsKey('expectNoView')) {
       final vsid = _substitute(step['expectNoView']) as String;
       expect(

@@ -118,6 +118,9 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/18-active-views-of-a-session-made-anew.json` | A session made anew lists its live views after its scopes: a view of the session before is let go of, one it sends again lives |
 | `client/19-progress-address.json` | One history entry per step of the user's: its progress makes the entry, and the later addresses of the step take its place |
 | `client/20-progress-address-across-a-drop-and-two-steps.json` | A dropped socket ends the step; two steps taken before the first is answered are two entries |
+| `client/21-a-first-message-that-answers-no-handshake.json` | A first message on the socket with no host key: the client closes the socket, sends nothing on it, and connects again |
+| `client/22-a-released-view-on-screen.json` | `releasedViews` for a view on screen: it stays until it leaves the screen, and is dropped then, at once |
+| `client/23-a-view-off-screen-the-host-keeps.json` | A view that leaves the screen without being released stays, and a later patch to it finds it |
 
 ### Host steps
 
@@ -143,6 +146,8 @@ Host fixtures run against the **conformance application**, which each host imple
 | `{"setField": {"vsid", "name", "value"}}` | The user typed in a view's form. |
 | `{"fire": {"vsid", "event"}}` | The user fired a view's event. |
 | `{"expectScope": {"vsid", "scope": {…}}}` | The client's scope of that view must match. |
+| `{"mount": "<vsid>"}` | The view of that vsid enters the screen (its technology mounts it). |
+| `{"unmount": "<vsid>"}` | The view of that vsid leaves the screen (its technology unmounts it). |
 | `{"expectNoView": "<vsid>"}` | The client has no view of that vsid (it was dropped). |
 | `{"expectOutdated": true}` | The client stopped: the host refused its version, the browser can't secure the session, or another connection took the session over. |
 | `{"closeSocket": <code>}` | The socket closes with that code (the host's, or `1006` for a connection that dropped). |

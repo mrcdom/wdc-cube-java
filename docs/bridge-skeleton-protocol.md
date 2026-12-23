@@ -157,6 +157,7 @@ Every WebSocket connection — the first one and each reconnection — starts wi
      "serverKey": "<Base64 of the X.509 SubjectPublicKeyInfo of the server's ephemeral P-256 public key>" }
    ```
    Its `requestId` is the last request the host ran (`-1` to a new page, whose count starts again): the client drops its queue up to there and sends the rest again. If the server already holds a started session (a reconnection), the answer also carries the `uri`, every view whole, and `activeViews` (§15.3). It never carries `storage`: the changes go in the next message.
+   The first message on the connection is that answer. One without a `serverKey`, with another `protocol` or without a `requestId` comes from no host the client can talk to: the client closes the connection, sends nothing on it, and connects again, as after a drop (§15.4). Only the refusal of the version below makes it out of date.
 3. Only after that answer does the client send anything else, and it sends its first message at once: the requests that waited, or a keep-alive (§16) when none did, with the bootstrap `storage` (§14). A session the host makes on this handshake starts with that message.
 
 **Version refusal:** a handshake without `"protocol": 2`, and any message on a connection whose handshake was not accepted, is answered with
@@ -620,7 +621,8 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 - **Desktop/mobile:** use the platform's secret vault for `persistent-secure`; persist `appId`/request counter for transparent reconnection.
 
 **Known pitfalls:**
-- Nothing but the handshake may go out before the handshake answer: not a ping, not a request. Queue them.
+- Nothing but the handshake may go out before the handshake answer: not a keep-alive, not a request. Queue them.
+- The first message on a connection is the handshake answer: one that is not (no `serverKey`, another `protocol`, no `requestId`) closes the connection, and the client connects again.
 - The ECDH shared secret is the raw 32-byte x-coordinate (what Web Crypto's `deriveBits(…, 256)` and JCA's `KeyAgreement` give), not a hash of it.
 - The HKDF salt is the full `appId`, both parts and the dot, as UTF-8.
 - `event` parsing uses the **last** `:` (the vsid contains `:`).

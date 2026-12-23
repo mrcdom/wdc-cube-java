@@ -36,11 +36,18 @@ public class HandshakeTest {
     }
 
     @Test
-    public void anAnswerWithTheVersionAndAKeyIsAccepted() {
-        var answer = JsonParser.parseObject("{\"protocol\":2,\"serverKey\":\"MFkwEw\"}");
+    public void anAnswerWithTheVersionAKeyAndTheLastRequestIsAccepted() {
+        var answer = JsonParser.parseObject("{\"requestId\":-1,\"protocol\":2,\"serverKey\":\"MFkwEw\"}");
 
         assertEquals(Handshake.Answer.ACCEPTED, Handshake.read(answer));
         assertEquals("MFkwEw", Handshake.serverKey(answer));
+    }
+
+    @Test
+    public void anAnswerWithNoLastRequestIsUnexpected() {
+        var answer = JsonParser.parseObject("{\"protocol\":2,\"serverKey\":\"MFkwEw\"}");
+
+        assertEquals(Handshake.Answer.UNEXPECTED, Handshake.read(answer));
     }
 
     @Test

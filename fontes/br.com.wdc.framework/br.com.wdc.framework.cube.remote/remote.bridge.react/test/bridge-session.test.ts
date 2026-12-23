@@ -39,7 +39,7 @@ async function connect(app: ScopeCoordinator, socket: FakeWebSocket) {
   expect(socket.sent).toHaveLength(1)
   const host = new HostKeys()
   const key = host.deriveKey(hello.clientKey as string, app.id)
-  socket.hostSend({ protocol: 2, serverKey: host.serverKey })
+  socket.hostSend({ requestId: hello.requestId, protocol: 2, serverKey: host.serverKey })
   return key
 }
 
@@ -64,7 +64,7 @@ test("requests made before the handshake answer wait, and go out after it in ord
   const hello = socket.sent[0]
   const host = new HostKeys()
   host.deriveKey(hello.clientKey as string, app.id)
-  socket.hostSend({ protocol: 2, serverKey: host.serverKey })
+  socket.hostSend({ requestId: hello.requestId, protocol: 2, serverKey: host.serverKey })
 
   const [first] = await waitFor(() => (sentAfterHandshake(socket).length > 0 ? sentAfterHandshake(socket) : null))
   expect(first.event).toEqual(["7b32e816a191:0:-1", "aaaaaaaaaaaa:1:3", "aaaaaaaaaaaa:1:4"])

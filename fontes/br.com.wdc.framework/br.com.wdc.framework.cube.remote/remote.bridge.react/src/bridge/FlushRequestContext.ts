@@ -327,7 +327,7 @@ export class FlushRequestContext {
    * is drawn as in any message. Returns whether the answer is this connection's.
    */
   private async handleHandshakeAnswer(socket: WebSocket, answer: HostMessage & Record<string, unknown>) {
-    if (answer.protocol !== PROTOCOL || typeof answer.serverKey !== "string") {
+    if (answer.protocol !== PROTOCOL || typeof answer.serverKey !== "string" || typeof answer.requestId !== "number") {
       throw new Error("Unexpected handshake answer: " + JSON.stringify(answer))
     }
 
@@ -342,7 +342,7 @@ export class FlushRequestContext {
     this.handshaking = false
     this.pageAnswered = true
 
-    const answered = typeof answer.requestId === "number" ? answer.requestId : this.lastProcessedId
+    const answered = answer.requestId
     this.dropAnswered(answered)
     this.lastSentRequestId = Math.max(answered, this.lastProcessedId)
     // the host ran, under this session id, requests this page did not make (another page's): this page numbers its

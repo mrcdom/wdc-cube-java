@@ -231,6 +231,10 @@ class ClientRunner {
         if (!view) throw new Error(`no view ${id}`)
         this.matcher.match(scope, view.getValues())
       })
+    } else if ("mount" in step) {
+      this.client().viewGarbageCollector.mount(this.matcher.substitute(step.mount) as string)
+    } else if ("unmount" in step) {
+      this.client().viewGarbageCollector.unmount(this.matcher.substitute(step.unmount) as string)
     } else if ("expectNoView" in step) {
       const id = this.matcher.substitute(step.expectNoView) as string
       expect(this.client().viewMap.has(id), `the view ${id} is still there`).toBe(false)

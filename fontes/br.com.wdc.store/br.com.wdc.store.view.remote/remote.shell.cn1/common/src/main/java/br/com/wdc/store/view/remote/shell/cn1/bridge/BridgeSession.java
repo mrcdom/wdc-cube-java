@@ -344,6 +344,14 @@ public final class BridgeSession {
             return;
         }
         Object serverKey = resp.get("serverKey");
+        // the first message on the socket answers the hello: one that is no such answer (no key, another version, no
+        // request id) comes from no host this client can talk to, and the connection goes
+        if (helloSent && !helloAnswered && !"unsupported-protocol".equals(str(resp.get("error")))
+                && !answersHandshake(resp)) {
+            scheduleReconnect(false);
+            w.close();
+            return;
+        }
         // the connection is back once the host answers past the handshake: a session it could not make closes the
         // connection after the handshake's answer (1011), and the next attempt waits longer
         if (attempts > 0 && serverKey == null) {
@@ -376,6 +384,14 @@ public final class BridgeSession {
         }
         hold.offer(new Received(resp, crypto), NavigationHold.isPending(resp), NavigationHold.isNavigation(resp));
         flush(w);
+    }
+
+    /** Whether a message answers the hello: the host's key, this client's version and the last request it ran. */
+    static boolean answersHandshake(Map<String, Object> resp) {
+        Object serverKey = resp.get("serverKey");
+        Object version = resp.get("protocol");
+        return serverKey instanceof String && ((String) serverKey).length() > 0 && version instanceof Number
+                && ((Number) version).intValue() == PROTOCOL && resp.get("requestId") instanceof Number;
     }
 
     /** Sends what waits (EDT): the first message after the handshake goes even with nothing queued. */

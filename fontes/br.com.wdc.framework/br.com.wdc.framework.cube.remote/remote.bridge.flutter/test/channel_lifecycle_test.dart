@@ -61,6 +61,7 @@ class _Host {
     );
     channel.receive(
       jsonEncode({
+        'requestId': hello['requestId'],
         'protocol': 2,
         'serverKey': ChannelCrypto.encodePublicKey(pair.publicKey),
       }),
@@ -213,7 +214,9 @@ void main() {
     host.coordinator.onStart();
     await pumpEventQueue();
     await host.nextSent();
-    host.channel.receive(jsonEncode({'protocol': 2, 'serverKey': 'AAAA'}));
+    host.channel.receive(
+      jsonEncode({'requestId': -1, 'protocol': 2, 'serverKey': 'AAAA'}),
+    );
     await pumpEventQueue();
     expect(host.coordinator.isConnected, isFalse);
     expect(host.coordinator.dataSecurity.isReady, isFalse);

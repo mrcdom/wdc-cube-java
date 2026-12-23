@@ -69,6 +69,12 @@ public class ClientConformanceTest {
     private static final Set<String> NO_BROWSER_HISTORY = Set.of("14-history.json", "15-back-across-a-drop.json",
             "19-progress-address.json", "20-progress-address-across-a-drop-and-two-steps.json");
 
+    /**
+     * The fixtures of a view on screen when the host releases it: a Java client has no screen of its own, and drops a
+     * released scope at once. What is on screen is its technology's, which lets go of a released view itself.
+     */
+    private static final Set<String> NO_SCREEN = Set.of("22-a-released-view-on-screen.json");
+
     @Parameters(name = "{0}")
     public static Collection<Object[]> fixtures() throws IOException {
         try (Stream<Path> files = Files.list(FIXTURES)) {
@@ -91,6 +97,8 @@ public class ClientConformanceTest {
     private final MapClientStorage tab = new MapClientStorage();
     private final MapClientStorage site = new MapClientStorage();
     private HostClient client;
+    /** The sockets the client opened up to the one the steps are about. */
+    private int socketsSeen;
     private volatile boolean reloaded;
 
     public ClientConformanceTest(String name, Path fixture) {
@@ -109,6 +117,7 @@ public class ClientConformanceTest {
     @Test
     public void run() throws Exception {
         Assume.assumeFalse(name + ": a Java client has no browser history", NO_BROWSER_HISTORY.contains(name));
+        Assume.assumeFalse(name + ": a Java client has no screen of its own", NO_SCREEN.contains(name));
         var steps = JsonParser.parseString(Files.readString(fixture))
                 .getAsJsonObject()
                 .getAsJsonArray("steps");
@@ -153,6 +162,8 @@ public class ClientConformanceTest {
             var scope = client.scope(vsid);
             assertNotNull("no view " + vsid, scope);
             match(expected.get("scope"), GSON.toJsonTree(scope.values()), "$");
+        } else if (step.has("mount") || step.has("unmount")) {
+            // a Java client has no screen of its own: what is on screen is its technology's
         } else if (step.has("expectNoView")) {
             var vsid = text(step.get("expectNoView"));
             assertTrue("the view " + vsid + " is still there", client.scope(vsid) == null);
@@ -164,8 +175,9 @@ public class ClientConformanceTest {
             transport.current()
                     .failed();
         } else if (step.has("expectReconnect")) {
-            int before = transport.sockets.size();
-            assertTrue("the client did not connect again", transport.awaitSockets(before + 1, WAIT));
+            // the socket the steps were about is gone: the client opens another, maybe before this step comes
+            assertTrue("the client did not connect again", transport.awaitSockets(socketsSeen + 1, WAIT));
+            socketsSeen = transport.sockets.size();
         } else if (step.has("expectKept")) {
             for (var scope : step.getAsJsonObject("expectKept")
                     .entrySet()) {
@@ -211,6 +223,7 @@ public class ClientConformanceTest {
         int before = transport.sockets.size();
         client = HostClient.open(options);
         assertTrue("the client opened no socket", transport.awaitSockets(before + 1, WAIT));
+        socketsSeen = transport.sockets.size();
     }
 
     private ClientStorage storeOf(String scope) {

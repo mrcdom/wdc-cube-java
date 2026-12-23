@@ -252,10 +252,19 @@ class FlushRequestContext {
   void _onHandshakeAnswer(WebSocketChannel channel, String rawMessage) {
     final answer = jsonDecode(rawMessage) as Map<String, dynamic>;
     final serverKey = answer['serverKey'];
-    if (answer['error'] == 'unsupported-protocol' ||
-        answer['protocol'] != DataSecurity.protocol ||
-        serverKey is! String) {
+    if (answer['error'] == 'unsupported-protocol') {
       _refusedProtocol();
+      return;
+    }
+    // The first message on the socket answers the hello: one that is no such
+    // answer (no key, another version, no request id) comes from no host this
+    // client can talk to, and the socket goes.
+    final answered = answer['requestId'];
+    if (answer['protocol'] != DataSecurity.protocol ||
+        serverKey is! String ||
+        answered is! int) {
+      _handleDisconnect('not an answer to the handshake: $rawMessage');
+      channel.sink.close();
       return;
     }
     try {
@@ -274,12 +283,9 @@ class FlushRequestContext {
     // The last request the host ran: the ones after it go again. One above
     // every request of this page (the host ran another page's, under this
     // session id) numbers the next one after it.
-    final answered = answer['requestId'];
-    if (answered is int) {
-      _acknowledge(answered);
-      if (answered >= _requestCount) {
-        _requestCount = answered + 1;
-      }
+    _acknowledge(answered);
+    if (answered >= _requestCount) {
+      _requestCount = answered + 1;
     }
     _lastSentRequestId = _lastProcessedId;
     _storageDue = true;

@@ -102,6 +102,10 @@ public class ClientConformanceTest {
                 throw new AssertionError("no view " + vsid);
             }
             matcher.match(expect.get("scope"), scope, "$[" + vsid + "]");
+        } else if (step.containsKey("mount")) {
+            harness.client.viewGarbageCollector.mount((String) matcher.substitute(step.get("mount")));
+        } else if (step.containsKey("unmount")) {
+            harness.client.viewGarbageCollector.unmount((String) matcher.substitute(step.get("unmount")));
         } else if (step.containsKey("expectNoView")) {
             var vsid = (String) matcher.substitute(step.get("expectNoView"));
             assertFalse("the view " + vsid + " is still there", harness.client.viewMap.containsKey(vsid));
