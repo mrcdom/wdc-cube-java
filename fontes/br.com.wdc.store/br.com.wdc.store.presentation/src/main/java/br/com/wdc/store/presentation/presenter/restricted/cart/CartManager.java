@@ -103,8 +103,13 @@ public class CartManager {
         return () -> this.changeListenerMap.remove(listenerID);
     }
 
+    /** A copy of the cart's items: what the cart does after this does not change them. */
     public List<CartItem> getCartItems() {
-        return Collections.unmodifiableList(this.cart);
+        var items = new ArrayList<CartItem>(this.cart.size());
+        for (var item : this.cart) {
+            items.add(item.copy());
+        }
+        return Collections.unmodifiableList(items);
     }
 
     /**

@@ -25,9 +25,9 @@ public class PurchaseInfo implements Serializable {
 
         var tgt = new PurchaseInfo();
         tgt.id = Optional.ofNullable(src.id()).orElse(-1L);
-        tgt.date = Optional.ofNullable(src.date()).orElse(0L);
+        tgt.date = Optional.ofNullable(src.purchasedAt()).orElse(0L);
         tgt.total = Optional.ofNullable(src.total()).orElse(0.0);
-        tgt.items = new ArrayList<>(Optional.ofNullable(src.items()).orElse(List.of()));
+        tgt.items = new ArrayList<>(Optional.ofNullable(src.productNames()).orElse(List.of()));
         return tgt;
     }
 

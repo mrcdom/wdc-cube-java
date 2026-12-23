@@ -2,7 +2,6 @@ package br.com.wdc.store.presentation.presenter;
 
 import java.util.Objects;
 
-import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
@@ -13,9 +12,7 @@ import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.session.SessionQuery;
 import br.com.wdc.store.api.session.SessionStructs.SessionUser;
-import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys;
 
 public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootScope> {
@@ -40,7 +37,7 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
     @Override
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         if (initialization) {
-            tryAutoLogin();
+            this.app.resumeSession();
         }
 
         if (deepest) {
@@ -51,33 +48,6 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
         new RootKeys(this.app, intent).withParentSlot(this.contentSlot);
 
         return true;
-    }
-
-    /**
-     * Signs in with the token a sign-in left to be remembered, if there is one: the user skips the login screen. Called
-     * once, when the application starts. A token no longer good is forgotten; a server that cannot be reached leaves
-     * it for the next start.
-     */
-    private void tryAutoLogin() {
-        var token = this.app.clientPersistentStore().secure().get(StorageKeys.AUTH_TOKEN);
-        if (StringUtils.isBlank(token)) {
-            return;
-        }
-
-        SessionUser user;
-        try {
-            user = this.app.getSession().resume(token);
-        } catch (RuntimeException caught) {
-            LOG.warn("Auto-login failed: {}", caught.toString());
-            return;
-        }
-        if (user == null) {
-            LOG.info("Auto-login failed: invalid or expired token");
-            this.app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
-            return;
-        }
-        this.app.setSubject(Subject.of(user));
-        LOG.info("Auto-login successful for user: {}", user.id());
     }
 
     // :: The user changed
@@ -108,7 +78,7 @@ public class RootPresenter extends AbstractCubePresenter<StoreApplication, RootS
             return;
         }
         if (now == null || !Objects.equals(now.id(), subject.getId())) {
-            this.app.expireSession();
+            this.app.sessionLost();
         }
     }
 

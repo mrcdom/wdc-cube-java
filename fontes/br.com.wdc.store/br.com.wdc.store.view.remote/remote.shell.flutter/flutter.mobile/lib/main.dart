@@ -75,7 +75,7 @@ void main() async {
   // secureStorage uses an in-memory cache pre-populated from FlutterSecureStorage.
   // This is necessary because FlutterSecureStorage is async-only: get() and all()
   // must be synchronous for the WebSocket bootstrap payload. Without the cache,
-  // all() returns {} → server never sees the token → tryAutoLogin() never runs.
+  // all() returns {} → server never sees the token → resumeSession() never signs in.
   final secureCache = Map<String, String>.from(await _securePrefs.readAll());
   final secureStorage = DelegateClientStorage(
     get: (key) => secureCache[key],

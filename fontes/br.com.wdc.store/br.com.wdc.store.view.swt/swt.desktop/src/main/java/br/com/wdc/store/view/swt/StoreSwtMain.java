@@ -141,7 +141,7 @@ public class StoreSwtMain {
             this.app.setDevMode(this.devMode);
             this.app.start();
 
-            // The user's sign-in comes back with the persistent token, when the root presenter starts (tryAutoLogin)
+            // The user's sign-in comes back with the persistent token, when the root presenter starts (StoreApplication.resumeSession)
             var savedIntent = tryRestoreIntent();
             if (savedIntent != null) {
                 this.app.safeGo(savedIntent);

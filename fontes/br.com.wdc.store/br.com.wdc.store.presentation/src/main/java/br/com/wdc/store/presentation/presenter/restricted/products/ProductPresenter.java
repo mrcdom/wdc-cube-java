@@ -61,19 +61,12 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             return;
         }
 
-        try {
-            var kept = app.getCart().addProduct(this.scope.product.get(), quantity);
+        // the cart is in memory: adding to it reaches no server
+        var kept = app.getCart().addProduct(this.scope.product.get(), quantity);
 
-            new CartKeys(this.app)
-                    .withQuantityLimited(kept.limited())
-                    .flip();
-        } catch (ApiException caught) {
-            if (!caught.is(Api.Error.UNAVAILABLE)) {
-                throw caught;
-            }
-            this.alertDatabaseNotAvailable();
-            LOG.error("onAddToCart: the cart is unavailable", caught);
-        }
+        new CartKeys(this.app)
+                .withQuantityLimited(kept.limited())
+                .flip();
     }
 
     /** Asks first, with the old and the new price: the change goes on only for a yes, on the product it asked about. */
@@ -227,10 +220,6 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
     }
 
     // :: Messages
-
-    private void alertDatabaseNotAvailable() {
-        this.scope.error.set(1, Messages.errorCartUnavailable());
-    }
 
     private void alertCartItemWidthLessThanOneItem() {
         this.scope.error.set(2, Messages.errorCartQuantityAtLeastOne());

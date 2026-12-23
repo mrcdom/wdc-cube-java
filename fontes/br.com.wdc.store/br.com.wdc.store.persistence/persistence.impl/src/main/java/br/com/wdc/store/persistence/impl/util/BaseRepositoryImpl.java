@@ -10,7 +10,7 @@ import br.com.wdc.store.persistence.impl.StoreDSLContext;
 public class BaseRepositoryImpl {
 
     protected static DSLContext dsl() {
-        return StoreDSLContext.BEAN.get();
+        return StoreDSLContext.current();
     }
 
     /**

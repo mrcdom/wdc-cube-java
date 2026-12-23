@@ -136,7 +136,7 @@ public final class LoginThrottle {
 	}
 
 	private static DSLContext dsl() {
-		return StoreDSLContext.BEAN.get();
+		return StoreDSLContext.current();
 	}
 
 	private static LocalDateTime utc(Instant instant) {

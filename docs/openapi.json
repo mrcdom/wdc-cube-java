@@ -1433,7 +1433,7 @@
           "totalItems" : {
             "type" : "integer",
             "description" : "How many purchases there are",
-            "format" : "int64"
+            "format" : "int32"
           }
         },
         "description" : "A page of the signed-in user's purchases, the most recent first."
@@ -1446,7 +1446,7 @@
             "description" : "The purchase",
             "format" : "int64"
           },
-          "date" : {
+          "purchasedAt" : {
             "type" : "integer",
             "description" : "When it was made, in milliseconds since the epoch",
             "format" : "int64"
@@ -1456,7 +1456,7 @@
             "description" : "Its total, in US dollars",
             "format" : "double"
           },
-          "items" : {
+          "productNames" : {
             "type" : "array",
             "description" : "The names of its products",
             "items" : {
@@ -1474,12 +1474,12 @@
             "description" : "The purchase",
             "format" : "int64"
           },
-          "date" : {
+          "purchasedAt" : {
             "type" : "integer",
             "description" : "When it was made, in milliseconds since the epoch",
             "format" : "int64"
           },
-          "items" : {
+          "lines" : {
             "type" : "array",
             "description" : "Its lines, in the order they were recorded",
             "items" : {
@@ -1502,11 +1502,11 @@
             "description" : "The line",
             "format" : "int64"
           },
-          "description" : {
+          "productName" : {
             "type" : "string",
             "description" : "The name of the product"
           },
-          "value" : {
+          "price" : {
             "type" : "number",
             "description" : "What one cost, in US dollars",
             "format" : "double"

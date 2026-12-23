@@ -23,4 +23,15 @@ public class CartItem implements Serializable {
         item.quantity = quantity;
         return item;
     }
+
+    /** A copy of this item. */
+    public CartItem copy() {
+        var item = new CartItem();
+        item.id = this.id;
+        item.name = this.name;
+        item.image = this.image;
+        item.price = this.price;
+        item.quantity = this.quantity;
+        return item;
+    }
 }

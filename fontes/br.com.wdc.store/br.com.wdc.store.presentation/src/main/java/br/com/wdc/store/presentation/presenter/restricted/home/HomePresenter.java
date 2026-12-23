@@ -137,13 +137,8 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     private void signOut() {
         this.cart.clear();
-        this.app.clientSessionStore().remove(StorageKeys.CART);
-        this.app.setSubject(null);
         this.setContent(null);
-
-        // The sign-in is no longer remembered, and its session ends
-        this.app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
-        this.app.getSession().signOut();
+        this.app.endSession();
 
         new LoginKeys(this.app).flip();
     }
@@ -229,12 +224,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     @Override
     public void publishParameters(CubeIntent intent) {
         new HomeKeys(this.app, intent).withPurchasesPage(this.purchasesPanel.page.get());
-    }
-
-    @Override
-    public void commitComputedState() {
-        var newCartItemCount = this.cart != null ? this.cart.getItemCount() : 0;
-        this.scope.cartItemCount.set(newCartItemCount);
     }
 
     // :: Cart

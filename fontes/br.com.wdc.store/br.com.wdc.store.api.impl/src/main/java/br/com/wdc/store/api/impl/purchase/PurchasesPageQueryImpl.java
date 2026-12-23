@@ -42,7 +42,7 @@ public final class PurchasesPageQueryImpl implements ApiImpl<PurchasesPageQuery,
                 .stream()
                 .map(PurchasesPageQueryImpl::summaryOf)
                 .toList();
-        return new PurchasePage(items, result.page(), result.totalPages(), (long) result.totalItems());
+        return new PurchasePage(items, result.page(), result.totalPages(), result.totalItems());
     }
 
     private static Purchase projection() {

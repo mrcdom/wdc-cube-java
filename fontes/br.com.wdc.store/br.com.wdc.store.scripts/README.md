@@ -66,7 +66,7 @@ Column types that differ between the databases are chosen per dialect: in `EN_PR
 
 ## DBReset — the seed
 
-`DBReset.run()` deletes every row of the four data tables and of the four security tables (failed sign-ins, sessions, challenges, persistent sign-ins) — what refers to a row before the row; the migration log stays —, and inserts the reference data through the repositories (`UserRepository.BEAN`, `ProductRepository.BEAN`, `PurchaseRepository.BEAN`) and the module's `StoreDSLContext.BEAN` — so it runs after `StoreRepositoryBootstrap.initialize`. It restarts each sequence at the next free id.
+`DBReset.run(connection, dialect)` (which `DBCreate` calls with its own connection) deletes every row of the four data tables and of the four security tables (failed sign-ins, sessions, challenges, persistent sign-ins) — what refers to a row before the row; the migration log stays —, and inserts the reference data through the Store's repositories made over that connection (`StoreRepositoryBootstrap.overConnection`), so the rows pass the same rules as the application's and land in the database `DBCreate` was given, whatever database the module is bound to. The emptying and the sequences are SQL; each sequence restarts at the next free id, and the seeded purchases keep the price paid back then.
 
 | Data | Content |
 |------|---------|

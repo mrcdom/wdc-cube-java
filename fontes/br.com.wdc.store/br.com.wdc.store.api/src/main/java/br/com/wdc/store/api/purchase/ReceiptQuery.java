@@ -92,15 +92,15 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
      * The receipt of a purchase of the signed-in user.
      *
      * @param purchaseId the purchase
-     * @param date when it was made, in milliseconds since the epoch
-     * @param items its lines, in the order they were recorded
+     * @param purchasedAt when it was made, in milliseconds since the epoch
+     * @param lines its lines, in the order they were recorded
      * @param total its total, in US dollars
      */
     @Schema(description = "The receipt of a purchase of the signed-in user.")
     public record Receipt(
             @Schema(description = "The purchase") Long purchaseId,
-            @Schema(description = "When it was made, in milliseconds since the epoch") Long date,
-            @Schema(description = "Its lines, in the order they were recorded") List<ReceiptLine> items,
+            @Schema(description = "When it was made, in milliseconds since the epoch") Long purchasedAt,
+            @Schema(description = "Its lines, in the order they were recorded") List<ReceiptLine> lines,
             @Schema(description = "Its total, in US dollars") Double total) {
 
         public static final JsonCodec<Receipt> CODEC = new JsonCodec<>() {
@@ -113,10 +113,10 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
                 out.beginObject();
                 out.name("purchaseId");
                 Codecs.LONG.write(out, value.purchaseId);
-                out.name("date");
-                Codecs.LONG.write(out, value.date);
-                out.name("items");
-                Codecs.listOf(ReceiptLine.CODEC).write(out, value.items);
+                out.name("purchasedAt");
+                Codecs.LONG.write(out, value.purchasedAt);
+                out.name("lines");
+                Codecs.listOf(ReceiptLine.CODEC).write(out, value.lines);
                 out.name("total");
                 Codecs.DOUBLE.write(out, value.total);
                 out.endObject();
@@ -128,21 +128,21 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
                     return null;
                 }
                 Long purchaseId = null;
-                Long date = null;
-                List<ReceiptLine> items = null;
+                Long purchasedAt = null;
+                List<ReceiptLine> lines = null;
                 Double total = null;
                 in.beginObject();
                 while (in.hasNext()) {
                     switch (in.nextName()) {
                         case "purchaseId" -> purchaseId = Codecs.LONG.read(in);
-                        case "date" -> date = Codecs.LONG.read(in);
-                        case "items" -> items = Codecs.listOf(ReceiptLine.CODEC).read(in);
+                        case "purchasedAt" -> purchasedAt = Codecs.LONG.read(in);
+                        case "lines" -> lines = Codecs.listOf(ReceiptLine.CODEC).read(in);
                         case "total" -> total = Codecs.DOUBLE.read(in);
                         default -> in.skipValue();
                     }
                 }
                 in.endObject();
-                return new Receipt(purchaseId, date, items, total);
+                return new Receipt(purchaseId, purchasedAt, lines, total);
             }
         };
 
@@ -152,15 +152,15 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
      * A line of a receipt.
      *
      * @param id the line
-     * @param description the name of the product
-     * @param value what one cost, in US dollars
+     * @param productName the name of the product
+     * @param price what one cost, in US dollars
      * @param quantity how many
      */
     @Schema(description = "A line of a receipt.")
     public record ReceiptLine(
             @Schema(description = "The line") Long id,
-            @Schema(description = "The name of the product") String description,
-            @Schema(description = "What one cost, in US dollars") Double value,
+            @Schema(description = "The name of the product") String productName,
+            @Schema(description = "What one cost, in US dollars") Double price,
             @Schema(description = "How many") Integer quantity) {
 
         public static final JsonCodec<ReceiptLine> CODEC = new JsonCodec<>() {
@@ -173,10 +173,10 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
                 out.beginObject();
                 out.name("id");
                 Codecs.LONG.write(out, value.id);
-                out.name("description");
-                Codecs.STRING.write(out, value.description);
-                out.name("value");
-                Codecs.DOUBLE.write(out, value.value);
+                out.name("productName");
+                Codecs.STRING.write(out, value.productName);
+                out.name("price");
+                Codecs.DOUBLE.write(out, value.price);
                 out.name("quantity");
                 Codecs.INT.write(out, value.quantity);
                 out.endObject();
@@ -188,21 +188,21 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
                     return null;
                 }
                 Long id = null;
-                String description = null;
-                Double value = null;
+                String productName = null;
+                Double price = null;
                 Integer quantity = null;
                 in.beginObject();
                 while (in.hasNext()) {
                     switch (in.nextName()) {
                         case "id" -> id = Codecs.LONG.read(in);
-                        case "description" -> description = Codecs.STRING.read(in);
-                        case "value" -> value = Codecs.DOUBLE.read(in);
+                        case "productName" -> productName = Codecs.STRING.read(in);
+                        case "price" -> price = Codecs.DOUBLE.read(in);
                         case "quantity" -> quantity = Codecs.INT.read(in);
                         default -> in.skipValue();
                     }
                 }
                 in.endObject();
-                return new ReceiptLine(id, description, value, quantity);
+                return new ReceiptLine(id, productName, price, quantity);
             }
         };
 

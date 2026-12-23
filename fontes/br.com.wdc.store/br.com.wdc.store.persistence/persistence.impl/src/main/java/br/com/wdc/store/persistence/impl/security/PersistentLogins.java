@@ -110,6 +110,6 @@ public final class PersistentLogins {
 	}
 
 	private static DSLContext dsl() {
-		return StoreDSLContext.BEAN.get();
+		return StoreDSLContext.current();
 	}
 }

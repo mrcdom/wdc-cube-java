@@ -119,7 +119,7 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
             @Schema(description = "The purchases of the page") List<PurchaseSummary> items,
             @Schema(description = "The page, from 0") Integer page,
             @Schema(description = "How many pages there are") Integer totalPages,
-            @Schema(description = "How many purchases there are") Long totalItems) {
+            @Schema(description = "How many purchases there are") Integer totalItems) {
 
         public static final JsonCodec<PurchasePage> CODEC = new JsonCodec<>() {
             @Override
@@ -136,7 +136,7 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
                 out.name("totalPages");
                 Codecs.INT.write(out, value.totalPages);
                 out.name("totalItems");
-                Codecs.LONG.write(out, value.totalItems);
+                Codecs.INT.write(out, value.totalItems);
                 out.endObject();
             }
 
@@ -148,14 +148,14 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
                 List<PurchaseSummary> items = null;
                 Integer page = null;
                 Integer totalPages = null;
-                Long totalItems = null;
+                Integer totalItems = null;
                 in.beginObject();
                 while (in.hasNext()) {
                     switch (in.nextName()) {
                         case "items" -> items = Codecs.listOf(PurchaseSummary.CODEC).read(in);
                         case "page" -> page = Codecs.INT.read(in);
                         case "totalPages" -> totalPages = Codecs.INT.read(in);
-                        case "totalItems" -> totalItems = Codecs.LONG.read(in);
+                        case "totalItems" -> totalItems = Codecs.INT.read(in);
                         default -> in.skipValue();
                     }
                 }
@@ -170,16 +170,16 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
      * A purchase in the list of the signed-in user's purchases.
      *
      * @param id the purchase
-     * @param date when it was made, in milliseconds since the epoch
+     * @param purchasedAt when it was made, in milliseconds since the epoch
      * @param total its total, in US dollars
-     * @param items the names of its products
+     * @param productNames the names of its products
      */
     @Schema(description = "A purchase in the list of the signed-in user's purchases.")
     public record PurchaseSummary(
             @Schema(description = "The purchase") Long id,
-            @Schema(description = "When it was made, in milliseconds since the epoch") Long date,
+            @Schema(description = "When it was made, in milliseconds since the epoch") Long purchasedAt,
             @Schema(description = "Its total, in US dollars") Double total,
-            @Schema(description = "The names of its products") List<String> items) {
+            @Schema(description = "The names of its products") List<String> productNames) {
 
         public static final JsonCodec<PurchaseSummary> CODEC = new JsonCodec<>() {
             @Override
@@ -191,12 +191,12 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
                 out.beginObject();
                 out.name("id");
                 Codecs.LONG.write(out, value.id);
-                out.name("date");
-                Codecs.LONG.write(out, value.date);
+                out.name("purchasedAt");
+                Codecs.LONG.write(out, value.purchasedAt);
                 out.name("total");
                 Codecs.DOUBLE.write(out, value.total);
-                out.name("items");
-                Codecs.listOf(Codecs.STRING).write(out, value.items);
+                out.name("productNames");
+                Codecs.listOf(Codecs.STRING).write(out, value.productNames);
                 out.endObject();
             }
 
@@ -206,21 +206,21 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
                     return null;
                 }
                 Long id = null;
-                Long date = null;
+                Long purchasedAt = null;
                 Double total = null;
-                List<String> items = null;
+                List<String> productNames = null;
                 in.beginObject();
                 while (in.hasNext()) {
                     switch (in.nextName()) {
                         case "id" -> id = Codecs.LONG.read(in);
-                        case "date" -> date = Codecs.LONG.read(in);
+                        case "purchasedAt" -> purchasedAt = Codecs.LONG.read(in);
                         case "total" -> total = Codecs.DOUBLE.read(in);
-                        case "items" -> items = Codecs.listOf(Codecs.STRING).read(in);
+                        case "productNames" -> productNames = Codecs.listOf(Codecs.STRING).read(in);
                         default -> in.skipValue();
                     }
                 }
                 in.endObject();
-                return new PurchaseSummary(id, date, total, items);
+                return new PurchaseSummary(id, purchasedAt, total, productNames);
             }
         };
 

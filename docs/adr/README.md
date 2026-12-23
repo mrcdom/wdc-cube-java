@@ -69,7 +69,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0061](0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md) | A failure says only what the action declares, and a write that gives credentials keeps no answer | Accepted; amends 0032, 0060 |
 | [0062](0062-the-schema-changes-by-recorded-migrations.md) | The schema changes by recorded migrations, each run once | Accepted; amends 0059 |
 | [0063](0063-one-name-per-concept.md) | One name per concept, in every client | Accepted |
-| [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md) | The application holds its places, its root scope and its dialogs; a released presenter lets its events go | Accepted (amended by 0075) |
+| [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md) | The application holds its places, its root scope and its dialogs; a released presenter lets its events go | Accepted (amended by 0075, 0079) |
 | [0065](0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md) | The API refuses what it documents, and the backend keeps its secret in a file of its own | Accepted (the image action: superseded by 0072) |
 | [0066](0066-a-remote-message-runs-whole-and-a-session-without-user-waits-for-its-client.md) | A remote message runs whole, and a session without a user waits for its client | Accepted |
 | [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) | A remote client drops what the server released, and keeps one history entry per step | Accepted (amended by 0075) |
@@ -84,5 +84,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0076](0076-the-application-says-what-outlives-its-connection-and-the-host-writes-nothing-before-a-session-is-made.md) | The application says what outlives its connection, and the host writes nothing before a session is made | Accepted |
 | [0077](0077-a-renewal-stores-what-it-read-and-every-failure-of-the-api-has-its-body.md) | A renewal stores what it read, and every failure of the API has its body | Accepted |
 | [0078](0078-the-typescript-bridge-is-the-protocols-package-and-its-react-side-and-stops-once.md) | The TypeScript bridge is the protocol's package and its React side, and it stops once | Accepted |
+| [0079](0079-the-application-keeps-the-sessions-cycle-and-the-seed-writes-where-it-was-sent.md) | The application keeps the session's cycle, and the seed writes where it was sent | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

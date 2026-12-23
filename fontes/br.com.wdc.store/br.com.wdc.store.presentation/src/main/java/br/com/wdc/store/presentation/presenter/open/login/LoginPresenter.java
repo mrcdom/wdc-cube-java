@@ -2,7 +2,6 @@ package br.com.wdc.store.presentation.presenter.open.login;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
@@ -10,9 +9,7 @@ import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.i18n.Messages;
-import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
 
 public class LoginPresenter extends AbstractCubePresenter<StoreApplication, LoginScope> {
@@ -20,13 +17,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
     // :: Private Static
 
     private static final Log LOG = Log.getLogger(LoginPresenter.class);
-    private static volatile boolean simulateSlowLogin;
-
-    // :: Public Static
-
-    public static void simulateSlowLogin(boolean value) {
-        simulateSlowLogin = value;
-    }
 
     // :: Public Instance Fields
 
@@ -39,12 +29,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
     public LoginPresenter(StoreApplication app) {
         super(app, new LoginScope());
         this.scope.onEnter.bind(this::onEnter);
-        this.scope.onSync(formData -> {
-            // The client already shows what it sends: no redraw to echo it back
-            if (formData.containsKey("userName")) {
-                scope.userName.setSilently(CoerceUtils.asString(formData.get("userName")));
-            }
-        });
     }
 
     // :: Events
@@ -53,14 +37,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         scope.userName.set(userName);
         scope.loading.set(true);
         scope.error.clear();
-
-        if (simulateSlowLogin) {
-            try {
-                Thread.sleep(3000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
 
         SignedIn signedIn;
         try {
@@ -91,20 +67,17 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
             throw broken;
         }
 
-        if (signedIn.persistentToken() != null) {
-            app.clientPersistentStore().secure().set(StorageKeys.AUTH_TOKEN, signedIn.persistentToken());
-        }
-        app.setSubject(Subject.of(signedIn.user()));
+        app.startSession(signedIn.user(), signedIn.persistentToken());
         // the fields stay disabled (loading) until the Home opened or the sign-in was undone
         try {
             new HomeKeys(app).flip();
         } catch (RuntimeException homeFailed) {
             // The credentials were right, but the Home could not open: the login stays as it was (the failed
             // navigation was undone), so the sign-in is undone too, and the login says so where it says the rest
-            this.undoSignIn();
+            app.undoSignIn();
             this.alertSignInFailed(homeFailed);
         } catch (Error broken) {
-            this.undoSignIn();
+            app.undoSignIn();
             throw broken;
         } finally {
             scope.loading.set(false);
@@ -162,15 +135,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         scope.error.set(5, Messages.errorConnection());
 
         LOG.error("Could not reach the server", caught);
-    }
-
-    private void undoSignIn() {
-        app.setSubject(null);
-        if (app.getSession().isClosed()) {
-            return; // the application ended: the session ended with it, and what the client keeps stays
-        }
-        app.clientPersistentStore().secure().remove(StorageKeys.AUTH_TOKEN);
-        app.getSession().signOut();
     }
 
     /** The seconds to wait the server asked for; {@code null} when it did not say. */

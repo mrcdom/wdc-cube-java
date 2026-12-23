@@ -51,6 +51,9 @@ public abstract class StoreApplication extends CubeApplication {
 
 	protected Subject subject;
 
+	/** Whether the persistent token was tried already: once per run. */
+	private boolean resumeTried;
+
 	/** The session of the store's API every action of the presenters goes with. */
 	protected final StoreSession session;
 
@@ -179,7 +182,7 @@ public abstract class StoreApplication extends CubeApplication {
 		if (failure != null && failure.is(Api.Error.SESSION_EXPIRED)) {
 			// the session ended (its user changed, or it was signed out elsewhere): sign out, whatever was asked
 			log.info("{}: the session ended", message);
-			this.expireSession();
+			this.sessionLost();
 			return;
 		}
 		this.rootScope.errorMessage.set(unexpectedError(caught));
@@ -188,24 +191,102 @@ public abstract class StoreApplication extends CubeApplication {
 		log.error(message, caught);
 	}
 
+	// :: Session
+
 	/**
-	 * The session ended: the user is forgotten, with the persistent token, and the login shown, which says so. The
-	 * saved cart stays, under its user's id: the same user finds it after signing in again, and another user's Home
-	 * leaves it out. What a client app does when the server refuses its session.
+	 * The user signed in, or a session was resumed: keeps who it is, and the persistent token, when there is one, for
+	 * the next runs ({@link StorageKeys#AUTH_TOKEN}).
 	 */
-	public void expireSession() {
-		if (this.session.isClosed()) {
-			return; // the application ended: there is no one to tell, and what the client keeps stays
+	public void startSession(SessionUser user, String persistentToken) {
+		if (persistentToken != null) {
+			this.clientPersistentStore()
+					.secure()
+					.set(StorageKeys.AUTH_TOKEN, persistentToken);
 		}
-		this.clientPersistentStore()
+		this.setSubject(Subject.of(user));
+	}
+
+	/**
+	 * Signs in again with the persistent token of the last sign-in, if one is kept: the user skips the login. Once
+	 * per run. A token the server no longer takes is forgotten; a server that cannot be reached keeps it, for the
+	 * next run, and the application starts without a user.
+	 */
+	public void resumeSession() {
+		if (this.resumeTried || this.subject != null) {
+			return;
+		}
+		this.resumeTried = true;
+		var token = this.clientPersistentStore()
 				.secure()
-				.remove(StorageKeys.AUTH_TOKEN);
+				.get(StorageKeys.AUTH_TOKEN);
+		if (StringUtils.isBlank(token)) {
+			return;
+		}
+		SessionUser user;
+		try {
+			user = this.session.resume(token);
+		} catch (RuntimeException caught) {
+			LOG.warn("The session could not be resumed: {}", caught.toString());
+			return;
+		}
+		if (user == null) {
+			LOG.info("The persistent token is no longer good");
+			this.clientPersistentStore()
+					.secure()
+					.remove(StorageKeys.AUTH_TOKEN);
+			return;
+		}
+		this.startSession(user, null);
+		LOG.info("Session resumed for user: {}", user.id());
+	}
+
+	/**
+	 * Undoes a sign-in whose first screen could not open: the server ends the session and the persistent sign-in, and
+	 * the user is forgotten here and between runs. The saved cart stays, for the same user to find after signing in.
+	 */
+	public void undoSignIn() {
 		this.setSubject(null);
-		this.session.signOut();
+		if (this.session.isClosed()) {
+			return; // the application ended: the session ended with it, and what the client keeps stays
+		}
+		this.forgetPersistentSignIn();
+	}
+
+	/**
+	 * The user signs out: the server ends the session and the persistent sign-in, and nothing of it stays here, not
+	 * even the saved cart.
+	 */
+	public void endSession() {
+		this.setSubject(null);
+		this.clientSessionStore()
+				.remove(StorageKeys.CART);
+		this.forgetPersistentSignIn();
+	}
+
+	/**
+	 * The server would not take the session an action was refused with: the user is forgotten, with the persistent
+	 * token, and goes to the login, which says why. The saved cart stays, under its user's id: the same user finds it
+	 * after signing in again, and another user's Home leaves it out. Nothing happens without a user, or once the
+	 * application ended.
+	 */
+	public void sessionLost() {
+		if (this.subject == null || this.session.isClosed()) {
+			return;
+		}
+		LOG.info("The session of user {} was lost", this.subject.getId());
+		this.setSubject(null);
+		this.forgetPersistentSignIn();
 		new LoginKeys(this)
 				.withSessionExpired(true)
 				.flip();
-		LOG.info("Signed out: the session ended");
+	}
+
+	/** Forgets the persistent token here, and ends the session with it on the server. */
+	private void forgetPersistentSignIn() {
+		this.clientPersistentStore()
+				.secure()
+				.remove(StorageKeys.AUTH_TOKEN);
+		this.session.signOut();
 	}
 
 	/**

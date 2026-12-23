@@ -22,9 +22,9 @@ public class ReceiptItem implements Serializable {
 
         var tgt = new ReceiptItem();
         tgt.id = Optional.ofNullable(src.id()).orElse(0L);
-        tgt.value = Optional.ofNullable(src.value()).orElse(0.0);
+        tgt.value = Optional.ofNullable(src.price()).orElse(0.0);
         tgt.quantity = Optional.ofNullable(src.quantity()).orElse(0);
-        tgt.description = src.description();
+        tgt.description = src.productName();
         return tgt;
     }
 

@@ -188,6 +188,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
             LOG.info("modifyQuantity.alertQuantityLimited: {}", this.scope.error.message());
         } else {
             this.scope.error.clear();
+            this.cancelErrorClear();
         }
         this.syncRows();
     }
@@ -304,6 +305,19 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
             this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runAction(() -> {
                 this.scope.error.clear();
             }), Duration.ofSeconds(3));
+        });
+    }
+
+    /**
+     * Takes back the clear an earlier message asked for: a message given after this must not go in that message's
+     * time. Once the navigation is accepted, as the timer was set.
+     */
+    private void cancelErrorClear() {
+        this.app.afterCommit(() -> {
+            if (this.pendingErrorClear != null) {
+                this.pendingErrorClear.remove();
+                this.pendingErrorClear = null;
+            }
         });
     }
 

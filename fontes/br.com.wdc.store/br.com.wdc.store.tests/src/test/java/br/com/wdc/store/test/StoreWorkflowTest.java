@@ -296,7 +296,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
                 .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
                 .receipt();
 
-        var ids = receipt.items()
+        var ids = receipt.lines()
                 .stream()
                 .map(ReceiptLine::id)
                 .toList();

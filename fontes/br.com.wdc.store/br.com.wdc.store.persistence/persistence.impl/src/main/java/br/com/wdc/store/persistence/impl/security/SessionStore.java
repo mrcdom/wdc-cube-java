@@ -110,6 +110,6 @@ final class SessionStore {
 	}
 
 	private static DSLContext dsl() {
-		return StoreDSLContext.BEAN.get();
+		return StoreDSLContext.current();
 	}
 }

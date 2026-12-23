@@ -145,7 +145,7 @@ public class DBCreate {
 
 		// the seed comes after the migrations: it already writes in the current format
 		if (this.mustResetDb && !this.skipReset) {
-			DBReset.run();
+			DBReset.run(this.connection, this.dsl.dialect());
 		}
 
 		return this;

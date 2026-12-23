@@ -26,7 +26,6 @@ import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.persistence.impl.concurrent.ScheduledExecutorAdapter;
 import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
 import br.com.wdc.store.persistence.impl.security.SessionEvents;
-import br.com.wdc.store.presentation.presenter.open.login.LoginPresenter;
 import br.com.wdc.store.scripts.codegen.GenerateOpenApi;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
@@ -135,8 +134,6 @@ public class BusinessContext {
             StoreRepositoryBootstrap.initializeSecurity(jwtSecret,
                     cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
             followUsersFromRemoteViews(cleanUp);
-
-            LoginPresenter.simulateSlowLogin(config.getBoolean("simulation.slowLogin", false));
         } catch (Exception e) {
             throw new IllegalStateException("Failed to configure store backend context", e);
         }

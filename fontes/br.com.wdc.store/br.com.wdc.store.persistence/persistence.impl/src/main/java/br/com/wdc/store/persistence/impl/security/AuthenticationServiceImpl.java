@@ -333,7 +333,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	 * its id, login, verifier and roles; {@code null} when there is no such user.
 	 */
 	private User findUser(String userName) {
-		var row = StoreDSLContext.BEAN.get()
+		var row = StoreDSLContext.current()
 				.select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES)
 				.from(EN_USER)
 				.where(EN_USER.USERNAME_KEY.eq(UserRepositoryImpl.loginKey(userName)))

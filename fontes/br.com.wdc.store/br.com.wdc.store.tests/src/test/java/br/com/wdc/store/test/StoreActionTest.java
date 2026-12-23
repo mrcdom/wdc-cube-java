@@ -177,9 +177,9 @@ public class StoreActionTest extends BaseBusinessTest {
         var purchases = purchasesOf(session);
         assertEquals(2, purchases.size());
         assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID, purchases.get(0).id());
-        assertEquals(2, purchases.get(0).items().size());
+        assertEquals(2, purchases.get(0).productNames().size());
         assertEquals(DBReset.ADMIN_FIRST_PURCHASE_ID, purchases.get(1).id());
-        assertEquals(1, purchases.get(1).items().size());
+        assertEquals(1, purchases.get(1).productNames().size());
 
         var purchaseId = session.actions().run(new PurchaseCreate()
                 .withCheckoutId("checkout-1")
@@ -192,7 +192,7 @@ public class StoreActionTest extends BaseBusinessTest {
         assertEquals(3, purchases.size());
         var latestPurchase = purchases.getFirst();
         assertEquals(purchaseId, latestPurchase.id());
-        assertEquals(2, latestPurchase.items().size());
+        assertEquals(2, latestPurchase.productNames().size());
         // The catalog's prices: one flash drive at 16.00 and two tapes at 2.67
         assertEquals(21.34, latestPurchase.total(), 0.001);
 
@@ -201,13 +201,13 @@ public class StoreActionTest extends BaseBusinessTest {
                 .receipt();
         assertNotNull(receipt);
         assertEquals(21.34, receipt.total(), 0.001);
-        assertEquals(2, receipt.items().size());
-        assertEquals(16.0, receipt.items().get(0).value(), 0.001);
-        assertEquals(Integer.valueOf(1), receipt.items().get(0).quantity());
-        assertEquals("2GB Flash Drive", receipt.items().get(0).description());
-        assertEquals(2.67, receipt.items().get(1).value(), 0.001);
-        assertEquals(Integer.valueOf(2), receipt.items().get(1).quantity());
-        assertEquals("Thread Seal Tape", receipt.items().get(1).description());
+        assertEquals(2, receipt.lines().size());
+        assertEquals(16.0, receipt.lines().get(0).price(), 0.001);
+        assertEquals(Integer.valueOf(1), receipt.lines().get(0).quantity());
+        assertEquals("2GB Flash Drive", receipt.lines().get(0).productName());
+        assertEquals(2.67, receipt.lines().get(1).price(), 0.001);
+        assertEquals(Integer.valueOf(2), receipt.lines().get(1).quantity());
+        assertEquals("Thread Seal Tape", receipt.lines().get(1).productName());
 
         var anotherUser = signIn("jroe");
         var notHers = assertThrows("another user's purchase is not found", ApiException.class,
