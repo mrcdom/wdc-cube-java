@@ -66,7 +66,8 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
         private final ActionParam<Long> purchaseId = path("purchaseId", ParamType.LONG, "The purchase");
 
         private Contract() {
-            super(HttpMethod.GET, "/purchases/{purchaseId}/receipt", "purchase", "Reads the receipt of a purchase",
+            super(HttpMethod.GET, "/purchases/{purchaseId}/receipt", "purchase",
+                    "The receipt of one of the caller's purchases",
                     ActionAnswer.of(Receipt.CODEC, Receipt.class), PurchaseStructs.Error.NOT_FOUND);
         }
 

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 
 import br.com.wdc.cube.backend.BackendServer.CorsSettings;
+import br.com.wdc.framework.api.ApiTiming;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 import io.javalin.http.HandlerType;
@@ -17,7 +18,8 @@ import io.javalin.http.HandlerType;
  * <p>
  * The allowed origins ({@code server.cors.allowedHosts}): an origin as the browser sends it ({@code scheme://host[:port]},
  * {@code tauri://localhost}); a host without a scheme means {@code https}; {@code *.example.org} allows the subdomains of
- * {@code example.org} (on https), not the domain itself. With {@code allowAll}, any origin is reflected.
+ * {@code example.org} (on https), not the domain itself. With {@code allowAll}, any origin may read the answers
+ * ({@code *}), and none with credentials.
  * </p>
  */
 public final class Cors {
@@ -43,11 +45,13 @@ public final class Cors {
 
     private void addHeaders(Context ctx) {
         var origin = ctx.header("Origin");
-        if (origin == null || !(settings.allowAll() ? !"null".equals(origin) : allows(origin, settings.allowedHosts()))) {
+        if (origin == null || !(settings.allowAll() || allows(origin, settings.allowedHosts()))) {
             return;
         }
-        ctx.header("Access-Control-Allow-Origin", origin);
+        ctx.header("Access-Control-Allow-Origin", settings.allowAll() ? "*" : origin);
         ctx.header("Vary", "Origin");
+        // an action's answer says what the server took: unless exposed, a page of another origin cannot read it
+        ctx.header("Access-Control-Expose-Headers", ApiTiming.SERVER_TIMING_HEADER);
         if (settings.allowCredentials()) {
             ctx.header("Access-Control-Allow-Credentials", "true");
         }

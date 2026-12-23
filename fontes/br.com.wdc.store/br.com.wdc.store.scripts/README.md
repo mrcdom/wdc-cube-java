@@ -53,6 +53,7 @@ A database made before a change of the schema is brought to it by a migration: a
 | `Migration0001Baseline` | The schema as it was when the log came in. A database made before the log may be of any earlier version: its one step makes what it lacks — the passwords stored as MD5 digests become SCRAM-SHA-256 verifiers of the same password (the column widened if needed; a value that is neither is left, with a warning), the login key unique whatever the case (a start with two logins that are the same one stops, naming them, changing nothing), `EN_PRODUCT.NAME` compared as written on H2, an index on each foreign key, the session's login as wide as the user's, `EN_PURCHASE.CHECKOUT_ID` unique per user (ADR 0052), `CUSTOMER` as the default role |
 | `Migration0002SessionWithoutKeyPair` | `EN_USER_SESSION` without `PUBLIC_KEY` and `PRIVATE_KEY`: a session holds no key pair (ADR 0059); the sessions stay |
 | `Migration0003UserForeignKeys` | `EN_USER_SESSION` and `EN_PERSISTENT_LOGIN` refer to `EN_USER`; the rows of users no longer there are removed first |
+| `Migration0004LoginKeyWidth` | `EN_USER.USERNAME_KEY` is 510 wide, twice the login's: lower case can be longer than the text it comes from |
 
 A new change of the schema: change the table's DDL in `DBCreate`, write the migration that brings an existing database to the same result and add it at the end of `migrations()`, and regenerate the jOOQ classes.
 

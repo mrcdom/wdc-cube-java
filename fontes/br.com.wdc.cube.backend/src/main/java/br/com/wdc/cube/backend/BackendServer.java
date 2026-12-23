@@ -61,10 +61,20 @@ public class BackendServer {
             "http://localhost:8080", "http://store-wdc.localhost:8080");
 
     /**
-     * Resolved CORS policy. When {@code allowAll} is {@code true} any origin is reflected
-     * (suitable for development); otherwise only {@code allowedHosts} get the CORS headers ({@link Cors}).
+     * Resolved CORS policy. When {@code allowAll} is {@code true} any origin may read the answers ({@code *}, for
+     * development), and none with credentials: a page of any site could otherwise act as the user. Otherwise only
+     * {@code allowedHosts} get the CORS headers ({@link Cors}).
+     *
+     * @throws IllegalArgumentException for {@code allowAll} with {@code allowCredentials}
      */
     public record CorsSettings(boolean allowAll, List<String> allowedHosts, boolean allowCredentials) {
+        public CorsSettings {
+            if (allowAll && allowCredentials) {
+                throw new IllegalArgumentException("server.cors.allowAll does not combine with "
+                        + "server.cors.allowCredentials: any site's page could act as the user");
+            }
+        }
+
         public static CorsSettings defaults() {
             return new CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true);
         }
@@ -124,7 +134,7 @@ public class BackendServer {
 
             // CORS, from config (server.cors.*): an allowed origin gets the headers, another is served without them
             if (corsSettings.allowAll()) {
-                LOG.info("CORS: reflecting any client origin (server.cors.allowAll=true)");
+                LOG.info("CORS: any origin, without credentials (server.cors.allowAll=true)");
             } else {
                 LOG.info("CORS: allowed origins {}", corsSettings.allowedHosts());
             }
@@ -368,15 +378,17 @@ public class BackendServer {
     /**
      * Resolves the CORS policy from configuration (section {@code [server]}):
      * <ul>
-     * <li>{@code cors.allowAll} — when {@code true}, any origin is reflected (development). Default {@code false}.</li>
+     * <li>{@code cors.allowAll} — when {@code true}, any origin may read the answers, without credentials
+     * (development). Default {@code false}.</li>
      * <li>{@code cors.allowedHosts} — comma-separated allowlist used when {@code allowAll} is {@code false}.
      * When absent/blank, falls back to {@link #DEFAULT_ALLOWED_HOSTS}.</li>
-     * <li>{@code cors.allowCredentials} — whether to allow cookies/auth headers cross-origin. Default {@code true}.</li>
+     * <li>{@code cors.allowCredentials} — whether to allow cookies/auth headers cross-origin. Default {@code true},
+     * and {@code false} with {@code allowAll}, which refuses it.</li>
      * </ul>
      */
     static CorsSettings resolveCorsSettings(AppConfig config) {
         boolean allowAll = config.getBoolean("server.cors.allowAll", false);
-        boolean allowCredentials = config.getBoolean("server.cors.allowCredentials", true);
+        boolean allowCredentials = config.getBoolean("server.cors.allowCredentials", !allowAll);
         List<String> allowedHosts = parseHostList(config.get("server.cors.allowedHosts"), DEFAULT_ALLOWED_HOSTS);
         return new CorsSettings(allowAll, allowedHosts, allowCredentials);
     }

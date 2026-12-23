@@ -14,7 +14,12 @@ import java.util.Map;
 
 import javax.imageio.ImageIO;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiErrorBody;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.server.DatabaseOutage;
 import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.domain.exception.NotFoundException;
 import br.com.wdc.store.domain.product.ProductRepository;
 import io.javalin.config.JavalinConfig;
@@ -34,8 +39,10 @@ import io.javalin.http.Context;
  * here by the digest of the original it came from, so an image that changed is scaled again.
  * </p>
  * <p>
- * {@code 204} when the product has no image, {@code 404} when there is no such product, {@code 400} when the address
- * names no product number or the size is not a number.
+ * {@code 204} when the product has no image. A failure has its code, in an {@link ApiErrorBody}: {@code 400}
+ * ({@code api.INVALID_INPUT}) when the address names no product number or the size is not a number, {@code 404}
+ * ({@code api.NOT_FOUND}) when there is no such product, {@code 503} ({@code api.UNAVAILABLE}) when the database is out
+ * of reach, {@code 500} ({@code api.INTERNAL}) otherwise.
  * </p>
  */
 public class ImageController {
@@ -87,12 +94,17 @@ public class ImageController {
 
     protected void handle(Context ctx) {
         long productId;
-        Integer size;
         try {
             productId = Long.parseLong(ctx.pathParam("productId"));
+        } catch (NumberFormatException e) {
+            fail(ctx, new ApiException(Api.Error.INVALID_INPUT, "The address names no product number", Map.of()));
+            return;
+        }
+        Integer size;
+        try {
             size = sizeOf(ctx.queryParam("size"));
         } catch (NumberFormatException e) {
-            ctx.status(400);
+            fail(ctx, new ApiException(Api.Error.INVALID_INPUT, "size is not a number", Map.of()));
             return;
         }
 
@@ -100,11 +112,16 @@ public class ImageController {
         try {
             original = images.of(productId);
         } catch (NotFoundException noProduct) {
-            ctx.status(404);
+            fail(ctx, new ApiException(Api.Error.NOT_FOUND));
             return;
         } catch (RuntimeException caught) {
-            LOG.error("Reading the image of product " + productId, caught);
-            ctx.status(500);
+            if (DatabaseOutage.isOutage(caught)) {
+                LOG.warn("Reading the image of product " + productId + ": the data is out of reach", caught);
+                fail(ctx, new ApiException(Api.Error.UNAVAILABLE));
+            } else {
+                LOG.error("Reading the image of product " + productId, caught);
+                fail(ctx, new ApiException(Api.Error.INTERNAL));
+            }
             return;
         }
 
@@ -122,6 +139,17 @@ public class ImageController {
         }
         ctx.contentType("image/png");
         ctx.result(served.bytes());
+    }
+
+    /** Answers {@code failure}'s status, with its code and text as an action's failure has them. */
+    private static void fail(Context ctx, ApiException failure) {
+        var out = new JsonStreamWriter();
+        ApiErrorBody.CODEC.write(out, ApiErrorBody.of(failure));
+        ctx.status(failure.error()
+                .status());
+        ctx.header("Cache-Control", "no-store");
+        ctx.contentType("application/json");
+        ctx.result(out.result());
     }
 
     /** The size asked for, brought into {@value #MIN_SIZE}..{@value #MAX_SIZE}; {@code null} when none. */

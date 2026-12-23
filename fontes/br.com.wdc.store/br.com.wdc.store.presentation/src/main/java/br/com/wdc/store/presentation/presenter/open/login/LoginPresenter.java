@@ -73,8 +73,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
                 this.alertTooManySignIns(caught);
             } else if (caught.is(Api.Error.UNAVAILABLE)) {
                 this.alertDatabaseIsOffline();
-            } else if (caught.is(Api.Error.FORBIDDEN)) {
-                this.alertAccessDenied(caught);
             } else {
                 this.alertConnectionError(caught);
             }
@@ -131,12 +129,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     private void alertDatabaseIsOffline() {
         scope.error.set(4, Messages.errorDatabaseOffline());
-    }
-
-    private void alertAccessDenied(ApiException caught) {
-        scope.error.set(6, Messages.errorAccessDenied(caught.getMessage()));
-
-        LOG.warn("Access denied: {}", caught.getMessage());
     }
 
     private void alertTooManySignIns(ApiException caught) {

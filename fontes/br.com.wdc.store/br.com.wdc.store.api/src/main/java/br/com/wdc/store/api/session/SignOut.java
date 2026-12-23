@@ -72,7 +72,8 @@ public final class SignOut implements ApiAction<SignOut.Outcome> {
         private final ActionBody<Tokens> tokens = body(Tokens.CODEC, Tokens.class, null);
 
         private Contract() {
-            super(HttpMethod.POST, "/auth/logout", "session", "Ends a session", ActionAnswer.none());
+            super(HttpMethod.POST, "/auth/logout", "session",
+                    "Ends a session and the persistent sign-in it came from", ActionAnswer.none());
             markPublic();
         }
 

@@ -64,7 +64,8 @@ public final class ProductPricesQuery implements ApiAction<ProductPricesQuery.Ou
         private final ActionParam<List<Long>> productId = queryList("productId", ParamType.LONG, "The products");
 
         private Contract() {
-            super(HttpMethod.GET, "/products/prices", "product", "Reads what products cost now",
+            super(HttpMethod.GET, "/products/prices", "product",
+                    "What the products cost now; a product that is not there left the catalog",
                     ActionAnswer.listOf(ProductPrice.CODEC, ProductPrice.class));
         }
 

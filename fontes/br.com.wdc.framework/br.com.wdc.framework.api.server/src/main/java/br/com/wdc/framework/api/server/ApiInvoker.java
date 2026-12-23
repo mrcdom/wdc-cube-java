@@ -84,7 +84,8 @@ public final class ApiInvoker {
      *
      * @param contract      the contract of the action
      * @param action        the action, with the values of its request
-     * @param caller        the signed-in user, resolved from the session; {@code null} for none
+     * @param caller        the signed-in user, resolved from the session; {@code null} for none. A public action is
+     *                      run with none, whoever calls it
      * @param clientAddress the address of whoever called over REST; {@code null} in the same process
      * @return the answer: its body, the headers the implementation put, and how long it took
      * @throws ApiException an expected failure, as the class tells; {@link Api.Error#SESSION_EXPIRED} for an action
@@ -99,7 +100,7 @@ public final class ApiInvoker {
         if (implementation == null) {
             throw new IllegalStateException(contract + " has no implementation");
         }
-        var context = new ApiContext(caller, clientAddress);
+        var context = new ApiContext(contract.isPublic() ? null : caller, clientAddress);
         var started = System.nanoTime();
         try {
             Object body;

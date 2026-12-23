@@ -305,7 +305,7 @@ Every Java host starts from an explicit **work directory**, given by `--workdir=
 # port = 8080    # Javalin only
 
 [security]
-# jwt.secret = "..."   # at least 32 bytes; when absent, the backend generates one into application.local.toml
+# jwt.secret = "..."   # at least 32 bytes; when absent, the backend generates one into config/jwt.secret
 
 [management]
 # token = "..."   # enables GET /metrics (Prometheus format), with Authorization: Bearer <token>
@@ -375,7 +375,7 @@ A change of a user's login, password or roles, or the user's deletion, ends the 
 jwt.secret = "your-secret-key-here"
 ```
 
-A configured `jwt.secret` is the one used, and one shorter than 32 bytes stops the start. With none, the backend generates a random one on its first start, writes it into `config/application.local.toml` (not committed) with a warning in the log, and reads it there on the next starts. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
+A configured `jwt.secret` is the one used, and one shorter than 32 bytes stops the start. With none, the backend generates a random one on its first start (48 bytes, in Base64), keeps it in `config/jwt.secret` (not committed, readable by its owner only) with a warning in the log, and reads it there on the next starts; two starts at once keep the same one. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
 
 ## Cube MVP Pattern
 

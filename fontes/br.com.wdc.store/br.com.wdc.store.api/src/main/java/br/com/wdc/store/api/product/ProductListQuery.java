@@ -11,6 +11,7 @@ import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.ParamType;
+import br.com.wdc.store.api.StoreApi;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 
 /**
@@ -57,10 +58,12 @@ public final class ProductListQuery implements ApiAction<ProductListQuery.Outcom
     /** {@code GET /products}. */
     public static final class Contract extends ActionContract<ProductListQuery, List<ProductItem>, Outcome> {
 
-        private final ActionParam<Integer> limit = query("limit", ParamType.INT, "How many products at most");
+        private final ActionParam<Integer> limit = query("limit", ParamType.INT,
+                "At most this many, 1 to " + StoreApi.MAX_ROWS + "; " + StoreApi.MAX_ROWS + " when absent").atLeast(1)
+                .atMost(StoreApi.MAX_ROWS);
 
         private Contract() {
-            super(HttpMethod.GET, "/products", "product", "Lists the products by name",
+            super(HttpMethod.GET, "/products", "product", "The products by name, without their descriptions",
                     ActionAnswer.listOf(ProductItem.CODEC, ProductItem.class));
         }
 

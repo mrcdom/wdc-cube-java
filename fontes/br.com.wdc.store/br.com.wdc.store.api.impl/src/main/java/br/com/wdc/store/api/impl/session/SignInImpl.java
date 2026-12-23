@@ -12,9 +12,15 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn;
  */
 public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnTransactions {
 
+    private final AddressRateLimit addressLimit;
+
+    SignInImpl(AddressRateLimit addressLimit) {
+        this.addressLimit = addressLimit;
+    }
+
     @Override
     public SignedIn run(SignIn action, ApiContext context) {
-        AddressRateLimit.AUTH.check(context.clientAddress());
+        this.addressLimit.check(context.clientAddress());
         var credentials = action.credentials();
         // the client keeps the user signed in: the persistent token is made for what the proof was checked against
         return Sessions.signedIn(Sessions.service()

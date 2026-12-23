@@ -95,7 +95,7 @@
   "apiError.api.internal": "Algo deu errado no servidor.",
   "apiError.product.notFound": "Este produto não existe.",
   "apiError.product.invalidPrice": "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
-  "apiError.purchase.invalidItem": "Uma linha da compra não tem produto, ou tem quantidade menor que 1.",
+  "apiError.purchase.invalidItem": "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.",
   "apiError.purchase.productNotFound": "Um produto da compra não existe.",
   "apiError.purchase.notFound": "Esta compra não foi encontrada.",
   "apiError.session.invalidCredentials": "O usuário ou a senha está errado.",

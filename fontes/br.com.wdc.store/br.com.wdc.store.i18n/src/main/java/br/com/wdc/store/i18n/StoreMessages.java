@@ -167,7 +167,7 @@ public final class StoreMessages {
         enus.put(API_ERROR_API_UNAVAILABLE, "The service is unavailable now. Try again in a moment.");
         enus.put(API_ERROR_PRODUCT_INVALID_PRICE, "The price must be more than zero, at most one million dollars, in whole cents.");
         enus.put(API_ERROR_PRODUCT_NOT_FOUND, "This product does not exist.");
-        enus.put(API_ERROR_PURCHASE_INVALID_ITEM, "A line of the purchase has no product, or a quantity under 1.");
+        enus.put(API_ERROR_PURCHASE_INVALID_ITEM, "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.");
         enus.put(API_ERROR_PURCHASE_NOT_FOUND, "This purchase was not found.");
         enus.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "A product of the purchase does not exist.");
         enus.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "The user name or the password is wrong.");
@@ -299,7 +299,7 @@ public final class StoreMessages {
         ptbr.put(API_ERROR_API_UNAVAILABLE, "O servi\u00e7o est\u00e1 indispon\u00edvel agora. Tente de novo em instantes.");
         ptbr.put(API_ERROR_PRODUCT_INVALID_PRICE, "O pre\u00e7o deve ser maior que zero, no m\u00e1ximo um milh\u00e3o de d\u00f3lares, em centavos inteiros.");
         ptbr.put(API_ERROR_PRODUCT_NOT_FOUND, "Este produto n\u00e3o existe.");
-        ptbr.put(API_ERROR_PURCHASE_INVALID_ITEM, "Uma linha da compra n\u00e3o tem produto, ou tem quantidade menor que 1.");
+        ptbr.put(API_ERROR_PURCHASE_INVALID_ITEM, "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.");
         ptbr.put(API_ERROR_PURCHASE_NOT_FOUND, "Esta compra n\u00e3o foi encontrada.");
         ptbr.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "Um produto da compra n\u00e3o existe.");
         ptbr.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "O usu\u00e1rio ou a senha est\u00e1 errado.");

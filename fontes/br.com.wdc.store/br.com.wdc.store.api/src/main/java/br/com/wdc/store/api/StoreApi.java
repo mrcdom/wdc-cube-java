@@ -28,6 +28,9 @@ import br.com.wdc.store.api.session.SignOut;
  */
 public final class StoreApi {
 
+    /** The most rows a list action answers: the cap the server's reads have (its {@code RowCap.MAX_ROWS}). */
+    public static final int MAX_ROWS = 1000;
+
     /** Every action, for the server to serve and to check it does each. */
     public static final List<ActionContract<?, ?, ?>> ALL = List.of(
             ProductListQuery.CONTRACT,

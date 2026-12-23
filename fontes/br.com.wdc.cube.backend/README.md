@@ -81,7 +81,7 @@ peers = ["ws://store-a:8080", "ws://store-b:8080"]
 What the instances share, what each keeps in memory and how to route them: [running-several-instances.md](../../docs/running-several-instances.md); a compose setup with two instances: [br.com.wdc.store.docker](../br.com.wdc.store/br.com.wdc.store.docker/README.md).
 
 ### CORS
-Configured in `[server]`: `cors.allowAll` reflects any origin (development); otherwise only the origins in `cors.allowedHosts` get the CORS headers (`Cors`) — `scheme://host[:port]` as the browser sends it, a host without a scheme meaning https, `*.example.org` for its subdomains. A request from another origin is served without them, not refused: the browser keeps the response from that page. `cors.allowCredentials` defaults to `true`. A request whose `Origin` names the host and port it was sent to is the server's own and needs no entry (`SameOriginFilter`): a page served here loads its scripts and calls the API at whatever address the server is reached, behind a proxy included.
+Configured in `[server]`: `cors.allowAll` lets any origin read the answers (`*`, development), without credentials — the two together stop the start; otherwise only the origins in `cors.allowedHosts` get the CORS headers (`Cors`) — `scheme://host[:port]` as the browser sends it, a host without a scheme meaning https, `*.example.org` for its subdomains. A request from another origin is served without them, not refused: the browser keeps the response from that page. `cors.allowCredentials` defaults to `true` (`false` with `allowAll`). The answers expose `Server-Timing` to the pages allowed. A request whose `Origin` names the host and port it was sent to is the server's own and needs no entry (`SameOriginFilter`): a page served here loads its scripts and calls the API at whatever address the server is reached, behind a proxy included.
 
 ### Development mode
 With `server.devMode = true`, the server registers the development endpoints: live reload (`/__dev/ws`, `/__dev/notify`), database reset, heap and GC.
@@ -142,7 +142,7 @@ Environment="SERVER_PORT=8080"
 
 ## Security
 
-`[security] jwt.secret` signs the sessions, and every action but the public ones needs a session. A configured one is the one used, and a weak one stops the start (`StoreConfig.requireJwtSecret`); with none, the backend generates a random one on its first start (`supports.JwtSecretSupport`: 32 bytes from `SecureRandom`, in hex), writes it into `config/application.local.toml`, which git ignores, logs a warning saying so, and reads it there on the next starts. With `[cluster] peers` none is generated: the instances of a mesh all need the same one, and the backend does not start without it.
+`[security] jwt.secret` signs the sessions, and every action but the public ones needs a session. A configured one is the one used, and a weak one stops the start (`StoreConfig.requireJwtSecret`); with none, the backend generates a random one on its first start (`supports.JwtSecretSupport`: 48 bytes from `SecureRandom`, in Base64), keeps it in `config/jwt.secret`, which git ignores and only its owner may read, logs a warning saying so, and reads it there on the next starts. The file appears whole and only once: two starts at once keep the one written first. With `[cluster] peers` none is generated: the instances of a mesh all need the same one, and the backend does not start without it.
 
 ### Authentication Flow
 

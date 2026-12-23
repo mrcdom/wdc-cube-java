@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.ActionRequest;
@@ -70,26 +71,33 @@ public final class ApiDispatcher {
             var path = request.path() == null || request.path().isEmpty() ? "/" : request.path();
             Route found = null;
             Map<String, String> variables = null;
-            var routeMatched = false;
+            var allowed = new TreeSet<String>();
             for (var route : routes) {
                 var values = route.pattern().match(path);
                 if (values == null) {
                     continue;
                 }
-                routeMatched = true;
+                allowed.add(route.contract().method().name());
                 if (route.contract().method().name().equalsIgnoreCase(request.method())
                         && (found == null || route.pattern().variables() < found.pattern().variables())) {
                     found = route;
                     variables = values;
                 }
             }
+            if (found == null && !allowed.isEmpty()) {
+                // the methods the path has, as HTTP asks of a 405
+                var refused = failureOf(new ApiException(Api.Error.METHOD_NOT_ALLOWED));
+                var headers = new LinkedHashMap<String, String>(refused.headers());
+                headers.put("Allow", String.join(", ", allowed));
+                return new ApiResponse(refused.status(), refused.contentType(), refused.body(), headers);
+            }
             if (found == null) {
-                throw new ApiException(routeMatched ? Api.Error.METHOD_NOT_ALLOWED : Api.Error.NOT_FOUND);
+                throw new ApiException(Api.Error.NOT_FOUND);
             }
             var contract = found.contract();
 
-            // who is asking comes before what is asked
-            var token = tokenOf(request);
+            // who is asking comes before what is asked; a public action has no user, whatever token comes with it
+            var token = contract.isPublic() ? null : tokenOf(request);
             if (token == null && !contract.isPublic()) {
                 throw new ApiException(Api.Error.SESSION_EXPIRED);
             }

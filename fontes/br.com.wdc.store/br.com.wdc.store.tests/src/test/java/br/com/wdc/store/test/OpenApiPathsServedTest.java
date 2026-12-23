@@ -44,9 +44,15 @@ public class OpenApiPathsServedTest {
         // without a token, and signed in (so the request itself is judged)
         for (var token : new String[] { null, admin.session().accessToken() }) {
             for (var path : spec.getAsJsonObject("paths").entrySet()) {
+                // a path outside the API names its own server (the products' image): the backend serves it, and
+                // ImageControllerTest checks it there
+                var item = path.getValue().getAsJsonObject();
+                if (item.has("servers")) {
+                    continue;
+                }
                 var url = env.baseUrl() + "/api" + path.getKey().replaceAll("\\{[^}]+}",
                         String.valueOf(DBReset.COFFEE_MAKER_ID));
-                for (var operation : path.getValue().getAsJsonObject().entrySet()) {
+                for (var operation : item.entrySet()) {
                     var method = operation.getKey();
                     var body = HttpRequest.BodyPublishers.ofString("{}");
                     var request = HttpRequest.newBuilder(URI.create(url))

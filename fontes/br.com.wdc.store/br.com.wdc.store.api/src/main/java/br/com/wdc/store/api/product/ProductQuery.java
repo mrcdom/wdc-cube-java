@@ -58,7 +58,7 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
         private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
 
         private Contract() {
-            super(HttpMethod.GET, "/products/{productId}", "product", "Reads a product",
+            super(HttpMethod.GET, "/products/{productId}", "product", "One product, with its description",
                     ActionAnswer.of(ProductItem.CODEC, ProductItem.class), ProductStructs.Error.NOT_FOUND);
         }
 

@@ -670,13 +670,36 @@ public class ApiRoundTripTest {
     @Test
     public void whatTheRequestGetsWrong() {
         assertEquals(404, dispatcher.dispatch(request("GET", "/nothing", Map.of(), null, null)).status());
-        assertEquals(405, dispatcher.dispatch(request("PUT", "/items", Map.of(), null, null)).status());
+        var notAllowed = dispatcher.dispatch(request("PUT", "/items", Map.of(), null, null));
+        assertEquals(405, notAllowed.status());
+        assertEquals("the methods the path has", "GET, POST", notAllowed.headers().get("Allow"));
+        assertTrue(new String(notAllowed.body(), StandardCharsets.UTF_8).contains("api.METHOD_NOT_ALLOWED"));
         var notANumber = dispatcher.dispatch(request("GET", "/items/abc", Map.of(), null, null));
         assertEquals(400, notANumber.status());
         assertTrue(new String(notANumber.body(), StandardCharsets.UTF_8).contains("api.INVALID_INPUT"));
         assertEquals(400, dispatcher.dispatch(request("POST", "/items", Map.of(), "{".getBytes(), null)).status());
         assertEquals(400, dispatcher.dispatch(request("GET", "/items", Map.of("limit", List.of("1", "2")), null,
                 null)).status());
+        var underItsLeast = dispatcher.dispatch(request("GET", "/items", Map.of("limit", List.of("-1")), null, null));
+        assertEquals("a parameter out of its bounds", 400, underItsLeast.status());
+        assertTrue(new String(underItsLeast.body(), StandardCharsets.UTF_8).contains("limit is at least 0"));
+        assertEquals(200, dispatcher.dispatch(request("GET", "/items", Map.of("limit", List.of("0")), null, null))
+                .status());
+    }
+
+    @Test
+    public void aBoundIsOnlyForANumber() {
+        var name = ItemSearch.CONTRACT.params()
+                .get(0);
+        assertEquals("name", name.name());
+        assertThrows(IllegalArgumentException.class, () -> name.atLeast(1));
+        assertNull("refused before it was taken", name.minimum());
+    }
+
+    @Test
+    public void aPublicAction_hasNoUser_evenWithAToken() {
+        var signedIn = dispatcher.dispatch(request("GET", "/items/3/image", Map.of(), null, null));
+        assertEquals("the implementation saw no user", 200, signedIn.status());
     }
 
     @Test

@@ -8,9 +8,15 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 /** Whoever holds the refresh token of a session that has not ended gets a new access token. */
 public final class SessionRenewImpl implements ApiImpl<SessionRenew, SignedIn>, ApiImpl.OwnTransactions {
 
+    private final AddressRateLimit addressLimit;
+
+    SessionRenewImpl(AddressRateLimit addressLimit) {
+        this.addressLimit = addressLimit;
+    }
+
     @Override
     public SignedIn run(SessionRenew action, ApiContext context) {
-        AddressRateLimit.AUTH.check(context.clientAddress());
+        this.addressLimit.check(context.clientAddress());
         return Sessions.signedIn(Sessions.service()
                 .refresh(action.refreshToken()
                         .token()));

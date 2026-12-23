@@ -11,8 +11,8 @@ public final class PurchaseStructs {
     /** The failures of the actions on purchases. */
     public enum Error implements ApiError {
 
-        /** A line has no product, or a quantity under 1. */
-        INVALID_ITEM(400, "A line of the purchase has no product, or a quantity under 1."),
+        /** No line, more than 1000, or a line with no product or a quantity under 1. */
+        INVALID_ITEM(400, "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1."),
 
         /** A product of the purchase does not exist. */
         PRODUCT_NOT_FOUND(404, "A product of the purchase does not exist."),

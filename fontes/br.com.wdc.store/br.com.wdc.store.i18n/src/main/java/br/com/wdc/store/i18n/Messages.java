@@ -78,7 +78,7 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_PRODUCT_NOT_FOUND);
     }
 
-    /** A line of the purchase has no product, or a quantity under 1. */
+    /** A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1. */
     public static Message apiErrorPurchaseInvalidItem() {
         return Message.of(StoreMessages.API_ERROR_PURCHASE_INVALID_ITEM);
     }

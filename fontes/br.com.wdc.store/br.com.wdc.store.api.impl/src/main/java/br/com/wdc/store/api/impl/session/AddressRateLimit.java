@@ -22,9 +22,6 @@ import br.com.wdc.store.domain.StoreConfig;
  */
 final class AddressRateLimit {
 
-    static final AddressRateLimit AUTH = new AddressRateLimit(StoreConfig::getAuthRequestsPerMinute,
-            Clock.systemUTC());
-
     private static final long MINUTE = 60_000L;
 
     private static final class Window {
@@ -41,6 +38,11 @@ final class AddressRateLimit {
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
     /** The minute of the last cleanup; older windows go on the first count of a new minute. */
     private final AtomicLong cleaned = new AtomicLong(Long.MIN_VALUE);
+
+    /** The sign-ins' own, at {@code [security] auth.requestsPerMinute}: one per registry, as each server has its own. */
+    static AddressRateLimit forSignIns() {
+        return new AddressRateLimit(StoreConfig::getAuthRequestsPerMinute, Clock.systemUTC());
+    }
 
     /** @param perMinute the limit, read on each count; {@code <= 0}: no limit */
     AddressRateLimit(IntSupplier perMinute, Clock clock) {

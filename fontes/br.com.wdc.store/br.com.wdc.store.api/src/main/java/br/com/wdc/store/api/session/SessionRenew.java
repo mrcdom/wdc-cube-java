@@ -61,7 +61,8 @@ public final class SessionRenew implements ApiAction<SessionRenew.Outcome> {
                 "The refresh token");
 
         private Contract() {
-            super(HttpMethod.POST, "/auth/refresh", "session", "Renews the access token",
+            super(HttpMethod.POST, "/auth/refresh", "session",
+                    "Renews a session whose access token expired; the refresh token is replaced",
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
             markPublic();

@@ -11,9 +11,15 @@ import br.com.wdc.store.api.session.SignInChallenge;
  */
 public final class SignInChallengeImpl implements ApiImpl<SignInChallenge, Challenge>, ApiImpl.OwnTransactions {
 
+    private final AddressRateLimit addressLimit;
+
+    SignInChallengeImpl(AddressRateLimit addressLimit) {
+        this.addressLimit = addressLimit;
+    }
+
     @Override
     public Challenge run(SignInChallenge action, ApiContext context) {
-        AddressRateLimit.AUTH.check(context.clientAddress());
+        this.addressLimit.check(context.clientAddress());
         var userName = action.user()
                 .userName();
         var challenge = Sessions.service()

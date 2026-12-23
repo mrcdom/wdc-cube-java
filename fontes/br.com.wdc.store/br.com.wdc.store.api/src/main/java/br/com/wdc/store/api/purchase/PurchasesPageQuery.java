@@ -18,6 +18,7 @@ import br.com.wdc.framework.api.ParamType;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import io.swagger.v3.oas.annotations.media.Schema;
+import br.com.wdc.store.api.StoreApi;
 
 /**
  * A page of the signed-in user's purchases, the most recent first.
@@ -74,12 +75,15 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
     /** {@code GET /purchases?page=0&pageSize=10}. */
     public static final class Contract extends ActionContract<PurchasesPageQuery, PurchasePage, Outcome> {
 
-        private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0").atLeast(0);
+        private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent")
+                .atLeast(0);
         private final ActionParam<Integer> pageSize = query("pageSize", ParamType.INT,
-                "How many purchases a page has").atLeast(1);
+                "How many purchases a page has, 1 to " + StoreApi.MAX_ROWS + "; 10 when absent").atLeast(1)
+                .atMost(StoreApi.MAX_ROWS);
 
         private Contract() {
-            super(HttpMethod.GET, "/purchases", "purchase", "Lists the signed-in user's purchases",
+            super(HttpMethod.GET, "/purchases", "purchase",
+                    "One page of the caller's purchases, from the most recent to the oldest",
                     ActionAnswer.of(PurchasePage.CODEC, PurchasePage.class));
         }
 

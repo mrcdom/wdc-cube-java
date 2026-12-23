@@ -103,6 +103,7 @@ public class SchemaMigrationTest {
         execute(connection, "ALTER TABLE EN_PERSISTENT_LOGIN DROP CONSTRAINT FK_PERSISTENT_LOGIN_USER");
         execute(connection, "ALTER TABLE EN_USER_SESSION ADD COLUMN PUBLIC_KEY VARCHAR(1000)");
         execute(connection, "ALTER TABLE EN_USER_SESSION ADD COLUMN PRIVATE_KEY VARCHAR(4000)");
+        execute(connection, "ALTER TABLE EN_USER ALTER COLUMN USERNAME_KEY SET DATA TYPE VARCHAR(255)");
         execute(connection, userOf(1, "jdoe"));
         execute(connection, sessionOf(1, "kept"));
         execute(connection, persistentSignInOf(1, "kept"));
@@ -126,6 +127,9 @@ public class SchemaMigrationTest {
         assertEquals(List.of("kept"), column(connection, "SELECT TOKEN_HASH FROM EN_PERSISTENT_LOGIN"));
         assertThrows(SQLException.class, () -> execute(connection, sessionOf(2, "again")));
         assertThrows(SQLException.class, () -> execute(connection, persistentSignInOf(2, "again")));
+        assertEquals("the login's key is twice the login's width", "510", single(connection, "SELECT "
+                + "CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'EN_USER' AND "
+                + "COLUMN_NAME = 'USERNAME_KEY'"));
     }
 
     @Test

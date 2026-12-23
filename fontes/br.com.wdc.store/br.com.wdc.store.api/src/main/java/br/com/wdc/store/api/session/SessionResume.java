@@ -60,7 +60,8 @@ public final class SessionResume implements ApiAction<SessionResume.Outcome> {
                 "The persistent token");
 
         private Contract() {
-            super(HttpMethod.POST, "/auth/resume", "session", "Starts a session again",
+            super(HttpMethod.POST, "/auth/resume", "session",
+                    "Opens a new session with the persistent token of an earlier sign-in",
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
             markPublic();

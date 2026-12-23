@@ -2,24 +2,27 @@
   "openapi" : "3.0.1",
   "info" : {
     "title" : "WDC Store API",
-    "description" : "The actions of the WDC Store: each one a route, with what it takes and what it gives back. The presenters call the same actions, in the server's process or over this API.\n\n**Session**: sign in with `POST /auth/challenge` and then `POST /auth/login` (SCRAM-SHA-256: the password never leaves the client), and send the access token as `Authorization: Bearer`. When the server refuses it as expired (`401`, `api.SESSION_EXPIRED`), renew it with `POST /auth/refresh`.\n\n**Failures**: every failure answers its status and an `ApiErrorBody`, whose `code` (`subject.NAME`) says what failed.\n\n**Writes**: a write that carries `X-Request-Id` is carried out once per id, however many times it arrives.\n",
+    "description" : "The WDC Store's actions: each a use case, at a route of its own under `/api` (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them — the apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}` (`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones (`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`, `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included (`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call again), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and address (and, without a token, body), so a call your HTTP client sends again gets the first one's answer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.\n\n**Security.** The server always runs with a JWT secret: every action requires `Authorization: Bearer <accessToken>`, except the session's, which give the token (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it), and the product image. An action for some roles only says which in its summary, and refuses anyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without it, with a key the server makes once and keeps in its work directory: security is always on.\n",
     "version" : "1.0.0"
   },
   "servers" : [ {
     "url" : "/api"
   } ],
   "tags" : [ {
-    "name" : "product"
+    "name" : "product",
+    "description" : "The catalog, as the presentation reads it, the products' images, and the change of a price, which only the roles ADMIN and MANAGER may make."
   }, {
-    "name" : "purchase"
+    "name" : "purchase",
+    "description" : "The caller's purchases: the statement, a receipt, a checkout."
   }, {
-    "name" : "session"
+    "name" : "session",
+    "description" : "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for."
   } ],
   "paths" : {
     "/auth/challenge" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Starts a sign-in",
+        "summary" : "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
         "operationId" : "SignInChallenge",
         "requestBody" : {
           "description" : "Who signs in",
@@ -107,7 +110,7 @@
     "/auth/login" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Ends a sign-in",
+        "summary" : "Signs in with the proof of a challenge, and opens a session",
         "operationId" : "SignIn",
         "requestBody" : {
           "description" : "The answer to the challenge",
@@ -195,7 +198,7 @@
     "/auth/logout" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Ends a session",
+        "summary" : "Ends a session and the persistent sign-in it came from",
         "operationId" : "SignOut",
         "requestBody" : {
           "content" : {
@@ -265,7 +268,7 @@
     "/auth/refresh" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Renews the access token",
+        "summary" : "Renews a session whose access token expired; the refresh token is replaced",
         "operationId" : "SessionRenew",
         "requestBody" : {
           "description" : "The refresh token",
@@ -353,7 +356,7 @@
     "/auth/resume" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Starts a session again",
+        "summary" : "Opens a new session with the persistent token of an earlier sign-in",
         "operationId" : "SessionResume",
         "requestBody" : {
           "description" : "The persistent token",
@@ -441,13 +444,15 @@
     "/products" : {
       "get" : {
         "tags" : [ "product" ],
-        "summary" : "Lists the products by name",
+        "summary" : "The products by name, without their descriptions",
         "operationId" : "ProductListQuery",
         "parameters" : [ {
           "name" : "limit",
           "in" : "query",
-          "description" : "How many products at most",
+          "description" : "At most this many, 1 to 1000; 1000 when absent",
           "schema" : {
+            "maximum" : 1000,
+            "minimum" : 1,
             "type" : "integer",
             "format" : "int32"
           }
@@ -523,7 +528,7 @@
     "/products/prices" : {
       "get" : {
         "tags" : [ "product" ],
-        "summary" : "Reads what products cost now",
+        "summary" : "What the products cost now; a product that is not there left the catalog",
         "operationId" : "ProductPricesQuery",
         "parameters" : [ {
           "name" : "productId",
@@ -608,7 +613,7 @@
     "/products/{productId}" : {
       "get" : {
         "tags" : [ "product" ],
-        "summary" : "Reads a product",
+        "summary" : "One product, with its description",
         "operationId" : "ProductQuery",
         "parameters" : [ {
           "name" : "productId",
@@ -698,7 +703,7 @@
     "/products/{productId}/image" : {
       "get" : {
         "tags" : [ "product" ],
-        "summary" : "Reads the picture of a product",
+        "summary" : "A product's image, as its bytes (the image route serves it to a page)",
         "operationId" : "ProductImageQuery",
         "parameters" : [ {
           "name" : "productId",
@@ -897,12 +902,12 @@
     "/purchases" : {
       "get" : {
         "tags" : [ "purchase" ],
-        "summary" : "Lists the signed-in user's purchases",
+        "summary" : "One page of the caller's purchases, from the most recent to the oldest",
         "operationId" : "PurchasesPageQuery",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
-          "description" : "The page, from 0",
+          "description" : "The page, from 0; 0 when absent",
           "schema" : {
             "minimum" : 0,
             "type" : "integer",
@@ -911,8 +916,9 @@
         }, {
           "name" : "pageSize",
           "in" : "query",
-          "description" : "How many purchases a page has",
+          "description" : "How many purchases a page has, 1 to 1000; 10 when absent",
           "schema" : {
+            "maximum" : 1000,
             "minimum" : 1,
             "type" : "integer",
             "format" : "int32"
@@ -984,7 +990,7 @@
       },
       "post" : {
         "tags" : [ "purchase" ],
-        "summary" : "Records a purchase of the signed-in user",
+        "summary" : "The caller buys the lines at what each product costs now; a checkout id already bought with answers that purchase",
         "operationId" : "PurchaseCreate",
         "requestBody" : {
           "description" : "The checkout: its id and the lines to buy",
@@ -1018,7 +1024,7 @@
             }
           },
           "400" : {
-            "description" : "`purchase.INVALID_ITEM`: A line of the purchase has no product, or a quantity under 1.\n\n`api.INVALID_INPUT`: The request has an invalid value.",
+            "description" : "`purchase.INVALID_ITEM`: A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.\n\n`api.INVALID_INPUT`: The request has an invalid value.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1086,7 +1092,7 @@
     "/purchases/{purchaseId}/receipt" : {
       "get" : {
         "tags" : [ "purchase" ],
-        "summary" : "Reads the receipt of a purchase",
+        "summary" : "The receipt of one of the caller's purchases",
         "operationId" : "ReceiptQuery",
         "parameters" : [ {
           "name" : "purchaseId",
@@ -1176,7 +1182,7 @@
     "/session" : {
       "get" : {
         "tags" : [ "session" ],
-        "summary" : "Reads the signed-in user",
+        "summary" : "Who the caller's session is for",
         "operationId" : "SessionQuery",
         "responses" : {
           "200" : {
@@ -1232,6 +1238,101 @@
           "bearer" : [ ]
         } ]
       }
+    },
+    "/image/product/{productId}.png" : {
+      "get" : {
+        "tags" : [ "product" ],
+        "summary" : "A product's image",
+        "description" : "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024; a number outside is brought into it). Revalidated by `ETag`: `If-None-Match` with the current one answers 304. Public: an `<img>` points at it.",
+        "operationId" : "productImage",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "description" : "The product",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "Pixels on the longer side, 16 to 1024; the original without it",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "If-None-Match",
+          "in" : "header",
+          "description" : "The `ETag` of the image already held",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "The image",
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "204" : {
+            "description" : "The product has no image"
+          },
+          "304" : {
+            "description" : "The image held is the current one"
+          },
+          "400" : {
+            "description" : "`api.INVALID_INPUT`: the address names no product number, or `size` is no number",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "`api.NOT_FOUND`: no such product",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "`api.INTERNAL`: anything else went wrong",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "`api.UNAVAILABLE`: the database is out of reach",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "servers" : [ {
+        "url" : "/"
+      } ]
     }
   },
   "components" : {

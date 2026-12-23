@@ -62,7 +62,8 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
         private final ActionBody<UserName> user = body(UserName.CODEC, UserName.class, "Who signs in");
 
         private Contract() {
-            super(HttpMethod.POST, "/auth/challenge", "session", "Starts a sign-in",
+            super(HttpMethod.POST, "/auth/challenge", "session",
+                    "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
                     ActionAnswer.of(Challenge.CODEC, Challenge.class), Api.Error.TOO_MANY_REQUESTS);
             markPublic();
         }

@@ -22,8 +22,8 @@ public abstract class ActionParam<T> {
     private final Location location;
     private final ParamType<?> type;
     private final String doc;
-    private String minimum;
-    private String maximum;
+    private Number minimum;
+    private Number maximum;
 
     private ActionParam(String name, Location location, ParamType<?> type, String doc) {
         this.name = Objects.requireNonNull(name, "name");
@@ -60,26 +60,55 @@ public abstract class ActionParam<T> {
         return false;
     }
 
-    /** The least value, for the API's description; {@code null} for none. */
+    /** The least value it takes, as the API's description writes it; {@code null} for none. */
     public String minimum() {
-        return minimum;
+        return minimum == null ? null : String.valueOf(minimum);
     }
 
-    /** The greatest value, for the API's description; {@code null} for none. */
+    /** The greatest value it takes, as the API's description writes it; {@code null} for none. */
     public String maximum() {
-        return maximum;
+        return maximum == null ? null : String.valueOf(maximum);
     }
 
-    /** Declares the least value, for the API's description; while the contract declares its parameters. */
+    /**
+     * Takes no number under {@code least}: the API's description says so, and a request with one is refused with
+     * {@code api.INVALID_INPUT}. Only for a parameter of a number type; while the contract declares its parameters. A
+     * call in the process that skips the contract relies on the implementation's own checks.
+     */
     public ActionParam<T> atLeast(Number least) {
-        this.minimum = String.valueOf(least);
+        requireNumber();
+        this.minimum = Objects.requireNonNull(least, "least");
         return this;
     }
 
-    /** Declares the greatest value, for the API's description; while the contract declares its parameters. */
+    /** Takes no number over {@code most}: the API's description says so, and a request with one is refused. */
     public ActionParam<T> atMost(Number most) {
-        this.maximum = String.valueOf(most);
+        requireNumber();
+        this.maximum = Objects.requireNonNull(most, "most");
         return this;
+    }
+
+    private void requireNumber() {
+        if (!"integer".equals(type.schemaType()) && !"number".equals(type.schemaType())) {
+            throw new IllegalArgumentException(name + " is not a number: it takes no bounds");
+        }
+    }
+
+    /**
+     * {@code value} read, refused when out of its bounds. Compared as a {@code double}: a bound past 2^53 is not exact,
+     * and bounds are for counts and sizes, not for ids.
+     */
+    final <V> V bounded(V value) {
+        if (!(value instanceof Number number)) {
+            return value;
+        }
+        if (minimum != null && number.doubleValue() < minimum.doubleValue()) {
+            throw ActionRequest.invalid(name + " is at least " + minimum + ": " + value);
+        }
+        if (maximum != null && number.doubleValue() > maximum.doubleValue()) {
+            throw ActionRequest.invalid(name + " is at most " + maximum + ": " + value);
+        }
+        return value;
     }
 
     abstract void write(ActionRequest request, T value);
@@ -120,7 +149,7 @@ public abstract class ActionParam<T> {
             if (text == null) {
                 throw ActionRequest.invalid(name() + " is required");
             }
-            return parse.parse(name(), text);
+            return bounded(parse.parse(name(), text));
         }
     }
 
@@ -149,7 +178,7 @@ public abstract class ActionParam<T> {
         @Override
         T read(ActionRequest request) {
             var text = request.single(this);
-            return text == null ? null : parse.parse(name(), text);
+            return text == null ? null : bounded(parse.parse(name(), text));
         }
     }
 
@@ -189,7 +218,7 @@ public abstract class ActionParam<T> {
         List<T> read(ActionRequest request) {
             var values = new ArrayList<T>();
             for (var text : request.all(this)) {
-                values.add(parse.parse(name(), text));
+                values.add(bounded(parse.parse(name(), text)));
             }
             return List.copyOf(values);
         }

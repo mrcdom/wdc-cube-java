@@ -57,7 +57,8 @@ public final class ProductImageQuery implements ApiAction<ProductImageQuery.Outc
         private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
 
         private Contract() {
-            super(HttpMethod.GET, "/products/{productId}/image", "product", "Reads the picture of a product",
+            super(HttpMethod.GET, "/products/{productId}/image", "product",
+                    "A product's image, as its bytes (the image route serves it to a page)",
                     ActionAnswer.bytes(), ProductStructs.Error.NOT_FOUND);
             markPublic();
         }

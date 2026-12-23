@@ -35,7 +35,7 @@ public final class SessionQuery implements ApiAction<SessionQuery.Outcome> {
     public static final class Contract extends ActionContract<SessionQuery, SessionUser, Outcome> {
 
         private Contract() {
-            super(HttpMethod.GET, "/session", "session", "Reads the signed-in user",
+            super(HttpMethod.GET, "/session", "session", "Who the caller's session is for",
                     ActionAnswer.of(SessionUser.CODEC, SessionUser.class));
         }
 

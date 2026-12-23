@@ -88,7 +88,8 @@ public class DBCreate {
 		return List.of(
 				new Migration0001Baseline(dsl, connection),
 				new Migration0002SessionWithoutKeyPair(dsl),
-				new Migration0003UserForeignKeys(dsl, connection));
+				new Migration0003UserForeignKeys(dsl, connection),
+				new Migration0004LoginKeyWidth(dsl));
 	}
 
 	public DBCreate run() throws SQLException {
@@ -180,7 +181,7 @@ public class DBCreate {
 				CREATE TABLE EN_USER (
 				    ID BIGINT NOT NULL,
 				    USERNAME VARCHAR(255) NOT NULL,
-				    USERNAME_KEY VARCHAR(255) NOT NULL,
+				    USERNAME_KEY VARCHAR(510) NOT NULL,
 				    PASSWORD VARCHAR(255) NOT NULL,
 				    NAME VARCHAR(255) NOT NULL,
 				    ROLES VARCHAR(255) DEFAULT 'CUSTOMER',

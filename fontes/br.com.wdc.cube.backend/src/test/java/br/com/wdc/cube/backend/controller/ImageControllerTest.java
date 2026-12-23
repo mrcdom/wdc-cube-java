@@ -24,6 +24,8 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import br.com.wdc.framework.domain.exception.NotFoundException;
+import br.com.wdc.framework.api.ApiErrorBody;
+import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 import io.javalin.Javalin;
 
 /**
@@ -49,6 +51,13 @@ public class ImageControllerTest {
         images.put(1L, png(200, 100));
         images.put(2L, null);
         app = Javalin.create(config -> ImageController.configure(config, productId -> {
+            if (productId == 9L) {
+                throw new IllegalStateException("the data", new java.sql.SQLTransientConnectionException("down",
+                        "08001"));
+            }
+            if (productId == 10L) {
+                throw new IllegalStateException("a bug");
+            }
             if (!images.containsKey(productId)) {
                 throw new NotFoundException("Product not found: " + productId);
             }
@@ -142,14 +151,28 @@ public class ImageControllerTest {
     }
 
     @Test
-    public void noSuchProduct_is404() throws Exception {
-        assertEquals(404, get("/image/product/3.png", null).statusCode());
+    public void noSuchProduct_is404_withItsCode() throws Exception {
+        assertFailure(get("/image/product/3.png", null), 404, "api.NOT_FOUND");
     }
 
     @Test
-    public void anAddressWithoutANumber_is400() throws Exception {
-        assertEquals(400, get("/image/product/abc.png", null).statusCode());
-        assertEquals(400, get("/image/product/1.png?size=big", null).statusCode());
+    public void anAddressWithoutANumber_is400_withItsCode() throws Exception {
+        assertFailure(get("/image/product/abc.png", null), 400, "api.INVALID_INPUT");
+        assertFailure(get("/image/product/1.png?size=big", null), 400, "api.INVALID_INPUT");
+    }
+
+    @Test
+    public void theDatabaseOut_is503_andAnythingElse500_eachWithItsCode() throws Exception {
+        assertFailure(get("/image/product/9.png", null), 503, "api.UNAVAILABLE");
+        assertFailure(get("/image/product/10.png", null), 500, "api.INTERNAL");
+    }
+
+    private static void assertFailure(HttpResponse<byte[]> response, int status, String code) {
+        assertEquals(status, response.statusCode());
+        assertEquals("application/json", header(response, "Content-Type"));
+        var body = ApiErrorBody.CODEC.read(new JsonStreamReader(new String(response.body(),
+                java.nio.charset.StandardCharsets.UTF_8)));
+        assertEquals(code, body.code());
     }
 
     // -------------------------------------------------------------------------

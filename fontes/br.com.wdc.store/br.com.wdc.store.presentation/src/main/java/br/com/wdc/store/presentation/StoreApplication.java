@@ -106,10 +106,12 @@ public abstract class StoreApplication extends CubeApplication {
 	 * screen offers what the user may do now (the server checks again).
 	 */
 	protected void userRenewed(SessionUser user) {
-		var current = this.subject;
-		if (current != null && Objects.equals(current.getId(), user.id())) {
-			current.setRoles(user.roles());
-		}
+		this.runAction(() -> {
+			var current = this.subject;
+			if (current != null && Objects.equals(current.getId(), user.id())) {
+				current.setRoles(user.roles());
+			}
+		});
 	}
 
 	/**

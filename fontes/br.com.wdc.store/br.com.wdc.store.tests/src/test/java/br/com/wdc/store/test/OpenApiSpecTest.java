@@ -100,7 +100,13 @@ public class OpenApiSpecTest {
         var paths = spec.getAsJsonObject("paths");
         var operations = 0;
         for (var path : paths.entrySet()) {
-            operations += path.getValue().getAsJsonObject().size();
+            var item = path.getValue().getAsJsonObject();
+            if (item.has("servers")) {
+                // outside the API: the products' image route, which is no action
+                assertEquals("/image/product/{productId}.png", path.getKey());
+                continue;
+            }
+            operations += item.size();
         }
         assertEquals("one operation per action", models.size(), operations);
 

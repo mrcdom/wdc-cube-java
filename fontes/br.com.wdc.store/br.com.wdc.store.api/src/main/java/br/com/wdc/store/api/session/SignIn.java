@@ -64,7 +64,8 @@ public final class SignIn implements ApiAction<SignIn.Outcome> {
                 "The answer to the challenge");
 
         private Contract() {
-            super(HttpMethod.POST, "/auth/login", "session", "Ends a sign-in",
+            super(HttpMethod.POST, "/auth/login", "session",
+                    "Signs in with the proof of a challenge, and opens a session",
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
             markPublic();

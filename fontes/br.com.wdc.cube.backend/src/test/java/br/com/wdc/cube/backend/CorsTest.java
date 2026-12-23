@@ -2,6 +2,7 @@ package br.com.wdc.cube.backend;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.net.URI;
@@ -106,12 +107,19 @@ public class CorsTest {
     }
 
     @Test
-    public void allowAll_reflectsAnyOrigin() throws Exception {
-        var port = start(new CorsSettings(true, List.of(), true));
+    public void allowAll_letsAnyOriginRead_withoutCredentials() throws Exception {
+        var port = start(new CorsSettings(true, List.of(), false));
 
         var response = get(port, "https://anywhere.example.com");
 
-        assertEquals("https://anywhere.example.com", header(response, "Access-Control-Allow-Origin"));
+        assertEquals("*", header(response, "Access-Control-Allow-Origin"));
+        assertEquals(null, header(response, "Access-Control-Allow-Credentials"));
+        assertEquals("Server-Timing", header(response, "Access-Control-Expose-Headers"));
+    }
+
+    @Test
+    public void allowAll_withCredentials_isRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new CorsSettings(true, List.of(), true));
     }
 
     // -------------------------------------------------------------------------

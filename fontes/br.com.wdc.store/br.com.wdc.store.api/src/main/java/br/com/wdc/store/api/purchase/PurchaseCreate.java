@@ -83,7 +83,9 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
                 "The checkout: its id and the lines to buy");
 
         private Contract() {
-            super(HttpMethod.POST, "/purchases", "purchase", "Records a purchase of the signed-in user",
+            super(HttpMethod.POST, "/purchases", "purchase",
+                    "The caller buys the lines at what each product costs now; a checkout id already bought with "
+                            + "answers that purchase",
                     ActionAnswer.of(Codecs.LONG, Long.class), PurchaseStructs.Error.INVALID_ITEM,
                     PurchaseStructs.Error.PRODUCT_NOT_FOUND);
         }

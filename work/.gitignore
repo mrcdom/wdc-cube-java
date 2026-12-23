@@ -12,3 +12,5 @@ frontend/*
 
 # Local overrides with secrets (passwords, tokens) — never commit
 config/application.local.toml
+config/jwt.secret
+config/jwt.secret.*.tmp
