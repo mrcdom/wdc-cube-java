@@ -2,9 +2,7 @@ package br.com.wdc.framework.cube.todomvc;
 
 import br.com.wdc.framework.commons.log.Log;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import br.com.wdc.framework.cube.CubeApplication;
@@ -125,8 +123,4 @@ public final class TodoApp extends CubeApplication {
         return presenterMap.size();
     }
 
-    @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new HashMap<>();
-    }
 }

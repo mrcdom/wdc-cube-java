@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.lang3.NotImplementedException;
 
@@ -88,11 +87,6 @@ public class StoreApplicationMock extends StoreApplication {
         call.run();
     }
 
-    @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new ConcurrentHashMap<>();
-    }
-
     /** The tests start from the root presenter's scope; every other view is asked for from the scope that holds it. */
     /** The presenter now at {@code place}, or {@code null}. */
     /** The place of the last navigation accepted. */
@@ -140,7 +134,6 @@ public class StoreApplicationMock extends StoreApplication {
     public String b64Cipher(String text) {
         throw new NotImplementedException();
     }
-
 
     @Override
     public String getClientAddress() {

@@ -4,9 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.Test;
 
@@ -61,10 +59,6 @@ public class UndoProbeTest {
             return null;
         }
 
-        @Override
-        protected Map<Integer, CubePresenter> createPresenterMap() {
-            return new HashMap<>();
-        }
     }
 
     static final class RootPresenter extends AbstractCubePresenter<App, RootScope> {

@@ -16,7 +16,6 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.store.i18n.Message;
@@ -124,15 +123,9 @@ public class StoreTeaVMApplication extends StoreApplication {
     }
 
     @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new HashMap<>();
-    }
-
-    @Override
     public String b64Cipher(String text) {
         throw new AssertionError("not implemented");
     }
-
 
     /** None: the actions go over HTTP, where the server reads the address. */
     @Override

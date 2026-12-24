@@ -24,7 +24,6 @@ import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.i18n.Message;
@@ -82,11 +81,6 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
     private final I18n i18n;
     /** The applications of this one's browser session; {@code null} outside a session. */
     private final AppCache<StoreVaadinApplication> cache;
-
-    @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new ConcurrentHashMap<>();
-    }
 
     /** A load off the turn of the actions runs on a virtual thread. */
     @Override
@@ -335,7 +329,6 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
     public String b64Cipher(String text) {
         throw new AssertionError("not implemented");
     }
-
 
     /**
      * The proxies in front whose {@code X-Real-IP} names the client ({@code server.trustedProxies}); none until the

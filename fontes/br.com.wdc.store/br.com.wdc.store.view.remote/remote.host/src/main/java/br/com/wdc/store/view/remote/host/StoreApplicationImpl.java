@@ -1,7 +1,6 @@
 package br.com.wdc.store.view.remote.host;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
@@ -10,7 +9,6 @@ import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
@@ -63,11 +61,6 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		super(actionsOf);
 		this.support = new RemoteApplicationSupport(id, new HostCallbacks(), registry.getSecurity());
 		this.support.postConstruct(this);
-	}
-
-	@Override
-	protected Map<Integer, CubePresenter> createPresenterMap() {
-		return new ConcurrentHashMap<>();
 	}
 
 	// :: Deliveries

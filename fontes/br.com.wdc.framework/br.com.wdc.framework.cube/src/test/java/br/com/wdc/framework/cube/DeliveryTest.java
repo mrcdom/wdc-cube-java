@@ -286,4 +286,60 @@ public class DeliveryTest {
         assertEquals("the one waiting for a slot never runs", running, started.get());
         assertEquals("no answer is applied, not even a failure", List.of(), shown);
     }
+
+    @Test
+    public void aCallTheHostNeverStarted_isSettledByTheRelease() {
+        var app = new HeldApp();
+        var p = new PagePresenter(app);
+        p.ask("page 1");
+        assertEquals(1, app.deliveriesPending());
+
+        app.release();
+
+        assertEquals("the release settles what no thread will", 0, app.deliveriesPending());
+        assertEquals(1, app.settled);
+        assertEquals(List.of(), p.shown);
+    }
+
+    @Test
+    public void aPooledThread_takesNoInterruptionOfTheReleaseToItsNextTask() throws Exception {
+        var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            var theApp = new GuardedActionTest.RecordingApp() {
+                @Override
+                protected void startOffTurn(Runnable call) {
+                    pool.execute(call);
+                }
+            };
+            var inCall = new CountDownLatch(1);
+            var leave = new java.util.concurrent.atomic.AtomicBoolean();
+            class Busy extends AbstractCubePresenter<GuardedActionTest.RecordingApp, EmptyScope> {
+                final Delivery<String> load = delivery(value -> {
+                }, failure -> {
+                });
+
+                Busy() {
+                    super(theApp, new EmptyScope());
+                }
+            }
+            var p = new Busy();
+            theApp.runAction(() -> p.load.start(() -> {
+                inCall.countDown();
+                while (!leave.get()) {
+                    Thread.onSpinWait();
+                }
+                return "done";
+            }));
+            assertTrue(inCall.await(5, TimeUnit.SECONDS));
+
+            theApp.release();
+            leave.set(true);
+
+            var next = pool.submit(() -> Thread.currentThread().isInterrupted());
+            assertEquals("the next task of the same thread is not interrupted", Boolean.FALSE,
+                    next.get(5, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 }

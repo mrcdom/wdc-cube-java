@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -245,6 +246,7 @@ public abstract class CubeApplication {
 	private boolean deliveriesStopped;
 	/** The threads running a delivery's call now, interrupted by {@link #release}. */
 	private final Set<Thread> deliveryThreads = new HashSet<>();
+	private final Set<Runnable> deliveriesUnsettled = new HashSet<>();
 
 	/**
 	 * How many calls started off the turn ({@link Delivery}) have not had their answer applied yet, the
@@ -275,11 +277,21 @@ public abstract class CubeApplication {
 			}
 		}
 		var settled = new AtomicBoolean(!counted);
+		Runnable[] self = new Runnable[1];
 		Runnable settle = () -> {
 			if (settled.compareAndSet(false, true)) {
+				synchronized (this.deliveryMonitor) {
+					this.deliveriesUnsettled.remove(self[0]);
+				}
 				this.deliverySettled();
 			}
 		};
+		self[0] = settle;
+		if (counted) {
+			synchronized (this.deliveryMonitor) {
+				this.deliveriesUnsettled.add(settle);
+			}
+		}
 		try {
 			this.startOffTurn(() -> this.runDelivery(call, answer, settle));
 		} catch (RuntimeException | Error e) {
@@ -344,6 +356,10 @@ public abstract class CubeApplication {
 		synchronized (this.deliveryMonitor) {
 			this.deliveriesRunning--;
 			this.deliveryThreads.remove(Thread.currentThread());
+			if (this.deliveriesStopped) {
+				// an interruption the release sent is the call's: a pooled thread takes none to its next task
+				Thread.interrupted();
+			}
 			this.deliveryMonitor.notifyAll();
 		}
 	}
@@ -354,19 +370,24 @@ public abstract class CubeApplication {
 		}
 	}
 
-	/** The application was released: the calls running are interrupted, and the ones waiting run nothing. */
+	/**
+	 * The application was released: the calls running are interrupted, the ones waiting run nothing, and a delivery
+	 * whose call never started (a host that dropped it) is settled. A thread is interrupted while it holds its slot,
+	 * under the monitor it gives the slot back with, so the interruption reaches only the call it was meant for.
+	 */
 	private void stopDeliveries() {
-		List<Thread> running;
+		List<Runnable> unsettled;
 		synchronized (this.deliveryMonitor) {
 			this.deliveriesStopped = true;
-			running = new ArrayList<>(this.deliveryThreads);
+			for (var thread : this.deliveryThreads) {
+				if (thread != Thread.currentThread()) {
+					thread.interrupt();
+				}
+			}
+			unsettled = new ArrayList<>(this.deliveriesUnsettled);
 			this.deliveryMonitor.notifyAll();
 		}
-		for (var thread : running) {
-			if (thread != Thread.currentThread()) {
-				thread.interrupt();
-			}
-		}
+		unsettled.forEach(Runnable::run);
 	}
 
 	private void deliverySettled() {
@@ -771,7 +792,13 @@ public abstract class CubeApplication {
 		return this.inMemoryPersistent;
 	}
 	
-	protected abstract Map<Integer, CubePresenter> createPresenterMap();
+	/**
+	 * The map of the presenters alive, made anew at each navigation's commit: a concurrent one by default, which a
+	 * host may replace.
+	 */
+	protected Map<Integer, CubePresenter> createPresenterMap() {
+		return new ConcurrentHashMap<>();
+	}
 
 	/**
 	 * A failure nobody handled, such as one caught by a guarded action: the application shows it as it can. By default it

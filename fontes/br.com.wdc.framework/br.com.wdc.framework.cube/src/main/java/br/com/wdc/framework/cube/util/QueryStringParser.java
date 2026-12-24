@@ -2,7 +2,10 @@ package br.com.wdc.framework.cube.util;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -67,23 +70,22 @@ public final class QueryStringParser {
     }
 
     /**
-     * Puts the name and value pair in the intent: a name read again keeps every value, in the order read.
-     *
-     * @param url   The intent to populate
-     * @param name  The parameter name
-     * @param value The parameter value
+     * Puts the values read for a name in the intent, after any it already holds: one value alone, more as an array, in
+     * the order read.
      */
-    private static void putMapEntry(final CubeIntent url, final String name, final String value) {
+    private static void putMapEntry(final CubeIntent url, final String name, final List<String> values) {
+        var all = new ArrayList<String>();
         var oldValue = url.getParameterValue(name);
-
-        if (oldValue == null) {
-            url.setParameter(name, value);
-        } else if (oldValue instanceof String[] values) {
-            var array = Arrays.copyOf(values, values.length + 1);
-            array[values.length] = value;
-            url.setParameter(name, array);
+        if (oldValue instanceof String[] old) {
+            all.addAll(Arrays.asList(old));
+        } else if (oldValue != null) {
+            all.add(CoerceUtils.asString(oldValue));
+        }
+        all.addAll(values);
+        if (all.size() == 1) {
+            url.setParameter(name, all.get(0));
         } else {
-            url.setParameter(name, new String[] { CoerceUtils.asString(oldValue), value });
+            url.setParameter(name, all.toArray(new String[0]));
         }
     }
 
@@ -113,6 +115,7 @@ public final class QueryStringParser {
 
     /** Reads {@code bytes}, decoding each name and value in {@code charset}; {@code bytes} is only read. */
     private static void read(final CubeIntent url, final byte[] bytes, final Charset charset) {
+        var read = new LinkedHashMap<String, List<String>>();
         var out = new byte[bytes.length];
         var ix = 0;
         var ox = 0;
@@ -123,7 +126,7 @@ public final class QueryStringParser {
             switch ((char) c) {
             case '&' -> {
                 if (key != null) {
-                    putMapEntry(url, key, new String(out, 0, ox, charset));
+                    read.computeIfAbsent(key, k -> new ArrayList<>()).add(new String(out, 0, ox, charset));
                     key = null;
                 }
                 ox = 0;
@@ -149,8 +152,10 @@ public final class QueryStringParser {
 
         // The last value does not end in '&'. So save it now.
         if (key != null) {
-            putMapEntry(url, key, new String(out, 0, ox, charset));
+            read.computeIfAbsent(key, k -> new ArrayList<>()).add(new String(out, 0, ox, charset));
         }
+
+        read.forEach((name, values) -> putMapEntry(url, name, values));
     }
 
 }

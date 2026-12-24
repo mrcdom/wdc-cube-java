@@ -26,7 +26,6 @@ import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
@@ -196,11 +195,6 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	@Override
 	public void onActionError(String context, Throwable e) {
 		alertUnexpectedError(LOG, context, e);
-	}
-
-	@Override
-	protected Map<Integer, CubePresenter> createPresenterMap() {
-		return new ConcurrentHashMap<>();
 	}
 
 	public boolean isDevMode() {
@@ -472,7 +466,6 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	public String b64Cipher(String text) {
 		throw new AssertionError("not implemented");
 	}
-
 
 	/** None: the application is its own client, on this machine. */
 	@Override

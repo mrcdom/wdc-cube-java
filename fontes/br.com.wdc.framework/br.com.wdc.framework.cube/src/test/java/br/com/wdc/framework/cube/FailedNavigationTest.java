@@ -9,12 +9,9 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.Test;
-
 
 /**
  * A failed navigation gives the caller its failure with the composition from before it, as it was: no place is walked
@@ -95,10 +92,6 @@ public class FailedNavigationTest {
             }
         }
 
-        @Override
-        protected Map<Integer, CubePresenter> createPresenterMap() {
-            return new HashMap<>();
-        }
     }
 
     /** What every presenter of these places does: it logs what it is asked, and whether it was released. */

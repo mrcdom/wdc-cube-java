@@ -314,4 +314,20 @@ public class QueryStringParserTest {
 		assertEquals("café", intent.getParameterValue("name"));
 		assertEquals("ç", intent.getParameterValue("other"));
 	}
+
+    @Test
+    public void aNameReadManyTimes_keepsEveryValueInOrder_afterTheOneTheIntentHeld() {
+        var intent = new CubeIntent();
+        intent.setParameter("k", "0");
+        var query = new StringBuilder();
+        for (int i = 1; i <= 500; i++) {
+            query.append(i == 1 ? "" : "&").append("k=").append(i);
+        }
+        QueryStringParser.parse(intent, query.toString());
+        var values = (String[]) intent.getParameterValue("k");
+        assertEquals(501, values.length);
+        assertEquals("0", values[0]);
+        assertEquals("1", values[1]);
+        assertEquals("500", values[500]);
+    }
 }

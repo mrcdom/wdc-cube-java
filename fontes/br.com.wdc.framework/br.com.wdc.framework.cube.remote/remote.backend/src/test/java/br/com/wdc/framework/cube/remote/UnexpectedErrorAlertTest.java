@@ -2,7 +2,6 @@ package br.com.wdc.framework.cube.remote;
 
 import static org.junit.Assert.assertEquals;
 
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +11,6 @@ import org.junit.Test;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.CubeApplication;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Scope;
 
@@ -90,10 +88,6 @@ public class UnexpectedErrorAlertTest {
             return null;
         }
 
-        @Override
-        protected Map<Integer, CubePresenter> createPresenterMap() {
-            return new HashMap<>();
-        }
     }
 
     private final RemoteBrowserPresenter browser = new RemoteBrowserPresenter(new FakeApp());

@@ -9,9 +9,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.Test;
 
@@ -48,10 +46,6 @@ public class CubePlaceTest {
             return null;
         }
 
-        @Override
-        protected Map<Integer, CubePresenter> createPresenterMap() {
-            return new HashMap<>();
-        }
     }
 
     static class LoggingPresenter extends AbstractCubePresenter<TestApp, EmptyScope> {

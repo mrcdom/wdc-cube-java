@@ -2,15 +2,12 @@ package br.com.wdc.framework.cube.remote.conformance;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePlace;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.FormParam;
@@ -200,11 +197,6 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     public ClientStorage clientPersistentStore() {
         return this.support.getClientStorage()
                 .persistent();
-    }
-
-    @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new ConcurrentHashMap<>();
     }
 
     @Override

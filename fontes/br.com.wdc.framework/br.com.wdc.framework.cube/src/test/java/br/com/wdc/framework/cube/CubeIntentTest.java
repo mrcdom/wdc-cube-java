@@ -56,4 +56,19 @@ public class CubeIntentTest {
         assertEquals(BigDecimal.ONE, intent.getParameterAsBigDecimal("d", BigDecimal.ONE));
         assertEquals(Character.valueOf('d'), intent.getParameterAsCharacter("c", 'd'));
     }
+
+    @Test
+    public void aSlotSetToNull_isTakenAway_andACopyCarriesNoEntryForIt() throws Exception {
+        var intent = new CubeIntent();
+        ScopeSlot slot = scope -> {
+        };
+        intent.setScopeSlot("content", slot);
+        intent.setScopeSlot("content", null);
+
+        assertEquals(null, intent.getScopeSlot("content"));
+        var attributes = CubeIntent.class.getDeclaredField("attributes");
+        attributes.setAccessible(true);
+        var held = (java.util.Map<?, ?>) attributes.get(intent.copy());
+        assertEquals("no entry is left for the name", false, held != null && held.containsKey("content"));
+    }
 }

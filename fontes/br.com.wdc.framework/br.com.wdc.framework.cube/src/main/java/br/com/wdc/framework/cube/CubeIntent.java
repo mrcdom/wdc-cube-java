@@ -98,8 +98,13 @@ public class CubeIntent {
         }
     }
 
+    /** Offers {@code slot} under {@code name}; {@code null} takes the one offered away. */
     public void setScopeSlot(String name, ScopeSlot slot) {
-        this.setAttribute(name, slot);
+        if (slot == null) {
+            this.removeAttribute(name);
+        } else {
+            this.setAttribute(name, slot);
+        }
     }
 
     public ScopeSlot getScopeSlot(String name) {
@@ -771,12 +776,8 @@ public class CubeIntent {
         }
 
         if (value != null) {
-            try {
-                String svalue = CoerceUtils.asString(value);
-                return StringUtils.isBlank(svalue) ? defaultValue : Character.valueOf(svalue.charAt(0));
-            } catch (NumberFormatException exn) {
-                LOG.warn("NumberFormatException: {}", exn.getMessage());
-            }
+            String svalue = CoerceUtils.asString(value);
+            return StringUtils.isBlank(svalue) ? defaultValue : Character.valueOf(svalue.charAt(0));
         }
 
         return defaultValue;
