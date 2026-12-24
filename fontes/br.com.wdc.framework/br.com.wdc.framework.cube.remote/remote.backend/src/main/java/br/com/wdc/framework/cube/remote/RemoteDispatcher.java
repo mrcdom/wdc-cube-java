@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube.remote;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -165,17 +166,17 @@ public final class RemoteDispatcher {
             if (!this.isCurrent(from)) {
                 return; // a connection a newer one replaced
             }
-            var request = parseRequest(text);
-            if (request == null) {
-                return;
-            }
-            // every message counts, the handshake and the ones refused or failed too
+            // every message counts, the handshake and the ones unreadable, refused or failed too: one not carried out
+            // is a failure, a client that drops while it is answered is not
             long started = System.nanoTime();
             boolean failed = true;
             try {
+                var request = parseRequest(text);
+                if (request == null) {
+                    return;
+                }
                 if (RemoteProtocol.isHandshake(request)) {
-                    this.handshake(from, request);
-                    failed = false;
+                    failed = !this.handshake(from, request);
                 } else if (!this.hasHandshake(from)) {
                     refuse(from, request);
                 } else {
@@ -204,15 +205,15 @@ public final class RemoteDispatcher {
          * The first message of a connection: {@code {"requestId": <last answered>, "protocol": 2, "clientKey": "<P-256
          * key>"}}. The answer carries the host's key and version; both ends derive the connection's key. A session that
          * already started also answers with the address and every view; one not made yet is made from the message
-         * after it.
+         * after it. Whether it was accepted: one refused for its version or its key was not carried out.
          */
-        private void handshake(WebSocketConnection from, Map<String, Object> request) {
+        private boolean handshake(WebSocketConnection from, Map<String, Object> request) {
             var version = RemoteProtocol.versionOf(request.get("protocol"));
             if (version == null || !RemoteProtocol.SUPPORTED.contains(version)) {
                 LOG.warn("WebSocket refused: unsupported protocol {} for session: {}", version,
                         RemoteAppSecurity.logName(this.appId));
                 refuse(from, request);
-                return;
+                return false;
             }
 
             byte[] key;
@@ -234,7 +235,7 @@ public final class RemoteDispatcher {
                     }
                 }
                 closeQuietly(from, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
-                return;
+                return false;
             }
 
             RemoteApplication app;
@@ -244,7 +245,7 @@ public final class RemoteDispatcher {
                 // A connection a newer one replaced while this handshake was under way: its key and its socket stay
                 // out — the newer connection's handshake agrees on its own
                 if (!this.isCurrent(from)) {
-                    return;
+                    return true;
                 }
                 this.channelKey = key;
                 this.handshake = request;
@@ -260,7 +261,7 @@ public final class RemoteDispatcher {
                             .acceptHandshake(from, key, serverKey, request);
                 } else {
                     // no session yet: it starts with the next message, which brings what the client keeps
-                    var answer = new HashMap<String, Object>();
+                    var answer = new LinkedHashMap<String, Object>();
                     answer.put("requestId", RemoteProtocol.isNewPage(request) ? RemoteProtocol.NEW_PAGE
                             : RemoteProtocol.answeredIdOf(request));
                     answer.put("serverKey", serverKey);
@@ -277,6 +278,7 @@ public final class RemoteDispatcher {
             if (app != null) {
                 registry.arrived(this.appId);
             }
+            return true;
         }
 
         /** Whether the page that made the handshake is not new: it still holds the views of a session before. */
@@ -451,7 +453,7 @@ public final class RemoteDispatcher {
      * before an accepted handshake: the versions it speaks. Then its socket is closed.
      */
     private static void refuse(WebSocketConnection to, Map<String, Object> request) {
-        var answer = new HashMap<String, Object>();
+        var answer = new LinkedHashMap<String, Object>();
         answer.put("requestId", RemoteProtocol.isHandshake(request) ? RemoteProtocol.answeredIdOf(request)
                 : RemoteProtocol.requestIdOf(request.get("requestId")));
         answer.put("error", RemoteProtocol.UNSUPPORTED);

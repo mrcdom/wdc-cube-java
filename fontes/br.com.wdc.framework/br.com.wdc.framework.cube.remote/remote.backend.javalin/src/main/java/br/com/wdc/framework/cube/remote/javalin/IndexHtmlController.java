@@ -23,6 +23,14 @@ public final class IndexHtmlController {
     }
 
     private static void handle(Context ctx) {
+        noCache(ctx);
+    }
+
+    /**
+     * The headers that keep an answer out of every cache: the page's, and the session id's
+     * ({@link SessionInitController}).
+     */
+    static void noCache(Context ctx) {
         ctx.res().setHeader("Cache-Control", "no-cache, no-store");
         ctx.res().setHeader("Pragma", "no-cache");
         ctx.res().setDateHeader("Expires", 0);

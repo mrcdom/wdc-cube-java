@@ -25,7 +25,7 @@ public class UnexpectedErrorAlertTest {
     private static final Log LOG = Log.getLogger(UnexpectedErrorAlertTest.class);
 
     /** A remote application with only what the browser presenter uses. */
-    static final class FakeApp extends CubeApplication implements RemoteApplication {
+    static class FakeApp extends CubeApplication implements RemoteApplication {
 
         final Map<Scope, RemoteViewImpl> views = new IdentityHashMap<>();
         int ids;

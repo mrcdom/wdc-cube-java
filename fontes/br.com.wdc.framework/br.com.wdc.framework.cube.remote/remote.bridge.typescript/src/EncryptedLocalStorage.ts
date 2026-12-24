@@ -36,6 +36,8 @@ export class EncryptedLocalStorage implements ClientStorage {
   private readonly storage: Storage
   /** The writes to the Web Storage, one after another: each reaches it in the order it was asked. */
   private writes: Promise<void> = Promise.resolve()
+  /** The keys written or removed while the stored values are read: what was asked meanwhile wins over what was stored. */
+  private readonly touched = new Set<string>()
 
   /**
    * @param storageNamespace the prefix of the keys this page keeps, apart from another page's on the same origin;
@@ -62,6 +64,7 @@ export class EncryptedLocalStorage implements ClientStorage {
   }
 
   set(key: string, value: string): void {
+    this.touched.add(key)
     this.cache.set(key, value)
     const cryptoKey = this.cryptoKey
     if (!cryptoKey) return
@@ -75,6 +78,7 @@ export class EncryptedLocalStorage implements ClientStorage {
   }
 
   remove(key: string): void {
+    this.touched.add(key)
     this.cache.delete(key)
     this.writes = this.writes.then(() => this.storage.removeItem(this.lsPrefix + key)).catch(CAUTHED)
   }
@@ -116,12 +120,16 @@ export class EncryptedLocalStorage implements ClientStorage {
     await Promise.all(
       entries.map(async ({ short, b64 }) => {
         const plaintext = await decryptValue(key, b64)
-        if (plaintext !== null) {
+        if (this.touched.has(short)) return
+        if (plaintext === null) {
+          // another key's, or damaged: it can never be read, so it goes
+          if (this.storage.getItem(this.lsPrefix + short) === b64) this.storage.removeItem(this.lsPrefix + short)
+        } else {
           this.cache.set(short, plaintext)
         }
-        // null means stale key or corrupted data — silently discard
       }),
     )
+    this.touched.clear()
   }
 }
 
@@ -156,6 +164,9 @@ const KEY_TIMEOUT_MS = 3000
 function openOrCreateKey(): Promise<CryptoKey> {
   if (typeof crypto === "undefined" || !crypto.subtle) {
     return Promise.reject(new Error("Web Crypto is not available (not a secure context)"))
+  }
+  if (typeof indexedDB === "undefined") {
+    return Promise.reject(new Error("IndexedDB is not available"))
   }
   return new Promise<CryptoKey>((resolve, reject) => {
     let db: IDBDatabase | null = null

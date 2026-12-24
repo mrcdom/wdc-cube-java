@@ -69,13 +69,13 @@ public class RemoteAppSecurityTest {
     public void aConfiguredKeyThatIsNoKey_isRefusedByName_withoutShowingIt() {
         for (var invalid : new String[] { "+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=", "dG9vLXNob3J0", " " }) {
             var refused = assertThrows(IllegalStateException.class,
-                    () -> RemoteAppSecurity.withEncodedKey(invalid, "remote.signingKey"));
+                    () -> RemoteAppSecurity.withEncodedKey(invalid, "app.signingKey"));
             assertTrue(refused.getMessage(), refused.getMessage()
-                    .contains("remote.signingKey"));
+                    .contains("app.signingKey"));
             assertFalse(refused.getMessage(), !invalid.isBlank() && refused.getMessage()
                     .contains(invalid));
         }
-        assertNotNull(RemoteAppSecurity.withEncodedKey(RemoteAppSecurity.newEncodedKey(), "remote.signingKey"));
+        assertNotNull(RemoteAppSecurity.withEncodedKey(RemoteAppSecurity.newEncodedKey(), "app.signingKey"));
     }
 
     /** What the host signed as an address never passes for a session id: one valid id, the same for everyone. */

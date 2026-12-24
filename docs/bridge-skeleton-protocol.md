@@ -228,6 +228,8 @@ The server keeps a map of active handlers per `appId`. Each handler holds `appId
 
 - **What the client gets wrong is discarded, not failed on.** A message that is not one of the protocol's (`RemoteProtocol.malformed`: not one JSON object, no valid `requestId` — `-1` only in a handshake —, an `event` that is not a list of strings, a `newPage` that is not a boolean, a `clientKey` that is not a string) is discarded with one warning in the log; so is an `event` item out of the `"<vsid>:<integer>"` shape, a view's formData that is not an object, an event code the view does not handle, and a form value its action cannot convert. The session goes on and its user sees no alert — nothing failed on the server. An error alert (`-1`, §10.2) is left for what does fail there.
 
+- **Every message is counted** (`RemoteApplicationRegistry.onMessage`, the host's metrics): one not carried out is a failure — one discarded as unreadable, a handshake refused for its version or its key, a message before an accepted handshake, a session full —, and so is one whose handling fails; a client that drops while it is answered is not.
+
 - **onClose:** disables pings. If the closing connection is **not** the active one (the typical F5 case, in which a new connection replaced the old one), the close is **ignored**, so as not to bring down the freshly reconnected session. Otherwise, it removes the handler and detaches the connection from the application — only that connection: one a reconnection attached meanwhile stays; if then no connection holds the session (it may hold none already: this connection replaced the attached one and closed before its handshake) and the session is **not** authenticated **or** the server is in immediate-release mode → releases the session. A close, the expiry sweep and a client gone to another instance release a session through one step that claims it — together with a connection attaching — takes it out of the registry and releases it: at most one of them releases it, and a reconnection never attaches to a session being torn down. A connection takes the session's handler over (onConnect) and a close removes it in one atomic step each, so a close that comes while a reconnection is taking over is either before it or after it, never between.
 
 - **onError:** an error of the connection itself never alerts the session's user — nothing failed in the session, and the connection closes. Its input or output failing (`IOException`: a closed channel, a broken pipe, a reset), as when the client drops in the middle of a response, is routine and logged at debug; a protocol error of the client (a frame too large, invalid UTF-8) or the idle timeout is logged as a warning.
@@ -363,8 +365,8 @@ A client **holds** a navigation's message that says more is coming — one with 
 
 | eventCode | Method | Semantics |
 |---|---|---|
-| `-1` | `onStart(path)` | Boot / initial route. Reads `p.path`, navigates, and resends all views. |
-| `-2` | `onHistoryChanged(path)` | History/hash change (back/forward). Reads `p.path`, navigates. |
+| `-1` | `onStart(path)` | Boot / initial route. Reads `p.path`, navigates, and resends all views. A navigation that fails is the application's unexpected error, and the views still go. |
+| `-2` | `onHistoryChanged(path)` | History/hash change (back/forward). Reads `p.path`, navigates. A navigation that fails is the application's unexpected error, as a failed event's. |
 | `1` | `onAlertOk()` | Confirms/dismisses the current alert. |
 | `2` | `onKeepAlive()` | The keep-alive: extends the session's life (§16). It is no step of the user's: it runs as it comes, without waiting for the turn of the actions, and publishes no address. |
 
@@ -513,7 +515,7 @@ Empty scopes are omitted; if everything is empty, the `storage` field is omitted
   "persistent": { "authToken": "<encrypted value>", "oldKey": null }
 }
 ```
-For each entry: non-empty string value → the client **decrypts** it (`b64Decipher`) and stores it; `null`/empty value → the client **removes** the key. This way the server controls writing and removal in any of the three scopes.
+For each entry: non-empty string value → the client **decrypts** it (`b64Decipher`) and stores it; `null`/empty value → the client **removes** the key. This way the server controls writing and removal in any of the three scopes. A key that moves between `persistent` and `persistent-secure` is removed from the scope it leaves, in the same delta, so no value stays in the clear where a secure one was.
 
 **Reserved keys:** a key starting with `sec.` belongs to `persistent-secure` only. The browser clients keep the secure scope's values under that prefix, next to the plain ones, so a `session` or `persistent` key with it would be stored in clear among them: the server refuses to write one, leaves one out of a bootstrap, and a client refuses one in a delta (with a warning in its console).
 

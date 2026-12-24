@@ -59,10 +59,10 @@ public class RemoteClientStorage {
      */
     private volatile boolean known = true;
 
-    /** null value in delta map = signal to remove the key on the client side. */
-    private final Map<String, String> sessionDeltas           = new ConcurrentHashMap<>();
-    private final Map<String, String> persistentDeltas        = new ConcurrentHashMap<>();
-    private final Map<String, String> persistentSecureDeltas  = new ConcurrentHashMap<>();
+    /** The changes the client has not been sent yet, by key: a value, or the key's removal. */
+    private final Map<String, Change> sessionDeltas           = new ConcurrentHashMap<>();
+    private final Map<String, Change> persistentDeltas        = new ConcurrentHashMap<>();
+    private final Map<String, Change> persistentSecureDeltas  = new ConcurrentHashMap<>();
 
     private RemoteDataSecurity security;
 
@@ -135,7 +135,7 @@ public class RemoteClientStorage {
         reconcileScope(decipherScope(storageMap.get(PERSISTENT_SECURE), true), secure, persistentSecureDeltas);
     }
 
-    private static void adopt(Map<String, String> client, Map<String, String> data, Map<String, String> deltas,
+    private static void adopt(Map<String, String> client, Map<String, String> data, Map<String, Change> deltas,
             Set<String> secure) {
         client.forEach((key, value) -> {
             if (value != null && !deltas.containsKey(key) && data.putIfAbsent(key, value) == null && secure != null) {
@@ -145,15 +145,15 @@ public class RemoteClientStorage {
     }
 
     private static void reconcileScope(Map<String, String> client, Map<String, String> own,
-            Map<String, String> deltas) {
+            Map<String, Change> deltas) {
         own.forEach((key, value) -> {
             if (!value.equals(client.get(key))) {
-                deltas.putIfAbsent(key, value);
+                deltas.putIfAbsent(key, new Change(value));
             }
         });
         for (var key : client.keySet()) {
             if (!own.containsKey(key)) {
-                deltas.putIfAbsent(key, DELTA_REMOVE);
+                deltas.putIfAbsent(key, Change.REMOVAL);
             }
         }
     }
@@ -185,8 +185,7 @@ public class RemoteClientStorage {
     }
 
     /**
-     * Takes the pending deltas, by scope, as they were recorded: a value, or the removal of the key (as {@link #wireValue}
-     * writes it). A delta recorded again while they are taken stays pending, for the next message.
+     * Takes the pending deltas, by scope, as they were recorded: a value, or {@code null} for the removal of the key. A delta recorded again while they are taken stays pending, for the next message.
      * Returns {@code null} if there are no pending deltas.
      */
     public Map<String, Map<String, String>> takeChanges() {
@@ -202,7 +201,7 @@ public class RemoteClientStorage {
 
     /** A delta as it travels: the value ciphered, or {@code null} for the removal of the key. */
     public String wireValue(String delta) {
-        return DELTA_REMOVE.equals(delta) ? null : security.b64Cipher(delta);
+        return delta == null ? null : security.b64Cipher(delta);
     }
 
     /**
@@ -218,13 +217,13 @@ public class RemoteClientStorage {
         restoreInto(taken.get(PERSISTENT_SECURE), persistentSecureDeltas);
     }
 
-    private static void restoreInto(Map<String, String> taken, Map<String, String> deltas) {
+    private static void restoreInto(Map<String, String> taken, Map<String, Change> deltas) {
         if (taken != null) {
-            taken.forEach(deltas::putIfAbsent);
+            taken.forEach((key, value) -> deltas.putIfAbsent(key, value == null ? Change.REMOVAL : new Change(value)));
         }
     }
 
-    private void drainInto(Map<String, String> deltas, Map<String, Map<String, String>> out, String scope) {
+    private void drainInto(Map<String, Change> deltas, Map<String, Map<String, String>> out, String scope) {
         if (deltas.isEmpty()) {
             return;
         }
@@ -232,7 +231,7 @@ public class RemoteClientStorage {
         for (var entry : deltas.entrySet()) {
             // Taken only if unchanged: one recorded meanwhile stays for the next message
             if (deltas.remove(entry.getKey(), entry.getValue())) {
-                scopeMap.put(entry.getKey(), entry.getValue());
+                scopeMap.put(entry.getKey(), entry.getValue().value);
             }
         }
         if (scopeMap.isEmpty()) {
@@ -245,37 +244,52 @@ public class RemoteClientStorage {
 
     /** SESSION-scoped view (plain backing). */
     public ClientStorage session() {
-        return new ScopedView(sessionData, sessionDeltas, null, null);
+        return new ScopedView(sessionData, sessionDeltas, null, null, null);
     }
 
     /** PERSISTENT-scoped view (plain backing on the client). */
     public ClientStorage persistent() {
-        return new ScopedView(persistentData, persistentDeltas, secureKeys, persistentSecure());
+        return new ScopedView(persistentData, persistentDeltas, secureKeys, persistentSecureDeltas, persistentSecure());
     }
 
     /** PERSISTENT + SECURE-scoped view (secure backing on the client). */
     public ClientStorage persistentSecure() {
-        return new ScopedView(persistentData, persistentSecureDeltas, secureKeys, null);
+        return new ScopedView(persistentData, persistentSecureDeltas, secureKeys, persistentDeltas, null);
     }
 
     // :: Inner implementation
 
-    /** Sentinel stored in delta maps to signal client-side key removal (ConcurrentHashMap forbids null values). */
-    private static final String DELTA_REMOVE = "\0";
+    /**
+     * A change not sent yet: a value, or the key's removal ({@code null}). Compared by identity, so that a change
+     * recorded again while the deltas are taken, even with the same value, stays for the next message.
+     */
+    private static final class Change {
+
+        static final Change REMOVAL = new Change(null);
+
+        final String value;
+
+        Change(String value) {
+            this.value = value;
+        }
+    }
 
     private static final class ScopedView implements ClientStorage {
 
         private final Map<String, String> data;
-        private final Map<String, String> deltas;
+        private final Map<String, Change> deltas;
         /** The keys of {@link #data} kept in the secure scope; {@code null} for the session scope. */
         private final Set<String> secureKeys;
+        /** The deltas of the persistent scope's other view (plain or secure); {@code null} for the session scope. */
+        private final Map<String, Change> otherDeltas;
         private final ClientStorage secureVariant; // null → this is the secure view (or the session's), secure() returns this
 
-        ScopedView(Map<String, String> data, Map<String, String> deltas, Set<String> secureKeys,
-                ClientStorage secureVariant) {
+        ScopedView(Map<String, String> data, Map<String, Change> deltas, Set<String> secureKeys,
+                Map<String, Change> otherDeltas, ClientStorage secureVariant) {
             this.data          = data;
             this.deltas        = deltas;
             this.secureKeys    = secureKeys;
+            this.otherDeltas   = otherDeltas;
             this.secureVariant = secureVariant;
         }
 
@@ -303,24 +317,29 @@ public class RemoteClientStorage {
                 throw new IllegalArgumentException("A plain scope's key may not start with " + SECURE_KEY_PREFIX
                         + ": " + key);
             }
-            data.put(key, value);
+            var held = data.put(key, value) != null;
             if (secureKeys != null) {
-                if (isSecure()) {
-                    secureKeys.add(key);
-                } else {
-                    secureKeys.remove(key);
+                var wasSecure = isSecure() ? !secureKeys.add(key) : secureKeys.remove(key);
+                if (held && wasSecure != isSecure()) {
+                    // the key moves between the client's plain and secure scopes: the one it leaves loses it
+                    otherDeltas.put(key, Change.REMOVAL);
                 }
             }
-            deltas.put(key, value);
+            deltas.put(key, new Change(value));
         }
 
         @Override
         public void remove(String key) {
-            data.remove(key);
+            var held = data.remove(key) != null;
             if (secureKeys != null) {
-                secureKeys.remove(key);
+                var wasSecure = secureKeys.remove(key);
+                if (held && wasSecure != isSecure()) {
+                    // held by the other scope of the client: removed there
+                    otherDeltas.put(key, Change.REMOVAL);
+                    return;
+                }
             }
-            deltas.put(key, DELTA_REMOVE); // sentinel = remove signal for client
+            deltas.put(key, Change.REMOVAL);
         }
     }
 }

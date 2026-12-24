@@ -153,20 +153,22 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.remoteApp.extendLife();
     }
 
+    /**
+     * A start that fails shows the alert of an unexpected error, as a failed event does: the navigation was already
+     * undone, and the page still draws what it has, the root and the alert.
+     */
     private void onStart(String path) {
         try {
             this.remoteApp.safeGo(path);
-        } catch (Exception caught) {
-            LOG.warn("onStart", caught);
+        } catch (RuntimeException caught) {
+            this.app.alertUnexpectedError(LOG, "The page's start failed", caught);
+        } finally {
+            this.remoteApp.updateAllViews();
         }
-        this.remoteApp.updateAllViews();
     }
 
+    /** A move of the browser's history: a failure reaches the event's guard, which shows the alert. */
     private void onHistoryChanged(String path) {
-        try {
-            this.remoteApp.safeGo(path);
-        } catch (Exception caught) {
-            LOG.warn("onHistoryChanged", caught);
-        }
+        this.remoteApp.safeGo(path);
     }
 }

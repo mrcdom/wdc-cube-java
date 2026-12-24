@@ -38,9 +38,7 @@ public final class SessionInitController {
     }
 
     private void handle(Context ctx) {
-        ctx.res().setHeader("Cache-Control", "no-cache, no-store");
-        ctx.res().setHeader("Pragma", "no-cache");
-        ctx.res().setDateHeader("Expires", 0);
+        IndexHtmlController.noCache(ctx);
 
         ctx.contentType("application/json");
         if (atCapacity.getAsBoolean()) {

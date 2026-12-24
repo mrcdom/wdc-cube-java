@@ -71,4 +71,44 @@ describe("EncryptedLocalStorage", () => {
     await later.initialize()
     expect(later.get("a")).toBe("kept")
   })
+
+  test("an entry that does not decipher is removed", async () => {
+    const shared = new MemoryStorage()
+    shared.setItem("sec.lost", "bm90IGEgY2lwaGVy")
+    const page = await newPage(shared)
+    await page.initialize()
+
+    expect(page.get("lost")).toBeNull()
+    expect(shared.getItem("sec.lost")).toBeNull()
+  })
+
+  test("what is written while the stored values are read wins over them", async () => {
+    const shared = new MemoryStorage()
+    const first = await newPage(shared)
+    await first.initialize()
+    first.set("a", "old")
+    first.set("b", "gone")
+    await stored(shared, 2)
+
+    const later = await newPage(shared)
+    const reading = later.initialize()
+    later.set("a", "new")
+    later.remove("b")
+    await reading
+
+    expect(later.get("a")).toBe("new")
+    expect(later.get("b")).toBeNull()
+  })
+
+  test("without IndexedDB, the values are kept in memory only", async () => {
+    const shared = new MemoryStorage()
+    // a browser without IndexedDB
+    Reflect.deleteProperty(globalThis, "indexedDB")
+    const page = await newPage(shared)
+    await page.initialize()
+
+    page.set("a", "in memory")
+    expect(page.get("a")).toBe("in memory")
+    expect(shared.length).toBe(0)
+  })
 })

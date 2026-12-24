@@ -156,5 +156,58 @@ public class RemoteClientStorageTest {
         assertEquals("light", deltas.get(RemoteClientStorage.PERSISTENT)
                 .get("theme"));
     }
-}
 
+    @Test
+    public void aValueMovingToTheSecureView_leavesThePlainOne() {
+        storage.persistent()
+                .set("token", "t1");
+        storage.takeChanges();
+
+        storage.persistent()
+                .secure()
+                .set("token", "t2");
+
+        var deltas = storage.takeChanges();
+        assertEquals("t2", deltas.get(RemoteClientStorage.PERSISTENT_SECURE)
+                .get("token"));
+        var plain = deltas.get(RemoteClientStorage.PERSISTENT);
+        assertTrue("the plain scope loses the key", plain.containsKey("token"));
+        assertNull(plain.get("token"));
+    }
+
+    @Test
+    public void aValueMovingToThePlainView_leavesTheSecureOne_andARemovalReachesTheScopeThatHoldsIt() {
+        storage.persistent()
+                .secure()
+                .set("token", "t1");
+        storage.takeChanges();
+
+        storage.persistent()
+                .set("token", "t2");
+        var deltas = storage.takeChanges();
+        assertEquals("t2", deltas.get(RemoteClientStorage.PERSISTENT)
+                .get("token"));
+        assertTrue(deltas.get(RemoteClientStorage.PERSISTENT_SECURE)
+                .containsKey("token"));
+
+        storage.persistent()
+                .secure()
+                .remove("token");
+        var removed = storage.takeChanges();
+        assertTrue("removed where the client holds it, the plain scope", removed.get(RemoteClientStorage.PERSISTENT)
+                .containsKey("token"));
+        assertNull(storage.persistent()
+                .get("token"));
+    }
+
+    @Test
+    public void aValueThatLooksLikeAMark_isAValue() {
+        storage.session()
+                .set("odd", "\0");
+
+        var delta = storage.takeChanges()
+                .get(RemoteClientStorage.SESSION)
+                .get("odd");
+        assertEquals("\0", security.b64Decipher(storage.wireValue(delta)));
+    }
+}

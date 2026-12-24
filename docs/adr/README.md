@@ -90,5 +90,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0082](0082-one-secret-signs-everything-and-the-api-refuses-what-it-cannot-keep.md) | One secret signs everything, and the API refuses what it cannot keep | Accepted; amends 0023 |
 | [0083](0083-the-store-does-what-it-says-on-the-way-out-and-at-the-edges.md) | The Store does what it says, on the way out and at the edges | Accepted; amended by 0084 |
 | [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md) | A presenter's slot is required, and the core holds at its edges | Accepted; amends 0069, 0083 |
+| [0085](0085-a-failed-browser-navigation-is-shown-and-the-channel-counts-what-it-did-not-do.md) | A failed browser navigation is shown, and the channel counts what it did not do | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
