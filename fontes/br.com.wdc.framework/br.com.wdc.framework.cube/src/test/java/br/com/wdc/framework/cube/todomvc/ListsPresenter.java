@@ -26,7 +26,7 @@ final class ListsPresenter extends AbstractCubePresenter<TodoApp, ListsScope> {
                     .map(l -> l.id() + ":" + l.name())
                     .toList());
         }
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
         if (deepest) {
             this.scope.content.set(null);
         } else {

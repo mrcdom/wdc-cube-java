@@ -17,7 +17,7 @@ final class TodoPresenter extends AbstractCubePresenter<TodoApp, TodoScope> {
         var todo = app.server.fetchTodo(keys.listId(), keys.todoId());
         this.scope.todoId.set(todo.id());
         this.scope.title.set(todo.title());
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
         app.faults.checkApply("todo");
         return true;
     }

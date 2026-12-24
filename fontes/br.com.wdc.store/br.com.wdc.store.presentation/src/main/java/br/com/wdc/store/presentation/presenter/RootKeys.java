@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubeKeys;
 import br.com.wdc.framework.cube.CubePlace;
+import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.presentation.StoreApplication;
 
@@ -21,7 +22,7 @@ import br.com.wdc.store.presentation.StoreApplication;
  * {@code RootKeys → OpenKeys → LoginKeys} and {@code RootKeys → RestrictedKeys → HomeKeys → ProductKeys}. A name
  * is declared once, in the keys of whoever publishes it; the places below inherit it to read.
  * {@link StoreApplication#PLACES} lists them all, which also loads them; {@code PlaceKeysTest} checks the tree.</li>
- * <li><b>The one name reused on purpose is the composition slot</b> ({@link #parentSlot()}): each level reads the slot
+ * <li><b>The one name reused on purpose is the composition slot</b> ({@link #showInParent} reads it, {@link #withParentSlot} offers it): each level reads the slot
  * it got and republishes, under the same name, the slot of its content for the level below.</li>
  * <li><b>Validation is in the getter, which never throws</b>: the address is input from outside. A getter returns a
  * usable value or {@code null}. A setter given the default (or {@code null}) removes the name from the address. The
@@ -60,18 +61,14 @@ public class RootKeys extends CubeKeys<StoreApplication> {
     }
 
     /**
-     * The slot where this level shows its scope; a level with content republishes it for the level below. It never
-     * comes from the address: the parent puts it in the same navigation, so a missing one is a mistake in the parent,
-     * and reading it fails, naming the place.
+     * Shows {@code scope} in the slot the parent offered; a level with content republishes a slot of its own for the
+     * level below ({@link #withParentSlot}). The slot never comes from the address: the parent puts it in the same
+     * navigation, so a missing one is a mistake in the parent, and this fails, naming the place.
      *
      * @throws IllegalStateException when no parent offered one
      */
-    public ScopeSlot parentSlot() {
-        var slot = intent().getScopeSlot(A.PARENT_SLOT);
-        if (slot == null) {
-            throw new IllegalStateException(place().getName() + ": no slot was offered by its parent");
-        }
-        return slot;
+    public void showInParent(Scope scope) {
+        intent().showScope(A.PARENT_SLOT, scope);
     }
 
     public RootKeys withParentSlot(ScopeSlot slot) {

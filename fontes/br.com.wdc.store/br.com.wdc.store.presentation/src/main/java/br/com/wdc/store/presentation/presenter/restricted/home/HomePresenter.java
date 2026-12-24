@@ -201,7 +201,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         }
 
         // read on every navigation: a presenter reused by place may be offered another slot
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
 
         // The page the address asks for: the panel loads it now, or once its view tells its capacity
         this.restorePage(keys.purchasesPage());

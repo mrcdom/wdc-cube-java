@@ -15,7 +15,7 @@ final class LoginPresenter extends AbstractCubePresenter<TodoApp, LoginScope> {
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         var keys = new LoginKeys(app, intent);
         this.scope.next.set(keys.next());
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
         app.faults.checkApply("login");
         return true;
     }

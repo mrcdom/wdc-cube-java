@@ -299,7 +299,7 @@ public class XxxPresenter extends AbstractCubePresenter<StoreApplication, XxxSco
     public XxxPresenter(StoreApplication app) { super(app, new XxxScope()); }
 
     // 4. Events (onXxx, each named like its event)
-    // 5. Cube API (applyParameters — ends with keys.parentSlot().setScope(this.scope) —, publishParameters)
+    // 5. Cube API (applyParameters — ends with keys.showInParent(this.scope) —, publishParameters)
     // 6. Messages (alertXxx, errorXxx)
 }
 ```

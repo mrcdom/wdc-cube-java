@@ -108,7 +108,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         // read on every navigation: a presenter reused by place may be offered another slot
         var keys = new LoginKeys(app, intent);
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
 
         if (keys.sessionExpired()) {
             this.alertSessionExpired();

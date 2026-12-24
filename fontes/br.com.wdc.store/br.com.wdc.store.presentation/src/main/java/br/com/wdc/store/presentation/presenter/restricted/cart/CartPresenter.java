@@ -145,7 +145,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         }
 
         // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
 
         return true;
     }

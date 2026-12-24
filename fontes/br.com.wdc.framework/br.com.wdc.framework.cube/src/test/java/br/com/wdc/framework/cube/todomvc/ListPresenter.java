@@ -74,7 +74,7 @@ final class ListPresenter extends AbstractCubePresenter<TodoApp, ListScope> {
         }
         this.scope.filter.set(keys.filter());
 
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
         if (deepest) {
             this.scope.detail.set(null);
         } else {

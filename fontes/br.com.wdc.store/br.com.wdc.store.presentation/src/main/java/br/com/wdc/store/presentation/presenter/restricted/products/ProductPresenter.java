@@ -205,7 +205,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         this.scope.priceEditable.set(subject != null && subject.holdsAny(ProductPriceUpdate.ROLES));
 
         // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        keys.parentSlot().setScope(this.scope);
+        keys.showInParent(this.scope);
 
         return true;
     }

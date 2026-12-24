@@ -107,6 +107,21 @@ public class CubeIntent {
         }
     }
 
+    /**
+     * Shows {@code scope} in the slot offered under {@code slotName}. A slot never comes from the address: the parent
+     * offers it in the same navigation, so a missing one is a mistake in the parent, and this fails naming the place.
+     *
+     * @throws IllegalStateException when no slot was offered under {@code slotName}
+     */
+    public void showScope(String slotName, Scope scope) {
+        var slot = this.getScopeSlot(slotName);
+        if (slot == null) {
+            var place = this.place != null ? this.place.getName() : "?";
+            throw new IllegalStateException(place + ": no slot was offered by its parent");
+        }
+        slot.setScope(scope);
+    }
+
     public ScopeSlot getScopeSlot(String name) {
         var value = this.getAttribute(name);
         if (value instanceof ScopeSlot v) {

@@ -71,4 +71,19 @@ public class CubeIntentTest {
         var held = (java.util.Map<?, ?>) attributes.get(intent.copy());
         assertEquals("no entry is left for the name", false, held != null && held.containsKey("content"));
     }
+
+    @Test
+    public void showScope_handsTheScopeToTheSlotOffered_andWithoutOne_failsNamingThePlace() {
+        var intent = new CubeIntent();
+        var shown = new Scope[1];
+        intent.setScopeSlot("content", scope -> shown[0] = scope);
+        var scope = new EmptyScope();
+
+        intent.showScope("content", scope);
+        assertEquals(scope, shown[0]);
+
+        var failure = org.junit.Assert.assertThrows(IllegalStateException.class,
+                () -> intent.showScope("other", scope));
+        assertEquals(true, failure.getMessage().endsWith(": no slot was offered by its parent"));
+    }
 }
