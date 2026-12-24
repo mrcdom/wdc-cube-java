@@ -1,5 +1,6 @@
 package br.com.wdc.store.scripts.sgbd;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import static br.com.wdc.store.scripts.sgbd.Migration.step;
 
 import java.sql.Connection;
@@ -92,7 +93,7 @@ public final class Migration0001Baseline implements Migration {
 
 	/**
 	 * A login is unique whatever its case and surrounding spaces: {@code USERNAME_KEY} holds it trimmed and in lower
-	 * case ({@link UserRepositoryImpl#loginKey}), worked out here rather than by the database — whose {@code LOWER} and
+	 * case ({@link LoginKey#of}), worked out here rather than by the database — whose {@code LOWER} and
 	 * {@code TRIM} differ between H2 and PostgreSQL — under a unique constraint. A database without the column gets it
 	 * filled from its logins; if two of them are the same login, nothing is changed and the start stops, naming them:
 	 * which one keeps the login is for whoever runs the database to decide.
@@ -105,7 +106,7 @@ public final class Migration0001Baseline implements Migration {
 		var byKey = new HashMap<String, List<String>>();
 		for (var row : dsl.fetch("SELECT ID, USERNAME FROM EN_USER")) {
 			var userName = row.get(1, String.class);
-			var key = UserRepositoryImpl.loginKey(userName);
+			var key = LoginKey.of(userName);
 			keys.put(row.get(0, Long.class), key);
 			byKey.computeIfAbsent(key, k -> new ArrayList<>())
 					.add(userName);

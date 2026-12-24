@@ -151,9 +151,10 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
         if (item.purchase() != null && item.purchase().id() != null) {
             step.set(EN_PURCHASEITEM.PURCHASEID, item.purchase().id());
         }
-        if (item.product() != null && item.product().id() != null) {
-            step.set(EN_PURCHASEITEM.PRODUCTID, item.product().id());
+        if (item.product() == null || item.product().id() == null) {
+            throw new InvalidRequestException("purchase item without the product");
         }
+        step.set(EN_PURCHASEITEM.PRODUCTID, item.product().id());
         if (item.amount() != null) {
             requireAtLeastOne(item.amount());
             step.set(EN_PURCHASEITEM.AMOUNT, item.amount());
@@ -245,10 +246,11 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
 
     @Override
     public int delete(PurchaseItemCriteria criteria) {
-        // Items go by any of their fields (a purchase's, say), but not by none: empty criteria translate to
-        // noCondition(), and the DELETE would wipe every item
+        // Items go by any of their own fields (a purchase's, say), but not by none: empty criteria translate to
+        // noCondition(), and the DELETE would wipe every item. Alternative groups alone do not count: a group that
+        // filters nothing translates to no condition too
         if (criteria == null || !(criteria.hasPurchaseItemId() || criteria.hasPurchaseId() || criteria.hasProductId()
-                || criteria.hasAmount() || criteria.hasPrice() || criteria.hasUserId() || criteria.hasAnyOf())) {
+                || criteria.hasAmount() || criteria.hasPrice() || criteria.hasUserId())) {
             throw new InvalidRequestException("delete of PurchaseItem without any criterion");
         }
         return dsl().deleteFrom(EN_PURCHASEITEM)

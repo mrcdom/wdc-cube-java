@@ -1,11 +1,16 @@
 package br.com.wdc.store.scripts.sgbd;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
+import br.com.wdc.store.domain.user.LoginKey;
 import static br.com.wdc.store.scripts.sgbd.Migration.step;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import java.util.List;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import org.jooq.DSLContext;
+import br.com.wdc.store.domain.user.LoginKey;
 import org.jooq.impl.SQLDataType;
 
 /**
@@ -16,7 +21,7 @@ import org.jooq.impl.SQLDataType;
 public final class Migration0004LoginKeyWidth implements Migration {
 
 	/** The width of {@code EN_USER.USERNAME_KEY}: twice the login's. */
-	public static final int LOGIN_KEY_WIDTH = 510;
+	public static final int LOGIN_KEY_WIDTH = LoginKey.COLUMN_WIDTH;
 
 	private final DSLContext dsl;
 

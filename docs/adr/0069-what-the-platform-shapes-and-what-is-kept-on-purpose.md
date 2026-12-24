@@ -27,6 +27,13 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **The API.** An implementation blocks its virtual thread; one that writes in transactions of its own is marked (`ApiImpl.OwnTransactions`), and a contract with no session calls `markPublic()`.
 - **What the Store keeps between runs.** `Subject` is `Serializable`.
 - **Addresses.** The host signs an address and checks it (HMAC-SHA256, 16 bytes, Base62, with the host's key: `RemoteAppSecurity.signAddress`/`verifyAddress`); no client of this repository runs presenters of its own, so none signs.
+- **A refused `setSilently`** (a field that holds scopes) is an `IllegalStateException`: the field is in a state that does not take the call, whatever the value.
+- **Waiting for the user** is `app.await(answer)`: an action ends, and the answer runs as an action of its own; nothing blocks for it.
+- **A scope finds its presenter** through the field the presenter's constructor sets on it (`Scope.presenter()`), once; the props are classes of their own (`Prop`, `ScopesProp`, `ErrorProp`), where a sealed hierarchy would say the same.
+- **Overloads instead of default arguments**: a method that takes a value or not has two forms (`delivery(done)`, `delivery(done, failed)`).
+- **The configuration** is `application.toml`, with `application.local.toml` beside it for the machine's own overrides.
+- **The image cache** lives beside the product repository (`persistence.impl`), which fills and drops it.
+- **The columns of `EN_USER_SESSION`** are in the order the table grew in.
 - **Technologies.** The views are per technology: React, Flutter, TeaVM, Codename One, SWT and Vaadin here.
 
 ### Kept on purpose
@@ -34,6 +41,7 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **Reconnection.** A message that cannot go, and a reattached session, send every scope whole again (`RemoteViewImpl.resend`, `resetForReconnect`), with `activeViews`, rather than putting back only the views the message took: the views arrive whole in the next message, and nothing in the presenters is reset for it.
 - **The handshake takes the write lock.** The flush never takes the message lock, so the handshake's answer is written under the connection's write lock, which keeps a flush from writing between its parts.
 - **History of the schema.** The Store's migrations are few, over a baseline, rather than every step the schema went through.
+- **The framework's public API stays when this repository does not call it** ([0088](0088-a-release-settles-every-delivery-and-the-core-keeps-its-public-api.md)): it is published, and its users are outside.
 - **The texts.** The catalog's `common.json` holds the texts every view shows; the files beside it hold what only some views show.
 
 ## Consequences

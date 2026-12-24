@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.impl.security;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
 
 import java.nio.charset.StandardCharsets;
@@ -333,14 +334,14 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	}
 
 	/**
-	 * The user whose login this is, whatever its case and surrounding spaces ({@link UserRepositoryImpl#loginKey}, unique):
+	 * The user whose login this is, whatever its case and surrounding spaces ({@link LoginKey#of}, unique):
 	 * its id, login, verifier and roles; {@code null} when there is no such user.
 	 */
 	private User findUser(String userName) {
 		var row = StoreDSLContext.current()
 				.select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES)
 				.from(EN_USER)
-				.where(EN_USER.USERNAME_KEY.eq(UserRepositoryImpl.loginKey(userName)))
+				.where(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
 				.fetchOne();
 		return row == null ? null
 				: new User()
@@ -368,7 +369,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	 */
 	private byte[] decoySalt(String userName) {
 		// the login as the lookup takes it: two spellings of one login get the same salt, whether the user exists or not
-		var mac = hmac(decoySaltKey, UserRepositoryImpl.loginKey(userName)
+		var mac = hmac(decoySaltKey, LoginKey.of(userName)
 				.getBytes(StandardCharsets.UTF_8));
 		var salt = new byte[ScramVerifier.SALT_SIZE];
 		System.arraycopy(mac, 0, salt, 0, salt.length);

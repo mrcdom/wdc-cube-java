@@ -356,9 +356,10 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
             var result = actions.run(call)
                     .page();
             // A page past the last one (the panel's capacity changed, or purchases went): the count says which page
-            // is the last, and that one is shown
-            if (call.page() >= result.totalPages() && result.totalPages() > 0) {
-                result = actions.run(call.withPage(result.totalPages() - 1))
+            // is the last, and that one is shown; with no purchase at all, the first
+            var last = Math.max(result.totalPages() - 1, 0);
+            if (call.page() > last) {
+                result = actions.run(call.withPage(last))
                         .page();
             }
             return result;

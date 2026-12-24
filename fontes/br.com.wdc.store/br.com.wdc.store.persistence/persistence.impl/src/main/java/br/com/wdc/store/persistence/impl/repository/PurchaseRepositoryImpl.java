@@ -263,10 +263,11 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
 
     @Override
     public int delete(PurchaseCriteria criteria) {
-        // Purchases go by any of their fields (a user's, say), but not by none: empty criteria translate to
-        // noCondition(), and the DELETE would wipe every purchase and its items
+        // Purchases go by any of their own fields (a user's, say), but not by none: empty criteria translate to
+        // noCondition(), and the DELETE would wipe every purchase and its items. Alternative groups alone do not count:
+        // a group that filters nothing translates to no condition too
         if (criteria == null || !(criteria.hasPurchaseId() || criteria.hasUserId() || criteria.hasBuyDate()
-                || criteria.hasProductId() || criteria.hasAnyOf())) {
+                || criteria.hasProductId())) {
             throw new InvalidRequestException("delete of Purchase without any criterion");
         }
         var dsl = dsl();

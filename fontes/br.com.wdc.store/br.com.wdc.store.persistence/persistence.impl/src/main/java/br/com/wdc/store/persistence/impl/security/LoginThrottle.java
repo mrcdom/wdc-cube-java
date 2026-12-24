@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.impl.security;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_LOGIN_FAILURE;
 
 import java.nio.charset.StandardCharsets;
@@ -143,9 +144,9 @@ public final class LoginThrottle {
 		return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
 	}
 
-	/** How a user name is kept: as the login is unique ({@link UserRepositoryImpl#loginKey}), a longer one than the column by its SHA-256. */
+	/** How a user name is kept: as the login is unique ({@link LoginKey#of}), a longer one than the column by its SHA-256. */
 	static String key(String userName) {
-		var key = UserRepositoryImpl.loginKey(userName);
+		var key = LoginKey.of(userName);
 		if (key.length() <= MAX_KEY) {
 			return key;
 		}

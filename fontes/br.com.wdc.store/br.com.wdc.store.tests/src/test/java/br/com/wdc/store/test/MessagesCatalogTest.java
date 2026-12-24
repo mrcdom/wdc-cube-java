@@ -194,6 +194,20 @@ public class MessagesCatalogTest {
                 .get("a.when"));
     }
 
+    @Test
+    public void theGeneratorRefusesTwoKeysThatGiveTheSameAccessor() throws IOException {
+        var dir = folder.newFolder()
+                .toPath();
+        for (var language : new String[] { "en-US", "pt-BR" }) {
+            Files.createDirectories(dir.resolve(language));
+            Files.writeString(dir.resolve(language)
+                    .resolve("common.json"), "{\"cart.title\": \"Cart\", \"cartTitle\": \"Cart\"}");
+        }
+        var failure = assertThrows(IllegalStateException.class, () -> GenerateMessages.read(dir));
+        assertTrue(failure.getMessage(), failure.getMessage()
+                .contains("CART_TITLE"));
+    }
+
     /** A catalog of one key, {@code a.when}, with the text of each language. */
     private Path catalog(String english, String portuguese) throws IOException {
         var dir = folder.newFolder()

@@ -1,5 +1,6 @@
 package br.com.wdc.store.scripts.sgbd;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -190,13 +191,13 @@ public class DBCreate {
 				CREATE TABLE EN_USER (
 				    ID BIGINT NOT NULL,
 				    USERNAME VARCHAR(255) NOT NULL,
-				    USERNAME_KEY VARCHAR(510) NOT NULL,
+				    USERNAME_KEY VARCHAR(%d) NOT NULL,
 				    PASSWORD VARCHAR(255) NOT NULL,
 				    NAME VARCHAR(255) NOT NULL,
 				    ROLES VARCHAR(255) DEFAULT 'CUSTOMER',
 				    CONSTRAINT PK_USER PRIMARY KEY (ID),
 				    CONSTRAINT UK_USER_LOGIN UNIQUE (USERNAME_KEY)
-				)""");
+				)""".formatted(LoginKey.COLUMN_WIDTH));
 		dsl.execute("CREATE SEQUENCE SQ_USER START WITH 1 INCREMENT BY 1");
 		// Support the NAME_A_TO_Z and LOGIN_A_TO_Z orderings of UserCriteria.
 		dsl.execute("CREATE INDEX IX_USER_NAME ON EN_USER (NAME)");

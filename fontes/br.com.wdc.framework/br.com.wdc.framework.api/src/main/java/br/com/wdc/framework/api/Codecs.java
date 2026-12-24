@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api;
 
+import br.com.wdc.framework.commons.lang.Spaces;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -231,17 +232,11 @@ public final class Codecs {
      * @param what what the field belongs to, for the message ({@code "the credentials"})
      */
     public static <T> T required(T value, String name, String what) {
-        if (value == null || (value instanceof String text && isBlank(text))) {
+        if (value == null || (value instanceof String text && Spaces.isBlank(text))) {
             throw new ApiException(Api.Error.INVALID_INPUT, "The field '" + name + "' of " + what + " is required",
                     java.util.Map.of());
         }
         return value;
-    }
-
-    /** Whether {@code text} holds nothing but white space, the no-break spaces included. */
-    private static boolean isBlank(String text) {
-        return text.codePoints()
-                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
 
     /** Whether the next value is {@code null}, which is then consumed. */

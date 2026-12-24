@@ -323,6 +323,15 @@ public abstract class AbstractPurchaseRepositoryTest {
 		assertEquals(2, repo().count(new PurchaseCriteria()));
 	}
 
+	/** A group that filters nothing translates to no condition: alternative groups alone are no criterion. */
+	@Test
+	public void deleteWithOnlyAGroupThatFiltersNothing_isRefused() {
+		var refused = assertThrows(InvalidRequestException.class, () -> repo().delete(new PurchaseCriteria()
+				.withAnyOf(java.util.List.of(new PurchaseCriteria()))));
+		assertEquals("delete of Purchase without any criterion", refused.getMessage());
+		assertEquals(2, repo().count(new PurchaseCriteria()));
+	}
+
 	/** More purchases than one statement names (1000 a part): they all go, in parts. */
 	@Test
 	public void deleteOfManyPurchases_takesThemAll() {

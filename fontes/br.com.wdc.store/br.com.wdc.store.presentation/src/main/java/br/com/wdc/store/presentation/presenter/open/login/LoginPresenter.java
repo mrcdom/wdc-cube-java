@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter.open.login;
 
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
@@ -33,7 +34,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     private void onEnter(String userName, String password) {
         scope.userName.set(userName);
-        if (isBlank(userName)) {
+        if (Spaces.isBlank(userName)) {
             // no login is no user: refused here as one not recognized, without asking the server
             this.alertUserOrPasswordNotRecognize();
             return;
@@ -94,12 +95,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         } catch (RuntimeException undoFailed) {
             cause.addSuppressed(undoFailed);
         }
-    }
-
-    /** Blank as a login is: nothing but white space, the no-break space included. */
-    private static boolean isBlank(String userName) {
-        return userName == null || userName.codePoints()
-                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
 
     // :: Cube API

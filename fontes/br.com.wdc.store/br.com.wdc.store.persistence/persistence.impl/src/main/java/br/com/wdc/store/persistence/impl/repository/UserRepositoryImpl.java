@@ -24,6 +24,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
+import br.com.wdc.store.domain.user.LoginKey;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
@@ -88,12 +89,6 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
     // :: UserRepository implementation
 
-    /**
-     * The longest login: one rule for every table that keeps a login, a session's and a sign-in's included, so a login
-     * that is stored can always sign in.
-     */
-    public static final int MAX_LOGIN_LENGTH = 100;
-
     @Override
     public boolean insert(User user) {
         requireVerifier(user.password());
@@ -109,7 +104,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
         if (user.userName() != null) {
             step.set(EN_USER.USERNAME, user.userName());
-            step.set(EN_USER.USERNAME_KEY, loginKey(user.userName()));
+            step.set(EN_USER.USERNAME_KEY, LoginKey.of(user.userName()));
         }
         if (user.password() != null) {
             step.set(EN_USER.PASSWORD, user.password());
@@ -122,29 +117,6 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         }
 
         return step.execute() > 0;
-    }
-
-    /**
-     * The login as it is unique: without the white space around it, the no-break space included, in lower case
-     * ({@code EN_USER.USERNAME_KEY}, under a unique constraint). "Admin" and "admin " are the same login — a second one
-     * is refused as taken — and a sign-in finds the user by it.
-     */
-    public static String loginKey(String userName) {
-        int start = 0;
-        int end = userName.length();
-        while (start < end && isSpace(userName.codePointAt(start))) {
-            start += Character.charCount(userName.codePointAt(start));
-        }
-        while (end > start && isSpace(userName.codePointBefore(end))) {
-            end -= Character.charCount(userName.codePointBefore(end));
-        }
-        return userName.substring(start, end)
-                .toLowerCase(Locale.ROOT);
-    }
-
-    /** White space as a login is trimmed of: {@link Character#isWhitespace} leaves the no-break spaces out. */
-    private static boolean isSpace(int codePoint) {
-        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
 
     /**
@@ -179,13 +151,13 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
     }
 
     /**
-     * A login longer than {@value #MAX_LOGIN_LENGTH} characters, or whose key ({@link #loginKey}, which a few letters make
+     * A login longer than {@value LoginKey#MAX_LENGTH} characters, or whose key ({@link LoginKey#of}, which a few letters make
      * longer than the login) is, is refused where it would be written.
      */
     private static void requireLoginThatSignsIn(String userName) {
         if (userName != null
-                && (userName.length() > MAX_LOGIN_LENGTH || loginKey(userName).length() > MAX_LOGIN_LENGTH)) {
-            throw new InvalidRequestException("The login is longer than " + MAX_LOGIN_LENGTH + " characters");
+                && (userName.length() > LoginKey.MAX_LENGTH || LoginKey.of(userName).length() > LoginKey.MAX_LENGTH)) {
+            throw new InvalidRequestException("The login is longer than " + LoginKey.MAX_LENGTH + " characters");
         }
     }
 
@@ -229,7 +201,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         if (changed(newBean, oldBean, projection, u -> u.userName())) {
             requireLoginThatSignsIn(newBean.userName());
             step.set(EN_USER.USERNAME, newBean.userName());
-            step.set(EN_USER.USERNAME_KEY, newBean.userName() == null ? null : loginKey(newBean.userName()));
+            step.set(EN_USER.USERNAME_KEY, newBean.userName() == null ? null : LoginKey.of(newBean.userName()));
             hasChanges = true;
             sessionsStale = true;
         }
@@ -276,7 +248,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         // The field always exists; what matters is whether it is set. Without this guard, empty criteria would
         // translate to noCondition() and the DELETE would wipe the whole table.
         if (criteria == null || !criteria.hasUserId()) {
-            throw new InvalidRequestException("delete of User without the key (id)");
+            throw new InvalidRequestException("a user is deleted by its key (userId)");
         }
 
         var dsl = dsl();

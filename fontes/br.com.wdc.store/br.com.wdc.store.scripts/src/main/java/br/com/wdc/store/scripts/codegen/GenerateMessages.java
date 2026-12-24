@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -144,6 +145,15 @@ public final class GenerateMessages {
         for (var key : reference.keySet()) {
             if (!key.matches("[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*")) {
                 throw new IllegalStateException("A key is dotted camelCase words: " + key);
+            }
+        }
+        // two keys that give the same accessor ("cart.title" and "cartTitle") would make code that does not compile
+        var byAccessor = new HashMap<String, String>();
+        for (var key : reference.keySet()) {
+            var other = byAccessor.put(constant(key), key);
+            if (other != null) {
+                throw new IllegalStateException("The keys " + other + " and " + key + " give the same accessor, "
+                        + constant(key));
             }
         }
     }

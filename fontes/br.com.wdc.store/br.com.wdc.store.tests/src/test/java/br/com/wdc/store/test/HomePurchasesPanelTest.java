@@ -177,6 +177,24 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         assertEquals(Integer.valueOf(2), panel.totalCount.get());
     }
 
+    /** With no purchase at all, a page asked past the end is the first, empty. */
+    @Test
+    public void withNoPurchase_aPagePastTheEnd_isTheFirst() {
+        new LoginKeys(this.app).flip();
+        var login = LoginViewMock.cast(this.app.viewOf(this.app.getRootView().scope.content.get()));
+        login.scope.userName.set("jdoe");
+        login.scope.onEnter.run("jdoe", "jdoe");
+        var panel = panel();
+
+        panel.onItemSizeCapacityChanged.run(1);
+        panel.onPageChange.run(3);
+
+        assertEquals(Integer.valueOf(0), panel.page.get());
+        assertTrue(panel.purchases.get()
+                .isEmpty());
+        assertEquals(Integer.valueOf(0), panel.totalCount.get());
+    }
+
     /** A page or a capacity that did not come changes nothing; a page below the first is the first. */
     @Test
     public void aPageOrACapacityThatDidNotCome_changesNothing_andOneBelowTheFirst_isTheFirst() {

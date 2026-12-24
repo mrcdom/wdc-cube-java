@@ -255,7 +255,7 @@ public abstract class AbstractUserRepositoryTest {
 		// empty criteria translate to noCondition(): the DELETE would wipe the whole table. The guard refuses it — not
 		// a foreign key that happens to stop it
 		var refused = assertThrows(InvalidRequestException.class, () -> repo().delete(new UserCriteria()));
-		assertTrue(refused.getMessage(), refused.getMessage().contains("without"));
+		assertTrue(refused.getMessage(), refused.getMessage().contains("is deleted by its key"));
 		assertEquals(3, repo().count(new UserCriteria()));
 	}
 

@@ -17,7 +17,8 @@ import br.com.wdc.framework.commons.log.Log;
  * <p>
  * {@link ProductRepositoryImpl} fills it only on reads outside a transaction, which see committed data, and drops an
  * image after the commit of the transaction that changed it: dropping it earlier would let a read in between, which
- * still sees the old image, put it back. A delete of products drops them all.
+ * still sees the old image, put it back. A delete of products drops the images of the products it took, by id, and an
+ * image written to no product changes nothing.
  * </p>
  * <p>
  * The images changed here are told to whoever listens ({@link #onChanged}: the mesh between backend instances), and

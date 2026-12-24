@@ -318,6 +318,37 @@ public abstract class AbstractProductRepositoryTest {
 		assertEquals(List.of(DBReset.FLASH_DRIVE_2GB_ID), dropped);
 	}
 
+	/**
+	 * A product a purchase holds is refused by the database, in autocommit: nothing goes, so the product stays, and its
+	 * image with it, cached as it was.
+	 */
+	@Test
+	public void deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() {
+		var dropped = new CopyOnWriteArrayList<Long>();
+		var registration = ProductImageCache.onChanged(dropped::add);
+		try {
+			assertThrows(RuntimeException.class, () -> repo().delete(new ProductCriteria()
+					.withProductId(DBReset.COFFEE_MAKER_ID)));
+		} finally {
+			registration.remove();
+		}
+		assertEquals("no image dropped", List.of(), dropped);
+		assertEquals(1, repo().count(new ProductCriteria()
+				.withProductId(DBReset.COFFEE_MAKER_ID)));
+	}
+
+	@Test
+	public void anImageWrittenToNoProduct_dropsNothingFromTheCache() {
+		var dropped = new CopyOnWriteArrayList<Long>();
+		var registration = ProductImageCache.onChanged(dropped::add);
+		try {
+			assertFalse(repo().updateImage(Long.MAX_VALUE, new byte[] { 1, 2, 3 }));
+		} finally {
+			registration.remove();
+		}
+		assertEquals(List.of(), dropped);
+	}
+
 	@Test
 	public void deleteNonExistent_returnsZero() {
 		int deleted = repo().delete(new ProductCriteria()
@@ -434,7 +465,7 @@ public abstract class AbstractProductRepositoryTest {
 		} catch (InvalidRequestException expected) {
 			// Local or through the API (400): the same request refused by the guard — not by a foreign key that
 			// happens to stop the DELETE — and nothing deleted
-			assertTrue(expected.getMessage(), expected.getMessage().contains("without the key"));
+			assertTrue(expected.getMessage(), expected.getMessage().contains("is deleted by its key"));
 			assertEquals(4, repo().count(new ProductCriteria()));
 		}
 	}

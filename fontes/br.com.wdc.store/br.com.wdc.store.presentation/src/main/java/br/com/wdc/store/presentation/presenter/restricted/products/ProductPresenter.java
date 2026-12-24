@@ -1,23 +1,41 @@
 package br.com.wdc.store.presentation.presenter.restricted.products;
 
+import br.com.wdc.framework.commons.lang.Spaces;
 import java.util.Objects;
 
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.cube.AlertSeverity;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.cube.CubeIntent;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.api.product.ProductStructs;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.api.product.ProductQuery;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.i18n.Messages;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.ApiErrorMessages;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.StoreApplication;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.exception.ProductNotFoundException;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 
 public class ProductPresenter extends AbstractCubePresenter<StoreApplication, ProductScope> {
@@ -153,11 +171,11 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 
     /** The price the user typed; {@code null} when it is not a number, or not a finite one ("NaN", "Infinity", "1e400"). */
     private static Double priceOf(String typed) {
-        if (typed == null || typed.isBlank()) {
+        if (Spaces.isBlank(typed)) {
             return null;
         }
         try {
-            var price = Double.valueOf(typed.trim());
+            var price = Double.valueOf(Spaces.strip(typed));
             return Double.isFinite(price) ? price : null;
         } catch (NumberFormatException malformed) {
             return null;
