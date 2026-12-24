@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.impl.session;
 
+import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.store.api.session.SessionRenew;
@@ -17,9 +18,10 @@ public final class SessionRenewImpl implements ApiImpl<SessionRenew, SignedIn>, 
     @Override
     public SignedIn run(SessionRenew action, ApiContext context) {
         this.addressLimit.check(context.clientAddress());
+        // what the wire's codec refuses, refused for a caller in the process too
+        var given = Codecs.required(action.refreshToken(), "refreshToken", "the renewal");
         return Sessions.signedIn(Sessions.service()
-                .refresh(action.refreshToken()
-                        .token()));
+                .refresh(Codecs.required(given.token(), "token", "the token")));
     }
 
 }

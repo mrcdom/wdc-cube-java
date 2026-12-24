@@ -140,6 +140,21 @@ public class CorsTest {
         assertFalse(Cors.allows("https://a.example.org:8443", written));
     }
 
+    /** An entry that is no origin stops the start, rather than being left out in silence. */
+    @Test
+    public void anEntryThatIsNoOrigin_isRefusedAtTheStart() {
+        for (var invalid : new String[] { "https://shop.example.org/", "https://shop.example.org/app",
+                "https://user@shop.example.org", "shop example.org", "https://shop.example.org?x=1", "", "://" }) {
+            var refused = assertThrows(invalid, IllegalArgumentException.class,
+                    () -> new CorsSettings(false, List.of(invalid), true));
+            assertTrue(refused.getMessage(), refused.getMessage()
+                    .contains("Not a valid origin"));
+        }
+        // the forms the class reads
+        new CorsSettings(false, List.of("https://shop.example.org", "shop.example.org:8443", "http://localhost:8080",
+                "tauri://localhost"), true);
+    }
+
     // -------------------------------------------------------------------------
 
     private int start(CorsSettings settings) {

@@ -1,6 +1,7 @@
 package br.com.wdc.framework.api.server;
 
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -246,10 +247,15 @@ public final class ApiDispatcher {
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(e -> e.getValue()
                         .forEach(v -> sb.append(sb.length() == 0 ? '?' : '&')
-                                .append(e.getKey())
+                                .append(encoded(e.getKey()))
                                 .append('=')
-                                .append(v)));
+                                .append(encoded(v))));
         return sb.toString();
+    }
+
+    /** A name or value as the query writes it: a separator inside it is never taken for one. */
+    private static String encoded(String text) {
+        return text == null ? "" : URLEncoder.encode(text, StandardCharsets.UTF_8);
     }
 
     /** The contracts it answers (for the backend's documentation and tests). */

@@ -277,6 +277,20 @@ public class IdempotentWritesRestTest {
         assertEquals(before + 2, purchasesOf(jdoe));
     }
 
+    /** A separator written encoded inside a value is not a separator: {@code ?a=1%26b=2} is not {@code ?a=1&b=2}. */
+    @Test
+    public void anEncodedSeparator_isNotTheSeparator() throws Exception {
+        var jdoe = RestSession.signIn("jdoe");
+        var before = purchasesOf(jdoe);
+        var request = newId();
+        var encoded = post("/purchases?a=1%26b=2", oneCoffeeMaker(), jdoe, request);
+        var split = post("/purchases?a=1&b=2", oneCoffeeMaker(), jdoe, request);
+        assertEquals(200, encoded.status());
+        assertEquals(200, split.status());
+        assertNotEquals(encoded.body(), split.body());
+        assertEquals(before + 2, purchasesOf(jdoe));
+    }
+
     @Test
     public void aRequestThatFailed_isCarriedOutAgain() throws Exception {
         var jdoe = RestSession.signIn("jdoe");

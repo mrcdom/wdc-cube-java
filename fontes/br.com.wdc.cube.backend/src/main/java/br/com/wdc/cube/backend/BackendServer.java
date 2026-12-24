@@ -70,7 +70,8 @@ public class BackendServer {
      * {@code allowedHosts} get the CORS headers ({@link Cors}).
      *
      * @throws IllegalArgumentException for {@code allowAll} with {@code allowCredentials}, and for a wildcard of
-     *                                  {@code allowedHosts} that is not for https or writes a port, saying why
+     *                                  {@code allowedHosts} that is not for https or writes a port, and for an entry
+     *                                  that is no origin, saying why
      */
     public record CorsSettings(boolean allowAll, List<String> allowedHosts, boolean allowCredentials) {
         public CorsSettings {
@@ -82,6 +83,10 @@ public class BackendServer {
                 if (entry.contains("*") && !Cors.isValidWildcard(entry)) {
                     throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
                             + "' (a wildcard is only for https, with no port written)");
+                }
+                if (!entry.contains("*") && !Cors.isValidOrigin(entry)) {
+                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
+                            + "' (scheme://host[:port], or a host for https)");
                 }
             }
         }

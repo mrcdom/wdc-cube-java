@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.impl.session;
 
+import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.store.api.session.SessionResume;
@@ -17,9 +18,10 @@ public final class SessionResumeImpl implements ApiImpl<SessionResume, SignedIn>
     @Override
     public SignedIn run(SessionResume action, ApiContext context) {
         this.addressLimit.check(context.clientAddress());
+        // what the wire's codec refuses, refused for a caller in the process too
+        var given = Codecs.required(action.persistentToken(), "persistentToken", "the resume");
         return Sessions.signedIn(Sessions.service()
-                .loginWithPersistentToken(action.persistentToken()
-                        .token()));
+                .loginWithPersistentToken(Codecs.required(given.token(), "token", "the token")));
     }
 
 }

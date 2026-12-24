@@ -1,5 +1,7 @@
 package br.com.wdc.cube.backend;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 
@@ -80,6 +82,27 @@ public final class Cors {
         return !domain.isEmpty() && domain.chars()
                 .allMatch(c -> Character.isLetterOrDigit(c) || c == '-' || c == '.')
                 && !domain.startsWith(".") && !domain.endsWith(".");
+    }
+
+    /**
+     * Whether {@code entry}, which holds no {@code *}, is an origin as a browser sends it: {@code scheme://host[:port]},
+     * or a host (with its port, if any) that means {@code https}; no path, query, fragment or user.
+     */
+    static boolean isValidOrigin(String entry) {
+        var listed = entry.trim();
+        if (listed.isEmpty() || listed.chars()
+                .anyMatch(Character::isWhitespace)) {
+            return false;
+        }
+        try {
+            var uri = new URI(listed.contains("://") ? listed : "https://" + listed);
+            return uri.getScheme() != null && uri.getHost() != null && uri.getUserInfo() == null
+                    && (uri.getRawPath() == null || uri.getRawPath()
+                            .isEmpty())
+                    && uri.getRawQuery() == null && uri.getRawFragment() == null;
+        } catch (URISyntaxException notAnOrigin) {
+            return false;
+        }
     }
 
     /** An entry as compared: trimmed, in lower case, a wildcard without the {@code https://} it may be written with. */
