@@ -1,6 +1,6 @@
 # Remote protocol: specification and conformance fixtures
 
-The messages between a remote Cube host (presenters on the server) and its clients (the browser draws scopes and sends events), version **2**, and the fixtures any implementation — a host or a client, in any language — runs to show it speaks it. The full description of the protocol, with the reasons behind it, is [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md). How this repository checks its copy, and who runs the fixtures here, is at the end ([This copy](#this-copy)).
+The messages between a remote Cube host (presenters on the server) and its clients (the browser draws scopes and sends events), version **2**, and the fixtures any implementation — a host or a client, in any language — runs to show it speaks it. Where the full description of the protocol is, who runs the fixtures, and how this set is kept are in the last section ([This repository](#this-repository)).
 
 ## The protocol, version 2
 
@@ -158,9 +158,11 @@ Host fixtures run against the **conformance application**, which each host imple
 - A client fixture names the values of a `storage` in clear: in what the client sends, the runner deciphers them with the connection's key before matching; in what the client receives, it ciphers them with that key (a `null` stays a removal).
 - In what a host fixture sends, `"$clientKey"` stands for a new P-256 public key the runner makes; in what a client fixture receives, `"$serverKey"` does the same for the host's.
 
-## This copy
+## This repository
 
-These files are a copy of the reference set, which the published TypeScript bridge carries in its `conformance/` folder: a new fixture is written there first. `FixturesMatchTheReferenceTest` (in `remote.backend`) compares the copy with a reference folder, file by file and by its JSON, when one is given (`-Dwdc.conformance.reference=<folder with host/ and client/>`, or `WDC_CONFORMANCE_REFERENCE`); without one it is skipped.
+The full description of the protocol, with the reasons behind it, is in [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md).
+
+These files are a copy of a reference set kept in another repository, where a new fixture is written first. `FixturesMatchTheReferenceTest` (in `remote.backend`) compares the copy with a reference folder, file by file and by its JSON, when one is given (`-Dwdc.conformance.reference=<folder with host/ and client/>`, or `WDC_CONFORMANCE_REFERENCE`); without one it is skipped.
 
 Who runs them:
 

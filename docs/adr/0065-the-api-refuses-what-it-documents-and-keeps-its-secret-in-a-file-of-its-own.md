@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found points where the API said one thing and did another, or did less than it could:
+A review of 2026-12-23 found points where the API said one thing and did another, or did less than it could:
 
 - a parameter's bounds (`atLeast`, `atMost`) were written in the OpenAPI document and never checked: a `limit` out of range was cut to it, quietly;
 - a public action got the user of whatever token came with the request;

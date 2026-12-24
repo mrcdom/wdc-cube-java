@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found points where the remote clients could do better:
+A review of 2026-12-23 found points where the remote clients could do better:
 
 - a view the server released while it was on the screen was kept, and never dropped once it left the screen: its binding stayed for the life of the page;
 - `activeViews` dropped only the views not on the screen, and a view the server sent again after releasing it (a session made anew hands out the ids of the one before) could still be dropped later;
@@ -28,5 +28,5 @@ A comparison with the same framework on another platform found points where the 
 
 ## Alternatives considered
 
-- **The other platform's timed collection** (a sweep every few seconds, with views a parent holds kept by reference): left out. The server already says what it released and what it has; a second authority in the client would add the cases where the two disagree.
+- **A timed collection in the client** (a sweep every few seconds, with views a parent holds kept by reference): left out. The server already says what it released and what it has; a second authority in the client would add the cases where the two disagree.
 - **A `silent` argument on each factory** (`eventOf(code, param, silent)`): a boolean in a declaration reads as nothing; `.silent()` names what it marks.

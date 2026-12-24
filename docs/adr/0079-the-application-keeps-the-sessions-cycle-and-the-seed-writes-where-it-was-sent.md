@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found the Store doing in pieces what is one thing:
+A review of 2026-12-23 found the Store doing in pieces what is one thing:
 
 - **The session's cycle was spread out.** The login kept the persistent token and undid a sign-in, the Home signed out, the root resumed the session, and the application ended a session the server refused (`expireSession`). Two refusals in a row signed out twice, and navigated twice.
 - **The seed wrote through the module's context and repositories** (`StoreDSLContext.BEAN`, `UserRepository.BEAN`...), whatever connection `DBCreate` was given: a test that made a database of its own seeded another.

@@ -28,4 +28,3 @@ Behind a proxy, every connection comes from the proxy's address. The proxy tells
 - A deployment whose proxy is not listed loses the client's address on the remote views and Vaadin: it sees the proxy's, as the REST already did.
 - The remote views' sign-ins now meet the per-address limit, their resume and renewal too: many pages behind one NAT, signing in within the same minute, share one count and may get a 429. The REST already had this.
 - A link-local IPv6 address with a zone (`fe80::1%eth0`) cannot be listed, nor told in the header.
-- The same framework on another platform takes the same list, believed by its REST and its remote host alike, and counts the remote sign-in by the session's client address.

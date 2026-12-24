@@ -5,7 +5,7 @@
 
 ## Context
 
-The same framework is written for other platforms, and a concept that has two names in two places is read as two concepts. Several names here also said less than they could: an application went to a place by `navigate` or by `go`, while its keys said `flip`; `Scope.update()` shared its name with the method a view draws by; `IdempotentCalls` kept answers of writes only; the npm package was named by a scope (`@wdc/...`) no registry holds. A table of the names that differed was drawn up concept by concept, and for each one the name that says it best was chosen.
+A concept that has two names in two places is read as two concepts. Several names here also said less than they could: an application went to a place by `navigate` or by `go`, while its keys said `flip`; `Scope.update()` shared its name with the method a view draws by; `IdempotentCalls` kept answers of writes only; the npm package was named by a scope (`@wdc/...`) no registry holds. A table of the names was drawn up concept by concept, and for each one the name that says it best was chosen.
 
 ## Decision
 

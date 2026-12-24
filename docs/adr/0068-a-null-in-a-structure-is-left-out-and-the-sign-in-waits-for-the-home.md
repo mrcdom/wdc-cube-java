@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found points where the Store and the remote host could do better:
+A review of 2026-12-23 found points where the Store and the remote host could do better:
 
 - a structure with public fields left a null field out of the wire, but a record wrote `null`: the generated contract says such a field may be absent, and only the first matched it;
 - the login enabled its fields again as soon as the credentials were checked, while the Home was still opening; a second click could start a second sign-in;

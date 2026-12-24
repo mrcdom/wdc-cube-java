@@ -74,7 +74,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0066](0066-a-remote-message-runs-whole-and-a-session-without-user-waits-for-its-client.md) | A remote message runs whole, and a session without a user waits for its client | Accepted |
 | [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) | A remote client drops what the server released, and keeps one history entry per step | Accepted (amended by 0075) |
 | [0068](0068-a-null-in-a-structure-is-left-out-and-the-sign-in-waits-for-the-home.md) | A null in a structure is left out, and the sign-in waits for the Home | Accepted |
-| [0069](0069-what-stays-apart-from-the-other-platform.md) | What stays apart from the other platform | Accepted (amended by 0075) |
+| [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) | What the platform shapes, and what is kept on purpose | Accepted (amended by 0075) |
 | [0070](0070-the-first-message-on-a-connection-answers-the-hello.md) | The first message on a connection answers the hello | Accepted |
 | [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md) | The presenters' computed state runs in a turn of the actions | Accepted (amended by 0074) |
 | [0072](0072-the-product-images-come-from-the-image-route-not-an-action.md) | The product images come from the image route, not an action | Accepted |

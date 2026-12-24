@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found where the remote host still left to chance whom a connection's message reaches, and when:
+A review of 2026-12-23 found where the remote host still left to chance whom a connection's message reaches, and when:
 
 - **An invalid client key from a connection replaced meanwhile** cleared the key of the connection that replaced it.
 - **The answer that made a new session** was written inside the connection's lock, so a close or a take-over waited for the write.

@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found the TypeScript bridge shaped differently from the other clients:
+A review of 2026-12-23 found the TypeScript bridge shaped differently from the other clients:
 
 - **One package held the protocol and React together.** A web client in another technology could not take the protocol without React, and the Store kept the view base classes (`BaseViewClass`, `BasePanelClass`) the bridge's views are made of.
 - **A page stopped by two paths** (`markOutdated` in the exchange, `showOutdated` in the coordinator), each with its own reason, and a stop in the middle of a reconnection left the attempt's timer and count behind it.

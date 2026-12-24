@@ -1,11 +1,11 @@
 # 0075. A released presenter runs and asks nothing more, and a scope declares its rows and its silent events
 
 - **Date:** 2026-12-23
-- **Status:** Accepted (amends [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md), [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) and [0069](0069-what-stays-apart-from-the-other-platform.md))
+- **Status:** Accepted (amends [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md), [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) and [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md))
 
 ## Context
 
-A comparison with the same framework on another platform found what a presenter and a scope still left to chance:
+A review of 2026-12-23 found what a presenter and a scope still left to chance:
 
 - **A load's failure with no `failed` went to the log only** ([0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md)): a load that failed with nobody handling it passed with no alert, where an action's failure reaches `onActionFailure`.
 - **An action kept in a field ran for a released presenter.** A released presenter's events ran nothing, but its `action(...)` went into the guard without checking, and republished the address.
@@ -29,11 +29,10 @@ A comparison with the same framework on another platform found what a presenter 
 ## Consequences
 
 - A load whose failure must not alert the user says so with its own `failed`.
-- `Dialogs` and the application's release listeners are no longer a difference with the other platform ([0069](0069-what-stays-apart-from-the-other-platform.md)).
 - A field that holds rows is typed `ScopesProp<RowScope>`; a `Prop<List<RowScope>>` fails as soon as it is given a row, and the view contract's generator refuses one.
 - A value an application publishes empty now shows in the address.
 
 ## Alternatives considered
 
 - **A `silent` argument on each factory** (`eventOf(code, param, true)`): left out again, as in [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md): a boolean reads as nothing. A factory of its own names what it marks and keeps the field final.
-- **`scopes()` answering a plain `Prop<List<S>>`**, as the other platform's delegate does: the type would not tell the generator and the host which fields hold rows, so each would keep its own guess. A type of its own is the declaration both read.
+- **`scopes()` answering a plain `Prop<List<S>>`**: the type would not tell the generator and the host which fields hold rows, so each would keep its own guess. A type of its own is the declaration both read.

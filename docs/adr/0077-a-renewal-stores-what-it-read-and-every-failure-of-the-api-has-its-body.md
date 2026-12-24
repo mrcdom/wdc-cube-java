@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found four places where the API and its security answered less than they should:
+A review of 2026-12-23 found four places where the API and its security answered less than they should:
 
 - **A renewal kept the session's id and stored only its new refresh token and expiry.** It reads the user's login and roles as they are now, but another instance that read the session from the database got the ones signed in with.
 - **A sign-in challenge's nonce was a UUID** in a column of a UUID's width (36): 122 random bits in a form chosen for identity, not for secrecy.

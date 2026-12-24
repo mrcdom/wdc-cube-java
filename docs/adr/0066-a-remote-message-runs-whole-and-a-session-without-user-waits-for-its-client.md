@@ -5,7 +5,7 @@
 
 ## Context
 
-A comparison with the same framework on another platform found points where the remote host could do better:
+A review of 2026-12-23 found points where the remote host could do better:
 
 - the key that signs session ids and addresses went to the host through a system property, and each session read it from the application's host callbacks;
 - a page that is not new, whose session the host made again (a drop, an expiry, a restart), kept the views of the session before: the answer that started the new one did not list the views it has;
