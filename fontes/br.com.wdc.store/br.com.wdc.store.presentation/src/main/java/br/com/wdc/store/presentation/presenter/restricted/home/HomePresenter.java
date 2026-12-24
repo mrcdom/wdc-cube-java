@@ -137,8 +137,9 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     private void signOut() {
         this.cart.clear();
-        this.setContent(null);
+        // the session first: back to the Home's own panels reloads the purchases, which a user signed out has none of
         this.app.endSession();
+        this.setContent(null);
 
         new LoginKeys(this.app).flip();
     }

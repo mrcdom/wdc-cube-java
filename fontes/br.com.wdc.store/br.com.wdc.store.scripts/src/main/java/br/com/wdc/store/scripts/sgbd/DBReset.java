@@ -160,7 +160,7 @@ public class DBReset {
 		if (StringUtils.isNotBlank(password)) {
 			user.withPassword(PasswordVerifiers.fromPassword(password));
 		}
-		userRepo.insert(user);
+		check(userRepo.insert(user), "the seed's user " + userName + " did not go in");
 	}
 
 	private static void addProduct(SeedRepositories repositories, long id, String name, double price,
@@ -184,7 +184,7 @@ public class DBReset {
 			}
 		}
 
-		productRepo.insert(product);
+		check(productRepo.insert(product), "the seed's product " + name + " did not go in");
 	}
 
 	private static PurchaseItem newItem(long id, long productId, int amount, double price) {
@@ -211,16 +211,23 @@ public class DBReset {
 		for (int i = 0; i < items.length; i++) {
 			paid[i] = items[i].price();
 		}
-		purchaseRepo.insert(purchase);
+		check(purchaseRepo.insert(purchase), "the seed's purchase " + id + " did not go in");
 
 		// The seed's purchases are history, paid at prices the catalog no longer has. The repository records the
 		// product's current price, as for any new item; the price paid back then is written here, as data.
 		var dsl = repositories.dsl();
 		for (int i = 0; i < items.length; i++) {
-			dsl.update(EN_PURCHASEITEM)
+			check(dsl.update(EN_PURCHASEITEM)
 					.set(EN_PURCHASEITEM.PRICE, BigDecimal.valueOf(paid[i]))
 					.where(EN_PURCHASEITEM.ID.eq(items[i].id()))
-					.execute();
+					.execute() == 1, "the price paid for the seed's item " + items[i].id() + " did not go in");
+		}
+	}
+
+	/** A seed that does not go in whole stops: a database half seeded would answer as if it were whole. */
+	private static void check(boolean wentIn, String what) {
+		if (!wentIn) {
+			throw new IllegalStateException(what);
 		}
 	}
 

@@ -91,6 +91,10 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         // read on every navigation: a presenter reused by place may be offered another slot
         var keys = new LoginKeys(app, intent);
         ownerSlot = keys.parentSlot();
+        // no slot to show in: the navigation is refused, and undone
+        if (ownerSlot == null) {
+            return false;
+        }
         ownerSlot.setScope(this.scope);
 
         if (keys.sessionExpired()) {

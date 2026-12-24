@@ -141,8 +141,11 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         try {
             var digest = java.security.MessageDigest.getInstance("SHA-256");
             for (var part : new String[] { userName, roles, verifier }) {
-                digest.update((part == null ? "" : part).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                digest.update((byte) 0);
+                // each part with its length: a login that ends as another's roles begin gives another digest, whatever
+                // characters they hold
+                var bytes = (part == null ? "" : part).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                digest.update((bytes.length + ":").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                digest.update(bytes);
             }
             return java.util.Base64.getEncoder()
                     .encodeToString(digest.digest());

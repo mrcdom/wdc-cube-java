@@ -13,7 +13,7 @@ export function format(value: number | undefined, decimalPoint = 2) {
   return value.toLocaleString("en-US", { minimumFractionDigits: decimalPoint, maximumFractionDigits: decimalPoint })
 }
 
-/** Formats a value as US dollars: `$1,234.56`. */
+/** Formats a value as US dollars: `$1,234.56`, rounded to the cent half up, as every view rounds it. */
 export function formatCurrency(value: number | undefined) {
   if (value == null) {
     return ""
@@ -24,5 +24,5 @@ export function formatCurrency(value: number | undefined) {
     return ""
   }
 
-  return currencyFormat.format(value)
+  return currencyFormat.format(Math.round(value * 100) / 100)
 }

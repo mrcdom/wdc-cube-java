@@ -270,18 +270,27 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
             throw new InvalidRequestException("delete of Purchase without any criterion");
         }
         var dsl = dsl();
-        var condition = applyConditions(EN_PURCHASE, criteria);
-
-        // Delete child items first (for all matching purchases)
-        dsl.deleteFrom(EN_PURCHASEITEM)
-                .where(EN_PURCHASEITEM.PURCHASEID.in(
-                        DSL.select(EN_PURCHASE.ID).from(EN_PURCHASE).where(condition)))
-                .execute();
-
-        return dsl.deleteFrom(EN_PURCHASE)
-                .where(condition)
-                .execute();
+        // the keys first: the criteria may depend on the items (productId), which go before their purchases
+        var ids = dsl.select(EN_PURCHASE.ID)
+                .from(EN_PURCHASE)
+                .where(applyConditions(EN_PURCHASE, criteria))
+                .fetch(EN_PURCHASE.ID);
+        // in parts: a statement holds a bounded number of parameters (PostgreSQL's driver, 32767)
+        var deleted = 0;
+        for (var from = 0; from < ids.size(); from += DELETE_PART) {
+            var part = ids.subList(from, Math.min(ids.size(), from + DELETE_PART));
+            dsl.deleteFrom(EN_PURCHASEITEM)
+                    .where(EN_PURCHASEITEM.PURCHASEID.in(part))
+                    .execute();
+            deleted += dsl.deleteFrom(EN_PURCHASE)
+                    .where(EN_PURCHASE.ID.in(part))
+                    .execute();
+        }
+        return deleted;
     }
+
+    /** The purchases deleted by one pair of statements. */
+    private static final int DELETE_PART = 1000;
 
     @Override
     public int count(PurchaseCriteria criteria) {

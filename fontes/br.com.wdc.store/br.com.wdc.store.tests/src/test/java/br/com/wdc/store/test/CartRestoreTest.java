@@ -5,9 +5,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
 
+import br.com.wdc.store.api.purchase.PurchasesPageQuery;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager;
@@ -113,6 +115,25 @@ public class CartRestoreTest extends BasePresentationTest {
         this.app.answer(true);
 
         assertNull(this.app.clientSessionStore().get(StorageKeys.CART));
+    }
+
+    /** Signing out from a screen inside the Home ends the session first: no page of purchases loads on the way out. */
+    @Test
+    public void signingOut_loadsNoPurchasesOnTheWayOut() {
+        var homeView = signIn(this.app, "admin");
+        homeView.getPurchasesPanelScope().onItemSizeCapacityChanged.run(5);
+        homeView.getProductsPanelScope().onOpenProduct.run(DBReset.FLASH_DRIVE_2GB_ID);
+
+        var loads = new AtomicInteger();
+        this.intercepts.around(PurchasesPageQuery.class, (action, next) -> {
+            loads.incrementAndGet();
+            return next.run(action);
+        });
+        homeView.scope.onExit.run();
+        this.app.answer(true);
+
+        assertEquals(0, loads.get());
+        assertNull(this.app.getSubject());
     }
 
     @Test

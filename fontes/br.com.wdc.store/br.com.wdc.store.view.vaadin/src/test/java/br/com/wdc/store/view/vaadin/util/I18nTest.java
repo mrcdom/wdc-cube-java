@@ -41,6 +41,9 @@ public class I18nTest {
     @Test
     public void keepsPricesInUsDollars() {
         assertEquals("$1,234.56", I18n.price(1234.56));
+        // to the cent, half up, as every view rounds it (a currency format alone rounds a tie to even)
+        assertEquals("$0.13", I18n.price(0.125));
+        assertEquals("$0.38", I18n.price(0.375));
     }
 
     @Test

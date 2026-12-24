@@ -143,6 +143,10 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         var keys = new CartKeys(this.app, intent);
         this.ownerSlot = keys.parentSlot();
+        // no slot to show in: the navigation is refused, and undone
+        if (this.ownerSlot == null) {
+            return false;
+        }
         if (keys.quantityLimited()) {
             this.alertQuantityLimited();
             LOG.info("applyParameters.alertQuantityLimited: {}", this.scope.error.message());

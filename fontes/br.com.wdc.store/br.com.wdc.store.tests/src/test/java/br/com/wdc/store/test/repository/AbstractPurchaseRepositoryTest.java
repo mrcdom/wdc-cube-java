@@ -288,6 +288,18 @@ public abstract class AbstractPurchaseRepositoryTest {
 		assertEquals(0, repo().count(new PurchaseCriteria()));
 	}
 
+	/** The product is not a column of the purchase, and its items go first: the purchases are found before. */
+	@Test
+	public void deleteByProductId_deletesThePurchasesThatContainIt_andTheirItems() {
+		int deleted = repo().delete(new PurchaseCriteria()
+				.withProductId(DBReset.WILSON_BALL_ID));
+		assertEquals(1, deleted);
+		assertNull(repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, null));
+		assertEquals("its other item went too", 0, purchaseItemRepo().count(new PurchaseItemCriteria()
+				.withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID)));
+		assertNotNull("a purchase without the product stays", repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, null));
+	}
+
 	@Test
 	public void update_withoutProjectionNorOldState_writesOnlyTheFieldsWithAValue() {
 		var date = OffsetDateTime.parse("2020-02-03T04:05:06Z");

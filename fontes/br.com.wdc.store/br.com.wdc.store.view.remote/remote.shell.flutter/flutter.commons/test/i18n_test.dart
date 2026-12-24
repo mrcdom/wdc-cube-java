@@ -25,6 +25,9 @@ void main() {
     expect(formatDateTime(evening), '03/07/2026 9:30 PM');
     expect(formatDate(0), 'Date unavailable');
     expect(formatCurrency(1234.5), r'$1,234.50');
+    // to the cent, half up, as every view rounds it
+    expect(formatCurrency(0.125), r'$0.13');
+    expect(formatCurrency(1234.567), r'$1,234.57');
 
     StoreI18n.init('pt-BR');
     expect(formatDate(morning), '07/03/2026');

@@ -88,5 +88,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) | A scope dispatches its events, and only who publishes the address writes it | Accepted |
 | [0081](0081-the-remote-channel-holds-to-what-it-promises.md) | The remote channel holds to what it promises | Accepted |
 | [0082](0082-one-secret-signs-everything-and-the-api-refuses-what-it-cannot-keep.md) | One secret signs everything, and the API refuses what it cannot keep | Accepted; amends 0023 |
+| [0083](0083-the-store-does-what-it-says-on-the-way-out-and-at-the-edges.md) | The Store does what it says, on the way out and at the edges | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

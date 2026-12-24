@@ -243,8 +243,9 @@ public final class Theme {
 
     private static final NumberFormat PRICE_FORMAT = NumberFormat.getCurrencyInstance(Locale.US);
 
+    /** A price in US dollars, rounded to the cent half up, as every view rounds it: {@code $1,234.56}. */
     public static String formatPrice(double value) {
-        return PRICE_FORMAT.format(value);
+        return PRICE_FORMAT.format(Math.round(value * 100) / 100.0);
     }
 
     /** The color of a token ({@code 0xRRGGBB}). */
