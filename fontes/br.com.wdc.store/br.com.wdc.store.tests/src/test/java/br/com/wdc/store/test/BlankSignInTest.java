@@ -36,7 +36,7 @@ public class BlankSignInTest {
     @Test
     public void aBlankUserName_isAnInvalidInput() {
         var actions = TestEnvironment.actions(ApiSession.ANONYMOUS);
-        for (var userName : new String[] { "", "   " }) {
+        for (var userName : new String[] { "", "   ", "\u00a0", " \u2007\u202f " }) {
             var atTheChallenge = assertThrows(ApiException.class, () -> actions.run(new SignInChallenge()
                     .withUser(new UserName(userName))));
             assertTrue(atTheChallenge.code(), atTheChallenge.is(Api.Error.INVALID_INPUT));
@@ -50,7 +50,8 @@ public class BlankSignInTest {
     @Test
     public void aBlankToken_isAnInvalidInput() {
         var actions = TestEnvironment.actions(ApiSession.ANONYMOUS);
-        var blanks = new SessionToken[] { null, new SessionToken(null), new SessionToken(""), new SessionToken(" ") };
+        var blanks = new SessionToken[] { null, new SessionToken(null), new SessionToken(""), new SessionToken(" "),
+                new SessionToken("\u00a0") };
         for (var token : blanks) {
             var atTheRenewal = assertThrows(ApiException.class, () -> actions.run(new SessionRenew()
                     .withRefreshToken(token)));

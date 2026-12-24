@@ -92,14 +92,14 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
      * The receipt of a purchase of the signed-in user.
      *
      * @param purchaseId the purchase
-     * @param purchasedAt when it was made, in milliseconds since the epoch
+     * @param purchasedAt when it was made, in milliseconds since the epoch (UTC)
      * @param lines its lines, in the order they were recorded
      * @param total its total, in US dollars
      */
     @Schema(description = "The receipt of a purchase of the signed-in user.")
     public record Receipt(
             @Schema(description = "The purchase") Long purchaseId,
-            @Schema(description = "When it was made, in milliseconds since the epoch") Long purchasedAt,
+            @Schema(description = "When it was made, in milliseconds since the epoch (UTC)") Long purchasedAt,
             @Schema(description = "Its lines, in the order they were recorded") List<ReceiptLine> lines,
             @Schema(description = "Its total, in US dollars") Double total) {
 

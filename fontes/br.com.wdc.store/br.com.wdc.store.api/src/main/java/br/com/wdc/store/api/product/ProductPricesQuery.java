@@ -61,7 +61,7 @@ public final class ProductPricesQuery implements ApiAction<ProductPricesQuery.Ou
     /** {@code GET /products/prices?productId=1&productId=2}. */
     public static final class Contract extends ActionContract<ProductPricesQuery, List<ProductPrice>, Outcome> {
 
-        private final ActionParam<List<Long>> productId = queryList("productId", ParamType.LONG, "The products");
+        private final ActionParam<List<Long>> productId = queryList("productId", ParamType.LONG, "The products, once each: ?productId=1&productId=2");
 
         private Contract() {
             super(HttpMethod.GET, "/products/prices", "product",

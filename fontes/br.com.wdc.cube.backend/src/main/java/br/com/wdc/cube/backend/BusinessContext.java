@@ -59,8 +59,7 @@ public class BusinessContext {
     public void configureApi(JavalinConfig config, String prefix) {
         JavalinApiRoutes.configure(config, prefix, apiRegistry, apiDispatcher);
         var document = GenerateOpenApi.toJson(apiRegistry.contracts(), prefix + "/api");
-        config.routes.get(prefix + "/openapi.json", ctx -> ctx.contentType("application/json")
-                .result(document));
+        JavalinApiRoutes.document(config, prefix + "/openapi.json", document);
     }
 
     public void configure(Defer cleanUp) {

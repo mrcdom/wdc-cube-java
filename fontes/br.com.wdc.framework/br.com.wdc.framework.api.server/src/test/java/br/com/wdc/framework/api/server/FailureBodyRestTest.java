@@ -44,4 +44,25 @@ public class FailureBodyRestTest {
             javalin.stop();
         }
     }
+
+    @Test
+    public void theOpenApiDocument_carriesTheHeadersOfTheApi() throws Exception {
+        var javalin = Javalin.create(config -> JavalinApiRoutes.document(config, "/openapi.json", "{}"))
+                .start("127.0.0.1", 0);
+        try (var http = HttpClient.newHttpClient()) {
+            var response = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + javalin.port()
+                    + "/openapi.json"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(200, response.statusCode());
+            assertEquals("{}", response.body());
+            var headers = response.headers();
+            assertEquals("nosniff", headers.firstValue("X-Content-Type-Options").orElse(null));
+            assertEquals("DENY", headers.firstValue("X-Frame-Options").orElse(null));
+            assertEquals("no-referrer", headers.firstValue("Referrer-Policy").orElse(null));
+            assertEquals("no-store", headers.firstValue("Cache-Control").orElse(null));
+        } finally {
+            javalin.stop();
+        }
+    }
 }

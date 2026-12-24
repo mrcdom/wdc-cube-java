@@ -157,6 +157,41 @@ public class CorsTest {
 
     // -------------------------------------------------------------------------
 
+    @Test
+    public void everyAnswer_variesByOrigin_whenThePolicyIsNotStar_withOrWithoutOne_andAddsToAVaryAlreadyThere()
+            throws Exception {
+        var cors = new Cors(new CorsSettings(false, HOSTS, true));
+        app = Javalin.create(config -> {
+            cors.configure(config);
+            config.routes.get("/ping", ctx -> ctx.result("pong"));
+            config.routes.get("/encoded", ctx -> {
+                Cors.addVary(ctx, "Accept-Encoding");
+                ctx.result("pong");
+            });
+        });
+        app.start("127.0.0.1", 0);
+        var port = app.port();
+
+        assertEquals("Origin", header(get(port, "https://store.example.com"), "Vary"));
+        assertEquals("a refused origin too", "Origin", header(get(port, "https://evil.example.com"), "Vary"));
+        var none = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/ping"))
+                .build();
+        var encoded = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/encoded"))
+                .build();
+        try (var http = HttpClient.newHttpClient()) {
+            assertEquals("no Origin at all", "Origin",
+                    header(http.send(none, HttpResponse.BodyHandlers.ofString()), "Vary"));
+            assertEquals("Origin, Accept-Encoding",
+                    header(http.send(encoded, HttpResponse.BodyHandlers.ofString()), "Vary"));
+        }
+    }
+
+    @Test
+    public void allowAll_doesNotVary() throws Exception {
+        var port = start(new CorsSettings(true, List.of(), false));
+        assertEquals(null, header(get(port, "https://anywhere.example.com"), "Vary"));
+    }
+
     private int start(CorsSettings settings) {
         var cors = new Cors(settings);
         app = Javalin.create(config -> {

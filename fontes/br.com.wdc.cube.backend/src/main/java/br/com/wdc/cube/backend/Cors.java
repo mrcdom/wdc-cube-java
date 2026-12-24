@@ -47,12 +47,16 @@ public final class Cors {
     }
 
     private void addHeaders(Context ctx) {
+        if (!settings.allowAll()) {
+            // the answer depends on the Origin, which a cache must tell apart: also an answer to a request with none,
+            // or with one refused
+            addVary(ctx, "Origin");
+        }
         var origin = ctx.header("Origin");
         if (origin == null || !(settings.allowAll() || allows(origin, settings.allowedHosts()))) {
             return;
         }
         ctx.header("Access-Control-Allow-Origin", settings.allowAll() ? "*" : origin);
-        ctx.header("Vary", "Origin");
         // an action's answer says what the server took: unless exposed, a page of another origin cannot read it
         ctx.header("Access-Control-Expose-Headers", ApiTiming.SERVER_TIMING_HEADER);
         if (settings.allowCredentials()) {
@@ -66,6 +70,27 @@ public final class Cors {
             }
             ctx.header("Access-Control-Max-Age", "600");
         }
+    }
+
+    /**
+     * Adds {@code header} to the answer's {@code Vary}, after what it holds already, once: a {@code Vary} put on an
+     * answer goes through here, so none takes another's place.
+     */
+    public static void addVary(Context ctx, String header) {
+        var res = ctx.res();
+        var vary = res.getHeader("Vary");
+        if (vary == null || vary.isBlank()) {
+            res.setHeader("Vary", header);
+            return;
+        }
+        for (var listed : vary.split(",")) {
+            if (listed.strip()
+                    .equalsIgnoreCase(header) || listed.strip()
+                            .equals("*")) {
+                return;
+            }
+        }
+        res.setHeader("Vary", vary + ", " + header);
     }
 
     /**

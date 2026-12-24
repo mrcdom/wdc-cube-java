@@ -96,7 +96,7 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
      * @param nonce the single-use nonce
      * @param salt the salt of the verifier, in Base64
      * @param iterations the iterations of the verifier
-     * @param expiresAt when the nonce expires, ISO-8601
+     * @param expiresAt when the nonce expires, ISO-8601 (UTC)
      */
     @Schema(description = "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the "
             + "parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up "
@@ -105,7 +105,7 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
             @Schema(description = "The single-use nonce") String nonce,
             @Schema(description = "The salt of the verifier, in Base64") String salt,
             @Schema(description = "The iterations of the verifier") Integer iterations,
-            @Schema(description = "When the nonce expires, ISO-8601") String expiresAt) {
+            @Schema(description = "When the nonce expires, ISO-8601 (UTC)") String expiresAt) {
 
         public static final JsonCodec<Challenge> CODEC = new JsonCodec<>() {
             @Override

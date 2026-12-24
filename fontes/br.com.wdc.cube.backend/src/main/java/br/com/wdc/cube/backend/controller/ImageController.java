@@ -100,6 +100,10 @@ public class ImageController {
             fail(ctx, new ApiException(Api.Error.INVALID_INPUT, "The address names no product number", Map.of()));
             return;
         }
+        if (ctx.queryParams("size").size() > 1) {
+            fail(ctx, new ApiException(Api.Error.INVALID_INPUT, "size is given more than once", Map.of()));
+            return;
+        }
         Integer size;
         try {
             size = sizeOf(ctx.queryParam("size"));

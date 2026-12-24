@@ -131,7 +131,7 @@ public final class SessionStructs {
      * @param user who signed in
      * @param accessToken what each action carries, until it expires
      * @param refreshToken what renews the access token
-     * @param expiresAt when the access token expires, ISO-8601
+     * @param expiresAt when the access token expires, ISO-8601 (UTC)
      * @param serverSignature the server's SCRAM signature, in Base64, that the client checks; only on a sign-in by
      *        password
      * @param persistentToken what signs the user in again when the application is opened again (remember me);
@@ -142,11 +142,11 @@ public final class SessionStructs {
             @Schema(description = "Who signed in") SessionUser user,
             @Schema(description = "What each action carries, until it expires") String accessToken,
             @Schema(description = "What renews the access token") String refreshToken,
-            @Schema(description = "When the access token expires, ISO-8601") String expiresAt,
+            @Schema(description = "When the access token expires, ISO-8601 (UTC)") String expiresAt,
             @Schema(description = "The server's SCRAM signature, in Base64, that the client checks; only on a sign-in by "
                     + "password") String serverSignature,
             @Schema(description = "What signs the user in again when the application is opened again (remember me); "
-                    + "`null` on a renewal") String persistentToken) {
+                    + "absent on a renewal") String persistentToken) {
 
         public static final JsonCodec<SignedIn> CODEC = new JsonCodec<>() {
             @Override
@@ -164,10 +164,15 @@ public final class SessionStructs {
                 Codecs.STRING.write(out, value.refreshToken);
                 out.name("expiresAt");
                 Codecs.STRING.write(out, value.expiresAt);
-                out.name("serverSignature");
-                Codecs.STRING.write(out, value.serverSignature);
-                out.name("persistentToken");
-                Codecs.STRING.write(out, value.persistentToken);
+                // an optional field without a value stays out of the message
+                if (value.serverSignature != null) {
+                    out.name("serverSignature");
+                    Codecs.STRING.write(out, value.serverSignature);
+                }
+                if (value.persistentToken != null) {
+                    out.name("persistentToken");
+                    Codecs.STRING.write(out, value.persistentToken);
+                }
                 out.endObject();
             }
 

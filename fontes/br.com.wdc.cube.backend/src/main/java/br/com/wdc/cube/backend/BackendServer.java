@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -414,22 +413,9 @@ public class BackendServer {
     static CorsSettings resolveCorsSettings(AppConfig config) {
         boolean allowAll = config.getBoolean("server.cors.allowAll", false);
         boolean allowCredentials = config.getBoolean("server.cors.allowCredentials", !allowAll);
-        List<String> allowedHosts = parseHostList(config.get("server.cors.allowedHosts"), DEFAULT_ALLOWED_HOSTS);
+        // a TOML list or a comma-separated text, each entry trimmed of its quotes
+        List<String> listed = config.getList("server.cors.allowedHosts");
+        List<String> allowedHosts = listed.isEmpty() ? DEFAULT_ALLOWED_HOSTS : listed;
         return new CorsSettings(allowAll, allowedHosts, allowCredentials);
-    }
-
-    /**
-     * Parses a comma-separated host list, trimming entries and dropping blanks.
-     * Returns {@code defaults} when the raw value is {@code null}, blank or yields no entries.
-     */
-    static List<String> parseHostList(String raw, List<String> defaults) {
-        if (raw == null || raw.isBlank()) {
-            return defaults;
-        }
-        List<String> hosts = Arrays.stream(raw.split(","))
-                .map(s -> s.strip())
-                .filter(s -> !s.isEmpty())
-                .toList();
-        return hosts.isEmpty() ? defaults : hosts;
     }
 }

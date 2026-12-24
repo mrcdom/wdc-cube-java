@@ -347,7 +347,7 @@ public final class OpenApiWriter {
                 .description("A failure: its code (`subject.NAME`), a message, and the values the message speaks of")
                 .addRequiredItem("code")
                 .addProperty("code", new StringSchema().description("The failure, as `subject.NAME`"))
-                .addProperty("message", new StringSchema().description("What failed, for a person"))
+                .addProperty("message", new StringSchema().description("What went wrong: the failure's own text, or the detail of a refused request"))
                 .addProperty("params", new MapSchema()
                         .additionalProperties(new StringSchema())
                         .description("The values the message speaks of, by name"));

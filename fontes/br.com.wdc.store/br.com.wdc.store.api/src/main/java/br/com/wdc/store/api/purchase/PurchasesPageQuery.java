@@ -170,14 +170,14 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
      * A purchase in the list of the signed-in user's purchases.
      *
      * @param id the purchase
-     * @param purchasedAt when it was made, in milliseconds since the epoch
+     * @param purchasedAt when it was made, in milliseconds since the epoch (UTC)
      * @param total its total, in US dollars
      * @param productNames the names of its products
      */
     @Schema(description = "A purchase in the list of the signed-in user's purchases.")
     public record PurchaseSummary(
             @Schema(description = "The purchase") Long id,
-            @Schema(description = "When it was made, in milliseconds since the epoch") Long purchasedAt,
+            @Schema(description = "When it was made, in milliseconds since the epoch (UTC)") Long purchasedAt,
             @Schema(description = "Its total, in US dollars") Double total,
             @Schema(description = "The names of its products") List<String> productNames) {
 

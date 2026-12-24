@@ -72,7 +72,7 @@ devMode = true
 # allowAll = true lets any origin read the answers, without credentials (development only).
 # When false, only the origins in allowedHosts are accepted.
 cors.allowAll = true
-# Allowlist used when allowAll = false (comma-separated).
+# Allowlist used when allowAll = false: a TOML list, or one comma-separated text.
 # If absent/empty, uses the built-in default (Tauri desktop, Android WebView, local dev).
 # cors.allowedHosts = "http://localhost:8080, http://store-wdc.localhost:8080, tauri://localhost, https://tauri.localhost, http://tauri.localhost"
 # Allows cross-origin cookies/authentication headers (default: true; false with allowAll, which refuses it).

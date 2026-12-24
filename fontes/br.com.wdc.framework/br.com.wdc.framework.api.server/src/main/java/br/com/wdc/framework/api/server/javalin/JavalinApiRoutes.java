@@ -111,19 +111,39 @@ public final class JavalinApiRoutes {
     }
 
     private static void writeHeaders(Context ctx) {
+        securityHeaders(ctx);
+        var res = ctx.res();
+        Long startedAt = ctx.attribute(STARTED_AT);
+        if (startedAt != null) {
+            var millis = (System.nanoTime() - startedAt) / 1_000_000.0;
+            var total = String.format(Locale.ROOT, "total;dur=%.3f", millis);
+            var action = res.getHeader("Server-Timing");
+            res.setHeader("Server-Timing", action == null ? total : action + ", " + total);
+        }
+    }
+
+    /**
+     * Serves {@code json}, the API's OpenAPI document, at {@code path}, with the headers of the API's answers.
+     */
+    public static void document(JavalinConfig config, String path, String json) {
+        config.routes.get(path, ctx -> {
+            securityHeaders(ctx);
+            ctx.contentType("application/json")
+                    .result(json);
+        });
+    }
+
+    /**
+     * The headers every answer of the API carries, and a document served beside it (its OpenAPI): no sniffing of the
+     * content type, no framing, no referrer, and no store unless the answer said how it may be kept.
+     */
+    public static void securityHeaders(Context ctx) {
         var res = ctx.res();
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("X-Frame-Options", "DENY");
         res.setHeader("Referrer-Policy", "no-referrer");
         if (res.getHeader("Cache-Control") == null) {
             res.setHeader("Cache-Control", "no-store");
-        }
-        Long startedAt = ctx.attribute(STARTED_AT);
-        if (startedAt != null) {
-            var millis = (System.nanoTime() - startedAt) / 1_000_000.0;
-            var total = String.format(Locale.ROOT, "total;dur=%.1f", millis);
-            var action = res.getHeader("Server-Timing");
-            res.setHeader("Server-Timing", action == null ? total : action + ", " + total);
         }
     }
 

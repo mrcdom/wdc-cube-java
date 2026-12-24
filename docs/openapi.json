@@ -538,7 +538,7 @@
         "parameters" : [ {
           "name" : "productId",
           "in" : "query",
-          "description" : "The products",
+          "description" : "The products, once each: ?productId=1&productId=2",
           "schema" : {
             "type" : "array",
             "items" : {
@@ -1274,7 +1274,7 @@
           },
           "message" : {
             "type" : "string",
-            "description" : "What failed, for a person"
+            "description" : "What went wrong: the failure's own text, or the detail of a refused request"
           },
           "params" : {
             "type" : "object",
@@ -1304,7 +1304,7 @@
           },
           "expiresAt" : {
             "type" : "string",
-            "description" : "When the nonce expires, ISO-8601"
+            "description" : "When the nonce expires, ISO-8601 (UTC)"
           }
         },
         "description" : "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time."
@@ -1453,7 +1453,7 @@
           },
           "purchasedAt" : {
             "type" : "integer",
-            "description" : "When it was made, in milliseconds since the epoch",
+            "description" : "When it was made, in milliseconds since the epoch (UTC)",
             "format" : "int64"
           },
           "total" : {
@@ -1481,7 +1481,7 @@
           },
           "purchasedAt" : {
             "type" : "integer",
-            "description" : "When it was made, in milliseconds since the epoch",
+            "description" : "When it was made, in milliseconds since the epoch (UTC)",
             "format" : "int64"
           },
           "lines" : {
@@ -1575,7 +1575,7 @@
           },
           "expiresAt" : {
             "type" : "string",
-            "description" : "When the access token expires, ISO-8601"
+            "description" : "When the access token expires, ISO-8601 (UTC)"
           },
           "serverSignature" : {
             "type" : "string",
@@ -1583,7 +1583,7 @@
           },
           "persistentToken" : {
             "type" : "string",
-            "description" : "What signs the user in again when the application is opened again (remember me); `null` on a renewal"
+            "description" : "What signs the user in again when the application is opened again (remember me); absent on a renewal"
           }
         },
         "description" : "A session that started: who signed in and the session's tokens."

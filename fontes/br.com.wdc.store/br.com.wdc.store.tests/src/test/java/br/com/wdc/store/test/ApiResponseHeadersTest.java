@@ -44,7 +44,7 @@ public class ApiResponseHeadersTest {
         assertEquals("no-store", headers.firstValue("Cache-Control").orElse(null));
         assertTrue(headers.firstValue("Server-Timing")
                 .orElse("")
-                .matches("(action;dur=\\d+\\.\\d{3}, )?total;dur=\\d+\\.\\d"));
+                .matches("(action;dur=\\d+\\.\\d{3}, )?total;dur=\\d+\\.\\d{3}"));
     }
 
     @Test

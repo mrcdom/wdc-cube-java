@@ -159,6 +159,7 @@ public class ImageControllerTest {
     public void anAddressWithoutANumber_is400_withItsCode() throws Exception {
         assertFailure(get("/image/product/abc.png", null), 400, "api.INVALID_INPUT");
         assertFailure(get("/image/product/1.png?size=big", null), 400, "api.INVALID_INPUT");
+        assertFailure(get("/image/product/1.png?size=50&size=100", null), 400, "api.INVALID_INPUT");
     }
 
     @Test
