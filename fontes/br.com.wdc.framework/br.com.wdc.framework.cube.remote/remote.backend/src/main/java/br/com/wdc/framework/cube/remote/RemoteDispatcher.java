@@ -54,7 +54,7 @@ public final class RemoteDispatcher {
     public void connected(String appId, WebSocketConnection connection) {
         if (appId == null || appId.isBlank() || !this.security.isSessionId(appId)) {
             LOG.warn("WebSocket connection rejected: invalid session ID signature");
-            connection.close(RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
+            closeQuietly(connection, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
             return;
         }
         // The connection takes the session's endpoint over in the same step that finds it: a close of the previous

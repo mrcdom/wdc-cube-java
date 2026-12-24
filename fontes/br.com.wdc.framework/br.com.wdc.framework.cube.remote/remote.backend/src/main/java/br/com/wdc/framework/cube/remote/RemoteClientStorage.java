@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -192,7 +193,8 @@ public class RemoteClientStorage {
         if (sessionDeltas.isEmpty() && persistentDeltas.isEmpty() && persistentSecureDeltas.isEmpty()) {
             return null;
         }
-        Map<String, Map<String, String>> result = new HashMap<>();
+        // in a fixed order: session, persistent, persistent-secure
+        Map<String, Map<String, String>> result = new LinkedHashMap<>();
         drainInto(sessionDeltas,          result, SESSION);
         drainInto(persistentDeltas,       result, PERSISTENT);
         drainInto(persistentSecureDeltas, result, PERSISTENT_SECURE);

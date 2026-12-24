@@ -295,6 +295,31 @@ test("what is held when the connection drops is applied, its storage included", 
   expect(app.path).toBe("home")
 })
 
+test("what is held when the session is refused (4001) is applied, and the connection ends as any other", async () => {
+  const reload = vi.fn()
+  vi.stubGlobal("location", { ...globalThis.location, reload, hash: "" })
+  const app = newApp()
+  app.onStart()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  const key = await connect(app, socket)
+  await waitFor(() => sentAfterHandshake(socket).length > 0)
+
+  socket.hostSend({
+    uri: "home",
+    pending: true,
+    scopes: [{ "#": "aaaaaaaaaaaa:1", name: "A" }],
+    storage: { persistent: { token: hostCipher(key, "t-1") } },
+  })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")).toBeUndefined()
+
+  socket.hostClose(4001)
+  expect(reload).toHaveBeenCalledTimes(1)
+  await waitFor(() => app.persistentStore.get("token") === "t-1", 500)
+  expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getScope()).toMatchObject({ name: "A" })
+  expect(app.isConnected).toBe(false)
+})
+
 test("a plain scope's key with the prefix the secure scope is kept under is refused; the secure scope takes it", () => {
   const app = newApp()
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {})

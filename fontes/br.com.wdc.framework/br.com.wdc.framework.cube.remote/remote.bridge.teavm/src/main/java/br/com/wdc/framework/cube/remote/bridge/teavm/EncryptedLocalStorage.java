@@ -1,8 +1,10 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSObject;
@@ -53,6 +55,9 @@ public final class EncryptedLocalStorage implements ClientStorage {
 
     private final Map<String, String> cache = new LinkedHashMap<>();
 
+    /** The keys written or removed while the stored values are read: what was asked meanwhile wins over what was stored. */
+    private final Set<String> touched = new HashSet<>();
+
     /** Non-null once {@link #initialize} completes successfully. */
     private JSObject cryptoKey = null;
 
@@ -75,11 +80,13 @@ public final class EncryptedLocalStorage implements ClientStorage {
 
     @Override
     public void set(String key, String value) {
+        touched.add(key);
         cache.put(key, value);
         if (cryptoKey != null) {
             var k = cryptoKey;
             encryptValue(k, value, encrypted -> {
-                if (!encrypted.isEmpty()) {
+                // a value set or removed after this one was asked for wins: the writes reach the storage in order
+                if (!encrypted.isEmpty() && value.equals(cache.get(key))) {
                     lsSetItem(lsPrefix + key, encrypted);
                 }
             });
@@ -88,6 +95,7 @@ public final class EncryptedLocalStorage implements ClientStorage {
 
     @Override
     public void remove(String key) {
+        touched.add(key);
         cache.remove(key);
         lsRemoveItem(lsPrefix + key);
     }
@@ -114,6 +122,11 @@ public final class EncryptedLocalStorage implements ClientStorage {
     public static void initialize(Runnable onReady) {
         openOrCreateKey(key -> {
             INSTANCE.cryptoKey = key;
+            if (isFailed(key)) {
+                // in memory only: what is stored stays, for a page that can read it
+                onReady.run();
+                return;
+            }
             decryptAll(key, onReady);
         });
     }
@@ -133,6 +146,7 @@ public final class EncryptedLocalStorage implements ClientStorage {
         }
 
         if (pairs.isEmpty()) {
+            INSTANCE.touched.clear();
             onReady.run();
             return;
         }
@@ -142,11 +156,17 @@ public final class EncryptedLocalStorage implements ClientStorage {
             String shortKey = pair[0];
             String b64 = pair[1];
             decryptValue(key, b64, plaintext -> {
-                if (plaintext != null && !plaintext.isEmpty()) {
-                    INSTANCE.cache.put(shortKey, plaintext);
+                if (!INSTANCE.touched.contains(shortKey)) {
+                    if (plaintext != null && !plaintext.isEmpty()) {
+                        INSTANCE.cache.put(shortKey, plaintext);
+                    } else if (b64.equals(lsGetItem(lsPrefix + shortKey))) {
+                        // unreadable (another key's, or damaged): taken away, unless it was written again meanwhile
+                        lsRemoveItem(lsPrefix + shortKey);
+                    }
                 }
                 remaining[0]--;
                 if (remaining[0] == 0) {
+                    INSTANCE.touched.clear();
                     onReady.run();
                 }
             });
@@ -225,6 +245,9 @@ public final class EncryptedLocalStorage implements ClientStorage {
             };
             """)
     private static native void openOrCreateKey(JsObjectConsumer callback);
+
+    @JSBody(params = {"key"}, script = "return !!key._idbFailed;")
+    private static native boolean isFailed(JSObject key);
 
     // -----------------------------------------------------------------------
     // AES-GCM encrypt / decrypt

@@ -210,4 +210,18 @@ public class RemoteClientStorageTest {
                 .get("odd");
         assertEquals("\0", security.b64Decipher(storage.wireValue(delta)));
     }
+
+    @Test
+    public void theDeltasGo_session_persistent_thenPersistentSecure_whateverOrderTheyWereMadeIn() {
+        storage.persistentSecure()
+                .set("token", "t1");
+        storage.persistent()
+                .set("theme", "dark");
+        storage.session()
+                .set("draft", "d1");
+
+        assertEquals(java.util.List.of("session", "persistent", "persistent-secure"),
+                new java.util.ArrayList<>(storage.takeChanges()
+                        .keySet()));
+    }
 }

@@ -94,5 +94,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0086](0086-the-api-keeps-what-it-is-told-apart.md) | The API keeps apart what it is told apart | Accepted |
 | [0087](0087-the-store-refuses-early-and-names-what-it-keeps.md) | The Store refuses early, and names what it keeps | Accepted |
 | [0088](0088-a-release-settles-every-delivery-and-the-core-keeps-its-public-api.md) | A release settles every delivery, and the core keeps its public API | Accepted; amends 0084 |
+| [0089](0089-the-teavm-storage-keeps-what-was-asked-and-the-channel-writes-in-one-order.md) | The TeaVM storage keeps what was asked, and the channel writes in one order | Accepted; amends 0085 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

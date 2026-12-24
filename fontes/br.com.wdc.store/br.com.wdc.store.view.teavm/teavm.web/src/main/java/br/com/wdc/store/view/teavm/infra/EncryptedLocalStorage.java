@@ -1,8 +1,10 @@
 package br.com.wdc.store.view.teavm.infra;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSObject;
@@ -42,6 +44,9 @@ public class EncryptedLocalStorage implements ClientStorage {
     /** In-memory cache of the decrypted values. Populated during {@link #initialize}. */
     private final Map<String, String> cache = new LinkedHashMap<>();
 
+    /** The keys written or removed while the stored values are read: what was asked meanwhile wins over what was stored. */
+    private final Set<String> touched = new HashSet<>();
+
     /** Non-exportable AES-GCM key, obtained from IndexedDB. Null if unavailable. */
     private static JSObject cryptoKey;
 
@@ -62,6 +67,11 @@ public class EncryptedLocalStorage implements ClientStorage {
     }
 
     private EncryptedLocalStorage() {
+    }
+
+    private void loaded(Runnable onReady) {
+        touched.clear();
+        onReady.run();
     }
 
     /**
@@ -90,6 +100,7 @@ public class EncryptedLocalStorage implements ClientStorage {
             }
 
             if (secEntries.isEmpty()) {
+                INSTANCE.touched.clear();
                 onReady.run();
                 return;
             }
@@ -100,15 +111,19 @@ public class EncryptedLocalStorage implements ClientStorage {
                 String shortKey = rawKey.substring(LS_PREFIX.length());
                 String b64 = lsGetItem(rawKey);
                 if (b64 == null || b64.isEmpty()) {
-                    if (--remaining[0] == 0) onReady.run();
+                    if (--remaining[0] == 0) INSTANCE.loaded(onReady);
                     continue;
                 }
                 decryptValue(key, b64, plaintext -> {
-                    if (plaintext != null && !plaintext.isEmpty()) {
-                        INSTANCE.cache.put(shortKey, plaintext);
+                    if (!INSTANCE.touched.contains(shortKey)) {
+                        if (plaintext != null && !plaintext.isEmpty()) {
+                            INSTANCE.cache.put(shortKey, plaintext);
+                        } else if (b64.equals(lsGetItem(rawKey))) {
+                            // unreadable (another key's, or damaged): taken away, unless it was written again meanwhile
+                            lsRemoveItem(rawKey);
+                        }
                     }
-                    // Else: value with an old/corrupted key — silently discarded
-                    if (--remaining[0] == 0) onReady.run();
+                    if (--remaining[0] == 0) INSTANCE.loaded(onReady);
                 });
             }
         });
@@ -130,13 +145,13 @@ public class EncryptedLocalStorage implements ClientStorage {
             remove(key);
             return;
         }
+        touched.add(key);
         cache.put(key, value);
         if (cryptoKey != null) {
-            // Persists asynchronously to the encrypted localStorage.
-            // Checks cache.containsKey at the end to avoid a race condition with remove():
-            // if remove() was called before the callback completed, it does not write to localStorage.
+            // Persists asynchronously to the encrypted localStorage. A value set or removed after this one was asked
+            // for wins, so the writes reach the storage in the order they were asked
             encryptValue(cryptoKey, value, b64 -> {
-                if (b64 != null && !b64.isEmpty() && cache.containsKey(key)) {
+                if (b64 != null && !b64.isEmpty() && value.equals(cache.get(key))) {
                     lsSetItem(LS_PREFIX + key, b64);
                 }
             });
@@ -145,6 +160,7 @@ public class EncryptedLocalStorage implements ClientStorage {
 
     @Override
     public void remove(String key) {
+        touched.add(key);
         cache.remove(key);
         lsRemoveItem(LS_PREFIX + key);
     }

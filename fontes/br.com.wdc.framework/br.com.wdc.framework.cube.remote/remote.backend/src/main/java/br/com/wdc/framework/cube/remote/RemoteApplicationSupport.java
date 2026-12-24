@@ -1132,19 +1132,6 @@ public class RemoteApplicationSupport {
                 json.name("protocol").value(RemoteProtocol.VERSION);
             }
 
-            // Loads still on their way (the screen's Delivery calls): more is coming, then the message that says not
-            if (this.deliveriesPending() > 0) {
-                json.name("pending").value(true);
-                this.pendingAnnounced = true;
-                // the last one answered between the count read and the mark: nobody else will ask for the flush
-                if (this.deliveriesPending() == 0) {
-                    host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
-                }
-            } else if (this.pendingAnnounced) {
-                json.name("pending").value(false);
-                this.pendingAnnounced = false;
-            }
-
             // Client storage deltas
             if (storageDelta != null) {
                 json.name("storage");
@@ -1173,6 +1160,19 @@ public class RemoteApplicationSupport {
                 this.lastSentFragment = currentFragment;
                 this.sentPublications = published;
                 json.name("uri").value(currentFragment);
+            }
+
+            // Loads still on their way (the screen's Delivery calls): more is coming, then the message that says not
+            if (this.deliveriesPending() > 0) {
+                json.name("pending").value(true);
+                this.pendingAnnounced = true;
+                // the last one answered between the count read and the mark: nobody else will ask for the flush
+                if (this.deliveriesPending() == 0) {
+                    host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
+                }
+            } else if (this.pendingAnnounced) {
+                json.name("pending").value(false);
+                this.pendingAnnounced = false;
             }
 
             if (!dirtyViews.isEmpty()) {

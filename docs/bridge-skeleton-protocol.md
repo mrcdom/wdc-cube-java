@@ -319,15 +319,16 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
 ```json
 {
   "requestId": 7,
+  "storage": { "persistent": { "authToken": "k8s2...==" } },
   "uri": "cart?sign=AbC123",
+  "pending": true,
   "scopes": [
     { "#": "7eb485e5f843:3",
       "rowsViewIds": [ "c8a1f0e2b7d4:5" ],
       "total": 99.8 },
     { "#": "c8a1f0e2b7d4:5", "~": true,
       "quantity": 2 }
-  ],
-  "storage": { "persistent": { "authToken": "k8s2...==" } }
+  ]
 }
 ```
 
