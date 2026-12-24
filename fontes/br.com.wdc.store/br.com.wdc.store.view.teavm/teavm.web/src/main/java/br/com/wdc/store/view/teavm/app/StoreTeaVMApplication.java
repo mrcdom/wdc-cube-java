@@ -281,11 +281,11 @@ public class StoreTeaVMApplication extends StoreApplication {
         try {
             var intent = this.newIntent();
             var intentStr = intent.toString();
-            if (intentStr.equals(this.fragment)) {
+            if (intentStr.equals(this.getFragment())) {
                 // Every action republishes the address; only a change becomes a history entry
                 return;
             }
-            this.fragment = intentStr;
+            this.setFragment(intentStr);
             if (!navigatingFromBrowser) {
                 var signedUrl = intentSigner.sign(intentStr);
                 pushState("#" + signedUrl);
@@ -315,7 +315,7 @@ public class StoreTeaVMApplication extends StoreApplication {
         // Checks the signature - rejects tampered URLs and restores the legitimate hash
         if (!intentSigner.verify(hash)) {
             LOG.warn("Invalid URL signature, restoring current state: " + hash);
-            pushState("#" + intentSigner.sign(this.fragment));
+            pushState("#" + intentSigner.sign(this.getFragment()));
             return;
         }
 

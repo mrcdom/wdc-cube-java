@@ -448,10 +448,10 @@ public class RemoteApplicationSupport {
         var cubeApp = host.getCubeApp();
         String address;
         try {
-            var lastPlace = cubeApp.getLastPlace();
-            var intent = new CubeIntent();
-            intent.setPlace(lastPlace != null ? lastPlace : cubeApp.getRootPlace());
-            cubeApp.publishParameters(intent);
+            var intent = cubeApp.newIntent();
+            if (intent.getPlace() == null) {
+                intent.setPlace(cubeApp.getRootPlace());
+            }
             intent.setParameter("sign", security.signAddress(intent.toString()));
             address = intent.toString();
         } catch (RuntimeException failed) {

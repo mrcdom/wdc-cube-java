@@ -4,15 +4,18 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 
 public abstract class CubeApplication {
     
@@ -24,7 +27,7 @@ public abstract class CubeApplication {
 	protected CubePlace lastPlace;
 
 	/** The address the application last published: read off the turn by a host that writes it to its client. */
-	protected volatile String fragment;
+	private volatile String fragment;
 
 	/**
 	 * The turn of the actions of this application ({@link #runAction}). A monitor and its {@code wait}, not a
@@ -59,28 +62,31 @@ public abstract class CubeApplication {
 	 */
 	protected CubeApplication(List<CubePlace> places) {
 		var byName = new LinkedHashMap<String, CubePlace>();
-		CubePlace root = null;
+		var roots = new ArrayList<CubePlace>();
 		for (var place : places) {
 			if (place == null || place.isUnresolved()) {
 				throw new IllegalArgumentException("An application lists the places of its tree: " + place);
 			}
 			if (byName.putIfAbsent(place.getName(), place) != null) {
-				throw new IllegalArgumentException("Two places named " + place.getName());
+				throw new IllegalArgumentException("Two places with the same name: " + places);
 			}
 			if (place.getParent() == null) {
-				if (root != null) {
-					throw new IllegalArgumentException("The places have one root, and only one: " + root + ", " + place);
-				}
-				root = place;
+				roots.add(place);
 			}
 		}
-		if (!byName.isEmpty() && root == null) {
-			throw new IllegalArgumentException("The places have one root, and only one: none in " + byName.keySet());
+		if (!byName.isEmpty() && roots.size() != 1) {
+			throw new IllegalArgumentException(
+					"The places have one root, and only one: " + (roots.isEmpty() ? "none" : roots));
 		}
+		var root = roots.isEmpty() ? null : roots.get(0);
+		var strangers = new ArrayList<CubePlace>();
 		for (var place : byName.values()) {
 			if (place.getRoot() != root) {
-				throw new IllegalArgumentException("The place " + place + " is not of the tree of " + root);
+				strangers.add(place);
 			}
+		}
+		if (!strangers.isEmpty()) {
+			throw new IllegalArgumentException("Places of another tree: " + strangers);
 		}
 		this.placesByName = Collections.unmodifiableMap(byName);
 		this.rootPlace = root;
@@ -89,7 +95,9 @@ public abstract class CubeApplication {
 
 	/**
 	 * Releases every presenter, the deepest first. The map of the presenters alive is replaced at once, as a
-	 * navigation's commit replaces it: whoever reads it meanwhile finds either every presenter or none.
+	 * navigation's commit replaces it: whoever reads it meanwhile finds either every presenter or none. Then the calls
+	 * of the deliveries stop: the ones running are interrupted, the ones waiting run nothing, and none of their answers
+	 * is applied.
 	 */
 	public void release() {
 		var released = this.presenterMap;
@@ -107,11 +115,13 @@ public abstract class CubeApplication {
 				try {
 					presenter.release();
 				} catch (Exception caught) {
-				    LOG.error("releasing " + presenter.getClass() + ": " + caught.getMessage());
+				    LOG.error("releasing " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
 				}
 				this.presenterReleased(presenter);
 			}
 		}
+
+		this.stopDeliveries();
 	}
 
 	/**
@@ -231,6 +241,10 @@ public abstract class CubeApplication {
 	private final List<Consumer<CubePresenter>> presenterReleased = new ArrayList<>();
 	private int deliveriesPending;
 	private int deliveriesRunning;
+	/** Set by {@link #release}: a delivery runs nothing more, and gives no answer. */
+	private boolean deliveriesStopped;
+	/** The threads running a delivery's call now, interrupted by {@link #release}. */
+	private final Set<Thread> deliveryThreads = new HashSet<>();
 
 	/**
 	 * How many calls started off the turn ({@link Delivery}) have not had their answer applied yet, the
@@ -279,7 +293,10 @@ public abstract class CubeApplication {
 			T value = null;
 			Exception failure = null;
 			try {
-				this.takeDeliverySlot();
+				if (!this.takeDeliverySlot()) {
+					settle.run();
+					return;
+				}
 				try {
 					value = call.getThrows();
 				} finally {
@@ -287,6 +304,11 @@ public abstract class CubeApplication {
 				}
 			} catch (Exception caught) {
 				failure = caught;
+			}
+			if (this.deliveriesStopped()) {
+				// released while the call ran: its answer is for no one
+				settle.run();
+				return;
 			}
 			final T outcome = value;
 			final Exception outcomeFailure = failure;
@@ -303,19 +325,47 @@ public abstract class CubeApplication {
 		}
 	}
 
-	private void takeDeliverySlot() throws InterruptedException {
+	/** Waits for a slot to run a call: {@code false} when the application was released meanwhile, and none is taken. */
+	private boolean takeDeliverySlot() throws InterruptedException {
 		synchronized (this.deliveryMonitor) {
-			while (this.deliveriesRunning >= MAX_DELIVERIES_RUNNING) {
+			while (!this.deliveriesStopped && this.deliveriesRunning >= MAX_DELIVERIES_RUNNING) {
 				this.deliveryMonitor.wait();
 			}
+			if (this.deliveriesStopped) {
+				return false;
+			}
 			this.deliveriesRunning++;
+			this.deliveryThreads.add(Thread.currentThread());
+			return true;
 		}
 	}
 
 	private void giveDeliverySlot() {
 		synchronized (this.deliveryMonitor) {
 			this.deliveriesRunning--;
+			this.deliveryThreads.remove(Thread.currentThread());
 			this.deliveryMonitor.notifyAll();
+		}
+	}
+
+	private boolean deliveriesStopped() {
+		synchronized (this.deliveryMonitor) {
+			return this.deliveriesStopped;
+		}
+	}
+
+	/** The application was released: the calls running are interrupted, and the ones waiting run nothing. */
+	private void stopDeliveries() {
+		List<Thread> running;
+		synchronized (this.deliveryMonitor) {
+			this.deliveriesStopped = true;
+			running = new ArrayList<>(this.deliveryThreads);
+			this.deliveryMonitor.notifyAll();
+		}
+		for (var thread : running) {
+			if (thread != Thread.currentThread()) {
+				thread.interrupt();
+			}
 		}
 	}
 
@@ -357,7 +407,8 @@ public abstract class CubeApplication {
 	 * @throws UnsupportedOperationException in an application with no remote client
 	 */
 	public String decipherClientValue(String b64Text) {
-		throw new UnsupportedOperationException(getClass().getSimpleName() + " has no remote client");
+		// an application with no remote client never gets a ciphered value: one that does is the server's mistake
+		throw new UnsupportedOperationException("This application takes no ciphered values");
 	}
 
 	/** Takes a turn and waits for it; holding the monitor. */
@@ -447,7 +498,8 @@ public abstract class CubeApplication {
 		}
 	}
 
-	public CubePlace getLastPlace() {
+	/** The place of the last navigation accepted; {@code null} before the first. For the application's own host. */
+	protected CubePlace getLastPlace() {
 		return this.lastPlace;
 	}
 
@@ -471,7 +523,7 @@ public abstract class CubeApplication {
 			try {
 				presenter.commitComputedState();
 			} catch (Exception caught) {
-			    LOG.error("Processing " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
+			    LOG.error("commitComputedState of " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
 			}
 		}
 	}
@@ -547,7 +599,7 @@ public abstract class CubeApplication {
 	 */
 	public boolean flip(CubePlace target, CubeIntent intent) {
 		if (target == null || target.getRoot() != this.getRootPlace()) {
-			throw new IllegalArgumentException("The place " + target + " is not of this application's tree");
+			throw new IllegalArgumentException("The place '" + target + "' is not of this application's tree");
 		}
 		var current = this.navigation;
 		if (current != null && current.thread == Thread.currentThread() && current.isCommitted()) {
@@ -688,19 +740,36 @@ public abstract class CubeApplication {
 	 */
 	public final CubePlace getRootPlace() {
 		if (this.rootPlace == null) {
-			throw new IllegalStateException(getClass().getSimpleName()
-					+ " has no places: give CubeApplication its places, the root among them");
+			throw new IllegalStateException(
+					"The application has no places: give CubeApplication its place tree, with its root (CubePlace.root)");
 		}
 		return this.rootPlace;
 	}
 
-	public abstract void updateHistory();
+	/** Publishes the address of what the application shows, where its host keeps one; nothing by default. */
+	public void updateHistory() {
+		// no address to publish
+	}
 
-	/** Session storage — in-memory, lives while the app instance is active. */
-	public abstract ClientStorage clientSessionStore();
+	private final ClientStorage inMemorySession = new InMemoryClientStorage();
 
-	/** Persistent storage — survives restarts; call {@code .secure()} for secure backing. */
-	public abstract ClientStorage clientPersistentStore();
+	private final ClientStorage inMemoryPersistent = new InMemoryClientStorage();
+
+	/**
+	 * What the application keeps on the client for the session: gone when the client closes (the browser's tab, the
+	 * app's process). In memory unless the application gives another; a remote view's is kept in the user's browser.
+	 */
+	public ClientStorage clientSessionStore() {
+		return this.inMemorySession;
+	}
+
+	/**
+	 * What the application keeps on the client across runs — through its {@link ClientStorage#secure} view, what must be
+	 * ciphered at rest. In memory unless the application gives another: then it lasts as long as the application.
+	 */
+	public ClientStorage clientPersistentStore() {
+		return this.inMemoryPersistent;
+	}
 	
 	protected abstract Map<Integer, CubePresenter> createPresenterMap();
 

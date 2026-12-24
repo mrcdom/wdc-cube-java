@@ -8,7 +8,6 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.AlertSeverity;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
@@ -31,7 +30,6 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 
     // :: Internal Instance Fields
 
-    private ScopeSlot ownerSlot;
 
     // :: Constructor
 
@@ -196,12 +194,6 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             this.scope.product.set(ProductInfo.of(product));
         }
 
-        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        this.ownerSlot = keys.parentSlot();
-        // no slot to show in: the navigation is refused, and undone
-        if (this.ownerSlot == null) {
-            return false;
-        }
         if (initialization) {
             this.scope.error.clear();
             if (this.scope.product.get() == null) {
@@ -212,7 +204,8 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         var subject = this.app.getSubject();
         this.scope.priceEditable.set(subject != null && subject.holdsAny(ProductPriceUpdate.ROLES));
 
-        this.ownerSlot.setScope(this.scope);
+        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.parentSlot().setScope(this.scope);
 
         return true;
     }

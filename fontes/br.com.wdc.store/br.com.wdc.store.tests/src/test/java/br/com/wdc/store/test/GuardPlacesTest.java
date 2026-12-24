@@ -35,7 +35,7 @@ public class GuardPlacesTest extends BasePresentationTest {
         new CartKeys(this.app).flip();
 
         LoginViewMock.cast(rootContent());
-        assertSame(LoginKeys.PLACE, this.app.getLastPlace());
+        assertSame(LoginKeys.PLACE, this.app.lastPlace());
     }
 
     /** With a user signed in, the login shows the Home itself, nothing inside it. */
@@ -47,7 +47,7 @@ public class GuardPlacesTest extends BasePresentationTest {
 
         var home = HomeViewMock.cast(rootContent());
         assertNull("the home itself, nothing inside it", home.scope.content.get());
-        assertSame(HomeKeys.PLACE, this.app.getLastPlace());
+        assertSame(HomeKeys.PLACE, this.app.lastPlace());
     }
 
     /** A guard place alone goes on to the default screen of the area its rule allows. */
@@ -65,6 +65,6 @@ public class GuardPlacesTest extends BasePresentationTest {
         // a signed-in user has no reason to be in the open area
         this.app.flip(OpenKeys.PLACE.getName());
         HomeViewMock.cast(rootContent());
-        assertSame(HomeKeys.PLACE, this.app.getLastPlace());
+        assertSame(HomeKeys.PLACE, this.app.lastPlace());
     }
 }

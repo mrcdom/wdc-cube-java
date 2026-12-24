@@ -45,7 +45,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     private final ScopeSlot contentSlot;
 
-    private ScopeSlot ownerSlot;
     private CartManager cart;
     private final HomeScope.ProductsPanelScope productsPanel = new HomeScope.ProductsPanelScope();
     private final HomeScope.PurchasesPanelScope purchasesPanel = new HomeScope.PurchasesPanelScope();
@@ -184,9 +183,6 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         var keys = new HomeKeys(this.app, intent);
 
-        // read on every navigation: a presenter reused by place may be offered another slot
-        this.ownerSlot = keys.parentSlot();
-
         if (initialization) {
             this.scope.nickName.set(this.app.getSubject().getNickName());
 
@@ -204,11 +200,8 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
             this.scope.cartItemCount.set(this.cart.getItemCount());
         }
 
-        if (this.ownerSlot == null) {
-            return false;
-        }
-
-        this.ownerSlot.setScope(this.scope);
+        // read on every navigation: a presenter reused by place may be offered another slot
+        keys.parentSlot().setScope(this.scope);
 
         // The page the address asks for: the panel loads it now, or once its view tells its capacity
         this.restorePage(keys.purchasesPage());

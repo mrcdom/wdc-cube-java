@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 
 import br.com.wdc.framework.commons.function.ThrowingConsumer;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
+import br.com.wdc.framework.commons.log.Log;
 
 /**
  * The application's confirmations and alerts: one on screen at a time, the others waiting in the order they were asked
@@ -50,6 +51,8 @@ public final class Dialogs<M> {
     }
 
     private final CubeApplication app;
+
+    private static final Log LOG = Log.getLogger(Dialogs.class);
 
     private final Consumer<Scope> show;
 
@@ -127,13 +130,29 @@ public final class Dialogs<M> {
         });
     }
 
-    /** The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer. */
+    /**
+     * The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer. If the next
+     * one cannot come up, that is the application's unexpected error and the queue is emptied, so no dialog is left on
+     * screen that answers nothing; the user's answer still reaches its owner.
+     */
     private void answered(Entry entry, ThrowingRunnable answer) {
         if (queue.peekFirst() != entry) {
             return;
         }
         queue.removeFirst();
-        show.accept(current());
+        try {
+            show.accept(current());
+        } catch (RuntimeException e) {
+            app.alertUnexpectedError(LOG, "Showing the next dialog", e);
+            queue.clear();
+            try {
+                show.accept(null);
+            } catch (RuntimeException cleared) {
+                if (cleared != e) {
+                    e.addSuppressed(cleared);
+                }
+            }
+        }
         if (!entry.owner().isReleased()) {
             entry.owner().guarded(answer);
         }

@@ -63,14 +63,10 @@ package br.com.wdc.store.presentation.presenter.restricted.wishlist;
 
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
 
 public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, WishlistScope> {
-
-    // Slot received from the parent presenter (HomePresenter → contentSlot)
-    private ScopeSlot ownerSlot;
 
     public WishlistPresenter(StoreApplication app) {
         // Made with its scope — read by the view (local or remote); the scope dispatches the events it declares
@@ -95,14 +91,15 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
 
     @Override
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
-        // Read on every call: a reused presenter goes wherever the parent puts it on each navigation
-        this.ownerSlot = new WishlistKeys(this.app, intent).parentSlot();
         if (initialization) {
             this.loadItems();
         }
 
-        // The parent puts the scope in its Prop<Scope> content; the parent's view requests this scope's view
-        this.ownerSlot.setScope(this.scope);
+        // The slot the parent (HomePresenter → contentSlot) offers in this navigation; read on every call, as a reused
+        // presenter goes wherever the parent puts it. The parent puts the scope in its Prop<Scope> content, and the
+        // parent's view requests this scope's view. A parent that offers none is a mistake: reading it fails.
+        new WishlistKeys(this.app, intent).parentSlot()
+                .setScope(this.scope);
         return true;
     }
 
@@ -121,7 +118,7 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
 ```
 
 **Key points:**
-- The presenter **does not create a view**: it hands the scope to its parent (`ownerSlot.setScope(this.scope)`), and each rendering technology chooses who draws it (its own view catalog); the presenter never releases a view either
+- The presenter **does not create a view**: it hands the scope to its parent (`keys.parentSlot().setScope(this.scope)`), and each rendering technology chooses who draws it (its own view catalog); the presenter never releases a view either
 - `applyParameters()` is called by the navigation system
 - The presenter is made with its scope (`super(app, new WishlistScope())`), kept by the base in `scope`, typed and never null: `set` with a different value on a `Prop` marks the view as "dirty" to be sent to the frontend, without `scope.changed()`. That is only needed when you change something *inside* an already-assigned value (an item of a list)
 - The actions a remote client fires are events the scope declares as final fields (`Event`, `EventOf<T>`, `EventOf2<T, U>`, `EventOf3<T, U, V>`), bound once in the constructor with `bind(...)`. The event guards itself: it runs in a turn of the actions, sends any unhandled failure to `app.alertUnexpectedError()` and, at the end, republishes the address — the body has no generic `try/catch`, it only handles the expected failures. A plain action field no remote client fires (`public Action onX = Action.NOOP;`) is bound with `action(...)`/`actionOf(...)`/`actionOf2(...)`, guarded the same way

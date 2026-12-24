@@ -1,60 +1,50 @@
 package br.com.wdc.framework.cube.util;
 
-import java.io.UnsupportedEncodingException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.CubeIntent;
 
 /**
- * Helps to set parameters from a query string
+ * Reads a query string into the parameters of a {@link CubeIntent}: {@code +} is a space, {@code %XX} sequences are
+ * UTF-8 bytes, a name repeated keeps every value, and a name without {@code =} is ignored — what
+ * {@link QueryStringBuilder} writes, read back the same.
  */
 public final class QueryStringParser {
 
-    private static final Logger logger = Logger.getLogger(QueryStringParser.class.getName());
+    private static final Log LOG = Log.getLogger(QueryStringParser.class);
 
     private QueryStringParser() {
 
     }
 
+    /** Reads {@code data} into {@code url}'s parameters, in UTF-8; nothing, when it is blank. */
+    public static void parse(final CubeIntent url, final String data) {
+        parse(url, data, StandardCharsets.UTF_8);
+    }
+
     /**
-     * Append request parameters from the specified String to the specified Map. It is presumed that the specified Map
-     * is not accessed from any other thread, so no synchronization is performed.
-     * <p>
-     * <strong>IMPLEMENTATION NOTE</strong>: URL decoding is performed individually on the parsed name and value
-     * elements, rather than on the entire query string ahead of time, to properly deal with the case where the name or
-     * value includes an encoded "=" or "&" character that would otherwise be interpreted as a delimiter.
-     *
-     * @param url  Map that accumulates the resulting parameters
-     * @param data Input string containing request parameters
-     *
-     * @exception IllegalArgumentException if the data is bad-formed
+     * Reads {@code data} into {@code url}'s parameters, the {@code %XX} bytes decoded in {@code encoding} (UTF-8 when
+     * {@code null}); nothing, when it is blank.
      */
     public static void parse(final CubeIntent url, final String data, final Charset encoding) {
         if (StringUtils.isNotBlank(data)) {
-
-            // use the specified encoding to extract bytes out of the
-            // given string so that the encoding is not lost. If an
-            // encoding is not specified, let it use platform default
-            byte[] bytes = null;
+            var charset = charsetOf(encoding);
             try {
-                if (encoding == null) {
-                    bytes = data.getBytes();
-                } else {
-                    bytes = data.getBytes(encoding);
-                }
-            } catch (Exception exn) {
-                logger.log(Level.WARNING, "Parsing URL", exn);
+                read(url, data.getBytes(charset), charset);
+            } catch (RuntimeException exn) {
+                LOG.warn("Parsing URL: {}", exn.getMessage());
             }
-
-            parseParameters(url, bytes, encoding);
         }
+    }
 
+    private static Charset charsetOf(Charset encoding) {
+        return encoding != null ? encoding : StandardCharsets.UTF_8;
     }
 
     /**
@@ -98,62 +88,68 @@ public final class QueryStringParser {
     }
 
     /**
-     * Append request parameters from the specified String to the specified Map. It is presumed that the specified Map
-     * is not accessed from any other thread, so no synchronization is performed.
-     * <p>
-     * <strong>IMPLEMENTATION NOTE</strong>: URL decoding is performed individually on the parsed name and value
-     * elements, rather than on the entire query string ahead of time, to properly deal with the case where the name or
-     * value includes an encoded "=" or "&" character that would otherwise be interpreted as a delimiter.
-     *
-     * NOTE: byte array data is modified by this method. Caller beware.
-     *
-     * @param url      Map that accumulates the resulting parameters
-     * @param data     Input string containing request parameters
-     * @param encoding Encoding to use for converting hex
-     *
-     * @exception UnsupportedEncodingException if the data is malformed
+     * Reads {@code name=value} pairs joined by {@code &} into {@code url}'s parameters: on the UTF-8 bytes of
+     * {@code data}, {@code +} is a space and {@code %} with two hex digits is a byte; a {@code %} not followed by two
+     * hex digits, as in an address typed by hand or cut short, stands for itself. Each name and value is read as UTF-8
+     * once decoded. Name and value are decoded each on its own, so an encoded {@code =} or {@code &} is part of them.
+     */
+    public static void parseParameters(final CubeIntent url, final String data) {
+        if (data == null || data.isEmpty()) {
+            return;
+        }
+        read(url, data.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * {@link #parseParameters(CubeIntent, String)} over bytes already encoded in {@code encoding} (UTF-8 when
+     * {@code null}). {@code data} is left as it was.
      */
     public static void parseParameters(final CubeIntent url, final byte[] data, final Charset encoding) {
         if (data == null || data.length == 0) {
             return;
         }
+        read(url, data, charsetOf(encoding));
+    }
 
+    /** Reads {@code bytes}, decoding each name and value in {@code charset}; {@code bytes} is only read. */
+    private static void read(final CubeIntent url, final byte[] bytes, final Charset charset) {
+        var out = new byte[bytes.length];
         var ix = 0;
         var ox = 0;
         String key = null;
 
-        while (ix < data.length) {
-            byte c = data[ix++];
+        while (ix < bytes.length) {
+            byte c = bytes[ix++];
             switch ((char) c) {
             case '&' -> {
                 if (key != null) {
-                    putMapEntry(url, key, new String(data, 0, ox, encoding));
+                    putMapEntry(url, key, new String(out, 0, ox, charset));
                     key = null;
                 }
                 ox = 0;
             }
             case '=' -> {
                 if (key == null) {
-                    key = new String(data, 0, ox, encoding);
+                    key = new String(out, 0, ox, charset);
                     ox = 0;
                 } else {
-                    data[ox++] = c;
+                    out[ox++] = c;
                 }
             }
-            case '+' -> data[ox++] = (byte) ' ';
+            case '+' -> out[ox++] = (byte) ' ';
             case '%' -> {
                 // Not followed by two digits, as in an address typed by hand or cut short, it stands for itself
-                var encoded = ix + 1 < data.length && convertHexDigit(data[ix]) >= 0
-                        && convertHexDigit(data[ix + 1]) >= 0;
-                data[ox++] = encoded ? (byte) (convertHexDigit(data[ix++]) << 4 | convertHexDigit(data[ix++])) : c;
+                var encoded = ix + 1 < bytes.length && convertHexDigit(bytes[ix]) >= 0
+                        && convertHexDigit(bytes[ix + 1]) >= 0;
+                out[ox++] = encoded ? (byte) (convertHexDigit(bytes[ix++]) << 4 | convertHexDigit(bytes[ix++])) : c;
             }
-            default -> data[ox++] = c;
+            default -> out[ox++] = c;
             }
         }
 
         // The last value does not end in '&'. So save it now.
         if (key != null) {
-            putMapEntry(url, key, new String(data, 0, ox, encoding));
+            putMapEntry(url, key, new String(out, 0, ox, charset));
         }
     }
 

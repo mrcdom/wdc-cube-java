@@ -4,6 +4,9 @@ public interface CubePresenter extends PresenterBase {
 
     boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest);
 
-    void publishParameters(CubeIntent intent);
+    /** Puts in {@code intent} what this presenter shows that the address carries; nothing by default. */
+    default void publishParameters(CubeIntent intent) {
+        // nothing to publish
+    }
 
 }

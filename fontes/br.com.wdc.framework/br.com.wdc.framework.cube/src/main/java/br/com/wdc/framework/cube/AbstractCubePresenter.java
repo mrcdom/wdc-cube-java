@@ -13,9 +13,4 @@ public class AbstractCubePresenter<A extends CubeApplication, S extends Scope> e
         return true;
     }
 
-    @Override
-    public void publishParameters(CubeIntent intent) {
-        // NOOP
-    }
-
 }

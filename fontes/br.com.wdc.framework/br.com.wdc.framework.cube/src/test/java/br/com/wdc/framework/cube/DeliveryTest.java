@@ -238,4 +238,52 @@ public class DeliveryTest {
         assertEquals(List.of("handled"), shown);
         assertEquals("with failed given, only it runs", 1, app.failures.size());
     }
+
+    @Test
+    public void releasingTheApplication_interruptsTheCallsRunning_runsNoneWaiting_andAppliesNoAnswer() throws Exception {
+        var theApp = new GuardedActionTest.RecordingApp();
+        int running = CubeApplication.MAX_DELIVERIES_RUNNING;
+        var inCall = new CountDownLatch(running);
+        var interrupted = new CountDownLatch(running);
+        var never = new CountDownLatch(1);
+        var started = new AtomicInteger();
+        var shown = new ArrayList<String>();
+        class Waiting extends AbstractCubePresenter<GuardedActionTest.RecordingApp, EmptyScope> {
+            Waiting() {
+                super(theApp, new EmptyScope());
+            }
+
+            void startOne() {
+                this.<String> delivery(shown::add, failure -> shown.add("failed")).start(() -> {
+                    started.incrementAndGet();
+                    inCall.countDown();
+                    try {
+                        never.await();
+                    } catch (InterruptedException e) {
+                        interrupted.countDown();
+                        throw e;
+                    }
+                    return "loaded";
+                });
+            }
+        }
+        var p = new Waiting();
+        theApp.runAction(() -> {
+            for (int i = 0; i <= running; i++) {
+                p.startOne();
+            }
+        });
+        assertTrue(inCall.await(5, TimeUnit.SECONDS));
+
+        theApp.release();
+
+        assertTrue("the calls running are interrupted", interrupted.await(5, TimeUnit.SECONDS));
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (theApp.deliveriesPending() != 0 && System.nanoTime() < until) {
+            Thread.sleep(1);
+        }
+        assertEquals(0, theApp.deliveriesPending());
+        assertEquals("the one waiting for a slot never runs", running, started.get());
+        assertEquals("no answer is applied, not even a failure", List.of(), shown);
+    }
 }

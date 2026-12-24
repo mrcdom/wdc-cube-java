@@ -238,7 +238,7 @@ public class PlaceKeysTest extends BasePresentationTest {
                 "receipt?rc-id=0", "receipt", "public", "restricted")) {
             this.app.flip(address);
             Assert.assertNull(address + ": the home shows no inner place", home().scope.content.get());
-            Assert.assertSame(address, HomeKeys.PLACE, this.app.getLastPlace());
+            Assert.assertSame(address, HomeKeys.PLACE, this.app.lastPlace());
         }
     }
 

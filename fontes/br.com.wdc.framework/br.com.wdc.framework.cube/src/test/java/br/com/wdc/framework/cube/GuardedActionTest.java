@@ -187,7 +187,7 @@ public class GuardedActionTest {
             }
         }
         var failure = assertThrows(IllegalStateException.class, Twice::new);
-        assertEquals("FormScope: the event code 1 is bound twice", failure.getMessage());
+        assertEquals("FormScope: event code 1 is bound twice", failure.getMessage());
     }
 
     // ── The scope declares the contract ────────────────────────────────
@@ -233,7 +233,7 @@ public class GuardedActionTest {
     @Test
     public void aDeclarationThatContradictsItself_isRefused() {
         var failure = assertThrows(IllegalStateException.class, TwoOnOneCode::new);
-        assertEquals("TwoOnOneCode declares the event code 1 more than once", failure.getMessage());
+        assertEquals("TwoOnOneCode: event code 1 is declared twice", failure.getMessage());
         assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(NotFinal.class));
         assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(InNoField.class));
     }
@@ -314,6 +314,19 @@ public class GuardedActionTest {
 
         assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(new PanelOwnerScope.Panel()));
         assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(null));
+    }
+
+    /** A list of rows, declared with {@code scopes()}. */
+    public static final class RowsScope extends Scope {
+        public final ScopesProp<PanelOwnerScope.Panel> rows = scopes();
+    }
+
+    @Test
+    public void aListOfScopes_isNeverWrittenSilently_evenEmpty_andTheFailureNamesIt() {
+        var scope = new RowsScope();
+
+        var failure = assertThrows(IllegalStateException.class, () -> scope.rows.setSilently(List.of()));
+        assertEquals("RowsScope.rows holds scopes: change it with set, which the views follow", failure.getMessage());
     }
 
     // ── A released presenter ───────────────────────────────────────────

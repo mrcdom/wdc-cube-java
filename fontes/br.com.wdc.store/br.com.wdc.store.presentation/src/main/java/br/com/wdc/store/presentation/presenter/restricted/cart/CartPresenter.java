@@ -15,7 +15,6 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.AlertSeverity;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductPricesQuery;
 import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.i18n.Messages;
@@ -34,7 +33,6 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     // :: Internal Instance Fields
 
     private CartManager cart;
-    private ScopeSlot ownerSlot;
     private Registration pendingErrorClear;
 
     /** The rows by product id: a row is reused while its item stays in the cart. */
@@ -140,19 +138,14 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         this.syncRows();
 
-        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         var keys = new CartKeys(this.app, intent);
-        this.ownerSlot = keys.parentSlot();
-        // no slot to show in: the navigation is refused, and undone
-        if (this.ownerSlot == null) {
-            return false;
-        }
         if (keys.quantityLimited()) {
             this.alertQuantityLimited();
             LOG.info("applyParameters.alertQuantityLimited: {}", this.scope.error.message());
         }
 
-        this.ownerSlot.setScope(this.scope);
+        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.parentSlot().setScope(this.scope);
 
         return true;
     }

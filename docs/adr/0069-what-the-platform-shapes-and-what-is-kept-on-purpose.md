@@ -1,7 +1,7 @@
 # 0069. What the platform shapes, and what is kept on purpose
 
 - **Date:** 2026-12-23
-- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md))
+- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) and [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md))
 
 ## Context
 
@@ -18,6 +18,12 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **Events.** An event binds itself, `scope.onXxx.bind(this::onXxx)`, and finds its presenter through the scope (`Scope.presenter()`): a method reference carries no presenter of its own. An event is silent when it is declared so (`silentEvent`, `silentEventOf`).
 - **Serialization.** A scope is written by reflection (`ScopeSerializer`), over its props and its structures; the generated contract describes what it writes.
 - **A scope's error** is an `ErrorProp`; **a place** is a class, `CubePlace`; **a structure's codec** is its `static final CODEC`.
+- **The intent.** A name given more than once keeps its values in a `String[]`, read by its first value. `setParameter` has an overload per type, so a value goes in as what it is.
+- **A navigation asked while one is committing** waits as a `deferredNavigation`, run once the commit ends.
+- **A delivery's answer** runs where the application changes its screen, `dispatch(Runnable)`: at once by default, on the UI thread or under the UI lock of a host that has one (SWT, Vaadin).
+- **What a remote client writes back for the sync** is a prop marked `@FormField`.
+- **A field's own operations** are on the field: `touch()` and `setSilently(...)` are methods of its `Prop`.
+- **A Java client of the remote protocol** reads a scope's error with `ScopeError.fromWire`.
 - **The API.** An implementation blocks its virtual thread; one that writes in transactions of its own is marked (`ApiImpl.OwnTransactions`), and a contract with no session calls `markPublic()`.
 - **What the Store keeps between runs.** `Subject` is `Serializable`.
 - **Addresses.** The host signs an address and checks it (HMAC-SHA256, 16 bytes, Base62, with the host's key: `RemoteAppSecurity.signAddress`/`verifyAddress`); no client of this repository runs presenters of its own, so none signs.

@@ -24,7 +24,8 @@ import br.com.wdc.store.presentation.StoreApplication;
  * <li><b>The one name reused on purpose is the composition slot</b> ({@link #parentSlot()}): each level reads the slot
  * it got and republishes, under the same name, the slot of its content for the level below.</li>
  * <li><b>Validation is in the getter, which never throws</b>: the address is input from outside. A getter returns a
- * usable value or {@code null}. A setter given the default (or {@code null}) removes the name from the address.</li>
+ * usable value or {@code null}. A setter given the default (or {@code null}) removes the name from the address. The
+ * slot is the one exception: it never comes from the address, so reading a missing one fails.</li>
  * <li><b>Navigating starts from the state:</b> without an intent, the keys start from
  * {@link StoreApplication#newIntent}, which asks every live presenter what it shows —
  * {@code new ProductKeys(app).withProductId(id).flip()}.</li>
@@ -58,9 +59,19 @@ public class RootKeys extends CubeKeys<StoreApplication> {
         super(app, intent, place);
     }
 
-    /** The slot where this level shows its scope; a level with content republishes it for the level below. */
+    /**
+     * The slot where this level shows its scope; a level with content republishes it for the level below. It never
+     * comes from the address: the parent puts it in the same navigation, so a missing one is a mistake in the parent,
+     * and reading it fails, naming the place.
+     *
+     * @throws IllegalStateException when no parent offered one
+     */
     public ScopeSlot parentSlot() {
-        return intent().getScopeSlot(A.PARENT_SLOT);
+        var slot = intent().getScopeSlot(A.PARENT_SLOT);
+        if (slot == null) {
+            throw new IllegalStateException(place().getName() + ": no slot was offered by its parent");
+        }
+        return slot;
     }
 
     public RootKeys withParentSlot(ScopeSlot slot) {

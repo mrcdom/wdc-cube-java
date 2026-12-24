@@ -2,16 +2,14 @@ package br.com.wdc.framework.cube;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.util.QueryStringBuilder;
 import br.com.wdc.framework.cube.util.QueryStringParser;
 
@@ -21,8 +19,7 @@ import br.com.wdc.framework.cube.util.QueryStringParser;
  */
 public class CubeIntent {
 
-    /** A logger for this class */
-    private static final Logger logger = Logger.getLogger(CubeIntent.class.getName());
+    private static final Log LOG = Log.getLogger(CubeIntent.class);
 
     public static CubeIntent parse(String placeStr) {
         // If we have a not blank URI, then we will proceed with URI parsing
@@ -32,7 +29,7 @@ public class CubeIntent {
             String[] parts = placeStr.split("\\?", 2);
             intent.setPlace(CubePlace.unresolved(parts[0]));
             if (parts.length > 1) {
-                QueryStringParser.parse(intent, parts[1], StandardCharsets.UTF_8);
+                QueryStringParser.parse(intent, parts[1]);
             }
         } else {
             intent.setPlace(CubePlace.unresolved("unknown"));
@@ -505,7 +502,7 @@ public class CubeIntent {
             try {
                 return new BigDecimal(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -539,7 +536,7 @@ public class CubeIntent {
             try {
                 return Double.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -573,7 +570,7 @@ public class CubeIntent {
             try {
                 return Float.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -607,7 +604,7 @@ public class CubeIntent {
             try {
                 return new BigInteger(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -641,7 +638,7 @@ public class CubeIntent {
             try {
                 return Long.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -675,7 +672,7 @@ public class CubeIntent {
             try {
                 return Integer.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -709,7 +706,7 @@ public class CubeIntent {
             try {
                 return Short.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -743,7 +740,7 @@ public class CubeIntent {
             try {
                 return Byte.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -778,7 +775,7 @@ public class CubeIntent {
                 String svalue = CoerceUtils.asString(value);
                 return StringUtils.isBlank(svalue) ? defaultValue : Character.valueOf(svalue.charAt(0));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 

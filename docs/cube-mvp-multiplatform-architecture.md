@@ -222,8 +222,6 @@ public class CartScope extends Scope {
 ```java
 public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartScope> {
 
-    private ScopeSlot ownerSlot;
-
     public CartPresenter(StoreApplication app) {
         // made with its scope (the base's `scope`, typed): bound to the application from the first line
         super(app, new CartScope());
@@ -243,8 +241,8 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         this.syncRows();   // brings scope.rows and scope.total in line with the cart
 
         // The parent puts the scope into one of its Prop<Scope>; the parent's view is the one that requests this scope's view
-        this.ownerSlot = new CartKeys(this.app, intent).parentSlot();
-        this.ownerSlot.setScope(this.scope);
+        new CartKeys(this.app, intent).parentSlot()
+                .setScope(this.scope);
         return true;
     }
 
@@ -491,9 +489,9 @@ public boolean applyParameters(CubeIntent intent, boolean initialization, boolea
 The child Presenter receives the slot and uses it to fit in:
 
 ```java
-// ProductPresenter receives the slot and hands over its scope
-this.ownerSlot = new ProductKeys(this.app, intent).parentSlot();
-this.ownerSlot.setScope(this.scope);
+// ProductPresenter receives the slot and hands over its scope; a parent that offers none fails, naming the place
+new ProductKeys(this.app, intent).parentSlot()
+        .setScope(this.scope);
 ```
 
 The parent view requests the view of whatever scope is there — its own `viewOf(scope.content.get())`, while it draws — regardless of which child Presenter put it there. The host only draws the root Presenter's scope (`app.viewOf(getRootPresenter().scope)`); every other view is requested by the view that holds the scope, and a held view it no longer requests is released. Until a scope gets a view, a change in it redraws the owner (the scope that holds it in a `Prop` adopts it); after that, only its own view. In remote mode, a `Prop<Scope>` field goes out in the JSON as `"<field>ViewId"` (`content` → `"contentViewId"`). This mechanism works identically in all five view implementations.

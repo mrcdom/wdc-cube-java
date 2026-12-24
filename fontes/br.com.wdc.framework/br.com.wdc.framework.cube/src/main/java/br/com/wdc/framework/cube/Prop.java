@@ -163,9 +163,9 @@ public class Prop<T> {
         if (sealed) {
             throw new IllegalStateException("Only the framework sets this prop: ask through the application's dialogs");
         }
-        if (heldScope || holdsScope(newValue)) {
-            throw new IllegalStateException(
-                    "This prop holds scopes: change it with set, which what draws them follows");
+        // a prop that ever held a scope goes to a patch as a view's id: a silent value would leave the views behind it
+        if (scopes || heldScope || holdsScope(newValue)) {
+            throw new IllegalStateException(owner.nameOf(this) + " holds scopes: change it with set, which the views follow");
         }
         value = frozen(newValue);
     }

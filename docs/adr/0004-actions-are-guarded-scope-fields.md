@@ -1,7 +1,7 @@
 # 0004. Actions are guarded fields of the scope
 
 - **Date:** 2026-11-23
-- **Status:** Accepted; its paragraph on serialization is superseded by [0021](0021-actions-run-one-at-a-time.md); amended by [0043](0043-the-scope-declares-its-remote-contract.md) (the scope declares each event code) and [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) (an action a remote client fires is an event the scope declares, bound with `scope.onXxx.bind(...)`, which guards itself)
+- **Status:** Accepted; its paragraph on serialization is superseded by [0021](0021-actions-run-one-at-a-time.md); amended by [0043](0043-the-scope-declares-its-remote-contract.md) (the scope declares each event code) and [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) (an action a remote client fires is an event the scope declares, bound with `scope.onXxx.bind(...)`, which guards itself); the skeleton it names is gone since [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md): the scope dispatches its own events (`scope.dispatch(code, formData)`)
 
 ## Context
 

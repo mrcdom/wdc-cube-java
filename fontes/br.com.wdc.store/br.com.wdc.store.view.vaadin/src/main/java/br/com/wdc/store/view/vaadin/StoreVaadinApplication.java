@@ -275,11 +275,11 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         try {
             var intent = this.newIntent();
             var intentStr = intent.toString();
-            if (intentStr.equals(this.fragment)) {
+            if (intentStr.equals(this.getFragment())) {
                 // Every action republishes the address; only a change becomes a history entry
                 return;
             }
-            this.fragment = intentStr;
+            this.setFragment(intentStr);
             if (!navigatingFromBrowser.get()) {
                 var signedUrl = intentSigner.sign(intentStr);
                 this.keepUnder(signedUrl);
@@ -299,8 +299,8 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         if (!intentSigner.verify(signedLocation)) {
             LOG.warn("Rejected tampered URL: {}", signedLocation);
             // Re-push the current valid state to the browser
-            if (this.fragment != null) {
-                var signedUrl = intentSigner.sign(this.fragment);
+            if (this.getFragment() != null) {
+                var signedUrl = intentSigner.sign(this.getFragment());
                 Optional.ofNullable(this.ui).ifPresent(currentUi -> {
                     currentUi.access(() -> {
                         currentUi.getPage().executeJs(

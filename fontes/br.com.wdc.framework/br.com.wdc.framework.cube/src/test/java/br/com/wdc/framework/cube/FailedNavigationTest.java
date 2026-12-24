@@ -15,7 +15,6 @@ import java.util.Map;
 
 import org.junit.Test;
 
-import br.com.wdc.framework.commons.storage.ClientStorage;
 
 /**
  * A failed navigation gives the caller its failure with the composition from before it, as it was: no place is walked
@@ -61,6 +60,14 @@ public class FailedNavigationTest {
         };
         /** The loads started off the turn, held: none runs unless a test runs it. */
         final List<Runnable> offTurn = new ArrayList<>();
+        /** The messages of the failures given to {@link #alertUnexpectedError}, in order. */
+        final List<String> alerts = new ArrayList<>();
+
+        @Override
+        public void alertUnexpectedError(br.com.wdc.framework.commons.log.Log logger, String message, Throwable error) {
+            this.alerts.add(error.getMessage());
+            super.alertUnexpectedError(logger, message, error);
+        }
 
         @Override
         protected void startOffTurn(Runnable call) {
@@ -69,6 +76,9 @@ public class FailedNavigationTest {
 
         /** Run by every presenter of these places when released, with its name. */
         java.util.function.Consumer<String> onRelease = name -> {
+        };
+        /** Run by every presenter of these places when asked for its derived fields, with its name. */
+        java.util.function.Consumer<String> onCompute = name -> {
         };
 
         /** Thrown by the next history update, when set. */
@@ -83,16 +93,6 @@ public class FailedNavigationTest {
             if (failure != null) {
                 throw failure;
             }
-        }
-
-        @Override
-        public ClientStorage clientSessionStore() {
-            return null;
-        }
-
-        @Override
-        public ClientStorage clientPersistentStore() {
-            return null;
         }
 
         @Override
@@ -117,6 +117,12 @@ public class FailedNavigationTest {
             released = true;
             app.log.add(name + "-");
             app.onRelease.accept(name);
+        }
+
+        @Override
+        public void commitComputedState() {
+            app.log.add(name + " computes");
+            app.onCompute.accept(name);
         }
     }
 

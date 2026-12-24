@@ -294,13 +294,12 @@ public class XxxPresenter extends AbstractCubePresenter<StoreApplication, XxxSco
 
     // 2. Internal fields — the scope is the base's `scope`, typed XxxScope (it lives in XxxScope.java, alongside;
     //    observed fields are Props; serialization via reflection)
-    private ScopeSlot ownerSlot;
 
     // 3. Constructor: made with its scope, then binds each event the scope declares (scope.onXxx.bind(this::onXxx))
     public XxxPresenter(StoreApplication app) { super(app, new XxxScope()); }
 
     // 4. Events (onXxx, each named like its event)
-    // 5. Cube API (applyParameters — ends with ownerSlot.setScope(this.scope) —, publishParameters)
+    // 5. Cube API (applyParameters — ends with keys.parentSlot().setScope(this.scope) —, publishParameters)
     // 6. Messages (alertXxx, errorXxx)
 }
 ```

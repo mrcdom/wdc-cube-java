@@ -9,7 +9,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-the-cube-knows-only-scopes.md) | The Cube knows only scopes; each rendering technology owns and releases its views | Accepted |
 | [0003](0003-places-declared-by-keys-classes.md) | Places are declared by keys classes, in a tree | Accepted |
-| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope | Accepted; amended by 0021, 0043, 0045 |
+| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope | Accepted; amended by 0021, 0043, 0045, 0080 |
 | [0005](0005-computed-state-once-per-paint.md) | Computed state is committed once per paint cycle | Superseded by 0022 |
 | [0006](0006-access-control-at-the-rest-boundary.md) | Access control lives at the REST boundary, as a data policy per entity | Superseded by 0041 |
 | [0007](0007-resource-calls-named-by-http-verbs.md) | Resource calls are named by HTTP-like verbs; writes open the transaction | Accepted; amended by 0041 |
@@ -19,7 +19,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0011](0011-persistence-with-jooq.md) | Persistence with jOOQ's type-safe DSL, no SQL strings | Accepted |
 | [0012](0012-criteria-are-fields-of-criterion.md) | Criteria are fields of `Criterion`; requests accumulate with AND; alternative groups are server-side only; an empty `in` matches no row | Accepted |
 | [0013](0013-dependency-injection-without-a-framework.md) | Dependency injection without a framework: `BEAN` holders filled by composition roots | Accepted |
-| [0014](0014-server-driven-remote-views.md) | Server-driven remote views over the bridge/skeleton protocol | Accepted; amended by 0023 |
+| [0014](0014-server-driven-remote-views.md) | Server-driven remote views over the bridge/skeleton protocol | Accepted; amended by 0023, 0040, 0080 |
 | [0015](0015-the-server-prices-items.md) | The server decides the price of an item | Superseded by 0020 |
 | [0016](0016-framework-published-apart-from-the-demo.md) | The framework is published apart from the demo | Accepted |
 | [0017](0017-fluent-entities-public-structs.md) | Entities have a fluent API; presentation structs keep public fields | Accepted |
@@ -74,7 +74,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0066](0066-a-remote-message-runs-whole-and-a-session-without-user-waits-for-its-client.md) | A remote message runs whole, and a session without a user waits for its client | Accepted |
 | [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) | A remote client drops what the server released, and keeps one history entry per step | Accepted (amended by 0075) |
 | [0068](0068-a-null-in-a-structure-is-left-out-and-the-sign-in-waits-for-the-home.md) | A null in a structure is left out, and the sign-in waits for the Home | Accepted |
-| [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) | What the platform shapes, and what is kept on purpose | Accepted (amended by 0075) |
+| [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) | What the platform shapes, and what is kept on purpose | Accepted; amended by 0075, 0084 |
 | [0070](0070-the-first-message-on-a-connection-answers-the-hello.md) | The first message on a connection answers the hello | Accepted |
 | [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md) | The presenters' computed state runs in a turn of the actions | Accepted (amended by 0074) |
 | [0072](0072-the-product-images-come-from-the-image-route-not-an-action.md) | The product images come from the image route, not an action | Accepted |
@@ -88,6 +88,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) | A scope dispatches its events, and only who publishes the address writes it | Accepted |
 | [0081](0081-the-remote-channel-holds-to-what-it-promises.md) | The remote channel holds to what it promises | Accepted |
 | [0082](0082-one-secret-signs-everything-and-the-api-refuses-what-it-cannot-keep.md) | One secret signs everything, and the API refuses what it cannot keep | Accepted; amends 0023 |
-| [0083](0083-the-store-does-what-it-says-on-the-way-out-and-at-the-edges.md) | The Store does what it says, on the way out and at the edges | Accepted |
+| [0083](0083-the-store-does-what-it-says-on-the-way-out-and-at-the-edges.md) | The Store does what it says, on the way out and at the edges | Accepted; amended by 0084 |
+| [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md) | A presenter's slot is required, and the core holds at its edges | Accepted; amends 0069, 0083 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

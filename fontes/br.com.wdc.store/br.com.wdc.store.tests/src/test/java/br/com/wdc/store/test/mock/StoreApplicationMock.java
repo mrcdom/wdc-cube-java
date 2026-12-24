@@ -95,6 +95,11 @@ public class StoreApplicationMock extends StoreApplication {
 
     /** The tests start from the root presenter's scope; every other view is asked for from the scope that holds it. */
     /** The presenter now at {@code place}, or {@code null}. */
+    /** The place of the last navigation accepted. */
+    public br.com.wdc.framework.cube.CubePlace lastPlace() {
+        return getLastPlace();
+    }
+
     public CubePresenter presenterAt(br.com.wdc.framework.cube.CubePlace place) {
         return this.presenterMap.get(place.getId());
     }

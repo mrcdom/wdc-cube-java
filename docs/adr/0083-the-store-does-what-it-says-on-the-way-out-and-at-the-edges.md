@@ -1,7 +1,7 @@
 # 0083. The Store does what it says, on the way out and at the edges
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted; its point on a presenter offered no slot is superseded by [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md): the slot is required, and its absence fails naming the place
 
 ## Context
 

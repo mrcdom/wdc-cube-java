@@ -95,8 +95,7 @@ public abstract class ScopeEvent {
 
     final synchronized void bindBody(Object body) {
         if (this.body != null) {
-            throw new IllegalStateException(owner.getClass().getSimpleName() + ": the event code " + code
-                    + " is bound twice");
+            throw new IllegalStateException(owner.getClass().getSimpleName() + ": event code " + code + " is bound twice");
         }
         this.body = Objects.requireNonNull(body, "body");
     }
@@ -122,7 +121,7 @@ public abstract class ScopeEvent {
         }
         var app = owner.application();
         if (app == null) {
-            throw new IllegalStateException(owner.getClass().getSimpleName() + ": the event code " + code
+            throw new IllegalStateException(owner.getClass().getSimpleName() + ": event code " + code
                     + " ran in a scope no presenter holds");
         }
         var presenter = owner.presenter();

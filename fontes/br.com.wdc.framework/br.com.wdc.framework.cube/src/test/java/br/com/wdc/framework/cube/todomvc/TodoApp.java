@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePlace;
@@ -113,22 +112,17 @@ public final class TodoApp extends CubeApplication {
         return (ListPresenter) presenterMap.get(ListKeys.PLACE.getId());
     }
 
+    /** The place of the last navigation accepted, for its host. */
+    CubePlace lastPlace() {
+        return getLastPlace();
+    }
+
     CubePresenter presenterOf(CubePlace place) {
         return presenterMap.get(place.getId());
     }
 
     int presenterCount() {
         return presenterMap.size();
-    }
-
-    @Override
-    public ClientStorage clientSessionStore() {
-        return null;
-    }
-
-    @Override
-    public ClientStorage clientPersistentStore() {
-        return null;
     }
 
     @Override

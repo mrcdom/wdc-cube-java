@@ -43,7 +43,7 @@ public final class TodoHost {
      */
     void start(String address) {
         open(address);
-        if (app.getLastPlace() == null) {
+        if (app.lastPlace() == null) {
             open(RootKeys.PLACE.getName());
         }
     }
@@ -126,7 +126,7 @@ public final class TodoHost {
     // :: The address bar
 
     private void historyChanged() {
-        if (historyNavigation || app.getLastPlace() == null) {
+        if (historyNavigation || app.lastPlace() == null) {
             return;
         }
         var address = address(app.newIntent());

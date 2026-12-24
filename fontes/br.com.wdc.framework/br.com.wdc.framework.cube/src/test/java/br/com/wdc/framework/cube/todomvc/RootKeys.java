@@ -20,8 +20,13 @@ class RootKeys extends CubeKeys<TodoApp> {
         super(app, intent, place);
     }
 
+    /** Where the level below shows its scope; the parent always offers it, so reading a missing one fails. */
     ScopeSlot parentSlot() {
-        return intent().getScopeSlot(PARENT_SLOT);
+        var slot = intent().getScopeSlot(PARENT_SLOT);
+        if (slot == null) {
+            throw new IllegalStateException(place().getName() + ": no slot was offered by its parent");
+        }
+        return slot;
     }
 
     RootKeys withParentSlot(ScopeSlot slot) {

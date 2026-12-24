@@ -5,7 +5,6 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.session.SessionStructs;
 import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.i18n.Messages;
@@ -22,7 +21,6 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     // :: Internal Instance Fields
 
-    private ScopeSlot ownerSlot;
 
     // :: Constructor
 
@@ -90,12 +88,7 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         // read on every navigation: a presenter reused by place may be offered another slot
         var keys = new LoginKeys(app, intent);
-        ownerSlot = keys.parentSlot();
-        // no slot to show in: the navigation is refused, and undone
-        if (ownerSlot == null) {
-            return false;
-        }
-        ownerSlot.setScope(this.scope);
+        keys.parentSlot().setScope(this.scope);
 
         if (keys.sessionExpired()) {
             this.alertSessionExpired();

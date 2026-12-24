@@ -2,9 +2,12 @@ package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+
 import org.junit.Test;
 
-/** A typed reader of a name given more than once reads its first value. */
+/** A typed reader reads a name's value as its type; of a name given more than once, its first value. */
 public class CubeIntentTest {
 
     @Test
@@ -34,5 +37,23 @@ public class CubeIntentTest {
 
         assertEquals("d", intent.getParameterAsString("s", "d"));
         assertEquals(Long.valueOf(9), intent.getParameterAsLong("s", 9L));
+    }
+
+    @Test
+    public void aCharacter_aBigInteger_andABigDecimal_areReadAsTheirTypes_byTheirFirstValue() {
+        var intent = CubeIntent.parse("home?c=xy&c=z&i=123456789012345678901234567890&i=1&d=1.50&d=2");
+
+        assertEquals(Character.valueOf('x'), intent.getParameterAsCharacter("c", null));
+        assertEquals(new BigInteger("123456789012345678901234567890"), intent.getParameterAsBigInteger("i", null));
+        assertEquals(new BigDecimal("1.50"), intent.getParameterAsBigDecimal("d", null));
+    }
+
+    @Test
+    public void aValueThatIsNotANumber_readsTheDefault() {
+        var intent = CubeIntent.parse("home?i=x&d=y&c=");
+
+        assertEquals(BigInteger.TEN, intent.getParameterAsBigInteger("i", BigInteger.TEN));
+        assertEquals(BigDecimal.ONE, intent.getParameterAsBigDecimal("d", BigDecimal.ONE));
+        assertEquals(Character.valueOf('d'), intent.getParameterAsCharacter("c", 'd'));
     }
 }

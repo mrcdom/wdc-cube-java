@@ -94,7 +94,7 @@ static {
 }
 ```
 
-This connects the scope to the view: the presenter only hands the scope to its parent (`ownerSlot.setScope(this.scope)`), and the parent's view asks for this scope's view with its own `viewOf(scope.content.get())` while it draws — the application creates it the first time, using the registered factory, and installs it as the scope's updater. When the parent draws without it, the view is released (its element leaves the DOM); the presenter takes no part.
+This connects the scope to the view: the presenter only hands the scope to its parent (`keys.parentSlot().setScope(this.scope)`), and the parent's view asks for this scope's view with its own `viewOf(scope.content.get())` while it draws — the application creates it the first time, using the registered factory, and installs it as the scope's updater. When the parent draws without it, the view is released (its element leaves the DOM); the presenter takes no part.
 
 ### Step 4 — Styles
 

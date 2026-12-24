@@ -5,7 +5,6 @@ import java.util.Objects;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -22,7 +21,6 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
 
     // :: Internal Instance Fields
 
-    private ScopeSlot ownerSlot;
 
     // :: Constructor
 
@@ -55,12 +53,6 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
             this.scope.receipt.set(this.loadReceipt(pPurchaseId));
         }
 
-        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        this.ownerSlot = keys.parentSlot();
-        // no slot to show in: the navigation is refused, and undone
-        if (this.ownerSlot == null) {
-            return false;
-        }
         if (initialization) {
 
             if (this.scope.receipt.get() == null) {
@@ -68,7 +60,8 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
             }
         }
 
-        this.ownerSlot.setScope(this.scope);
+        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.parentSlot().setScope(this.scope);
 
         return true;
     }

@@ -75,8 +75,8 @@ public final class DeclaredEvents {
         for (var event : scope.events()) {
             var field = fieldOf.get(event);
             if (field == null) {
-                throw new IllegalStateException(scopeClass.getSimpleName() + " declares the event code "
-                        + event.code() + " in no field");
+                throw new IllegalStateException(scopeClass.getSimpleName() + ": event code " + event.code()
+                        + " is held by no field");
             }
             var ciphered = new LinkedHashSet<String>();
             for (var param : event.formParams()) {

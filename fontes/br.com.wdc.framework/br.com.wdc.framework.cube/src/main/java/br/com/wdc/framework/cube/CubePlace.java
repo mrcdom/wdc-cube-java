@@ -56,14 +56,10 @@ public final class CubePlace {
     }
 
     private CubePlace(String name, CubePlace parent, Function<? extends CubeApplication, ? extends CubePresenter> factory) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("A place needs a name");
-        }
-        for (var c : name.toCharArray()) {
-            if (c == '?' || c == '&' || c == '#' || c == '=' || Character.isWhitespace(c)) {
-                throw new IllegalArgumentException("The place name " + name
-                        + " has a character an address cannot carry in a name: '" + c + "'");
-            }
+        if (name == null || name.isEmpty() || !name.chars()
+                .noneMatch(c -> c == '?' || c == '&' || c == '#' || c == '=' || Character.isWhitespace(c))) {
+            throw new IllegalArgumentException(
+                    "A place name cannot be empty or contain white space, '?', '&', '#' or '=': '" + name + "'");
         }
         if (factory == null) {
             throw new IllegalArgumentException("The place " + name + " needs a presenter factory");

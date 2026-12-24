@@ -201,4 +201,31 @@ public class DialogsTest {
         assertEquals(0, dialogs.size());
         assertEquals(List.of(), answers);
     }
+
+    @Test
+    public void aDialogThatCannotComeUp_isTheApplicationsUnexpectedError_emptiesTheQueue_andTheAnswerStillArrives() {
+        atHome();
+        var failing = new boolean[1];
+        var onScreen = new Scope[1];
+        var dialogs = new Dialogs<String>(app, scope -> {
+            if (failing[0]) {
+                throw new IllegalStateException("show failed");
+            }
+            onScreen[0] = scope;
+        });
+        dialogs.confirm(home(), "first?", yes -> answers.add("first " + yes));
+        dialogs.confirm(home(), "second?", yes -> answers.add("second " + yes));
+        failing[0] = true;
+
+        ((ConfirmScope<?>) onScreen[0]).onYes.run();
+
+        assertEquals(List.of("show failed"), app.alerts);
+        assertEquals(List.of("first true"), answers);
+        assertEquals(0, dialogs.size());
+        // the queue starts again: the next question is the one on screen
+        failing[0] = false;
+        dialogs.confirm(home(), "third?", yes -> answers.add("third " + yes));
+        ((ConfirmScope<?>) onScreen[0]).onNo.run();
+        assertEquals(List.of("first true", "third false"), answers);
+    }
 }

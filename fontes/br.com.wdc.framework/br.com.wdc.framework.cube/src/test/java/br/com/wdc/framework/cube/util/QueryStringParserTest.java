@@ -4,9 +4,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertNull;
 
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import java.nio.charset.StandardCharsets;
 
 import org.junit.Test;
 
@@ -18,7 +19,7 @@ public class QueryStringParserTest {
 
 	private CubeIntent parseQuery(String queryString) {
 		var intent = new CubeIntent();
-		QueryStringParser.parse(intent, queryString, StandardCharsets.UTF_8);
+		QueryStringParser.parse(intent, queryString);
 		return intent;
 	}
 
@@ -107,7 +108,7 @@ public class QueryStringParserTest {
 	@Test
 	public void nullData_noop() {
 		var intent = new CubeIntent();
-		QueryStringParser.parse(intent, null, StandardCharsets.UTF_8);
+		QueryStringParser.parse(intent, null);
 		assertNull(intent.getParameterValue("any"));
 	}
 
@@ -124,16 +125,16 @@ public class QueryStringParserTest {
 	}
 
 	@Test
-	public void nullByteArray_noop() {
+	public void parseParametersOfNull_noop() {
 		var intent = new CubeIntent();
-		QueryStringParser.parseParameters(intent, null, StandardCharsets.UTF_8);
+		QueryStringParser.parseParameters(intent, null);
 		assertNull(intent.getParameterValue("any"));
 	}
 
 	@Test
-	public void emptyByteArray_noop() {
+	public void parseParametersOfEmpty_noop() {
 		var intent = new CubeIntent();
-		QueryStringParser.parseParameters(intent, new byte[0], StandardCharsets.UTF_8);
+		QueryStringParser.parseParameters(intent, "");
 		assertNull(intent.getParameterValue("any"));
 	}
 
@@ -189,10 +190,9 @@ public class QueryStringParserTest {
 	// ── parseParameters direct call ────────────────────────────────────
 
 	@Test
-	public void parseParameters_directWithBytes() {
+	public void parseParameters_direct() {
 		var intent = new CubeIntent();
-		byte[] data = "x=10&y=20".getBytes(StandardCharsets.UTF_8);
-		QueryStringParser.parseParameters(intent, data, StandardCharsets.UTF_8);
+		QueryStringParser.parseParameters(intent, "x=10&y=20");
 		assertEquals("10", intent.getParameterValue("x"));
 		assertEquals("20", intent.getParameterValue("y"));
 	}
@@ -294,5 +294,24 @@ public class QueryStringParserTest {
 		assertEquals(" ", read.getParameterValue("b"));
 		assertNull(read.getParameterValue("c"));
 		assertEquals(" ~*", read.getParameterValue("d"));
+	}
+
+	@Test
+	public void parseParametersOfBytes_leavesThemAsTheyWere() {
+		var intent = new CubeIntent();
+		byte[] data = "x=a%20b&y=2".getBytes(StandardCharsets.UTF_8);
+		var copy = data.clone();
+		QueryStringParser.parseParameters(intent, data, StandardCharsets.UTF_8);
+		assertEquals("a b", intent.getParameterValue("x"));
+		org.junit.Assert.assertArrayEquals(copy, data);
+	}
+
+	@Test
+	public void aNullEncoding_isUtf8() {
+		var intent = new CubeIntent();
+		QueryStringParser.parse(intent, "name=caf%C3%A9", null);
+		QueryStringParser.parseParameters(intent, "other=%C3%A7".getBytes(StandardCharsets.UTF_8), null);
+		assertEquals("café", intent.getParameterValue("name"));
+		assertEquals("ç", intent.getParameterValue("other"));
 	}
 }

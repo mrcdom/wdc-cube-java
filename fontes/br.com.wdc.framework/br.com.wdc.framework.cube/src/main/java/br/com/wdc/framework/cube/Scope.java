@@ -225,8 +225,7 @@ public abstract class Scope {
 
     private <E extends ScopeEvent> E declare(E event) {
         if (events.putIfAbsent(event.code(), event) != null) {
-            throw new IllegalStateException(getClass().getSimpleName() + " declares the event code " + event.code()
-                    + " more than once");
+            throw new IllegalStateException(getClass().getSimpleName() + ": event code " + event.code() + " is declared twice");
         }
         return event;
     }
