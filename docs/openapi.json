@@ -23,6 +23,7 @@
       "post" : {
         "tags" : [ "session" ],
         "summary" : "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
+        "description" : "SCRAM-SHA-256 (RFC 5802, RFC 7677). The nonce is single use, for this user only. An unknown user gets made-up parameters, the same every time. Limited per client address and minute (429, with `Retry-After`).",
         "operationId" : "SignInChallenge",
         "requestBody" : {
           "description" : "Who signs in",
@@ -111,6 +112,7 @@
       "post" : {
         "tags" : [ "session" ],
         "summary" : "Signs in with the proof of a challenge, and opens a session",
+        "description" : "The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the answer carries the server's signature, for the client to check, and a persistent token, to resume after a restart. A wrong password, an unknown user, or a nonce that is not this user's, was used or expired: `session.INVALID_CREDENTIALS`. After five failures in a row on a user, each attempt waits, from 30 seconds up to 15 minutes, whatever the password (429).",
         "operationId" : "SignIn",
         "requestBody" : {
           "description" : "The answer to the challenge",
@@ -199,6 +201,7 @@
       "post" : {
         "tags" : [ "session" ],
         "summary" : "Ends a session and the persistent sign-in it came from",
+        "description" : "Answers the same whether or not the tokens named anything. A persistent token signed out no longer resumes a session, even if a copy of it was kept.",
         "operationId" : "SignOut",
         "requestBody" : {
           "content" : {
@@ -269,6 +272,7 @@
       "post" : {
         "tags" : [ "session" ],
         "summary" : "Renews a session whose access token expired; the refresh token is replaced",
+        "description" : "Answers a new access token and a new refresh token: the one sent stops being accepted. The new session carries the user's roles and login as they are now.",
         "operationId" : "SessionRenew",
         "requestBody" : {
           "description" : "The refresh token",
@@ -357,6 +361,7 @@
       "post" : {
         "tags" : [ "session" ],
         "summary" : "Opens a new session with the persistent token of an earlier sign-in",
+        "description" : "The persistent token lasts 30 days, and stops being accepted when the user's password, login or roles change.",
         "operationId" : "SessionResume",
         "requestBody" : {
           "description" : "The persistent token",

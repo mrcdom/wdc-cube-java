@@ -65,6 +65,8 @@ public final class SessionRenew implements ApiAction<SessionRenew.Outcome> {
                     "Renews a session whose access token expired; the refresh token is replaced",
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
+            describe("Answers a new access token and a new refresh token: the one sent stops being accepted. The new "
+                    + "session carries the user's roles and login as they are now.");
             markPublic();
             // it gives credentials: a copy is carried out again, never given the first one's tokens
             keepNoAnswer();

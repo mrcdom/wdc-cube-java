@@ -69,13 +69,20 @@ public class BackendServer {
      * development), and none with credentials: a page of any site could otherwise act as the user. Otherwise only
      * {@code allowedHosts} get the CORS headers ({@link Cors}).
      *
-     * @throws IllegalArgumentException for {@code allowAll} with {@code allowCredentials}
+     * @throws IllegalArgumentException for {@code allowAll} with {@code allowCredentials}, and for a wildcard of
+     *                                  {@code allowedHosts} that is not for https or writes a port, saying why
      */
     public record CorsSettings(boolean allowAll, List<String> allowedHosts, boolean allowCredentials) {
         public CorsSettings {
             if (allowAll && allowCredentials) {
                 throw new IllegalArgumentException("server.cors.allowAll does not combine with "
                         + "server.cors.allowCredentials: any site's page could act as the user");
+            }
+            for (var entry : allowedHosts) {
+                if (entry.contains("*") && !Cors.isValidWildcard(entry)) {
+                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
+                            + "' (a wildcard is only for https, with no port written)");
+                }
             }
         }
 

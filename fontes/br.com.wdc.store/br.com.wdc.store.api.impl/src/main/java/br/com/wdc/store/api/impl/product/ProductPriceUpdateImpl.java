@@ -26,13 +26,14 @@ public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate,
         }
 
         var repository = ProductRepository.BEAN.get();
-        if (repository.fetchById(action.productId(), ProductItems.projection()) == null) {
-            throw new ApiException(ProductStructs.Error.NOT_FOUND);
-        }
-        repository.update(new Product()
+        // one statement: no row changed is a product that does not exist
+        var changed = repository.update(new Product()
                 .withId(action.productId())
                 .withPrice(action.price()), null, new Product()
                         .withPrice(ProjectionValues.INSTANCE.f64));
+        if (!changed) {
+            throw new ApiException(ProductStructs.Error.NOT_FOUND);
+        }
 
         return ProductItems.of(repository.fetchById(action.productId(), ProductItems.projection()));
     }

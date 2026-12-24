@@ -28,7 +28,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0020](0020-the-price-of-an-item-is-its-products.md) | The price of an item is always its product's, for every role | Accepted |
 | [0021](0021-actions-run-one-at-a-time.md) | The actions of one application run one at a time | Accepted; amended by 0039 |
 | [0022](0022-computed-state-in-every-host.md) | Computed state is committed once per paint cycle, in every host | Accepted |
-| [0023](0023-remote-channel-key-per-connection.md) | The remote channel: a key agreed per connection, HMAC signatures, a versioned protocol | Accepted; amended by 0040, 0058 |
+| [0023](0023-remote-channel-key-per-connection.md) | The remote channel: a key agreed per connection, HMAC signatures, a versioned protocol | Accepted; amended by 0040, 0058, 0082 |
 | [0024](0024-scram-sign-in.md) | Sign-in with SCRAM-SHA-256; failed sign-ins slow the account down | Accepted; amended by 0046 |
 | [0025](0025-explicit-work-directory.md) | Every host runs from an explicit work directory | Accepted |
 | [0026](0026-metrics-and-health.md) | Metrics with Micrometer in Prometheus format, behind a token; live and ready health checks | Accepted |
@@ -87,5 +87,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0079](0079-the-application-keeps-the-sessions-cycle-and-the-seed-writes-where-it-was-sent.md) | The application keeps the session's cycle, and the seed writes where it was sent | Accepted |
 | [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) | A scope dispatches its events, and only who publishes the address writes it | Accepted |
 | [0081](0081-the-remote-channel-holds-to-what-it-promises.md) | The remote channel holds to what it promises | Accepted |
+| [0082](0082-one-secret-signs-everything-and-the-api-refuses-what-it-cannot-keep.md) | One secret signs everything, and the API refuses what it cannot keep | Accepted; amends 0023 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

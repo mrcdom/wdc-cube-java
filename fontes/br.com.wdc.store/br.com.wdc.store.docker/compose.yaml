@@ -10,7 +10,6 @@ x-store: &store
     STORE_DB_USER: store
     STORE_DB_PASSWORD: ${STORE_DB_PASSWORD:?set it in .env}
     STORE_JWT_SECRET: ${STORE_JWT_SECRET:?set it in .env}
-    STORE_REMOTE_SIGNING_KEY: ${STORE_REMOTE_SIGNING_KEY:?set it in .env}
     STORE_MANAGEMENT_TOKEN: ${STORE_MANAGEMENT_TOKEN:?set it in .env}
     STORE_CLUSTER_PEERS: ws://store-a:8080,ws://store-b:8080
     # the nginx in front tells each client's address in X-Real-IP; it is believed from nginx's address only, not

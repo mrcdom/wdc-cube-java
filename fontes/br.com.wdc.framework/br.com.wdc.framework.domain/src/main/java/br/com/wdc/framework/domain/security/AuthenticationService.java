@@ -59,16 +59,6 @@ public interface AuthenticationService {
     }
 
     /**
-     * What the user's sessions stand on now — the login, the roles and the password's verifier — as one value, which
-     * changes when any of them does (a password written again gets a new salt). It never leaves the server: a persistent
-     * sign-in keeps the one the user had when the sign-in was proved, and signs in only while the user is still that.
-     * {@code null} when there is no such user, or the service cannot tell (a client's).
-     */
-    default String userStamp(Long userId) {
-        return null;
-    }
-
-    /**
      * Validates a JWT and returns the session's {@link SecurityContext}.
      *
      * @return security context, or null if the token is invalid/expired

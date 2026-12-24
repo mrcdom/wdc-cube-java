@@ -138,7 +138,7 @@ graph TD
 | **view.remote / remote.shell.flutter** | Flutter 3 + Material Design for iOS, Android, Desktop (macOS) and Web. Bidirectional WebSocket communication, same protocol as React — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/README.md) |
 | **view.remote / remote.shell.teavm** | TeaVM frontend that communicates with the server over WebSocket |
 | **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~41 MB) |
-| **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which writes the signing key (`[remote] signingKey`) into `application.local.toml` when absent. The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
+| **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which signs the remote session ids with a key derived from the JWT secret (`RemoteSigningKey`). The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
 | **view.vaadin** | Server-side web view with Vaadin 25 + Lumo theme + embedded Jetty 12 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin/README.md) |
 | **view.swt** | Native desktop view with Eclipse SWT 3.135.0 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.swt/README.md) |
 | **view.teavm** | Multiplatform (Web + Desktop + Android + iOS) with TeaVM 0.16 + Tauri 2 + Bootstrap 5 — Java compiled to JS — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.teavm/README.md) |
@@ -305,13 +305,11 @@ Every Java host starts from an explicit **work directory**, given by `--workdir=
 # port = 8080    # Javalin only
 
 [security]
-# jwt.secret = "..."   # at least 32 bytes; when absent, the backend generates one into config/jwt.secret
+# jwt.secret = "..."   # at least 32 bytes; when absent, the backend generates one; the remote signing key derives from it
+# refresh.token.ttl.days = 7   # how long a refresh token renews its session
 
 [management]
 # token = "..."   # enables GET /metrics (Prometheus format), with Authorization: Bearer <token>
-
-[remote]
-# signingKey = "..."   # signs the remote session ids; generated into application.local.toml when absent
 
 [cluster]
 # peers = ["ws://store-a:8080", "ws://store-b:8080"]   # the mesh between instances (needs [security] jwt.secret)
@@ -372,10 +370,10 @@ A change of a user's login, password or roles, or the user's deletion, ends the 
 
 ```toml
 [security]
-jwt.secret = "your-secret-key-here"
+jwt.secret = "a-long-random-secret"   # the example: refused; make one with `openssl rand -hex 32`
 ```
 
-A configured `jwt.secret` is the one used, and one shorter than 32 bytes stops the start. With none, the backend generates a random one on its first start (48 bytes, in Base64), keeps it in `config/jwt.secret` (not committed, readable by its owner only) with a warning in the log, and reads it there on the next starts; two starts at once keep the same one. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
+A configured `jwt.secret` is the one used; one shorter than 32 bytes, or the example's text (spaces around it included), stops the start. The key that signs the remote view's session ids derives from it (`RemoteSigningKey`), so changing it ends those too. With none, the backend generates a random one on its first start (48 bytes, in Base64), keeps it in `config/jwt.secret` (not committed, readable by its owner only) with a warning in the log, and reads it there on the next starts; two starts at once keep the same one. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
 
 ## Cube MVP Pattern
 

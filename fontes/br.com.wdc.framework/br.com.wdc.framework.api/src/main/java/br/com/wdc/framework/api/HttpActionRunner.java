@@ -84,7 +84,14 @@ public final class HttpActionRunner implements ActionRunner {
         var status = response.status();
         var failure = failureBodyOf(response);
         if (failure == null || failure.code() == null) {
-            var error = status == 502 || status == 503 || status == 504 ? Api.Error.UNAVAILABLE : Api.Error.INTERNAL;
+            // no failure body (a proxy's, or a limit outside the action): the error of its status, when there is one
+            for (var error : Api.Error.values()) {
+                if (error.status() == status) {
+                    return new ApiException(error, textOf(response, error),
+                            paramsOf(error, new ApiErrorBody(error.code(), null, null), response));
+                }
+            }
+            var error = status == 502 || status == 504 ? Api.Error.UNAVAILABLE : Api.Error.INTERNAL;
             return new ApiException(error, contract + " answered " + status + " without a failure body", Map.of());
         }
         var item = contract.error(failure.code());
@@ -113,6 +120,16 @@ public final class HttpActionRunner implements ActionRunner {
         var withSeconds = new LinkedHashMap<>(params);
         withSeconds.put("seconds", retryAfter.trim());
         return withSeconds;
+    }
+
+    /** What an answer without a failure body says, at most 200 characters; the error's own text when it says nothing. */
+    private static String textOf(ApiTransport.Response response, Api.Error error) {
+        var bytes = response.body();
+        var text = bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8).strip();
+        if (text.isEmpty()) {
+            return error.message();
+        }
+        return text.length() > 200 ? text.substring(0, 200) : text;
     }
 
     /** The failure body of an answer; {@code null} when it has none. */

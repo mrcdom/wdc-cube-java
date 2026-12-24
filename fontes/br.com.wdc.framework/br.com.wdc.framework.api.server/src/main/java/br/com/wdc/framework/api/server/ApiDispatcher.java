@@ -187,7 +187,8 @@ public final class ApiDispatcher {
 
     private static String tokenOf(ApiRequest request) {
         var authorization = request.header().apply("Authorization");
-        if (authorization == null || !authorization.startsWith(BEARER)) {
+        // the scheme is case-insensitive (RFC 9110 §11.1)
+        if (authorization == null || !authorization.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
             return null;
         }
         var token = authorization.substring(BEARER.length()).trim();

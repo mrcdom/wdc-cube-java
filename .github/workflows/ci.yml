@@ -127,7 +127,6 @@ jobs:
             echo "STORE_DB_PASSWORD=$(openssl rand -hex 24)"
             echo "STORE_JWT_SECRET=$(openssl rand -hex 32)"
             echo "STORE_MANAGEMENT_TOKEN=$(openssl rand -hex 24)"
-            echo "STORE_REMOTE_SIGNING_KEY=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
           } > .env
 
       - name: Start

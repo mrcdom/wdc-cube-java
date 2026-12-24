@@ -103,7 +103,10 @@ sessionTtlSeconds = 0
 # config/application.local.toml (not committed) with a warning in the log, and reads it there on the next starts.
 # Every instance of a mesh has the same one: with [cluster] peers, none is generated and the backend does not start
 # without it.
-# jwt.secret = "<the output of: openssl rand -hex 32>"
+# jwt.secret = "a-long-random-secret"   # an example, refused: make one with `openssl rand -hex 32`
+# How long a refresh token renews its session, in days, counted from the end of the access token it came with
+# (default: 7).
+# refresh.token.ttl.days = 7
 # Sign-in requests over REST (/api/auth: challenge, login, resume, refresh) per client address and minute; 0 = no
 # limit (default: 60).
 # Behind a proxy every client is the proxy's address: limit per address at the proxy instead.
@@ -113,12 +116,6 @@ sessionTtlSeconds = 0
 # Token that GET /metrics (Prometheus format) asks for, as "Authorization: Bearer <token>". Without it, the route does
 # not exist. Keep it in application.local.toml; over a network that is not private, serve behind TLS.
 # token = "<random secret>"
-
-[remote]
-# HMAC-SHA256 key that signs the remote session ids and the addresses of the history (Base64 URL-safe, >= 32 bytes).
-# When absent, a random one is generated on the first start and written to application.local.toml.
-# Instances that must accept each other's sessions share the same key. The channel keys are agreed per connection.
-# signingKey = "<base64url>"
 
 [cluster]
 # The backend instances that serve the same clients, as WebSocket addresses; the same list can serve every instance

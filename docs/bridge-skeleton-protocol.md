@@ -111,7 +111,7 @@ Without the server's signing key, it is impossible to produce a valid `part2` fo
 
 The server keeps **one** secret: the **signing key**, at least 32 random bytes, used with HMAC-SHA256 to sign the `appId` (§3) and the navigation addresses (§13).
 
-- It comes from the configuration (`[remote] signingKey`, Base64 URL-safe). When it is absent, the server generates one on its first start and writes it into the local configuration, so that a restart keeps accepting the ids and addresses signed before.
+- The application gives it to the host (`RemoteAppSecurity.withKey`). The WDC Store derives it from its JWT secret (HMAC-SHA256 of the label `wdc-store/remote-session-ids/v1` under the secret): a restart, and every instance with the same secret, accepts the ids and addresses signed before, and changing the secret changes it too.
 - Instances that must accept each other's sessions share the same key.
 - The server keeps **no** long-lived key for ciphering: each WebSocket connection agrees on its own key (§6).
 
@@ -665,7 +665,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Ciphered value | AES-256-GCM, 128-bit tag, random 12-byte IV per value, `Base64(IV ‖ ciphertext ‖ tag)` |
 | `sign(purpose, text)` | `base62( first 16 bytes of HMAC-SHA256(signingKey, utf8(purpose + "\n" + text)) )`; purposes `session-id` and `address` |
 | `appId` | `base62(32 rnd bytes) + "." + sign("session-id", part1)` |
-| Signing key | `[remote] signingKey`, Base64 URL-safe, ≥ 32 bytes, generated on the first start |
+| Signing key | ≥ 32 bytes, given by the application; the WDC Store derives it from `security.jwt.secret` |
 | Automatic WS pings | 15 s |
 | Client keep-alive | 15 s (80 ms debounce) |
 | Background flush | 50 ms |

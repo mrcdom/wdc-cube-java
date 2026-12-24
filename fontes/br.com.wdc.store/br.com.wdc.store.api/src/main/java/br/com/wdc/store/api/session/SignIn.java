@@ -68,6 +68,11 @@ public final class SignIn implements ApiAction<SignIn.Outcome> {
                     "Signs in with the proof of a challenge, and opens a session",
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
+            describe("The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the "
+                    + "answer carries the server's signature, for the client to check, and a persistent token, to resume "
+                    + "after a restart. A wrong password, an unknown user, or a nonce that is not this user's, was used or "
+                    + "expired: `session.INVALID_CREDENTIALS`. After five failures in a row on a user, each attempt waits, "
+                    + "from 30 seconds up to 15 minutes, whatever the password (429).");
             markPublic();
             // it gives credentials: a copy is carried out again, and the nonce the first one spent refuses it
             keepNoAnswer();

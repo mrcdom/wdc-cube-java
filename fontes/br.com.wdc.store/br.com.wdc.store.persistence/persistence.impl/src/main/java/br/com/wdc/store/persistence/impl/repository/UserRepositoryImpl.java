@@ -87,9 +87,16 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
     // :: UserRepository implementation
 
+    /**
+     * The longest login: one rule for every table that keeps a login, a session's and a sign-in's included, so a login
+     * that is stored can always sign in.
+     */
+    public static final int MAX_LOGIN_LENGTH = 100;
+
     @Override
     public boolean insert(User user) {
         requireVerifier(user.password());
+        requireLoginThatSignsIn(user.userName());
         var dsl = dsl();
 
         if (user.id() == null) {
@@ -154,6 +161,17 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
     }
 
     /**
+     * A login longer than {@value #MAX_LOGIN_LENGTH} characters, or whose key ({@link #loginKey}, which a few letters make
+     * longer than the login) is, is refused where it would be written.
+     */
+    private static void requireLoginThatSignsIn(String userName) {
+        if (userName != null
+                && (userName.length() > MAX_LOGIN_LENGTH || loginKey(userName).length() > MAX_LOGIN_LENGTH)) {
+            throw new InvalidRequestException("The login is longer than " + MAX_LOGIN_LENGTH + " characters");
+        }
+    }
+
+    /**
      * {@code EN_USER.PASSWORD} holds verifiers ({@link PasswordVerifiers}), never a password: whoever writes one here
      * has already turned the password into its verifier (the REST API does it for its clients).
      */
@@ -189,6 +207,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         boolean sessionsStale = false;
 
         if (changed(newBean, oldBean, projection, u -> u.userName())) {
+            requireLoginThatSignsIn(newBean.userName());
             step.set(EN_USER.USERNAME, newBean.userName());
             step.set(EN_USER.USERNAME_KEY, newBean.userName() == null ? null : loginKey(newBean.userName()));
             hasChanges = true;

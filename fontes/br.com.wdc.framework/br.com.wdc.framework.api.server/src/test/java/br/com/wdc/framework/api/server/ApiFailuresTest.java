@@ -149,6 +149,18 @@ public class ApiFailuresTest {
     }
 
     @Test
+    public void theBearerScheme_isReadWhateverItsCase() {
+        tokenFailure = new RuntimeException(new SQLNonTransientConnectionException("refused"));
+        var dispatcher = new ApiDispatcher(registry);
+        for (var scheme : new String[] { "Bearer", "bearer", "BEARER" }) {
+            Function<String, String> header = name -> name.equals("Authorization") ? scheme + " token" : null;
+            var answer = dispatcher.dispatch(new ApiRequest("GET", "/plain", Map.of(), header, new byte[0],
+                    "10.0.0.1"));
+            assertEquals(scheme + ": the token was resolved", 503, answer.status());
+        }
+    }
+
+    @Test
     public void theTokensResolution_goesThroughTheSameTranslation() {
         tokenFailure = new RuntimeException(new SQLNonTransientConnectionException("refused"));
         assertSame(Api.Error.UNAVAILABLE, assertThrows(ApiException.class, () -> registry.invoker()

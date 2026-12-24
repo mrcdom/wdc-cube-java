@@ -39,4 +39,6 @@
 [security]
 # JWT secret of the sign-in sessions and the remember-me tokens, at least 32 bytes; the application does not start
 # without it. Keep it in application.local.toml (not committed), never here.
-# jwt.secret = "<the output of: openssl rand -hex 32>"
+# jwt.secret = "a-long-random-secret"   # an example, refused: make one with `openssl rand -hex 32`
+# How long a refresh token renews its session, in days, counted from the end of its access token (default: 7).
+# refresh.token.ttl.days = 7

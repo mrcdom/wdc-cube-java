@@ -16,12 +16,15 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
-import br.com.wdc.framework.domain.exception.ConstraintViolationException;
-import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
+import br.com.wdc.framework.domain.exception.ConstraintViolationException;
+import br.com.wdc.framework.domain.exception.InvalidRequestException;
+import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserRepository;
+import br.com.wdc.store.persistence.impl.repository.UserRepositoryImpl;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
+import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.RestSession;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -47,6 +50,30 @@ public class LoginUniquenessTest {
                         .withUserName(" JDoe ")
                         .withPassword(PasswordVerifiers.fromPassword("other"))
                         .withName("Another John")));
+    }
+
+    /** A login that could be stored and never signed in with is refused where it would be written. */
+    @Test
+    public void aLoginLongerThanItsLimit_isRefused_itsKeyIncluded() {
+        var users = UserRepository.BEAN.get();
+        var longest = "a".repeat(UserRepositoryImpl.MAX_LOGIN_LENGTH);
+        assertTrue(users.insert(new User()
+                .withUserName(longest)
+                .withPassword(PasswordVerifiers.fromPassword("long"))
+                .withName("Longest")));
+
+        assertThrows(InvalidRequestException.class, () -> users.insert(new User()
+                .withUserName(longest + "a")
+                .withPassword(PasswordVerifiers.fromPassword("long"))
+                .withName("Too long")));
+        // "\u0130" is one character whose lower case is two: the key outgrows the login
+        assertThrows(InvalidRequestException.class, () -> users.insert(new User()
+                .withUserName("a".repeat(UserRepositoryImpl.MAX_LOGIN_LENGTH - 1) + "\u0130")
+                .withPassword(PasswordVerifiers.fromPassword("long"))
+                .withName("Its key too long")));
+        assertThrows(InvalidRequestException.class, () -> users.update(new User()
+                .withId(DBReset.JOHN_DOE_ID)
+                .withUserName(longest + "a")));
     }
 
     @Test

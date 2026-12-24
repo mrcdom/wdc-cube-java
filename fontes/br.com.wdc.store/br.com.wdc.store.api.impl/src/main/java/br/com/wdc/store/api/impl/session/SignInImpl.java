@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.impl.session;
 
+import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.store.api.session.SignIn;
@@ -22,6 +23,10 @@ public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnT
     public SignedIn run(SignIn action, ApiContext context) {
         this.addressLimit.check(context.clientAddress());
         var credentials = action.credentials();
+        // what the wire's codec refuses, refused for a caller in the process too
+        Codecs.required(credentials.userName(), "userName", "the credentials");
+        Codecs.required(credentials.proof(), "proof", "the credentials");
+        Codecs.required(credentials.nonce(), "nonce", "the credentials");
         // the client keeps the user signed in: the persistent token is made for what the proof was checked against
         return Sessions.signedIn(Sessions.service()
                 .login(credentials.userName(), credentials.proof(), credentials.nonce(), true));

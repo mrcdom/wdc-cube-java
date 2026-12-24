@@ -182,6 +182,22 @@ public class LoginSecurityRestTest {
         assertNotNull(RestSession.signIn("jdoe").session().accessToken());
     }
 
+    /** A blank login is no request: 400 {@code api.INVALID_INPUT}, at the challenge and at the login. */
+    @Test
+    public void aBlankUserName_isAnInvalidInput() throws Exception {
+        for (var userName : new String[] { "", "   " }) {
+            var challenge = post("/api/auth/challenge", "{\"userName\":\"" + userName + "\"}");
+            assertEquals(400, challenge.statusCode());
+            assertTrue(challenge.body(), challenge.body()
+                    .contains("\"api.INVALID_INPUT\""));
+
+            var login = post("/api/auth/login", loginJson(userName, "AAAA", "AAAA"));
+            assertEquals(400, login.statusCode());
+            assertTrue(login.body(), login.body()
+                    .contains("\"api.INVALID_INPUT\""));
+        }
+    }
+
     @Test
     public void thePersistentToken_doesNotOpenTheApi() {
         var persistent = RestSession.signIn("admin")

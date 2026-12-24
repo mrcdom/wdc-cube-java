@@ -19,7 +19,7 @@ Manages the lifecycle of remote sessions (security handshake, event reception, s
 | `RemoteProtocol` | The wire's constants (version, close codes, `-1` for a new page) and readers (`requestIdOf`, `isHandshake`, `isNewPage`, `malformed`) |
 | `RemoteBrowserPresenter` | Presenter of the client's root "browser" view (fixed vsid `7b32e816a191:0`): start (`-1`) and history (`-2`) navigation, alerts (`1`, the `alertMessage` field, `{id, args}`), keep-alive (`2`); its `BrowserScope` holds the root presenter's scope in `content`. The unexpected-error alert (`-1`, `alertUnexpectedError`) carries only the cause's message, which the client words in its user's language |
 | `ScopeSerializer` | Serializes a scope to JSON via reflection (for each dirty view): whole the first time, then as a patch (`"~": true`) of the props changed since the view's previous write; a scope inside it goes out as `"<field>ViewId"`, a list of scopes as `"<field>ViewIds"` |
-| `RemoteAppSecurity` | HMAC-SHA256 signing (`[remote] signingKey`) of the `appId` (`newSessionId`, `isSessionId`) and of the navigation address (`sign`, `verify`, constant-time) |
+| `RemoteAppSecurity` | HMAC-SHA256 signing, with the key the application gives (`withKey`), of the `appId` (`newSessionId`, `isSessionId`) and of the navigation address (`sign`, `verify`, constant-time) |
 | `RemoteDataSecurity` | The key the current connection agreed on (ECDH P-256 + HKDF, in the `RemoteDispatcher`'s handshake), and the AES-GCM ciphering of sensitive values with an IV per value |
 | `CapacityExceededException` | Thrown when the maximum number of concurrent sessions is reached |
 

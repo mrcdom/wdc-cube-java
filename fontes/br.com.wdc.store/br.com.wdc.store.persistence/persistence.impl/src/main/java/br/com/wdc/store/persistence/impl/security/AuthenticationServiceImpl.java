@@ -72,8 +72,17 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	 */
 	public AuthenticationServiceImpl(UserRepository rawUserRepo, String jwtSecret, SessionEvents events,
 			LoginThrottle throttle) {
+		this(rawUserRepo, jwtSecret, Duration.ofDays(7), events, throttle);
+	}
+
+	/**
+	 * @param refreshTokenTtl how long a refresh token renews its session, counted from the end of its access token
+	 * @param events how the other backend instances learn of the sessions that change here, and this one of theirs
+	 */
+	public AuthenticationServiceImpl(UserRepository rawUserRepo, String jwtSecret, Duration refreshTokenTtl,
+			SessionEvents events, LoginThrottle throttle) {
 		this.rawUserRepo = rawUserRepo;
-		this.cache = new AccessContextCache(jwtSecret, events);
+		this.cache = new AccessContextCache(jwtSecret, refreshTokenTtl, events);
 		this.events = events;
 		events.listenToUsers(this::userSessionsEnded, this::noticesMissed);
 		this.nonceStore = new NonceStore();
@@ -206,11 +215,6 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		}
 	}
 
-	@Override
-	public String userStamp(Long userId) {
-		return userId == null ? null : UserRepositoryImpl.sessionStampOf(userId);
-	}
-
 	/**
 	 * Calls {@code listener} with the id of each user whose sessions were ended, here or on another instance. Closing
 	 * the result stops it.
@@ -222,7 +226,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 	/**
 	 * Calls {@code listener} when notices of the other instances may have been missed: a user's sessions may have been
-	 * ended meanwhile, and nobody said so. Whoever keeps a user signed in checks it then ({@link #userStamp}). Closing
+	 * ended meanwhile, and nobody said so. Whoever keeps a user signed in checks it then ({@link UserRepositoryImpl#sessionStampOf}). Closing
 	 * the result stops it.
 	 */
 	public AutoCloseable onNoticesMissed(Runnable listener) {
@@ -280,7 +284,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		// the user is still what it was when the sign-in was proved: a change removes its persistent sign-ins, and one
 		// given while the change was being committed is refused here
 		if (user == null || !entry.stamp()
-				.equals(userStamp(entry.userId()))) {
+				.equals(UserRepositoryImpl.sessionStampOf(entry.userId()))) {
 			persistentLogins.remove(persistentToken);
 			LOG.info("Persistent token refused: user {} changed, or is gone, since it was given", entry.userId());
 			return null;

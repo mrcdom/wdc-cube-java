@@ -164,6 +164,28 @@ public class SessionsAcrossInstancesTest {
         assertNotNull("the new one renews on the other instance", b.refresh(renewed.refreshToken()));
     }
 
+    /** A notice that fails to go out is a notice missed: the renewal stands, and the new refresh token is the one. */
+    @Test
+    public void aRenewal_standsWhenItsNoticeFails() {
+        var failing = instance(new SessionEvents() {
+            @Override
+            public void sessionChanged(String sessionId) {
+                throw new IllegalStateException("the mesh is down");
+            }
+
+            @Override
+            public void listen(Consumer<String> onChanged, Runnable onMissed) {
+                // nothing comes
+            }
+        });
+        var signedIn = signIn(failing, failing);
+
+        var renewed = failing.refresh(signedIn.refreshToken());
+        assertNotNull("renewed, though nobody was told", renewed);
+        assertNotNull(failing.resolveToken(renewed.accessToken()));
+        assertNull("spent", failing.refresh(signedIn.refreshToken()));
+    }
+
     @Test
     public void afterMissedNotices_noCopyIsTrusted() {
         var untold = new Bus();

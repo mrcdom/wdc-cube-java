@@ -1,6 +1,7 @@
 package br.com.wdc.store.persistence.impl;
 
 import java.sql.Connection;
+import java.time.Duration;
 import java.util.function.Function;
 
 import javax.sql.DataSource;
@@ -19,6 +20,7 @@ import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.jooq.DataGuardListener;
 import br.com.wdc.framework.jooq.TransactionAwareConnectionProvider;
 import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl;
+import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.product.ProductRepository;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
@@ -149,8 +151,8 @@ public class StoreRepositoryBootstrap {
      */
     public static void initializeSecurity(String jwtSecret, SessionEvents events, Defer cleanUp) {
         var rawUserRepo = UserRepository.BEAN.get();
-        AuthenticationService.BEAN.set(new AuthenticationServiceImpl(rawUserRepo, jwtSecret, events,
-                new LoginThrottle()));
+        AuthenticationService.BEAN.set(new AuthenticationServiceImpl(rawUserRepo, jwtSecret,
+                Duration.ofDays(StoreConfig.getRefreshTokenTtlDays()), events, new LoginThrottle()));
         cleanUp.push(() -> AuthenticationService.BEAN.set(null));
     }
 

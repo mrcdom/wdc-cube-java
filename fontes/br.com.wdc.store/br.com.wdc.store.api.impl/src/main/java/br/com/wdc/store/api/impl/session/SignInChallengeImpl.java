@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.impl.session;
 
+import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.store.api.session.SignInChallenge.Challenge;
@@ -20,8 +21,9 @@ public final class SignInChallengeImpl implements ApiImpl<SignInChallenge, Chall
     @Override
     public Challenge run(SignInChallenge action, ApiContext context) {
         this.addressLimit.check(context.clientAddress());
-        var userName = action.user()
-                .userName();
+        // what the wire's codec refuses, refused for a caller in the process too
+        var userName = Codecs.required(action.user()
+                .userName(), "userName", "who signs in");
         var challenge = Sessions.service()
                 .challenge(userName);
         return new Challenge(challenge.nonce(), challenge.salt(), challenge.iterations(),

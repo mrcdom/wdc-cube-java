@@ -122,6 +122,24 @@ public class CorsTest {
         assertThrows(IllegalArgumentException.class, () -> new CorsSettings(true, List.of(), true));
     }
 
+    /** A wildcard is for https, at its default port: any other stops the start, saying why. */
+    @Test
+    public void anInvalidWildcard_isRefusedAtTheStart_withTheReason() {
+        for (var invalid : new String[] { "http://*.example.org", "https://*.example.org:443", "*.example.org:8443",
+                "*.", "*.example.org/shop", "shop.*.example.org", "*" }) {
+            var refused = assertThrows(invalid, IllegalArgumentException.class,
+                    () -> new CorsSettings(false, List.of(invalid), true));
+            assertTrue(refused.getMessage(), refused.getMessage()
+                    .contains("a wildcard is only for https, with no port written"));
+        }
+        // the two ways to write one, both read the same
+        var written = List.of("https://*.example.org");
+        new CorsSettings(false, written, true);
+        assertTrue(Cors.allows("https://a.example.org", written));
+        assertFalse(Cors.allows("http://a.example.org", written));
+        assertFalse(Cors.allows("https://a.example.org:8443", written));
+    }
+
     // -------------------------------------------------------------------------
 
     private int start(CorsSettings settings) {

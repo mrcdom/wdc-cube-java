@@ -74,6 +74,8 @@ public final class SignOut implements ApiAction<SignOut.Outcome> {
         private Contract() {
             super(HttpMethod.POST, "/auth/logout", "session",
                     "Ends a session and the persistent sign-in it came from", ActionAnswer.none());
+            describe("Answers the same whether or not the tokens named anything. A persistent token signed out no "
+                    + "longer resumes a session, even if a copy of it was kept.");
             markPublic();
         }
 

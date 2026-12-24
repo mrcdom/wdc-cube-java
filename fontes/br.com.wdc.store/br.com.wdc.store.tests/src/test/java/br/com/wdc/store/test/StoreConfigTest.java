@@ -65,6 +65,19 @@ public class StoreConfigTest {
         assertTrue(e.getMessage(), e.getMessage().contains("application.toml"));
     }
 
+    /** A refresh token lives at least a day: one that does not outlive its access token renews nothing. */
+    @Test
+    public void theRefreshTokensLife_isADayAtLeast() {
+        var before = StoreConfig.getRefreshTokenTtlDays();
+        try {
+            assertThrows(IllegalStateException.class, () -> StoreConfig.Internals.setRefreshTokenTtlDays(0));
+            StoreConfig.Internals.setRefreshTokenTtlDays(30);
+            assertEquals(30, StoreConfig.getRefreshTokenTtlDays());
+        } finally {
+            StoreConfig.Internals.setRefreshTokenTtlDays(before);
+        }
+    }
+
     @Test
     public void aJwtSecret_mustBeLongEnough_andNotTheExamples() {
         assertThrows(IllegalStateException.class, () -> StoreConfig.requireJwtSecret(null));
@@ -72,6 +85,11 @@ public class StoreConfigTest {
         assertThrows(IllegalStateException.class, () -> StoreConfig.requireJwtSecret("x".repeat(31)));
         assertThrows(IllegalStateException.class,
                 () -> StoreConfig.requireJwtSecret("wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n"));
+        // the example the configuration shows, with the spaces a copy may bring: refused as the example's
+        var example = assertThrows(IllegalStateException.class,
+                () -> StoreConfig.requireJwtSecret("  a-long-random-secret "));
+        assertTrue(example.getMessage(), example.getMessage()
+                .contains("the example's"));
         var secret = "x".repeat(StoreConfig.MIN_JWT_SECRET_BYTES);
         assertEquals(secret, StoreConfig.requireJwtSecret(secret));
     }

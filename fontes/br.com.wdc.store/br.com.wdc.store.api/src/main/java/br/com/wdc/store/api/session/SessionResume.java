@@ -64,6 +64,8 @@ public final class SessionResume implements ApiAction<SessionResume.Outcome> {
                     "Opens a new session with the persistent token of an earlier sign-in",
                     ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
                     Api.Error.TOO_MANY_REQUESTS);
+            describe("The persistent token lasts 30 days, and stops being accepted when the user's password, login or "
+                    + "roles change.");
             markPublic();
             // it gives credentials: a copy is carried out again, never given the first one's tokens
             keepNoAnswer();

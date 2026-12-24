@@ -65,6 +65,9 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
             super(HttpMethod.POST, "/auth/challenge", "session",
                     "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
                     ActionAnswer.of(Challenge.CODEC, Challenge.class), Api.Error.TOO_MANY_REQUESTS);
+            describe("SCRAM-SHA-256 (RFC 5802, RFC 7677). The nonce is single use, for this user only. An unknown user "
+                    + "gets made-up parameters, the same every time. Limited per client address and minute (429, with "
+                    + "`Retry-After`).");
             markPublic();
         }
 

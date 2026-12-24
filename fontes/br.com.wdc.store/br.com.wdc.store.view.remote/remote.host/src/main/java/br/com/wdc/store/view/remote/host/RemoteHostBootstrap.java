@@ -3,7 +3,6 @@ package br.com.wdc.store.view.remote.host;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -15,7 +14,6 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.domain.StoreConfig;
-import br.com.wdc.framework.domain.config.AppConfig;
 import io.javalin.config.JavalinConfig;
 
 import java.time.Duration;
@@ -104,8 +102,12 @@ public final class RemoteHostBootstrap {
     public static void configure(JavalinConfig config, TrustedProxies proxies) {
         var appConfig = StoreConfig.getConfig();
 
-        // The key that signs session ids and addresses: from [remote] signingKey, generated on the first start
-        var security = RemoteAppSecurity.withEncodedKey(ensureSigningKey(appConfig), "remote.signingKey");
+        // The key that signs session ids and addresses: derived from the JWT secret, the same on every instance
+        var jwtSecret = StoreConfig.getJwtSecret();
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException("The remote host needs security.jwt.secret: its signing key derives from it");
+        }
+        var security = RemoteAppSecurity.withKey(RemoteSigningKey.from(jwtSecret));
 
         int maxSessions = appConfig.getInt("server.maxSessions", -1);
 
@@ -130,50 +132,6 @@ public final class RemoteHostBootstrap {
         String[] contextPaths = discoverFrontendContextPaths();
         module = new RemoteHostModule<>(registry, proxies, contextPaths);
         module.configure(config);
-    }
-
-    /**
-     * The {@code [remote] signingKey} of the configuration. When there is none, a new random key is written into
-     * {@code application.local.toml} (inside its {@code [remote]} table, or in a new one), so that a restart keeps
-     * accepting the session ids and addresses signed before.
-     */
-    private static String ensureSigningKey(AppConfig appConfig) {
-        var configured = appConfig.get("remote.signingKey");
-        if (configured != null && !configured.isBlank()) {
-            return configured.trim();
-        }
-
-        var key = RemoteAppSecurity.newEncodedKey();
-        var line = "# HMAC-SHA256 key that signs the remote sessions and addresses — generated on the first start; "
-                + "instances that accept each other's sessions share it\nsigningKey = \"" + key + "\"\n";
-        Path localToml = appConfig.getConfigFilePath().resolveSibling("application.local.toml");
-        try {
-            var text = Files.exists(localToml) ? Files.readString(localToml) : "";
-            var table = Pattern.compile("(?m)^\\[remote\\][ \\t]*$").matcher(text);
-            if (table.find()) {
-                var rest = table.end() < text.length() ? text.substring(table.end() + 1) : "";
-                text = text.substring(0, table.end()) + "\n" + line + withoutSigningKey(rest);
-            } else {
-                text = text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + "\n[remote]\n" + line;
-            }
-            Files.writeString(localToml, text);
-            LOG.warn("The remote signing key was absent; a new one was written to {}", localToml);
-        } catch (IOException e) {
-            LOG.error("Failed to write the remote signing key into {}; it lasts until the server stops", localToml, e);
-        }
-        return key;
-    }
-
-    /**
-     * What follows the {@code [remote]} header, without any {@code signingKey} of that table: none of them was in force,
-     * or no key would be missing, and one that came after the new key would win over it on the next start.
-     */
-    private static String withoutSigningKey(String rest) {
-        var nextTable = Pattern.compile("(?m)^[ \\t]*\\[").matcher(rest);
-        var end = nextTable.find() ? nextTable.start() : rest.length();
-        var table = rest.substring(0, end);
-        return table.replaceAll("(?m)^[ \\t]*signingKey[ \\t]*=[^\\r\\n]*(\\R|\\z)", "")
-                + rest.substring(end);
     }
 
     private static String[] discoverFrontendContextPaths() {

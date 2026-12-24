@@ -17,9 +17,10 @@ import io.javalin.http.HandlerType;
  *
  * <p>
  * The allowed origins ({@code server.cors.allowedHosts}): an origin as the browser sends it ({@code scheme://host[:port]},
- * {@code tauri://localhost}); a host without a scheme means {@code https}; {@code *.example.org} allows the subdomains of
- * {@code example.org} (on https), not the domain itself. With {@code allowAll}, any origin may read the answers
- * ({@code *}), and none with credentials.
+ * {@code tauri://localhost}); a host without a scheme means {@code https}; {@code *.example.org} (or
+ * {@code https://*.example.org}) allows the subdomains of {@code example.org} on https at its default port, not the
+ * domain itself; any other wildcard stops the start. With {@code allowAll}, any origin may read the answers ({@code *}),
+ * and none with credentials.
  * </p>
  */
 public final class Cors {
@@ -65,6 +66,29 @@ public final class Cors {
         }
     }
 
+    /**
+     * Whether {@code entry}, which holds a {@code *}, is a wildcard this class reads: {@code *.example.org} or
+     * {@code https://*.example.org}, and nothing more. A wildcard stands for subdomains on https, at its default port:
+     * {@code http://*.x} would let anyone on the network answer as one of them, and a port pins what it leaves open.
+     */
+    static boolean isValidWildcard(String entry) {
+        var listed = wildcardOf(entry);
+        if (!listed.startsWith("*.")) {
+            return false;
+        }
+        var domain = listed.substring(2);
+        return !domain.isEmpty() && domain.chars()
+                .allMatch(c -> Character.isLetterOrDigit(c) || c == '-' || c == '.')
+                && !domain.startsWith(".") && !domain.endsWith(".");
+    }
+
+    /** An entry as compared: trimmed, in lower case, a wildcard without the {@code https://} it may be written with. */
+    private static String wildcardOf(String entry) {
+        var listed = entry.trim()
+                .toLowerCase(Locale.ROOT);
+        return listed.startsWith("https://*.") ? listed.substring("https://".length()) : listed;
+    }
+
     /** Whether {@code origin} is one of the {@code allowed} (see the class for their forms). */
     static boolean allows(String origin, List<String> allowed) {
         if (origin == null || "null".equals(origin)) {
@@ -72,8 +96,7 @@ public final class Cors {
         }
         var sent = origin.toLowerCase(Locale.ROOT);
         for (var entry : allowed) {
-            var listed = entry.trim()
-                    .toLowerCase(Locale.ROOT);
+            var listed = wildcardOf(entry);
             if (listed.startsWith("*.")) {
                 var domain = listed.substring(1); // ".example.org"
                 var host = sent.startsWith("https://") ? sent.substring("https://".length()) : null;

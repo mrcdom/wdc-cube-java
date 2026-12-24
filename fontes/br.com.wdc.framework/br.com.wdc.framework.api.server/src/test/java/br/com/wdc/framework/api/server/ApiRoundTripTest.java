@@ -262,6 +262,33 @@ public class ApiRoundTripTest {
         assertSame(Api.Error.INTERNAL, e.error());
     }
 
+    /** A failure without a JSON body (a proxy's, or a limit outside the action) is read by its status. */
+    @Test
+    public void aFailureWithoutABody_isTheErrorOfItsStatus() {
+        var session = ApiSession.bearer(TOKEN);
+        ApiTransport limited = (method, path, headers, body) -> new ApiTransport.Response(429, "text/plain",
+                "Slow down".getBytes(StandardCharsets.UTF_8), Map.of("retry-after", "7"));
+        var e = assertThrows(ApiException.class, () -> over(limited, session).run(new ItemQuery()
+                .withItemId(1L)));
+        assertSame(Api.Error.TOO_MANY_REQUESTS, e.error());
+        assertEquals("Slow down", e.getMessage());
+        assertEquals("7", e.params()
+                .get("seconds"));
+
+        ApiTransport down = (method, path, headers, body) -> new ApiTransport.Response(503, null, new byte[0],
+                Map.of());
+        e = assertThrows(ApiException.class, () -> over(down, session).run(new ItemQuery()
+                .withItemId(1L)));
+        assertSame(Api.Error.UNAVAILABLE, e.error());
+        assertEquals(Api.Error.UNAVAILABLE.message(), e.getMessage());
+
+        ApiTransport tooLarge = (method, path, headers, body) -> new ApiTransport.Response(413, "text/plain",
+                "Payload Too Large".getBytes(StandardCharsets.UTF_8), Map.of());
+        e = assertThrows(ApiException.class, () -> over(tooLarge, session).run(new ItemQuery()
+                .withItemId(1L)));
+        assertSame("no error of its own: the server's mistake", Api.Error.INTERNAL, e.error());
+    }
+
     @Test
     public void aSuccessWithoutTheBodyItDeclares_isRefused() {
         var session = ApiSession.bearer(TOKEN);
