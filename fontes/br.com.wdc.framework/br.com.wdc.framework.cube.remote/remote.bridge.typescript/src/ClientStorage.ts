@@ -113,7 +113,7 @@ export class SessionStorageClientStorage implements ClientStorage {
 
   private isBridgeKey(key: string): boolean {
     if (!BRIDGE_SESSION_KEYS.has(this.storageNamespace + key)) return false
-    console.warn(`[storage] the session scope may not write the bridge's own key: ${key}`)
+    console.warn(`Remote bridge: the session scope may not write the bridge's own key: ${key}`)
     return true
   }
 

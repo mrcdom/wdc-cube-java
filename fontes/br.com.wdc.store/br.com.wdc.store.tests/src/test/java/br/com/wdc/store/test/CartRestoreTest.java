@@ -128,6 +128,8 @@ public class CartRestoreTest extends BasePresentationTest {
         assertNull(CartManager.Snapshot.parse(null));
         assertNull(CartManager.Snapshot.parse(""));
         assertNull(CartManager.Snapshot.parse("no bar"));
+        assertNull("a trailing comma", CartManager.Snapshot.parse("7|3:2,"));
+        assertNull("an item with no quantity", CartManager.Snapshot.parse("7|3"));
         assertNull(CartManager.Snapshot.parse("7|x:1"));
     }
 }

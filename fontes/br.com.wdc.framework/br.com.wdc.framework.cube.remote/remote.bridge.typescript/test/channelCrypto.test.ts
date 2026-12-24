@@ -6,9 +6,6 @@ import { HostKeys, hostCipher, hostDecipher } from "./remoteHost"
 
 const APP_ID = "3kQ9vXbT0aLmZ2pR7yNcW4eHuJ8sDfGi.Vt5rQ1nMxB6kZp3a"
 
-const hex = (text: string) => Uint8Array.from(text.match(/../g)!.map((byte) => Number.parseInt(byte, 16)))
-const toHex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex")
-
 const implementations: [string, () => ChannelCrypto][] = [
   ["Web Crypto", () => new WebChannelCrypto(crypto.subtle)],
   ["pure JS", () => new NobleChannelCrypto()],
@@ -18,15 +15,12 @@ for (const [name, make] of implementations) {
   describe(`channel crypto (${name})`, () => {
     const channel = make()
 
-    test("HKDF-SHA256 is that of RFC 5869 (test case 1)", async () => {
-      const okm = await channel.hkdfSha256(
-        new Uint8Array(22).fill(0x0b),
-        hex("000102030405060708090a0b0c"),
-        hex("f0f1f2f3f4f5f6f7f8f9"),
-        42,
-      )
-      expect(toHex(okm)).toBe("3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865")
-    })
+    /** A connection key, made as the channel makes one: by an agreement with another end. */
+    const newKey = async () => {
+      const a = await channel.newKeyAgreement()
+      const b = await channel.newKeyAgreement()
+      return a.deriveKey(b.publicKey, APP_ID)
+    }
 
     test("both ends of an agreement derive the same key", async () => {
       const client = await channel.newKeyAgreement()
@@ -62,7 +56,7 @@ for (const [name, make] of implementations) {
     })
 
     test("ciphering twice gives different values, and both decipher", async () => {
-      const key = await channel.importKey(crypto.getRandomValues(new Uint8Array(32)))
+      const key = await newKey()
       const first = await key.cipher("the same text")
       const second = await key.cipher("the same text")
       expect(first).not.toBe(second)
@@ -72,7 +66,7 @@ for (const [name, make] of implementations) {
     })
 
     test("a tampered byte is refused", async () => {
-      const key = await channel.importKey(crypto.getRandomValues(new Uint8Array(32)))
+      const key = await newKey()
       const bytes = Base64.decode(await key.cipher("do not touch"))
       for (const index of [0, 12, bytes.length - 1]) {
         const tampered = bytes.slice()
@@ -82,8 +76,8 @@ for (const [name, make] of implementations) {
     })
 
     test("a value ciphered with another key is refused", async () => {
-      const key = await channel.importKey(crypto.getRandomValues(new Uint8Array(32)))
-      const other = await channel.importKey(crypto.getRandomValues(new Uint8Array(32)))
+      const key = await newKey()
+      const other = await newKey()
       await expect(other.decipher(await key.cipher("text"))).rejects.toThrow()
     })
 

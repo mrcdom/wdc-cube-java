@@ -66,7 +66,8 @@ public class CartManager {
                 var quantities = new LinkedHashMap<Long, Integer>();
                 var items = text.substring(bar + 1);
                 if (!items.isEmpty()) {
-                    for (var item : items.split(",")) {
+                    // every item, an empty one too: a trailing comma is no snapshot
+                    for (var item : items.split(",", -1)) {
                         var colon = item.indexOf(':');
                         quantities.put(Long.parseLong(item.substring(0, colon)), Integer.parseInt(item.substring(colon + 1)));
                     }

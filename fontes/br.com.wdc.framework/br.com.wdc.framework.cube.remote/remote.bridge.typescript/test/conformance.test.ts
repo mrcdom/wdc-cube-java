@@ -185,8 +185,6 @@ class ClientRunner {
         keyPairFails === true
           ? {
               newKeyAgreement: () => Promise.reject(new Error("no key pair")),
-              hkdfSha256: (ikm, salt, info, length) => made.hkdfSha256(ikm, salt, info, length),
-              importKey: (raw) => made.importKey(raw),
             }
           : made
       const app = (this.app = new ScopeCoordinator("~cf:", { channelCrypto }))

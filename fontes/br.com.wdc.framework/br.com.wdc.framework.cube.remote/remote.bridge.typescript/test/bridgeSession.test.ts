@@ -244,24 +244,29 @@ test("what the host says on a connection the bridge let go of already is ignored
   expect(reload).not.toHaveBeenCalled()
 })
 
-test("a navigation held for its pending loads is applied when they take longer than the hold", async () => {
+test("a navigation held for its pending loads keeps the page busy, and is applied when they take longer than the hold", async () => {
   const app = newApp()
   app.onStart()
   const socket = await waitFor(() => FakeWebSocket.latest())
   await connect(app, socket)
   await waitFor(() => sentAfterHandshake(socket).length > 0)
+  const browser = () => app.viewMap.get("7b32e816a191:0")?.getScope() as Record<string, unknown>
+  expect(browser().submitting).toBeFalsy()
 
   const sentAt = Date.now()
   socket.hostSend({ uri: "home", pending: true, scopes: [{ "#": "aaaaaaaaaaaa:1", name: "A" }] })
   socket.hostSend({ pending: true, scopes: [{ "#": "aaaaaaaaaaaa:1", "~": true, quantity: 1 }] })
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 300))
   expect(app.viewMap.get("aaaaaaaaaaaa:1")).toBeUndefined()
   expect(app.path).not.toBe("home")
+  // busy while held, though no request of the user's is waiting: the user does not act on a screen about to go
+  expect(browser().submitting).toBe(true)
 
   await waitFor(() => app.viewMap.get("aaaaaaaaaaaa:1"), 3000)
   expect(Date.now() - sentAt).toBeGreaterThanOrEqual(900)
   expect(app.viewMap.get("aaaaaaaaaaaa:1")!.getScope()).toMatchObject({ name: "A", quantity: 1 })
   expect(app.path).toBe("home")
+  expect(browser().submitting).toBe(false)
 
   // the hold is over: what comes while the loads are still pending is applied at once
   socket.hostSend({ pending: true, scopes: [{ "#": "aaaaaaaaaaaa:1", "~": true, quantity: 2 }] })
@@ -384,7 +389,7 @@ test("a host that answers no session id is told in the console, and asked again"
   app.onStart()
 
   await waitFor(() => FakeWebSocket.latest(), 5000)
-  expect(warn).toHaveBeenCalledWith("[session] no session id from the host: HTTP 503")
+  expect(warn).toHaveBeenCalledWith("Remote bridge: no session id from the host: HTTP 503")
   expect(app.id).toBe("second-try")
   warn.mockRestore()
 })

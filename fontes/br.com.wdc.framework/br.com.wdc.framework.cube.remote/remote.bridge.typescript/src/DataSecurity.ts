@@ -1,5 +1,8 @@
 import { type ChannelCrypto, type ChannelKey, type KeyAgreement, defaultChannelCrypto } from "./ChannelCrypto"
 
+/** How long a value waits for a handshake to complete before ciphering fails. */
+export const KEY_TIMEOUT_MS = 15_000
+
 /**
  * The security of the current connection: its handshake and the key it agreed on (protocol version 2,
  * docs/bridge-skeleton-protocol.md §6).
@@ -22,11 +25,6 @@ export class DataSecurity {
     this.keyReady = new Promise((resolve) => {
       this.resolveKey = resolve
     })
-  }
-
-  /** Whether the current connection has its key. */
-  hasKey() {
-    return this.key !== null
   }
 
   /** Starts a connection's handshake: a new ephemeral key pair, and its public key to send (Base64 SPKI). */
@@ -60,13 +58,32 @@ export class DataSecurity {
     return true
   }
 
+  /** The connection key, waiting for the handshake in progress (or the next one) up to {@link KEY_TIMEOUT_MS}. */
+  private async currentKey(): Promise<ChannelKey> {
+    if (this.key) {
+      return this.key
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = globalThis.setTimeout(
+        () => reject(new Error("No secure session with the server: the key handshake did not complete")),
+        KEY_TIMEOUT_MS,
+      )
+    })
+    try {
+      return await Promise.race([this.keyReady, timeout])
+    } finally {
+      globalThis.clearTimeout(timer)
+    }
+  }
+
   /** Ciphers a value with the connection key, waiting for the handshake if it is not done yet. */
   async b64Cipher(text: string) {
-    return (await this.keyReady).cipher(text)
+    return (await this.currentKey()).cipher(text)
   }
 
   /** Deciphers a value with the connection key; rejects one that does not authenticate. */
   async b64Decipher(value: string) {
-    return (await this.keyReady).decipher(value)
+    return (await this.currentKey()).decipher(value)
   }
 }

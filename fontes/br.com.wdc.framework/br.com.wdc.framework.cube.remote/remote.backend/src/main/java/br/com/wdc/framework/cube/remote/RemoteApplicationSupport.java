@@ -240,6 +240,7 @@ public class RemoteApplicationSupport {
             return false;
         }
         this.browserPresenter.release();
+        LOG.debug("Session released: {}", RemoteAppSecurity.logName(this.id));
         return true;
     }
 
@@ -580,9 +581,7 @@ public class RemoteApplicationSupport {
             }
             this.drainAndSend(incomingRequestId);
         } catch (Exception e) {
-            var exn = new java.io.IOException("Sending response");
-            exn.addSuppressed(e);
-            throw exn;
+            throw new ResponseNotSent(e);
         } finally {
             this.processingSubmit = false;
         }

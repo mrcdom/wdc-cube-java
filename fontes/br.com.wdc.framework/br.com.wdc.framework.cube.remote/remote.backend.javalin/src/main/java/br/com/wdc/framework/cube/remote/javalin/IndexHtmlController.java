@@ -12,9 +12,11 @@ import io.javalin.http.Context;
 public final class IndexHtmlController {
 
     /**
-     * Registers the handler before index.html for all context paths.
+     * Keeps {@code /index.html}, and {@code /<context>/index.html} of each of {@code contextPaths} (the contexts of a
+     * remote client), out of caches, so a deploy reaches the next load.
      */
     public void configure(JavalinConfig config, String... contextPaths) {
+        config.routes.before("/index.html", IndexHtmlController::handle);
         for (String ctx : contextPaths) {
             config.routes.before("/" + ctx + "/index.html", IndexHtmlController::handle);
         }

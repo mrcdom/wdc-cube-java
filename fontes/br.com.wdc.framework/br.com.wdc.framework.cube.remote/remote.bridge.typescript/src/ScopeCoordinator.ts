@@ -150,10 +150,11 @@ export class ScopeCoordinator {
    */
   private async newSessionId(): Promise<void> {
     for (let wait = 1000; ; wait = Math.min(wait * 2, SESSION_ID_RETRY_MAX_MS)) {
-      const timeout = new AbortController()
-      const timer = setTimeout(() => timeout.abort(), SESSION_ID_TIMEOUT_MS)
       try {
-        const answer = await fetch("/api/session/init", { cache: "no-store", signal: timeout.signal })
+        const answer = await fetch("/api/session/init", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(SESSION_ID_TIMEOUT_MS),
+        })
         if (answer.ok) {
           const { appId } = (await answer.json()) as { appId?: unknown }
           if (typeof appId === "string" && appId) {
@@ -161,14 +162,12 @@ export class ScopeCoordinator {
             sessionStorage.setItem(SESSION_ID_KEY, appId)
             return
           }
-          console.warn("[session] the host answered no session id")
+          console.warn("Remote bridge: the host answered no session id")
         } else {
-          console.warn(`[session] no session id from the host: HTTP ${answer.status}`)
+          console.warn(`Remote bridge: no session id from the host: HTTP ${answer.status}`)
         }
       } catch (error) {
-        console.warn("[session] no session id from the host:", error)
-      } finally {
-        clearTimeout(timer)
+        console.warn("Remote bridge: no session id from the host:", error)
       }
       await new Promise((resolve) => setTimeout(resolve, wait))
     }
@@ -353,12 +352,13 @@ export class ScopeCoordinator {
    * reloading again would loop: the page stops instead, out of date.
    */
   sessionInvalid() {
+    // the id the host refused is no one's: forgotten first, whether the page reloads or stops
+    sessionStorage.removeItem(SESSION_ID_KEY)
     if (sessionStorage.getItem(RELOADED_KEY) !== null) {
       sessionStorage.removeItem(RELOADED_KEY)
       this.stop("outdated")
       return
     }
-    sessionStorage.removeItem(SESSION_ID_KEY)
     sessionStorage.setItem(RELOADED_KEY, "1")
     this.reloadPage()
   }
@@ -414,7 +414,7 @@ export class ScopeCoordinator {
       for (const [key, ciphered] of Object.entries(scope)) {
         if (!secure && key.startsWith(SECURE_KEY_PREFIX)) {
           // the secure scope's values are kept under that prefix, next to the plain ones: refused in a plain scope
-          console.warn(`[storage] a plain scope's key may not start with ${SECURE_KEY_PREFIX}: ${key}`)
+          console.warn(`Remote bridge: a plain scope's key may not start with ${SECURE_KEY_PREFIX}: ${key}`)
           continue
         }
         entries.push({

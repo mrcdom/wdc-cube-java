@@ -45,10 +45,6 @@ export interface KeyAgreement {
 
 export interface ChannelCrypto {
   newKeyAgreement(): Promise<KeyAgreement>
-  /** HKDF with HMAC-SHA256 (RFC 5869): extract, then expand to `length` bytes. */
-  hkdfSha256(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array>
-  /** A connection key from its raw 32 bytes. */
-  importKey(raw: Uint8Array): Promise<ChannelKey>
 }
 
 function randomIv() {
@@ -94,43 +90,36 @@ export class WebChannelCrypto implements ChannelCrypto {
       publicKey,
       deriveKey: async (peerPublicKey, sessionId) => {
         const peer = await subtle.importKey("spki", buf(Base64.decode(peerPublicKey)), ECDH_P256, false, [])
-        const shared = new Uint8Array(await subtle.deriveBits({ name: "ECDH", public: peer }, pair.privateKey, 256))
+        const shared = await subtle.deriveBits({ name: "ECDH", public: peer }, pair.privateKey, 256)
         const { salt, info } = hkdfInputs(sessionId)
-        try {
-          return await this.importKey(await this.hkdfSha256(shared, salt, info, KEY_LENGTH))
-        } finally {
-          shared.fill(0)
-        }
+        // the AES key is derived inside Web Crypto, not extractable: its bytes never reach JavaScript
+        const hkdfKey = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"])
+        const key = await subtle.deriveKey(
+          { name: "HKDF", hash: "SHA-256", salt: buf(salt), info: buf(info) },
+          hkdfKey,
+          { name: "AES-GCM", length: KEY_LENGTH * 8 },
+          false,
+          ["encrypt", "decrypt"],
+        )
+        return webChannelKey(subtle, key)
       },
     }
   }
+}
 
-  async hkdfSha256(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number) {
-    const key = await this.subtle.importKey("raw", buf(ikm), "HKDF", false, ["deriveBits"])
-    const bits = await this.subtle.deriveBits(
-      { name: "HKDF", hash: "SHA-256", salt: buf(salt), info: buf(info) },
-      key,
-      length * 8,
-    )
-    return new Uint8Array(bits)
-  }
-
-  async importKey(raw: Uint8Array): Promise<ChannelKey> {
-    const subtle = this.subtle
-    const key = await subtle.importKey("raw", buf(raw), "AES-GCM", false, ["encrypt", "decrypt"])
-    raw.fill(0)
-    return {
-      async cipher(text) {
-        const iv = randomIv()
-        const sealed = await subtle.encrypt({ name: "AES-GCM", iv }, key, buf(UTF8.encode(text)))
-        return join(iv, new Uint8Array(sealed))
-      },
-      async decipher(value) {
-        const { iv, sealed } = split(value)
-        const plain = await subtle.decrypt({ name: "AES-GCM", iv: buf(iv) }, key, buf(sealed))
-        return UTF8.decode(plain)
-      },
-    }
+/** A connection key held by Web Crypto. */
+function webChannelKey(subtle: SubtleCrypto, key: CryptoKey): ChannelKey {
+  return {
+    async cipher(text) {
+      const iv = randomIv()
+      const sealed = await subtle.encrypt({ name: "AES-GCM", iv }, key, buf(UTF8.encode(text)))
+      return join(iv, new Uint8Array(sealed))
+    },
+    async decipher(value) {
+      const { iv, sealed } = split(value)
+      const plain = await subtle.decrypt({ name: "AES-GCM", iv: buf(iv) }, key, buf(sealed))
+      return UTF8.decode(plain)
+    },
   }
 }
 
@@ -192,32 +181,29 @@ export class NobleChannelCrypto implements ChannelCrypto {
         const point = p256.getSharedSecret(secretKey, peer, true)
         const shared = point.subarray(1)
         const { salt, info } = hkdfInputs(sessionId)
+        let key: Uint8Array
         try {
-          return await this.importKey(await this.hkdfSha256(shared, salt, info, KEY_LENGTH))
+          key = hkdf(sha256, shared, salt, info, KEY_LENGTH)
         } finally {
           point.fill(0)
         }
+        return nobleChannelKey(key)
       },
     }
   }
+}
 
-  async hkdfSha256(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number) {
-    return hkdf(sha256, ikm, salt, info, length)
-  }
-
-  async importKey(raw: Uint8Array): Promise<ChannelKey> {
-    const key = raw.slice()
-    raw.fill(0)
-    return {
-      async cipher(text) {
-        const iv = randomIv()
-        return join(iv, gcm(key, iv).encrypt(UTF8.encode(text)))
-      },
-      async decipher(value) {
-        const { iv, sealed } = split(value)
-        return UTF8.decode(gcm(key, iv).decrypt(sealed))
-      },
-    }
+/** A connection key held as its bytes, for the pure JS cryptography. */
+function nobleChannelKey(key: Uint8Array): ChannelKey {
+  return {
+    async cipher(text) {
+      const iv = randomIv()
+      return join(iv, gcm(key, iv).encrypt(UTF8.encode(text)))
+    },
+    async decipher(value) {
+      const { iv, sealed } = split(value)
+      return UTF8.decode(gcm(key, iv).decrypt(sealed))
+    },
   }
 }
 

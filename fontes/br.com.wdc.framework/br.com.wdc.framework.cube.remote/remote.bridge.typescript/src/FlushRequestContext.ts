@@ -1,4 +1,4 @@
-import type { ScopeCoordinator } from "./ScopeCoordinator"
+import type { DecipheredStorageEntry, ScopeCoordinator } from "./ScopeCoordinator"
 import type { BrowserScope, FormMapType } from "./types"
 import { SecretValue } from "./SecretValue"
 import {
@@ -57,6 +57,11 @@ export class FlushRequestContext {
    * which a hold may delay.
    */
   private readonly steps = new WeakMap<HostMessage, "in" | "ends">()
+  /**
+   * What each message changed in the page's storage, its values being deciphered with the key of the connection it
+   * came on, taken as it arrives: a hold may draw it after that connection is gone.
+   */
+  private readonly storageDeltas = new WeakMap<HostMessage, DecipheredStorageEntry[]>()
   /** The running step has made a new entry in the browser's history: its later addresses take the place of it. */
   private stepAddressShown = false
   /** The connection is open and waits for the host's answer to its handshake: nothing else may go out. */
@@ -249,32 +254,36 @@ export class FlushRequestContext {
       app.isConnected = true
       this.handshaking = true
       this.firstMessageDue = false
-      app.dataSecurity
-        .startHandshake()
-        .then(
-          (clientKey) => {
-            if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
-              socket.send(
-                JSON.stringify({
-                  requestId: this.lastProcessedId,
-                  newPage: !this.pageAnswered,
-                  path: app.path,
-                  clientKey,
-                  protocol: PROTOCOL_VERSION,
-                }),
-              )
-            }
-          },
-          (error: unknown) => {
-            // no key pair (a channel cryptography that needs Web Crypto, on plain HTTP), so no handshake a host takes,
-            // and trying again fails the same way: stop, and tell the user why
-            console.warn("[bridge] the session cannot be secured:", error)
-            app.stop("insecure")
+      app.dataSecurity.startHandshake().then(
+        (clientKey) => {
+          if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) {
+            return
+          }
+          try {
+            socket.send(
+              JSON.stringify({
+                requestId: this.lastProcessedId,
+                newPage: !this.pageAnswered,
+                path: app.path,
+                clientKey,
+                protocol: PROTOCOL_VERSION,
+              }),
+            )
+          } catch (error) {
+            // the hello could not be sent (the socket closed meanwhile): no failure to make the key, the next
+            // connection tries again
+            console.warn("Remote bridge: the hello could not be sent", error)
             socket.close()
-          },
-        )
-        // a handshake that could not be sent is no failure to make the key: the socket's close reconnects
-        .catch(CAUTHED)
+          }
+        },
+        (error: unknown) => {
+          // no key pair (a channel cryptography that needs Web Crypto, on plain HTTP), so no handshake a host takes,
+          // and trying again fails the same way: stop, and tell the user why
+          console.warn("Remote bridge: the key pair of the handshake could not be made", error)
+          app.stop("insecure")
+          socket.close()
+        },
+      )
     }
 
     socket.onerror = (error) => {
@@ -362,7 +371,7 @@ export class FlushRequestContext {
     try {
       response = JSON.parse(data)
     } catch (error) {
-      CAUTHED(error)
+      console.warn("Remote bridge: a message that is no JSON was discarded", error)
       return
     }
     if (response === null || typeof response !== "object" || Array.isArray(response)) {
@@ -372,7 +381,7 @@ export class FlushRequestContext {
     if (response.error === "unsupported-protocol") {
       // the host does not speak this bridge's version (`protocols` says which it does): the page is out of date
       console.warn(
-        `[bridge] the host speaks protocol ${JSON.stringify(response.protocols)}, this page ${PROTOCOL_VERSION}`,
+        `Remote bridge: the host speaks protocol ${JSON.stringify(response.protocols)}, this page ${PROTOCOL_VERSION}`,
       )
       this.app.stop("outdated")
       socket.close()
@@ -400,6 +409,9 @@ export class FlushRequestContext {
     if (this.userRequestIds.size > 0 && typeof response.requestId === "number") {
       this.steps.set(response, Math.min(...this.userRequestIds) <= response.requestId ? "ends" : "in")
     }
+    if (response.storage && typeof response.storage === "object") {
+      this.storageDeltas.set(response, app.decipherStorageDelta(response.storage as Record<string, unknown>))
+    }
 
     if (this.held) {
       this.held.push(response)
@@ -409,9 +421,11 @@ export class FlushRequestContext {
       return
     }
     if (response.uri && response.pending === true) {
-      // a navigation whose loads are still on their way: the screen the user is on stays until they are answered
+      // a navigation whose loads are still on their way: the screen the user is on stays until they are answered, and
+      // is busy, whoever started the navigation: the user does not act on a screen about to be replaced
       const held = (this.held = [response])
       this.holdTimer = globalThis.setTimeout(() => this.releaseHeldLater(held), PENDING_HOLD_MS)
+      this.startSubmitting()
       return
     }
 
@@ -439,14 +453,12 @@ export class FlushRequestContext {
   }
 
   /**
-   * Applies the host's messages, in order. What they draw is applied at once, all of it before React renders; their
-   * storage deltas, deciphered asynchronously with the key of the connection they came on, after it, in the same
-   * order.
+   * Applies the host's messages, in order. What they draw is applied at once, all of it before React renders; what
+   * they changed in the page's storage, deciphered with the key of the connection each came on (taken as it arrived),
+   * after it, in the same order.
    */
   private async applyMessages(responses: HostMessage[]) {
-    const storage = responses.flatMap((response) =>
-      response.storage ? this.app.decipherStorageDelta(response.storage) : [],
-    )
+    const storage = responses.flatMap((response) => this.storageDeltas.get(response) ?? [])
     for (const response of responses) {
       this.applyMessage(response)
     }

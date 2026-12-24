@@ -14,7 +14,7 @@
  * 2. It opens (or creates) the IndexedDB key, then decrypts all existing
  *    `sec.*` entries into an in-memory cache.
  * 3. After the returned Promise resolves, `get`/`set`/`remove` are synchronous
- *    (cache-backed). Writes persist asynchronously (fire-and-forget).
+ *    (cache-backed). Each write reaches the Web Storage in order, once it is ciphered.
  *
  * ### Fallback
  * If IndexedDB or Web Crypto is unavailable (some private-browsing modes; a
@@ -23,6 +23,7 @@
  */
 
 import { ClientStorage, SECURE_KEY_PREFIX } from "./ClientStorage"
+import { CAUTHED } from "./constants"
 
 const IDB_NAME = "_sec"
 const IDB_STORE = "k"
@@ -33,6 +34,8 @@ export class EncryptedLocalStorage implements ClientStorage {
   private cryptoKey: CryptoKey | null = null
   private readonly lsPrefix: string
   private readonly storage: Storage
+  /** The writes to the Web Storage, one after another: each reaches it in the order it was asked. */
+  private writes: Promise<void> = Promise.resolve()
 
   /**
    * @param storageNamespace the prefix of the keys this page keeps, apart from another page's on the same origin;
@@ -60,16 +63,20 @@ export class EncryptedLocalStorage implements ClientStorage {
 
   set(key: string, value: string): void {
     this.cache.set(key, value)
-    if (this.cryptoKey) {
-      this.encryptAndStore(key, value, this.cryptoKey).catch(() => {
-        // fire-and-forget; failures are non-fatal
+    const cryptoKey = this.cryptoKey
+    if (!cryptoKey) return
+    this.writes = this.writes
+      .then(async () => {
+        const stored = await encryptValue(cryptoKey, value)
+        // a later write of the same key may have come meanwhile: the last one wins
+        if (this.cache.get(key) === value) this.storage.setItem(this.lsPrefix + key, stored)
       })
-    }
+      .catch(CAUTHED)
   }
 
   remove(key: string): void {
     this.cache.delete(key)
-    this.storage.removeItem(this.lsPrefix + key)
+    this.writes = this.writes.then(() => this.storage.removeItem(this.lsPrefix + key)).catch(CAUTHED)
   }
 
   all(): Record<string, string> {
@@ -115,11 +122,6 @@ export class EncryptedLocalStorage implements ClientStorage {
         // null means stale key or corrupted data — silently discard
       }),
     )
-  }
-
-  private async encryptAndStore(key: string, value: string, cryptoKey: CryptoKey): Promise<void> {
-    const b64 = await encryptValue(cryptoKey, value)
-    this.storage.setItem(this.lsPrefix + key, b64)
   }
 }
 

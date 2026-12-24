@@ -11,7 +11,6 @@ import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePresenter;
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
@@ -138,7 +137,6 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 			LOG.error("Running removeInstanceAction", caught);
 		} finally {
 			registry.remove(this.getId(), this);
-			LOG.info("Application removed: {}", RemoteAppSecurity.logName(this.getId()));
 		}
 	}
 

@@ -2,27 +2,45 @@ import React from "react"
 import { type BridgeOptions, BROWSER_VSID, ScopeCoordinator } from "wdc-cube-remote-bridge"
 import { type IViewFactory, ReactViews, type ViewComponent } from "./ReactViews"
 
-let privateApp: ScopeCoordinator
-let views: ReactViews
+let instance: { coordinator: ScopeCoordinator; views: ReactViews } | null = null
+let configuration: { storageNamespace: string; options: BridgeOptions } = { storageNamespace: "", options: {} }
+
+/**
+ * The page's coordinator and view registry, made on first use from what {@link publicApp.configure} gave: importing
+ * the package does nothing (it can be imported where there is no browser, as in server rendering or tests).
+ */
+function state() {
+  if (!instance) {
+    const coordinator = new ScopeCoordinator(configuration.storageNamespace, configuration.options)
+    instance = { coordinator, views: new ReactViews(coordinator) }
+  }
+  return instance
+}
+
+const coordinator = () => state().coordinator
+const views = () => state().views
 
 /** The bridge's public API: what a React shell and its views use to draw scopes and send events. */
 const publicApp = new (class {
   /**
-   * Makes the page's bridge, before anything else uses it: the prefix of the keys this page keeps in the browser's
-   * storage, apart from another page's on the same origin (`''` by default), and the alerts in the user's language, or
-   * the channel's cryptography ({@link BridgeOptions}).
+   * How the page's bridge is made, before anything else uses it: the prefix of the keys this page keeps in the
+   * browser's storage, apart from another page's on the same origin (`''` by default), and the alerts in the user's
+   * language, or the channel's cryptography ({@link BridgeOptions}). The bridge is made when it is first used: a later
+   * call throws.
    */
-  configure(storageNamespace = "", options?: BridgeOptions) {
-    privateApp = new ScopeCoordinator(storageNamespace, options)
-    views = new ReactViews(privateApp)
+  configure(storageNamespace = "", options: BridgeOptions = {}) {
+    if (instance) {
+      throw new Error("The bridge is configured before it is first used")
+    }
+    configuration = { storageNamespace, options }
   }
 
   getBaseUrl() {
-    return privateApp.baseWebSocketUrl
+    return coordinator().baseWebSocketUrl
   }
 
   getScope<T>(vsid: string) {
-    const viewBinding = privateApp.viewMap.get(vsid)
+    const viewBinding = coordinator().viewMap.get(vsid)
     return viewBinding ? (viewBinding.getScope() as T) : ({} as T)
   }
 
@@ -31,36 +49,39 @@ const publicApp = new (class {
    * secured: the browser view's alert is the bridge's own text, and its OK reloads the page.
    */
   isStopped() {
-    return privateApp.outdated
+    return coordinator().outdated
   }
 
   connect() {
-    privateApp.connect()
+    coordinator().connect()
   }
 
   submit(vsid: string, eventId: number) {
-    privateApp.submit(vsid, eventId)
+    coordinator().submit(vsid, eventId)
   }
 
   submitSilent(vsid: string, eventId: number) {
-    privateApp.submitSilent(vsid, eventId)
+    coordinator().submitSilent(vsid, eventId)
   }
 
   /** A value that goes out ciphered with the key of the connection it goes on (a password). */
   setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
-    privateApp.setSecretFormField(vsid, fieldName, fieldValue)
+    coordinator().setSecretFormField(vsid, fieldName, fieldValue)
   }
 
   setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
-    privateApp.setFormField(vsid, fieldName, fieldValue)
+    coordinator().setFormField(vsid, fieldName, fieldValue)
   }
 
   registerView(viewId: string, factory: IViewFactory) {
-    views.registerView(viewId, factory)
+    views().registerView(viewId, factory)
   }
 
   registerComponent(Component: ViewComponent) {
-    views.registerView(Component.VIEW_ID, (vsid, props) => <Component vsid={vsid} {...props} />)
+    // memoized: a parent drawn again does not draw its children again; each view draws itself when its own scope
+    // arrives (bindView), and a parent draws a child again only when it swaps it
+    const View = React.memo(Component)
+    views().registerView(Component.VIEW_ID, (vsid, props) => <View vsid={vsid} {...props} />)
   }
 
   registerComponents(...components: ViewComponent[]) {
@@ -73,23 +94,23 @@ const publicApp = new (class {
     if (!vsid) {
       return null
     }
-    return views.createView(vsid, props)
+    return views().createView(vsid, props)
   }
 
   createBrowserView() {
-    return views.createView(BROWSER_VSID)
+    return views().createView(BROWSER_VSID)
   }
 
   bindView<T>(vsid: string) {
-    return views.bindView<T>(vsid)
+    return views().bindView<T>(vsid)
   }
 
   onStart() {
-    privateApp.onStart()
+    coordinator().onStart()
   }
 
   onStop() {
-    privateApp.onStop()
+    coordinator().onStop()
   }
 })()
 

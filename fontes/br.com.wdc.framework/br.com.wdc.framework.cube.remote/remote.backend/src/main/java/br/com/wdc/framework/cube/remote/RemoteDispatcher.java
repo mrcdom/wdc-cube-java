@@ -86,12 +86,15 @@ public final class RemoteDispatcher {
     }
 
     /**
-     * Whether the error is the network's: the socket's input or output failing ({@code IOException} — a closed
-     * channel, a broken pipe, a reset), alone or as the cause of another.
+     * Whether the error is the connection's: the socket's input or output failing ({@code IOException} — a closed
+     * channel, a broken pipe, a reset), alone or as the cause of another. The client went away, or the network dropped
+     * it: routine, and nothing failed in the session. The host's own wrapper ({@link ResponseNotSent}) is not one; its
+     * cause may be.
      */
     public static boolean isDisconnection(Throwable error) {
-        for (var e = error; e != null; e = e.getCause() == e ? null : e.getCause()) {
-            if (e instanceof IOException) {
+        var e = error;
+        for (int depth = 0; e != null && depth < 16; depth++, e = e.getCause() == e ? null : e.getCause()) {
+            if (e instanceof IOException && !(e instanceof ResponseNotSent)) {
                 return true;
             }
         }
@@ -166,25 +169,30 @@ public final class RemoteDispatcher {
             if (request == null) {
                 return;
             }
+            // every message counts, the handshake and the ones refused or failed too
+            long started = System.nanoTime();
+            boolean failed = true;
             try {
                 if (RemoteProtocol.isHandshake(request)) {
                     this.handshake(from, request);
-                    return;
-                }
-                if (!this.hasHandshake(from)) {
+                    failed = false;
+                } else if (!this.hasHandshake(from)) {
                     refuse(from, request);
-                    return;
+                } else {
+                    failed = !this.deliver(from, request);
                 }
-                this.deliver(from, request);
             } catch (CapacityExceededException full) {
                 LOG.warn("WebSocket rejected (capacity exceeded) for session: {}", RemoteAppSecurity.logName(this.appId));
                 closeQuietly(from, RemoteProtocol.CLOSE_CAPACITY_EXCEEDED, "capacity_exceeded");
             } catch (Exception e) {
                 if (isDisconnection(e)) {
                     LOG.debug("Session {}: the client dropped while it was answered", RemoteAppSecurity.logName(this.appId));
+                    failed = false;
                 } else {
                     LOG.error("Unexpected error in WebSocket message handler", e);
                 }
+            } finally {
+                registry.messageHandled(System.nanoTime() - started, failed);
             }
         }
 
@@ -283,61 +291,56 @@ public final class RemoteDispatcher {
             return due;
         }
 
-        private void deliver(WebSocketConnection from, Map<String, Object> request) throws Exception {
-            long started = System.nanoTime();
-            boolean failed = true;
-            try {
-                var bootstrap = this.takeBootstrap();
-                var existing = registry.get(this.appId);
-                if (existing != null && existing.isReleased()) {
-                    // let go of while this connection was coming (it moved to another instance meanwhile): made anew
-                    registry.remove(this.appId, existing);
-                    existing = null;
-                }
-                RemoteApplication app;
-                if (existing != null) {
-                    app = existing;
-                    if (bootstrap) {
-                        // What the client stores, against the session's copy: a change written to a connection that
-                        // was going away goes again on this one
-                        app.getRemote()
-                                .getClientStorage()
-                                .reconcile(request.get("storage"));
-                    }
-                } else {
-                    try {
-                        app = this.make(from, request, bootstrap);
-                    } catch (CapacityExceededException full) {
-                        throw full;
-                    } catch (Exception notMade) {
-                        // any failure, a checked one rethrown as it was included: the client is told to try again
-                        LOG.error("The session " + RemoteAppSecurity.logName(this.appId)
-                                + " could not be made: the client reconnects to make it again", notMade);
-                        closeQuietly(from, RemoteProtocol.CLOSE_SESSION_NOT_MADE, "session_not_made");
-                        return;
-                    }
-                }
-                app.extendLife();
-                try {
-                    if (app != existing) {
-                        app.sendCreationResponse(request, this.pageHadViews());
-                    } else {
-                        app.sendResponse(request);
-                    }
-                } catch (Exception processingError) {
-                    if (isDisconnection(processingError.getSuppressed().length > 0 ? processingError.getSuppressed()[0]
-                            : processingError)) {
-                        LOG.debug("Session {}: the client dropped while it was answered",
-                                RemoteAppSecurity.logName(this.appId));
-                    } else {
-                        LOG.error("Error processing WebSocket message", processingError);
-                        app.alertUnexpectedError(LOG, processingError.getMessage(), processingError);
-                    }
-                }
-                failed = false;
-            } finally {
-                registry.messageHandled(System.nanoTime() - started, failed);
+        /** Delivers a message to its session, made from it if it is the first; whether it was carried out. */
+        private boolean deliver(WebSocketConnection from, Map<String, Object> request) throws Exception {
+            var bootstrap = this.takeBootstrap();
+            var existing = registry.get(this.appId);
+            if (existing != null && existing.isReleased()) {
+                // let go of while this connection was coming (it moved to another instance meanwhile): made anew
+                registry.remove(this.appId, existing);
+                existing = null;
             }
+            RemoteApplication app;
+            if (existing != null) {
+                app = existing;
+                if (bootstrap) {
+                    // What the client stores, against the session's copy: a change written to a connection that
+                    // was going away goes again on this one
+                    app.getRemote()
+                            .getClientStorage()
+                            .reconcile(request.get("storage"));
+                }
+            } else {
+                try {
+                    app = this.make(from, request, bootstrap);
+                } catch (CapacityExceededException full) {
+                    throw full;
+                } catch (Exception notMade) {
+                    // any failure, a checked one rethrown as it was included: the client is told to try again
+                    LOG.error("The session " + RemoteAppSecurity.logName(this.appId)
+                            + " could not be made: the client reconnects to make it again", notMade);
+                    closeQuietly(from, RemoteProtocol.CLOSE_SESSION_NOT_MADE, "session_not_made");
+                    return false;
+                }
+            }
+            app.extendLife();
+            try {
+                if (app != existing) {
+                    app.sendCreationResponse(request, this.pageHadViews());
+                } else {
+                    app.sendResponse(request);
+                }
+            } catch (Exception processingError) {
+                if (isDisconnection(processingError)) {
+                    LOG.debug("Session {}: the client dropped while it was answered",
+                            RemoteAppSecurity.logName(this.appId));
+                } else {
+                    LOG.error("Error processing WebSocket message", processingError);
+                    app.alertUnexpectedError(LOG, processingError.getMessage(), processingError);
+                    return false;
+                }
+            }
+            return true;
         }
 
         /**

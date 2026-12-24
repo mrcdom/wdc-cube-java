@@ -25,7 +25,7 @@ test/
 ```tsx
 import bridge, { BaseViewClass, type ViewProps } from "wdc-cube-remote-bridge-react"
 
-// Initialize the bridge: the namespace isolates this shell's client storage keys ('' by default)
+// How the bridge is made, before its first use: the namespace isolates this shell's client storage keys ('' by default)
 bridge.configure("~rr:") // optional 2nd argument: { outdatedMessage, takenOverMessage, insecureMessage } — the alerts
 bridge.registerComponents(BrowserView, LoginView, CartView /* , ... the shell's view components */)
 
@@ -34,6 +34,8 @@ bridge.setFormField(vsid, "p.userName", userName)
 bridge.setSecretFormField(vsid, "p.password", password) // ciphered when its request goes out
 bridge.submit(vsid, 1)
 ```
+
+The bridge is made on its first use, not on import or `configure`: a module that imports it does nothing where there is no browser, and a `configure` after the first use throws. Each registered component is wrapped in `React.memo`: a parent drawn again does not draw its children again, since each view draws itself when its own scope arrives.
 
 `bridge.bindView(vsid)` (which `BaseViewClass` calls) binds the calling function component to the scope of its view and draws it again when a new scope arrives. A view the host released has no scope: binding it throws, since its parent drew a view its own scope no longer names. `bridge.isStopped()` tells a view that the browser view's alert is the bridge's own (the page stopped).
 
