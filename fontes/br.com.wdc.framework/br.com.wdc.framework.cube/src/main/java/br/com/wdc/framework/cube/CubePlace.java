@@ -46,7 +46,6 @@ public final class CubePlace {
 
     private final List<CubePlace> path;
 
-    private final List<CubePlace> children = new ArrayList<>();
 
     private CubePlace(String name) {
         this.id = -1;
@@ -81,12 +80,6 @@ public final class CubePlace {
         this.factory = factory;
         this.path = Collections.unmodifiableList(p);
         this.id = LAST_ID.incrementAndGet();
-
-        if (parent != null) {
-            synchronized (parent.children) {
-                parent.children.add(this);
-            }
-        }
     }
 
     /** Creates a place below this one. */
@@ -113,12 +106,6 @@ public final class CubePlace {
     /** The places from the root down to this one, both included. Empty for an unresolved place. */
     public List<CubePlace> getPath() {
         return path;
-    }
-
-    public List<CubePlace> getChildren() {
-        synchronized (children) {
-            return List.copyOf(children);
-        }
     }
 
     /** The root of this place's tree; an unresolved place has none. */

@@ -135,14 +135,12 @@ public class SegmentTest {
     }
 
     @Test
-    public void theSegmentsSkeletonDispatchesToTheActionsBoundOnIt() throws Exception {
+    public void theSegmentDispatchesToTheActionsBoundOnIt() {
         var p = new PagePresenter();
-        var skeleton = p.panel.skeleton("abcdef123456");
 
-        skeleton.submit(2, 1, Map.of("p.page", "4"));
+        p.panel.dispatch(2, Map.of("p.page", "4"));
 
-        assertEquals("abcdef123456", skeleton.classId());
         assertEquals(Integer.valueOf(4), p.panel.page.get());
-        assertThrows(IllegalArgumentException.class, () -> skeleton.submit(9, 1, Map.of()));
+        assertThrows(IllegalArgumentException.class, () -> p.panel.dispatch(9, Map.of()));
     }
 }

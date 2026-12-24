@@ -168,7 +168,7 @@ public class PropTest {
         var p = new CounterPresenter();
         var before = Scope.stamp();
 
-        p.changed();
+        p.scope.changed();
 
         assertTrue(p.scope.updatedAt() > before);
         assertEquals(1, p.updates);

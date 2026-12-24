@@ -46,4 +46,31 @@ public class FormParamTest {
                 () -> FormParam.ciphered("p.password")
                         .read(Map.of("p.password", "c2VjcmV0"), null));
     }
+
+    @Test
+    public void aCipheredValueSentBeforeTheKey_isTheClientsMistake() {
+        var app = new KeylessApp();
+        assertThrows(ClientInputException.class, () -> FormParam.ciphered("p.password")
+                .read(Map.of("p.password", "c2VjcmV0"), app));
+    }
+
+    @Test
+    public void aCipheredValueInAnApplicationWithNoRemoteClient_isTheServersMistake() {
+        var app = new LocalApp();
+        assertThrows(UnsupportedOperationException.class, () -> FormParam.ciphered("p.password")
+                .read(Map.of("p.password", "c2VjcmV0"), app));
+    }
+
+    /** The remote host before its connection agreed a key. */
+    private static final class KeylessApp extends LocalApp {
+
+        @Override
+        public String decipherClientValue(String b64Text) {
+            throw new IllegalStateException("no key agreed");
+        }
+    }
+
+    /** An application with no remote client: it deciphers nothing. */
+    private static class LocalApp extends CubePlaceTest.TestApp {
+    }
 }

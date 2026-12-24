@@ -16,7 +16,6 @@ import org.junit.Test;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.cube.CubeNavigation;
 import br.com.wdc.framework.domain.exception.OfflineException;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
 import br.com.wdc.store.domain.StoreTransactions;
@@ -68,6 +67,9 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
     }
 
     /** An application that, while {@code failing}, cannot tell its user to a navigation: the Home cannot open. */
+    /** The framework's navigation, package-private there: named by its class name. */
+    private static final String NAVIGATION_CLASS = "br.com.wdc.framework.cube.CubeNavigation";
+
     static final class HomeFailsApp extends StoreApplicationMock {
 
         boolean failing;
@@ -76,7 +78,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         public Subject getSubject() {
             if (this.failing && StackWalker.getInstance()
                     .walk(frames -> frames.anyMatch(f -> f.getClassName()
-                            .equals(CubeNavigation.class.getName())))) {
+                            .equals(NAVIGATION_CLASS)))) {
                 throw new IllegalStateException("the home failed");
             }
             return super.getSubject();

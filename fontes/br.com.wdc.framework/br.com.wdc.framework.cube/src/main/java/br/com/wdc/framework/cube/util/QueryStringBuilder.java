@@ -11,13 +11,13 @@ import br.com.wdc.framework.commons.lang.CoerceUtils;
  */
 public class QueryStringBuilder {
 
-    StringBuilder query = new StringBuilder();
+    private final StringBuilder query = new StringBuilder();
 
     /**
      * Appends {@code name=value}, the value percent-encoded: an empty value is written {@code name=}, and reads back
      * empty, one of spaces is encoded as any other; only a {@code null} is left out.
      */
-    public void appendValue(final String name, final Object value) {
+    private void appendValue(final String name, final Object value) {
         if (value == null) {
             return;
         }

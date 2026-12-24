@@ -23,7 +23,7 @@ import br.com.wdc.framework.commons.function.ThrowingTriConsumer;
  * An action a remote client fires is declared by the scope, with its event code and the values it reads from the form
  * data ({@code public final EventOf<Long> onOpenReceipt = eventOf(1, FormParam.asLong("p.purchaseId"))}), and the
  * presenter binds it: {@code scope.onOpenReceipt.bind(this::onOpenReceipt)}, guarded as an action is ({@link ScopeEvent}).
- * The scope's skeleton ({@link Scope#skeleton}) dispatches each event to it.
+ * The scope dispatches each event a remote client fires to it ({@link Scope#dispatch}).
  * <p>
  * The presenter is made with its scope, typed: {@code super(app, new CartScope())}. It is there from the first line of
  * the subclass's constructor, bound to the application (while a navigation runs, its changes go to the navigation's
@@ -47,11 +47,6 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     @Override
     public final S scope() {
         return scope;
-    }
-
-    /** Asks for a redraw of the scope: for a change inside a value already set, which no prop sees. */
-    public void changed() {
-        scope.changed();
     }
 
     // :: Actions

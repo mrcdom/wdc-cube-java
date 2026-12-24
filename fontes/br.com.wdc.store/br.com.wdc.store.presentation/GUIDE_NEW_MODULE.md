@@ -73,7 +73,7 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
     private ScopeSlot ownerSlot;
 
     public WishlistPresenter(StoreApplication app) {
-        // Made with its scope — read by the view (local or remote); its skeleton dispatches the events it declares
+        // Made with its scope — read by the view (local or remote); the scope dispatches the events it declares
         super(app, new WishlistScope());
         // Each event the scope declares is bound once, on the field itself, to a method of the presenter
         this.scope.onRemoveItem.bind(this::onRemoveItem);
@@ -123,7 +123,7 @@ public class WishlistPresenter extends AbstractCubePresenter<StoreApplication, W
 **Key points:**
 - The presenter **does not create a view**: it hands the scope to its parent (`ownerSlot.setScope(this.scope)`), and each rendering technology chooses who draws it (its own view catalog); the presenter never releases a view either
 - `applyParameters()` is called by the navigation system
-- The presenter is made with its scope (`super(app, new WishlistScope())`), kept by the base in `scope`, typed and never null: `set` with a different value on a `Prop` marks the view as "dirty" to be sent to the frontend, without `this.changed()`. That is only needed when you change something *inside* an already-assigned value (an item of a list)
+- The presenter is made with its scope (`super(app, new WishlistScope())`), kept by the base in `scope`, typed and never null: `set` with a different value on a `Prop` marks the view as "dirty" to be sent to the frontend, without `scope.changed()`. That is only needed when you change something *inside* an already-assigned value (an item of a list)
 - The actions a remote client fires are events the scope declares as final fields (`Event`, `EventOf<T>`, `EventOf2<T, U>`, `EventOf3<T, U, V>`), bound once in the constructor with `bind(...)`. The event guards itself: it runs in a turn of the actions, sends any unhandled failure to `app.alertUnexpectedError()` and, at the end, republishes the address — the body has no generic `try/catch`, it only handles the expected failures. A plain action field no remote client fires (`public Action onX = Action.NOOP;`) is bound with `action(...)`/`actionOf(...)`/`actionOf2(...)`, guarded the same way
 - Validation errors go in the scope's `error`, a code and its message together (`this.scope.error.set(1, Messages.errorWishlistItemNotFound())`, `this.scope.error.clear()` when there is none); the message comes from a generated factory, never a text: each key goes in the catalog of **every** language ([`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md)), and the views translate it
 
@@ -246,9 +246,9 @@ The code goes in the event's declaration in the scope (Step 1.2), along with how
 
 ### 3.3 The skeleton
 
-The presenter does not declare a skeleton: it belongs to the scope. `scope.skeleton(CLASS_ID)` dispatches each event, by its code, to the event the scope declares with it — the remote view is the one that requests it.
+The presenter does not dispatch the client's events: the scope does. `scope.dispatch(code, formData)` runs the event the scope declares with that code — the remote view is the one that calls it.
 
-If the client also syncs fields before the events, register the `syncScope` in the presenter's constructor with `onSync` (as the login does with the user name; `setSilently` because the client already shows what it sent):
+If the client also syncs fields before the events, register what `scope.sync(formData)` runs in the presenter's constructor with `onSync` (as the login does with the user name; `setSilently` because the client already shows what it sent):
 
 ```java
 this.scope.onSync(formData -> {
@@ -262,7 +262,7 @@ this.scope.onSync(formData -> {
 
 Nothing to register: the remote host (`RemoteApplicationSupport.viewOf`) draws any scope with `RemoteViewImpl.forScope`, which reads its `CLASS_ID` via reflection.
 
-`RemoteViewImpl` serializes the scope (the value of each `Prop`; actions are left out; a `Prop<Scope>` is written as `"<field>ViewId"`) and forwards events to the scope's skeleton. When it is written again, the views it no longer refers to are released and the client is told (`releasedViews`).
+`RemoteViewImpl` serializes the scope (the value of each `Prop`; actions are left out; a `Prop<Scope>` is written as `"<field>ViewId"`) and hands the events to the scope (`dispatch`, `sync`). When it is written again, the views it no longer refers to are released and the client is told (`releasedViews`).
 
 ---
 
@@ -411,7 +411,7 @@ public class HomeScope extends Scope {
     public final Prop<WishlistPanelScope> wishlistPanel = prop();
 }
 
-// In HomePresenter: in the constructor, the segment's events (dispatched by the segment's skeleton)
+// In HomePresenter: in the constructor, the segment's events (dispatched by the segment, `dispatch`)
 wishlistPanel.onRemoveItem.bind(this::onRemoveItem);
 
 // On initialization: just put it in the Home scope

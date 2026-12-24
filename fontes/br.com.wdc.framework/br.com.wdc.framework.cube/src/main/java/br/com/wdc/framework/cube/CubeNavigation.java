@@ -9,7 +9,7 @@ import java.util.Map;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Rethrow;
 
-public class CubeNavigation<T extends CubeApplication> {
+final class CubeNavigation<T extends CubeApplication> {
 
     private static final Log LOG = Log.getLogger(CubeNavigation.class.getSimpleName());
 
@@ -53,7 +53,7 @@ public class CubeNavigation<T extends CubeApplication> {
     final Thread thread = Thread.currentThread();
 
     @SuppressWarnings("unchecked")
-    public CubeNavigation(CubeApplication app) {
+    CubeNavigation(CubeApplication app) {
         this.reflowCount = 1;
         this.notInterruped = true;
         this.app = (T) app;
@@ -76,7 +76,7 @@ public class CubeNavigation<T extends CubeApplication> {
      * the new composition kept: it is not undone, and the others go along with the first.
      * </p>
      */
-    public boolean execute(CubePlace target, CubeIntent targetIntent) {
+    boolean execute(CubePlace target, CubeIntent targetIntent) {
         try {
             if (target.isUnresolved()) {
                 throw new IllegalArgumentException("Cannot navigate to the unresolved place " + target);
@@ -141,7 +141,7 @@ public class CubeNavigation<T extends CubeApplication> {
         }
     }
 
-    public void interrupt() {
+    void interrupt() {
         this.notInterruped = false;
     }
 

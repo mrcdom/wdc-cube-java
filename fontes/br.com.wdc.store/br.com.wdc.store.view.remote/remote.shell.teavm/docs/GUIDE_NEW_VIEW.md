@@ -257,7 +257,7 @@ Host (Scope)                          Shell (View)
 └──────────────────────┘              └──────────────────────┘
 ```
 
-On the host, `RemoteViewImpl::forScope` (used by `RemoteApplicationSupport.viewOf` for every scope) reads the scope's `CLASS_ID` and uses it as the classId of the remote view and of the skeleton.
+On the host, `RemoteViewImpl::forScope` (used by `RemoteApplicationSupport.viewOf` for every scope) reads the scope's `CLASS_ID` and uses it as the classId of the remote view.
 
 When the host sends a JSON scope with that ID, the `ScopeCoordinator` looks up the registered factory, instantiates the view (if new) and delivers its values via `ViewBinding`.
 
@@ -292,7 +292,7 @@ setFormField("p.itemId", itemId);
 submit(ON_REMOVE_ITEM);  // Presenter receives formData with the fields
 ```
 
-The scope's event states its code and how to read the field, and the Presenter binds it; the scope's skeleton (`scope.skeleton(CLASS_ID)`) dispatches:
+The scope's event states its code and how to read the field, and the Presenter binds it; the scope dispatches it (`scope.dispatch(code, formData)`):
 
 ```java
 // WishlistScope

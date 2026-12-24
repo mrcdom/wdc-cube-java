@@ -118,25 +118,21 @@ public class GuardedActionTest {
             scope.onSync(formData -> synced = String.valueOf(formData.get("name")));
         }
 
-        CubeSkeleton skeleton() {
-            return scope.skeleton(FormScope.CLASS_ID);
-        }
     }
 
     @Test
-    public void theSkeletonDispatchesEachEventToTheActionDeclaredWithItsCode() throws Exception {
+    public void theScopeDispatchesEachEventToTheActionDeclaredWithItsCode() throws Exception {
         var app = new CipherApp();
         var p = new RemotePresenter(app);
-        var skeleton = p.skeleton();
+        var scope = p.scope;
 
-        skeleton.submit(1, 1, Map.of());
-        skeleton.submit(2, 1, Map.of("p.id", "7"));
-        skeleton.submit(3, 1, Map.of("p.id", 7.0, "p.qty", "2"));
-        skeleton.submit(4, 1, Map.of("p.secret", "cba"));
-        skeleton.submit(5, 1, Map.of("p.id", "7", "p.qty", 3.0, "p.note", "gift"));
-        skeleton.syncScope(Map.of("name", "admin"));
+        scope.dispatch(1, Map.of());
+        scope.dispatch(2, Map.of("p.id", "7"));
+        scope.dispatch(3, Map.of("p.id", 7.0, "p.qty", "2"));
+        scope.dispatch(4, Map.of("p.secret", "cba"));
+        scope.dispatch(5, Map.of("p.id", "7", "p.qty", 3.0, "p.note", "gift"));
+        scope.sync(Map.of("name", "admin"));
 
-        assertEquals("abc123", skeleton.classId());
         assertEquals(List.of("buy", "remove 7", "modify 7=2", "secret abc", "note 7=3 gift"), p.calls);
         assertEquals("admin", p.synced);
         assertEquals("Fired by code, the actions are still guarded", 5, app.historyUpdates);
@@ -155,30 +151,29 @@ public class GuardedActionTest {
     @Test
     public void aCodeTheScopeDoesNotDeclare_isTheClientsMistake() {
         var p = new RemotePresenter(new RecordingApp());
-        var failure = assertThrows(ClientInputException.class, () -> p.skeleton().submit(99, 1, Map.of()));
-        assertEquals("eventCode(99) not declared by FormScope", failure.getMessage());
+        var failure = assertThrows(ClientInputException.class, () -> p.scope.dispatch(99, Map.of()));
+        assertEquals("FormScope: event code 99 is not declared", failure.getMessage());
     }
 
     @Test
     public void anEventNoPresenterBound_isTheClientsMistake_andDoesNothingWhenTheViewRunsIt() {
         var scope = new FormScope();
         scope.onRemove.run(1L);
-        var failure = assertThrows(ClientInputException.class, () -> scope.skeleton(FormScope.CLASS_ID)
-                .submit(2, 1, Map.of("p.id", 1)));
-        assertEquals("eventCode(2) of FormScope is not bound", failure.getMessage());
+        var failure = assertThrows(ClientInputException.class, () -> scope.dispatch(2, Map.of("p.id", 1)));
+        assertEquals("FormScope: event code 2 is not bound", failure.getMessage());
     }
 
     @Test
     public void aCipheredValueTheClientDidNotSend_isTheClientsMistake() {
         var p = new RemotePresenter(new CipherApp());
-        assertThrows(ClientInputException.class, () -> p.skeleton().submit(4, 1, Map.of()));
+        assertThrows(ClientInputException.class, () -> p.scope.dispatch(4, Map.of()));
         assertEquals(List.of(), p.calls);
     }
 
     @Test
     public void aValueThatDoesNotDecode_isTheClientsMistake() {
         var p = new RemotePresenter(new RecordingApp());
-        assertThrows(ClientInputException.class, () -> p.skeleton().submit(2, 1, Map.of("p.id", "seven")));
+        assertThrows(ClientInputException.class, () -> p.scope.dispatch(2, Map.of("p.id", "seven")));
         assertEquals(List.of(), p.calls);
     }
 
@@ -326,13 +321,13 @@ public class GuardedActionTest {
     @Test
     public void aReleasedPresentersEventsAreLetGo_theClientsSubmitIsRefused_andTheViewsRunDoesNothing() {
         var p = new RemotePresenter(new RecordingApp());
-        var skeleton = p.skeleton();
+        var scope = p.scope;
 
         p.markReleased();
 
         assertEquals(false, p.scope.onBuy.isBound());
-        var failure = assertThrows(ClientInputException.class, () -> skeleton.submit(1, 1, Map.of()));
-        assertEquals("eventCode(1) of FormScope is not bound", failure.getMessage());
+        var failure = assertThrows(ClientInputException.class, () -> scope.dispatch(1, Map.of()));
+        assertEquals("FormScope: event code 1 is not bound", failure.getMessage());
         p.scope.onRemove.run(1L);
         assertEquals(List.of(), p.calls);
     }

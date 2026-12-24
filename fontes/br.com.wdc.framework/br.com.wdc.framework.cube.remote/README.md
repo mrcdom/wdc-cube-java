@@ -11,7 +11,7 @@ graph LR
     subgraph Server
         Host["remote.backend<br/>(RemoteDispatcher)<br/>+ remote.backend.javalin"]
         App["RemoteApplication"]
-        Skel["CubeSkeleton"]
+        Skel["Scope<br/>(dispatch, sync)"]
     end
 
     subgraph Client
@@ -53,7 +53,7 @@ Main server-side classes:
 | `RemoteApplicationRegistry` | Registers and looks up active `RemoteApplication` instances |
 | `RemoteDispatcher` | The socket side of the protocol, with no transport: handshake, refusals, session making, close codes |
 | `RemoteBrowserPresenter` | Presenter of the thin client's "browser" (alert, `alertMessage`, start, history, keep-alive): a `BrowserScope` with `CLASS_ID` and the events it declares (`onStart`/`onHistoryChanged` on the reserved codes -1/-2), like the others; its view has the fixed id `7b32e816a191:0` and the scope holds the root presenter's scope in `content` |
-| `RemoteViewImpl` | The remote view of a scope (`forScope`, by `CLASS_ID`): serializes the scope (whole, then patches of what changed), forwards events to the scope's skeleton, and releases the views it no longer refers to when written again |
+| `RemoteViewImpl` | The remote view of a scope (`forScope`, by `CLASS_ID`): serializes the scope (whole, then patches of what changed), hands the events to the scope (`Scope.dispatch`, `Scope.sync`), and releases the views it no longer refers to when written again |
 | `ScopeSerializer` | Serializes the scope → JSON via reflection, whole or as a patch of the props changed since a stamp (`"~": true`); a scope inside it is emitted as `"<field>ViewId"`, a list of scopes as `"<field>ViewIds"` |
 | `RemoteAppSecurity` / `RemoteDataSecurity` | Session and data security |
 

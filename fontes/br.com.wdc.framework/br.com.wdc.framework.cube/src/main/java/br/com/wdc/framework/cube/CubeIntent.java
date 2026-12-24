@@ -444,6 +444,19 @@ public class CubeIntent {
         return this.parameters.get(name);
     }
 
+    /** The value of {@code name}; of a name given more than once, its first value. */
+    private Object singleValue(final String name) {
+        var value = this.parameters.get(name);
+        if (value instanceof Object[] values) {
+            return values.length > 0 ? values[0] : null;
+        }
+        if (value instanceof Iterable<?> values) {
+            var it = values.iterator();
+            return it.hasNext() ? it.next() : null;
+        }
+        return value;
+    }
+
     /**
      * <p>
      * Returns the value of a request parameter as a BigDecimal, or null if the parameter does not exist.
@@ -461,7 +474,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public String getParameterAsString(final String name, final String defaultValue) {
-        var svalue = CoerceUtils.asString(this.parameters.get(name));
+        var svalue = CoerceUtils.asString(this.singleValue(name));
         return svalue == null ? defaultValue : svalue;
     }
 
@@ -482,7 +495,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public BigDecimal getParameterAsBigDecimal(final String name, final BigDecimal defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof BigDecimal v) {
             return v;
@@ -516,7 +529,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Double getParameterAsDouble(final String name, final Double defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Double v) {
             return v;
@@ -550,7 +563,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Float getParameterAsFloat(final String name, final Float defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Float v) {
             return v;
@@ -584,7 +597,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public BigInteger getParameterAsBigInteger(final String name, final BigInteger defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof BigInteger v) {
             return v;
@@ -618,7 +631,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Long getParameterAsLong(final String name, final Long defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Long v) {
             return v;
@@ -652,7 +665,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Integer getParameterAsInteger(final String name, final Integer defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Integer v) {
             return v;
@@ -686,7 +699,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Short getParameterAsShort(final String name, final Short defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Short v) {
             return v;
@@ -720,7 +733,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Byte getParameterAsByte(final String name, final Byte defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Byte v) {
             return v;
@@ -754,7 +767,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Character getParameterAsCharacter(final String name, final Character defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Character v) {
             return v;

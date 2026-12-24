@@ -641,6 +641,18 @@ public class FailedNavigationTest {
     }
 
     @Test
+    public void aRedirect_countsAsANavigationStarted() {
+        var app = appAt(Places.OPEN);
+        app.signedIn = true; // the open area redirects to the home
+        var started = app.navigationsStarted();
+
+        app.flip(Places.OPEN, app.newIntent());
+
+        assertLive(app, Places.ROOT, Places.HOME);
+        assertEquals("the navigation and its redirect", started + 2, app.navigationsStarted());
+    }
+
+    @Test
     public void theEffectsOfAnInterruptedNavigation_runAtTheCommitOfTheRedirect() {
         var app = appAt(Places.OPEN);
         var asked = new int[1];

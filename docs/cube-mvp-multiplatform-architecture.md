@@ -228,7 +228,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         // made with its scope (the base's `scope`, typed): bound to the application from the first line
         super(app, new CartScope());
         // Bound once, on the field itself; the event guards itself: it runs in a turn of the actions, sends unhandled
-        // failures to the app and republishes the address at the end. The scope's skeleton dispatches event 1 to it
+        // failures to the app and republishes the address at the end. The scope dispatches event 1 to it (`Scope.dispatch`)
         this.scope.onBuy.bind(this::onBuy);
         this.scope.onOpenProducts.bind(this::onOpenProducts);
     }
@@ -256,7 +256,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 }
 ```
 
-The Presenter never creates nor releases a view: it only feeds the scope and hands it to the parent through the slot. `framework.cube` has no view concept at all — the view belongs to the rendering technology, which keeps its own catalog (scope class → view factory) and map of live views; its `viewOf(scope)` creates the view the first time it is requested and installs it as the scope's updater (`scope.setUpdater(...)`), without the Presenter knowing which UI technology is in use. The scope's static `CLASS_ID` is the bridge protocol classId, and the remote skeleton belongs to the scope (`scope.skeleton(CLASS_ID)`), which dispatches each event, by its code, to the event the scope declares with it (ADR 0045).
+The Presenter never creates nor releases a view: it only feeds the scope and hands it to the parent through the slot. `framework.cube` has no view concept at all — the view belongs to the rendering technology, which keeps its own catalog (scope class → view factory) and map of live views; its `viewOf(scope)` creates the view the first time it is requested and installs it as the scope's updater (`scope.setUpdater(...)`), without the Presenter knowing which UI technology is in use. The scope's static `CLASS_ID` is the bridge protocol classId, and the scope dispatches a remote client's event (`scope.dispatch(code, formData)`) to the event it declares with that code (ADR 0045, 0080).
 
 Every Presenter is navigable (`AbstractCubePresenter<A, S>`, managed by the navigation engine). A piece of the screen that does not need its own navigation — such as the products and purchases panels of the Home — **does not get a Presenter**: it is a **smaller scope**, declared as a public static inner class of the scope of whoever shows it:
 
@@ -277,7 +277,7 @@ public class HomeScope extends Scope {
 
 The `HomePresenter` binds the segment's events (`productsPanel.onOpenProduct.bind(this::onOpenProduct)`) and only puts it into the scope (`scope.productsPanel.set(productsPanel)`). The rendering technology chooses the view: the Home view requests the panel's view with its own `viewOf(scope)` while it draws, which creates it the first time from the technology's catalog. From then on, a change in the segment redraws only its own view (until then, it redraws the owner). When the Home view draws without it — the segment left the `Prop`, or the Home view itself was let go — the technology releases it. The remote host registers nothing: `RemoteViewImpl.forScope` makes a remote view for any scope, using its `CLASS_ID`. The view never knows the Presenter — it only reads the scope and fires its actions —, so one Presenter can orchestrate several segments without a class per segment.
 
-In remote mode the segment is a view like any other: it has its own `classId`, its own skeleton (the code-based dispatch of the events it declares), and the parent references it by the view id (`"productsPanelViewId"`).
+In remote mode the segment is a view like any other: it has its own `classId`, its own dispatch of the events it declares, by code, and the parent references it by the view id (`"productsPanelViewId"`).
 
 **List rows are segments too.** Each cart row is a `CartScope.CartItemScope`, with its own view and actions bound to the item itself (`onRemove`, `onModifyQuantity(quantity)` — the row does not send the product id back: it *is* the item). The `CartScope` declares its rows with `scopes()` (`ScopesProp<CartItemScope> rows`; a plain `prop` refuses a list of scopes), which the serializer writes as `"rowsViewIds": [...]`, in order. The `CartPresenter` reuses the row by product id while the item stays, creates the row for a new item (the view is born when the cart requests it), and drops the row of an item that left from the list — the cart's view, drawing without it, releases its view; changing a quantity redraws only that row, and the total (`CartScope.total`) comes from the server.
 
@@ -413,7 +413,8 @@ classDiagram
         #prop(initial) Prop
         +setUpdater(updater)
         +clearUpdater(updater)
-        +skeleton(classId) CubeSkeleton
+        +dispatch(eventCode, formData)
+        +sync(formData)
         +onSync(syncScope)
     }
 

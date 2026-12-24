@@ -14,7 +14,6 @@ import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
-import br.com.wdc.store.presentation.presenter.open.login.LoginScope;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.mock.viewimpl.HomeViewMock;
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
@@ -103,8 +102,7 @@ public class SessionLifecycleTest extends BasePresentationTest {
         new LoginKeys(this.app).flip();
         var login = login();
 
-        login.scope.skeleton(LoginScope.CLASS_ID)
-                .syncScope(Map.of("userName", "someone"));
+        login.scope.sync(Map.of("userName", "someone"));
         assertNull("a form field changes nothing", login.scope.userName.get());
 
         login.scope.onEnter.run("jdoe", "jdoe");

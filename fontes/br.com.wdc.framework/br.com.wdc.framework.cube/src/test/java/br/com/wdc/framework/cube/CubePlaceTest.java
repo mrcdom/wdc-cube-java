@@ -89,7 +89,6 @@ public class CubePlaceTest {
     public void pathGoesFromTheRootDownToThePlace() {
         assertEquals(List.of(Tree.ROOT, Tree.A, Tree.A1), Tree.A1.getPath());
         assertSame(Tree.A, Tree.A1.getParent());
-        assertEquals(List.of(Tree.A, Tree.B), Tree.ROOT.getChildren());
     }
 
     @Test

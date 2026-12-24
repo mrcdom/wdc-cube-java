@@ -455,7 +455,8 @@ public abstract class CubeApplication {
 		return this.fragment;
 	}
 
-	public void setFragment(String fragment) {
+	/** Only the application that publishes its address writes it. */
+	protected void setFragment(String fragment) {
 		this.fragment = fragment;
 	}
 

@@ -30,9 +30,6 @@ public final class FormParam<T> {
      */
     public static FormParam<String> ciphered(String name) {
         return new FormParam<>(name, true, (app, value) -> {
-            if (app == null) {
-                throw new IllegalStateException("form value '" + name + "' is ciphered, and no application deciphers it");
-            }
             var text = CoerceUtils.asString(value);
             if (text == null) {
                 throw new ClientInputException("form value '" + name + "' is ciphered and was not sent");
@@ -71,17 +68,21 @@ public final class FormParam<T> {
      * The value of the field in the form data, decoded.
      *
      * @throws ClientInputException  if the value does not decode: the client sent what the action cannot take, whatever
-     *             the decoder threw
-     * @throws IllegalStateException  for a ciphered value no application or key deciphers, the server's failure
+     *             the decoder threw; a ciphered value sent before its connection agreed a key, too
+     * @throws IllegalStateException  for a ciphered value read with no application, the server's failure
      * @throws UnsupportedOperationException for a ciphered value in an application with no remote client
      */
     public T read(Map<String, Object> formData, CubeApplication app) {
+        if (ciphered && app == null) {
+            throw new IllegalStateException("form value '" + name + "' is ciphered, and no application deciphers it");
+        }
         try {
             return decoder.apply(app, formData.get(name));
         } catch (ClientInputException e) {
             throw e;
-        } catch (IllegalStateException | UnsupportedOperationException e) {
-            // only deciphering fails as the server's: any other decoder's failure is the client's input
+        } catch (UnsupportedOperationException e) {
+            // an application that takes no ciphered values was sent one: the server's mistake; any other decoder's is
+            // the client's, as every other failure of a conversion
             if (ciphered) {
                 throw e;
             }

@@ -107,7 +107,7 @@ Generic pieces, in framework `remote.backend` (`br.com.wdc.framework.cube.remote
 |--------|------------------|
 | `RemoteApplicationSupport` | Dirty views, event dispatch, JSON response generation |
 | `RemoteApplicationRegistry` | Registry of per-session instances, lifecycle and cleanup |
-| `RemoteViewImpl` | Remote view of a scope: `syncClientToServer()`, scope writing (`writeScope()`), the scope's skeleton |
+| `RemoteViewImpl` | Remote view of a scope: `syncClientToServer()`, scope writing (`writeScope()`), the events handed to the scope (`submit()`) |
 | `RemoteBrowserPresenter` | Coordinates navigation and intent dispatch |
 | `RemoteAppSecurity` | HMAC-SHA256 signing of session ids and navigation URLs |
 | `RemoteDataSecurity` | The connection's key (agreed by ECDH P-256 + HKDF) and AES-GCM for sensitive data, an IV per value |

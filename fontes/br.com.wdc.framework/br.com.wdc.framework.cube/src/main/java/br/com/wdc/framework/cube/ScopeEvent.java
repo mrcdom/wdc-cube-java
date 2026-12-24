@@ -76,8 +76,7 @@ public abstract class ScopeEvent {
     final void dispatch(Map<String, Object> formData) {
         var current = this.body;
         if (current == null) {
-            throw new ClientInputException("eventCode(" + code + ") of " + owner.getClass().getSimpleName()
-                    + " is not bound");
+            throw new ClientInputException(owner.getClass().getSimpleName() + ": event code " + code + " is not bound");
         }
         fire(current, formData);
     }

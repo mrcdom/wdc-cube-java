@@ -42,16 +42,16 @@ public final class RootScopeContract {
             return ViewContract.Wire.string(json.get("contentViewId"));
         }
 
+        public String dialogViewId() {
+            return ViewContract.Wire.string(json.get("dialogViewId"));
+        }
+
         public MessageContract errorMessage() {
             return MessageContract.of(json.get("errorMessage"));
         }
 
         public Integer errorSeq() {
             return ViewContract.Wire.integer(json.get("errorSeq"));
-        }
-
-        public String dialogViewId() {
-            return ViewContract.Wire.string(json.get("dialogViewId"));
         }
     }
 

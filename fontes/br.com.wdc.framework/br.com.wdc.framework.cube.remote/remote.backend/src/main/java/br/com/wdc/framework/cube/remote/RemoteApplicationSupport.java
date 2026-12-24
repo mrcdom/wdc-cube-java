@@ -130,6 +130,8 @@ public class RemoteApplicationSupport {
      * not a flag, so that a write off the turn never takes a publication made while it was written as sent.
      */
     private volatile long publications;
+    /** The address last published, signed; written in the turn of the actions, read by any write. */
+    private volatile String address;
     /** The publications the last message that carried the address had seen; under the write lock. */
     private long sentPublications;
     private int instanceIdGen = 1;
@@ -183,7 +185,7 @@ public class RemoteApplicationSupport {
         this.owner = owner;
         this.browserPresenter = new RemoteBrowserPresenter(owner);
         this.putView(this.browserPresenter.getView());
-        this.browserPresenter.changed();
+        this.browserPresenter.scope().changed();
     }
 
     // :: Identity
@@ -455,15 +457,14 @@ public class RemoteApplicationSupport {
             LOG.error("Session {}: the address could not be read", RemoteAppSecurity.logName(this.id), failed);
             return;
         }
-        cubeApp.setFragment(address);
+        this.address = address;
         // one writer: the turn of the actions
         this.publications = this.publications + 1;
     }
 
     /** The address was published, or changed, since the last message that carried it. */
     private boolean addressDue() {
-        var fragment = host.getCubeApp()
-                .getFragment();
+        var fragment = this.address;
         return fragment != null && (this.publications != this.sentPublications || !fragment.equals(this.lastSentFragment));
     }
 
@@ -638,8 +639,7 @@ public class RemoteApplicationSupport {
         this.dataSecurity.useKey((byte[]) request.get(RemoteDataSecurity.CHANNEL_KEY));
         this.clientStorage.loadFromBootstrap(request.get("storage"));
 
-        var path = host.getCubeApp()
-                .getFragment();
+        var path = this.address;
         if (request.get(HANDSHAKE_PATH) instanceof String handshakePath && !handshakePath.isBlank()) {
             path = handshakePath;
         }
@@ -989,12 +989,10 @@ public class RemoteApplicationSupport {
             }
             if (view != null) {
                 try {
-                    var eventQtde = eventEntry.getValue();
-
                     @SuppressWarnings("unchecked")
                     var formData = rawForm == null ? Collections.<String, Object>emptyMap() : (Map<String, Object>) rawForm;
 
-                    view.submit(eventCode, eventQtde, formData);
+                    view.submit(eventCode, eventEntry.getValue(), formData);
                 } catch (ClientInputException e) {
                     // the client sent what the view cannot take: discarded, the view drawn again as it is
                     LOG.warn("Discarded an event of session {}: {}", RemoteAppSecurity.logName(this.getId()),
@@ -1002,7 +1000,7 @@ public class RemoteApplicationSupport {
                     view.resend();
                 } catch (@SuppressWarnings("java:S1181") Throwable e) {
                     // through the application, which may show it its own way
-                    this.owner.alertUnexpectedError(LOG, "submitting event", e);
+                    this.owner.alertUnexpectedError(LOG, "During the event " + rawEvent, e);
                     view.resend();
                 }
             } else {
@@ -1045,7 +1043,7 @@ public class RemoteApplicationSupport {
                                 RemoteAppSecurity.logName(this.getId()), e.getMessage());
                         view.resend();
                     } catch (@SuppressWarnings("java:S1181") Throwable e) {
-                        this.owner.alertUnexpectedError(LOG, "syncing a view", e);
+                        this.owner.alertUnexpectedError(LOG, "During the form data of " + entry.getKey(), e);
                         view.resend();
                     }
                 }
@@ -1170,8 +1168,7 @@ public class RemoteApplicationSupport {
             }
 
             // the address the application published: a write never reads it from the presenters
-            var currentFragment = screen ? host.getCubeApp()
-                    .getFragment() : null;
+            var currentFragment = screen ? this.address : null;
             if (currentFragment != null
                     && (published != this.sentPublications || !currentFragment.equals(this.lastSentFragment))) {
                 this.lastSentFragment = currentFragment;

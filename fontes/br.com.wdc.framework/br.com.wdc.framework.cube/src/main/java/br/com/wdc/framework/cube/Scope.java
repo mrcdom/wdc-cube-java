@@ -19,14 +19,14 @@ import java.util.function.Consumer;
  * keeps the values.
  * <p>
  * Changing something INSIDE a value already set (an item of the list) does not go through the prop: set a new value,
- * or call the presenter's {@code changed()}.
+ * or call the scope's {@link #changed()}.
  * <p>
  * A scope can hold smaller scopes (declared as its inner classes): segments of the screen with their own props and
  * actions, but no presenter of their own. The presenter binds their actions and sets them into a prop of the owner;
  * the rendering technology draws each one as it draws any scope. A change in a segment redraws only what draws the
  * segment: until the owner's drawing asks for it, nothing does, and the owner's drawing then draws it as it is. When a scope leaves the props that held it, it is the
  * rendering technology that lets go of what drew it: the presenter does not take part. For a remote client the segment
- * has its own {@link #skeleton(String) skeleton}, dispatching to the actions it declares with an event code
+ * has its own {@link #dispatch(int, Map) dispatch}, running the event it declares with that code
  * ({@link #event}, {@link #eventOf}).
  */
 public abstract class Scope {
@@ -319,33 +319,24 @@ public abstract class Scope {
         return this.app;
     }
 
-    /** The skeleton of this scope for a remote client: each event goes to the action declared with its code. */
-    public final CubeSkeleton skeleton(String classId) {
-        var name = getClass().getSimpleName();
-        return new CubeSkeleton() {
+    /**
+     * Runs the event of {@code eventCode} that a remote client fired, reading its values from {@code formData}. A code
+     * the scope does not declare, or one no presenter bound, is the client's mistake ({@link ClientInputException}).
+     */
+    public final void dispatch(int eventCode, Map<String, Object> formData) {
+        var event = events.get(eventCode);
+        if (event == null) {
+            throw new ClientInputException(getClass().getSimpleName() + ": event code " + eventCode + " is not declared");
+        }
+        event.dispatch(formData);
+    }
 
-            @Override
-            public String classId() {
-                return classId;
-            }
-
-            @Override
-            public void submit(int eventCode, int eventQtde, Map<String, Object> formData) {
-                var event = events.get(eventCode);
-                if (event == null) {
-                    throw new ClientInputException("eventCode(" + eventCode + ") not declared by " + name);
-                }
-                event.dispatch(formData);
-            }
-
-            @Override
-            public void syncScope(Map<String, Object> formData) {
-                var syncs = syncScope;
-                if (syncs != null) {
-                    syncs.accept(formData);
-                }
-            }
-        };
+    /** Copies into the scope the form data a remote view sends before each event (what the user typed; {@link #onSync}). */
+    public final void sync(Map<String, Object> formData) {
+        var syncs = syncScope;
+        if (syncs != null) {
+            syncs.accept(formData);
+        }
     }
 
     /** Tells what draws this scope that it changed; while nothing draws it, no one is told. */
