@@ -323,6 +323,23 @@ public abstract class AbstractPurchaseRepositoryTest {
 		assertEquals(2, repo().count(new PurchaseCriteria()));
 	}
 
+	/** More purchases than one statement names (1000 a part): they all go, in parts. */
+	@Test
+	public void deleteOfManyPurchases_takesThemAll() {
+		var many = 1_005;
+		for (var i = 0; i < many; i++) {
+			assertTrue(repo().insert(new Purchase()
+					.withBuyDate(OffsetDateTime.now())
+					.withUser(new User()
+							.withId(DBReset.JOHN_DOE_ID))));
+		}
+		assertEquals(many, repo().delete(new PurchaseCriteria()
+				.withUserId(DBReset.JOHN_DOE_ID)));
+		assertEquals(0, repo().count(new PurchaseCriteria()
+				.withUserId(DBReset.JOHN_DOE_ID)));
+		assertEquals(2, repo().count(new PurchaseCriteria()));
+	}
+
 	@Test
 	public void deleteNonExistent_returnsZero() {
 		int deleted = repo().delete(new PurchaseCriteria()

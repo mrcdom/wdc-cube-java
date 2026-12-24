@@ -25,6 +25,7 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jooq.SQLDialect;
+import org.jooq.Table;
 
 import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.store.domain.product.Product;
@@ -54,6 +55,20 @@ public class DBReset {
 	public static Long ADMIN_SECOND_PURCHASE_ITEM0_ID;
 	public static Long ADMIN_SECOND_PURCHASE_ITEM1_ID;
 
+	/**
+	 * The tables a reset empties, in the order they go: what refers to a row goes before the row. What signing in
+	 * leaves behind goes too: failed sign-ins kept would make a user just made anew wait, and a challenge handed out
+	 * before the reset would still be answerable after it.
+	 */
+	public static final List<Table<?>> CLEARED_TABLES = List.of(EN_PURCHASEITEM, EN_PURCHASE, EN_PRODUCT,
+			EN_USER_SESSION, EN_PERSISTENT_LOGIN, EN_USER, EN_LOGIN_FAILURE, EN_AUTH_NONCE);
+
+	/**
+	 * The tables a reset leaves as they are. The migration log says what was done to the schema, not to the data:
+	 * emptied, every migration would run again on tables already in their last form.
+	 */
+	public static final List<String> KEPT_TABLES = List.of("EN_MIGRATION_LOG");
+
 	private DBReset() {
 		super();
 	}
@@ -77,15 +92,9 @@ public class DBReset {
 		 * Clean all
 		 */
 
-		// what refers to a row goes before the row; the migration log stays
-		dsl.deleteFrom(EN_PURCHASEITEM).execute();
-		dsl.deleteFrom(EN_PURCHASE).execute();
-		dsl.deleteFrom(EN_PRODUCT).execute();
-		dsl.deleteFrom(EN_USER_SESSION).execute();
-		dsl.deleteFrom(EN_PERSISTENT_LOGIN).execute();
-		dsl.deleteFrom(EN_USER).execute();
-		dsl.deleteFrom(EN_LOGIN_FAILURE).execute();
-		dsl.deleteFrom(EN_AUTH_NONCE).execute();
+		for (var table : CLEARED_TABLES) {
+			dsl.deleteFrom(table).execute();
+		}
 		ProductRepositoryImpl.clearImageCache();
 
 		long id;

@@ -15,6 +15,7 @@ import org.jooq.SortField;
 import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
+import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
@@ -124,12 +125,26 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
     }
 
     /**
-     * The login as it is unique: trimmed, in lower case ({@code EN_USER.USERNAME_KEY}, under a unique constraint).
-     * "Admin" and "admin " are the same login — a second one is refused as taken — and a sign-in finds the user by it.
+     * The login as it is unique: without the white space around it, the no-break space included, in lower case
+     * ({@code EN_USER.USERNAME_KEY}, under a unique constraint). "Admin" and "admin " are the same login — a second one
+     * is refused as taken — and a sign-in finds the user by it.
      */
     public static String loginKey(String userName) {
-        return userName.trim()
+        int start = 0;
+        int end = userName.length();
+        while (start < end && isSpace(userName.codePointAt(start))) {
+            start += Character.charCount(userName.codePointAt(start));
+        }
+        while (end > start && isSpace(userName.codePointBefore(end))) {
+            end -= Character.charCount(userName.codePointBefore(end));
+        }
+        return userName.substring(start, end)
                 .toLowerCase(Locale.ROOT);
+    }
+
+    /** White space as a login is trimmed of: {@link Character#isWhitespace} leaves the no-break spaces out. */
+    private static boolean isSpace(int codePoint) {
+        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
 
     /**
@@ -195,7 +210,9 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         }
 
         if (projection == null) {
-            projection = this.newProjection();
+            // the password too: a read's default leaves it out, but an update that carries one means to write it
+            projection = this.newProjection()
+                    .withPassword(ProjectionValues.INSTANCE.str);
             if (oldBean == null) {
                 oldBean = new User(); // neither a projection nor the old state: the fields with a value
             }

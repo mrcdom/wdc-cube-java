@@ -52,6 +52,17 @@ public class LoginUniquenessTest {
                         .withName("Another John")));
     }
 
+    /** The no-break space around a login is white space too: "jdoe\u00A0" is jdoe, not another user. */
+    @Test
+    public void aLoginWithANoBreakSpaceAround_isTheSameLogin() {
+        assertEquals("jdoe", UserRepositoryImpl.loginKey("\u00A0JDoe\u2007"));
+        assertThrows(ConstraintViolationException.class, () -> UserRepository.BEAN.get()
+                .insert(new User()
+                        .withUserName("jdoe\u00A0")
+                        .withPassword(PasswordVerifiers.fromPassword("other"))
+                        .withName("Another John")));
+    }
+
     /** A login that could be stored and never signed in with is refused where it would be written. */
     @Test
     public void aLoginLongerThanItsLimit_isRefused_itsKeyIncluded() {

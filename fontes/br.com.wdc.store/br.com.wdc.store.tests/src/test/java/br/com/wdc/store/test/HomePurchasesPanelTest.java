@@ -14,6 +14,9 @@ import org.junit.Test;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery;
+import br.com.wdc.store.domain.purchase.PurchaseRepository;
+import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
+import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter;
@@ -58,6 +61,33 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
                 .stream()
                 .map(purchase -> purchase.id)
                 .collect(Collectors.toSet());
+    }
+
+    /** Each row of the panel shows its purchase as stored: its date, its total and the name of each item bought. */
+    @Test
+    public void eachPurchaseOfThePanel_showsItsDate_itsTotal_andWhatWasBought() {
+        signInAsAdmin();
+        panel().onItemSizeCapacityChanged.run(10);
+
+        var shown = panel().purchases.get();
+        assertEquals(seededPurchases(), idsOf(panel()));
+        for (var info : shown) {
+            var purchase = PurchaseRepository.BEAN.get()
+                    .fetchById(info.id, null);
+            var items = PurchaseItemRepository.BEAN.get()
+                    .fetch(new PurchaseItemCriteria()
+                            .withPurchaseId(info.id));
+            assertEquals("purchase " + info.id, purchase.buyDate()
+                    .toInstant()
+                    .toEpochMilli(), info.date);
+            assertEquals("purchase " + info.id, items.stream()
+                    .mapToDouble(item -> item.price() * item.amount())
+                    .sum(), info.total, 1e-9);
+            assertEquals("one name per item: " + info.items, items.size(), info.items.size());
+            assertTrue(String.valueOf(info.items), info.items.stream()
+                    .noneMatch(String::isBlank));
+        }
+        assertTrue("the most recent first", shown.get(0).date >= shown.get(1).date);
     }
 
     /** A capacity that changes after the first starts the panel over on its first page, in the same order. */

@@ -206,6 +206,18 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 		assertEquals(DBReset.FLASH_DRIVE_2GB_ID, fetched.product().id());
 	}
 
+	/** A line of no unit is no line, and the refusal says so in the store's terms. */
+	@Test
+	public void insert_ofNoUnit_isRefused_sayingWhy() {
+		var refused = assertThrows(InvalidRequestException.class, () -> repo().insert(new PurchaseItem()
+				.withAmount(0)
+				.withPurchase(new Purchase()
+						.withId(DBReset.ADMIN_FIRST_PURCHASE_ID))
+				.withProduct(new Product()
+						.withId(DBReset.FLASH_DRIVE_2GB_ID))));
+		assertEquals("the item quantity must be greater than zero", refused.getMessage());
+	}
+
 	// :: update
 
 	@Test

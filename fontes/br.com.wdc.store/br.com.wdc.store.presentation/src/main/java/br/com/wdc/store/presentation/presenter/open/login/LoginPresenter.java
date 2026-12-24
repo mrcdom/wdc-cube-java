@@ -33,6 +33,11 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
 
     private void onEnter(String userName, String password) {
         scope.userName.set(userName);
+        if (isBlank(userName)) {
+            // no login is no user: refused here as one not recognized, without asking the server
+            this.alertUserOrPasswordNotRecognize();
+            return;
+        }
         scope.loading.set(true);
         scope.error.clear();
 
@@ -72,14 +77,29 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
         } catch (RuntimeException homeFailed) {
             // The credentials were right, but the Home could not open: the login stays as it was (the failed
             // navigation was undone), so the sign-in is undone too, and the login says so where it says the rest
-            app.undoSignIn();
+            this.undoSignIn(homeFailed);
             this.alertSignInFailed(homeFailed);
         } catch (Error broken) {
-            app.undoSignIn();
+            this.undoSignIn(broken);
             throw broken;
         } finally {
             scope.loading.set(false);
         }
+    }
+
+    /** Undoes the sign-in after {@code cause}; a failure of the undoing is kept in it, not thrown in its place. */
+    private void undoSignIn(Throwable cause) {
+        try {
+            app.undoSignIn();
+        } catch (RuntimeException undoFailed) {
+            cause.addSuppressed(undoFailed);
+        }
+    }
+
+    /** Blank as a login is: nothing but white space, the no-break space included. */
+    private static boolean isBlank(String userName) {
+        return userName == null || userName.codePoints()
+                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
 
     // :: Cube API

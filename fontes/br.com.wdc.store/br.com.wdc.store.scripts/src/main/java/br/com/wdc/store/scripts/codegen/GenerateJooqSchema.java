@@ -81,6 +81,8 @@ public class GenerateJooqSchema {
                                 .withIncludes(".*")
                                 // the migration log is the scripts' own (MigrationRunner), not the application's
                                 .withExcludes("EN_MIGRATION_LOG|SQ_MIGRATION_LOG")
+                                // the functions the dialect registers (TO_BASE64 in H2) are SQL's, not the schema's
+                                .withIncludeRoutines(false)
                                 .withIncludeForeignKeys(false))
                         .withGenerate(new Generate()
                                 .withDeprecated(false)

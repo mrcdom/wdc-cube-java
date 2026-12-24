@@ -92,5 +92,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md) | A presenter's slot is required, and the core holds at its edges | Accepted; amends 0069, 0083 |
 | [0085](0085-a-failed-browser-navigation-is-shown-and-the-channel-counts-what-it-did-not-do.md) | A failed browser navigation is shown, and the channel counts what it did not do | Accepted |
 | [0086](0086-the-api-keeps-what-it-is-told-apart.md) | The API keeps apart what it is told apart | Accepted |
+| [0087](0087-the-store-refuses-early-and-names-what-it-keeps.md) | The Store refuses early, and names what it keeps | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

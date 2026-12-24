@@ -186,12 +186,14 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
             throw new InvalidRequestException("delete of Product without the key (id)");
         }
 
+        // the deleted products' images go from the cache with them, by id: the route that serves them is public
         var deleted = dsl()
                 .deleteFrom(EN_PRODUCT)
                 .where(applyConditions(EN_PRODUCT, criteria))
-                .execute();
-        afterCommit(ProductImageCache::changedAll);
-        return deleted;
+                .returning(EN_PRODUCT.ID)
+                .fetch(EN_PRODUCT.ID);
+        afterCommit(() -> deleted.forEach(ProductImageCache::changed));
+        return deleted.size();
     }
 
     @Override

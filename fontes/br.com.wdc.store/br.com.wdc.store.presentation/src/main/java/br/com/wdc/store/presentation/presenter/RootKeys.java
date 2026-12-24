@@ -18,9 +18,9 @@ import br.com.wdc.store.presentation.StoreApplication;
  * prefixes are unique.</li>
  * <li><b>The keys declare the place</b>, from the place of the keys they extend
  * ({@code PLACE = HomeKeys.PLACE.child("product", ProductPresenter::new)}), so the class tree is the place tree:
- * {@code RootKeys → RestrictedKeys → HomeKeys → ProductKeys}. A name is declared once, in the keys of whoever publishes
- * it; the places below inherit it to read. {@link StoreApplication#PLACES} lists them all, which also loads them;
- * {@code PlaceKeysTest} checks the tree.</li>
+ * {@code RootKeys → OpenKeys → LoginKeys} and {@code RootKeys → RestrictedKeys → HomeKeys → ProductKeys}. A name
+ * is declared once, in the keys of whoever publishes it; the places below inherit it to read.
+ * {@link StoreApplication#PLACES} lists them all, which also loads them; {@code PlaceKeysTest} checks the tree.</li>
  * <li><b>The one name reused on purpose is the composition slot</b> ({@link #parentSlot()}): each level reads the slot
  * it got and republishes, under the same name, the slot of its content for the level below.</li>
  * <li><b>Validation is in the getter, which never throws</b>: the address is input from outside. A getter returns a

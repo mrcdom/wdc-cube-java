@@ -9,6 +9,10 @@ public interface UserRepository extends Repository<User, UserCriteria, Long> {
 
     AtomicReference<UserRepository> BEAN = new AtomicReference<>();
     
+    /**
+     * What a read brings when the criteria does not say: the user's own fields but the password, whose verifier is
+     * asked for only by who checks it.
+     */
     @Override
     default User newProjection() {
         var pv = ProjectionValues.INSTANCE;
@@ -16,7 +20,6 @@ public interface UserRepository extends Repository<User, UserCriteria, Long> {
         return new User()
                 .withId(pv.i64)
                 .withUserName(pv.str)
-                .withPassword(pv.str)
                 .withName(pv.str)
                 .withRoles(pv.str);
     }
@@ -24,7 +27,7 @@ public interface UserRepository extends Repository<User, UserCriteria, Long> {
     /**
      * Lookup by key: a {@code UserCriteria} with equality on the primary key, resolved by {@code fetch}.
      *
-     * @param projection {@code null} projects {@link #newProjection()} — all the entity's shallow fields.
+     * @param projection {@code null} projects {@link #newProjection()} — the entity's shallow fields but the password.
      * @return the entity, or {@code null} if there is no row with that key.
      */
     @Override

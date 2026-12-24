@@ -39,6 +39,7 @@ public abstract class AbstractUserRepositoryTest {
 		assertNotNull(user);
 		assertEquals("admin", user.userName());
 		assertEquals("John Smith", user.name());
+		assertNull("the default projection leaves the password out", user.password());
 	}
 
 	@Test

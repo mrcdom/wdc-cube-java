@@ -3,6 +3,7 @@ package br.com.wdc.store.test.repository;
 import static org.junit.Assert.*;
 
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.Test;
 
@@ -13,6 +14,7 @@ import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.product.ProductCriteria;
 import br.com.wdc.store.domain.product.ProductRepository;
+import br.com.wdc.store.persistence.impl.repository.ProductImageCache;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 
 public abstract class AbstractProductRepositoryTest {
@@ -300,6 +302,20 @@ public abstract class AbstractProductRepositoryTest {
 				.withProductId(DBReset.FLASH_DRIVE_2GB_ID));
 		assertEquals(1, deleted);
 		assertEquals(3, repo().count(new ProductCriteria()));
+	}
+
+	/** A deleted product's image leaves the cache by its id; the others stay. */
+	@Test
+	public void deleteByProductId_dropsThatImageOnly() {
+		var dropped = new CopyOnWriteArrayList<Long>();
+		var registration = ProductImageCache.onChanged(dropped::add);
+		try {
+			repo().delete(new ProductCriteria()
+					.withProductId(DBReset.FLASH_DRIVE_2GB_ID));
+		} finally {
+			registration.remove();
+		}
+		assertEquals(List.of(DBReset.FLASH_DRIVE_2GB_ID), dropped);
 	}
 
 	@Test

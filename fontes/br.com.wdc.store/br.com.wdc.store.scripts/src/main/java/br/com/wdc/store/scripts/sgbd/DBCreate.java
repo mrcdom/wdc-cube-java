@@ -151,9 +151,17 @@ public class DBCreate {
 		return this;
 	}
 
-	private Set<String> loadExistingTables() {
-		return dsl.meta().getTables().stream()
-				.map(Table::getName)
+	/**
+	 * The tables the database already has. On PostgreSQL only those of the current schema count: the same database
+	 * may hold the tables in another schema too.
+	 */
+	private Set<String> loadExistingTables() throws SQLException {
+		var meta = dsl.meta();
+		var tables = dsl.dialect().family() == SQLDialect.POSTGRES
+				? meta.getSchemas(this.connection.getSchema()).stream()
+						.flatMap(schema -> schema.getTables().stream())
+				: meta.getTables().stream();
+		return tables.map(Table::getName)
 				.map(String::toUpperCase)
 				.collect(Collectors.toSet());
 	}
