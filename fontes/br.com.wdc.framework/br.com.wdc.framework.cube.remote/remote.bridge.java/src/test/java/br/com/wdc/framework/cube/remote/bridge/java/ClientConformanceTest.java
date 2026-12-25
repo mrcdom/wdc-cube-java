@@ -69,7 +69,8 @@ public class ClientConformanceTest {
      * host sent, and {@link HostClient#navigate} moves it as a Back does.
      */
     private static final Set<String> NO_BROWSER_HISTORY = Set.of("14-history.json", "15-back-across-a-drop.json",
-            "19-progress-address.json", "20-progress-address-across-a-drop-and-two-steps.json");
+            "19-progress-address.json", "20-progress-address-across-a-drop-and-two-steps.json",
+            "26-history-replace.json");
 
     /**
      * The fixtures of a view on screen when the host releases it: a Java client has no screen of its own, and drops a

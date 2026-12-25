@@ -27,6 +27,7 @@ final class ClientHarness {
     FakeBrowser.FakeSocket socket;
     /** The history's length when the page started. */
     int historyBase;
+    int historyIndexBase;
     private int seen;
     /** The connection key of the current socket, as the host derived it; {@code null} before its handshake's answer. */
     private SecretKeySpec hostKey;
@@ -52,6 +53,7 @@ final class ClientHarness {
         }
         useSocket(page.sockets.get(page.sockets.size() - 1));
         historyBase = tab.entries.size();
+        historyIndexBase = tab.index;
     }
 
     ClientStorage storeOf(String scope) {
@@ -229,6 +231,11 @@ final class ClientHarness {
     /** The entries the history has more than when the page started. */
     int entriesAdded() {
         return tab.entries.size() - historyBase;
+    }
+
+    /** Where the tab is in the history, from the entry it was at when the page started. */
+    int historyAt() {
+        return tab.index - historyIndexBase;
     }
 
     Map<String, Object> scopeOf(String vsid) {

@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.remote.bridge.teavm;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,8 @@ final class FakeBrowser implements Browser {
         final MemoryStorage persistentStore = new MemoryStorage();
         /** The history's entries (each a hash, {@code ""} for none) and the one the tab is at. */
         final List<String> entries = new ArrayList<>(List.of(""));
+        /** For each entry, the hash of the entry it was made from ({@code null} for none). */
+        final List<String> befores = new ArrayList<>(Collections.singletonList(null));
         int index = 0;
         boolean reloaded;
         int sessionIds;
@@ -196,8 +199,9 @@ final class FakeBrowser implements Browser {
         tasks.clear();
     }
 
-    /** The user goes Back: the tab moves to the entry before, and the page is told. */
-    void back() {
+    /** Back (the user's, or the page's own): the tab moves to the entry before, and the page is told. */
+    @Override
+    public void back() {
         if (tab.index == 0) {
             throw new IllegalStateException("no entry to go back to");
         }
@@ -335,8 +339,17 @@ final class FakeBrowser implements Browser {
         while (tab.entries.size() > tab.index + 1) {
             tab.entries.remove(tab.entries.size() - 1);
         }
+        while (tab.befores.size() > tab.index + 1) {
+            tab.befores.remove(tab.befores.size() - 1);
+        }
+        tab.befores.add(tab.hash());
         tab.entries.add(hash);
         tab.index++;
+    }
+
+    @Override
+    public String historyBefore() {
+        return tab.befores.get(tab.index);
     }
 
     @Override

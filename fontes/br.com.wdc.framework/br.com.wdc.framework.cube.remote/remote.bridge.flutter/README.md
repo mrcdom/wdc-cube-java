@@ -18,7 +18,9 @@ lib/
                                     # notifies the widget via forceUpdate()
       ClientStorage                 # Client storage contract (session / persistent, with a secure view)
       PageHistory                   # The browser's history of the page (the web shell implements it
-                                    # over window.history; none on desktop and mobile)
+                                    # over window.history, keeping in each new entry's state the
+                                    # address it was made from (`before`), for a `uriReplace` that
+                                    # steps back; none on desktop and mobile)
       ChannelCrypto                 # Primitives of protocol version 2: P-256 keys (SPKI), ECDH,
                                     # HKDF-SHA256, AES-256-GCM values (Base64(IV ‖ ciphertext ‖ tag))
       DataSecurity                  # The current connection's key: begin/complete handshake, cipher

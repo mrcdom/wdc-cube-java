@@ -72,7 +72,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md) | The application holds its places, its root scope and its dialogs; a released presenter lets its events go | Accepted (amended by 0075, 0079) |
 | [0065](0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md) | The API refuses what it documents, and the backend keeps its secret in a file of its own | Accepted (the image action: superseded by 0072) |
 | [0066](0066-a-remote-message-runs-whole-and-a-session-without-user-waits-for-its-client.md) | A remote message runs whole, and a session without a user waits for its client | Accepted |
-| [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) | A remote client drops what the server released, and keeps one history entry per step | Accepted (amended by 0075) |
+| [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) | A remote client drops what the server released, and keeps one history entry per step | Accepted (amended by 0075 and 0102) |
 | [0068](0068-a-null-in-a-structure-is-left-out-and-the-sign-in-waits-for-the-home.md) | A null in a structure is left out, and the sign-in waits for the Home | Accepted |
 | [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) | What the platform shapes, and what is kept on purpose | Accepted; amended by 0075, 0084 |
 | [0070](0070-the-first-message-on-a-connection-answers-the-hello.md) | The first message on a connection answers the hello | Accepted |
@@ -107,5 +107,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0099](0099-the-typescript-bridge-has-a-solid-side-and-its-packages-are-named-for-this-port.md) | The TypeScript bridge has a Solid side, and its packages are named for this port | Accepted |
 | [0100](0100-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-message-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a message has plural and select | Accepted |
 | [0101](0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md) | The client tells its language and time zone, and the application has a clock | Accepted |
+| [0102](0102-an-address-may-take-the-place-of-the-current-history-entry.md) | An address may take the place of the current history entry | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

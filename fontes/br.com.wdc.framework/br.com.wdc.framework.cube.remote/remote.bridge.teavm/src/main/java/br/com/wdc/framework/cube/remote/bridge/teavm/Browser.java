@@ -102,11 +102,20 @@ public interface Browser {
     /** The browser's time zone ({@code Intl.DateTimeFormat().resolvedOptions().timeZone}); {@code null} when it has none. */
     String timeZone();
 
-    /** A new entry of the history at {@code hash} ({@code history.pushState}). */
+    /**
+     * A new entry of the history at {@code hash} ({@code history.pushState}); the entry keeps, in its state, the hash
+     * of the entry it was made from.
+     */
     void pushHash(String hash);
 
-    /** {@code hash} in the place of the history's current entry ({@code history.replaceState}). */
+    /** {@code hash} in the place of the history's current entry ({@code history.replaceState}), its state kept. */
     void replaceHash(String hash);
+
+    /** The hash of the entry the current one was made from, as {@link #pushHash} kept it; {@code null} when none. */
+    String historyBefore();
+
+    /** One entry back in the history ({@code history.back()}); the page hears it as a {@code popstate}. */
+    void back();
 
     /** Calls {@code listener} when the user moves in the history (Back, Forward: {@code popstate}). */
     void onPopState(Runnable listener);

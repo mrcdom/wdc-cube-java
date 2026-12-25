@@ -486,12 +486,17 @@ class FlushRequestContext {
         // The page's first address, and the answer to a Back, take the place
         // of the browser's entry; so does every address of a step after the
         // one that made its entry (an action's progress, and then its
-        // answer): one entry per step.
+        // answer): one entry per step; and so does an address the host marks
+        // (`uriReplace`), which may step back instead onto the entry it
+        // equals.
+        final asked = response['uriReplace'] == true && back == null;
         final replace =
+            asked ||
             back != null ||
             app.firstAddressDue ||
             (step != null && _stepAddressShown);
-        if (app.showAddress(uri, replace: replace) && step != null) {
+        if (app.showAddress(uri, replace: replace, stepBack: asked) &&
+            step != null) {
           _stepAddressShown = true;
         }
         app.firstAddressDue = false;

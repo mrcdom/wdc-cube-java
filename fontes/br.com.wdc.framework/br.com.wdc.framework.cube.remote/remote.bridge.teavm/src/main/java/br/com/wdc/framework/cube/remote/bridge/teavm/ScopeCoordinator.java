@@ -265,9 +265,11 @@ public class ScopeCoordinator {
      * Shows {@code uri} as the page's address. The first one of the page and ({@code replace}) the answer to a Back or
      * Forward take the place of the browser's entry: the first would otherwise leave behind the address the page was
      * opened at, which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address
-     * is a new entry; the address the page is at already, none.
+     * is a new entry; the address the page is at already, none. An address the host marks to replace the entry
+     * ({@code stepBack}) goes back one entry instead when it is the address of the entry before: no two entries for
+     * the same destination; the {@code popstate} that brings finds the page at its path and sends nothing.
      */
-    boolean showAddress(String uri, boolean replace) {
+    boolean showAddress(String uri, boolean replace, boolean stepBack) {
         path = uri;
         boolean first = firstAddressDue;
         firstAddressDue = false;
@@ -276,7 +278,9 @@ public class ScopeCoordinator {
         if (hash.equals(browser.locationHash())) {
             return false;
         }
-        if (replace || first) {
+        if (stepBack && hash.equals(browser.historyBefore())) {
+            browser.back();
+        } else if (replace || first) {
             browser.replaceHash(hash);
         } else {
             browser.pushHash(hash);

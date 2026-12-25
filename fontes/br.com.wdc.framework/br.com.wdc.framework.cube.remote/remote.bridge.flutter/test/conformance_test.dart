@@ -78,6 +78,7 @@ class _Store extends InMemoryClientStorage {
 /// The browser's history of the page: its entries, and the one it is at.
 class _FakeHistory implements PageHistory {
   final List<String> entries;
+  final List<String?> befores = [null];
   int index = 0;
   final List<void Function(String)> _listeners = [];
 
@@ -89,6 +90,8 @@ class _FakeHistory implements PageHistory {
   @override
   void push(String address) {
     entries.removeRange(index + 1, entries.length);
+    befores.removeRange(index + 1, befores.length);
+    befores.add(entries[index]);
     entries.add(address);
     index++;
   }
@@ -104,7 +107,11 @@ class _FakeHistory implements PageHistory {
     return () => _listeners.remove(onPop);
   }
 
-  /// The user goes Back.
+  @override
+  String? get before => befores[index];
+
+  /// Back, the user's or the page's own.
+  @override
   void back() {
     index--;
     for (final listener in List.of(_listeners)) {
@@ -291,6 +298,9 @@ class _Runner {
         expected['entries'],
         reason: 'the entries added',
       );
+      if (expected['at'] is int) {
+        expect(history.index, expected['at'], reason: 'where the tab is');
+      }
     } else if (step.containsKey('back')) {
       history.back();
       await pumpEventQueue();

@@ -117,12 +117,13 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         }
 
         // The purchase is made. From here on nothing may tell the user to try again: the rows follow the cart, now
-        // empty, even if the receipt cannot be shown (that failure is the application's unexpected-error alert)
+        // empty, even if the receipt cannot be shown (that failure is the application's unexpected-error alert). The
+        // receipt takes the place of the cart in the history: Back from it does not return to the cart just bought
         try {
             new ReceiptKeys(this.app)
                     .withPurchaseId(purchaseId)
                     .withPurchaseMade(true)
-                    .flip();
+                    .flipReplacing();
         } finally {
             this.syncRows();
         }
