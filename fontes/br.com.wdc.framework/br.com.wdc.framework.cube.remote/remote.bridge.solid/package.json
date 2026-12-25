@@ -11,7 +11,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "wdc-cube-java-remote-bridge": "file:../remote.bridge.typescript"
+    "wdc-cube-java-remote-bridge": "workspace:*"
   },
   "peerDependencies": {
     "solid-js": "^2.0.5"

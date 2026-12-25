@@ -264,7 +264,7 @@ File `work/config/application.toml`:
 
 ```bash
 cd remote.shell.react
-npm run watch   # Parcel in watch mode, output in work/frontend/remote.shell.react
+pnpm run watch  # Parcel in watch mode, output in work/frontend/remote.shell.react
 ```
 
 ## Virtual Threads

@@ -55,12 +55,11 @@ The bridge is made on its first use, not on import or `configure`: a module that
 
 ## Tests
 
-The package links the protocol's (`file:../remote.bridge.typescript`): install that one first.
+The package links the protocol's (`workspace:*`); the workspace's install fills both.
 
 ```bash
-(cd ../remote.bridge.typescript && npm ci)
-npm ci
-npm test        # Vitest, with React's hooks stood in for
+pnpm install
+pnpm test       # Vitest, with React's hooks stood in for
 ```
 
 An application that takes the bridge from its sources (aliases to `src/index.tsx` and to the protocol's `src/index.ts`, as the WDC Store's React shell does) gives this package's imports (`react`, `wdc-cube-java-remote-bridge`) its own aliases.

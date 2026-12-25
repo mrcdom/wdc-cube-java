@@ -2,7 +2,7 @@
  * Checks the built crypto fallback (src/main/webapp/js/crypto-compat.js) against known answers and against
  * the platform's Web Crypto, which is what the bridge uses in a secure context and agrees with the host's JCA.
  *
- * Run from the module root: npm run test:crypto-compat
+ * Run from the module root: pnpm run test:crypto-compat
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

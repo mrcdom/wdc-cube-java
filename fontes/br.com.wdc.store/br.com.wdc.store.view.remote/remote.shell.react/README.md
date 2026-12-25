@@ -123,19 +123,19 @@ The backend serves that folder (plus the copied `context.html`) at `/remote.shel
 
 ```bash
 # Install dependencies
-npm install
+pnpm install
 
 # Development (watch mode; re-injects externals after each rebuild)
-npm run watch
+pnpm run watch
 
 # Production build
-npm run build
+pnpm run build
 
 # Format code
-npm run format
+pnpm run format
 
 # Check formatting
-npm run format:check
+pnpm run format:check
 ```
 
 From the repository root, `./work/bin/build-frontends.sh react` runs this module's `build.sh` (clean build).

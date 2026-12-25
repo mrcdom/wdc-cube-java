@@ -24,46 +24,33 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.8.0</version>
                 <executions>
-                    <!-- the bridge is taken from its sources (aliases wdc-cube-java-remote-bridge and
-                         wdc-cube-java-remote-bridge-react): the protocol's own dependencies (@noble/*) resolve from its
-                         folder; the React side imports only React and the protocol, both aliased here -->
+                    <!-- the workspace's dependencies, exactly what fontes/pnpm-lock.yaml locks: this shell's, and
+                         those of the bridge it takes from its sources (aliases wdc-cube-java-remote-bridge and
+                         wdc-cube-java-remote-bridge-react): the protocol's (@noble/*) resolve from its folder; the
+                         React side imports only React and the protocol, both aliased here -->
                     <execution>
-                        <id>npm-install-bridge</id>
+                        <id>pnpm-install</id>
                         <phase>initialize</phase>
                         <goals>
                             <goal>exec</goal>
                         </goals>
                         <configuration>
-                            <executable>npm</executable>
-                            <workingDirectory>${project.basedir}/../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.typescript</workingDirectory>
+                            <executable>pnpm</executable>
                             <arguments>
-                                <argument>ci</argument>
+                                <argument>install</argument>
+                                <argument>--frozen-lockfile</argument>
                             </arguments>
                         </configuration>
                     </execution>
-                    <!-- npm ci: exactly what package-lock.json locks -->
+                    <!-- pnpm run build -->
                     <execution>
-                        <id>npm-install</id>
-                        <phase>initialize</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <executable>npm</executable>
-                            <arguments>
-                                <argument>ci</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <!-- npm run build -->
-                    <execution>
-                        <id>npm-build</id>
+                        <id>pnpm-build</id>
                         <phase>compile</phase>
                         <goals>
                             <goal>exec</goal>
                         </goals>
                         <configuration>
-                            <executable>npm</executable>
+                            <executable>pnpm</executable>
                             <arguments>
                                 <argument>run</argument>
                                 <argument>build</argument>
@@ -92,13 +79,13 @@
                         <version>3.8.0</version>
                         <executions>
                             <execution>
-                                <id>npm-build</id>
+                                <id>pnpm-build</id>
                                 <phase>compile</phase>
                                 <goals>
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <executable>npm</executable>
+                                    <executable>pnpm</executable>
                                     <arguments>
                                         <argument>run</argument>
                                         <argument>build:clean</argument>

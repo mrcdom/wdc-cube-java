@@ -94,10 +94,10 @@ A view hands the files the user chose to its emitter's sender (`send.onChangeIma
 
 ## Tests
 
-An application that takes the bridge from its sources (an alias to `src/index.ts`, as the WDC Store's React shell does) resolves the bridge's own dependencies (`@noble/*`) from this folder: run `npm ci` here before building it (the shell's pom and `build.sh` do).
+An application that takes the bridge from its sources (an alias to `src/index.ts`, as the WDC Store's React shell does) resolves the bridge's own dependencies (`@noble/*`) from this folder, which the workspace's install fills (`pnpm install` anywhere in `fontes/`; the shell's pom and `build.sh` run it).
 
 ```bash
-npm ci
-npm test        # Vitest: the client conformance fixtures, the crypto (both implementations), the connection lifecycle
-CONFORMANCE_CLIENT_FIXTURES=/some/copy npm test   # the fixtures of another folder (a mutated copy, say)
+pnpm install
+pnpm test       # Vitest: the client conformance fixtures, the crypto (both implementations), the connection lifecycle
+CONFORMANCE_CLIENT_FIXTURES=/some/copy pnpm test   # the fixtures of another folder (a mutated copy, say)
 ```

@@ -5,14 +5,7 @@
  * implemented via @noble — same parameters as WebCrypto.java's crypto.subtle paths,
  * so the server deciphers both paths identically.
  *
- * Build command (run once from this directory or from teavm.web root):
- *   npx esbuild src/main/webapp/js/crypto-compat-src.mjs \
- *     --bundle --format=iife --minify \
- *     --outfile=src/main/webapp/js/crypto-compat.js
- *
- * Required packages (resolved by npx --yes, no install needed):
- *   @noble/hashes ^1.7.0
- *   @noble/ciphers ^1.2.0
+ * Build (from the module root): pnpm install && pnpm run build:crypto-compat
  */
 import { pbkdf2 } from '@noble/hashes/pbkdf2'
 import { sha256 } from '@noble/hashes/sha2'

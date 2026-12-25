@@ -6,7 +6,7 @@
  * The bridge's WebCrypto.java uses it with the same parameters as its crypto.subtle path, so the host
  * cannot tell the two apart. `crypto.getRandomValues` exists in every context and is what @noble draws from.
  *
- * Build (from the module root): npm install && npm run build:crypto-compat
+ * Build (from the module root): pnpm install && pnpm run build:crypto-compat
  * Output: src/main/webapp/js/crypto-compat.js (committed; the Maven build only copies it).
  */
 import { p256 } from '@noble/curves/p256'

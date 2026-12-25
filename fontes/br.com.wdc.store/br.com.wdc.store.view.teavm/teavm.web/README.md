@@ -102,7 +102,7 @@ The layout adapts to small screens (iPhone SE) using responsive utility classes.
 JAVA25_HOME=<path-to-jdk-25> ./build.sh --full
 ```
 
-Besides Maven, the build needs Node: `build.sh` bundles the Spectrum Web Components (`@spectrum-web-components/bundle`, pinned in `package.json`) with esbuild into `js/swc-elements.js` (`npm run build:swc`).
+Besides Maven, the build needs Node: `build.sh` bundles the Spectrum Web Components (`@spectrum-web-components/bundle`, pinned in `package.json`) with esbuild into `js/swc-elements.js` (`pnpm run build:swc`).
 
 TeaVM compiles against the JARs in `~/.m2`, not against the reactor: without reinstalling `presentation`/`store.api` first, the app silently ships the previous version of the actions. `build-frontends.sh` reinstalls them by default.
 

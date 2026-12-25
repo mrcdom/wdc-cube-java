@@ -16,7 +16,7 @@
     <link href="/web-cache/fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Spectrum Web Components: one self-contained file (no external imports), made by build.sh
-         (npm run build:swc, esbuild over @spectrum-web-components/bundle) next to app.js. -->
+         (pnpm run build:swc, esbuild over @spectrum-web-components/bundle) next to app.js. -->
     <script src="js/swc-elements.js" type="module"></script>
 
     <!-- App styles -->
@@ -26,7 +26,7 @@
     <div id="loading">Loading...</div>
     <!-- Crypto fallback for non-secure contexts (HTTP without localhost).
          Uses PBKDF2-SHA256 + AES-256-GCM via @noble when crypto.subtle is unavailable.
-         Regenerate: npx esbuild src/main/webapp/js/crypto-compat-src.mjs --bundle --format=iife --minify --outfile=src/main/webapp/js/crypto-compat.js -->
+         Regenerate: pnpm run build:crypto-compat (source: src/main/webapp/js/crypto-compat-src.mjs) -->
     <script src="js/crypto-compat.js"></script>
     <script src="js/boot.js"></script>
 </body>

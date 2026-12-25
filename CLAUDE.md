@@ -34,12 +34,12 @@ cd fontes && mvn test                   # tests
 ./work/bin/build-frontends.sh react      # a single target
 
 # Development: each module has its own watch
-cd fontes/.../remote.shell.react && npm install && npm run watch
+cd fontes/.../remote.shell.react && pnpm install && pnpm run watch
 ```
 
 **CI** (`.github/workflows/ci.yml`, on every push and pull request to `main`): `mvn clean install` with its tests, the React, Flutter and Codename One tests, the four web frontends, then the compose setup with two instances, its `check.py` and the browser checks (Playwright: React, the TeaVM remote shell, teavm.web, the OpenAPI page).
 
-**npm lockfiles are committed** (`package-lock.json` of the React shell, the TypeScript bridge and its React side, teavm.web, the TeaVM shell's crypto build and the browser checks): the builds install with `npm ci`, exactly what is locked; to change a dependency, `npm install <pkg>@<version>` and commit the lockfile with it.
+**The TypeScript projects are one pnpm workspace** (`fontes/pnpm-workspace.yaml`: the TypeScript bridge and its React and Solid sides, the React shell, the TeaVM shell's crypto build, teavm.web and the browser checks), with one committed lockfile, `fontes/pnpm-lock.yaml`, and the pnpm version pinned in `fontes/package.json` (`packageManager`, through Corepack): the builds install with `pnpm install --frozen-lockfile`, exactly what is locked; to change a dependency, `pnpm add <pkg>@<version>` in its project and commit the lockfile with it. pnpm is strict: a project imports only what its `package.json` declares; the bridges link the protocol's as `workspace:*`; the dependencies that may run a build script on install, the permissions denied and the versions forced on the whole workspace (one React, since the React shell bundles the React bridge from its sources) are listed in `pnpm-workspace.yaml`.
 
 The four web frontends drop their artifacts in `work/frontend/<name>`; each one has its own `build.sh` in its source module, and `build-frontends.sh` only orchestrates the four. `work/frontend/openapi` is static: Swagger UI over the backend's `/openapi.json`, with a sign-in bar that shows the access token to copy (for `curl`) and renews it.
 

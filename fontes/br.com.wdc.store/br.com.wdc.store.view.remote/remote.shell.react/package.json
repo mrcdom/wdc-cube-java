@@ -27,9 +27,9 @@
     "inject-externals": "node scripts/inject-externals.js",
     "start": "node scripts/watch.js",
     "watch": "node scripts/watch.js",
-    "watch:clean": "npm run clean && node scripts/watch.js",
-    "build": "parcel build --public-url ./ && npm run inject-externals && npm run copy-context",
-    "build:clean": "npm run clean && parcel build --public-url ./ && npm run inject-externals && npm run copy-context",
+    "watch:clean": "pnpm run clean && node scripts/watch.js",
+    "build": "parcel build --public-url ./ --cache-dir .parcel-cache && pnpm run inject-externals && pnpm run copy-context",
+    "build:clean": "pnpm run clean && parcel build --public-url ./ --cache-dir .parcel-cache && pnpm run inject-externals && pnpm run copy-context",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

@@ -24,7 +24,7 @@ rm -f "$DEPLOY_DIR/index.html"
 JAVA_HOME=$JAVA25_HOME mvn clean process-classes -DskipTests
 
 # The Spectrum Web Components, bundled into one file next to app.js (js/swc-elements.js)
-npm ci --no-audit --no-fund --loglevel=error
-npm run --silent build:swc
+pnpm install --frozen-lockfile --reporter=silent
+pnpm run --silent build:swc
 
 echo "Deploy complete: $DEPLOY_DIR"
