@@ -529,7 +529,7 @@ public class JsonStreamReader implements ExtensibleObjectInput {
 			if (Character.isHighSurrogate(c) && i + 1 < sb.length() && Character.isLowSurrogate(sb.charAt(i + 1))) {
 				i++;
 			} else if (Character.isSurrogate(c)) {
-				throw syntaxError("Unpaired surrogate \\u" + Integer.toHexString(c) + " in a string");
+				throw syntaxError("Half of a surrogate pair in a string");
 			}
 		}
 		return sb.toString();

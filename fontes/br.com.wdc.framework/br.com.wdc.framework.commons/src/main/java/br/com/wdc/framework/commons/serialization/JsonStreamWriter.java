@@ -196,7 +196,7 @@ public class JsonStreamWriter implements ExtensibleObjectOutput {
 						sb.append(c).append(value.charAt(++i));
 					} else if (Character.isSurrogate(c)) {
 						// half of a pair is no Unicode: the reader refuses it, and UTF-8 would turn it into '?'
-						throw new IllegalArgumentException("text with an unpaired surrogate: not Unicode");
+						throw new IllegalArgumentException("Text with half of a surrogate pair is no Unicode text");
 					} else {
 						sb.append(c);
 					}

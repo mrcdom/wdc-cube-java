@@ -96,6 +96,9 @@ public class JsonStreamReaderTest {
 		refused("\"\\ud83d\"");
 		refused("\"\\ude00\"");
 		refused("\"\\ud83dx\"");
+		var refusal = assertThrows(JsonSyntaxException.class, () -> stringOf("\"\\ude00\""));
+		assertTrue(refusal.getMessage(), refusal.getMessage()
+				.startsWith("Half of a surrogate pair in a string at position "));
 	}
 
 	// :: Values
