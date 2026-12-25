@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
+import br.com.wdc.framework.cube.CubeKeys;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
@@ -24,7 +25,9 @@ import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
  * The conformance application of {@code conformance/README.md}: a counter, and rows that can be added and removed. Its
  * root scope (vid {@code c0ffee000001}) has a {@code count} and a list of {@code rows}; event {@code 1} adds one to the
  * count, event {@code 2} adds a row whose {@code label} is the form value {@code p.label}. A row (vid
- * {@code c0ffee000002}) has a {@code label}, and event {@code 1} removes it.
+ * {@code c0ffee000002}) has a {@code label}, and event {@code 1} removes it. Event {@code 3} shows the client's language
+ * and time zone in {@code locale}; events {@code 4} and {@code 5} go to the tab {@code p.tab} ({@code ct-tab} in the
+ * address), the second in the place of the history's current entry; the tab {@code moved} goes on to {@code there}.
  */
 public final class ConformanceApplication extends CubeApplication implements RemoteApplication {
 
@@ -35,10 +38,34 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         public final Prop<Integer> count = prop(0);
         public final ScopesProp<RowScope> rows = scopes();
         public final Prop<String> locale = prop();
+        public final Prop<String> tab = prop();
 
         public final Event onIncrement = event(1);
         public final EventOf<String> onAddRow = eventOf(2, FormParam.asString("p.label"));
         public final Event onShowLocale = event(3);
+        public final EventOf<String> onOpenTab = eventOf(4, FormParam.asString("p.tab"));
+        public final EventOf<String> onReplaceTab = eventOf(5, FormParam.asString("p.tab"));
+    }
+
+    /** The counter's place and its one name, the tab it shows ({@code ct-tab}). */
+    static final class CounterKeys extends CubeKeys<ConformanceApplication> {
+
+        CounterKeys(ConformanceApplication app) {
+            super(app, null, PLACE);
+        }
+
+        CounterKeys(ConformanceApplication app, CubeIntent intent) {
+            super(app, intent, PLACE);
+        }
+
+        String tab() {
+            return intent().getParameterAsString("ct-tab", null);
+        }
+
+        CounterKeys withTab(String tab) {
+            intent().setParameter("ct-tab", tab);
+            return this;
+        }
     }
 
     public static final class RowScope extends Scope {
@@ -57,6 +84,8 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             this.scope.onIncrement.bind(this::onIncrement);
             this.scope.onAddRow.bind(this::onAddRow);
             this.scope.onShowLocale.bind(this::onShowLocale);
+            this.scope.onOpenTab.bind(this::onOpenTab);
+            this.scope.onReplaceTab.bind(this::onReplaceTab);
         }
 
         /** What a navigation does to the counter before it is accepted: nothing, unless a test needs it slow or failing. */
@@ -69,13 +98,41 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             if (!initialization) {
                 duringApply.accept(this.scope);
             }
+            var keys = new CounterKeys(this.app, intent);
+            if ("moved".equals(keys.tab())) {
+                // a tab that moved: the navigation goes on to where it is now
+                keys.withTab("there")
+                        .flip();
+                return false;
+            }
+            this.scope.tab.set(keys.tab());
             return super.applyParameters(intent, initialization, deepest);
+        }
+
+        @Override
+        public void publishParameters(CubeIntent intent) {
+            var tab = this.scope.tab.get();
+            if (tab != null) {
+                new CounterKeys(this.app, intent).withTab(tab);
+            }
         }
 
         // :: Events
 
         private void onIncrement() {
             this.scope.count.set(this.scope.count.get() + 1);
+        }
+
+        private void onOpenTab(String tab) {
+            new CounterKeys(this.app)
+                    .withTab(tab)
+                    .flip();
+        }
+
+        private void onReplaceTab(String tab) {
+            new CounterKeys(this.app)
+                    .withTab(tab)
+                    .flipReplacing();
         }
 
         private void onShowLocale() {

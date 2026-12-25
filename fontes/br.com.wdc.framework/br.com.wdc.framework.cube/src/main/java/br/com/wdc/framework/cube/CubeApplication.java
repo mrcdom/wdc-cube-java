@@ -799,6 +799,29 @@ public abstract class CubeApplication {
 		// no address to publish
 	}
 
+	/** The next address published takes the place of the history's current entry; see {@link #replaceHistoryEntry}. */
+	private volatile boolean historyReplace;
+
+	/**
+	 * The next address the application publishes takes the place of the current entry of the history, instead of adding
+	 * one: a form that saves and goes elsewhere, a dialog closed, a tab switched. A presenter calls it in an action
+	 * before the address changes ({@link CubeKeys#flipReplacing} for a navigation); the address is published at the end
+	 * of the action or of the navigation, a redirect inside it included. Where the host keeps no history it is nothing.
+	 */
+	public void replaceHistoryEntry() {
+		this.historyReplace = true;
+	}
+
+	/**
+	 * Whether the address being published takes the place of the current entry ({@link #replaceHistoryEntry}), and
+	 * forgets it: the host's {@link #updateHistory} asks it once per publication.
+	 */
+	public boolean takeHistoryReplace() {
+		var replace = this.historyReplace;
+		this.historyReplace = false;
+		return replace;
+	}
+
 	private final ClientStorage inMemorySession = new InMemoryClientStorage();
 
 	private final ClientStorage inMemoryPersistent = new InMemoryClientStorage();

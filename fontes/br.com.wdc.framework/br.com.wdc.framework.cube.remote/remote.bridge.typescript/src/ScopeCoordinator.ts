@@ -280,7 +280,7 @@ export class ScopeCoordinator {
   reloadPage: () => void = () => globalThis.location.reload()
 
   /** Applies the scopes the host sent: a patch (`"~": true`) is merged into what the view has, any other replaces it. */
-  applyScopes(scopes: { "#": string; "~"?: boolean }[]) {
+  applyScopes(scopes: { "#": string; "~"?: boolean; [field: string]: unknown }[]) {
     for (const scope of scopes) {
       if (!scope?.["#"]) {
         continue

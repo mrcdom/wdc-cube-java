@@ -276,6 +276,8 @@ public class StoreTeaVMApplication extends StoreApplication {
 
         // Sync browser URL hash with signed intent
         try {
+            // the mark is taken with this address, whether it changed or not
+            var replace = this.takeHistoryReplace();
             var intent = this.newIntent();
             var intentStr = intent.toString();
             if (intentStr.equals(this.getFragment())) {
@@ -285,7 +287,12 @@ public class StoreTeaVMApplication extends StoreApplication {
             this.setFragment(intentStr);
             if (!navigatingFromBrowser) {
                 var signedUrl = intentSigner.sign(intentStr);
-                pushState("#" + signedUrl);
+                if (replace) {
+                    // in the place of the current entry, or back to the entry before when it is that address
+                    replaceStateOrBack("#" + signedUrl);
+                } else {
+                    pushState("#" + signedUrl);
+                }
                 // Persists the intent for restoration on the next launch (Tauri native).
                 // In the browser the hash already covers this; here it is redundant but harmless.
                 if (!intentStr.isBlank() && !intentStr.startsWith("login")) {
@@ -317,6 +324,10 @@ public class StoreTeaVMApplication extends StoreApplication {
         }
 
         var location = intentSigner.stripSignature(hash);
+        if (location.equals(this.getFragment())) {
+            // the page's own step back (replaceStateOrBack): the application is there already
+            return;
+        }
         // one action at a time: Back during a slow action waits for it, instead of navigating under it
         new Thread(() -> this.runAction(() -> {
             this.navigatingFromBrowser = true;
@@ -330,8 +341,14 @@ public class StoreTeaVMApplication extends StoreApplication {
         })).start();
     }
 
-    @JSBody(params = "url", script = "history.pushState(null, '', url);")
+    @JSBody(params = "url", script = "history.pushState({ before: location.hash }, '', url);")
     private static native void pushState(String url);
+
+    @JSBody(params = "url", script = ""
+            + "var state = history.state;"
+            + " if (state && state.before === url) { history.back(); }"
+            + " else { history.replaceState(state, '', url); }")
+    private static native void replaceStateOrBack(String url);
 
     @JSBody(params = {}, script = "return window.location.hash || '';")
     private static native String getLocationHash();

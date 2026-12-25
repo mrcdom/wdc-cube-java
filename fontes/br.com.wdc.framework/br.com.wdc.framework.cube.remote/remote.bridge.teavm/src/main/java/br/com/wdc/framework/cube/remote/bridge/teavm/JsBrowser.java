@@ -168,6 +168,16 @@ final class JsBrowser implements Browser {
     }
 
     @Override
+    public String historyBefore() {
+        return getHistoryBefore();
+    }
+
+    @Override
+    public void back() {
+        historyBack();
+    }
+
+    @Override
     public void onPopState(Runnable listener) {
         addPopStateListener(listener::run);
     }
@@ -259,11 +269,19 @@ final class JsBrowser implements Browser {
             + " catch (e) { return null; }")
     private static native String getTimeZone();
 
-    @JSBody(params = { "hash" }, script = "history.pushState(null, '', hash);")
+    @JSBody(params = { "hash" }, script = "history.pushState({ before: location.hash }, '', hash);")
     private static native void historyPushState(String hash);
 
-    @JSBody(params = { "hash" }, script = "history.replaceState(null, '', hash);")
+    @JSBody(params = { "hash" }, script = "history.replaceState(history.state, '', hash);")
     private static native void historyReplaceState(String hash);
+
+    @JSBody(params = {}, script = ""
+            + "var state = history.state;"
+            + " return state && typeof state.before === 'string' ? state.before : null;")
+    private static native String getHistoryBefore();
+
+    @JSBody(params = {}, script = "history.back();")
+    private static native void historyBack();
 
     @JSBody(params = {}, script = "location.reload();")
     private static native void reloadPage();

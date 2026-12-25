@@ -13,11 +13,16 @@ import {
 } from "./constants"
 
 /** A message from the host, after the handshake (docs/bridge-skeleton-protocol.md §9). */
+/** A timer's handle, as the runtime's `setTimeout` gives it; `0` for none. */
+type Timer = ReturnType<typeof globalThis.setTimeout> | 0
+
 type HostMessage = {
   requestId?: number
   storage?: Record<string, unknown>
   uri?: string
-  scopes?: { "#": string; "~"?: boolean }[]
+  /** The address takes the place of the history's current entry, as the application asked. */
+  uriReplace?: boolean
+  scopes?: { "#": string; "~"?: boolean; [field: string]: unknown }[]
   pending?: boolean
   releasedViews?: string[]
   activeViews?: string[]
@@ -45,10 +50,10 @@ export class FlushRequestContext {
   lastSentRequestId = -1
   requestCount = 0
   lastProcessedId = -1
-  keepAliveHandler = 0
-  pendingKeepAlive = 0
-  private submittingTimer = 0
-  private submittingTimeout = 0
+  keepAliveHandler: Timer = 0
+  pendingKeepAlive: Timer = 0
+  private submittingTimer: Timer = 0
+  private submittingTimeout: Timer = 0
   private readonly userRequestIds = new Set<number>()
   /**
    * The step of the user's each message came in: `in` while one runs (an action's progress), `ends` for the message that
@@ -88,7 +93,7 @@ export class FlushRequestContext {
    */
   private held: HostMessage[] | null = null
   /** Ends the hold when the message that says the loads are answered does not come in time. */
-  private holdTimer = 0
+  private holdTimer: Timer = 0
 
   constructor(app: ScopeCoordinator) {
     this.app = app
@@ -532,8 +537,11 @@ export class FlushRequestContext {
       app.path = response.uri
       // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every address
       // of a step after the one that made its entry (an action's progress, and then its answer): one entry per step
-      const replace = back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
-      if (showAddress(response.uri, replace) && step !== undefined) {
+      // and so does an address the application said replaces the entry, which goes back to the entry before when it is
+      // that address (a dialog opened from a list and closed)
+      const asked = response.uriReplace === true && back === null
+      const replace = asked || back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
+      if (showAddress(response.uri, replace, asked) && step !== undefined) {
         this.stepAddressShown = true
       }
       app.firstAddressDue = false
@@ -658,21 +666,33 @@ export class FlushRequestContext {
   }
 }
 
+/** What the bridge keeps in each entry it makes: the address of the entry before it. */
+type EntryState = { before?: string }
+
 /**
  * Shows `uri` as the page's address. The page's first one and the answer to a Back or Forward take the place of the
  * browser's entry (`replace`): the first would otherwise leave behind the address the page was opened at, which Back
- * would revisit, and the answer to a Back is the entry the browser is at. Any other address is a new entry; the
- * address the page is at already, none. Whether the address changed.
+ * would revisit, and the answer to a Back is the entry the browser is at. Any other address is a new entry, which
+ * keeps the address of the entry before it; the address the page is at already, none. An address that replaces the
+ * entry as the application asked (`stepBack`) and is the entry before goes back to it instead: Back from there does not
+ * come to the entry left. The `popstate` of that Back tells the host nothing, since it is at that address already.
+ * Whether the address changed.
  */
-function showAddress(uri: string, replace: boolean): boolean {
+function showAddress(uri: string, replace: boolean, stepBack: boolean): boolean {
   const hash = `#${uri}`
   if (globalThis.location.hash === hash) {
     return false
   }
   if (replace) {
-    globalThis.history.replaceState(null, "", hash)
+    const state = globalThis.history.state as EntryState | null
+    if (stepBack && state?.before === hash) {
+      globalThis.history.back()
+    } else {
+      globalThis.history.replaceState(state, "", hash)
+    }
   } else {
-    globalThis.history.pushState(null, "", hash)
+    const state: EntryState = { before: globalThis.location.hash }
+    globalThis.history.pushState(state, "", hash)
   }
   return true
 }

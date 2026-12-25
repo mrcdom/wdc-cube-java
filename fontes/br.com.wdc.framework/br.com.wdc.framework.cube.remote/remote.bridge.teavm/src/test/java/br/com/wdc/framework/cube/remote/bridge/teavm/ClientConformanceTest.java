@@ -135,6 +135,9 @@ public class ClientConformanceTest {
             if (harness.entriesAdded() != entries) {
                 throw new AssertionError("expected " + entries + " entries added, were " + harness.entriesAdded());
             }
+            if (address.get("at") instanceof Number at && harness.historyAt() != at.intValue()) {
+                throw new AssertionError("expected the tab at " + at + ", was at " + harness.historyAt());
+            }
         } else if (step.containsKey("back")) {
             harness.back();
         } else if (step.get("expectReload") instanceof Boolean reload) {

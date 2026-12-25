@@ -278,6 +278,8 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
 
         // Sync browser URL hash with current MVP intent (signed)
         try {
+            // the mark is taken with this address, whether it changed or not
+            var replace = this.takeHistoryReplace();
             var intent = this.newIntent();
             var intentStr = intent.toString();
             if (intentStr.equals(this.getFragment())) {
@@ -288,10 +290,16 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
             if (!navigatingFromBrowser.get()) {
                 var signedUrl = intentSigner.sign(intentStr);
                 this.keepUnder(signedUrl);
+                // a marked address takes the place of the current entry, or goes back to the entry before when it is
+                // that address
+                var script = replace
+                        ? "var url = '#' + $0, state = history.state;"
+                                + " if (state && state.before === url) { history.back(); }"
+                                + " else { history.replaceState(state, '', url); }"
+                        : "history.pushState({ before: location.hash }, '', '#' + $0)";
                 Optional.ofNullable(this.ui).ifPresent(currentUi -> {
                     currentUi.access(() -> {
-                        currentUi.getPage().executeJs(
-                                "history.pushState(null, '', '#' + $0)", signedUrl);
+                        currentUi.getPage().executeJs(script, signedUrl);
                     });
                 });
             }
@@ -317,6 +325,11 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         }
 
         var location = intentSigner.stripSignature(signedLocation);
+        if (location.equals(this.getFragment())) {
+            // the page's own step back: the application is there already
+            this.keepUnder(signedLocation);
+            return;
+        }
         this.navigatingFromBrowser.set(true);
         try {
             this.flip(location);

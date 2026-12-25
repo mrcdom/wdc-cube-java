@@ -86,7 +86,7 @@ Web Crypto exists only in secure contexts (HTTPS or localhost); over plain HTTP 
 
 Every message carries `requestId`. The page numbers its requests from `0` (a reload starts again: nothing is kept in the tab for it); the host answers with the last one it ran, and the page drops its queue up to there and sends the rest again on the next socket. The keep-alive is the browser view's event `2` (`ON_KEEP_ALIVE`), a request of its own.
 
-The host's `uri` is the page's hash: the page's first address and the answer to a Back or Forward take the place of the browser's entry (`replaceState`), any other is a new entry (`pushState`), and the address the page is at adds none. While a Back waits for its answer, an address that answers an earlier request (the answer to a handshake) changes nothing.
+The host's `uri` is the page's hash: the page's first address and the answer to a Back or Forward take the place of the browser's entry (`replaceState`), any other is a new entry (`pushState`), and the address the page is at adds none. An address with `"uriReplace": true` takes the place of the entry, or goes back to the entry before when it is that one (each new entry keeps the address it was made from in `history.state.before`); the host is told nothing of that Back (ADR 0102). While a Back waits for its answer, an address that answers an earlier request (the answer to a handshake) changes nothing.
 
 ## Tests
 

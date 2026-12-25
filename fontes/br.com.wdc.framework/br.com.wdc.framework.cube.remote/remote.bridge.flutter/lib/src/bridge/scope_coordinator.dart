@@ -228,13 +228,19 @@ class ScopeCoordinator {
   /// Shows [uri], the host's address, as the page's: the first one of the
   /// page and the answer to a Back or Forward ([replace]) take the place of
   /// the browser's entry, any other is a new entry, and the address the page
-  /// is at already adds none. Answers whether the browser's address changed.
-  bool showAddress(String uri, {required bool replace}) {
+  /// is at already adds none. An address the host marks to replace the entry
+  /// ([stepBack]) goes back one entry instead when it is the address of the
+  /// entry before: no two entries for the same destination; the Back that
+  /// brings finds the page at its path and sends nothing. Answers whether the
+  /// browser's address changed.
+  bool showAddress(String uri, {required bool replace, bool stepBack = false}) {
     path = uri;
     final history = this.history;
     var changed = false;
     if (history != null && history.address != uri) {
-      if (replace) {
+      if (stepBack && history.before == uri) {
+        history.back();
+      } else if (replace) {
         history.replace(uri);
       } else {
         history.push(uri);

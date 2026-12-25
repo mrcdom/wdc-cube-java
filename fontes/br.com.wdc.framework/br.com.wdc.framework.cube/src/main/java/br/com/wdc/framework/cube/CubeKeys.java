@@ -54,4 +54,13 @@ public abstract class CubeKeys<A extends CubeApplication> {
     public boolean flip() {
         return app.flip(place, intent);
     }
+
+    /**
+     * {@link #flip()}, its address taking the place of the history's current entry instead of adding one
+     * ({@link CubeApplication#replaceHistoryEntry}): a form that saves and goes elsewhere, a dialog closed.
+     */
+    public boolean flipReplacing() {
+        app.replaceHistoryEntry();
+        return app.flip(place, intent);
+    }
 }

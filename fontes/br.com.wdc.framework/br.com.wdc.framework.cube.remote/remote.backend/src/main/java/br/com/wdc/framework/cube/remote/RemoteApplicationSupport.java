@@ -135,6 +135,12 @@ public class RemoteApplicationSupport {
     private volatile String address;
     /** The publications the last message that carried the address had seen; under the write lock. */
     private long sentPublications;
+    /**
+     * The last publication whose address takes the place of the history's current entry
+     * ({@link CubeApplication#replaceHistoryEntry}): a message that carries a publication up to it, and after the one
+     * the last message carried, says so ({@code uriReplace}).
+     */
+    private volatile long replacingPublication;
     private int instanceIdGen = 1;
 
     private final ReentrantLock lock = new ReentrantLock();
@@ -485,7 +491,11 @@ public class RemoteApplicationSupport {
         }
         this.address = address;
         // one writer: the turn of the actions
-        this.publications = this.publications + 1;
+        var publication = this.publications + 1;
+        if (cubeApp.takeHistoryReplace()) {
+            this.replacingPublication = publication;
+        }
+        this.publications = publication;
     }
 
     /** The address was published, or changed, since the last message that carried it. */
@@ -1211,8 +1221,13 @@ public class RemoteApplicationSupport {
             if (currentFragment != null
                     && (published != this.sentPublications || !currentFragment.equals(this.lastSentFragment))) {
                 this.lastSentFragment = currentFragment;
+                var replacing = this.replacingPublication;
+                var replaces = replacing > this.sentPublications && replacing <= published;
                 this.sentPublications = published;
                 json.name("uri").value(currentFragment);
+                if (replaces) {
+                    json.name("uriReplace").value(true);
+                }
             }
 
             // Loads still on their way (the screen's Delivery calls): more is coming, then the message that says not
