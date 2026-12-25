@@ -11,6 +11,8 @@ import java.util.Set;
 
 import org.teavm.jso.JSObject;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
+
 /**
  * Manages the WebSocket connection, the request queue, the keep-alive and the submitting state (the conformance
  * fixtures' README, {@code conformance/README.md}).
@@ -97,6 +99,8 @@ public class FlushRequestContext {
     private boolean firstMessageDue;
     /** What the page keeps, ciphered with the connection key, for the first message after the handshake. */
     private Map<String, Object> storageForTheHost;
+    /** The language and time zone the last message told on this connection; {@code null} before the first. */
+    private ClientLocale localeSent;
 
     public FlushRequestContext(ScopeCoordinator app) {
         this.app = app;
@@ -210,15 +214,47 @@ public class FlushRequestContext {
         });
     }
 
+    /**
+     * Tells the host the page's language and time zone in the first message after the handshake, and again when either
+     * changed since; values the page does not know are left out, and so is the field.
+     */
+    private void addLocale(Map<String, Object> requestObj) {
+        ClientLocale told = null;
+        try {
+            told = app.locale.get();
+        } catch (RuntimeException e) {
+            app.browser.warn("The page's language and time zone could not be read: " + e);
+        }
+        if (told == null) {
+            told = ClientLocale.UNKNOWN;
+        }
+        if (told.equals(localeSent)) {
+            return;
+        }
+        localeSent = told;
+        var locale = new LinkedHashMap<String, Object>();
+        if (told.language() != null) {
+            locale.put("language", told.language());
+        }
+        if (told.timeZone() != null) {
+            locale.put("timeZone", told.timeZone());
+        }
+        if (!locale.isEmpty()) {
+            requestObj.put("locale", locale);
+        }
+    }
+
     private void send(Map<String, Object> requestObj, long lastId) {
         lastSentRequestId = lastId;
         if (firstMessageDue) {
             firstMessageDue = false;
+            localeSent = null;
             if (storageForTheHost != null) {
                 requestObj.put("storage", storageForTheHost);
                 storageForTheHost = null;
             }
         }
+        addLocale(requestObj);
         socket.send(JsonParser.stringify(requestObj));
         if (!userRequestIds.isEmpty()) {
             setSubmitting(true);

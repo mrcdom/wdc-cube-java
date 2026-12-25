@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.Timer;
 import java.util.TimerTask;
 
@@ -16,6 +17,7 @@ import com.codename1.io.NetworkManager;
 import com.codename1.io.Preferences;
 import com.codename1.io.WebSocket;
 import com.codename1.io.WebSocketState;
+import com.codename1.l10n.L10NManager;
 import com.codename1.ui.CN;
 
 /**
@@ -151,6 +153,8 @@ public final class BridgeSession {
     private boolean helloAnswered;
     /** Whether the next message goes with the client storage: the first after an answered handshake (EDT). */
     private boolean storageDue;
+    /** The language and time zone the last message told on this connection, as {@code language|timeZone}. */
+    private String localeSent;
     /** Whether the page started again for a refused session (4001) and no handshake was answered since. */
     private boolean reloadedForSession;
     private volatile boolean outdated;
@@ -408,13 +412,60 @@ public final class BridgeSession {
         }
         if (storageDue) {
             storageDue = false;
+            localeSent = null;
             Map<String, Object> storage = clientStorage.bootstrap(crypto);
             if (!storage.isEmpty()) {
                 msg.put("storage", storage);
             }
         }
+        addLocale(msg);
         // a message that does not go out stays in the queue: the next handshake's answer sends it again
         trySend(w, msg, crypto);
+    }
+
+    /**
+     * Tells the host the device's language and time zone in the first message after the handshake, and again when
+     * either changed since; a value the device does not give is left out, and so is the field.
+     */
+    private void addLocale(Map<String, Object> msg) {
+        String language = deviceLanguage();
+        String timeZone = deviceTimeZone();
+        String key = (language == null ? "" : language) + "|" + (timeZone == null ? "" : timeZone);
+        if (key.equals(localeSent)) {
+            return;
+        }
+        localeSent = key;
+        if (language == null && timeZone == null) {
+            return;
+        }
+        Map<String, Object> locale = new HashMap<>();
+        if (language != null) {
+            locale.put("language", language);
+        }
+        if (timeZone != null) {
+            locale.put("timeZone", timeZone);
+        }
+        msg.put("locale", locale);
+    }
+
+    /** The device's language as a BCP 47 tag ({@code pt-BR}); {@code null} when it gives none. */
+    private static String deviceLanguage() {
+        try {
+            String locale = L10NManager.getInstance().getLocale();
+            return locale == null || locale.trim().length() == 0 ? null : locale.replace('_', '-');
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The device's time zone ({@code America/Sao_Paulo}); {@code null} when it gives none. */
+    private static String deviceTimeZone() {
+        try {
+            String id = TimeZone.getDefault().getID();
+            return id == null || id.trim().length() == 0 ? null : id;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The host does not speak this client's protocol: nothing more goes out, and the shell is told once (EDT). */

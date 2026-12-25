@@ -106,5 +106,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0098](0098-a-child-presenter-takes-care-of-a-segment-with-state-of-its-own.md) | A child presenter takes care of a segment with state of its own | Accepted |
 | [0099](0099-the-typescript-bridge-has-a-solid-side-and-its-packages-are-named-for-this-port.md) | The TypeScript bridge has a Solid side, and its packages are named for this port | Accepted |
 | [0100](0100-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-message-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a message has plural and select | Accepted |
+| [0101](0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md) | The client tells its language and time zone, and the application has a clock | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

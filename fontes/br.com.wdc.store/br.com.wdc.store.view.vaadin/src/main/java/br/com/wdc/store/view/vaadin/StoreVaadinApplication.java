@@ -18,6 +18,7 @@ import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.storage.ClientStorage;
@@ -109,6 +110,16 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         this.i18n = new I18n(localeOf(ui));
         this.cache = cacheOf(VaadinSession.getCurrent());
         this.getClientAddress();
+        // the browser's language now, and its time zone once the page tells it
+        var locale = localeOf(ui);
+        if (locale != null) {
+            this.setClientLocale(new ClientLocale(locale.toLanguageTag(), null));
+        }
+        if (ui != null && ui.getPage() != null) {
+            ui.getPage()
+                    .retrieveExtendedClientDetails(details -> this.setClientLocale(new ClientLocale(null,
+                            details.getTimeZoneId())));
+        }
     }
 
     /** The applications kept for {@code session}; {@code null} when there is no session or it keeps none. */

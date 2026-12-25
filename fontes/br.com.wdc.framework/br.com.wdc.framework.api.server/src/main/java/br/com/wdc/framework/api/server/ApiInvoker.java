@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.domain.exception.AccessDeniedException;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
@@ -43,12 +44,23 @@ public final class ApiInvoker {
     private final Supplier<TransactionService> transactions;
     private final ApiAuthenticator authenticator;
     private final Map<ActionContract<?, ?, ?>, ApiImpl<Object, Object>> implementations;
+    private volatile ApiLocales locales = ApiLocales.DEFAULT;
 
     ApiInvoker(Supplier<TransactionService> transactions, ApiAuthenticator authenticator,
             Map<ActionContract<?, ?, ?>, ApiImpl<Object, Object>> implementations) {
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.authenticator = Objects.requireNonNull(authenticator, "authenticator");
         this.implementations = implementations;
+    }
+
+    /** The languages the server answers in, and its defaults: {@link ApiLocales#DEFAULT} until it is given its own. */
+    public ApiLocales locales() {
+        return locales;
+    }
+
+    /** What makes the language and the time zone of each call from what its client tells. */
+    public void setLocales(ApiLocales locales) {
+        this.locales = Objects.requireNonNull(locales, "locales");
     }
 
     /**
@@ -76,7 +88,28 @@ public final class ApiInvoker {
      * @see #invoke(ActionContract, Object, SecurityContext, String)
      */
     public Answer invoke(ActionContract<?, ?, ?> contract, Object action, String accessToken, String clientAddress) {
-        return invoke(contract, action, callerOf(accessToken), clientAddress);
+        return invoke(contract, action, callerOf(accessToken), clientAddress, ClientLocale.UNKNOWN);
+    }
+
+    /**
+     * Runs the action for the user of {@code accessToken} ({@link #callerOf}), with the language and time zone the
+     * client told.
+     *
+     * @see #invoke(ActionContract, Object, SecurityContext, String, ClientLocale)
+     */
+    public Answer invoke(ActionContract<?, ?, ?> contract, Object action, String accessToken, String clientAddress,
+            ClientLocale told) {
+        return invoke(contract, action, callerOf(accessToken), clientAddress, told);
+    }
+
+    /**
+     * Runs the action in the server's default language and time zone.
+     *
+     * @see #invoke(ActionContract, Object, SecurityContext, String, ClientLocale)
+     */
+    public Answer invoke(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
+            String clientAddress) {
+        return invoke(contract, action, caller, clientAddress, ClientLocale.UNKNOWN);
     }
 
     /**
@@ -89,12 +122,14 @@ public final class ApiInvoker {
      * @param clientAddress the address of whoever called: over REST, the client's (behind a trusted proxy, the one it
      *                      tells); in the same process, the one the application gives its runner, {@code null}
      *                      for none
+     * @param told          the language and time zone the client told ({@code Accept-Language} and
+     *                      {@value Api#TIME_ZONE_HEADER} over REST); {@link #locales()} makes the call's of them
      * @return the answer: its body, the headers the implementation put, and how long it took
      * @throws ApiException an expected failure, as the class tells; {@link Api.Error#SESSION_EXPIRED} for an action
      *                      that is not public called without a user
      */
     public Answer invoke(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
-            String clientAddress) {
+            String clientAddress, ClientLocale told) {
         if (caller == null && !contract.isPublic()) {
             throw new ApiException(Api.Error.SESSION_EXPIRED);
         }
@@ -102,7 +137,7 @@ public final class ApiInvoker {
         if (implementation == null) {
             throw new IllegalStateException(contract + " has no implementation");
         }
-        var context = new ApiContext(contract.isPublic() ? null : caller, clientAddress);
+        var context = new ApiContext(contract.isPublic() ? null : caller, clientAddress, locales, told);
         var started = System.nanoTime();
         try {
             Object body;

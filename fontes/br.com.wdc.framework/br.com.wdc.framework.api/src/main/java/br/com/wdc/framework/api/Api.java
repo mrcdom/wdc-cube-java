@@ -89,6 +89,12 @@ public final class Api {
      */
     public static final String CLIENT_ID_HEADER = "X-Client-Id";
 
+    /**
+     * The header of the client's time zone, an IANA id ({@code America/Sao_Paulo}) or an offset ({@code -03:00}), sent
+     * with {@code Accept-Language}: what the action shows, its "today", is in the client's.
+     */
+    public static final String TIME_ZONE_HEADER = "X-Time-Zone";
+
     /** The longest {@value #CLIENT_ID_HEADER} and {@value #REQUEST_ID_HEADER} a server accepts (a UUID has 36 characters). */
     public static final int CLIENT_ID_MAX_LENGTH = 64;
 

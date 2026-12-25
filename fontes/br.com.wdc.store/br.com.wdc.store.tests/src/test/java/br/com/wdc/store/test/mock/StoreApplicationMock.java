@@ -51,12 +51,12 @@ public class StoreApplicationMock extends StoreApplication {
 
     /** The presenters run the store's actions as the test environment that runs gives them. */
     public StoreApplicationMock() {
-        super((session, clientAddress) -> TestEnvironment.actions(session));
+        super((session, clientAddress, locale) -> TestEnvironment.actions(session));
     }
 
     /** The presenters run the store's actions through {@code actionsOf}. */
     public StoreApplicationMock(Function<ApiSession, ActionRunner> actionsOf) {
-        super((session, clientAddress) -> actionsOf.apply(session));
+        super((session, clientAddress, locale) -> actionsOf.apply(session));
     }
 
     /** The presenters run the store's actions through {@code actionsOf}, given the application's client address. */

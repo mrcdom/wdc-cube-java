@@ -14,6 +14,8 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
+
 /**
  * Runs every client fixture of {@code conformance/client/} against this bridge, on the JVM: the protocol's code — the
  * {@link ScopeCoordinator}, its {@link FlushRequestContext} and {@link ReconnectController} — runs as the TeaVM page
@@ -66,13 +68,20 @@ public class ClientConformanceTest {
         }
     }
 
+    private static ClientLocale localeOf(Map<?, ?> told) {
+        return new ClientLocale((String) told.get("language"), (String) told.get("timeZone"));
+    }
+
     @SuppressWarnings("unchecked")
     private static void run(Map<String, Object> step, ClientHarness harness, FixtureMatcher matcher) {
         if (step.get("start") instanceof Map<?, ?> start) {
             var kept = start.get("kept") instanceof Map<?, ?> k ? (Map<String, Map<String, String>>) k : Map.<String, Map<String, String>>of();
             // a page without Web Crypto (plain HTTP) loads the pure JS fallback, with the same parameters: its session
             // is secured as any other
+            harness.locale = start.get("locale") instanceof Map<?, ?> told ? localeOf(told) : ClientLocale.UNKNOWN;
             harness.start((String) start.get("hash"), Boolean.TRUE.equals(start.get("keyPairFails")), kept);
+        } else if (step.get("setLocale") instanceof Map<?, ?> told) {
+            harness.locale = localeOf(told);
         } else if (step.containsKey("expectSent")) {
             var sent = harness.nextSent();
             if (sent == null) {

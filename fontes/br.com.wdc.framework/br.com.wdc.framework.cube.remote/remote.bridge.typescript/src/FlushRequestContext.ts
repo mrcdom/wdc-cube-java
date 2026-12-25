@@ -71,6 +71,11 @@ export class FlushRequestContext {
    * or a keep-alive, and carries what the page keeps (`storage`).
    */
   private firstMessageDue = false
+  /**
+   * The language and time zone the last message told, as `language|timeZone`, on this connection; `null` before the
+   * first message after the handshake, which always tells them.
+   */
+  private localeSent: string | null = null
   /** The page stopped (refused version, session taken over, no secure channel): nothing goes out, no reconnection. */
   outdated = false
   /** Incoming messages, handled one at a time, in order (the handshake answer is asynchronous). */
@@ -187,13 +192,37 @@ export class FlushRequestContext {
     this.lastSentRequestId = requestObj.requestId as number
     if (this.firstMessageDue) {
       this.firstMessageDue = false
+      this.localeSent = null
       if (storage) {
         requestObj.storage = storage
       }
     }
+    this.addLocale(requestObj)
     socket.send(JSON.stringify(requestObj))
     if (this.userRequestIds.size > 0) {
       this.startSubmitting()
+    }
+  }
+
+  /**
+   * Tells the host the page's language and time zone in the first message after the handshake, and again when either
+   * changed since the last message told them; values the page does not know are left out, and so is the field.
+   */
+  private addLocale(requestObj: Record<string, unknown>) {
+    let told: { language?: string; timeZone?: string } = {}
+    try {
+      told = this.app.locale() ?? {}
+    } catch (error) {
+      CAUTHED(error)
+    }
+    const locale: Record<string, string> = {}
+    if (typeof told.language === "string" && told.language.trim() !== "") locale.language = told.language
+    if (typeof told.timeZone === "string" && told.timeZone.trim() !== "") locale.timeZone = told.timeZone
+    const key = (locale.language ?? "") + "|" + (locale.timeZone ?? "")
+    if (key === this.localeSent) return
+    this.localeSent = key
+    if (key !== "|") {
+      requestObj.locale = locale
     }
   }
 

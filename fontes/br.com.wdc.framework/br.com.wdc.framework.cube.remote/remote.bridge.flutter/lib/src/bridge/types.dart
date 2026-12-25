@@ -26,6 +26,33 @@ class SecretValue {
   String toString() => 'SecretValue(***)';
 }
 
+/// The client's language (a BCP 47 tag) and time zone (an IANA zone, or an
+/// offset such as `-03:00`); a value the client does not know is `null`.
+class ClientLocale {
+  final String? language;
+  final String? timeZone;
+
+  const ClientLocale({this.language, this.timeZone});
+
+  /// Neither value known.
+  static const unknown = ClientLocale();
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClientLocale &&
+      other.language == language &&
+      other.timeZone == timeZone;
+
+  @override
+  int get hashCode => Object.hash(language, timeZone);
+
+  @override
+  String toString() => 'ClientLocale($language, $timeZone)';
+}
+
+/// Reads the language and time zone the client tells the host.
+typedef LocaleReader = ClientLocale Function();
+
 /// Makes the ephemeral key pair of a connection.
 typedef KeyPairMaker = AsymmetricKeyPair<ECPublicKey, ECPrivateKey> Function();
 
@@ -56,6 +83,10 @@ class CoordinatorConfig {
   /// absent. A failure stops the client: it cannot speak protocol 2.
   final KeyPairMaker? newKeyPair;
 
+  /// The language and time zone the client tells the host, read before each
+  /// message; the platform's when absent.
+  final LocaleReader? locale;
+
   const CoordinatorConfig({
     required this.appId,
     required this.baseWebSocketUrl,
@@ -65,5 +96,6 @@ class CoordinatorConfig {
     this.history,
     this.connectChannel,
     this.newKeyPair,
+    this.locale,
   });
 }

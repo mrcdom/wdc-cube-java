@@ -15,6 +15,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiErrorBody;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.domain.security.SecurityContext;
 
@@ -157,7 +158,10 @@ public final class ApiDispatcher {
     private ApiResponse answer(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
             ApiRequest request) {
         try {
-            var answer = invoker.invoke(contract, action, caller, request.clientAddress());
+            var told = new ClientLocale(request.header()
+                    .apply("Accept-Language"), request.header()
+                            .apply(Api.TIME_ZONE_HEADER));
+            var answer = invoker.invoke(contract, action, caller, request.clientAddress(), told);
             var headers = new LinkedHashMap<String, String>(answer.headers());
             headers.putAll(NO_STORE);
             headers.put(ApiTiming.SERVER_TIMING_HEADER, ApiTiming.serverTimingOf(answer.time()));

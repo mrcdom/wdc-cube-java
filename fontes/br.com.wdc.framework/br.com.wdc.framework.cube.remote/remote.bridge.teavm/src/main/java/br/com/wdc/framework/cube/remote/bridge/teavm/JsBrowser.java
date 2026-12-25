@@ -148,6 +148,16 @@ final class JsBrowser implements Browser {
     }
 
     @Override
+    public String language() {
+        return getLanguage();
+    }
+
+    @Override
+    public String timeZone() {
+        return getTimeZone();
+    }
+
+    @Override
     public void pushHash(String hash) {
         historyPushState(hash);
     }
@@ -240,6 +250,14 @@ final class JsBrowser implements Browser {
 
     @JSBody(params = {}, script = "return location.hash || '';")
     private static native String getLocationHash();
+
+    @JSBody(params = {}, script = "return (typeof navigator !== 'undefined' && navigator.language) || null;")
+    private static native String getLanguage();
+
+    @JSBody(params = {}, script = ""
+            + "try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }"
+            + " catch (e) { return null; }")
+    private static native String getTimeZone();
 
     @JSBody(params = { "hash" }, script = "history.pushState(null, '', hash);")
     private static native void historyPushState(String hash);

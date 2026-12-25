@@ -12,6 +12,11 @@ import static org.junit.Assert.fail;
 
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +53,7 @@ import br.com.wdc.framework.api.server.sample.ItemError;
 import br.com.wdc.framework.api.server.sample.ItemImageQuery;
 import br.com.wdc.framework.api.server.sample.ItemQuery;
 import br.com.wdc.framework.api.server.sample.ItemSearch;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.domain.exception.OfflineException;
 import br.com.wdc.framework.domain.security.SecurityContext;
 import br.com.wdc.framework.domain.transaction.TransactionService;
@@ -70,11 +76,14 @@ public class ApiRoundTripTest {
 
     private ApiRegistry registry;
     private ApiDispatcher dispatcher;
+    /** The context the last call of {@link ItemQuery} or {@link ItemImageQuery} ran with. */
+    private volatile ApiContext lastContext;
 
     @Before
     public void setUp() {
         registry = new ApiRegistry(this::transactions, this::resolve)
                 .register(ItemQuery.CONTRACT, (action, context) -> {
+                    lastContext = context;
                     if (action.itemId() == 7L) {
                         throw new ApiException(ItemError.DUPLICATE); // a failure ItemQuery does not declare
                     }
@@ -109,6 +118,7 @@ public class ApiRoundTripTest {
                     return null;
                 })
                 .register(ItemImageQuery.CONTRACT, (action, context) -> {
+                    lastContext = context;
                     assertNull("a public action called without a session has no user", context.user());
                     return ("image-" + action.itemId()).getBytes(StandardCharsets.UTF_8);
                 });
@@ -334,6 +344,91 @@ public class ApiRoundTripTest {
         public ActionContract<?, ?, Outcome> contract() {
             return CONTRACT;
         }
+    }
+
+    // :: The client's language and time zone
+
+    private void query(ActionRunner actions) {
+        items.put(1L, new Item(1L, "x", List.of()));
+        actions.run(new ItemQuery()
+                .withItemId(1L));
+    }
+
+    private ActionRunner restTelling(ApiSession session, ClientLocale told) {
+        return new HttpActionRunner(new InMemoryTransport(), session, () -> told);
+    }
+
+    @Test
+    public void theClientsLanguageAndZone_reachTheContext_overRestAndLocally() {
+        registry.invoker()
+                .setLocales(ApiLocales.of("en-US", "pt-BR"));
+        var told = new ClientLocale("pt-BR,pt;q=0.9,en;q=0.8", "America/Sao_Paulo");
+
+        query(restTelling(ApiSession.bearer(TOKEN), told));
+        assertEquals("pt-BR", lastContext.language());
+        assertEquals(ZoneId.of("America/Sao_Paulo"), lastContext.zone());
+        assertEquals("what the server made of it", new ClientLocale("pt-BR", "America/Sao_Paulo"),
+                lastContext.locale());
+
+        query(new LocalActionRunner(registry.invoker(), ApiSession.bearer(TOKEN), false, () -> null, () -> told));
+        assertEquals("pt-BR", lastContext.language());
+        assertEquals(ZoneId.of("America/Sao_Paulo"), lastContext.zone());
+        assertEquals(LocalDate.now(ZoneId.of("America/Sao_Paulo")), lastContext.today());
+    }
+
+    @Test
+    public void aLanguageTheServerDoesNotSpeak_isItsBaseOrTheDefault() {
+        registry.invoker()
+                .setLocales(ApiLocales.of("en-US", "pt-BR"));
+
+        query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale("pt-PT", null)));
+        assertEquals("the base language", "pt-BR", lastContext.language());
+
+        query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale("fr-FR, de;q=0.5", null)));
+        assertEquals("the server's default", "en-US", lastContext.language());
+    }
+
+    @Test
+    public void withNothingTold_theServersDefaultsApply() {
+        var zone = ZoneId.of("Asia/Tokyo");
+        registry.invoker()
+                .setLocales(ApiLocales.of("en-US", "pt-BR")
+                        .withTimeZone(zone));
+
+        query(rest(ApiSession.bearer(TOKEN)));
+        assertEquals("en-US", lastContext.language());
+        assertEquals(zone, lastContext.zone());
+
+        query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale(null, "Not/AZone")));
+        assertEquals("a zone that is none", zone, lastContext.zone());
+    }
+
+    @Test
+    public void aPublicCallWithoutASession_getsTheRequestsValues() {
+        registry.invoker()
+                .setLocales(ApiLocales.of("en-US", "pt-BR"));
+
+        restTelling(ApiSession.ANONYMOUS, new ClientLocale("pt-BR", "Europe/Lisbon")).run(new ItemImageQuery()
+                .withItemId(3L));
+        assertNull(lastContext.user());
+        assertEquals("pt-BR", lastContext.language());
+        assertEquals(ZoneId.of("Europe/Lisbon"), lastContext.zone());
+    }
+
+    @Test
+    public void aFixedClock_isTheContextsInTheClientsZone() {
+        var instant = Instant.parse("2026-12-31T23:30:00Z");
+        registry.invoker()
+                .setLocales(ApiLocales.of("en-US")
+                        .withClock(Clock.fixed(instant, ZoneOffset.UTC)));
+
+        query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale(null, "America/Sao_Paulo")));
+        assertEquals(instant, lastContext.clock()
+                .instant());
+        assertEquals("still the 31st in São Paulo", LocalDate.of(2026, 12, 31), lastContext.today());
+
+        query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale(null, "Asia/Tokyo")));
+        assertEquals("already the 1st in Tokyo", LocalDate.of(2027, 1, 1), lastContext.today());
     }
 
     private static ActionRunner over(ApiTransport http, ApiSession session) {

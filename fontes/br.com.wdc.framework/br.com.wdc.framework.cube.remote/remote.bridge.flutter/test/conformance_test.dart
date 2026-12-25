@@ -142,6 +142,7 @@ class _Runner {
   /// A new page in the tab: the tab's storage stays.
   Future<void> _start(Map<String, dynamic> start) async {
     _coordinator?.onStop();
+    locale = _localeOf(start['locale'] as Map<String, dynamic>?);
     history = _FakeHistory(start['hash'] as String? ?? '');
     historyBase = history.entries.length;
     final kept = start['kept'] as Map<String, dynamic>? ?? const {};
@@ -163,6 +164,7 @@ class _Runner {
           channels.add(channel);
           return channel;
         },
+        locale: () => locale,
         newKeyPair: start['keyPairFails'] == true
             ? () => throw StateError(
                 'the key pair of the connection cannot be made',
@@ -179,9 +181,22 @@ class _Runner {
     expect(channels.length, greaterThan(before), reason: 'no socket opened');
   }
 
+  /// The page's language and time zone, as the fixture gives them; none
+  /// unless it does.
+  ClientLocale locale = ClientLocale.unknown;
+
+  static ClientLocale _localeOf(Map<String, dynamic>? told) => told == null
+      ? ClientLocale.unknown
+      : ClientLocale(
+          language: told['language'] as String?,
+          timeZone: told['timeZone'] as String?,
+        );
+
   Future<void> run(Map<String, dynamic> step) async {
     if (step.containsKey('start')) {
       await _start(step['start'] as Map<String, dynamic>);
+    } else if (step.containsKey('setLocale')) {
+      locale = _localeOf(step['setLocale'] as Map<String, dynamic>);
     } else if (step.containsKey('expectSent')) {
       final sent = await channel.nextSent(_expectTimeout);
       expect(sent, isNotNull, reason: 'the client sent nothing');
@@ -399,7 +414,8 @@ class _Runner {
           );
           if (entry.key == 'scopes') {
             _matchById(entry.value, actualMap[entry.key], field);
-          } else if (entry.key == 'releasedViews' || entry.key == 'activeViews') {
+          } else if (entry.key == 'releasedViews' ||
+              entry.key == 'activeViews') {
             expect(
               (actualMap[entry.key] as List).toSet(),
               (entry.value as List).toSet(),

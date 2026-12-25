@@ -321,6 +321,16 @@ final class FakeBrowser implements Browser {
     }
 
     @Override
+    public String language() {
+        return null;
+    }
+
+    @Override
+    public String timeZone() {
+        return null;
+    }
+
+    @Override
     public void pushHash(String hash) {
         while (tab.entries.size() > tab.index + 1) {
             tab.entries.remove(tab.entries.size() - 1);

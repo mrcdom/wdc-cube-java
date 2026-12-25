@@ -1,9 +1,11 @@
 package br.com.wdc.store.view.swt;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -20,6 +22,7 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
@@ -87,6 +90,8 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	/** The presenters run the store's actions in this process ({@link StoreApiImpls#actions}). */
 	public StoreSwtApplication(Display display, Shell shell) {
 		super(StoreApiImpls::actions);
+		// the desktop's language and time zone
+		this.setClientLocale(new ClientLocale(Locale.getDefault().toLanguageTag(), ZoneId.systemDefault().getId()));
 		this.display = display;
 		this.shell = shell;
 		this.renderTimerRunnable = ThrowingRunnable.noop();

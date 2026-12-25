@@ -43,6 +43,10 @@ class FlushRequestContext {
   /// Whether the first message after the handshake, which carries what the
   /// client keeps (`storage`), is still to go out.
   bool _storageDue = false;
+
+  /// The language and time zone the last message told on this connection;
+  /// `null` before the first.
+  ClientLocale? _localeSent;
   final Map<int, FormMapType> _requestMap = {};
   int _lastSentRequestId = -1;
   int _requestCount = 0;
@@ -166,15 +170,44 @@ class FlushRequestContext {
     if (!hasData) return;
     if (_storageDue) {
       _storageDue = false;
+      _localeSent = null;
       // Every stored value, ciphered with this connection's key.
       final storage = _buildStorage();
       if (storage.isNotEmpty) {
         requestObj['storage'] = storage;
       }
     }
+    _addLocale(requestObj);
     _channel?.sink.add(jsonEncode(requestObj));
     if (_userRequestIds.isNotEmpty) {
       _startSubmitting();
+    }
+  }
+
+  /// Tells the host the client's language and time zone in the first message
+  /// after the handshake, and again when either changed since; values the
+  /// client does not know are left out, and so is the field.
+  void _addLocale(Map<String, dynamic> requestObj) {
+    ClientLocale told;
+    try {
+      told = app.locale();
+    } catch (_) {
+      told = ClientLocale.unknown;
+    }
+    final language = (told.language?.trim().isEmpty ?? true)
+        ? null
+        : told.language;
+    final timeZone = (told.timeZone?.trim().isEmpty ?? true)
+        ? null
+        : told.timeZone;
+    final now = ClientLocale(language: language, timeZone: timeZone);
+    if (now == _localeSent) return;
+    _localeSent = now;
+    if (language != null || timeZone != null) {
+      requestObj['locale'] = {
+        if (language != null) 'language': language,
+        if (timeZone != null) 'timeZone': timeZone,
+      };
     }
   }
 

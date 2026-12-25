@@ -9,6 +9,8 @@ import java.util.Map;
 
 import javax.crypto.spec.SecretKeySpec;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
+
 /**
  * The client under test, in a tab of its own, and the host's end of its sockets: the harness plays the host. A
  * {@link #start} is a new page in the same tab (a reload); what the client sends is read as the host reads it, with
@@ -30,6 +32,9 @@ final class ClientHarness {
     private SecretKeySpec hostKey;
 
     /** Starts a page at {@code hash}, in this tab; its socket opens. */
+    /** The page's language and time zone, as the fixture gives them; none unless it does. */
+    ClientLocale locale = ClientLocale.UNKNOWN;
+
     void start(String hash, boolean keyPairFails, Map<String, Map<String, String>> kept) {
         if (page != null) {
             page.discard();
@@ -38,6 +43,7 @@ final class ClientHarness {
         tab.entries.set(tab.index, hash.isEmpty() ? "" : "#" + hash);
         page = new FakeBrowser(tab, keyPairFails);
         client = new ScopeCoordinator(page, "", tab.sessionStore, tab.persistentStore);
+        client.locale = () -> locale;
         kept.forEach((scope, entries) -> entries.forEach(storeOf(scope)::set));
         client.start();
         page.runUntilIdle();

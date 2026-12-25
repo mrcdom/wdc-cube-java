@@ -13,6 +13,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 
@@ -33,6 +34,7 @@ public final class LocalActionRunner implements ActionRunner {
     private final ApiSession session;
     private final boolean throughCodecs;
     private final Supplier<String> clientAddress;
+    private final Supplier<ClientLocale> locale;
 
     /** A runner that hands each action to its implementation as it is. */
     public LocalActionRunner(ApiInvoker invoker, ApiSession session) {
@@ -58,6 +60,16 @@ public final class LocalActionRunner implements ActionRunner {
      */
     public LocalActionRunner(ApiInvoker invoker, ApiSession session, boolean throughCodecs,
             Supplier<String> clientAddress) {
+        this(invoker, session, throughCodecs, clientAddress, () -> ClientLocale.UNKNOWN);
+    }
+
+    /**
+     * The runner of an application whose client is elsewhere: each call counted under {@code clientAddress}, and run
+     * in the language and time zone {@code locale} gives (the application's, chosen by it), both asked at each call.
+     */
+    public LocalActionRunner(ApiInvoker invoker, ApiSession session, boolean throughCodecs,
+            Supplier<String> clientAddress, Supplier<ClientLocale> locale) {
+        this.locale = Objects.requireNonNull(locale, "locale");
         this.invoker = Objects.requireNonNull(invoker, "invoker");
         this.session = Objects.requireNonNull(session, "session");
         this.throughCodecs = throughCodecs;
@@ -75,12 +87,13 @@ public final class LocalActionRunner implements ActionRunner {
 
         var token = contract.isPublic() ? null : session.accessToken();
         var address = clientAddress.get();
+        var told = locale.get();
         ApiInvoker.Answer answer;
         try {
-            answer = invoker.invoke(contract, received, token, address);
+            answer = invoker.invoke(contract, received, token, address, told);
         } catch (ApiException failure) {
             if (failure.is(Api.Error.SESSION_EXPIRED) && token != null && session.renew(token)) {
-                answer = invoker.invoke(contract, received, session.accessToken(), address);
+                answer = invoker.invoke(contract, received, session.accessToken(), address, told);
             } else {
                 throw failure;
             }
