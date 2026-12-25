@@ -4,6 +4,7 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 import '../../../wire.dart';
 import './structs/product_info.dart' show ProductInfo;
 import '../../../br/com/wdc/framework/cube/scope_error.dart' show ScopeError;
+import '../../../br/com/wdc/store/i18n/message.dart' show Message;
 
 /// What the product page draws (ProductPresenter): the product and the add-to-cart action.
 final class ProductState {
@@ -19,6 +20,8 @@ final class ProductState {
   bool? get priceEditable => wireBool(json['priceEditable']);
 
   bool? get imageEditable => wireBool(json['imageEditable']);
+
+  Message? get imageProgress => Message.of(json['imageProgress']);
 }
 
 /// Sends the events of ProductScope for the view it is bound to.

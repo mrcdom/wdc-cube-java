@@ -3,6 +3,7 @@ package br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restri
 import br.com.wdc.store.view.remote.shell.probe.store.contract.ViewContract;
 import br.com.wdc.store.view.remote.shell.probe.store.contract.ViewContract.EventSink;
 import br.com.wdc.store.view.remote.shell.probe.store.contract.br.com.wdc.framework.cube.ScopeErrorContract;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.br.com.wdc.store.i18n.MessageContract;
 import br.com.wdc.store.view.remote.shell.probe.store.contract.presenter.restricted.products.structs.ProductInfoContract;
 
 import java.util.Collections;
@@ -77,6 +78,10 @@ public final class ProductScopeContract {
 
         public Boolean imageEditable() {
             return ViewContract.Wire.bool(json.get("imageEditable"));
+        }
+
+        public MessageContract imageProgress() {
+            return MessageContract.of(json.get("imageProgress"));
         }
     }
 

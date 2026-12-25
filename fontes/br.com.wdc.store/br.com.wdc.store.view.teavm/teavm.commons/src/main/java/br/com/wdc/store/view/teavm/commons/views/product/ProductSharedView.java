@@ -60,6 +60,7 @@ public class ProductSharedView extends SharedVDomView {
         String IMAGE = "product-image";
         String IMAGE_CHANGE = "product-image-change";
         String IMAGE_CHANGE_LABEL = "product-image-change-label";
+        String IMAGE_PROGRESS = "product-image-progress";
         String ACTIONS_ROW = "product-actions-row";
         String ICON_ADD_CART = clsx(icon.BAG_PLUS, u.MR_6);
         String ERROR_VISIBLE = clsx(c.ALERT_ERROR, u.MT_12);
@@ -139,6 +140,7 @@ public class ProductSharedView extends SharedVDomView {
         final double priceValue = scope.product.get() != null ? scope.product.get().price : 0;
         var priceEditable = Boolean.TRUE.equals(scope.priceEditable.get());
         var imageEditable = Boolean.TRUE.equals(scope.imageEditable.get());
+        var imageProgress = scope.imageProgress.get();
         if (!priceEditable) {
             this.newPriceField = null;
             this.fieldPrice = Double.NaN;
@@ -198,7 +200,11 @@ public class ProductSharedView extends SharedVDomView {
                     .attr("hidden", "")
                     .on("change", changeImageListener),
                   span(Sel.IMAGE_CHANGE_LABEL).text(I18n.text(StoreMessages.PRODUCT_CHANGE_IMAGE)))
-                  .when(imageEditable))),
+                  .when(imageEditable && imageProgress == null),
+                span(Sel.IMAGE_PROGRESS)
+                  .attr("id", "product-image-progress")
+                  .text(imageProgress != null ? I18n.text(imageProgress) : "")
+                  .when(imageProgress != null))),
             // Action buttons row
             div(Sel.ACTIONS_ROW).children(
               spActionButton()

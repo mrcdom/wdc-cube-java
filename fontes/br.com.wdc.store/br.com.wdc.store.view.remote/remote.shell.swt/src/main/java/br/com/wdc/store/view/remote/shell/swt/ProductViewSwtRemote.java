@@ -51,6 +51,7 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		scope.error.set(WireMessages.errorOf(state.error()));
 		scope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));
 		scope.imageEditable.set(Boolean.TRUE.equals(state.imageEditable()));
+		scope.imageProgress.set(WireMessages.messageOf(state.imageProgress()));
 		// A product is drawn even when the host sent none: one with no fields
 		var raw = state.product();
 		var p = new ProductInfo();

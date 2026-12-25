@@ -74,20 +74,26 @@ export default class ProductView extends BaseViewClass<ProductEmitter, ProductVi
             </div>
             <div className={Sel.imageBox}>
               <img className={Sel.image} src={EndpointUtils.productImagePath(product.id)} alt={product.name} />
-              {scope.imageEditable && (
-                <label className={Sel.imageChange}>
-                  <input
-                    id="product-change-image"
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    hidden
-                    onChange={this.emitChangeImage}
-                  />
-                  <span className={Sel.imageChangeLabel}>
-                    <i className={clsx("bi bi-image", Sel.mr4)}></i>
-                    {t("product.changeImage")}
-                  </span>
-                </label>
+              {scope.imageProgress ? (
+                <span id="product-image-progress" className={Sel.imageProgress}>
+                  {tm(scope.imageProgress)}
+                </span>
+              ) : (
+                scope.imageEditable && (
+                  <label className={Sel.imageChange}>
+                    <input
+                      id="product-change-image"
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      hidden
+                      onChange={this.emitChangeImage}
+                    />
+                    <span className={Sel.imageChangeLabel}>
+                      <i className={clsx("bi bi-image", Sel.mr4)}></i>
+                      {t("product.changeImage")}
+                    </span>
+                  </label>
+                )
               )}
             </div>
           </div>

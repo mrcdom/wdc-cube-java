@@ -38,6 +38,8 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
     private IntegerField quantityElm;
     private Div priceEditElm;
     private Upload imageUploadElm;
+    /** The step the image being sent is at, below the upload. */
+    private Span imageProgressElm;
     private TextField newPriceElm;
     private Div descriptionElm;
     private String descriptionOldValue;
@@ -60,6 +62,8 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
         this.quantityElm = null;
         this.priceEditElm = null;
         this.newPriceElm = null;
+        this.imageUploadElm = null;
+        this.imageProgressElm = null;
         this.descriptionElm = null;
         this.descriptionOldValue = null;
     }
@@ -91,6 +95,9 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
 
         this.priceEditElm.setVisible(Boolean.TRUE.equals(this.scope.priceEditable.get()));
         this.imageUploadElm.setVisible(Boolean.TRUE.equals(this.scope.imageEditable.get()));
+        var imageStep = this.scope.imageProgress.get();
+        this.imageProgressElm.setText(imageStep != null ? text(imageStep) : "");
+        this.imageProgressElm.setVisible(imageStep != null);
 
         if (!Objects.equals(this.descriptionOldValue, this.scope.product.get().description)) {
             this.descriptionElm.getElement().setProperty("innerHTML",
@@ -218,6 +225,14 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
             this.imageUploadElm.setDropAllowed(false);
             this.imageUploadElm.setVisible(Boolean.TRUE.equals(this.scope.imageEditable.get()));
             infoPanel.add(this.imageUploadElm);
+
+            this.imageProgressElm = new Span();
+            this.imageProgressElm.setId("product-image-progress");
+            this.imageProgressElm.getStyle()
+                    .set("color", "var(--lumo-secondary-text-color)")
+                    .set("font-size", "var(--lumo-font-size-s)");
+            this.imageProgressElm.setVisible(false);
+            infoPanel.add(this.imageProgressElm);
         });
 
         // Description label

@@ -45,6 +45,7 @@ class _ProductViewState extends BaseViewState<ProductView> {
     final productId = product?.id;
     final priceEditable = state.priceEditable ?? false;
     final imageEditable = state.imageEditable ?? false;
+    final imageProgress = state.imageProgress;
     final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
 
@@ -193,7 +194,17 @@ class _ProductViewState extends BaseViewState<ProductView> {
             ),
           ],
         ),
-        if (imageEditable) ...[
+        if (imageProgress != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              StoreI18n.message(imageProgress.json),
+              key: const Key('product-image-progress'),
+              style: const TextStyle(fontSize: 14, color: appTextSecondary),
+            ),
+          ),
+        ] else if (imageEditable) ...[
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,

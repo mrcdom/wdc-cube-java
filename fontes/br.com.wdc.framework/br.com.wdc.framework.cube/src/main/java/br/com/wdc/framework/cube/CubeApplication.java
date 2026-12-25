@@ -360,6 +360,22 @@ public abstract class CubeApplication {
 		}
 	}
 
+	/**
+	 * Applies a delivery's report in a turn of the actions ({@link Delivery.Progress#report}), from a thread of its
+	 * own, so the call that reported goes on without waiting for the turn. Nothing runs once the application is
+	 * released.
+	 */
+	final void deliverReport(Runnable apply) {
+		if (this.deliveriesStopped()) {
+			return;
+		}
+		this.startOffTurn(() -> {
+			if (!this.deliveriesStopped()) {
+				this.dispatch(() -> this.runAction(apply));
+			}
+		});
+	}
+
 	/** Waits for a slot to run a call: {@code false} when the application was released meanwhile, and none is taken. */
 	private boolean takeDeliverySlot() throws InterruptedException {
 		synchronized (this.deliveryMonitor) {
