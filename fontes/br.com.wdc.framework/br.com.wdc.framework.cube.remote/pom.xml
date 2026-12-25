@@ -22,6 +22,7 @@
 		<module>remote.bridge.java</module>
 		<module>remote.bridge.typescript</module>
 		<module>remote.bridge.react</module>
+		<module>remote.bridge.solid</module>
 		<module>remote.bridge.teavm</module>
 	</modules>
 

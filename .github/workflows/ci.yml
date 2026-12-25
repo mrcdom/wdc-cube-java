@@ -66,6 +66,11 @@ jobs:
         working-directory: fontes/br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react
         run: npm ci --no-audit --no-fund && npm test
 
+      # the Solid side links the protocol's bridge too, and runs one of its fixtures with views on screen
+      - name: Solid bridge tests
+        working-directory: fontes/br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.solid
+        run: npm ci --no-audit --no-fund && npm test
+
       - name: Flutter tests
         working-directory: fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/flutter.commons
         run: flutter test

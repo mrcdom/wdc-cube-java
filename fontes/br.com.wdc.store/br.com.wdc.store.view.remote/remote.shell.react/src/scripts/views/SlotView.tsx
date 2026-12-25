@@ -5,7 +5,8 @@ export type SlotScope = {
   slot?: string
 }
 
-SlotView.VIEW_ID = "798574115fcd"
+/** The view id of a slot, a scope with no generated contract. */
+export const SLOT_VIEW_ID = "798574115fcd"
 
 export default function SlotView({ vsid }: ViewProps) {
   const { scope } = bridge.bindView<SlotScope>(vsid)

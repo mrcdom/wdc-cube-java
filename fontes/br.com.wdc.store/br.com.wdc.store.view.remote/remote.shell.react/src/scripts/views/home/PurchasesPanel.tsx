@@ -15,9 +15,7 @@ const ITEM_HEIGHT_PX = 56
 
 // :: View
 
-class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelState> {
-  readonly send = new PurchasesPanelEmitter(this)
-
+export default class PurchasesPanel extends BaseViewClass<PurchasesPanelEmitter> {
   totalPages!: number
   private resizeHandler: (() => void) | null = null
   private resizeTimer: number | null = null
@@ -128,8 +126,6 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelState> 
     this.emitPageChange(page - 1)
   }
 }
-
-export default BaseViewClass.FC(PurchasesPanelClass, PurchasesPanelEmitter.CLASS_ID)
 
 // :: Internal - PurchaseItemRow
 

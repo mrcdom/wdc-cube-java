@@ -6,13 +6,11 @@ import * as NumberUtils from "@root/utils/NumberUtils"
 import * as DateUtils from "@root/utils/DateUtils"
 import Sel from "./receipt-sel"
 import { t } from "@root/utils/I18n"
-import { ReceiptEmitter, type ReceiptState } from "@root/generated/contract/presenter/restricted/receipt/ReceiptScope"
+import { ReceiptEmitter } from "@root/generated/contract/presenter/restricted/receipt/ReceiptScope"
 
 // :: View
 
-class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptState> {
-  readonly send = new ReceiptEmitter(this)
-
+export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -95,5 +93,3 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptState> {
     this.send.onOpenProducts()
   }
 }
-
-export default BaseViewClass.FC(ReceiptViewClass, ReceiptEmitter.CLASS_ID)
