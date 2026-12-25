@@ -56,6 +56,9 @@ import io.swagger.v3.oas.models.tags.Tag;
  */
 public final class OpenApiWriter {
 
+    /** The version of the specification the document follows: the last of the 3.0 series. */
+    static final String SPEC_VERSION = "3.0.3";
+
     private static final String JSON = "application/json";
     private static final String BEARER = "bearer";
     private static final String ERROR_BODY = "ApiErrorBody";
@@ -105,6 +108,7 @@ public final class OpenApiWriter {
         schemas.forEach(components::addSchemas);
 
         var api = new OpenAPI()
+                .openapi(SPEC_VERSION)
                 .info(info)
                 .addServersItem(new Server().url(server))
                 .components(components)
