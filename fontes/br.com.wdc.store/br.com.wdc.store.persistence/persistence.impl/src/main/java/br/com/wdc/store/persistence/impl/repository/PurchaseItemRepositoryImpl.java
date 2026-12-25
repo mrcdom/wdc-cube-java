@@ -246,8 +246,7 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
 
     @Override
     public int delete(PurchaseItemCriteria criteria) {
-        requireFilter("PurchaseItem", criteria != null && (criteria.hasPurchaseItemId() || criteria.hasPurchaseId()
-                || criteria.hasProductId() || criteria.hasAmount() || criteria.hasPrice() || criteria.hasUserId()));
+        requireFilter("PurchaseItem", criteria);
         return dsl().deleteFrom(EN_PURCHASEITEM)
                 .where(applyConditions(EN_PURCHASEITEM, criteria))
                 .execute();

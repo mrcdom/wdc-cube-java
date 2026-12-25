@@ -263,8 +263,7 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
 
     @Override
     public int delete(PurchaseCriteria criteria) {
-        requireFilter("Purchase", criteria != null && (criteria.hasPurchaseId() || criteria.hasUserId()
-                || criteria.hasBuyDate() || criteria.hasProductId()));
+        requireFilter("Purchase", criteria);
         var dsl = dsl();
         // the keys first: the criteria may depend on the items (productId), which go before their purchases
         var ids = dsl.select(EN_PURCHASE.ID)

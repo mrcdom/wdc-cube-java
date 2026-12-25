@@ -1,7 +1,7 @@
 # 0095. A repository refuses only a delete that names no row
 
 - **Date:** 2026-12-25
-- **Status:** Accepted; amends [0091](0091-a-refused-delete-leaves-every-row-and-the-store-keeps-one-rule-of-space.md)
+- **Status:** Accepted; amends [0091](0091-a-refused-delete-leaves-every-row-and-the-store-keeps-one-rule-of-space.md); amended by [0097](0097-the-guard-of-a-delete-reads-the-criterias-own-fields.md)
 
 ## Context
 

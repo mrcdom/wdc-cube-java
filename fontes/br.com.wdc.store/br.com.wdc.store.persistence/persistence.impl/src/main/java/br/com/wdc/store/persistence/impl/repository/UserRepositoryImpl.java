@@ -245,8 +245,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
     @Override
     public int delete(UserCriteria criteria) {
-        requireFilter("User", criteria != null && (criteria.hasUserId() || criteria.hasUserName() || criteria.hasName()
-                || criteria.hasRoles()));
+        requireFilter("User", criteria);
 
         var dsl = dsl();
         var condition = applyConditions(EN_USER, criteria);

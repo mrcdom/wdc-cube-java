@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 
 import org.jooq.DSLContext;
 
+import br.com.wdc.framework.domain.criteria.Criteria;
+import br.com.wdc.framework.domain.criteria.Criterion;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
 
@@ -29,12 +31,15 @@ public class BaseRepositoryImpl {
     }
 
     /**
-     * Refuses a delete whose criteria set none of the entity's own fields: they would translate to no condition, and
-     * the DELETE would take every row. Alternative groups alone do not count, as a group that filters nothing
-     * translates to no condition too. Which rows a delete may take, and for whom, is the rule of the action that asks.
+     * Refuses a delete whose criteria set none of the entity's own fields ({@link Criteria#criterions()}): they would
+     * translate to no condition, and the DELETE would take every row. A field added to the criteria counts from the
+     * start. Alternative groups alone do not count, as a group that filters nothing translates to no condition too.
+     * Which rows a delete may take, and for whom, is the rule of the action that asks.
      */
-    protected static void requireFilter(String entity, boolean filters) {
-        if (!filters) {
+    protected static void requireFilter(String entity, Criteria criteria) {
+        if (criteria == null || criteria.criterions()
+                .stream()
+                .noneMatch(Criterion::isSet)) {
             throw new InvalidRequestException("delete of " + entity + " without any criterion");
         }
     }

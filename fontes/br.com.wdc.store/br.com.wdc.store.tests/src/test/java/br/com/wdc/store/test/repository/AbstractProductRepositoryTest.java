@@ -470,6 +470,23 @@ public abstract class AbstractProductRepositoryTest {
 		}
 	}
 
+	/** A field touched and cleared filters nothing, and alternative groups alone do not count: the delete is refused. */
+	@Test
+	public void delete_withAFieldCleared_andOnlyAlternativeGroups_isRefused() {
+		var criteria = new ProductCriteria()
+				.withName("Coffee")
+				.withAnyOf(new ProductCriteria()
+						.withProductId(DBReset.COFFEE_MAKER_ID));
+		criteria.name().clear();
+		try {
+			repo().delete(criteria);
+			fail("delete without any criterion of its own should be refused");
+		} catch (InvalidRequestException expected) {
+			assertEquals("delete of Product without any criterion", expected.getMessage());
+			assertEquals(4, repo().count(new ProductCriteria()));
+		}
+	}
+
 	/** Which rows a delete takes is the asking action's rule: the repository takes any field that names some. */
 	@Test
 	public void delete_byAFieldThatIsNotTheKey_takesTheRowsItNames() {

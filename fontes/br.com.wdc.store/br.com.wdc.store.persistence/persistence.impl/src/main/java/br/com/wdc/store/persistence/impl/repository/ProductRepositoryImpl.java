@@ -181,8 +181,7 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
 
     @Override
     public int delete(ProductCriteria criteria) {
-        requireFilter("Product", criteria != null && (criteria.hasProductId() || criteria.hasName()
-                || criteria.hasPrice() || criteria.hasDescription()));
+        requireFilter("Product", criteria);
 
         // the deleted products' images go from the cache with them, by id: the route that serves them is public
         var dsl = dsl();

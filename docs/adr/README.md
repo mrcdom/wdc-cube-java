@@ -102,5 +102,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0094](0094-a-request-is-read-before-who-asks-and-an-answer-leaves-out-what-it-lacks.md) | A request is read before who asks, and an answer leaves out what it lacks | Accepted; amends 0090 |
 | [0095](0095-a-repository-refuses-only-a-delete-that-names-no-row.md) | A repository refuses only a delete that names no row | Accepted; amends 0091 |
 | [0096](0096-a-schema-description-ends-without-a-period-and-a-number-is-read-without-the-space-around-it.md) | A schema description ends without a period, and a number is read without the space around it | Accepted; amends 0094 |
+| [0097](0097-the-guard-of-a-delete-reads-the-criterias-own-fields.md) | The guard of a delete reads the criteria's own fields | Accepted; amends 0095 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
