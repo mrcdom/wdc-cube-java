@@ -173,7 +173,7 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
      * @param quantity how many, at least 1
      */
     @Schema(description = "A line of a purchase to record: a product and how many of it. The price is not sent: a product "
-            + "costs what it costs when the purchase is recorded.")
+            + "costs what it costs when the purchase is recorded")
     public record PurchaseLine(
             @Schema(description = "The product") Long productId,
             @Schema(description = "How many, at least 1", minimum = "1") Integer quantity) {

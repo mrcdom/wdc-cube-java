@@ -1,7 +1,7 @@
 # 0094. A request is read before who asks, and an answer leaves out what it lacks
 
 - **Date:** 2026-12-25
-- **Status:** Accepted; amends [0090](0090-every-answer-varies-by-origin-and-the-api-says-what-it-sends.md)
+- **Status:** Accepted; amends [0090](0090-every-answer-varies-by-origin-and-the-api-says-what-it-sends.md); amended by [0096](0096-a-schema-description-ends-without-a-period-and-a-number-is-read-without-the-space-around-it.md)
 
 ## Context
 

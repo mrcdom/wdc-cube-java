@@ -21,7 +21,7 @@ public final class ProductStructs {
      * @param price its price, in US dollars
      * @param description its description; {@code null}, and absent from the message, in a list and when it has none
      */
-    @Schema(description = "A product as the screens show it.")
+    @Schema(description = "A product as a screen shows it")
     public record ProductItem(
             @Schema(description = "The product's id") Long id,
             @Schema(description = "The product's name") String name,

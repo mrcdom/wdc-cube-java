@@ -153,6 +153,13 @@ public class ImageControllerTest {
         assertArrayEquals("no larger than it is", images.get(1L), large.body());
     }
 
+    @Test
+    public void theNumbers_areReadWithoutTheSpaceAroundThem_aNoBreakSpaceIncluded() throws Exception {
+        var response = get("/image/product/%201%C2%A0.png?size=%C2%A050", null);
+        assertEquals(200, response.statusCode());
+        assertEquals(header(get("/image/product/1.png?size=50", null), "ETag"), header(response, "ETag"));
+    }
+
     // :: no image
 
     @Test

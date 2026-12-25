@@ -114,7 +114,7 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
      * @param totalPages how many pages there are
      * @param totalItems how many purchases there are
      */
-    @Schema(description = "A page of the signed-in user's purchases, the most recent first.")
+    @Schema(description = "One page of the caller's purchases, from the most recent to the oldest")
     public record PurchasePage(
             @Schema(description = "The purchases of the page") List<PurchaseSummary> items,
             @Schema(description = "The page, from 0") Integer page,
@@ -174,11 +174,11 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
      * @param total its total, in US dollars
      * @param productNames the names of its products
      */
-    @Schema(description = "A purchase in the list of the signed-in user's purchases.")
+    @Schema(description = "A purchase as the statement shows it")
     public record PurchaseSummary(
-            @Schema(description = "The purchase") Long id,
+            @Schema(description = "The purchase's id") Long id,
             @Schema(description = "When it was made, in milliseconds since the epoch (UTC)") Long purchasedAt,
-            @Schema(description = "Its total, in US dollars") Double total,
+            @Schema(description = "What it cost, in US dollars") Double total,
             @Schema(description = "The names of its products") List<String> productNames) {
 
         public static final JsonCodec<PurchaseSummary> CODEC = new JsonCodec<>() {

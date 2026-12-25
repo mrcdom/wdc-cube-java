@@ -21,7 +21,7 @@ public final class SessionStructs {
      *
      * @param token the token
      */
-    @Schema(description = "A token of a session, in a request body: the refresh token or the persistent one.")
+    @Schema(description = "A token of a session, in a request body: the refresh token or the persistent one")
     public record SessionToken(
             @Schema(description = "The token") String token) {
 
@@ -66,12 +66,12 @@ public final class SessionStructs {
      * @param roles the names of the user's roles, in alphabetical order: what the screens offer depends on them;
      *              each action still checks them on the server
      */
-    @Schema(description = "The signed-in user, as the screens greet them.")
+    @Schema(description = "The signed-in user, as the server knows it now")
     public record SessionUser(
-            @Schema(description = "The user") Long id,
+            @Schema(description = "The user's id") Long id,
             @Schema(description = "The name the user goes by") String name,
             @Schema(description = "The names of the user's roles, in alphabetical order: what the screens offer "
-                    + "depends on them; each action still checks them on the server") List<String> roles) {
+                    + "depends on them; an action that asks for a role checks it again on the server") List<String> roles) {
 
         public SessionUser {
             roles = roles == null ? List.of() : List.copyOf(roles);
@@ -137,17 +137,17 @@ public final class SessionStructs {
      * @param persistentToken what signs the user in again when the application is opened again (remember me);
      *        {@code null} on a renewal
      */
-    @Schema(description = "A session that started: who signed in and the session's tokens.")
+    @Schema(description = "A session opened or renewed: who it is for, and its tokens")
     public record SignedIn(
-            @Schema(description = "Who signed in") SessionUser user,
-            @Schema(description = "What each action carries, as `Authorization: Bearer`, until it expires")
+            @Schema(description = "Who the session is for") SessionUser user,
+            @Schema(description = "The token each action carries, as `Authorization: Bearer`, until it expires")
             String accessToken,
-            @Schema(description = "What renews the access token; replaced at each renewal") String refreshToken,
-            @Schema(description = "When the access token expires, ISO-8601 (UTC)") String expiresAt,
-            @Schema(description = "The server's SCRAM signature, in Base64, that the client checks; only on a sign-in by "
-                    + "password") String serverSignature,
-            @Schema(description = "What signs the user in again when the application is opened again (remember me); "
-                    + "absent on a renewal") String persistentToken) {
+            @Schema(description = "The token that renews the session; replaced at each renewal") String refreshToken,
+            @Schema(description = "When the access token expires (ISO-8601, UTC)") String expiresAt,
+            @Schema(description = "The server's SCRAM signature (Base64): proof that it holds the user's verifier; "
+                    + "only on a sign-in with the password") String serverSignature,
+            @Schema(description = "The token that opens a new session later, without the password; only on a "
+                    + "sign-in with the password") String persistentToken) {
 
         public static final JsonCodec<SignedIn> CODEC = new JsonCodec<>() {
             @Override

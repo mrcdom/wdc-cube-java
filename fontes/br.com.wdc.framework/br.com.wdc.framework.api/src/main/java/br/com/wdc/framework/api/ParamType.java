@@ -6,9 +6,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
+import br.com.wdc.framework.commons.lang.Spaces;
+
 /**
  * The type of a path or query parameter: how its value is written in a URL and read back. Its {@link #schemaType()},
- * {@link #schemaFormat()} and {@link #enumNames()} are its OpenAPI type.
+ * {@link #schemaFormat()} and {@link #enumNames()} are its OpenAPI type. A number, a boolean or an enum item is read
+ * without the white space around it, a no-break space included ({@link Spaces}); a text is read as it is.
  *
  * @param <T> the type of the value
  */
@@ -20,15 +23,15 @@ public final class ParamType<T> {
 
     /** A whole number of 64 bits. */
     public static final ParamType<Long> LONG = new ParamType<>("integer", "int64", List.of(), String::valueOf,
-            text -> Long.valueOf(text.trim()));
+            text -> Long.valueOf(Spaces.strip(text)));
 
     /** A whole number of 32 bits. */
     public static final ParamType<Integer> INT = new ParamType<>("integer", "int32", List.of(), String::valueOf,
-            text -> Integer.valueOf(text.trim()));
+            text -> Integer.valueOf(Spaces.strip(text)));
 
     /** A number. */
     public static final ParamType<Double> DOUBLE = new ParamType<>("number", "double", List.of(), String::valueOf,
-            text -> Double.valueOf(text.trim()));
+            text -> Double.valueOf(Spaces.strip(text)));
 
     /** {@code true} or {@code false}, and nothing else. */
     public static final ParamType<Boolean> BOOLEAN = new ParamType<>("boolean", null, List.of(), String::valueOf,
@@ -56,7 +59,7 @@ public final class ParamType<T> {
             names.add(item.name());
         }
         return new ParamType<>("string", null, Collections.unmodifiableList(names), Enum::name,
-                text -> valueOf.apply(text.trim()));
+                text -> valueOf.apply(Spaces.strip(text)));
     }
 
     /** The OpenAPI type: {@code string}, {@code integer}, {@code number} or {@code boolean}. */
@@ -93,7 +96,7 @@ public final class ParamType<T> {
     }
 
     private static Boolean booleanOf(String text) {
-        var trimmed = text.trim();
+        var trimmed = Spaces.strip(text);
         if (trimmed.equals("true")) {
             return Boolean.TRUE;
         }

@@ -19,6 +19,7 @@ import br.com.wdc.framework.api.ApiErrorBody;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.DatabaseOutage;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.domain.exception.NotFoundException;
@@ -98,7 +99,7 @@ public class ImageController {
         JavalinApiRoutes.securityHeaders(ctx);
         long productId;
         try {
-            productId = Long.parseLong(ctx.pathParam("productId"));
+            productId = Long.parseLong(Spaces.strip(ctx.pathParam("productId")));
         } catch (NumberFormatException e) {
             fail(ctx, new ApiException(Api.Error.INVALID_INPUT, "The address names no product number", Map.of()));
             return;
@@ -161,10 +162,10 @@ public class ImageController {
 
     /** The size asked for, brought into {@value #MIN_SIZE}..{@value #MAX_SIZE}; {@code null} when none. */
     private static Integer sizeOf(String size) {
-        if (size == null || size.isBlank()) {
+        if (Spaces.isBlank(size)) {
             return null;
         }
-        return Math.clamp(Integer.parseInt(size.trim()), MIN_SIZE, MAX_SIZE);
+        return Math.clamp(Integer.parseInt(Spaces.strip(size)), MIN_SIZE, MAX_SIZE);
     }
 
     /** Whether the {@code If-None-Match} sent names the current {@code ETag}. */

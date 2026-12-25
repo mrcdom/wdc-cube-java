@@ -104,10 +104,10 @@ public final class SignIn implements ApiAction<SignIn.Outcome> {
      * @param nonce the nonce of the challenge made for {@code userName}
      */
     @Schema(description = "A user's answer to the challenge: the proof that they know the password, which itself never "
-            + "leaves the client.")
+            + "leaves the client")
     public record Credentials(
             @Schema(description = "Who signs in: the login, as sent to the challenge") String userName,
-            @Schema(description = "The client's SCRAM proof, in Base64") String proof,
+            @Schema(description = "The SCRAM client proof (Base64)") String proof,
             @Schema(description = "The nonce of the challenge made for `userName`") String nonce) {
 
         public static final JsonCodec<Credentials> CODEC = new JsonCodec<>() {

@@ -104,7 +104,7 @@ public final class SignOut implements ApiAction<SignOut.Outcome> {
      * @param refreshToken    the refresh token of the session
      * @param persistentToken the persistent token of the sign-in, when the client kept one
      */
-    @Schema(description = "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token.")
+    @Schema(description = "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token")
     public record Tokens(
             @Schema(description = "The refresh token of the session") String refreshToken,
             @Schema(description = "The persistent token of the sign-in, when the client kept one") String persistentToken) {

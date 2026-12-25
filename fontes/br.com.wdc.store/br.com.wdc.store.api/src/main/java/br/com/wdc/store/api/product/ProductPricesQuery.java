@@ -92,7 +92,7 @@ public final class ProductPricesQuery implements ApiAction<ProductPricesQuery.Ou
      * @param productId the product
      * @param price its price, in US dollars
      */
-    @Schema(description = "What a product costs now.")
+    @Schema(description = "What one product costs now")
     public record ProductPrice(
             @Schema(description = "The product") Long productId,
             @Schema(description = "What one unit costs now, in US dollars") Double price) {

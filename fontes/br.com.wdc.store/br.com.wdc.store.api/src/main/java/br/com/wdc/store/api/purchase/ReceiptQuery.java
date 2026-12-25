@@ -96,12 +96,12 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
      * @param lines its lines, in the order they were recorded
      * @param total its total, in US dollars
      */
-    @Schema(description = "The receipt of a purchase of the signed-in user.")
+    @Schema(description = "The receipt of a purchase of the signed-in user")
     public record Receipt(
-            @Schema(description = "The purchase") Long purchaseId,
+            @Schema(description = "The purchase's id") Long purchaseId,
             @Schema(description = "When it was made, in milliseconds since the epoch (UTC)") Long purchasedAt,
             @Schema(description = "Its lines, in the order they were recorded") List<ReceiptLine> lines,
-            @Schema(description = "Its total, in US dollars: the sum over its lines of price times quantity")
+            @Schema(description = "What it cost, in US dollars: the sum over its lines of price times quantity")
             Double total) {
 
         public static final JsonCodec<Receipt> CODEC = new JsonCodec<>() {
@@ -157,9 +157,9 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
      * @param price what one cost, in US dollars
      * @param quantity how many
      */
-    @Schema(description = "A line of a receipt: what was bought, at what it cost then.")
+    @Schema(description = "A line of a receipt: what was bought, at what it cost then")
     public record ReceiptLine(
-            @Schema(description = "The line") Long id,
+            @Schema(description = "The line's id") Long id,
             @Schema(description = "The product's name; absent when it has none") String productName,
             @Schema(description = "What one unit cost, in US dollars") Double price,
             @Schema(description = "How many units") Integer quantity) {

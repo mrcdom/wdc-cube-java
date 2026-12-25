@@ -1296,7 +1296,7 @@
           },
           "salt" : {
             "type" : "string",
-            "description" : "The salt of the user's verifier, in Base64"
+            "description" : "The salt of the user's verifier (Base64)"
           },
           "iterations" : {
             "type" : "integer",
@@ -1305,10 +1305,10 @@
           },
           "expiresAt" : {
             "type" : "string",
-            "description" : "When the nonce expires, ISO-8601 (UTC)"
+            "description" : "When the nonce expires (ISO-8601, UTC)"
           }
         },
-        "description" : "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time."
+        "description" : "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time"
       },
       "Checkout" : {
         "type" : "object",
@@ -1337,14 +1337,14 @@
           },
           "proof" : {
             "type" : "string",
-            "description" : "The client's SCRAM proof, in Base64"
+            "description" : "The SCRAM client proof (Base64)"
           },
           "nonce" : {
             "type" : "string",
             "description" : "The nonce of the challenge made for `userName`"
           }
         },
-        "description" : "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client."
+        "description" : "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client"
       },
       "NewPrice" : {
         "type" : "object",
@@ -1357,7 +1357,7 @@
             "format" : "double"
           }
         },
-        "description" : "A product's new price."
+        "description" : "A product's new price"
       },
       "ProductItem" : {
         "type" : "object",
@@ -1381,7 +1381,7 @@
             "description" : "The product's description; absent in a list, and when it has none"
           }
         },
-        "description" : "A product as the screens show it."
+        "description" : "A product as a screen shows it"
       },
       "ProductPrice" : {
         "type" : "object",
@@ -1397,7 +1397,7 @@
             "format" : "double"
           }
         },
-        "description" : "What a product costs now."
+        "description" : "What one product costs now"
       },
       "PurchaseLine" : {
         "type" : "object",
@@ -1414,7 +1414,7 @@
             "format" : "int32"
           }
         },
-        "description" : "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded."
+        "description" : "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded"
       },
       "PurchasePage" : {
         "type" : "object",
@@ -1442,14 +1442,14 @@
             "format" : "int32"
           }
         },
-        "description" : "A page of the signed-in user's purchases, the most recent first."
+        "description" : "One page of the caller's purchases, from the most recent to the oldest"
       },
       "PurchaseSummary" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The purchase",
+            "description" : "The purchase's id",
             "format" : "int64"
           },
           "purchasedAt" : {
@@ -1459,7 +1459,7 @@
           },
           "total" : {
             "type" : "number",
-            "description" : "Its total, in US dollars",
+            "description" : "What it cost, in US dollars",
             "format" : "double"
           },
           "productNames" : {
@@ -1470,14 +1470,14 @@
             }
           }
         },
-        "description" : "A purchase in the list of the signed-in user's purchases."
+        "description" : "A purchase as the statement shows it"
       },
       "Receipt" : {
         "type" : "object",
         "properties" : {
           "purchaseId" : {
             "type" : "integer",
-            "description" : "The purchase",
+            "description" : "The purchase's id",
             "format" : "int64"
           },
           "purchasedAt" : {
@@ -1494,18 +1494,18 @@
           },
           "total" : {
             "type" : "number",
-            "description" : "Its total, in US dollars: the sum over its lines of price times quantity",
+            "description" : "What it cost, in US dollars: the sum over its lines of price times quantity",
             "format" : "double"
           }
         },
-        "description" : "The receipt of a purchase of the signed-in user."
+        "description" : "The receipt of a purchase of the signed-in user"
       },
       "ReceiptLine" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The line",
+            "description" : "The line's id",
             "format" : "int64"
           },
           "productName" : {
@@ -1523,7 +1523,7 @@
             "format" : "int32"
           }
         },
-        "description" : "A line of a receipt: what was bought, at what it cost then."
+        "description" : "A line of a receipt: what was bought, at what it cost then"
       },
       "SessionToken" : {
         "type" : "object",
@@ -1533,14 +1533,14 @@
             "description" : "The token"
           }
         },
-        "description" : "A token of a session, in a request body: the refresh token or the persistent one."
+        "description" : "A token of a session, in a request body: the refresh token or the persistent one"
       },
       "SessionUser" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The user",
+            "description" : "The user's id",
             "format" : "int64"
           },
           "name" : {
@@ -1549,45 +1549,45 @@
           },
           "roles" : {
             "type" : "array",
-            "description" : "The names of the user's roles, in alphabetical order: what the screens offer depends on them; each action still checks them on the server",
+            "description" : "The names of the user's roles, in alphabetical order: what the screens offer depends on them; an action that asks for a role checks it again on the server",
             "items" : {
               "type" : "string"
             }
           }
         },
-        "description" : "The signed-in user, as the screens greet them."
+        "description" : "The signed-in user, as the server knows it now"
       },
       "SignedIn" : {
         "type" : "object",
         "properties" : {
           "user" : {
-            "description" : "Who signed in",
+            "description" : "Who the session is for",
             "allOf" : [ {
               "$ref" : "#/components/schemas/SessionUser"
             } ]
           },
           "accessToken" : {
             "type" : "string",
-            "description" : "What each action carries, as `Authorization: Bearer`, until it expires"
+            "description" : "The token each action carries, as `Authorization: Bearer`, until it expires"
           },
           "refreshToken" : {
             "type" : "string",
-            "description" : "What renews the access token; replaced at each renewal"
+            "description" : "The token that renews the session; replaced at each renewal"
           },
           "expiresAt" : {
             "type" : "string",
-            "description" : "When the access token expires, ISO-8601 (UTC)"
+            "description" : "When the access token expires (ISO-8601, UTC)"
           },
           "serverSignature" : {
             "type" : "string",
-            "description" : "The server's SCRAM signature, in Base64, that the client checks; only on a sign-in by password"
+            "description" : "The server's SCRAM signature (Base64): proof that it holds the user's verifier; only on a sign-in with the password"
           },
           "persistentToken" : {
             "type" : "string",
-            "description" : "What signs the user in again when the application is opened again (remember me); absent on a renewal"
+            "description" : "The token that opens a new session later, without the password; only on a sign-in with the password"
           }
         },
-        "description" : "A session that started: who signed in and the session's tokens."
+        "description" : "A session opened or renewed: who it is for, and its tokens"
       },
       "Tokens" : {
         "type" : "object",
@@ -1601,7 +1601,7 @@
             "description" : "The persistent token of the sign-in, when the client kept one"
           }
         },
-        "description" : "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token."
+        "description" : "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token"
       },
       "UserName" : {
         "type" : "object",
@@ -1611,7 +1611,7 @@
             "description" : "The user's login"
           }
         },
-        "description" : "Who a sign-in is for, in a request body."
+        "description" : "Who a sign-in is for, in a request body"
       }
     },
     "securitySchemes" : {

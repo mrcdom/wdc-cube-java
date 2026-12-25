@@ -117,7 +117,7 @@ public final class ProductPriceUpdate implements ApiAction<ProductPriceUpdate.Ou
      *
      * @param price in US dollars: more than zero, at most {@link ProductPriceUpdate#MAX_PRICE}, in whole cents
      */
-    @Schema(description = "A product's new price.")
+    @Schema(description = "A product's new price")
     public record NewPrice(
             @Schema(description = "In US dollars: more than zero, at most 1000000, in whole cents", minimum = "0.01",
                     maximum = "1000000") Double price) {
