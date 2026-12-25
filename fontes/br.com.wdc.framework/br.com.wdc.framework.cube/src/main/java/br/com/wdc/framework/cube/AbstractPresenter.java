@@ -2,7 +2,8 @@ package br.com.wdc.framework.cube;
 
 import br.com.wdc.framework.commons.log.Log;
 
-import java.util.function.Consumer;
+import java.util.ArrayList;
+import java.util.List;
 
 import br.com.wdc.framework.commons.function.ThrowingBiConsumer;
 import br.com.wdc.framework.commons.function.ThrowingConsumer;
@@ -109,6 +110,111 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         this.released = true;
         for (var event : this.scope.events()) {
             event.unbind();
+        }
+    }
+
+    // :: Children
+
+    /**
+     * The children alive ({@link ChildPresenter}), in the order they were made: made with the first child, so a
+     * presenter with none pays for no list, no lock and no copy. Read and changed holding the presenter's lock.
+     */
+    private volatile List<ChildPresenter<?, ?, ?>> children;
+
+    /** {@code child} was made under this presenter: it is released with it, unless let go first. */
+    final void adopt(ChildPresenter<?, ?, ?> child) {
+        synchronized (this) {
+            if (this.released) {
+                throw new IllegalStateException(getClass().getSimpleName() + " was released: it takes no child "
+                        + child.getClass()
+                                .getSimpleName());
+            }
+            if (this.children == null) {
+                this.children = new ArrayList<>();
+            }
+            this.children.add(child);
+        }
+    }
+
+    /** The children alive, in the order they were made; empty for a presenter that never made one. */
+    final List<ChildPresenter<?, ?, ?>> children() {
+        if (this.children == null) {
+            return List.of();
+        }
+        synchronized (this) {
+            return List.copyOf(this.children);
+        }
+    }
+
+    /**
+     * Lets go of {@code child}, one this presenter made and no longer shows (a tab the user left, a panel closed): it is
+     * released with the children it made in turn, and nothing it bound runs again. Inside a navigation it is let go once
+     * the navigation is accepted ({@link CubeApplication#afterCommit}), so a navigation that fails finds it as it was;
+     * at once otherwise. A child is released without this call too, when this presenter is.
+     *
+     * @throws IllegalArgumentException for a child of another presenter
+     */
+    protected final void releaseChild(ChildPresenter<?, ?, ?> child) {
+        if (child.owner != this) {
+            throw new IllegalArgumentException(child.getClass()
+                    .getSimpleName() + " is not a child of " + getClass().getSimpleName());
+        }
+        this.app.afterCommit(child::leave);
+    }
+
+    /**
+     * This presenter leaves, whoever let it go (a navigation, the application's release, its owner, the undo of a
+     * failed navigation): its events are let go, its children leave, last made first, then its own {@link #release()}
+     * runs, and the application is told ({@link Dialogs} takes away what it asked). Once only; a failure of
+     * {@code release()} is logged, and the others still leave.
+     */
+    final void leave() {
+        synchronized (this) {
+            if (this.released) {
+                return;
+            }
+            this.markReleased();
+        }
+        if (this instanceof ChildPresenter<?, ?, ?> child) {
+            child.owner.forget(child);
+        }
+        var leaving = this.children();
+        for (int i = leaving.size() - 1; i >= 0; i--) {
+            leaving.get(i)
+                    .leave();
+        }
+        try {
+            this.release();
+        } catch (Exception caught) {
+            Log.getLogger(getClass())
+                    .error("Releasing " + getClass().getSimpleName() + ": " + caught.getMessage());
+        }
+        this.app.presenterReleased(this);
+    }
+
+    final void forget(ChildPresenter<?, ?, ?> child) {
+        synchronized (this) {
+            if (this.children != null) {
+                this.children.remove(child);
+            }
+        }
+    }
+
+    /**
+     * The derived state of this presenter's children, each with its own children first, then its own: an owner that
+     * computes from what its children computed finds it done. A failure of one is logged, and the others still compute.
+     */
+    final void commitComputedStateWithChildren() {
+        if (this.children != null) {
+            for (var child : this.children()) {
+                child.commitComputedStateWithChildren();
+            }
+        }
+        try {
+            this.commitComputedState();
+        } catch (Exception caught) {
+            Log.getLogger(getClass())
+                    .error("commitComputedState of " + getClass().getSimpleName() + ": " + caught.getMessage());
         }
     }
 
