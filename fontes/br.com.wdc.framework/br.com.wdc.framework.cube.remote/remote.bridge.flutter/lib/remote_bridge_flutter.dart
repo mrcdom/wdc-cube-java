@@ -5,6 +5,7 @@
 /// protocol version 2), reconnection logic, and base view abstractions.
 library;
 
+export 'src/bridge/client_files.dart';
 export 'src/bridge/client_storage.dart';
 export 'src/bridge/constants.dart';
 export 'src/bridge/types.dart';

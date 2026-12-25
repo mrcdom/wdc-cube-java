@@ -88,6 +88,10 @@ Every message carries `requestId`. The page numbers its requests from `0` (a rel
 
 The host's `uri` is the page's hash: the page's first address and the answer to a Back or Forward take the place of the browser's entry (`replaceState`), any other is a new entry (`pushState`), and the address the page is at adds none. An address with `"uriReplace": true` takes the place of the entry, or goes back to the entry before when it is that one (each new entry keeps the address it was made from in `history.state.before`); the host is told nothing of that Back (ADR 0102). While a Back waits for its answer, an address that answers an earlier request (the answer to a handshake) changes nothing.
 
+## Files
+
+A view hands the files the user chose to its emitter's sender (`send.onChangeImage(file)`, a `File` or a `Blob`): the coordinator keeps them (`chooseFiles`) and the event's form data says what they are, `{"id", "name", "size", "type"}`. When the host asks for one (`"fileRequests"`), the coordinator answers at once, also while it holds a message, in binary frames of 32 KiB on the same socket, and forgets a file once it sent it whole; `onFileProgress(listener)` tells how each goes. A download in a scope (`{"name", "type", "url"}`) is fetched at `downloadUrl(download)`, relative to the session's dispatcher address; `saveDownload(download)` saves it once, or opens it when it is `inline` (ADR 0103).
+
 ## Tests
 
 An application that takes the bridge from its sources (an alias to `src/index.ts`, as the WDC Store's React shell does) resolves the bridge's own dependencies (`@noble/*`) from this folder: run `npm ci` here before building it (the shell's pom and `build.sh` do).

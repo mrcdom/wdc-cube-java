@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -101,6 +102,18 @@ public class ClientConformanceTest {
         } else if (step.get("setField") instanceof Map<?, ?> field) {
             harness.client.setFormField((String) matcher.substitute(field.get("vsid")), (String) field.get("name"),
                     matcher.substitute(field.get("value")));
+        } else if (step.get("chooseFiles") instanceof Map<?, ?> choose) {
+            // the user chooses files: the page keeps them and the event's form data tells the host what they are
+            var files = new ArrayList<ClientFile>();
+            for (var file : (List<?>) choose.get("files")) {
+                var given = (Map<?, ?>) file;
+                files.add(harness.page.new FakeFile((String) given.get("name"),
+                        given.get("type") instanceof String type ? type : "",
+                        Base64.getDecoder()
+                                .decode((String) given.get("base64"))));
+            }
+            harness.client.setFormField((String) matcher.substitute(choose.get("vsid")), (String) choose.get("name"),
+                    harness.client.chooseFiles(files));
         } else if (step.get("fire") instanceof Map<?, ?> fire) {
             harness.client.submit((String) matcher.substitute(fire.get("vsid")), ((Number) fire.get("event")).intValue());
             harness.page.runUntilIdle();

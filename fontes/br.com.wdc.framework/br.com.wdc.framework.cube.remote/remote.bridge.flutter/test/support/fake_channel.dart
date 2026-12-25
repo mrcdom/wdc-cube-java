@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 import 'package:stream_channel/stream_channel.dart';
@@ -48,6 +49,20 @@ class FakeChannel with StreamChannelMixin<dynamic> implements WebSocketChannel {
     _sentSignal = null;
   }
 
+  /// A binary frame the client sent, recorded as
+  /// `{"binary": {"header": ..., "base64"?: ...}}`.
+  void _onSentBinary(Uint8List frame) {
+    final view = ByteData.sublistView(frame);
+    final length = view.getUint32(0);
+    final header = jsonDecode(utf8.decode(frame.sublist(4, 4 + length)));
+    final bytes = frame.sublist(4 + length);
+    final binary = <String, dynamic>{'header': header};
+    if (bytes.isNotEmpty) binary['base64'] = base64Encode(bytes);
+    _sent.add(jsonEncode({'binary': binary}));
+    _sentSignal?.complete();
+    _sentSignal = null;
+  }
+
   /// The next message the client sends within [timeout], or null.
   Future<String?> nextSent(Duration timeout) async {
     final deadline = DateTime.now().add(timeout);
@@ -86,7 +101,13 @@ class FakeSink implements WebSocketSink {
   FakeSink(this._channel);
 
   @override
-  void add(dynamic data) => _channel._onSent(data as String);
+  void add(dynamic data) {
+    if (data is String) {
+      _channel._onSent(data);
+    } else {
+      _channel._onSentBinary(Uint8List.fromList(data as List<int>));
+    }
+  }
 
   @override
   void addError(Object error, [StackTrace? stackTrace]) {}

@@ -154,6 +154,7 @@ A write sent again with the same `X-Request-Id` is carried out once: its answer 
 |--------|------|
 | `ProductListQuery`, `ProductQuery`, `ProductPricesQuery` | Any signed-in user; a list is sliced within the row cap |
 | `ProductPriceUpdate` | Only a user with one of its `ROLES` — ADMIN or MANAGER ([ADR 0050](adr/0050-an-action-for-some-roles-declares-and-checks-them.md)): checked first, so a customer learns nothing about the product (403 even for one that does not exist); a price is more than zero, at most one million dollars, in whole cents (`product.INVALID_PRICE`) |
+| `ProductImageUpdate` | Only ADMIN or MANAGER (`ProductImageUpdate.ROLES`), checked first; the image is judged by its bytes, never by the name or type the client gave: a PNG or a JPEG by its first bytes, at most 2 MB (`product.INVALID_IMAGE`) |
 | `PurchaseCreate` | Records a purchase **for the user of the session**: the request names no user. It carries product ids and quantities only — no date (the server's) and no price: each item costs what its product costs when it is recorded, read by the repository in the `INSERT` itself |
 | `PurchasesPageQuery`, `ReceiptQuery` | Only the signed-in user's own purchases: a receipt is looked up by id **and** buyer, so another user's is "not found" (`purchase.NOT_FOUND`) |
 | `SessionQuery` | The user of the session, as the database has it now |
@@ -172,6 +173,8 @@ What the data must be holds whoever writes: a line has at least one unit; a prod
 | An action that is not public, with no token or a token whose session ended | 401 `api.SESSION_EXPIRED` |
 | A customer asks for another user's receipt | 404 `purchase.NOT_FOUND` |
 | A customer changes a product's price (any product, even one that does not exist) | 403 `api.FORBIDDEN` |
+| A customer replaces a product's image | 403 `api.FORBIDDEN` |
+| An image that is not a PNG or a JPEG by its bytes, or larger than 2 MB | 400 `product.INVALID_IMAGE` |
 | A price that is not more than zero, above one million dollars, or with a fraction of a cent | 400 `product.INVALID_PRICE` |
 | A purchase with no lines, a line with no product, or a quantity under 1 | 400 `purchase.INVALID_ITEM` |
 | Too many sign-in requests from one address | 429 `api.TOO_MANY_REQUESTS`, with `Retry-After` |
@@ -200,6 +203,8 @@ Between a remote shell and the host (full specification: [bridge-skeleton-protoc
 | **Versioned protocol** (§6.1) | The handshake carries the protocol version; a client the host does not speak is refused with `unsupported-protocol` and told it is out of date, instead of failing in no clear way |
 | **Encryption of sensitive values** (§6.3) | The client storage values and sensitive parameters (the typed password) are AES-256-GCM encrypted with the connection key, each with an IV of its own; the scopes and the events themselves are not — they rely on TLS |
 | **Signed navigation** (§13) | A client cannot navigate to a place or parameters the server did not grant |
+| **Files from the client** (§9.4) | What the client says of a file (name, size, type) is a claim: the presenter may refuse it before any byte goes, and asks for at most the bytes it takes; the host cuts a read past its limit. The bytes are judged by whoever uses them (the image by `ProductImageUpdateImpl`). They come only on the connection the handshake secured, and only for a read the host asked for |
+| **Downloads** (§9.4) | An address is signed for its session (HMAC-SHA256, purpose `download`), lives an hour and is served only by that session: a stolen address is useless elsewhere and soon. The answer is an attachment (or inline), `nosniff`, with `Content-Security-Policy: sandbox; default-src 'none'` and no caching, so a file the user uploaded never runs as the site's page |
 | **Client storage scopes** (§14) | `session`, `persistent`, `persistent-secure`; the secure one is also encrypted at rest (or kept in the platform's vault) |
 
 The authentication token of a remote host — the persistent token — is kept in `persistent-secure` and used by `RootPresenter` to restore the session on the next visit.

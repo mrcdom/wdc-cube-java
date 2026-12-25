@@ -74,6 +74,21 @@ export default class ProductView extends BaseViewClass<ProductEmitter, ProductVi
             </div>
             <div className={Sel.imageBox}>
               <img className={Sel.image} src={EndpointUtils.productImagePath(product.id)} alt={product.name} />
+              {scope.imageEditable && (
+                <label className={Sel.imageChange}>
+                  <input
+                    id="product-change-image"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    hidden
+                    onChange={this.emitChangeImage}
+                  />
+                  <span className={Sel.imageChangeLabel}>
+                    <i className={clsx("bi bi-image", Sel.mr4)}></i>
+                    {t("product.changeImage")}
+                  </span>
+                </label>
+              )}
             </div>
           </div>
 
@@ -119,6 +134,14 @@ export default class ProductView extends BaseViewClass<ProductEmitter, ProductVi
   readonly emitChangePrice = () => {
     const typed = (this.priceField as HTMLInputElement | null)?.value ?? ""
     this.send.onChangePrice(typed)
+  }
+
+  readonly emitChangeImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = "" // the same file may be chosen again
+    if (file) {
+      this.send.onChangeImage(file)
+    }
   }
 
   readonly emitGoHome = () => {

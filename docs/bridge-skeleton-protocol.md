@@ -315,6 +315,7 @@ A JSON object. Fields (all optional). The envelope is **not sent** if it is empt
 | `uri` | `string` | Current navigation fragment/hash (with the `sign` parameter). Sent when navigation happened or the fragment changed. |
 | `scopes` | `object[]` | Array of serialized *dirty* scopes, each whole or as a patch of what changed (`"~": true`). Each object has `"#"` = vsid (§11). |
 | `pending` | `boolean` | `true`: loads the screen started are still on their way, and their answers will come in later messages (§9.3). `false`: in the first message after the last of them, which may carry nothing else. Absent otherwise. |
+| `fileRequests` | `object[]` | Files the presenters asked to read, among those the client offered in its events (§9.4). |
 
 **Example:**
 ```json
@@ -358,6 +359,48 @@ Any message may carry them, after `scopes`:
 A presenter may load off the turn of the actions (`Delivery`): the screen goes out at once, and the load's answer comes later, in a background flush. While any is on its way, every message says `"pending": true`; the first message after the last one is answered says `"pending": false`, even when nothing else changed.
 
 A client **holds** a navigation's message that says more is coming — one with `uri` and `"pending": true` — and the messages after it, until one comes without `"pending": true` or `1000` ms have passed; then it applies them in order, in one drawing. The user keeps seeing the screen they were on and then sees the new one with its data, instead of the new one empty for a moment. A message with `"pending": true` and no `uri` (an action on the same screen) is applied at once. Holding is the client's choice: a client that ignores `pending` draws the same screens, the new one first without its data.
+
+### 9.4 Files
+
+**Upload.** A form value that carries files the user chose is a list of what the client says of each: `[{"id": "c1", "name": "cat.png", "size": 52113, "type": "image/png"}]` (at most 100). The id is the client's own, unique in its connection; the rest is a claim, which the presenter may refuse before any byte travels. The client keeps each file until it sends it whole.
+
+When a presenter reads a file, the host's next message carries `"fileRequests"`:
+
+```json
+{ "requestId": 9,
+  "fileRequests": [ { "request": 3, "id": "c1", "limit": 2097152 },
+                    { "request": 4, "id": "c2", "limit": 4096, "head": true } ] }
+```
+
+- `request`: the host's number for this read, never repeated in the connection.
+- `limit`: the most bytes the host takes. A file larger than it is refused; with `"head": true` only the first `limit` bytes are asked, and the file is kept.
+
+The client answers each request at once, also while it holds a pending message (§9.3), one file after the other, in **binary** WebSocket frames on the same connection:
+
+```
+[4 bytes: header length, big-endian] [header: UTF-8 JSON] [bytes]
+```
+
+| Header | Meaning |
+|---|---|
+| `{"request": 3, "last": false}` | A piece of the file, the bytes after the header. Pieces are 32 KiB. |
+| `{"request": 3, "last": true}` | The last piece (it may carry no byte). |
+| `{"request": 3, "failed": "tooLarge"}` | Refused: `tooLarge` (more than `limit`), `unreadable` (the client could not read it) or `gone` (the client holds no file with that id). |
+
+The host cuts a read whose bytes pass the limit, and fails one whose connection drops before its last piece; the presenter's read fails with the reason. A binary frame of a request the host did not make, or whose read already ended, is ignored. Binary frames are not ciphered: they travel only on the connection the handshake proved (§6), over TLS.
+
+**Download.** A file a presenter offers goes in a scope field as:
+
+```json
+{ "name": "receipt-12.txt", "type": "text/plain; charset=utf-8",
+  "url": "download/d7?exp=1798200000&sig=Qm9g...", "inline": true }
+```
+
+- `url` is relative to the session's dispatcher address, `<ctx>/dispatcher/<appId>/`, so the routing that takes a session's socket to its instance takes its downloads there too.
+- `sig` is `sign("download", appId + "\n" + id + "\n" + exp)` (§18), `exp` in seconds since the epoch: an address signed for one session is no address in another. An address lives one hour; a session offers at most 100, the oldest going first.
+- `inline` (absent when false): open the file instead of saving it.
+- The answer to `GET <url>` carries `Content-Disposition: attachment` (or `inline`) with the name, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'` and `Cache-Control: no-cache, no-store`. A wrong signature, an expired address or an unknown session or id is `404`.
+- A field the presenter declares as a download to save at once (`downloadProp()`) is emptied by the host once its file is fetched, and goes out as `null`: a client that draws it again, a reconnection included, saves nothing twice.
 
 ---
 
@@ -663,11 +706,15 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Capacity response (init) | HTTP `503 {"error":"capacity_exceeded"}` |
 | Protocol version | `2` (handshake field `protocol`) |
 | Handshake | `{"requestId", "newPage", "protocol": 2, "clientKey", "path"}` → `{"requestId", "protocol": 2, "serverKey"}`; refusal `{"requestId", "error": "unsupported-protocol", "protocols": [2]}` |
+| File requests (host) | `"fileRequests": [{"request", "id", "limit", "head"?}]` (§9.4) |
+| File answer (client, binary frame) | `[4-byte big-endian header length][JSON header][bytes]`; header `{"request", "last"}` or `{"request", "failed": "tooLarge"\|"unreadable"\|"gone"}`; pieces of 32 KiB |
+| Files in one form value | at most 100 |
+| Download value | `{"name", "type", "url": "download/<id>?exp=&sig=", "inline"?}`, url relative to `<ctx>/dispatcher/<appId>/`; lives 3600 s; at most 100 per session |
 | Browser alert | `alertMessage: {"id", "args"}` (`-1` unexpected error) |
 | Key agreement | ECDH P-256, keys as Base64 X.509 SubjectPublicKeyInfo, ephemeral per connection |
 | Key derivation | HKDF-SHA256, salt = UTF-8 `appId`, info = `wdc-cube-remote/aes-256-gcm/v1`, 32 bytes |
 | Ciphered value | AES-256-GCM, 128-bit tag, random 12-byte IV per value, `Base64(IV ‖ ciphertext ‖ tag)` |
-| `sign(purpose, text)` | `base62( first 16 bytes of HMAC-SHA256(signingKey, utf8(purpose + "\n" + text)) )`; purposes `session-id` and `address` |
+| `sign(purpose, text)` | `base62( first 16 bytes of HMAC-SHA256(signingKey, utf8(purpose + "\n" + text)) )`; purposes `session-id`, `address` and `download` |
 | `appId` | `base62(32 rnd bytes) + "." + sign("session-id", part1)` |
 | Signing key | ≥ 32 bytes, given by the application; the WDC Store derives it from `security.jwt.secret` |
 | Automatic WS pings | 15 s |

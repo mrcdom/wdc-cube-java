@@ -2,6 +2,7 @@ package br.com.wdc.store.view.remote.shell.cn1.views.product;
 
 import java.util.function.Consumer;
 
+import com.codename1.ui.CN;
 import com.codename1.ui.Component;
 import com.codename1.ui.Container;
 import com.codename1.ui.FontImage;
@@ -14,6 +15,7 @@ import com.codename1.ui.layouts.FlowLayout;
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.bridge.Cn1ClientFiles;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.products.ProductScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.products.structs.ProductInfoContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -57,6 +59,8 @@ public class ProductCn1View extends AbstractCn1View {
     private Slot rowSlot;
     private Container priceQty;
     private Container imageBox;
+    /** The "Replace image" button, shown when the user may ({@code imageEditable}). */
+    private Component imageEdit;
     private Boolean builtExpanded;
     private long currentId = -1;
     private String lastHtml = "";
@@ -135,9 +139,15 @@ public class ProductCn1View extends AbstractCn1View {
 
     /** Product image box (gradient background), centered. */
     private Container buildImageBox() {
-        return Cn1Dom.render(new FlowLayout(Component.CENTER, Component.CENTER), (dom, box) -> {
+        return Cn1Dom.render(BoxLayout.yCenter(), (dom, box) -> {
             box.setUIID(sel.PRODUCT_IMAGE_BOX);
             image = dom.label(l -> { });
+            imageEdit = dom.button(b -> {
+                b.setUIID(sel.PRIMARY_BUTTON);
+                b.setText(Texts.text(StoreMessages.PRODUCT_CHANGE_IMAGE));
+                b.addActionListener(e -> changeImage());
+            });
+            Guard.visible(imageEdit, false);
         });
     }
 
@@ -199,6 +209,18 @@ public class ProductCn1View extends AbstractCn1View {
         send.onChangePrice(newPrice.getText());
     }
 
+    /** The user picks an image of the gallery; the session keeps its path until the host reads it. */
+    private void changeImage() {
+        CN.openGallery(e -> {
+            Object picked = e != null ? e.getSource() : null;
+            if (picked instanceof String) {
+                String path = (String) picked;
+                String type = path.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+                send.onChangeImage(Cn1ClientFiles.Chosen.ofPath(path, type));
+            }
+        }, CN.GALLERY_IMAGE);
+    }
+
     @Override
     public void doUpdate() {
         ProductScopeContract.ProductState state = new ProductScopeContract.ProductState(scope());
@@ -214,6 +236,7 @@ public class ProductCn1View extends AbstractCn1View {
         name.accept(p != null ? Json.text(p.name()) : "");
         price.accept(Money.format(p != null ? p.price() : 0.0));
         Guard.visible(priceEdit, Json.isTrue(state.priceEditable()));
+        Guard.visible(imageEdit, Json.isTrue(state.imageEditable()));
         String html = p != null ? Json.text(p.description()) : "";
         if (!html.equals(lastHtml)) {
             lastHtml = html;

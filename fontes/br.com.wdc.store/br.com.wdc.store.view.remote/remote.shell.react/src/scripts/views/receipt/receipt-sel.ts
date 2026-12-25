@@ -27,6 +27,7 @@ const ReceiptSel = {
   totalRow: "wdc-receipt__total-row",
   totalLabel: "wdc-receipt__total-label",
   totalValue: "wdc-receipt__total-value",
+  buttonsRow: "wdc-receipt__buttons-row",
   backBtn: "wdc-receipt__back-btn",
 } as const
 

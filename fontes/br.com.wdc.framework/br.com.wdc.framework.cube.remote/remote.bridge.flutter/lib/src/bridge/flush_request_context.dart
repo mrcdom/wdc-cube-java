@@ -424,6 +424,17 @@ class FlushRequestContext {
       }
       _acknowledge(answered);
     }
+    final requests = response['fileRequests'];
+    if (requests is List && requests.isNotEmpty) {
+      // the presenter waits for these, and its answer for it: they go now,
+      // also while the message is held
+      final channel = _channel;
+      app.clientFiles.answer(requests, (frame) {
+        if (channel == null || !identical(_channel, channel)) return false;
+        channel.sink.add(frame);
+        return true;
+      });
+    }
     _receive(response);
   }
 

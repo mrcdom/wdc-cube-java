@@ -1,21 +1,29 @@
 package br.com.wdc.framework.cube.remote.conformance;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
+import br.com.wdc.framework.cube.ChosenFile;
+import br.com.wdc.framework.cube.ClientFileException;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubeKeys;
 import br.com.wdc.framework.cube.CubePlace;
+import br.com.wdc.framework.cube.Delivery;
+import br.com.wdc.framework.cube.Download;
+import br.com.wdc.framework.cube.DownloadProp;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Prop;
-import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
@@ -39,12 +47,17 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         public final ScopesProp<RowScope> rows = scopes();
         public final Prop<String> locale = prop();
         public final Prop<String> tab = prop();
+        public final Prop<String> files = prop();
+        public final DownloadProp download = downloadProp();
 
         public final Event onIncrement = event(1);
         public final EventOf<String> onAddRow = eventOf(2, FormParam.asString("p.label"));
         public final Event onShowLocale = event(3);
         public final EventOf<String> onOpenTab = eventOf(4, FormParam.asString("p.tab"));
         public final EventOf<String> onReplaceTab = eventOf(5, FormParam.asString("p.tab"));
+        public final EventOf<List<ChosenFile>> onReadFiles = eventOf(6, FormParam.files("p.files"));
+        public final EventOf<ChosenFile> onReadHead = eventOf(7, FormParam.file("p.file"));
+        public final Event onOfferDownload = event(8);
     }
 
     /** The counter's place and its one name, the tab it shows ({@code ct-tab}). */
@@ -86,7 +99,13 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             this.scope.onShowLocale.bind(this::onShowLocale);
             this.scope.onOpenTab.bind(this::onOpenTab);
             this.scope.onReplaceTab.bind(this::onReplaceTab);
+            this.scope.onReadFiles.bind(this::onReadFiles);
+            this.scope.onReadHead.bind(this::onReadHead);
+            this.scope.onOfferDownload.bind(this::onOfferDownload);
         }
+
+        /** The files read, as {@code files} shows them. */
+        private final Delivery<String> reads = delivery(this::onFilesRead);
 
         /** What a navigation does to the counter before it is accepted: nothing, unless a test needs it slow or failing. */
         static volatile java.util.function.Consumer<CounterScope> duringApply = scope -> {
@@ -133,6 +152,42 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             new CounterKeys(this.app)
                     .withTab(tab)
                     .flipReplacing();
+        }
+
+        private void onReadFiles(List<ChosenFile> chosen) {
+            var calls = new ArrayList<Map.Entry<ChosenFile, ThrowingSupplier<byte[]>>>();
+            for (var file : chosen) {
+                calls.add(Map.entry(file, this.app.clientFile(file, 8)));
+            }
+            this.reads.start(() -> {
+                var shown = new ArrayList<String>();
+                for (var call : calls) {
+                    shown.add(shown(call.getKey(), call.getValue(), "="));
+                }
+                return String.join(",", shown);
+            });
+        }
+
+        private void onReadHead(ChosenFile file) {
+            var call = this.app.clientFileHead(file, 2);
+            this.reads.start(() -> shown(file, call, "^"));
+        }
+
+        /** {@code <name><mark><content>}, or {@code <name>:<reason>} when the file could not be read. */
+        private static String shown(ChosenFile file, ThrowingSupplier<byte[]> call, String mark) throws Exception {
+            try {
+                return file.name() + mark + new String(call.getThrows(), StandardCharsets.UTF_8);
+            } catch (ClientFileException e) {
+                return file.name() + ":" + e.reason();
+            }
+        }
+
+        private void onFilesRead(String shown) {
+            this.scope.files.set(shown);
+        }
+
+        private void onOfferDownload() {
+            this.scope.download.set(Download.of("hello.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8)));
         }
 
         private void onShowLocale() {
@@ -235,6 +290,11 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     @Override
     public RemoteApplicationSupport getRemote() {
         return this.support;
+    }
+
+    @Override
+    protected ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
+        return this.support.requestClientFile(file, limit, head);
     }
 
     @Override

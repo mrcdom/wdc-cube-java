@@ -1,13 +1,16 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.teavm.jso.JSObject;
 import org.teavm.jso.dom.html.HTMLElement;
 
 import br.com.wdc.framework.commons.locale.ClientLocale;
@@ -94,6 +97,9 @@ public class ScopeCoordinator {
     public final FlushRequestContext contextExchanger;
     public final ReconnectController reconnectController;
     public final ViewGarbageCollector viewGarbageCollector;
+    /** The files the user chose, until the host reads them. */
+    public final ClientFiles clientFiles = new ClientFiles();
+    private final Set<String> saved = new HashSet<>();
 
     // -- Private fields --
 
@@ -431,6 +437,43 @@ public class ScopeCoordinator {
 
         viewGarbageCollector.mount(vsid);
         return true;
+    }
+
+    // -- Files --
+
+    /**
+     * Keeps the files the user chose — each a browser's {@code File} or a {@link ClientFile} — until the host reads
+     * them, and tells what an event sends of each (its id, name, size and type): a generated emitter's
+     * {@code EventSink.chooseFiles} calls it.
+     */
+    public List<Map<String, Object>> chooseFiles(List<?> files) {
+        var chosen = new ArrayList<ClientFile>();
+        for (var file : files) {
+            chosen.add(file instanceof ClientFile given ? given : browser.clientFile((JSObject) file));
+        }
+        return clientFiles.choose(chosen);
+    }
+
+    /** The address of a download a scope carries ({@code {"name", "type", "url"}}), or {@code null} for none. */
+    public String downloadUrl(Map<String, Object> download) {
+        if (download == null || !(download.get("url") instanceof String url) || id == null) {
+            return null;
+        }
+        var base = reconnectController.url()
+                .replaceFirst("^ws", "http");
+        return url.startsWith("http:") || url.startsWith("https:") ? url : base + "/" + url;
+    }
+
+    /**
+     * Saves a download, or opens it when it is {@code inline}, once: a view that draws the same download again saves
+     * nothing more (the host takes it out of its field once it is fetched).
+     */
+    public void saveDownload(Map<String, Object> download) {
+        var url = downloadUrl(download);
+        if (url == null || !saved.add(url)) {
+            return;
+        }
+        browser.openDownload(url, String.valueOf(download.get("name")), Boolean.TRUE.equals(download.get("inline")));
     }
 
     // -- Form fields and event submission --

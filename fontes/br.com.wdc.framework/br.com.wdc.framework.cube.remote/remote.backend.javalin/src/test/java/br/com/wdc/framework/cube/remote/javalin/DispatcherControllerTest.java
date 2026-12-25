@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.net.URI;
@@ -15,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -36,8 +38,10 @@ import com.google.gson.JsonParser;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.conformance.ConformanceApplication;
 import br.com.wdc.framework.cube.remote.conformance.FixtureMatcher;
+import br.com.wdc.framework.cube.remote.conformance.HostConformanceTest;
 import io.javalin.Javalin;
 
 /**
@@ -54,6 +58,7 @@ public class DispatcherControllerTest {
 
     private static final Defer CLEAN_UP = new Defer();
     private static Javalin javalin;
+    private static RemoteApplicationRegistry<ConformanceApplication> registry;
 
     @Parameters(name = "{0}")
     public static List<Object[]> fixtures() throws IOException {
@@ -76,7 +81,7 @@ public class DispatcherControllerTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        var registry = ConformanceApplication.registry(security);
+        registry = ConformanceApplication.registry(security);
         var module = new RemoteHostModule<>(registry);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)
@@ -112,10 +117,36 @@ public class DispatcherControllerTest {
                     listener = new Listener();
                     ws = http.newWebSocketBuilder().buildAsync(socketUri, listener).join();
                 }
-                var message = withClientKey(matcher.substitute(step.get("send")));
-                ws.sendText(message.toString(), true).join();
+                JsonObject fetched = null;
+                if (step.has("send")) {
+                    var message = withClientKey(matcher.substitute(step.get("send")));
+                    ws.sendText(message.toString(), true).join();
+                } else if (step.has("sendBinary")) {
+                    ws.sendBinary(HostConformanceTest.frameOf(matcher.substitute(step.get("sendBinary"))
+                            .getAsJsonObject()), true).join();
+                } else if (step.has("fetch")) {
+                    fetched = fetch(http, base + "/dispatcher/" + appId + "/"
+                            + matcher.substitute(step.get("fetch")).getAsString());
+                }
                 try {
                     var refused = false;
+                    if (step.has("expectFetched")) {
+                        matcher.match(step.get("expectFetched"), fetched, "$");
+                    }
+                    if (step.has("expectPushed")) {
+                        // a message the host sends on its own: the registry's background flush, which this host does
+                        // not run (it would write an event's changes ahead of the event's answer), is run here
+                        String text = null;
+                        var deadline = System.currentTimeMillis() + WAIT.toMillis();
+                        while (text == null && System.currentTimeMillis() < deadline) {
+                            registry.get(appId)
+                                    .getRemote()
+                                    .flushDirtyViews();
+                            text = listener.messages.poll(10, TimeUnit.MILLISECONDS);
+                        }
+                        assertNotNull("nothing pushed", text);
+                        matcher.match(step.get("expectPushed"), JsonParser.parseString(text), "$");
+                    }
                     if (step.has("expect")) {
                         var text = listener.messages.poll(WAIT.toMillis(), TimeUnit.MILLISECONDS);
                         assertNotNull("no answer", text);
@@ -141,6 +172,26 @@ public class DispatcherControllerTest {
                 ws.abort();
             }
         }
+    }
+
+    /**
+     * A download's address fetched over HTTP: {@code {"status", "type", "base64"}}, the body only when found. What a
+     * download is answered with also holds: never sniffed, never cached, sandboxed, and named.
+     */
+    private static JsonObject fetch(HttpClient http, String url) throws Exception {
+        var answer = http.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofByteArray());
+        var out = new JsonObject();
+        out.addProperty("status", answer.statusCode());
+        if (answer.statusCode() == 200) {
+            var headers = answer.headers();
+            assertEquals("nosniff", headers.firstValue("X-Content-Type-Options").orElse(null));
+            assertEquals("sandbox; default-src 'none'", headers.firstValue("Content-Security-Policy").orElse(null));
+            assertTrue(headers.firstValue("Cache-Control").orElse("").contains("no-store"));
+            assertTrue(headers.firstValue("Content-Disposition").orElse("").startsWith("attachment;"));
+            out.addProperty("type", headers.firstValue("Content-Type").orElse("").replaceFirst(";.*", ""));
+            out.addProperty("base64", Base64.getEncoder().encodeToString(answer.body()));
+        }
+        return out;
     }
 
     /** {@code "$clientKey"}: the public key of a new P-256 key pair. */

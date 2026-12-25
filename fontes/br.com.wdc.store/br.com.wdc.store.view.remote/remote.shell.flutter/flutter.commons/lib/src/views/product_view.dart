@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
@@ -43,6 +44,7 @@ class _ProductViewState extends BaseViewState<ProductView> {
     final price = product?.price ?? 0.0;
     final productId = product?.id;
     final priceEditable = state.priceEditable ?? false;
+    final imageEditable = state.imageEditable ?? false;
     final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
 
@@ -191,6 +193,18 @@ class _ProductViewState extends BaseViewState<ProductView> {
             ),
           ],
         ),
+        if (imageEditable) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('product-change-image'),
+              onPressed: _emitChangeImage,
+              icon: const Icon(Icons.image_outlined, size: 18),
+              label: Text(StoreI18n.text(MessageKeys.productChangeImage)),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         // Actions
         Row(
@@ -235,6 +249,21 @@ class _ProductViewState extends BaseViewState<ProductView> {
 
   void _emitChangePrice() {
     send.onChangePrice(_priceController.text);
+  }
+
+  /// The user picks a PNG or a JPEG; its bytes stay here until the host asks.
+  Future<void> _emitChangeImage() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg'],
+      withData: true,
+    );
+    final file = picked?.files.single;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null || !mounted) return;
+    final lower = file.name.toLowerCase();
+    final type = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    send.onChangeImage(BytesClientFile(file.name, bytes, type: type));
   }
 
   void _emitGoHome() {

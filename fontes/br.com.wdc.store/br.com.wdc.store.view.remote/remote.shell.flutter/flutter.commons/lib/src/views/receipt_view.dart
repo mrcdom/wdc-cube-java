@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../design_tokens.dart';
 import '../generated/contract/presenter/restricted/receipt/receipt_scope.dart';
@@ -23,6 +24,9 @@ class ReceiptView extends BaseView {
 class _ReceiptViewState extends BaseViewState<ReceiptView> {
   late final send = ReceiptEmitter(this);
 
+  /// The downloads already opened: each is opened once.
+  final Set<String> _opened = {};
+
   @override
   Widget build(BuildContext context) {
     final state = ReceiptState(scope);
@@ -31,6 +35,7 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
     final items = receipt?.items ?? [];
     final total = receipt?.total ?? 0.0;
     final dateMillis = receipt?.date ?? 0;
+    _openDownload(downloadUrl(state.download?.json));
 
     const monoStyle = TextStyle(fontFamily: 'Courier New', fontSize: 13);
     const monoSmall = TextStyle(fontFamily: 'Courier New', fontSize: 12);
@@ -141,20 +146,40 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      // Back button
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _emitOpenProducts,
-                          icon: const Icon(Icons.arrow_back, size: 18),
-                          label: Text(StoreI18n.text(MessageKeys.receiptBackToProducts)),
-                        ),
+                      // Back and download buttons
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextButton.icon(
+                            onPressed: _emitOpenProducts,
+                            icon: const Icon(Icons.arrow_back, size: 18),
+                            label: Text(StoreI18n.text(MessageKeys.receiptBackToProducts)),
+                          ),
+                          TextButton.icon(
+                            key: const Key('receipt-download'),
+                            onPressed: _emitDownload,
+                            icon: const Icon(Icons.download, size: 18),
+                            label: Text(StoreI18n.text(MessageKeys.receiptDownload)),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
       ],
     );
+  }
+
+  /// Opens a download the host offers, once: the browser or the system saves it.
+  void _openDownload(String? url) {
+    if (url == null || !_opened.add(url)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      launchUrl(Uri.parse(url), webOnlyWindowName: '_self');
+    });
+  }
+
+  void _emitDownload() {
+    send.onDownload();
   }
 
   void _emitOpenProducts() {

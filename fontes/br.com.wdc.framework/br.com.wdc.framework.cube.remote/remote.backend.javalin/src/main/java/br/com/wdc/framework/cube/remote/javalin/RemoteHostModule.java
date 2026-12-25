@@ -38,6 +38,7 @@ public final class RemoteHostModule<T extends RemoteApplication> {
     private final DispatcherController dispatcherController;
     private final IndexHtmlController indexHtmlController;
     private final SessionInitController sessionInitController;
+    private final DownloadController downloadController;
 
     /** Believes no {@code X-Real-IP}: each socket's address is its client's. */
     public RemoteHostModule(RemoteApplicationRegistry<T> registry, String... contextPaths) {
@@ -55,15 +56,17 @@ public final class RemoteHostModule<T extends RemoteApplication> {
         this.dispatcherController = new DispatcherController(registry, proxies);
         this.indexHtmlController = new IndexHtmlController();
         this.sessionInitController = new SessionInitController(registry);
+        this.downloadController = new DownloadController(registry);
     }
 
     /**
-     * Registers all routes (WebSocket dispatcher, index.html headers, session init) for this module.
+     * Registers all routes (WebSocket dispatcher, index.html headers, session init, downloads) for this module.
      */
     public void configure(JavalinConfig config) {
         dispatcherController.configure(config, contextPaths);
         indexHtmlController.configure(config, contextPaths);
         sessionInitController.configure(config, contextPaths);
+        downloadController.configure(config, contextPaths);
     }
 
     /**

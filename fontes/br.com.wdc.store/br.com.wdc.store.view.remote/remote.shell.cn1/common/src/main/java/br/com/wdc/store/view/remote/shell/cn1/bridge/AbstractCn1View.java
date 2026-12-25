@@ -53,6 +53,12 @@ public abstract class AbstractCn1View {
         public Object secret(String clearText) {
             return new SecretValue(clearText);
         }
+
+        /** Each a {@link Cn1ClientFiles.Chosen}, kept by the session until the host reads it. */
+        @Override
+        public List<Map<String, Object>> chooseFiles(List<?> files) {
+            return session.chooseFiles(files);
+        }
     };
 
     private Container element;

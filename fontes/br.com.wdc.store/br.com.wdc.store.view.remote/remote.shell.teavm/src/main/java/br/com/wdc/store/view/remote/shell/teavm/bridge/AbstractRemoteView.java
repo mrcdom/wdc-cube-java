@@ -2,6 +2,7 @@ package br.com.wdc.store.view.remote.shell.teavm.bridge;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -167,6 +168,12 @@ public abstract class AbstractRemoteView implements RemoteView {
         @Override
         public Object secret(String clearText) {
             return new SecretValue(clearText);
+        }
+
+        /** The browser's files ({@code File} objects), kept by the coordinator until the host reads them. */
+        @Override
+        public List<Map<String, Object>> chooseFiles(List<?> files) {
+            return ScopeCoordinator.INSTANCE.chooseFiles(files);
         }
     }
 

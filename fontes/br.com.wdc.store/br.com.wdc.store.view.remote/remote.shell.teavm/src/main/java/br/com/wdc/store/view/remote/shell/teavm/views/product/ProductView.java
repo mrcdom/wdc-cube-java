@@ -27,6 +27,7 @@ public class ProductView extends AbstractRemoteView {
         this.shared.onBack = send::onOpenProducts;
         this.shared.onAddToCart = send::onAddToCart;
         this.shared.onChangePrice = send::onChangePrice;
+        this.shared.onChangeImage = send::onChangeImage;
     }
 
     @Override
@@ -39,6 +40,7 @@ public class ProductView extends AbstractRemoteView {
         adaptedScope.error.set(error(state.error()));
         adaptedScope.product.set(adaptProduct(state.product()));
         adaptedScope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));
+        adaptedScope.imageEditable.set(Boolean.TRUE.equals(state.imageEditable()));
         return adaptedScope;
     }
 

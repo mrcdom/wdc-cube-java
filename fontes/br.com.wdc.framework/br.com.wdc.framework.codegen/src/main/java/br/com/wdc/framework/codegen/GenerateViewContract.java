@@ -29,6 +29,7 @@ import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.DeclaredEvents;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.codegen.ViewContractModel.FileRef;
 import br.com.wdc.framework.codegen.ViewContractModel.ListOf;
 import br.com.wdc.framework.codegen.ViewContractModel.MapOf;
 import br.com.wdc.framework.codegen.ViewContractModel.Scalar;
@@ -692,15 +693,15 @@ public final class GenerateViewContract {
                 var first = true;
                 for (var value : event.values()) {
                     out.append(first ? "" : ", ").append(value.argument()).append(": ")
-                            .append(tsType(value.type(), names));
+                            .append(tsParamType(value.type(), names));
                     first = false;
                 }
                 out.append("): void => {\n");
                 out.append("    const { vsid } = this.view\n");
                 for (var value : event.values()) {
                     out.append("    bridge.").append(value.ciphered() ? "setSecretFormField" : "setFormField")
-                            .append("(vsid, \"").append(value.name()).append("\", ").append(value.argument())
-                            .append(")\n");
+                            .append("(vsid, \"").append(value.name()).append("\", ")
+                            .append(tsFormValue(value.type(), value.argument())).append(")\n");
                 }
                 out.append("    bridge.").append(event.silent() ? "submitSilent" : "submit").append("(vsid, ")
                         .append(event.code()).append(")\n");
@@ -741,6 +742,28 @@ public final class GenerateViewContract {
             out.append("  ").append(field.name()).append(field.always() ? ": " : "?: ")
                     .append(tsType(field.type(), names)).append("\n");
         }
+    }
+
+    /** An event value's type: a file the user chose is the browser's own. */
+    private String tsParamType(WireType type, LocalNames names) {
+        if (type instanceof FileRef) {
+            return "File";
+        }
+        if (type instanceof ListOf list && list.item() instanceof FileRef) {
+            return "ArrayLike<File> | Iterable<File>";
+        }
+        return tsType(type, names);
+    }
+
+    /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
+    private static String tsFormValue(WireType type, String argument) {
+        if (type instanceof FileRef) {
+            return "bridge.chooseFiles([" + argument + "])";
+        }
+        if (type instanceof ListOf list && list.item() instanceof FileRef) {
+            return "bridge.chooseFiles(" + argument + ")";
+        }
+        return argument;
     }
 
     private String tsType(WireType type, LocalNames names) {
@@ -828,7 +851,8 @@ public final class GenerateViewContract {
                 out.append(") {\n");
                 for (var value : event.values()) {
                     out.append("    view.").append(value.ciphered() ? "setSecretFormField" : "setFormField")
-                            .append("('").append(value.name()).append("', ").append(value.argument()).append(");\n");
+                            .append("('").append(value.name()).append("', ")
+                            .append(dartFormValue(value.type(), value.argument())).append(");\n");
                 }
                 out.append("    view.").append(event.silent() ? "submitSilent" : "submit").append('(')
                         .append(event.code()).append(");\n");
@@ -957,7 +981,24 @@ public final class GenerateViewContract {
         };
     }
 
+    /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
+    private static String dartFormValue(WireType type, String argument) {
+        if (type instanceof FileRef) {
+            return "view.chooseFiles([" + argument + "])";
+        }
+        if (type instanceof ListOf list && list.item() instanceof FileRef) {
+            return "view.chooseFiles(" + argument + ")";
+        }
+        return argument;
+    }
+
     private String dartParamType(WireType type, LocalNames names) {
+        if (type instanceof FileRef) {
+            return "ClientFile";
+        }
+        if (type instanceof ListOf list && list.item() instanceof FileRef) {
+            return "List<ClientFile>";
+        }
         var base = dartType(type, names);
         return base.equals("Object") ? "Object?" : base;
     }
@@ -1005,6 +1046,12 @@ public final class GenerateViewContract {
 
                         /** What goes in the form data for a text the client ciphers with the key of its connection. */
                         Object secret(String clearText);
+
+                        /**
+                         * Keeps the files the user chose, of the client's own kind (a path, a browser's file), until
+                         * the host reads them, and tells what an event sends of each: its id, name, size and type.
+                         */
+                        List<Map<String, Object>> chooseFiles(List<?> files);
                     }
 
                     /** Conversions from what the wire carries: a value of another kind reads as {@code null}. */
@@ -1124,7 +1171,7 @@ public final class GenerateViewContract {
             out.append(indent).append("public void ").append(event.field()).append("(");
             var first = true;
             for (var value : event.values()) {
-                out.append(first ? "" : ", ").append(javaType(value.type(), names)).append(' ')
+                out.append(first ? "" : ", ").append(javaParamType(value.type(), names)).append(' ')
                         .append(value.argument());
                 first = false;
             }
@@ -1132,7 +1179,8 @@ public final class GenerateViewContract {
             out.append(indent).append("    Map<String, Object> form = new HashMap<String, Object>();\n");
             for (var value : event.values()) {
                 out.append(indent).append("    form.put(\"").append(value.name()).append("\", ")
-                        .append(value.ciphered() ? "sink.secret(" + value.argument() + ")" : value.argument())
+                        .append(value.ciphered() ? "sink.secret(" + value.argument() + ")"
+                                : javaFormValue(value.type(), value.argument()))
                         .append(");\n");
             }
             out.append(indent).append("    sink.").append(event.silent() ? "sendSilent" : "send").append('(')
@@ -1299,6 +1347,28 @@ public final class GenerateViewContract {
             case MapOf map -> "ViewContract.Wire.object(" + expr + ")";
             default -> expr;
         };
+    }
+
+    /** An event value's type: a file the user chose is the client's own kind (a path, a browser's file). */
+    private String javaParamType(WireType type, Map<String, String> names) {
+        if (type instanceof FileRef) {
+            return "Object";
+        }
+        if (type instanceof ListOf list && list.item() instanceof FileRef) {
+            return "List<?>";
+        }
+        return javaType(type, names);
+    }
+
+    /** What an event puts in the form data: the files the user chose go as what the sink, which keeps them, tells. */
+    private static String javaFormValue(WireType type, String argument) {
+        if (type instanceof FileRef) {
+            return "sink.chooseFiles(java.util.Collections.singletonList(" + argument + "))";
+        }
+        if (type instanceof ListOf list && list.item() instanceof FileRef) {
+            return "sink.chooseFiles(" + argument + ")";
+        }
+        return argument;
     }
 
     private String javaType(WireType type, Map<String, String> names) {

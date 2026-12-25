@@ -196,8 +196,7 @@ The name says the subject and the verb; the HTTP method of its route says what i
 |--------|------|------------|-------------|---------------|
 | `GET` | yes | yes | none of its own | `ProductQuery`, `ProductListQuery`, `ProductPricesQuery`, `PurchasesPageQuery`, `ReceiptQuery`, `SessionQuery` |
 | `POST` | no | no — but the same call sent again (same `X-Request-Id`) is carried out once | one, opened by the server | `PurchaseCreate`; the sign-in actions (`SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew`, `SignOut`), which keep their own |
-
-| `PUT` | no | yes: the same call sent again leaves the same state | one, opened by the server | `ProductPriceUpdate` |
+| `PUT` | no | yes: the same call sent again leaves the same state | one, opened by the server | `ProductPriceUpdate`, `ProductImageUpdate` |
 
 `PATCH` and `DELETE` are there for the actions that need them, with the guarantees of the verb. The answers are records of the contract (`ProductItem`, `PurchasePage`, `Receipt`...); the presenter turns them into its structs (`ProductInfo.of(item)`).
 
@@ -210,7 +209,10 @@ The name says the subject and the verb; the HTTP method of its route says what i
 | `ReceiptQuery` | `withPurchaseId` | `Receipt` (`purchase.NOT_FOUND` for another user's purchase) |
 | `PurchaseCreate` | `withLines` (product id and quantity) | `Long` (purchase id), bought by the session's user at the products' current prices |
 | `ProductPriceUpdate` | `withProductId`, `withPrice` | `ProductItem` with its new price; only for its `ROLES`, ADMIN or MANAGER (`api.FORBIDDEN` to anyone else, `product.INVALID_PRICE`, `product.NOT_FOUND`) |
+| `ProductImageUpdate` | `withProductId`, `withImage` (the bytes) | nothing; only for its `ROLES`, ADMIN or MANAGER; a PNG or a JPEG by its bytes, at most 2 MB (`product.INVALID_IMAGE`, `product.NOT_FOUND`) |
 | `SessionQuery` | — | `SessionUser`, with the user's roles (`api.SESSION_EXPIRED` when the session ended) |
+
+**Files** ([ADR 0103](../../../docs/adr/0103-files-go-over-the-remote-channel.md)). The product screen lets an administrator or a manager replace the image (`ProductScope.imageEditable`, the event `onChangeImage`, `FormParam.file("p.image")`): the presenter refuses by what the client says first (a PNG or a JPEG, at most 2 MB), reads the file off the turn (`app.clientFile(file, ProductImageUpdate.MAX_IMAGE)` in a `Delivery`) and sends it with `ProductImageUpdate`, which judges the bytes again. The receipt offers itself as a text file in the user's language (`ReceiptFile`, `ReceiptScope.download`, a `downloadProp()` the event `onDownload` fills): every shell saves it once.
 
 The sign-in actions are not called by the presenters one by one: **`StoreSession`** (`app.getSession()`) is the application's API session. `signIn(userName, password)` runs the SCRAM-SHA-256 exchange (`SignInChallenge`, then `SignIn`, checking the server's signature); `resume(persistentToken)` signs in again with the "remember me" token; `signOut()` ends the session. It runs them through the application's runner, renews the access token once when the server refuses it as expired (and the call is made again), and gives the roles a renewal answers to the application's subject.
 

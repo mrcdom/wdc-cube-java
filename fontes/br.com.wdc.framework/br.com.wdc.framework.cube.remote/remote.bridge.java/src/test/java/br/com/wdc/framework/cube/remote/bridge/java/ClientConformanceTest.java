@@ -8,10 +8,14 @@ import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -157,6 +161,21 @@ public class ClientConformanceTest {
             var field = step.getAsJsonObject("setField");
             client.setFormField(text(field.get("vsid")), field.get("name")
                     .getAsString(), GSON.fromJson(field.get("value"), Object.class));
+        } else if (step.has("chooseFiles")) {
+            // the user chooses files: the client keeps them and the event's form data tells the host what they are
+            var choose = step.getAsJsonObject("chooseFiles");
+            var files = new ArrayList<ClientFiles.Bytes>();
+            for (var file : choose.getAsJsonArray("files")) {
+                var given = file.getAsJsonObject();
+                files.add(new ClientFiles.Bytes(given.get("name")
+                        .getAsString(), given.has("type") ? given.get("type")
+                                .getAsString() : "",
+                        Base64.getDecoder()
+                                .decode(given.get("base64")
+                                        .getAsString())));
+            }
+            client.setFormField(text(choose.get("vsid")), choose.get("name")
+                    .getAsString(), client.chooseFiles(files));
         } else if (step.has("fire")) {
             var fire = step.getAsJsonObject("fire");
             client.submit(text(fire.get("vsid")), fire.get("event")
@@ -536,6 +555,28 @@ public class ClientConformanceTest {
             if (closedBy.isEmpty()) {
                 sent.add(text);
             }
+        }
+
+        /** A file's piece, kept as the host reads it: {@code {"binary": {"header", "base64"}}}, no bytes no base64. */
+        @Override
+        public void sendBinary(ByteBuffer frame) {
+            if (!closedBy.isEmpty()) {
+                return;
+            }
+            var bytes = new byte[frame.remaining()];
+            frame.get(bytes);
+            var data = ByteBuffer.wrap(bytes);
+            var length = data.getInt();
+            var header = JsonParser.parseString(new String(bytes, 4, length, StandardCharsets.UTF_8));
+            var binary = new JsonObject();
+            binary.add("header", header);
+            if (bytes.length > 4 + length) {
+                binary.addProperty("base64", Base64.getEncoder()
+                        .encodeToString(Arrays.copyOfRange(bytes, 4 + length, bytes.length)));
+            }
+            var message = new JsonObject();
+            message.add("binary", binary);
+            sent.add(message.toString());
         }
 
         @Override

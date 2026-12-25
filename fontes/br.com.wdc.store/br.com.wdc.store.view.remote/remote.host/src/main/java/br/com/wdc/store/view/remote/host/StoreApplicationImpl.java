@@ -4,9 +4,11 @@ import java.util.Map;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
+import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.util.Defer;
+import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
@@ -72,6 +74,12 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	}
 
 	/** Every load answered: the client, told more was coming, is told nothing is. */
+	/** A file the user chose is read from the client, over the connection. */
+	@Override
+	protected ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
+		return this.support.requestClientFile(file, limit, head);
+	}
+
 	@Override
 	protected void deliveriesSettled() {
 		this.support.deliveriesSettled();

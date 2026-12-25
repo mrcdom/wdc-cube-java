@@ -54,7 +54,7 @@ public class ReceiptSharedView extends SharedVDomView {
         String TOTAL_ROW = "receipt-total-row";
         String TOTAL_LABEL = "receipt-total-label";
         String TOTAL_VALUE = "receipt-total-value";
-        String BACK_BTN = "receipt-back-btn";
+        String BUTTONS_ROW = "receipt-buttons-row";
         String TABLE_HEADER = "receipt-table-header";
         String COL_ITEM = "receipt-col-item";
         String COL_QTY = "receipt-col-qty";
@@ -69,10 +69,13 @@ public class ReceiptSharedView extends SharedVDomView {
 
     public Supplier<ReceiptScope> scopeSupplier;
     public Runnable onBack;
+    /** Asks for the receipt as a file. */
+    public Runnable onDownload;
 
-    // -- Stable event listener --
+    // -- Stable event listeners --
 
     private final EventListener<Event> backListener = evt -> onBack.run();
+    private final EventListener<Event> downloadListener = evt -> onDownload.run();
 
     // -- Render --
 
@@ -120,10 +123,15 @@ public class ReceiptSharedView extends SharedVDomView {
                 div(Sel.TOTAL_ROW).children(
                   span(Sel.TOTAL_LABEL).text(I18n.text(StoreMessages.RECEIPT_TOTAL)),
                   span(Sel.TOTAL_VALUE).text(totalText))),
-              // Back button
-              spActionButton().cls(Sel.BACK_BTN)
-                .children(span(SelIcons.ARROW_LEFT), span().text(" " + I18n.text(StoreMessages.RECEIPT_BACK_TO_PRODUCTS)))
-                .on("click", backListener))));
+              // Back and download buttons
+              div(Sel.BUTTONS_ROW).children(
+                spActionButton()
+                  .children(span(SelIcons.ARROW_LEFT), span().text(" " + I18n.text(StoreMessages.RECEIPT_BACK_TO_PRODUCTS)))
+                  .on("click", backListener),
+                spActionButton()
+                  .attr("id", "receipt-download")
+                  .children(span().text(I18n.text(StoreMessages.RECEIPT_DOWNLOAD)))
+                  .on("click", downloadListener)))));
         // @formatter:on
     }
 

@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import br.com.wdc.framework.cube.ChosenFile;
+import br.com.wdc.framework.cube.Download;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.EventOf2;
@@ -56,6 +58,13 @@ public final class ViewContractModel {
 
     /** A JSON object of a known structure, by the name of its Java class ({@link Class#getName()}). */
     public record StructRef(String javaName) implements WireType {
+    }
+
+    /**
+     * A file the user chose ({@code ChosenFile}), of the client's own kind (a browser's {@code File}, a path): an event
+     * value only; the client's bridge keeps the file, and the event sends what the bridge tells of it.
+     */
+    public record FileRef() implements WireType {
     }
 
     /** What the wire cannot tell. */
@@ -277,7 +286,29 @@ public final class ViewContractModel {
             return new MapOf(type instanceof ParameterizedType p ? wireType(p.getActualTypeArguments()[1], env)
                     : new Unknown());
         }
+        if (raw == ChosenFile.class) {
+            return new FileRef();
+        }
+        if (raw == Download.class) {
+            return download();
+        }
         return struct(type, raw, env);
+    }
+
+    /** A download goes out as what the client fetches it by: its name, its type, its address, and whether inline. */
+    private WireType download() {
+        var name = Download.class.getName();
+        if (!structs.containsKey(name)) {
+            structTypes.put(name, Download.class);
+            structs.put(name, new Struct(Download.class, docOf(Download.class), List.of(
+                    new WireField("name", new Scalar(Kind.STRING), false, "The name the file is saved under."),
+                    new WireField("type", new Scalar(Kind.STRING), false, "Its media type."),
+                    new WireField("url", new Scalar(Kind.STRING), false,
+                            "Its address, relative to the session's dispatcher address; good for a while."),
+                    new WireField("inline", new Scalar(Kind.BOOLEAN), false,
+                            "To open rather than save; absent when false."))));
+        }
+        return new StructRef(name);
     }
 
     private WireType struct(Type type, Class<?> raw, Map<TypeVariable<?>, Type> outer) {

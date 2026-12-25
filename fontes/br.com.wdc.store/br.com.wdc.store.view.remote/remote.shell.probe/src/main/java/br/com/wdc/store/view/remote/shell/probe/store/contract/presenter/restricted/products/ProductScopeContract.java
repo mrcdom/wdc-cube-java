@@ -40,6 +40,12 @@ public final class ProductScopeContract {
             form.put("p.price", price);
             sink.send(3, form);
         }
+
+        public void onChangeImage(Object image) {
+            Map<String, Object> form = new HashMap<String, Object>();
+            form.put("p.image", sink.chooseFiles(java.util.Collections.singletonList(image)));
+            sink.send(4, form);
+        }
     }
 
     /** What the product page draws (ProductPresenter): the product and the add-to-cart action. */
@@ -67,6 +73,10 @@ public final class ProductScopeContract {
 
         public Boolean priceEditable() {
             return ViewContract.Wire.bool(json.get("priceEditable"));
+        }
+
+        public Boolean imageEditable() {
+            return ViewContract.Wire.bool(json.get("imageEditable"));
         }
     }
 

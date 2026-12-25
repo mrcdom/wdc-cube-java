@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote;
 
 import java.io.StringWriter;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
@@ -9,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -19,12 +21,15 @@ import org.apache.commons.lang3.mutable.MutableBoolean;
 
 import com.google.gson.stream.JsonWriter;
 
+import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.gson.JsonExtensibleObjectOutput;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
+import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.ClientInputException;
+import br.com.wdc.framework.cube.Download;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.Scope;
@@ -174,12 +179,19 @@ public class RemoteApplicationSupport {
 
     private final RemoteClientStorage clientStorage = new RemoteClientStorage();
 
+    /** The files the application reads from its client, asked in the next message. */
+    private final RemoteClientFiles clientFiles = new RemoteClientFiles(this::enqueueFlush);
+
+    /** The downloads the session's scopes offered its client. */
+    private final RemoteDownloads downloads;
+
     // :: Constructor
 
     public RemoteApplicationSupport(String id, Host host, RemoteAppSecurity security) {
         this.id = id;
         this.host = host;
         this.security = security;
+        this.downloads = new RemoteDownloads(id, security);
     }
 
     /**
@@ -249,6 +261,7 @@ public class RemoteApplicationSupport {
             return false;
         }
         this.browserPresenter.release();
+        this.clientFiles.failAll("the session was released");
         LOG.debug("Session released: {}", RemoteAppSecurity.logName(this.id));
         return true;
     }
@@ -322,6 +335,10 @@ public class RemoteApplicationSupport {
                 this.clientAddress = ip;
             }
         }
+        // a file a read was waiting for came on the connection replaced: it will not come
+        if (attached) {
+            this.clientFiles.failAll("the connection was replaced");
+        }
         // Views dirtied while there was no socket (the browser's, as the application is born) go out now
         if (attached && !this.dirtyViewMap.isEmpty()) {
             host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
@@ -341,8 +358,9 @@ public class RemoteApplicationSupport {
                 return false;
             }
             this.wsSession = null;
-            return true;
         }
+        this.clientFiles.failAll("the connection ended");
+        return true;
     }
 
     /**
@@ -770,7 +788,7 @@ public class RemoteApplicationSupport {
         }
 
         if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue() && !this.computedDue
-                && !this.clientStorage.hasChanges()) || this.wsSession == null) {
+                && !this.clientStorage.hasChanges() && !this.clientFiles.hasRequestsDue()) || this.wsSession == null) {
             return true;
         }
 
@@ -807,6 +825,38 @@ public class RemoteApplicationSupport {
             host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
         }
         return true;
+    }
+
+    // :: The client's files
+
+    /**
+     * Asks the client for a file the user chose, in the next message, and answers the call that waits for it: the
+     * application's {@code requestClientFile} hands its requests here.
+     */
+    public ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
+        return this.clientFiles.request(file, limit, head);
+    }
+
+    /** A binary frame of the client's: a piece of a file asked for ({@link RemoteClientFiles}). */
+    public void receiveFile(ByteBuffer frame) {
+        this.clientFiles.receive(frame);
+    }
+
+    // :: Downloads
+
+    /** The address, relative to the session's, of a download a scope offers ({@link RemoteDownloads}). */
+    public String downloadUrlOf(Download download) {
+        return this.downloads.urlOf(download, System.currentTimeMillis() / 1000);
+    }
+
+    /** The download an address of this session's names, while it has not expired. */
+    public Optional<Download> findDownload(String downloadId, String expiresAt, String signature) {
+        return this.downloads.find(downloadId, expiresAt, signature, System.currentTimeMillis() / 1000);
+    }
+
+    /** The download was fetched: what waits for it ({@link br.com.wdc.framework.cube.DownloadProp}) runs, as an action. */
+    public void downloadFetched(Download download) {
+        this.runAsAction(download::fetched);
     }
 
     // :: Deliveries
@@ -932,9 +982,9 @@ public class RemoteApplicationSupport {
         var dirtyViews = screen ? this.drainDirtyViews() : List.<RemoteViewImpl>of();
         var answer = requestId != null || serverKey != null;
         if (!answer && dirtyViews.isEmpty() && (!screen || this.releasedViews.isEmpty() && !this.addressDue())
-                && !this.settleDue() && !this.clientStorage.hasChanges()) {
-            // outside a request, only what changed goes: views, the address, the client's storage, or that nothing
-            // more is coming
+                && !this.settleDue() && !this.clientStorage.hasChanges() && !this.clientFiles.hasRequestsDue()) {
+            // outside a request, only what changed goes: views, the address, the client's storage, the files asked
+            // for, or that nothing more is coming
             return screen;
         }
         if (this.writeAndSendResponse(requestId, serverKey, dirtyViews, screen ? navigations : -1L)) {
@@ -1229,6 +1279,9 @@ public class RemoteApplicationSupport {
                     json.name("uriReplace").value(true);
                 }
             }
+
+            // the files the application reads, each asked once
+            this.clientFiles.writeRequests(json);
 
             // Loads still on their way (the screen's Delivery calls): more is coming, then the message that says not
             if (this.deliveriesPending() > 0) {

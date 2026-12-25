@@ -111,6 +111,11 @@ public abstract class Scope {
         return new Prop<>(this, null, false, true);
     }
 
+    /** A file the view saves at once ({@link DownloadProp}): none to begin with. */
+    protected final DownloadProp downloadProp() {
+        return new DownloadProp(this);
+    }
+
     /** The error the screen shows ({@link ErrorProp}): none to begin with. */
     protected final <M> ErrorProp<M> errorProp() {
         return new ErrorProp<>(this);

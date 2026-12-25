@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.probe.store.presentation;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -65,6 +66,11 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
         @Override
         public Object secret(String clearText) {
             return HostClient.secret(clearText);
+        }
+
+        @Override
+        public List<Map<String, Object>> chooseFiles(List<?> files) {
+            return client.chooseFiles(files);
         }
     }
 }

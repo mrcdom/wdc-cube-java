@@ -21,6 +21,8 @@ Manages the lifecycle of remote sessions (security handshake, event reception, s
 | `ScopeSerializer` | Serializes a scope to JSON via reflection (for each dirty view): whole the first time, then as a patch (`"~": true`) of the props changed since the view's previous write; a scope inside it goes out as `"<field>ViewId"`, a list of scopes as `"<field>ViewIds"` |
 | `RemoteAppSecurity` | HMAC-SHA256 signing, with the key the application gives (`withKey`), of the `appId` (`newSessionId`, `isSessionId`) and of the navigation address (`sign`, `verify`, constant-time) |
 | `RemoteDataSecurity` | The key the current connection agreed on (ECDH P-256 + HKDF, in the `RemoteDispatcher`'s handshake), and the AES-GCM ciphering of sensitive values with an IV per value |
+| `RemoteClientFiles` | The session's reads of the client's files (ADR 0103): each read the application asks for goes in the next message's `fileRequests`, and the binary frames the client answers with fill it, cut at its limit; a read whose socket drops fails |
+| `RemoteDownloads` | The files the session offers: each gets an address signed for the session, `download/<id>?exp=&sig=`, good for an hour, at most 100 kept; a file to save at once empties its prop once fetched. `remote.backend.javalin` serves the addresses |
 | `CapacityExceededException` | Thrown when the maximum number of concurrent sessions is reached |
 
 The HTTP and WebSocket routes for Javalin are in [`remote.backend.javalin`](../remote.backend.javalin/README.md).

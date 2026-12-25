@@ -1,6 +1,7 @@
 import type { DecipheredStorageEntry, ScopeCoordinator } from "./ScopeCoordinator"
 import type { BrowserScope, FormMapType } from "./types"
 import { SecretValue } from "./SecretValue"
+import type { FileRequest } from "./ClientFiles"
 import {
   BROWSER_VSID,
   CAUTHED,
@@ -24,6 +25,8 @@ type HostMessage = {
   uriReplace?: boolean
   scopes?: { "#": string; "~"?: boolean; [field: string]: unknown }[]
   pending?: boolean
+  /** The files the host reads: the client answers each in binary frames, at once, also while a hold keeps the rest. */
+  fileRequests?: FileRequest[]
   releasedViews?: string[]
   activeViews?: string[]
 }
@@ -445,6 +448,19 @@ export class FlushRequestContext {
       // the connection is back once the host answers past the handshake: a session it could not make closes the
       // socket right after the handshake's answer (1011), and the next attempt waits longer
       app.reconnectController.reset()
+    }
+
+    if (Array.isArray(response.fileRequests) && response.fileRequests.length > 0) {
+      // the presenter waits for these, and its answer for it: they go now, not when the message is drawn
+      app.clientFiles
+        .answer(response.fileRequests, (frame) => {
+          if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) {
+            return false
+          }
+          socket.send(frame)
+          return true
+        })
+        .catch(CAUTHED)
     }
 
     if (this.userRequestIds.size > 0 && typeof response.requestId === "number") {

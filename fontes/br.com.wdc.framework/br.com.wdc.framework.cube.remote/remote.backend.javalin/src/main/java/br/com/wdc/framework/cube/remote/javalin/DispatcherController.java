@@ -10,6 +10,7 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteDispatcher;
 import io.javalin.config.JavalinConfig;
+import io.javalin.websocket.WsBinaryMessageContext;
 import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsContext;
@@ -48,6 +49,7 @@ public final class DispatcherController {
         config.routes.ws("/dispatcher/{id}", ws -> {
             ws.onConnect(this::handleConnect);
             ws.onMessage(this::handleMessage);
+            ws.onBinaryMessage(this::handleBinaryMessage);
             ws.onClose(this::handleClose);
             ws.onError(this::handleError);
         });
@@ -55,6 +57,7 @@ public final class DispatcherController {
             config.routes.ws("/" + ctx + "/dispatcher/{id}", ws -> {
                 ws.onConnect(this::handleConnect);
                 ws.onMessage(this::handleMessage);
+                ws.onBinaryMessage(this::handleBinaryMessage);
                 ws.onClose(this::handleClose);
                 ws.onError(this::handleError);
             });
@@ -89,6 +92,17 @@ public final class DispatcherController {
             }
         } catch (Exception e) {
             LOG.error("Error during WebSocket message", e);
+        }
+    }
+
+    private void handleBinaryMessage(WsBinaryMessageContext ctx) {
+        try {
+            var connection = connectionOf(ctx);
+            if (connection != null) {
+                this.dispatcher.receivedBinary(ctx.pathParam("id"), connection, ctx.data());
+            }
+        } catch (Exception e) {
+            LOG.error("Error during WebSocket binary message", e);
         }
     }
 

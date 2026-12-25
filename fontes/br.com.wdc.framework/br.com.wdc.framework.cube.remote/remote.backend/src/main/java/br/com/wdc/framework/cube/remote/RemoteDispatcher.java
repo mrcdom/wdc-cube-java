@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,6 +76,17 @@ public final class RemoteDispatcher {
         var endpoint = this.endpoints.get(appId);
         if (endpoint != null) {
             endpoint.onMessage(connection, text);
+        }
+    }
+
+    /**
+     * A binary frame of session {@code appId} came on {@code connection}: a piece of a file the session asked its client
+     * for ({@code "fileRequests"}). One before the connection's handshake, or on a connection replaced, is dropped.
+     */
+    public void receivedBinary(String appId, WebSocketConnection connection, ByteBuffer frame) {
+        var endpoint = this.endpoints.get(appId);
+        if (endpoint != null) {
+            endpoint.onBinary(connection, frame);
         }
     }
 
@@ -194,6 +206,17 @@ public final class RemoteDispatcher {
                 }
             } finally {
                 registry.messageHandled(System.nanoTime() - started, failed);
+            }
+        }
+
+        void onBinary(WebSocketConnection from, ByteBuffer frame) {
+            if (!this.hasHandshake(from)) {
+                return;
+            }
+            var app = registry.get(this.appId);
+            if (app != null) {
+                app.getRemote()
+                        .receiveFile(frame);
             }
         }
 

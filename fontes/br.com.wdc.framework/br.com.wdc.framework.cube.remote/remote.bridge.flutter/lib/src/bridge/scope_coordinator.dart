@@ -4,6 +4,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/widgets.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'client_files.dart';
 import 'client_storage.dart';
 import 'constants.dart';
 import 'data_security.dart';
@@ -55,6 +56,9 @@ class ScopeCoordinator {
   void Function() _unlistenHistory = _noopSync;
 
   final DataSecurity dataSecurity;
+
+  /// The files the user chose, until the host reads them.
+  final ClientFiles clientFiles = ClientFiles();
   late final FlushRequestContext contextExchanger;
   late final ReconnectController reconnectController;
   late final ViewGarbageCollector viewGarbageCollector;
@@ -367,6 +371,22 @@ class ScopeCoordinator {
         formMap.putIfAbsent(vsid, () => <String, dynamic>{})
             as Map<String, dynamic>;
     formData[fieldName] = fieldValue;
+  }
+
+  /// Keeps the files the user chose, until the host reads them, and tells
+  /// what an event sends of each (its id, name, size and type); a generated
+  /// emitter sends them so.
+  List<Map<String, Object>> chooseFiles(List<ClientFile> files) =>
+      clientFiles.choose(files);
+
+  /// The address of a download a scope carries (`{name, type, url}`), from
+  /// the session's dispatcher address; `null` for none.
+  String? downloadUrl(Object? download) {
+    if (download is! Map || download['url'] is! String) return null;
+    final base = Uri.parse(
+      '${baseWebSocketUrl.replaceFirst(RegExp('^ws'), 'http')}/dispatcher/$id/',
+    );
+    return base.resolve(download['url'] as String).toString();
   }
 
   /// Sets a form field that travels ciphered with the connection key (e.g.

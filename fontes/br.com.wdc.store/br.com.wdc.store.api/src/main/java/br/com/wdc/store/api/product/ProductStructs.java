@@ -83,7 +83,10 @@ public final class ProductStructs {
         NOT_FOUND(404, "No such product."),
 
         /** A price that is missing, not more than zero, above the highest one, or with a fraction of a cent. */
-        INVALID_PRICE(400, "The price must be more than zero, at most one million dollars, in whole cents.");
+        INVALID_PRICE(400, "The price must be more than zero, at most one million dollars, in whole cents."),
+
+        /** An image that is missing, larger than the largest one, or not a PNG or a JPEG. */
+        INVALID_IMAGE(400, "The image must be a PNG or a JPEG of at most 2 MB.");
 
         private final int status;
         private final String message;

@@ -88,8 +88,19 @@
     border-radius: var(--app-radius-sm);
     padding: 16px;
     display: flex;
+    flex-direction: column;
+    gap: 8px;
     align-items: center;
     justify-content: center;
+  }
+
+  &__image-change {
+    cursor: pointer;
+  }
+
+  &__image-change-label {
+    color: var(--app-accent);
+    font-size: 0.9rem;
   }
 
   &__image {

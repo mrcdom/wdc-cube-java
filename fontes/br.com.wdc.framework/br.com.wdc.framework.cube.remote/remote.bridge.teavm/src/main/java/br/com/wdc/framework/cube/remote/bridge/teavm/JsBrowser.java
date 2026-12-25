@@ -5,9 +5,11 @@ import java.util.function.Consumer;
 
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSObject;
+import org.teavm.jso.typedarrays.Int8Array;
 
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Console;
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsIntConsumer;
+import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsObjectConsumer;
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsRunnable;
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsStringConsumer;
 import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Timers;
@@ -32,6 +34,11 @@ final class JsBrowser implements Browser {
         }
 
         @Override
+        public void sendBinary(byte[] frame) {
+            sendBytesToSocket(ws, Int8Array.copyFromJavaArray(frame));
+        }
+
+        @Override
         public void close() {
             closeSocket(ws);
         }
@@ -45,6 +52,41 @@ final class JsBrowser implements Browser {
         public boolean isOpenOrConnecting() {
             return isSocketOpenOrConnecting(ws);
         }
+    }
+
+    /** A browser's {@code File}: its bytes read through {@code Blob.slice} and {@code arrayBuffer}. */
+    private record JsFile(JSObject file) implements ClientFile {
+
+        @Override
+        public String name() {
+            return fileName(file);
+        }
+
+        @Override
+        public double size() {
+            return fileSize(file);
+        }
+
+        @Override
+        public String type() {
+            return fileType(file);
+        }
+
+        @Override
+        public void read(double start, double end, Consumer<byte[]> onBytes, Runnable onError) {
+            readFile(file, start, end, (JsObjectConsumer) bytes -> onBytes.accept(((Int8Array) bytes).copyToJavaArray()),
+                    (JsRunnable) onError::run);
+        }
+    }
+
+    @Override
+    public ClientFile clientFile(JSObject file) {
+        return new JsFile(file);
+    }
+
+    @Override
+    public void openDownload(String url, String name, boolean inline) {
+        clickLink(url, name, inline);
     }
 
     @Override
@@ -227,6 +269,34 @@ final class JsBrowser implements Browser {
 
     @JSBody(params = { "ws", "data" }, script = "ws.send(data);")
     private static native void sendToSocket(JSObject ws, String data);
+
+    @JSBody(params = { "ws", "data" }, script = "ws.send(data.buffer);")
+    private static native void sendBytesToSocket(JSObject ws, Int8Array data);
+
+    @JSBody(params = { "file" }, script = "return file.name || '';")
+    private static native String fileName(JSObject file);
+
+    @JSBody(params = { "file" }, script = "return file.size;")
+    private static native double fileSize(JSObject file);
+
+    @JSBody(params = { "file" }, script = "return file.type || '';")
+    private static native String fileType(JSObject file);
+
+    @JSBody(params = { "file", "start", "end", "onBytes", "onError" }, script = ""
+            + "file.slice(start, end).arrayBuffer().then("
+            + "function(b) { onBytes(new Int8Array(b)); }, function() { onError(); });")
+    private static native void readFile(JSObject file, double start, double end, JsObjectConsumer onBytes,
+            JsRunnable onError);
+
+    @JSBody(params = { "url", "name", "inline" }, script = ""
+            + "var a = document.createElement('a');"
+            + "a.href = url;"
+            + "if (inline) { a.target = '_blank'; a.rel = 'noopener'; } else { a.download = name; }"
+            + "a.style.display = 'none';"
+            + "document.body.appendChild(a);"
+            + "a.click();"
+            + "a.remove();")
+    private static native void clickLink(String url, String name, boolean inline);
 
     @JSBody(params = { "ws" }, script = "ws.close();")
     private static native void closeSocket(JSObject ws);

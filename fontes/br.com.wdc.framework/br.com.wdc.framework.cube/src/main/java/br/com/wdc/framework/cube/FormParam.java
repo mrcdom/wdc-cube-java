@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -36,6 +38,48 @@ public final class FormParam<T> {
             }
             return app.decipherClientValue(text);
         });
+    }
+
+    /**
+     * The files the user chose in one gesture, as the client tells them ({@link ChosenFile}): a list of
+     * {@code {"id", "name", "size", "type"}}. The content stays with the client until a presenter reads it.
+     */
+    public static FormParam<List<ChosenFile>> files(String name) {
+        return of(name, FormParam::chosenFiles);
+    }
+
+    /** One file the user chose ({@link #files}); a list with more than one does not decode. */
+    public static FormParam<ChosenFile> file(String name) {
+        return of(name, value -> {
+            var files = chosenFiles(value);
+            if (files.size() != 1) {
+                throw new IllegalArgumentException("one file expected, " + files.size() + " sent");
+            }
+            return files.get(0);
+        });
+    }
+
+    /** At most this many files in one gesture. */
+    public static final int MAX_FILES = 100;
+
+    private static List<ChosenFile> chosenFiles(Object value) {
+        if (!(value instanceof List<?> list)) {
+            throw new IllegalArgumentException("a list of files expected");
+        }
+        if (list.size() > MAX_FILES) {
+            throw new IllegalArgumentException(list.size() + " files, more than " + MAX_FILES);
+        }
+        var files = new ArrayList<ChosenFile>(list.size());
+        for (var item : list) {
+            if (!(item instanceof Map<?, ?> file) || !(file.get("id") instanceof String id) || id.isBlank()
+                    || id.length() > 64 || !(file.get("name") instanceof String fileName) || fileName.length() > 255
+                    || !(file.get("size") instanceof Number size)) {
+                throw new IllegalArgumentException("a file is {id, name, size, type}");
+            }
+            var type = file.get("type") instanceof String t && t.length() <= 255 ? t : "";
+            files.add(new ChosenFile(id, fileName, size.longValue(), type));
+        }
+        return List.copyOf(files);
     }
 
     /** A value with its own conversion. */

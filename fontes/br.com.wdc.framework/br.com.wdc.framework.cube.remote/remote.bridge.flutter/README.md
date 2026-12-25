@@ -118,6 +118,10 @@ A navigation whose loads are still on their way comes in a message with `uri` an
 
 The host's `uri` is the client's `path`, which the next handshake carries (a host that lost the session makes it again there). Where there is a browser history (`CoordinatorConfig.history`, the web shell's), the bridge shows it: the page's first address and the answer to a Back or Forward take the place of the browser's entry, any other address is a new entry, and the address the page is at already adds none; while a Back waits for its answer, an address that answers an earlier request (the handshake's answer) changes nothing. On desktop and mobile there is no history: `onUriChanged` hears each address (the shells keep the last one).
 
+## Files
+
+A view hands the files the user chose to the bridge as `ClientFile`s (`BytesClientFile(name, type, bytes)`, or one of its own that reads on demand), through its emitter's sender or `chooseFiles(files)`; the event's form data says what they are. When the host asks for one (`"fileRequests"`), the coordinator answers at once in binary frames of 32 KiB on the same socket, and forgets a file once it sent it whole. A download in a scope is fetched at `downloadUrl(download)`, relative to the session's dispatcher address; the shell opens it (the Store's with `url_launcher`; ADR 0103).
+
 ## Security — protocol version 2
 
 The normative specification is [docs/bridge-skeleton-protocol.md](../../../../docs/bridge-skeleton-protocol.md), §6; the JVM ends do the same in `ChannelCrypto.java` (`framework.commons`).

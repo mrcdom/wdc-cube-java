@@ -1,16 +1,23 @@
 package br.com.wdc.store.view.vaadin.impl;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.Objects;
 
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Anchor;
+import com.vaadin.flow.component.html.AttachmentType;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.server.streams.DownloadHandler;
+import com.vaadin.flow.server.streams.DownloadResponse;
 
+import br.com.wdc.framework.cube.Download;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem;
@@ -27,6 +34,8 @@ public class ReceiptViewVaadin extends AbstractViewVaadin<ReceiptScope> {
     private Grid<ReceiptItem> grid;
     private Span totalElm;
     private double totalOldValue;
+    /** The link a download goes through: hidden, clicked once for each file. */
+    private Anchor downloadElm;
 
     public ReceiptViewVaadin(StoreVaadinApplication app, ReceiptScope scope) {
         super("receipt", app, scope, new VerticalLayout());
@@ -68,6 +77,31 @@ public class ReceiptViewVaadin extends AbstractViewVaadin<ReceiptScope> {
         }
 
         this.grid.setItems(this.scope.receipt.get().items);
+
+        var download = this.scope.download.get();
+        if (download != null) {
+            this.scope.download.setSilently(null); // saved once
+            save(download);
+        }
+    }
+
+    /** The browser saves the file, or opens it when it is to be shown: its content is read when it is fetched. */
+    private void save(Download download) {
+        var handler = DownloadHandler.fromInputStream(event -> {
+            byte[] content;
+            try {
+                content = download.content();
+            } catch (IOException | RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IOException("The download " + download.name() + " could not be read", e);
+            }
+            return new DownloadResponse(new ByteArrayInputStream(content), download.name(), download.type(),
+                    content.length);
+        }, download.name());
+        this.downloadElm.setHref(handler, download.isInline() ? AttachmentType.INLINE : AttachmentType.DOWNLOAD);
+        this.downloadElm.getElement()
+                .executeJs("this.click()");
     }
 
     private void initialRender(VaadinDom dom, VerticalLayout pane0) {
@@ -143,6 +177,19 @@ public class ReceiptViewVaadin extends AbstractViewVaadin<ReceiptScope> {
             button.getStyle().set("margin-top", "var(--lumo-space-m)");
             button.addClickListener(e -> safeAction("Open products", this.scope.onOpenProducts::run));
         });
+
+        dom.button(button -> {
+            button.setId("receipt-download");
+            button.setText(text(StoreMessages.RECEIPT_DOWNLOAD));
+            button.setIcon(VaadinIcon.DOWNLOAD.create());
+            button.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+            button.addClickListener(e -> safeAction("Download", this.scope.onDownload::run));
+        });
+
+        this.downloadElm = new Anchor();
+        this.downloadElm.getStyle()
+                .set("display", "none");
+        pane0.add(this.downloadElm);
     }
 
     /** The purchase's date and time, in the server's zone (as the other hosts show it). */

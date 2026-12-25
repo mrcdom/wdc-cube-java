@@ -4,6 +4,7 @@ import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
 import br.com.wdc.store.view.teavm.app.StoreTeaVMApplication;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.receipt.ReceiptSharedView;
+import br.com.wdc.store.view.teavm.infra.BrowserFiles;
 import br.com.wdc.store.view.teavm.views.AbstractVDomView;
 
 public class ReceiptView extends AbstractVDomView<ReceiptScope> {
@@ -16,10 +17,20 @@ public class ReceiptView extends AbstractVDomView<ReceiptScope> {
         this.shared = new ReceiptSharedView();
         this.shared.scopeSupplier = () -> scope;
         this.shared.onBack = () -> safeAction("Back", scope.onOpenProducts::run);
+        this.shared.onDownload = () -> safeAction("Download", scope.onDownload::run);
     }
 
     @Override
     protected VNode render() {
+        var download = this.scope.download.get();
+        if (download != null) {
+            this.scope.download.setSilently(null); // saved once
+            try {
+                BrowserFiles.save(download.name(), download.type(), download.content(), download.isInline());
+            } catch (Exception e) {
+                throw new IllegalStateException("the receipt could not be read", e);
+            }
+        }
         return shared.renderTree();
     }
 }

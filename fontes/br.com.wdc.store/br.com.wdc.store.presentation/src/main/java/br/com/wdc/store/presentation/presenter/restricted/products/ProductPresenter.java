@@ -1,41 +1,28 @@
 package br.com.wdc.store.presentation.presenter.restricted.products;
 
-import br.com.wdc.framework.commons.lang.Spaces;
 import java.util.Objects;
 
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.api.Api;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.commons.log.Log;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.cube.AlertSeverity;
-import br.com.wdc.framework.commons.lang.Spaces;
+import br.com.wdc.framework.cube.ChosenFile;
+import br.com.wdc.framework.cube.ClientFileException;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.commons.lang.Spaces;
-import br.com.wdc.store.api.product.ProductStructs;
-import br.com.wdc.framework.commons.lang.Spaces;
-import br.com.wdc.store.api.product.ProductStructs.ProductItem;
-import br.com.wdc.framework.commons.lang.Spaces;
+import br.com.wdc.framework.cube.Delivery;
+import br.com.wdc.store.api.product.ProductImageUpdate;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.api.product.ProductQuery;
-import br.com.wdc.framework.commons.lang.Spaces;
+import br.com.wdc.store.api.product.ProductStructs;
+import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.i18n.Messages;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.ApiErrorMessages;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.exception.ProductNotFoundException;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
-import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
 
 public class ProductPresenter extends AbstractCubePresenter<StoreApplication, ProductScope> {
@@ -48,6 +35,8 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 
     // :: Internal Instance Fields
 
+    /** The image being sent: read from the client and saved off the turn of the actions, answered in a turn of its own. */
+    private final Delivery<ProductImageUpdate> imageUpload = delivery(this::imageReplaced, this::imageRefused);
 
     // :: Constructor
 
@@ -56,6 +45,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         this.scope.onOpenProducts.bind(this::onOpenProducts);
         this.scope.onAddToCart.bind(this::onAddToCart);
         this.scope.onChangePrice.bind(this::onChangePrice);
+        this.scope.onChangeImage.bind(this::onChangeImage);
     }
 
     // :: Events
@@ -135,6 +125,62 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             this.errorPriceRefused(caught);
             LOG.warn("onChangePrice.errorPriceRefused: {}", caught.code());
         }
+    }
+
+    /**
+     * Replaces the product's image with the file the user chose. What the client says of it (its size, its type) only
+     * spares a read that would be refused: the bytes are read up to the largest image, and the server judges them.
+     */
+    private void onChangeImage(ChosenFile file) {
+        var product = this.scope.product.get();
+        if (file == null || product == null) {
+            return;
+        }
+        if (file.size() > ProductImageUpdate.MAX_IMAGE || !(file.isOfType("image/png") || file.isOfType("image/jpeg"))) {
+            this.errorImageInvalid();
+            LOG.warn("onChangeImage.errorImageInvalid: {} ({}, {} bytes)", file.name(), file.type(), file.size());
+            return;
+        }
+        this.scope.error.clear();
+        var productId = product.id;
+        var read = this.app.clientFile(file, ProductImageUpdate.MAX_IMAGE);
+        var actions = this.app.actions();
+        this.imageUpload.start(() -> {
+            var update = new ProductImageUpdate()
+                    .withProductId(productId)
+                    .withImage(read.get());
+            actions.run(update);
+            return update;
+        });
+    }
+
+    /** The image was saved: says so, if that product is still on screen. */
+    private void imageReplaced(ProductImageUpdate update) {
+        var shown = this.scope.product.get();
+        if (shown == null || shown.id != update.productId()) {
+            return;
+        }
+        this.app.getDialogs()
+                .alert(this, AlertSeverity.SUCCESS, Messages.productImageChanged(shown.name));
+    }
+
+    private void imageRefused(Exception failure) throws Exception {
+        if (failure instanceof ClientFileException) {
+            this.errorImageInvalid();
+            LOG.warn("imageRefused.errorImageInvalid: {}", failure.getMessage());
+            return;
+        }
+        if (!(failure instanceof ApiException caught)) {
+            throw failure;
+        }
+        if (caught.is(Api.Error.FORBIDDEN)) {
+            this.scope.imageEditable.set(false);
+        } else if (!caught.is(ProductStructs.Error.INVALID_IMAGE) && !caught.is(ProductStructs.Error.NOT_FOUND)
+                && !caught.is(Api.Error.UNAVAILABLE)) {
+            throw caught;
+        }
+        this.scope.error.set(7, ApiErrorMessages.of(caught));
+        LOG.warn("imageRefused: {}", caught.code());
     }
 
     /** The session's subject no longer holds the roles that change a price, as the server said. */
@@ -221,6 +267,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         // Read on every call too: what the user may do is what the session says now
         var subject = this.app.getSubject();
         this.scope.priceEditable.set(subject != null && subject.holdsAny(ProductPriceUpdate.ROLES));
+        this.scope.imageEditable.set(subject != null && subject.holdsAny(ProductImageUpdate.ROLES));
 
         // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         keys.showInParent(this.scope);
@@ -246,6 +293,10 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 
     private void errorPriceMalformed() {
         this.scope.error.set(4, Messages.errorProductPriceMalformed());
+    }
+
+    private void errorImageInvalid() {
+        this.scope.error.set(6, Messages.errorProductImageInvalid());
     }
 
     private void errorPriceRefused(ApiException refused) {

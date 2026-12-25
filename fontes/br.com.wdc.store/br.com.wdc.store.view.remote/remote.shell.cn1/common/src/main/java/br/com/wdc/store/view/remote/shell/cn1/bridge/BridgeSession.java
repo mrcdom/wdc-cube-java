@@ -139,6 +139,8 @@ public final class BridgeSession {
 
     private final Map<String, Map<String, Object>> scopes = new HashMap<>();
     private final Cn1ClientStorage clientStorage = new Cn1ClientStorage();
+    /** The files the user chose, until the host reads them. */
+    private final Cn1ClientFiles clientFiles = new Cn1ClientFiles();
     /** The page's requests (EDT). */
     private final RequestQueue queue = new RequestQueue();
     /** The current connection; {@code null} between a drop and the next attempt. */
@@ -386,8 +388,30 @@ public final class BridgeSession {
         } else {
             queue.answered(requestId);
         }
+        // the host's requests for files are answered at once, also while the message that asks is held
+        Object fileRequests = resp.get("fileRequests");
+        if (fileRequests instanceof List) {
+            clientFiles.answer((List<?>) fileRequests, frame -> trySendBinary(w, frame));
+        }
         hold.offer(new Received(resp, crypto), NavigationHold.isPending(resp), NavigationHold.isNavigation(resp));
         flush(w);
+    }
+
+    /**
+     * Keeps the files the user chose ({@link Cn1ClientFiles.Chosen}) until the host reads them, and gives what an
+     * event's form data carries of each: its id, name, size and type.
+     */
+    public List<Map<String, Object>> chooseFiles(List<?> files) {
+        return clientFiles.choose(files);
+    }
+
+    /**
+     * The address a download's value names ({@code {"name", "type", "url"}}), under this session; {@code null} for no
+     * value.
+     */
+    public String downloadUrl(Map<String, Object> download) {
+        String url = download != null ? str(download.get("url")) : null;
+        return url == null || appId == null ? null : base + "/dispatcher/" + appId + "/" + url;
     }
 
     /** Whether a message answers the hello: the host's key, this client's version and the last request it ran. */
@@ -721,6 +745,19 @@ public final class BridgeSession {
             return false;
         }
         return trySend(w, JSONParser.mapToJson(cipherSecrets(msg, key)));
+    }
+
+    /** Sends a binary frame on {@code w} while it is the current connection and open; {@code false} otherwise. */
+    private boolean trySendBinary(WebSocket w, byte[] frame) {
+        if (w != ws || w.getReadyState() != WebSocketState.OPEN) {
+            return false;
+        }
+        try {
+            w.send(frame);
+            return true;
+        } catch (IllegalStateException closed) {
+            return false;
+        }
     }
 
     /**

@@ -22,3 +22,5 @@ export {
 } from "./constants"
 export type { BrowserAlert, BrowserScope, FormMapType } from "./types"
 export type { EmitterClass, StateOf } from "./Emitter"
+export { ClientFiles, FILE_PIECE, fileFrame } from "./ClientFiles"
+export type { ChosenFile, DownloadValue, FileProgress, FileRequest } from "./ClientFiles"
