@@ -25,13 +25,16 @@ import java.util.function.Supplier;
  * </p>
  *
  * <p>
- * The picture walks, from each live presenter, its fields and what they hold: scopes and their props, collections,
+ * The picture walks, from each live presenter and each of its children ({@link ChildPresenter}), its fields and what
+ * they hold: scopes and their props, collections,
  * maps, arrays, and objects of the application's own classes, field by field. It does not walk into the application,
  * another presenter, a thread, an atomic or a lock (a counter meant not to come back, such as the one that gives the
  * tokens of the loads), the classes of the JDK other than collections, nor what {@link #stopAt} names (a service a
  * presenter holds in a field): those it compares by identity. A lambda is compared by where it was written and by the
  * identity of what it captured, so the same method reference made again is the same. A kept prop
- * ({@link Scope#keptProp}) is left out: a failed navigation leaves it on purpose.
+ * ({@link Scope#keptProp}) is left out: a failed navigation leaves it on purpose. A field that holds a released child
+ * counts as one that holds none: the undo of a failed navigation releases the children it made, and their owner makes
+ * them again.
  * </p>
  *
  * <p>
@@ -148,9 +151,7 @@ public final class UndoProbe implements CubeApplication.NavigationProbe {
             var presenter = entry.getValue();
             var path = presenter.getClass()
                     .getSimpleName() + "(" + entry.getKey() + ")";
-            out.put(path, describe(presenter, ids));
-            walked.put(presenter, true);
-            walkFields(path, presenter, out, walked, ids);
+            pictureOf(path, presenter, out, walked, ids);
         }
         for (var entry : this.watched.entrySet()) {
             walk(entry.getKey(), entry.getValue()
@@ -159,8 +160,28 @@ public final class UndoProbe implements CubeApplication.NavigationProbe {
         return out;
     }
 
+    /** A presenter and what it holds, then each of its children ({@link ChildPresenter}) the same way. */
+    private void pictureOf(String path, Object presenter, Map<String, String> out,
+            IdentityHashMap<Object, Boolean> walked, IdentityHashMap<Object, Integer> ids) {
+        out.put(path, describe(presenter, ids));
+        walked.put(presenter, true);
+        walkFields(path, presenter, out, walked, ids);
+        if (presenter instanceof AbstractPresenter<?, ?> owner) {
+            var children = owner.children();
+            for (int i = 0; i < children.size(); i++) {
+                var child = children.get(i);
+                pictureOf(path + "/" + child.getClass()
+                        .getSimpleName() + "[" + i + "]", child, out, walked, ids);
+            }
+        }
+    }
+
     private void walk(String path, Object value, Map<String, String> out, IdentityHashMap<Object, Boolean> walked,
             IdentityHashMap<Object, Integer> ids) {
+        if (value instanceof ChildPresenter<?, ?, ?> child && child.isReleased()) {
+            // a released child is no child: its owner makes it again (ChildPresenter)
+            value = null;
+        }
         if (value == null || isValue(value)) {
             out.put(path, String.valueOf(value));
             return;
@@ -249,7 +270,7 @@ public final class UndoProbe implements CubeApplication.NavigationProbe {
     }
 
     private boolean isStop(Object value) {
-        if (value instanceof CubeApplication || value instanceof CubePresenter || value instanceof Thread) {
+        if (value instanceof CubeApplication || value instanceof PresenterBase || value instanceof Thread) {
             return true;
         }
         var name = value.getClass()

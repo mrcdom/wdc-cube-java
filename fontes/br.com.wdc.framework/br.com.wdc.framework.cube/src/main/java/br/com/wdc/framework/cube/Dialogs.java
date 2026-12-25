@@ -159,7 +159,7 @@ public final class Dialogs<M> {
     }
 
     /** {@code owner} was released: its dialogs go away unanswered, and the next one of another owner comes. */
-    private void dropAll(CubePresenter owner) {
+    private void dropAll(PresenterBase owner) {
         var shown = queue.peekFirst();
         if (!queue.removeIf(entry -> entry.owner() == owner)) {
             return;

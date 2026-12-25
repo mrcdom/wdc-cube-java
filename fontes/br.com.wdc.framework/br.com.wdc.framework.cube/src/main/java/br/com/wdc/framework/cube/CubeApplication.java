@@ -123,10 +123,10 @@ public abstract class CubeApplication {
 
 		for (var presenterId : presenterIds) {
 			var presenter = released.get(presenterId);
-			if (presenter != null) {
-				if (presenter instanceof AbstractPresenter<?, ?> leaving) {
-					leaving.markReleased();
-				}
+			if (presenter instanceof AbstractPresenter<?, ?> leaving) {
+				// its children first, then itself
+				leaving.leave();
+			} else if (presenter != null) {
 				try {
 					presenter.release();
 				} catch (Exception caught) {
@@ -253,7 +253,7 @@ public abstract class CubeApplication {
 
 	private final List<Runnable> navigationAccepted = new ArrayList<>();
 
-	private final List<Consumer<CubePresenter>> presenterReleased = new ArrayList<>();
+	private final List<Consumer<PresenterBase>> presenterReleased = new ArrayList<>();
 	private int deliveriesPending;
 	private int deliveriesRunning;
 	/** Set by {@link #release}: a delivery runs nothing more, and gives no answer. */
@@ -477,15 +477,16 @@ public abstract class CubeApplication {
 	}
 
 	/**
-	 * Tells {@code listener} of each presenter released, by a navigation or by {@link #release}, after its own
+	 * Tells {@code listener} of each presenter released, by a navigation, by {@link #release} or, for a child
+	 * ({@link ChildPresenter}), by its owner or a failed navigation's undo, after its own
 	 * {@code release()} ({@link Dialogs}).
 	 */
-	final void whenPresenterReleased(Consumer<CubePresenter> listener) {
+	final void whenPresenterReleased(Consumer<PresenterBase> listener) {
 		this.presenterReleased.add(listener);
 	}
 
 	/** {@code presenter} was released: tells the listeners, each one whatever failed before it. */
-	final void presenterReleased(CubePresenter presenter) {
+	final void presenterReleased(PresenterBase presenter) {
 		for (var listener : List.copyOf(this.presenterReleased)) {
 			try {
 				listener.accept(presenter);
@@ -559,6 +560,11 @@ public abstract class CubeApplication {
 
 	public void commitComputedState() {
 		for (var presenter : this.presenterMap.values()) {
+			if (presenter instanceof AbstractPresenter<?, ?> withChildren) {
+				// its children's first (ChildPresenter), then its own
+				withChildren.commitComputedStateWithChildren();
+				continue;
+			}
 			try {
 				presenter.commitComputedState();
 			} catch (Exception caught) {

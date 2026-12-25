@@ -278,6 +278,28 @@ In remote mode the segment is a view like any other: it has its own `classId`, i
 
 **List rows are segments too.** Each cart row is a `CartScope.CartItemScope`, with its own view and actions bound to the item itself (`onRemove`, `onModifyQuantity(quantity)` — the row does not send the product id back: it *is* the item). The `CartScope` declares its rows with `scopes()` (`ScopesProp<CartItemScope> rows`; a plain `prop` refuses a list of scopes), which the serializer writes as `"rowsViewIds": [...]`, in order. The `CartPresenter` reuses the row by product id while the item stays, creates the row for a new item (the view is born when the cart requests it), and drops the row of an item that left from the list — the cart's view, drawing without it, releases its view; changing a quantity redraws only that row, and the total (`CartScope.total`) comes from the server.
 
+
+**A piece with state of its own is a child presenter.** A segment has no state of its own: the owner fills it and binds its events. A tab with its own load, a picker several screens host or a card of a dashboard has state, loads and dialogs that do not belong in the owner, and is no destination either: switching tabs must not change the face. It is a `ChildPresenter` (ADR 0098), made by its owner:
+
+```java
+public final class RecordPresenter extends AbstractCubePresenter<MyApplication, RecordScope> {
+
+    private HistoryTab history;
+
+    @Override
+    public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
+        if (history == null || history.isReleased()) {
+            history = new HistoryTab(this); // its own scope, events and loads
+        }
+        history.show(keys.recordId());
+        scope.tab.set(history.scope);
+        ...
+    }
+}
+```
+
+The owner decides which children exist and which one is shown, and hands each its part; the view draws the child's scope as it draws a segment's. A child is released with its owner, its own children first, or earlier when the owner calls `releaseChild(child)` (after the commit, inside a navigation). The undo of a failed navigation releases the children it made, so an owner that keeps one in a field makes it again when `isReleased()`. A child's derived state is computed before its owner's.
+
 ---
 
 ## State View
