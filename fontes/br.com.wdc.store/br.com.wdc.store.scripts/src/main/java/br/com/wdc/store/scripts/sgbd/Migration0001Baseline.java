@@ -1,7 +1,6 @@
 package br.com.wdc.store.scripts.sgbd;
 
-import br.com.wdc.store.domain.user.LoginKey;
-import static br.com.wdc.store.scripts.sgbd.Migration.step;
+import static br.com.wdc.framework.migration.Migration.step;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -18,8 +17,10 @@ import org.jooq.SQLDialect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import br.com.wdc.framework.api.security.ScramVerifier;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
+import br.com.wdc.framework.api.security.ScramVerifier;
+import br.com.wdc.framework.migration.Migration;
+import br.com.wdc.store.domain.user.LoginKey;
 import br.com.wdc.store.persistence.impl.repository.UserRepositoryImpl;
 
 /**

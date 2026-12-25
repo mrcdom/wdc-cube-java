@@ -1,6 +1,6 @@
 # br.com.wdc.store.scripts
 
-The module that holds the WDC Store **database schema**: the DDL that creates it, the reference data (seed) that fills it, and the generator that derives the jOOQ classes of `persistence.impl` from that DDL.
+The module that holds the WDC Store **database schema** — the DDL that creates it, its migrations and the reference data (seed) that fills it — and `StoreCodegen`, which configures the framework's generators (`framework-codegen`, ADR 0100) for the Store and runs them.
 
 ## Structure
 
@@ -9,13 +9,10 @@ graph TD
     root["br.com.wdc.store.scripts"]
     root --> sgbd["sgbd/"]
     sgbd --> DBCreate["DBCreate.java<br/><small>Creates the missing tables, sequences and indexes</small>"]
-    sgbd --> Runner["MigrationRunner.java, Migration*.java<br/><small>The migrations, each step once, recorded in EN_MIGRATION_LOG</small>"]
+    sgbd --> Runner["Migration*.java<br/><small>The migrations, run by framework-migration's MigrationRunner, recorded in EN_MIGRATION_LOG</small>"]
     sgbd --> DBReset["DBReset.java<br/><small>Clears the tables and inserts the seed</small>"]
     root --> codegen["codegen/"]
-    codegen --> Gen["GenerateJooqSchema.java<br/><small>Generates the jOOQ classes from DBCreate</small>"]
-    codegen --> GenTokens["GenerateDesignTokens.java, GenerateMessages.java<br/><small>The tokens and the UI texts for every view technology</small>"]
-    codegen --> GenApi["GenerateOpenApi.java<br/><small>The actions' contract, docs/openapi.json</small>"]
-    codegen --> GenView["GenerateViewContract.java<br/><small>The remote views' contract, for every client</small>"]
+    codegen --> Gen["StoreCodegen.java<br/><small>The view contract, the UI texts, the design tokens, docs/openapi.json and the jOOQ classes</small>"]
 ```
 
 ## DBCreate — the schema
@@ -35,14 +32,14 @@ new DBCreate()
 2. creates the migration log, `EN_MIGRATION_LOG` with `SQ_MIGRATION_LOG`, when there is none;
 3. creates each data table that does not exist yet — `EN_USER`, `EN_PRODUCT`, `EN_PURCHASE`, `EN_PURCHASEITEM` — with its sequence (`SQ_USER`, `SQ_PRODUCT`, `SQ_PURCHASE`, `SQ_PURCHASEITEM`) and its indexes;
 4. creates each security table that does not exist yet, without seeding: `EN_LOGIN_FAILURE` (failed sign-ins per account), `EN_USER_SESSION` (the users' sessions), `EN_AUTH_NONCE` (the sign-in challenges in flight) and `EN_PERSISTENT_LOGIN` (the digests of the persistent sign-ins);
-5. runs the migration steps the log does not hold (`MigrationRunner`, below);
+5. runs the migration steps the log does not hold (`MigrationRunner` of `framework-migration`, below);
 6. runs `DBReset` when it created any data table or `withReset()` was requested — unless `withSkipReset()` was called. The seed comes after the migrations: it already writes in the current format.
 
 A table is created as it is now, with every foreign key: `EN_PURCHASE` and `EN_PURCHASEITEM` refer to the user, the product and the purchase; `EN_USER_SESSION` and `EN_PERSISTENT_LOGIN` refer to the user (`FK_USER_SESSION_USER`, `FK_PERSISTENT_LOGIN_USER`), with no action on delete — `UserRepositoryImpl.delete` ends the user's sessions and removes their rows and the persistent sign-ins before the user. `EN_AUTH_NONCE` and `EN_LOGIN_FAILURE` are kept by login, which may name no user, and refer to none.
 
 ### Migrations
 
-A database made before a change of the schema is brought to it by a migration: a class of `sgbd` implementing `Migration`, named `MigrationNNNNWhatItDoes`, whose `steps()` lists its steps in order, each a name and what it does. `DBCreate.migrations()` lists the migrations in the order they run. `MigrationRunner` runs each step the log does not hold and records it in `EN_MIGRATION_LOG` (`ID`, `SCRIPT_NAME` — the migration —, `STEP_NAME`, `EXECUTED_AT` in UTC; a step is recorded once, `UK_MIGRATION_LOG_STEP`). A started database runs only what is new, without looking at its schema again (ADR 0062).
+A database made before a change of the schema is brought to it by a migration: a class of `sgbd` implementing the framework's `Migration`, named `MigrationNNNNWhatItDoes`, whose `steps()` lists its steps in order, each a name and what it does. `DBCreate.migrations()` lists the migrations in the order they run. `MigrationRunner` (`framework-migration`) runs each step the log does not hold and records it in `EN_MIGRATION_LOG` (the framework's default `MigrationLog`) (`ID`, `SCRIPT_NAME` — the migration —, `STEP_NAME`, `EXECUTED_AT` in UTC; a step is recorded once, `UK_MIGRATION_LOG_STEP`). A started database runs only what is new, without looking at its schema again (ADR 0062).
 
 - **A step and its record are one transaction**: a step that fails leaves nothing recorded and runs again on the next start; on H2 a statement that changes the schema commits by itself, so what a step changes in the data is what is undone there.
 - **One runner at a time**: a lock in the JVM, and on PostgreSQL a lock on the log until the step commits; the second instance to start finds the step recorded.
@@ -76,62 +73,40 @@ Column types that differ between the databases are chosen per dialect: in `EN_PR
 
 The generated ids are exposed as public static fields (`DBReset.ADMIN_ID`, `DBReset.COFFEE_MAKER_ID`, `DBReset.ADMIN_FIRST_PURCHASE_ID`, ...), which the tests use in their assertions.
 
-## GenerateJooqSchema — the jOOQ classes
+## StoreCodegen — the generated code
 
-`GenerateJooqSchema` creates an in-memory H2 database, runs `DBCreate` on it and invokes the jOOQ code generator against its `PUBLIC` schema, leaving out the migration log (`EN_MIGRATION_LOG`, `SQ_MIGRATION_LOG`: the scripts' own, which `MigrationRunner` names itself). The classes carry no keys, so a constraint added or changed does not change them. The output goes to `src/main/java` of `persistence.impl`, in the package `br.com.wdc.store.persistence.impl.scheme` (`Tables`, `Sequences`, `tables.EnProduct`, ...), and each generated file gets `// @formatter:off` at the top.
-
-Run it from `fontes/` after changing the DDL:
+`StoreCodegen` holds the Store's configuration of each generator of `framework-codegen` — its folders, its class names, the bridge each client imports — and runs them. The generated files are committed; a generator writes only the files that changed and deletes, under the folders it owns, what nothing makes any more. Run it from `fontes/` after changing what a generator reads:
 
 ```bash
 mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
-    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateJooqSchema"
+    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.StoreCodegen"          # contract, messages, tokens, openapi
+mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
+    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.StoreCodegen" -Dexec.args="jooq"
 ```
 
-## GenerateDesignTokens and GenerateMessages — the tokens and the UI texts
+The arguments name the generators to run (`contract`, `messages`, `tokens`, `openapi`, `jooq`); with none, all but `jooq` run.
 
-`GenerateDesignTokens` reads `br.com.wdc.store.design/src/main/tokens/tokens.json` (W3C Design Tokens) and `GenerateMessages` reads `br.com.wdc.store.i18n/src/main/catalog/<language>/*.json`; each writes its generated code for every view technology (Java, Codename One's Java 8 copy, Sass, TypeScript, Dart, CSS — see the two modules' READMEs). The generated files are committed; `DesignTokensTest` and `MessagesCatalogTest` fail while they are stale.
+| Generator | Reads | Writes | Guard test |
+|-----------|-------|--------|------------|
+| `contract` (`GenerateViewContract`) | The presentation's scopes with a `CLASS_ID`, their events and fields, their javadoc | An emitter, the state and the structures per top-level scope, for React, Flutter and the four Java clients (below) | `ViewContractTest` |
+| `messages` (`GenerateMessages`) | `br.com.wdc.store.i18n/src/main/catalog/<language>/*.json` | The texts and the factories in Java (and Codename One's Java 8 copy), TypeScript and Dart (see the i18n README) | `MessagesCatalogTest` |
+| `tokens` (`GenerateDesignTokens`) | `br.com.wdc.store.design/src/main/tokens/tokens.json` | Java, Sass, Dart and CSS (see the design README) | `DesignTokensTest` |
+| `openapi` (`GenerateOpenApi`) | The contracts of `StoreApi.ALL` | `docs/openapi.json`, the API's contract: a change to an action shows there as a diff | `OpenApiSpecTest` |
+| `jooq` (`GenerateJooqSchema`) | An in-memory H2 database made by `DBCreate`, its `PUBLIC` schema without the migration log | The jOOQ classes of `persistence.impl`, package `br.com.wdc.store.persistence.impl.scheme`, each with `// @formatter:off` | — |
 
-Run them from `fontes/` after changing the tokens or a catalog:
+The view contract has one file per top-level scope, with the scopes nested in it (`CartScope` holds `CartItemScope`), and one per structure, at the path of its Java package taken from the application's package: `generated/contract/presenter/restricted/cart/CartScope.ts` for React (whose emitters import `@root/bridge`), `lib/src/generated/contract/presenter/restricted/cart/cart_scope.dart` (and `wire.dart`) for Flutter, and `<client>.contract.presenter.restricted.cart.CartScopeContract` (and `<client>.contract.ViewContract`) in Java 8 syntax for the TeaVM, SWT, Codename One and probe clients (ADRs 0043, 0051). Each scope is an emitter, `ProductEmitter`, with a sender per event that sets the form data (ciphered where the scope says so) and submits the code, and its state, `ProductState`; a view registers under the emitter and is bound with it (ADR 0099).
 
-```bash
-mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
-    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateDesignTokens"
-mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
-    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateMessages"
-```
-
-## GenerateOpenApi — the API's contract
-
-`GenerateOpenApi` writes the OpenAPI document of the store's actions (the registry of `StoreApiImpls`, written by `OpenApiWriter`) to `docs/openapi.json`, at the repository's root. The file is the API's contract, committed: a change to an action — its route, its request, its answer, the errors it declares — shows there as a diff. `OpenApiSpecTest` fails while the file does not match the code; after reviewing the change, generate it again from `fontes/`:
-
-```bash
-mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
-    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateOpenApi"
-```
-
-## GenerateViewContract — the remote views' contract
-
-`GenerateViewContract` reads the presentation's scopes: for each one with a `CLASS_ID`, the class id, each event a client fires with its code, the form data names it reads, their types and which are ciphered (the scope's final `Event`/`EventOf`/`EventOf2`/`EventOf3` fields, read by `DeclaredEvents`), and the scope's fields as the wire carries them (`ScopeSerializer`), with their types and the javadoc read from the sources (`SourceDocs`); the structures those fields carry (records, classes with public fields) are read the same way (`ViewContractModel`). For each scope it writes:
-
-- an emitter, `ProductEmitter` (named after the scope without the suffix `Scope`), which the bridge makes once for each view and binds to it (`send`), with a sender per event, named after its field and typed by it, that sets the form data (ciphered where the scope says so) and submits the code: `this.send.onAddToCart(quantity)`; a Java emitter is made over a `ViewContract.EventSink`, which each Java client implements once over its bridge;
-- the scope's state, typed: `ProductState` (TypeScript, Dart; in Java `ProductScopeContract.ProductState`), and a type per structure (`ProductInfo`, `Message`, `ScopeError`);
-- the scope's `CLASS_ID`, in its emitter (`ProductEmitter.CLASS_ID`), and in TypeScript the type of its state (`declare readonly state: ProductState`, no value): a view registers under the emitter (`bridge.register(ProductEmitter, ProductView)`) and is bound with it (`bridge.bindView(props, ProductEmitter)`, or a `BaseViewClass<ProductEmitter>`), which gives it its state and its events; an event's code and its form data names are written inside its sender, and there are no constants for them.
-
-It writes one file per top-level scope, with the scopes nested in it (`CartScope` holds `CartItemScope`), and one per structure, at the path of its Java package taken from the application's package (a class outside it, at its whole package): `generated/contract/presenter/restricted/cart/CartScope.ts` for React, `lib/src/generated/contract/presenter/restricted/cart/cart_scope.dart` (and `wire.dart`) for Flutter, and `<client>.contract.presenter.restricted.cart.CartScopeContract` (and `<client>.contract.ViewContract`) in Java 8 syntax for the TeaVM, SWT, Codename One and probe clients (ADRs 0043, 0051). A view imports only the files of what it draws. The files are committed; the generator writes those that changed and deletes, under each client's contract folder, those no scope makes any more, and `ViewContractTest` fails while one is stale, missing or left over. After changing a scope's events, fields or their docs, generate them again from `fontes/`:
-
-```bash
-mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
-    -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateViewContract"
-```
+The jOOQ classes carry no keys, so a constraint added or changed does not change them.
 
 ## Dependencies
 
 | Artifact | Role |
 |----------|------|
 | `persistence.impl` | Generated jOOQ classes, `StoreDSLContext`, repositories used by `DBReset`, seed images |
-| `br.com.wdc.store.api.impl` | `StoreApiImpls`, whose actions `GenerateOpenApi` documents (and, through it, `framework-api-server`'s `OpenApiWriter`) |
+| `br.com.wdc.store.api.impl` | `StoreApiImpls`, whose contracts the OpenAPI document is written from |
+| `br.com.wdc.store.presentation` | The scopes the view contract is written from |
+| `framework-migration` | `Migration`, `MigrationRunner`, `MigrationLog` |
+| `framework-codegen` | The generators `StoreCodegen` configures |
 | `framework-jooq` | `JsonDialect` |
-| `jooq-codegen` | Code generator used by `GenerateJooqSchema` |
-| `h2` | Database driver (in-memory database of the generator, local database) |
+| `h2` | Database driver (in-memory database of the jOOQ generator, local database) |
 | `logback-classic` | Logging |
-| `br.com.wdc.store.presentation` | The scopes `GenerateViewContract` reads |

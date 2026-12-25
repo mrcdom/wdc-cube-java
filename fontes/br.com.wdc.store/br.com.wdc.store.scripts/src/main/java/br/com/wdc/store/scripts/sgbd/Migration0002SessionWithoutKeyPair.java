@@ -1,12 +1,14 @@
 package br.com.wdc.store.scripts.sgbd;
 
+import static br.com.wdc.framework.migration.Migration.step;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUserSession.EN_USER_SESSION;
-import static br.com.wdc.store.scripts.sgbd.Migration.step;
 import static org.jooq.impl.DSL.unquotedName;
 
 import java.util.List;
 
 import org.jooq.DSLContext;
+
+import br.com.wdc.framework.migration.Migration;
 
 /**
  * A session holds no key pair: a database from before kept an RSA pair per session ({@code PUBLIC_KEY}, and

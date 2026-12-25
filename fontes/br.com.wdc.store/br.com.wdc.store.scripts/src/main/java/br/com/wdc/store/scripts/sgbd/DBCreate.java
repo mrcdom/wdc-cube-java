@@ -17,7 +17,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import br.com.wdc.framework.jooq.JsonDialect;
-import br.com.wdc.store.scripts.codegen.GenerateJooqSchema;
+import br.com.wdc.framework.migration.Migration;
+import br.com.wdc.framework.migration.MigrationLog;
+import br.com.wdc.framework.migration.MigrationRunner;
+import br.com.wdc.store.scripts.codegen.StoreCodegen;
 
 /**
  * Creates the tables that are missing, using jOOQ, runs the migrations the database has not run yet
@@ -27,7 +30,7 @@ import br.com.wdc.store.scripts.codegen.GenerateJooqSchema;
  * The DDL statements here are the single source of truth for the schema: a table is made as it is now, and the
  * migrations bring a database made before to the same result. When changing a table: change it here, add to
  * {@link #migrations()} the migration that brings an existing database to the same result, and regenerate the jOOQ
- * classes (in persistence.impl, package {@code scheme}) with {@link GenerateJooqSchema}.
+ * classes (in persistence.impl, package {@code scheme}) with {@link StoreCodegen#jooqSchema()}.
  * </p>
  * <p>
  * The migrations also run on a database made here: each step finds nothing to do, and is recorded. A database made
@@ -171,19 +174,10 @@ public class DBCreate {
 
 	/**
 	 * The migration steps the database has run ({@link MigrationRunner}): each under its migration's name, once, and
-	 * when (UTC). {@code IF NOT EXISTS}: two instances may start together on a database made before it.
+	 * when (UTC).
 	 */
 	private void createTableMigrationLog() {
-		dsl.execute("""
-				CREATE TABLE IF NOT EXISTS EN_MIGRATION_LOG (
-				    ID BIGINT NOT NULL,
-				    SCRIPT_NAME VARCHAR(255) NOT NULL,
-				    STEP_NAME VARCHAR(255) NOT NULL,
-				    EXECUTED_AT TIMESTAMP NOT NULL,
-				    CONSTRAINT PK_MIGRATION_LOG PRIMARY KEY (ID),
-				    CONSTRAINT UK_MIGRATION_LOG_STEP UNIQUE (SCRIPT_NAME, STEP_NAME)
-				)""");
-		dsl.execute("CREATE SEQUENCE IF NOT EXISTS SQ_MIGRATION_LOG START WITH 1 INCREMENT BY 1");
+		MigrationLog.DEFAULT.create(dsl);
 	}
 
 	private void createTableUser() {

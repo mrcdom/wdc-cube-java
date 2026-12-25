@@ -1,17 +1,15 @@
 package br.com.wdc.store.scripts.sgbd;
 
-import br.com.wdc.store.domain.user.LoginKey;
+import static br.com.wdc.framework.migration.Migration.step;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
-import br.com.wdc.store.domain.user.LoginKey;
-import static br.com.wdc.store.scripts.sgbd.Migration.step;
 
-import br.com.wdc.store.domain.user.LoginKey;
 import java.util.List;
 
-import br.com.wdc.store.domain.user.LoginKey;
 import org.jooq.DSLContext;
-import br.com.wdc.store.domain.user.LoginKey;
 import org.jooq.impl.SQLDataType;
+
+import br.com.wdc.framework.migration.Migration;
+import br.com.wdc.store.domain.user.LoginKey;
 
 /**
  * The login's key is twice as wide as the login ({@code EN_USER.USERNAME_KEY}, 510): lower case can be longer than

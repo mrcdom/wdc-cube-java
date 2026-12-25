@@ -23,8 +23,8 @@ import org.jooq.impl.DSL;
 import br.com.wdc.framework.api.security.ScramVerifier;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
-import br.com.wdc.store.scripts.sgbd.Migration;
-import br.com.wdc.store.scripts.sgbd.MigrationRunner;
+import br.com.wdc.framework.migration.Migration;
+import br.com.wdc.framework.migration.MigrationRunner;
 
 /**
  * The schema's migrations: a new database records each step as run; one made before the migration log gets the

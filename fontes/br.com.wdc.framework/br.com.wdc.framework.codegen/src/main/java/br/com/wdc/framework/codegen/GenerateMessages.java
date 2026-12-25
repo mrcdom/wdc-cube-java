@@ -1,4 +1,4 @@
-package br.com.wdc.store.scripts.codegen;
+package br.com.wdc.framework.codegen;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -8,94 +8,272 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.google.gson.JsonParser;
 
 /**
- * Generates the UI text catalog's code for every view technology from {@code br.com.wdc.store.i18n/src/main/catalog}:
- * one folder per language ({@code en-US}, the default, and any other found, such as {@code pt-BR}), each with JSON files of key → text with
- * {@code {placeholders}}, merged in name order.
+ * Generates the UI text catalog's code for every view technology from a catalog folder: one folder per language (the
+ * default, and any other found, such as {@code pt-BR}), each with JSON files of key → text with {@code {placeholders}},
+ * merged in name order.
  *
  * <p>
  * A placeholder declares the type of its argument: {@code {name}} a text, {@code {name,number}} a plain decimal
  * ({@code 1234.5}) shown with the language's separators, {@code {name,date}} an ISO local date ({@code 2026-12-18})
  * shown with {@code format.date}, {@code {name,datetime}} an ISO instant ({@code 2026-12-18T13:40:00Z}) shown with
  * {@code format.dateTime} in the local time zone, {@code {name,message}} a message of its own, shown in the same
- * language. Every language of a key declares the same placeholders with the same types.
+ * language. Two choose a text of their own:
+ * </p>
+ * <ul>
+ * <li>{@code {n, plural, =0 {no pets} one {# pet} other {# pets}}}: a plain decimal; an exact match ({@code =0},
+ * {@code =1}) first, then the CLDR category of the number in the language ({@link PluralRules}), then {@code other};
+ * {@code #} in the branch is the number, with the language's separators;</li>
+ * <li>{@code {x, select, dog {a dog} cat {a cat} other {a pet}}}: a text, such as an enum's name; its branch, else
+ * {@code other}.</li>
+ * </ul>
+ * <p>
+ * A branch is a text of its own, with placeholders, another plural or select among them. Every plural and select has
+ * {@code other}; every language of a key declares the same placeholders, those in branches included, with the same
+ * types, and its own branches (Portuguese says {@code =0} where English says {@code other}). The catalog has the keys
+ * the formatting reads: {@code format.groupSeparator}, {@code format.decimalSeparator}, {@code format.date} and
+ * {@code format.dateTime}.
  * </p>
  *
  * <p>
- * It writes {@code StoreMessages} (the texts and their formatting, Java 8 syntax) and {@code Messages} (one factory per
- * key, a parameter per placeholder, typed by it) in {@code br.com.wdc.store.i18n}; a copy of {@code StoreMessages} for Codename One;
- * {@code messages.ts} for the React shell; {@code messages.dart} for the Flutter shell. The generated files are
- * committed; {@code MessagesCatalogTest} fails while they don't match the catalog, a language misses a key, or a key's
- * placeholders or their types differ between languages.
- * </p>
- *
- * <p>
- * Run from the {@code fontes/} directory:
+ * It writes, each target optional: the texts and their formatting in Java 8 syntax (one or more copies, each in its
+ * package), one factory per key in Java (a parameter per placeholder, typed by it: a plural a {@link Number}, a select
+ * a {@code String}), the TypeScript runtime and the Dart runtime. The Java factories make the application's
+ * {@code Message}, in their package, through {@code Message.of(key, name, value...)}, {@code Message.number},
+ * {@code Message.date} and {@code Message.dateTime}.
  * </p>
  *
  * <pre>
- * mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
- *     -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateMessages"
+ * var config = new GenerateMessages.Config(base)
+ *         .withCatalog(Path.of("petshop.i18n/src/main/catalog"))
+ *         .withName("the Pet Shop")
+ *         .withTextsClass("PetShopMessages")
+ *         .withJavaTexts(Path.of("petshop.i18n/src/main/java/br/com/wdc/petshop/i18n"), "br.com.wdc.petshop.i18n")
+ *         .withJavaFactories(Path.of("petshop.i18n/src/main/java/br/com/wdc/petshop/i18n"), "br.com.wdc.petshop.i18n")
+ *         .withTypeScript(Path.of("petshop.shell.solid/src/generated/messages.ts"));
+ * GenerateMessages.render(config).write();
  * </pre>
  */
 public final class GenerateMessages {
 
-    /** The default language: the repository's, first among the catalog's. */
-    public static final String DEFAULT_LANGUAGE = "en-US";
-
-    public static final Path CATALOG = Path.of("br.com.wdc.store/br.com.wdc.store.i18n/src/main/catalog");
-
-    static final Path JAVA_DIR = Path.of("br.com.wdc.store/br.com.wdc.store.i18n/src/main/java/br/com/wdc/store/i18n");
-    static final Path CN1_JAVA = Path.of("br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.cn1/common/src/main/java"
-            + "/br/com/wdc/store/view/remote/shell/cn1/i18n/StoreMessages.java");
-    static final Path TS = Path.of("br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.react/src/scripts/generated"
-            + "/messages.ts");
-    static final Path DART = Path.of("br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/flutter.commons"
-            + "/lib/src/generated/messages.dart");
-
     /** The types a placeholder declares after its name; none is a text. */
-    public static final List<String> TYPES = List.of("number", "date", "datetime", "message");
+    public static final List<String> TYPES = List.of("number", "date", "datetime", "message", "plural", "select");
 
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z][A-Za-z0-9]*)(?:,([^}]*))?}");
+    /** The keys the formatting reads. */
+    public static final List<String> FORMAT_KEYS = List.of("format.groupSeparator", "format.decimalSeparator",
+            "format.date", "format.dateTime");
 
-    private static final String NOTICE = "Generated by GenerateMessages from br.com.wdc.store.i18n/src/main/catalog: "
-            + "do not edit, change the catalog and run it again.";
+    private static final List<String> CATEGORIES = List.of("zero", "one", "two", "few", "many", "other");
 
-    private GenerateMessages() {
-    }
+    /** What the generator reads and where it writes, each path from {@code base}; every target is optional. */
+    public static final class Config {
 
-    public static void main(String[] args) {
-        var fontes = Path.of(args.length > 0 ? args[0] : ".").toAbsolutePath().normalize();
-        for (var file : render(fontes).entrySet()) {
-            write(fontes.resolve(file.getKey()), file.getValue());
+        private final Path base;
+        private Path catalog;
+        private String catalogLabel;
+        private String defaultLanguage = "en-US";
+        private String name = "the application";
+        private String textsClass = "Texts";
+        private String factoriesClass = "Messages";
+        private final Map<Path, String> javaTexts = new LinkedHashMap<>();
+        private Path javaFactories;
+        private String javaFactoriesPackage;
+        private Path typeScript;
+        private Path dart;
+        private String dartFormatImport = "../utils/format_utils.dart";
+
+        /** A configuration whose paths are taken from {@code base}. */
+        public Config(Path base) {
+            this.base = base.toAbsolutePath().normalize();
+        }
+
+        public Path base() {
+            return base;
+        }
+
+        /** The catalog: a folder per language, each with JSON files of key → text. */
+        public Config withCatalog(Path catalog) {
+            this.catalog = catalog;
+            return this;
+        }
+
+        public Path catalog() {
+            return catalog;
+        }
+
+        /** How the generated files' notice names the catalog; without it, its path. */
+        public Config withCatalogLabel(String label) {
+            this.catalogLabel = label;
+            return this;
+        }
+
+        public String catalogLabel() {
+            return catalogLabel != null ? catalogLabel : catalog.toString().replace('\\', '/');
+        }
+
+        /** The default language, which every other follows and falls back to: {@code en-US} unless told another. */
+        public Config withDefaultLanguage(String language) {
+            this.defaultLanguage = language;
+            return this;
+        }
+
+        public String defaultLanguage() {
+            return defaultLanguage;
+        }
+
+        /** What the javadoc calls the application: "The UI texts of {@code name} in each language". */
+        public Config withName(String name) {
+            this.name = name;
+            return this;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        /** The simple name of the Java class of the texts. */
+        public Config withTextsClass(String simpleName) {
+            this.textsClass = simpleName;
+            return this;
+        }
+
+        public String textsClass() {
+            return textsClass;
+        }
+
+        /** The simple name of the Java class of the factories. */
+        public Config withFactoriesClass(String simpleName) {
+            this.factoriesClass = simpleName;
+            return this;
+        }
+
+        public String factoriesClass() {
+            return factoriesClass;
+        }
+
+        /** A copy of the Java texts: its folder and its package. */
+        public Config withJavaTexts(Path folder, String javaPackage) {
+            this.javaTexts.put(folder, javaPackage);
+            return this;
+        }
+
+        public Map<Path, String> javaTexts() {
+            return java.util.Collections.unmodifiableMap(javaTexts);
+        }
+
+        /** The Java factories: their folder and their package, where the texts and the application's Message are. */
+        public Config withJavaFactories(Path folder, String javaPackage) {
+            this.javaFactories = folder;
+            this.javaFactoriesPackage = javaPackage;
+            return this;
+        }
+
+        public Path javaFactories() {
+            return javaFactories;
+        }
+
+        public String javaFactoriesPackage() {
+            return javaFactoriesPackage;
+        }
+
+        /** The TypeScript file. */
+        public Config withTypeScript(Path file) {
+            this.typeScript = file;
+            return this;
+        }
+
+        public Path typeScript() {
+            return typeScript;
+        }
+
+        /** The Dart file. */
+        public Config withDart(Path file) {
+            this.dart = file;
+            return this;
+        }
+
+        public Path dart() {
+            return dart;
+        }
+
+        /** The Dart library, relative to the Dart file, that gives {@code formatDatePattern(DateTime, String)}. */
+        public Config withDartFormatImport(String uri) {
+            this.dartFormatImport = uri;
+            return this;
+        }
+
+        public String dartFormatImport() {
+            return dartFormatImport;
         }
     }
 
-    /** Every generated file (path relative to {@code fontes/} → content), from the catalog under {@code fontes}. */
-    public static Map<Path, String> render(Path fontes) {
-        var catalog = read(fontes.resolve(CATALOG));
+    private final Config config;
+
+    private final String defaultLanguage;
+
+    private final String notice;
+
+    private GenerateMessages(Config config) {
+        this.config = config;
+        this.defaultLanguage = config.defaultLanguage();
+        this.notice = "Generated by GenerateMessages from " + config.catalogLabel()
+                + ": do not edit, change the catalog and run it again.";
+    }
+
+    /** Every file of the configured targets, by its path from the configuration's base. */
+    public static GeneratedFiles render(Config config) {
+        if (config.catalog() == null) {
+            throw new IllegalStateException("The messages need their catalog");
+        }
+        return new GenerateMessages(config).render();
+    }
+
+    /** The texts of each language of the configured catalog, checked. */
+    public static Map<String, Map<String, String>> read(Config config) {
+        return new GenerateMessages(config).readCatalog(config.base().resolve(config.catalog()));
+    }
+
+    /** The texts of each language of the catalog in {@code dir}, checked, with the default language {@code en-US}. */
+    public static Map<String, Map<String, String>> read(Path dir) {
+        return new GenerateMessages(new Config(dir).withCatalog(Path.of(""))).readCatalog(dir);
+    }
+
+    private GeneratedFiles render() {
+        var catalog = readCatalog(config.base().resolve(config.catalog()));
+        var missingFormat = new LinkedHashSet<>(FORMAT_KEYS);
+        missingFormat.removeAll(catalog.get(defaultLanguage).keySet());
+        if (!missingFormat.isEmpty()) {
+            throw new IllegalStateException("The catalog lacks keys the formatting reads: " + missingFormat);
+        }
         var out = new LinkedHashMap<Path, String>();
-        out.put(JAVA_DIR.resolve("StoreMessages.java"), storeMessages("br.com.wdc.store.i18n", catalog));
-        out.put(JAVA_DIR.resolve("Messages.java"), factories(catalog));
-        out.put(CN1_JAVA, storeMessages("br.com.wdc.store.view.remote.shell.cn1.i18n", catalog));
-        out.put(TS, typescript(catalog));
-        out.put(DART, dart(catalog));
-        return out;
+        for (var texts : config.javaTexts().entrySet()) {
+            out.put(texts.getKey().resolve(config.textsClass() + ".java"), storeMessages(texts.getValue(), catalog));
+        }
+        if (config.javaFactories() != null) {
+            out.put(config.javaFactories().resolve(config.factoriesClass() + ".java"), factories(catalog));
+        }
+        if (config.typeScript() != null) {
+            out.put(config.typeScript(), typescript(catalog));
+        }
+        if (config.dart() != null) {
+            out.put(config.dart(), dart(catalog));
+        }
+        return new GeneratedFiles("GenerateMessages", config.base(), out, List.of());
     }
 
     // :: Catalog
 
     /** The texts of each language, in key order; checked to have the same keys and placeholders. */
-    public static Map<String, Map<String, String>> read(Path dir) {
+    private Map<String, Map<String, String>> readCatalog(Path dir) {
         var catalog = new LinkedHashMap<String, Map<String, String>>();
         for (var language : languagesIn(dir)) {
             var texts = new TreeMap<String, String>();
@@ -122,25 +300,35 @@ public final class GenerateMessages {
     }
 
     /** The languages of the catalog, a folder each: the default first, then the others by name. */
-    static List<String> languagesIn(Path dir) {
+    private List<String> languagesIn(Path dir) {
         try (Stream<Path> entries = Files.list(dir)) {
             var found = new ArrayList<>(entries.filter(Files::isDirectory)
                     .map(p -> p.getFileName()
                             .toString())
                     .sorted()
                     .toList());
-            if (!found.remove(DEFAULT_LANGUAGE)) {
-                throw new IllegalStateException("The catalog has no " + DEFAULT_LANGUAGE + ": " + dir);
+            if (!found.remove(defaultLanguage)) {
+                throw new IllegalStateException("The catalog has no " + defaultLanguage + ": " + dir);
             }
-            found.add(0, DEFAULT_LANGUAGE);
+            found.add(0, defaultLanguage);
             return found;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static void check(Map<String, Map<String, String>> catalog) {
-        var reference = catalog.get(DEFAULT_LANGUAGE);
+    private void check(Map<String, Map<String, String>> catalog) {
+        var reference = catalog.get(defaultLanguage);
+        for (var language : catalog.keySet()) {
+            PluralRules.of(language);
+            for (var entry : catalog.get(language).entrySet()) {
+                try {
+                    placeholders(entry.getValue());
+                } catch (IllegalStateException e) {
+                    throw new IllegalStateException(language + ": " + entry.getKey() + ": " + e.getMessage(), e);
+                }
+            }
+        }
         for (var language : catalog.keySet().stream().skip(1).toList()) {
             var texts = catalog.get(language);
             var missing = new LinkedHashSet<>(reference.keySet());
@@ -149,14 +337,14 @@ public final class GenerateMessages {
             extra.removeAll(reference.keySet());
             if (!missing.isEmpty() || !extra.isEmpty()) {
                 throw new IllegalStateException(language + ": missing keys " + missing + ", keys not in "
-                        + DEFAULT_LANGUAGE + " " + extra);
+                        + defaultLanguage + " " + extra);
             }
             for (var key : reference.keySet()) {
                 var expected = placeholders(reference.get(key));
                 var actual = placeholders(texts.get(key));
                 if (!expected.equals(actual)) {
                     throw new IllegalStateException(language + ": the placeholders of " + key + " " + actual
-                            + " differ from " + DEFAULT_LANGUAGE + "'s " + expected);
+                            + " differ from " + defaultLanguage + "'s " + expected);
                 }
             }
         }
@@ -177,44 +365,145 @@ public final class GenerateMessages {
     }
 
     /**
-     * The placeholders of a text, in order of first use: name → type ({@code text} when it declares none). A type not
-     * in {@link #TYPES} ({@code text} among them: a text declares none), or a name used with two types, is refused.
+     * The placeholders of a text, those in the branches of a plural or a select included, in order of first use: name
+     * → type ({@code text} when it declares none). A type not in {@link #TYPES} ({@code text} among them: a text
+     * declares none), a name used with two types, a brace that does not close or closes nothing, a plural or a select
+     * without {@code other}, or a plural branch that is neither {@code =<number>} nor a CLDR category, is refused.
      */
     public static Map<String, String> placeholders(String text) {
         var names = new LinkedHashMap<String, String>();
-        var matcher = PLACEHOLDER.matcher(text);
-        while (matcher.find()) {
-            var declared = matcher.group(2);
-            var type = declared == null ? "text" : declared;
-            if (declared != null && !TYPES.contains(declared)) {
-                throw new IllegalStateException("The placeholder " + matcher.group() + " has a type not in " + TYPES
-                        + ": " + text);
+        scan(text, 0, text.length(), names, text);
+        return names;
+    }
+
+    private static void scan(String text, int from, int to, Map<String, String> names, String whole) {
+        int i = from;
+        while (i < to) {
+            char c = text.charAt(i);
+            if (c == '}') {
+                throw new IllegalStateException("A } closes no placeholder: " + whole);
             }
-            var previous = names.put(matcher.group(1), type);
-            if (previous != null && !previous.equals(type)) {
-                throw new IllegalStateException("The placeholder {" + matcher.group(1) + "} is a " + previous
-                        + " and a " + type + ": " + text);
+            if (c == '{') {
+                int close = closing(text, i, to);
+                if (close < 0) {
+                    throw new IllegalStateException("A { that does not close: " + whole);
+                }
+                placeholder(text.substring(i + 1, close), names, whole);
+                i = close + 1;
+            } else {
+                i++;
             }
         }
-        return names;
+    }
+
+    /** The index of the brace that closes the one at {@code open}, before {@code to}; -1 when none does. */
+    private static int closing(String text, int open, int to) {
+        int depth = 0;
+        for (int i = open; i < to; i++) {
+            char c = text.charAt(i);
+            if (c == '{') {
+                depth++;
+            } else if (c == '}' && --depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static void placeholder(String inner, Map<String, String> names, String whole) {
+        int comma = inner.indexOf(',');
+        var name = (comma < 0 ? inner : inner.substring(0, comma)).trim();
+        if (!name.matches("[A-Za-z][A-Za-z0-9]*")) {
+            throw new IllegalStateException("The placeholder {" + inner + "} has no name: " + whole);
+        }
+        String type = "text";
+        if (comma >= 0) {
+            var rest = inner.substring(comma + 1);
+            int second = rest.indexOf(',');
+            type = (second < 0 ? rest : rest.substring(0, second)).trim();
+            if (!TYPES.contains(type)) {
+                throw new IllegalStateException("The placeholder {" + inner + "} has a type not in " + TYPES + ": "
+                        + whole);
+            }
+            boolean choice = type.equals("plural") || type.equals("select");
+            if (choice != second >= 0) {
+                throw new IllegalStateException(choice
+                        ? "The " + type + " {" + name + "} has no branches: " + whole
+                        : "The placeholder {" + inner + "} has something after its type: " + whole);
+            }
+            record(names, name, type, whole);
+            if (choice) {
+                branches(rest.substring(second + 1), type, names, whole);
+            }
+            return;
+        }
+        record(names, name, type, whole);
+    }
+
+    private static void record(Map<String, String> names, String name, String type, String whole) {
+        var previous = names.put(name, type);
+        if (previous != null && !previous.equals(type)) {
+            throw new IllegalStateException("The placeholder {" + name + "} is a " + previous + " and a " + type + ": "
+                    + whole);
+        }
+    }
+
+    private static void branches(String spec, String type, Map<String, String> names, String whole) {
+        var selectors = new HashSet<String>();
+        int i = 0;
+        while (true) {
+            while (i < spec.length() && Character.isWhitespace(spec.charAt(i))) {
+                i++;
+            }
+            if (i >= spec.length()) {
+                break;
+            }
+            int start = i;
+            while (i < spec.length() && spec.charAt(i) != '{' && !Character.isWhitespace(spec.charAt(i))) {
+                i++;
+            }
+            var selector = spec.substring(start, i);
+            while (i < spec.length() && Character.isWhitespace(spec.charAt(i))) {
+                i++;
+            }
+            if (selector.isEmpty() || i >= spec.length() || spec.charAt(i) != '{') {
+                throw new IllegalStateException("The " + type + " branch " + selector + " has no {text}: " + whole);
+            }
+            if (type.equals("plural") ? !selector.matches("=\\d+(\\.\\d+)?") && !CATEGORIES.contains(selector)
+                    : !selector.matches("[A-Za-z0-9_-]+")) {
+                throw new IllegalStateException("The " + type + " branch " + selector + " is not one: " + whole);
+            }
+            if (!selectors.add(selector)) {
+                throw new IllegalStateException("The " + type + " branch " + selector + " is there twice: " + whole);
+            }
+            int close = closing(spec, i, spec.length());
+            if (close < 0) {
+                throw new IllegalStateException("A { that does not close: " + whole);
+            }
+            scan(spec, i + 1, close, names, whole);
+            i = close + 1;
+        }
+        if (!selectors.contains("other")) {
+            throw new IllegalStateException("The " + type + " has no other: " + whole);
+        }
     }
 
     // :: Java
 
-    private static String storeMessages(String pkg, Map<String, Map<String, String>> catalog) {
+    private String storeMessages(String pkg, Map<String, Map<String, String>> catalog) {
         var sb = new StringBuilder();
-        sb.append("// @formatter:off\n// ").append(NOTICE).append("\npackage ").append(pkg).append(";\n\n");
+        sb.append("// @formatter:off\n// ").append(notice).append("\npackage ").append(pkg).append(";\n\n");
         sb.append("import java.util.HashMap;\nimport java.util.Map;\n\n");
-        sb.append("/**\n * The UI texts of the WDC Store in each language, by key, and their formatting: placeholders are replaced by\n");
+        sb.append("/**\n * The UI texts of ").append(config.name()).append(" in each language, by key, and their formatting: placeholders are replaced by\n");
         sb.append(" * the arguments of the same name, formatted by the type they declare. A language is chosen from a tag\n");
         sb.append(" * ({@code pt-BR}, {@code pt}, {@code en}); a key a language lacks falls back to the default language's text, then\n");
         sb.append(" * to the key itself.\n */\n");
-        sb.append("public final class StoreMessages {\n\n");
+        sb.append("public final class ").append(config.textsClass()).append(" {\n\n");
         sb.append("    /** The default language. */\n    public static final String DEFAULT_LANGUAGE = \"")
-                .append(DEFAULT_LANGUAGE).append("\";\n\n");
+                .append(defaultLanguage).append("\";\n\n");
         sb.append("    /** The languages of the catalog, the default first. */\n    public static final String[] LANGUAGES = { ");
         sb.append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::javaString).toList())).append(" };\n\n");
-        for (var key : catalog.get(DEFAULT_LANGUAGE).keySet()) {
+        for (var key : catalog.get(defaultLanguage).keySet()) {
             sb.append("    public static final String ").append(constant(key)).append(" = ").append(javaString(key))
                     .append(";\n");
         }
@@ -229,9 +518,8 @@ public final class GenerateMessages {
             sb.append("        TEXTS.put(").append(javaString(language)).append(", ").append(variable(language)).append(");\n");
         }
         sb.append("    }\n\n");
+        sb.append("    private ").append(config.textsClass()).append("() {\n    }\n");
         sb.append("""
-                    private StoreMessages() {
-                    }
 
                     /** The catalog's language for a tag: the exact one, else the first with the same language, else the default. */
                     public static String language(String tag) {
@@ -268,38 +556,133 @@ public final class GenerateMessages {
                      * by the type the placeholder declares: {@code {name}} as it is, {@code {name,number}} a plain decimal with the
                      * language's separators, {@code {name,date}} an ISO local date with {@code format.date},
                      * {@code {name,datetime}} an ISO instant with {@code format.dateTime} in the default time zone,
-                     * {@code {name,message}} a message of its own in the same language. An argument is a string, or a nested
-                     * message as it travels ({@code {"key": ..., "args": {...}}}); a {@code null} shows as nothing, and a value that
-                     * does not read as its type shows as it is. A placeholder without an argument stays as it is.
+                     * {@code {name,message}} a message of its own in the same language. {@code {n, plural, =0 {...} one {...}
+                     * other {...}}} shows the branch of the exact match, else of the number's plural category in the language,
+                     * else {@code other}, its {@code #} the number; {@code {x, select, a {...} other {...}}} the branch of the
+                     * value, else {@code other}. An argument is a string, or a nested message as it travels
+                     * ({@code {"key": ..., "args": {...}}}); a {@code null} shows as nothing, and a value that does not read as
+                     * its type shows as it is. A placeholder without an argument stays as it is.
                      */
                     public static String format(String tag, String key, Map<String, ?> args) {
                         String text = text(tag, key);
                         if (args == null || args.isEmpty() || text.indexOf('{') < 0) {
                             return text;
                         }
+                        return render(tag, text, args, null);
+                    }
+
+                    /** {@code text} with its placeholders replaced; {@code pound}, inside a plural, is what {@code #} shows. */
+                    private static String render(String tag, String text, Map<String, ?> args, String pound) {
                         StringBuilder out = new StringBuilder(text.length() + 16);
                         int i = 0;
                         while (i < text.length()) {
                             char c = text.charAt(i);
-                            int close = c == '{' ? text.indexOf('}', i) : -1;
+                            if (c == '#' && pound != null) {
+                                out.append(pound);
+                                i++;
+                                continue;
+                            }
+                            int close = c == '{' ? closing(text, i) : -1;
                             if (close > i) {
-                                String name = text.substring(i + 1, close);
-                                String type = "";
-                                int comma = name.indexOf(',');
-                                if (comma >= 0) {
-                                    type = name.substring(comma + 1);
-                                    name = name.substring(0, comma);
-                                }
-                                if (args.containsKey(name)) {
-                                    out.append(argument(tag, type, args.get(name)));
-                                    i = close + 1;
-                                    continue;
-                                }
+                                String piece = placeholder(tag, text.substring(i + 1, close), args, pound);
+                                out.append(piece != null ? piece : text.substring(i, close + 1));
+                                i = close + 1;
+                                continue;
                             }
                             out.append(c);
                             i++;
                         }
                         return out.toString();
+                    }
+
+                    /** The index of the brace that closes the one at {@code open}; -1 when none does. */
+                    private static int closing(String text, int open) {
+                        int depth = 0;
+                        for (int i = open; i < text.length(); i++) {
+                            char c = text.charAt(i);
+                            if (c == '{') {
+                                depth++;
+                            } else if (c == '}' && --depth == 0) {
+                                return i;
+                            }
+                        }
+                        return -1;
+                    }
+
+                    /** A placeholder's text, from what is inside its braces; {@code null} when it has no argument. */
+                    private static String placeholder(String tag, String inner, Map<String, ?> args, String pound) {
+                        int comma = inner.indexOf(',');
+                        String name = (comma < 0 ? inner : inner.substring(0, comma)).trim();
+                        if (!args.containsKey(name)) {
+                            return null;
+                        }
+                        Object value = args.get(name);
+                        if (comma < 0) {
+                            return argument(tag, "", value);
+                        }
+                        String rest = inner.substring(comma + 1);
+                        int second = rest.indexOf(',');
+                        String type = (second < 0 ? rest : rest.substring(0, second)).trim();
+                        if (second < 0 || !"plural".equals(type) && !"select".equals(type)) {
+                            return argument(tag, type, value);
+                        }
+                        Map<String, String> branches = branches(rest.substring(second + 1));
+                        String plain = value == null ? "" : String.valueOf(value);
+                        if ("select".equals(type)) {
+                            String branch = branches.get(plain);
+                            return render(tag, branch != null ? branch : orEmpty(branches.get("other")), args, pound);
+                        }
+                        String branch = branches.get("=" + plainNumber(plain));
+                        if (branch == null) {
+                            branch = branches.get(pluralCategory(tag, plain));
+                        }
+                        if (branch == null) {
+                            branch = branches.get("other");
+                        }
+                        return render(tag, orEmpty(branch), args, numberText(tag, plain));
+                    }
+
+                    /** The branches of a plural or a select: selector → text. */
+                    private static Map<String, String> branches(String spec) {
+                        Map<String, String> out = new HashMap<String, String>();
+                        int i = 0;
+                        while (i < spec.length()) {
+                            while (i < spec.length() && Character.isWhitespace(spec.charAt(i))) {
+                                i++;
+                            }
+                            int start = i;
+                            while (i < spec.length() && spec.charAt(i) != '{' && !Character.isWhitespace(spec.charAt(i))) {
+                                i++;
+                            }
+                            String selector = spec.substring(start, i);
+                            while (i < spec.length() && Character.isWhitespace(spec.charAt(i))) {
+                                i++;
+                            }
+                            int close = i < spec.length() && spec.charAt(i) == '{' ? closing(spec, i) : -1;
+                            if (close < 0) {
+                                break;
+                            }
+                            out.put(selector, spec.substring(i + 1, close));
+                            i = close + 1;
+                        }
+                        return out;
+                    }
+
+                    private static String orEmpty(String text) {
+                        return text != null ? text : "";
+                    }
+
+                    /** A plain decimal without the zeros that end its fraction ({@code 1.50} → {@code 1.5}, {@code 2.0} → {@code 2}). */
+                    private static String plainNumber(String value) {
+                        int dot = value.indexOf('.');
+                        if (dot < 0) {
+                            return value;
+                        }
+                        int end = value.length();
+                        while (end > dot + 1 && value.charAt(end - 1) == '0') {
+                            end--;
+                        }
+                        return value.substring(0, end == dot + 1 ? dot : end);
                     }
 
                     /**
@@ -343,6 +726,25 @@ public final class GenerateMessages {
                             return dateTimeText(tag, text);
                         }
                         return text;
+                    }
+
+                    /**
+                     * The CLDR plural category ({@code one}, {@code many}, {@code other}...) of a plain decimal in the language of
+                     * {@code tag}; {@code other} for anything else.
+                     */
+                    public static String pluralCategory(String tag, String value) {
+                        String plain = plainNumber(value.startsWith("-") ? value.substring(1) : value);
+                        int dot = plain.indexOf('.');
+                        String whole = dot < 0 ? plain : plain.substring(0, dot);
+                        String fraction = dot < 0 ? "" : plain.substring(dot + 1);
+                        if (!digits(whole, 0, whole.length()) || dot >= 0 && !digits(fraction, 0, fraction.length())
+                                || whole.length() > 18) {
+                            return "other";
+                        }
+                        long i = Long.parseLong(whole);
+                        int v = fraction.length();
+                        double n = Double.parseDouble(plain);
+                        return category(language(tag), i, v, n);
                     }
 
                     /**
@@ -554,27 +956,38 @@ public final class GenerateMessages {
                         int dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
                         return era * 146097L + dayOfEra - 719468;
                     }
-                }
                 """);
+        sb.append("\n    private static String category(String language, long i, int v, double n) {\n");
+        for (var language : catalog.keySet()) {
+            sb.append("        if (").append(javaString(language)).append(".equals(language)) {\n");
+            for (var rule : PluralRules.of(language)) {
+                sb.append("            if (").append(rule.condition()).append(") {\n                return ")
+                        .append(javaString(rule.category())).append(";\n            }\n");
+            }
+            sb.append("            return \"other\";\n        }\n");
+        }
+        sb.append("        return \"other\";\n    }\n}\n");
         return sb.toString();
     }
 
-    private static String factories(Map<String, Map<String, String>> catalog) {
-        var reference = catalog.get(DEFAULT_LANGUAGE);
+    private String factories(Map<String, Map<String, String>> catalog) {
+        var reference = catalog.get(defaultLanguage);
         var sb = new StringBuilder();
-        sb.append("// @formatter:off\n// ").append(NOTICE).append("\npackage br.com.wdc.store.i18n;\n\n");
-        sb.append("/**\n * One {@link Message} per key of the catalog ({@link StoreMessages}), with a parameter per placeholder, typed by\n");
+        sb.append("// @formatter:off\n// ").append(notice).append("\npackage ").append(config.javaFactoriesPackage()).append(";\n\n");
+        sb.append("/**\n * One {@link Message} per key of the catalog ({@link ").append(config.textsClass())
+                .append("}), with a parameter per placeholder, typed by\n");
         sb.append(" * it: a text is any {@code Object}, a number a {@link Number}, a date a {@link java.time.LocalDate}, a\n");
-        sb.append(" * date-time a {@link java.time.Instant}, a message a {@link Message}. A message that lacks an argument, or gives\n");
-        sb.append(" * one of another type, does not compile.\n */\n");
-        sb.append("public final class Messages {\n\n    private Messages() {\n    }\n");
+        sb.append(" * date-time a {@link java.time.Instant}, a message a {@link Message}, a plural a {@link Number}, a select a\n");
+        sb.append(" * {@code String}. A message that lacks an argument, or gives one of another type, does not compile.\n */\n");
+        sb.append("public final class ").append(config.factoriesClass()).append(" {\n\n    private ")
+                .append(config.factoriesClass()).append("() {\n    }\n");
         for (var entry : reference.entrySet()) {
             var names = placeholders(entry.getValue());
             sb.append("\n    /** ").append(javadoc(entry.getValue())).append(" */\n");
             sb.append("    public static Message ").append(method(entry.getKey())).append("(");
             sb.append(String.join(", ", names.entrySet().stream().map(n -> javaType(n.getValue()) + " " + n.getKey()).toList()))
                     .append(") {\n");
-            sb.append("        return Message.of(StoreMessages.").append(constant(entry.getKey()));
+            sb.append("        return Message.of(").append(config.textsClass()).append(".").append(constant(entry.getKey()));
             for (var name : names.entrySet()) {
                 sb.append(", ").append(javaString(name.getKey())).append(", ").append(javaArgument(name.getValue(), name.getKey()));
             }
@@ -590,6 +1003,8 @@ public final class GenerateMessages {
         case "date" -> "java.time.LocalDate";
         case "datetime" -> "java.time.Instant";
         case "message" -> "Message";
+        case "plural" -> "Number";
+        case "select" -> "String";
         default -> "Object";
         };
     }
@@ -597,7 +1012,7 @@ public final class GenerateMessages {
     /** The factory's expression of an argument: a number, a date or a date-time as the string it travels as. */
     private static String javaArgument(String type, String name) {
         return switch (type) {
-        case "number" -> "Message.number(" + name + ")";
+        case "number", "plural" -> "Message.number(" + name + ")";
         case "date" -> "Message.date(" + name + ")";
         case "datetime" -> "Message.dateTime(" + name + ")";
         default -> name;
@@ -606,15 +1021,15 @@ public final class GenerateMessages {
 
     // :: TypeScript
 
-    private static String typescript(Map<String, Map<String, String>> catalog) {
+    private String typescript(Map<String, Map<String, String>> catalog) {
         var sb = new StringBuilder();
-        sb.append("// ").append(NOTICE).append("\n/* eslint-disable */\n\n");
+        sb.append("// ").append(notice).append("\n/* eslint-disable */\n\n");
         sb.append("/** The languages of the catalog, the default first. */\n");
         sb.append("export const LANGUAGES = [").append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::jsString).toList()))
                 .append("] as const\n\nexport type Language = (typeof LANGUAGES)[number]\n\n");
-        sb.append("export const DEFAULT_LANGUAGE: Language = ").append(jsString(DEFAULT_LANGUAGE)).append("\n\n");
+        sb.append("export const DEFAULT_LANGUAGE: Language = ").append(jsString(defaultLanguage)).append("\n\n");
         sb.append("export type MessageKey =\n");
-        var keys = new ArrayList<>(catalog.get(DEFAULT_LANGUAGE).keySet());
+        var keys = new ArrayList<>(catalog.get(defaultLanguage).keySet());
         for (int i = 0; i < keys.size(); i++) {
             sb.append("  | ").append(jsString(keys.get(i))).append(i == keys.size() - 1 ? "\n\n" : "\n");
         }
@@ -642,21 +1057,103 @@ public final class GenerateMessages {
                   return LANGUAGES.find((l) => l.toLowerCase().startsWith(base + "-")) ?? DEFAULT_LANGUAGE
                 }
 
-                const PLACEHOLDER = /\\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\\}/g
-
                 /**
                  * The text of a key in a language, each placeholder replaced by its argument, formatted by the type it declares:
                  * `{name}` as it is, `{name,number}` a plain decimal with the language's separators, `{name,date}` an ISO local
                  * date with `format.date`, `{name,datetime}` an ISO instant with `format.dateTime` in the browser's time zone,
-                 * `{name,message}` a message of its own in the same language. A value that does not read as its type shows as it
-                 * is; a placeholder without an argument stays as it is.
+                 * `{name,message}` a message of its own in the same language. `{n, plural, =0 {…} one {…} other {…}}` shows the
+                 * branch of the exact match, else of the number's plural category in the language (`Intl.PluralRules`), else
+                 * `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of the value, else `other`. A value that
+                 * does not read as its type shows as it is; a placeholder without an argument stays as it is.
                  */
                 export function text(language: Language, key: MessageKey | string, args?: Record<string, MessageArg>): string {
                   const raw = rawText(language, key)
                   if (!args) return raw
-                  return raw.replace(PLACEHOLDER, (whole, name: string, type: string | undefined) =>
-                    name in args ? argument(language, type, args[name]) : whole,
-                  )
+                  return render(language, raw, args, undefined)
+                }
+
+                function render(language: Language, text: string, args: Record<string, MessageArg>, pound: string | undefined): string {
+                  let out = ""
+                  let i = 0
+                  while (i < text.length) {
+                    const c = text[i]
+                    if (c === "#" && pound !== undefined) {
+                      out += pound
+                      i++
+                      continue
+                    }
+                    const close = c === "{" ? closing(text, i) : -1
+                    if (close > i) {
+                      out += placeholder(language, text.substring(i + 1, close), args, pound) ?? text.substring(i, close + 1)
+                      i = close + 1
+                      continue
+                    }
+                    out += c
+                    i++
+                  }
+                  return out
+                }
+
+                function closing(text: string, open: number): number {
+                  let depth = 0
+                  for (let i = open; i < text.length; i++) {
+                    if (text[i] === "{") depth++
+                    else if (text[i] === "}" && --depth === 0) return i
+                  }
+                  return -1
+                }
+
+                function placeholder(
+                  language: Language,
+                  inner: string,
+                  args: Record<string, MessageArg>,
+                  pound: string | undefined,
+                ): string | undefined {
+                  const comma = inner.indexOf(",")
+                  const name = (comma < 0 ? inner : inner.substring(0, comma)).trim()
+                  if (!(name in args)) return undefined
+                  const value = args[name]
+                  if (comma < 0) return argument(language, undefined, value)
+                  const rest = inner.substring(comma + 1)
+                  const second = rest.indexOf(",")
+                  const type = (second < 0 ? rest : rest.substring(0, second)).trim()
+                  if (second < 0 || (type !== "plural" && type !== "select")) return argument(language, type, value)
+                  const branches = branchesOf(rest.substring(second + 1))
+                  const plain = value === null || value === undefined ? "" : String(value)
+                  if (type === "select") return render(language, branches[plain] ?? branches["other"] ?? "", args, pound)
+                  const branch = branches["=" + plainNumber(plain)] ?? branches[pluralCategory(language, plain)] ?? branches["other"]
+                  return render(language, branch ?? "", args, numberText(language, plain))
+                }
+
+                function branchesOf(spec: string): Record<string, string> {
+                  const out: Record<string, string> = {}
+                  let i = 0
+                  while (i < spec.length) {
+                    while (i < spec.length && /\\s/.test(spec[i])) i++
+                    const start = i
+                    while (i < spec.length && spec[i] !== "{" && !/\\s/.test(spec[i])) i++
+                    const selector = spec.substring(start, i)
+                    while (i < spec.length && /\\s/.test(spec[i])) i++
+                    const close = spec[i] === "{" ? closing(spec, i) : -1
+                    if (close < 0) break
+                    out[selector] = spec.substring(i + 1, close)
+                    i = close + 1
+                  }
+                  return out
+                }
+
+                /** A plain decimal without the zeros that end its fraction (`1.50` → `1.5`, `2.0` → `2`). */
+                function plainNumber(value: string): string {
+                  return value.includes(".") ? value.replace(/\\.?0+$/, "") : value
+                }
+
+                const PLURAL_RULES: Partial<Record<Language, Intl.PluralRules>> = {}
+
+                /** The CLDR plural category (`one`, `many`, `other`…) of a plain decimal in a language; `other` for anything else. */
+                export function pluralCategory(language: Language, value: string): string {
+                  if (!/^-?\\d+(?:\\.\\d+)?$/.test(value)) return "other"
+                  const rules = (PLURAL_RULES[language] ??= new Intl.PluralRules(language))
+                  return rules.select(Math.abs(Number(value)))
                 }
 
                 /** The text of a message from the presentation, in a language. */
@@ -753,15 +1250,15 @@ public final class GenerateMessages {
 
     // :: Dart
 
-    private static String dart(Map<String, Map<String, String>> catalog) {
+    private String dart(Map<String, Map<String, String>> catalog) {
         var sb = new StringBuilder();
-        sb.append("// ").append(NOTICE).append("\n// ignore_for_file: lines_longer_than_80_chars\n\n");
-        sb.append("import '../utils/format_utils.dart' show formatDatePattern;\n\n");
+        sb.append("// ").append(notice).append("\n// ignore_for_file: lines_longer_than_80_chars\n\n");
+        sb.append("import '").append(config.dartFormatImport()).append("' show formatDatePattern;\n\n");
         sb.append("/// The languages of the catalog, the default first.\nconst List<String> languages = [")
                 .append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::dartString).toList())).append("];\n\n");
-        sb.append("const String defaultLanguage = ").append(dartString(DEFAULT_LANGUAGE)).append(";\n\n");
+        sb.append("const String defaultLanguage = ").append(dartString(defaultLanguage)).append(";\n\n");
         sb.append("/// The keys of the catalog.\nabstract final class MessageKeys {\n");
-        for (var key : catalog.get(DEFAULT_LANGUAGE).keySet()) {
+        for (var key : catalog.get(defaultLanguage).keySet()) {
             sb.append("  static const String ").append(method(key)).append(" = ").append(dartString(key)).append(";\n");
         }
         sb.append("}\n\nconst Map<String, Map<String, String>> _texts = {\n");
@@ -788,21 +1285,111 @@ public final class GenerateMessages {
                   return defaultLanguage;
                 }
 
-                final RegExp _placeholder = RegExp(r'\\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\\}');
-
                 /// The text of a key in a language, each placeholder replaced by its argument, formatted by the type it
                 /// declares: `{name}` as it is, `{name,number}` a plain decimal with the language's separators, `{name,date}`
                 /// an ISO local date with `format.date`, `{name,datetime}` an ISO instant with `format.dateTime` in the
-                /// device's time zone, `{name,message}` a message of its own (`{"key", "args"}`) in the same language. A
-                /// `null` shows as nothing, a value that does not read as its type as it is; a placeholder without an argument
-                /// stays as it is.
+                /// device's time zone, `{name,message}` a message of its own (`{"key", "args"}`) in the same language.
+                /// `{n, plural, =0 {…} one {…} other {…}}` shows the branch of the exact match, else of the number's plural
+                /// category in the language, else `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of
+                /// the value, else `other`. A `null` shows as nothing, a value that does not read as its type as it is; a
+                /// placeholder without an argument stays as it is.
                 String text(String language, String key, [Map<String, Object?>? args]) {
                   final raw = _raw(language, key);
                   if (args == null || args.isEmpty) return raw;
-                  return raw.replaceAllMapped(_placeholder, (m) {
-                    final name = m.group(1)!;
-                    return args.containsKey(name) ? _argument(language, m.group(2), args[name]) : m.group(0)!;
-                  });
+                  return _render(language, raw, args, null);
+                }
+
+                String _render(String language, String text, Map<String, Object?> args, String? pound) {
+                  final out = StringBuffer();
+                  var i = 0;
+                  while (i < text.length) {
+                    final c = text[i];
+                    if (c == '#' && pound != null) {
+                      out.write(pound);
+                      i++;
+                      continue;
+                    }
+                    final close = c == '{' ? _closing(text, i) : -1;
+                    if (close > i) {
+                      out.write(_placeholder(language, text.substring(i + 1, close), args, pound) ?? text.substring(i, close + 1));
+                      i = close + 1;
+                      continue;
+                    }
+                    out.write(c);
+                    i++;
+                  }
+                  return out.toString();
+                }
+
+                int _closing(String text, int open) {
+                  var depth = 0;
+                  for (var i = open; i < text.length; i++) {
+                    if (text[i] == '{') {
+                      depth++;
+                    } else if (text[i] == '}' && --depth == 0) {
+                      return i;
+                    }
+                  }
+                  return -1;
+                }
+
+                String? _placeholder(String language, String inner, Map<String, Object?> args, String? pound) {
+                  final comma = inner.indexOf(',');
+                  final name = (comma < 0 ? inner : inner.substring(0, comma)).trim();
+                  if (!args.containsKey(name)) return null;
+                  final value = args[name];
+                  if (comma < 0) return _argument(language, null, value);
+                  final rest = inner.substring(comma + 1);
+                  final second = rest.indexOf(',');
+                  final type = (second < 0 ? rest : rest.substring(0, second)).trim();
+                  if (second < 0 || (type != 'plural' && type != 'select')) return _argument(language, type, value);
+                  final branches = _branches(rest.substring(second + 1));
+                  final plain = value == null ? '' : '$value';
+                  if (type == 'select') return _render(language, branches[plain] ?? branches['other'] ?? '', args, pound);
+                  final branch = branches['=${_plainNumber(plain)}'] ?? branches[pluralCategory(language, plain)] ?? branches['other'];
+                  return _render(language, branch ?? '', args, numberText(language, plain));
+                }
+
+                final RegExp _space = RegExp(r'\\s');
+
+                Map<String, String> _branches(String spec) {
+                  final out = <String, String>{};
+                  var i = 0;
+                  while (i < spec.length) {
+                    while (i < spec.length && _space.hasMatch(spec[i])) {
+                      i++;
+                    }
+                    final start = i;
+                    while (i < spec.length && spec[i] != '{' && !_space.hasMatch(spec[i])) {
+                      i++;
+                    }
+                    final selector = spec.substring(start, i);
+                    while (i < spec.length && _space.hasMatch(spec[i])) {
+                      i++;
+                    }
+                    final close = i < spec.length && spec[i] == '{' ? _closing(spec, i) : -1;
+                    if (close < 0) break;
+                    out[selector] = spec.substring(i + 1, close);
+                    i = close + 1;
+                  }
+                  return out;
+                }
+
+                /// A plain decimal without the zeros that end its fraction (`1.50` → `1.5`, `2.0` → `2`).
+                String _plainNumber(String value) => value.contains('.') ? value.replaceFirst(RegExp(r'\\.?0+$'), '') : value;
+
+                final RegExp _plain = RegExp(r'^(\\d+)(?:\\.(\\d+))?$');
+
+                /// The CLDR plural category (`one`, `many`, `other`…) of a plain decimal in a language; `other` for anything else.
+                String pluralCategory(String language, String value) {
+                  final plain = _plainNumber(value.startsWith('-') ? value.substring(1) : value);
+                  final match = _plain.firstMatch(plain);
+                  final whole = match?.group(1);
+                  if (match == null || whole == null || whole.length > 18) return 'other';
+                  final i = int.parse(whole);
+                  final v = match.group(2)?.length ?? 0;
+                  final n = double.parse(plain);
+                  return _category(languageOf(language), i, v, n);
                 }
 
                 /// The text of a message from the presentation (`{"key", "args"}` as it travels), in a language.
@@ -869,6 +1456,16 @@ public final class GenerateMessages {
                   return formatDatePattern(instant.toLocal(), _raw(language, MessageKeys.formatDateTime));
                 }
                 """);
+        sb.append("\nString _category(String language, int i, int v, double n) {\n");
+        for (var language : catalog.keySet()) {
+            sb.append("  if (language == ").append(dartString(language)).append(") {\n");
+            for (var rule : PluralRules.of(language)) {
+                sb.append("    if (").append(rule.condition()).append(") return ").append(dartString(rule.category()))
+                        .append(";\n");
+            }
+            sb.append("    return 'other';\n  }\n");
+        }
+        sb.append("  return 'other';\n}\n");
         return sb.toString();
     }
 
@@ -894,42 +1491,18 @@ public final class GenerateMessages {
     }
 
     static String javaString(String s) {
-        var sb = new StringBuilder("\"");
-        for (char c : s.toCharArray()) {
-            switch (c) {
-            case '"' -> sb.append("\\\"");
-            case '\\' -> sb.append("\\\\");
-            case '\n' -> sb.append("\\n");
-            default -> {
-                if (c < 0x20 || c > 0x7e) {
-                    sb.append(String.format("\\u%04x", (int) c));
-                } else {
-                    sb.append(c);
-                }
-            }
-            }
-        }
-        return sb.append('"').toString();
+        return CodeText.javaString(s);
     }
 
     static String jsString(String s) {
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
+        return CodeText.jsString(s);
     }
 
     static String dartString(String s) {
-        return "'" + s.replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$").replace("\n", "\\n") + "'";
+        return CodeText.dartString(s);
     }
 
     private static String javadoc(String text) {
         return text.replace("*/", "*&#47;").replace("{", "&#123;").replace("}", "&#125;");
-    }
-
-    static void write(Path file, String content) {
-        try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, content, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

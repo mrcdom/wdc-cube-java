@@ -1,9 +1,9 @@
 package br.com.wdc.store.scripts.sgbd;
 
+import static br.com.wdc.framework.migration.Migration.step;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnPersistentLogin.EN_PERSISTENT_LOGIN;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUserSession.EN_USER_SESSION;
-import static br.com.wdc.store.scripts.sgbd.Migration.step;
 import static org.jooq.impl.DSL.constraint;
 import static org.jooq.impl.DSL.selectOne;
 
@@ -18,6 +18,8 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import br.com.wdc.framework.migration.Migration;
 
 /**
  * A session and a persistent sign-in refer to their user: {@code FK_USER_SESSION_USER} and

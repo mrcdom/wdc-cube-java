@@ -423,21 +423,111 @@ String languageOf(String? tag) {
   return defaultLanguage;
 }
 
-final RegExp _placeholder = RegExp(r'\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\}');
-
 /// The text of a key in a language, each placeholder replaced by its argument, formatted by the type it
 /// declares: `{name}` as it is, `{name,number}` a plain decimal with the language's separators, `{name,date}`
 /// an ISO local date with `format.date`, `{name,datetime}` an ISO instant with `format.dateTime` in the
-/// device's time zone, `{name,message}` a message of its own (`{"key", "args"}`) in the same language. A
-/// `null` shows as nothing, a value that does not read as its type as it is; a placeholder without an argument
-/// stays as it is.
+/// device's time zone, `{name,message}` a message of its own (`{"key", "args"}`) in the same language.
+/// `{n, plural, =0 {…} one {…} other {…}}` shows the branch of the exact match, else of the number's plural
+/// category in the language, else `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of
+/// the value, else `other`. A `null` shows as nothing, a value that does not read as its type as it is; a
+/// placeholder without an argument stays as it is.
 String text(String language, String key, [Map<String, Object?>? args]) {
   final raw = _raw(language, key);
   if (args == null || args.isEmpty) return raw;
-  return raw.replaceAllMapped(_placeholder, (m) {
-    final name = m.group(1)!;
-    return args.containsKey(name) ? _argument(language, m.group(2), args[name]) : m.group(0)!;
-  });
+  return _render(language, raw, args, null);
+}
+
+String _render(String language, String text, Map<String, Object?> args, String? pound) {
+  final out = StringBuffer();
+  var i = 0;
+  while (i < text.length) {
+    final c = text[i];
+    if (c == '#' && pound != null) {
+      out.write(pound);
+      i++;
+      continue;
+    }
+    final close = c == '{' ? _closing(text, i) : -1;
+    if (close > i) {
+      out.write(_placeholder(language, text.substring(i + 1, close), args, pound) ?? text.substring(i, close + 1));
+      i = close + 1;
+      continue;
+    }
+    out.write(c);
+    i++;
+  }
+  return out.toString();
+}
+
+int _closing(String text, int open) {
+  var depth = 0;
+  for (var i = open; i < text.length; i++) {
+    if (text[i] == '{') {
+      depth++;
+    } else if (text[i] == '}' && --depth == 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+String? _placeholder(String language, String inner, Map<String, Object?> args, String? pound) {
+  final comma = inner.indexOf(',');
+  final name = (comma < 0 ? inner : inner.substring(0, comma)).trim();
+  if (!args.containsKey(name)) return null;
+  final value = args[name];
+  if (comma < 0) return _argument(language, null, value);
+  final rest = inner.substring(comma + 1);
+  final second = rest.indexOf(',');
+  final type = (second < 0 ? rest : rest.substring(0, second)).trim();
+  if (second < 0 || (type != 'plural' && type != 'select')) return _argument(language, type, value);
+  final branches = _branches(rest.substring(second + 1));
+  final plain = value == null ? '' : '$value';
+  if (type == 'select') return _render(language, branches[plain] ?? branches['other'] ?? '', args, pound);
+  final branch = branches['=${_plainNumber(plain)}'] ?? branches[pluralCategory(language, plain)] ?? branches['other'];
+  return _render(language, branch ?? '', args, numberText(language, plain));
+}
+
+final RegExp _space = RegExp(r'\s');
+
+Map<String, String> _branches(String spec) {
+  final out = <String, String>{};
+  var i = 0;
+  while (i < spec.length) {
+    while (i < spec.length && _space.hasMatch(spec[i])) {
+      i++;
+    }
+    final start = i;
+    while (i < spec.length && spec[i] != '{' && !_space.hasMatch(spec[i])) {
+      i++;
+    }
+    final selector = spec.substring(start, i);
+    while (i < spec.length && _space.hasMatch(spec[i])) {
+      i++;
+    }
+    final close = i < spec.length && spec[i] == '{' ? _closing(spec, i) : -1;
+    if (close < 0) break;
+    out[selector] = spec.substring(i + 1, close);
+    i = close + 1;
+  }
+  return out;
+}
+
+/// A plain decimal without the zeros that end its fraction (`1.50` → `1.5`, `2.0` → `2`).
+String _plainNumber(String value) => value.contains('.') ? value.replaceFirst(RegExp(r'\.?0+$'), '') : value;
+
+final RegExp _plain = RegExp(r'^(\d+)(?:\.(\d+))?$');
+
+/// The CLDR plural category (`one`, `many`, `other`…) of a plain decimal in a language; `other` for anything else.
+String pluralCategory(String language, String value) {
+  final plain = _plainNumber(value.startsWith('-') ? value.substring(1) : value);
+  final match = _plain.firstMatch(plain);
+  final whole = match?.group(1);
+  if (match == null || whole == null || whole.length > 18) return 'other';
+  final i = int.parse(whole);
+  final v = match.group(2)?.length ?? 0;
+  final n = double.parse(plain);
+  return _category(languageOf(language), i, v, n);
 }
 
 /// The text of a message from the presentation (`{"key", "args"}` as it travels), in a language.
@@ -502,4 +592,17 @@ String dateTimeText(String language, String value) {
   final instant = _instant.hasMatch(value) ? DateTime.tryParse(value) : null;
   if (instant == null) return value;
   return formatDatePattern(instant.toLocal(), _raw(language, MessageKeys.formatDateTime));
+}
+
+String _category(String language, int i, int v, double n) {
+  if (language == 'en-US') {
+    if (i == 1 && v == 0) return 'one';
+    return 'other';
+  }
+  if (language == 'pt-BR') {
+    if (i == 0 || i == 1) return 'one';
+    if (i != 0 && i % 1000000 == 0 && v == 0) return 'many';
+    return 'other';
+  }
+  return 'other';
 }

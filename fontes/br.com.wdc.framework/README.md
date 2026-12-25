@@ -47,10 +47,12 @@ graph TD
 | [`domain`](br.com.wdc.framework.domain/) | Generic domain abstractions — `Repository`, `Page`, criteria, projections, `TransactionService`, security |
 | [`persistence`](br.com.wdc.framework.persistence/) | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`/`TransactionScope` (JTA or plain JDBC) |
 | [`jooq`](br.com.wdc.framework.jooq/) | Declarative query builder over JOOQ with JSON projection and multi-database dialects |
+| [`migration`](br.com.wdc.framework.migration/) | Schema migrations: `Migration` (a name and its steps), `MigrationRunner` (each step once, recorded with it in one transaction; on PostgreSQL one instance at a time), `MigrationLog` (`EN_MIGRATION_LOG` unless named) |
 | [`api`](br.com.wdc.framework.api/) | The contract of an application's actions — what its presenters ask of the server: `ApiAction` and its `ActionContract` (method, route, typed parameters, body, answer, errors: what the route table, the checks at start and the OpenAPI document read), `ActionRunner` and its REST implementation `HttpActionRunner` (over a `SessionTransport` that sends the token, renews it once and names the client and each write), `ApiSession`, `ApiError`/`ApiException`, `Api.Error`, `ApiReply`/`ApiTiming` (what a call got back, which each contract makes into its `Outcome`), `JsonCodec`/`Codecs`; the SCRAM sign-in both sides run (`Scram`, `ScramVerifier`, `CryptoProvider`); no reflection, so it compiles to TeaVM |
 | [`api.server`](br.com.wdc.framework.api.server/) | Runs the actions on the server: `ApiRegistry` (one implementation per contract, `requireExactly` at start), `LocalActionRunner` (runs an action in the process, through the `ApiInvoker`, with the address its application gives), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP, a write carried out once per `X-Request-Id` and requester), `JavalinApiRoutes` and `ClientAddress` (`ctx.ip()` the client's, behind a trusted proxy; Javalin optional), `OpenApiWriter` |
 | [`cube`](br.com.wdc.framework.cube/) | Cube MVP pattern engine — hierarchical presenters, scopes, slots, intent-based navigation; no view concept (drawing a scope is up to each rendering technology) |
 | [`cube.remote`](br.com.wdc.framework.cube.remote/) | Remote communication protocol — server (Javalin/WebSocket) and bridges for the clients (Java, React, TeaVM, Flutter) |
+| [`codegen`](br.com.wdc.framework.codegen/) | The generators an application runs from its scripts: `GenerateViewContract`, `GenerateMessages` (plural and select included), `GenerateDesignTokens` (modes included), `GenerateOpenApi`, `GenerateJooqSchema` (PostgreSQL or H2), each over a `Config`, answering `GeneratedFiles` (`write()`, `assertFresh()` for the guard tests); `ScopeChecks`, `PlaceKeysCheck`; JVM only |
 
 ---
 
@@ -97,6 +99,7 @@ The modules are published as `io.github.mrcdom.wdc.java:framework-*` (namespace 
 | `br.com.wdc.framework.domain` | `framework-domain` |
 | `br.com.wdc.framework.persistence` | `framework-persistence` |
 | `br.com.wdc.framework.jooq` | `framework-jooq` |
+| `br.com.wdc.framework.migration` | `framework-migration` |
 | `br.com.wdc.framework.api` | `framework-api` |
 | `br.com.wdc.framework.api.server` | `framework-api-server` |
 | `br.com.wdc.framework.cube` | `framework-cube` |
@@ -104,6 +107,7 @@ The modules are published as `io.github.mrcdom.wdc.java:framework-*` (namespace 
 | `br.com.wdc.framework.cube.remote/remote.backend.javalin` | `framework-cube-remote-backend-javalin` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.java` | `framework-cube-remote-bridge-java` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.teavm` | `framework-cube-remote-bridge-teavm` |
+| `br.com.wdc.framework.codegen` | `framework-codegen` |
 
 `remote.bridge.typescript`, `remote.bridge.react`, `remote.bridge.solid` (TypeScript) and `remote.bridge.flutter` (Dart) are not Maven artifacts and are left out.
 
