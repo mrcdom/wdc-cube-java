@@ -67,7 +67,7 @@ void main() async {
   // Persist for potential reconnection
   _prefs.setString('app_id', appId);
 
-  // Build ClientStorage instances backed by SharedPreferences / FlutterSecureStorage.
+  // Build ClientStorage instances backed by SharedPreferences.
   //
   // On macOS the app runs in a sandbox. FlutterSecureStorage (Keychain) requires
   // the keychain-access-groups entitlement — without it readAll() returns empty.
