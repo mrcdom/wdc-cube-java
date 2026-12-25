@@ -44,10 +44,10 @@ public class BuyProductScenario {
 
     private static final Logger LOG = LoggerFactory.getLogger(BuyProductScenario.class);
 
-    // Product IDs matching DBReset sequential insertion order (id starts at 0)
-    private static final long WILSON_BALL_ID = 1L;
-    private static final long THREAD_SEAL_TAPE_ID = 2L;
-    private static final long FLASH_DRIVE_2GB_ID = 3L;
+    // Product IDs matching DBReset sequential insertion order (ids start at 1)
+    private static final long WILSON_BALL_ID = 2L;
+    private static final long THREAD_SEAL_TAPE_ID = 3L;
+    private static final long FLASH_DRIVE_2GB_ID = 4L;
 
     public static void main(String[] args) throws Exception {
         String host = args.length > 0 ? args[0] : "http://localhost:8080";
@@ -67,9 +67,6 @@ public class BuyProductScenario {
     private void doRun(HostClient client) throws IOException, InterruptedException, TimeoutException {
         // Reset the database to a known initial state (requires server.devMode=true)
         client.resetDb();
-
-        // Consume the initial asynchronous push (no requestId)
-        client.awaitResponse();
 
         var root = BrowserPresenterClient.get(client).root();
 
@@ -171,6 +168,10 @@ public class BuyProductScenario {
         // Home should be active with no sub-view (contentViewId should be null)
         ScenarioAssert.assertNull("No sub-view should be active in Home",
                 home.contentViewId());
+
+        // No unexpected error along the way: the browser shows no alert (alertMessage)
+        ScenarioAssert.assertTrue("No alert should be on screen", !BrowserPresenterClient.get(client)
+                .hasAlert());
     }
 
     /** The items of the receipt; none when it carries no list. */

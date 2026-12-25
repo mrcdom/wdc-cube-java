@@ -1,5 +1,10 @@
 package br.com.wdc.store.presentation;
 
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
@@ -18,10 +23,11 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.api.session.SignInChallenge.UserName;
 
 /**
- * The application's session of the store's API: what every action the presenters call goes with. It starts with a
- * sign-in ({@link #signIn}) or with the token a sign-in left to be remembered ({@link #resume}), renews its access
- * token when the server refuses it as expired, and ends with {@link #signOut} (or with its application, {@link #close}).
- * Before it starts and after it ends it has no token, and only the public actions answer.
+ * The application's session of the store's API: what every action the presenters call goes with, through its
+ * {@link #actions()}. It starts with a sign-in ({@link #signIn}) or with the token a sign-in left to be remembered
+ * ({@link #resume}), renews its access token when the server refuses it as expired — and tells its application the
+ * user the renewal answered, whose roles may have changed —, and ends with {@link #signOut} (or with its application,
+ * {@link #close}). Before it starts and after it ends it has no token, and only the public actions answer.
  */
 public final class StoreSession implements ApiSession {
 
@@ -30,12 +36,34 @@ public final class StoreSession implements ApiSession {
     private static final String RELEASED = "The application was released: the session was not started";
 
     private final Object renewing = new Object();
+    private final ActionRunner actions;
+    private volatile Consumer<SessionUser> onRenewed = user -> {
+    };
     private String accessToken;
     private String refreshToken;
     /** The persistent token the session started with, when the client keeps the user signed in: a sign-out ends it. */
     private String persistentToken;
     /** Set once the application ended: a sign-in that finishes later is ended at once, and none signs out the user. */
     private boolean closed;
+
+    /**
+     * @param actionsOf what makes the runner of the application's actions for this session: in the server's process,
+     *                  or over REST
+     */
+    public StoreSession(Function<ApiSession, ActionRunner> actionsOf) {
+        this.actions = Objects.requireNonNull(actionsOf.apply(this), "actions");
+    }
+
+    /** What runs the application's actions, with this session. */
+    public ActionRunner actions() {
+        return actions;
+    }
+
+    /** What is told the user a renewal answered: the application applies the roles they hold now. */
+    public void onRenewed(Consumer<SessionUser> listener) {
+        this.onRenewed = listener == null ? user -> {
+        } : listener;
+    }
 
     @Override
     public synchronized String accessToken() {
@@ -71,9 +99,8 @@ public final class StoreSession implements ApiSession {
             }
             SignedIn renewed;
             try {
-                renewed = new SessionRenew()
-                        .withRefreshToken(new SessionToken(refresh))
-                        .run(ApiSession.ANONYMOUS)
+                renewed = actions.run(new SessionRenew()
+                        .withRefreshToken(new SessionToken(refresh)))
                         .signedIn();
             } catch (ApiException refusedToo) {
                 if (refusedToo.is(SessionStructs.Error.INVALID_CREDENTIALS) || refusedToo.is(Api.Error.SESSION_EXPIRED)) {
@@ -82,11 +109,16 @@ public final class StoreSession implements ApiSession {
                 }
                 throw refusedToo;
             }
+            boolean applied;
             synchronized (this) {
-                if (refresh.equals(refreshToken)) {
+                applied = refresh.equals(refreshToken);
+                if (applied) {
                     accessToken = renewed.accessToken();
                     refreshToken = renewed.refreshToken();
                 }
+            }
+            if (applied && renewed.user() != null) {
+                onRenewed.accept(renewed.user());
             }
             return true;
         }
@@ -102,15 +134,13 @@ public final class StoreSession implements ApiSession {
      * @throws IllegalStateException when the server could not prove it holds the user's credentials
      */
     public SignedIn signIn(String userName, String password) {
-        var challenge = new SignInChallenge()
-                .withUser(new UserName(userName))
-                .run(ApiSession.ANONYMOUS)
+        var challenge = actions.run(new SignInChallenge()
+                .withUser(new UserName(userName)))
                 .challenge();
         var response = Scram.current().respond(userName, password, challenge.nonce(), challenge.salt(),
                 challenge.iterations() == null ? 0 : challenge.iterations());
-        var signedIn = new SignIn()
-                .withCredentials(new Credentials(userName, response.proof(), challenge.nonce()))
-                .run(ApiSession.ANONYMOUS)
+        var signedIn = actions.run(new SignIn()
+                .withCredentials(new Credentials(userName, response.proof(), challenge.nonce())))
                 .signedIn();
         if (!response.serverIsAuthentic(signedIn.serverSignature())) {
             quietlySignOut(signedIn.refreshToken(), signedIn.persistentToken());
@@ -132,9 +162,8 @@ public final class StoreSession implements ApiSession {
     public SessionUser resume(String persistentToken) {
         SignedIn signedIn;
         try {
-            signedIn = new SessionResume()
-                    .withPersistentToken(new SessionToken(persistentToken))
-                    .run(ApiSession.ANONYMOUS)
+            signedIn = actions.run(new SessionResume()
+                    .withPersistentToken(new SessionToken(persistentToken)))
                     .signedIn();
         } catch (ApiException refused) {
             if (refused.is(SessionStructs.Error.INVALID_CREDENTIALS)) {
@@ -212,12 +241,11 @@ public final class StoreSession implements ApiSession {
         }
     }
 
-    private static void quietlySignOut(String refresh, String persistent) {
+    private void quietlySignOut(String refresh, String persistent) {
         try {
-            new SignOut()
+            actions.run(new SignOut()
                     .withRefreshToken(refresh)
-                    .withPersistentToken(persistent)
-                    .run(ApiSession.ANONYMOUS);
+                    .withPersistentToken(persistent));
         } catch (RuntimeException failed) {
             LOG.warn("The session could not be ended on the server: {}", failed.toString());
         }

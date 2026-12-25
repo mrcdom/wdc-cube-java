@@ -38,76 +38,31 @@ void main() async {
     () => InMemoryClientStorage(),
   );
 
+  // What the bridge keeps for itself in the tab, under a namespace of its own
+  final tabStorage = _webStorage(
+    web.window.sessionStorage,
+    '~rb:',
+    () => InMemoryClientStorage(),
+  );
+
   final coordinator = ScopeCoordinator(
     CoordinatorConfig(
       appId: appId,
       sessionStorage: sessionStorage,
       persistentStorage: persistentStorage,
+      tabStorage: tabStorage,
+      history: _WindowHistory(),
       baseWebSocketUrl: baseWsUrl,
-      onPersistRequestSeq: (count) {
-        web.window.sessionStorage.setItem('req_seq', count.toString());
-      },
-      onRestoreRequestSeq: () {
-        final saved = web.window.sessionStorage.getItem('req_seq');
-        if (saved != null && saved.isNotEmpty) {
-          final parsed = int.tryParse(saved);
-          if (parsed != null && parsed > 0) return parsed;
-        }
-        return 0;
-      },
     ),
   );
 
-  // Read initial path from URL hash (e.g. #home?rt-user=0&sign=abc → home?rt-user=0&sign=abc)
-  final hash = web.window.location.hash;
-  if (hash.length > 1) {
-    coordinator.path = hash.substring(1);
-  }
-
-  // Track whether we're currently handling a back/forward event
-  var navigatingFromPopState = false;
-  // First URI response replaces the current entry (no back to blank page)
-  var firstUriResponse = true;
-
-  // When backend sends a URI update, sync it to the browser URL hash.
-  // Uses pushState/replaceState which don't trigger popstate or page reload.
-  coordinator.onUriChanged = (uri) {
-    coordinator.path = uri;
-    final currentHash = web.window.location.hash;
-    final expected = '#$uri';
-    if (currentHash != expected) {
-      if (firstUriResponse || navigatingFromPopState) {
-        // First response (boot) or response to back/forward:
-        // replaceState updates hash without creating a new history entry.
-        web.window.history.replaceState(null, '', expected);
-      } else {
-        // Normal navigation: create a new history entry for back button.
-        web.window.history.pushState(null, '', expected);
-      }
-    }
-    firstUriResponse = false;
-    navigatingFromPopState = false;
-  };
-
-  // Listen for browser back/forward (popstate only fires on history traversal,
-  // NOT on pushState/replaceState — so no loop).
-  web.window.onpopstate = ((web.Event _) {
-    final newHash = web.window.location.hash;
-    final newPath = newHash.length > 1 ? newHash.substring(1) : '/';
-    if (newPath != coordinator.path) {
-      navigatingFromPopState = true;
-      coordinator.path = newPath;
-      coordinator.setFormField(browserVsid, 'p.path', newPath);
-      coordinator.submit(browserVsid, -2);
-    }
-  }).toJS;
-
   coordinator.onSessionInvalid = () {
-    // Discards the stored app_id before reloading — otherwise the reload
-    // reconnects with the same invalid id and loops forever.
+    // Discards the stored app_id before reloading: the new page asks the host
+    // for another one.
     web.window.sessionStorage.removeItem('app_id');
     web.window.location.reload();
   };
+  coordinator.onReload = () => web.window.location.reload();
 
   registerAllViews(coordinator);
 
@@ -169,6 +124,32 @@ class StoreApp extends StatelessWidget {
       ),
       home: const Scaffold(body: BrowserView()),
     );
+  }
+}
+
+/// The browser's history of the page, over `window.history`: the address is
+/// the location's hash, without `#`.
+class _WindowHistory implements PageHistory {
+  @override
+  String get address {
+    final hash = web.window.location.hash;
+    return hash.length > 1 ? hash.substring(1) : '';
+  }
+
+  @override
+  void push(String address) =>
+      web.window.history.pushState(null, '', '#$address');
+
+  @override
+  void replace(String address) =>
+      web.window.history.replaceState(null, '', '#$address');
+
+  /// `popstate` fires on Back and Forward only, never on `pushState` or
+  /// `replaceState`.
+  @override
+  void Function() listen(void Function(String address) onPop) {
+    web.window.onpopstate = ((web.Event _) => onPop(address)).toJS;
+    return () => web.window.onpopstate = null;
   }
 }
 

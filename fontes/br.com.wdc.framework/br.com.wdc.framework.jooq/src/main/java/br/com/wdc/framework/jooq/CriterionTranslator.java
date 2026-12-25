@@ -195,7 +195,7 @@ public final class CriterionTranslator {
             // Refused, not dropped: dropping it would leave the field set with no condition behind it, and a delete
             // guarded by "the key is set" would go out without a WHERE. From the wire, Criterion.restore refuses first.
             throw new IllegalArgumentException(
-                    "criterion: " + op + " doesn't accept " + values.size() + " value(s)");
+                    "criterion: " + op + " does not accept " + values.size() + " value(s)");
         }
 
         return switch (op) {
@@ -238,7 +238,7 @@ public final class CriterionTranslator {
             escapes++;
         }
         if (escapes % 2 != 0) {
-            throw new InvalidRequestException("criterion: " + op + " pattern ends in an escape that escapes nothing");
+            throw new InvalidRequestException("criterion: a " + op + " pattern ends with an escape that escapes nothing");
         }
         return text;
     }

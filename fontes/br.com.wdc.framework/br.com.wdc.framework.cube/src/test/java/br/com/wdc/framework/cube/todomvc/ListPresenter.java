@@ -24,8 +24,6 @@ import br.com.wdc.framework.cube.todomvc.support.FakeServer.TodoData;
  */
 final class ListPresenter extends AbstractCubePresenter<TodoApp, ListScope> {
 
-    private ScopeSlot ownerSlot;
-
     private final ScopeSlot detailSlot = this.scope.detail::set;
 
     private final ConfirmScope confirmDialog = new ConfirmScope();
@@ -60,7 +58,6 @@ final class ListPresenter extends AbstractCubePresenter<TodoApp, ListScope> {
     @Override
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         var keys = new ListKeys(app, intent);
-        this.ownerSlot = keys.parentSlot();
 
         if (initialization) {
             app.afterCommit(() -> this.unsubscribe = app.server.subscribe(this.onPushed::run));
@@ -77,7 +74,7 @@ final class ListPresenter extends AbstractCubePresenter<TodoApp, ListScope> {
         }
         this.scope.filter.set(keys.filter());
 
-        this.ownerSlot.setScope(this.scope);
+        keys.showInParent(this.scope);
         if (deepest) {
             this.scope.detail.set(null);
         } else {

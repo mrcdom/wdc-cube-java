@@ -46,7 +46,7 @@ public interface SwtApp {
      *   <li><b>Remote mode</b>: runs inline (WS submit is non-blocking).</li>
      * </ul>
      */
-    void runAction(Runnable action);
+    void submitAction(Runnable action);
 
     /**
      * Called when a view action throws an unexpected exception.

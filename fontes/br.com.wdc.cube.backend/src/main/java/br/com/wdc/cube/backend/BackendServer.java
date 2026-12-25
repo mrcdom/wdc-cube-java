@@ -4,9 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import org.eclipse.jetty.ee10.servlet.FilterHolder;
@@ -19,8 +17,13 @@ import br.com.wdc.cube.backend.controller.ImageController;
 import br.com.wdc.cube.backend.controller.LandingPageController;
 import br.com.wdc.cube.backend.controller.WebCacheController;
 import br.com.wdc.cube.backend.observability.Observability;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.server.javalin.ClientAddress;
+import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.config.AppConfig;
 import br.com.wdc.store.domain.StoreConfig;
@@ -31,12 +34,16 @@ import io.javalin.http.staticfiles.Location;
 
 /**
  * The Javalin HTTP server of the WDC Store: serves the web frontends from {@code work/frontend}, the remote host's
- * WebSocket sessions, the REST API ({@code /api/repo}, {@code /api/auth}, {@code /api/tx}) and the product images.
+ * WebSocket sessions, the REST API of the actions ({@code /api}, with its {@code /openapi.json}) and the product images.
  */
 @SuppressWarnings({ "java:S2139", "java:S1192" })
 public class BackendServer {
 
     public static void main(String[] args) {
+        // a server shows nothing: the product images are scaled (ImageController) without a display
+        if (System.getProperty("java.awt.headless") == null) {
+            System.setProperty("java.awt.headless", "true");
+        }
         BackendServer.doMain(args);
     }
 
@@ -57,10 +64,32 @@ public class BackendServer {
             "http://localhost:8080", "http://store-wdc.localhost:8080");
 
     /**
-     * Resolved CORS policy. When {@code allowAll} is {@code true} any origin is reflected
-     * (suitable for development); otherwise only {@code allowedHosts} get the CORS headers ({@link Cors}).
+     * Resolved CORS policy. When {@code allowAll} is {@code true} any origin may read the answers ({@code *}, for
+     * development), and none with credentials: a page of any site could otherwise act as the user. Otherwise only
+     * {@code allowedHosts} get the CORS headers ({@link Cors}).
+     *
+     * @throws IllegalArgumentException for {@code allowAll} with {@code allowCredentials}, and for a wildcard of
+     *                                  {@code allowedHosts} that is not for https or writes a port, and for an entry
+     *                                  that is no origin, saying why
      */
     public record CorsSettings(boolean allowAll, List<String> allowedHosts, boolean allowCredentials) {
+        public CorsSettings {
+            if (allowAll && allowCredentials) {
+                throw new IllegalArgumentException("server.cors.allowAll does not combine with "
+                        + "server.cors.allowCredentials: any site's page could act as the user");
+            }
+            for (var entry : allowedHosts) {
+                if (entry.contains("*") && !Cors.isValidWildcard(entry)) {
+                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
+                            + "' (a wildcard is only for https, with no port written)");
+                }
+                if (!entry.contains("*") && !Cors.isValidOrigin(entry)) {
+                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
+                            + "' (scheme://host[:port], or a host for https)");
+                }
+            }
+        }
+
         public static CorsSettings defaults() {
             return new CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true);
         }
@@ -72,6 +101,12 @@ public class BackendServer {
     private final CorsSettings corsSettings;
     private final BusinessContext businessContext = new BusinessContext();
     private final Observability observability;
+    /**
+     * The proxies in front whose {@code X-Real-IP} names the client ({@code server.trustedProxies}: addresses and CIDR
+     * ranges), for the REST and the remote views alike; none by default, and then the connection's address is the
+     * client's.
+     */
+    private final TrustedProxies trustedProxies;
     private Javalin app;
 
     public BackendServer(int port, boolean devMode) {
@@ -83,6 +118,7 @@ public class BackendServer {
         this.devMode = devMode;
         this.corsSettings = corsSettings;
         var config = StoreConfig.getConfig();
+        this.trustedProxies = new TrustedProxies(config == null ? List.of() : config.getList("server.trustedProxies"));
         this.observability = new Observability(config == null ? null : config.get("management.token"),
                 businessContext::dataSource, RemoteHostBootstrap::registry,
                 businessContext::cluster);
@@ -99,6 +135,8 @@ public class BackendServer {
         return Javalin.create(config -> {
             // Javalin 7+ built-in virtual thread support for request handling.
             config.concurrency.useVirtualThreads = true;
+            // what ctx.ip() answers, and so what the sign-in's limit counts: the client, also behind a proxy
+            ClientAddress.install(config, trustedProxies);
 
             // Configure WebSocket idle timeout at the WebSocket container level.
             // Two minutes keeps a reasonable fail-fast window while leaving ample margin
@@ -120,7 +158,7 @@ public class BackendServer {
 
             // CORS, from config (server.cors.*): an allowed origin gets the headers, another is served without them
             if (corsSettings.allowAll()) {
-                LOG.info("CORS: reflecting any client origin (server.cors.allowAll=true)");
+                LOG.info("CORS: any origin, without credentials (server.cors.allowAll=true)");
             } else {
                 LOG.info("CORS: allowed origins {}", corsSettings.allowedHosts());
             }
@@ -149,7 +187,7 @@ public class BackendServer {
     private void configureRoutes(JavalinConfig config) {
         config.routes.exception(Exception.class, (e, ctx) -> {
             LOG.error("Unhandled exception in request processing", e);
-            ctx.status(500).json(Map.of("error", "Internal server error"));
+            JavalinApiRoutes.answerFailure(ctx, new ApiException(Api.Error.INTERNAL));
         });
 
         config.routes.before(ctx -> LOG.debug("HTTP {} {}", ctx.method(), ctx.path()));
@@ -166,7 +204,7 @@ public class BackendServer {
         LandingPageController.configure(config);
 
         // Remote host: WebSocket dispatcher + session cookies
-        RemoteHostBootstrap.configure(config);
+        RemoteHostBootstrap.configure(config, trustedProxies);
 
         // The mesh between instances (cluster.peers): its route, and the remote view sessions it tells
         businessContext.configureCluster(config, cleanUp);
@@ -364,31 +402,20 @@ public class BackendServer {
     /**
      * Resolves the CORS policy from configuration (section {@code [server]}):
      * <ul>
-     * <li>{@code cors.allowAll} — when {@code true}, any origin is reflected (development). Default {@code false}.</li>
+     * <li>{@code cors.allowAll} — when {@code true}, any origin may read the answers, without credentials
+     * (development). Default {@code false}.</li>
      * <li>{@code cors.allowedHosts} — comma-separated allowlist used when {@code allowAll} is {@code false}.
      * When absent/blank, falls back to {@link #DEFAULT_ALLOWED_HOSTS}.</li>
-     * <li>{@code cors.allowCredentials} — whether to allow cookies/auth headers cross-origin. Default {@code true}.</li>
+     * <li>{@code cors.allowCredentials} — whether to allow cookies/auth headers cross-origin. Default {@code true},
+     * and {@code false} with {@code allowAll}, which refuses it.</li>
      * </ul>
      */
     static CorsSettings resolveCorsSettings(AppConfig config) {
         boolean allowAll = config.getBoolean("server.cors.allowAll", false);
-        boolean allowCredentials = config.getBoolean("server.cors.allowCredentials", true);
-        List<String> allowedHosts = parseHostList(config.get("server.cors.allowedHosts"), DEFAULT_ALLOWED_HOSTS);
+        boolean allowCredentials = config.getBoolean("server.cors.allowCredentials", !allowAll);
+        // a TOML list or a comma-separated text, each entry trimmed of its quotes
+        List<String> listed = config.getList("server.cors.allowedHosts");
+        List<String> allowedHosts = listed.isEmpty() ? DEFAULT_ALLOWED_HOSTS : listed;
         return new CorsSettings(allowAll, allowedHosts, allowCredentials);
-    }
-
-    /**
-     * Parses a comma-separated host list, trimming entries and dropping blanks.
-     * Returns {@code defaults} when the raw value is {@code null}, blank or yields no entries.
-     */
-    static List<String> parseHostList(String raw, List<String> defaults) {
-        if (raw == null || raw.isBlank()) {
-            return defaults;
-        }
-        List<String> hosts = Arrays.stream(raw.split(","))
-                .map(s -> s.strip())
-                .filter(s -> !s.isEmpty())
-                .toList();
-        return hosts.isEmpty() ? defaults : hosts;
     }
 }

@@ -38,7 +38,7 @@ public class DeliveryTest {
         }
 
         void ask(String answer) {
-            app.runExclusively(() -> page.start(() -> answer));
+            app.runAction(() -> page.start(() -> answer));
         }
     }
 
@@ -71,7 +71,7 @@ public class DeliveryTest {
             }
         }
         var p = new Completing(app);
-        app.runExclusively(() -> p.extra.start(() -> "extra"));
+        app.runAction(() -> p.extra.start(() -> "extra"));
         assertEquals(1, app.held.size());
         assertEquals("the screen does not wait for it", 0, app.deliveriesPending());
 
@@ -132,7 +132,7 @@ public class DeliveryTest {
             }
         }
         var p = new Failing();
-        theApp.runExclusively(() -> p.load.start(() -> {
+        theApp.runAction(() -> p.load.start(() -> {
             throw new java.io.IOException("offline");
         }));
         theApp.held.get(0).run();
@@ -160,14 +160,14 @@ public class DeliveryTest {
             }
         }
         var p = new Slow();
-        theApp.runExclusively(() -> p.load.start(() -> {
+        theApp.runAction(() -> p.load.start(() -> {
             inCall.countDown();
             release.await();
             return "loaded";
         }));
         assertTrue(inCall.await(5, TimeUnit.SECONDS));
         // another action runs while the call waits
-        theApp.runExclusively(() -> shown.add("clicked"));
+        theApp.runAction(() -> shown.add("clicked"));
         release.countDown();
         assertTrue(answered.await(5, TimeUnit.SECONDS));
         assertEquals(List.of("clicked", "loaded"), shown);
@@ -195,7 +195,7 @@ public class DeliveryTest {
             }
         }
         var p = new Many();
-        theApp.runExclusively(() -> {
+        theApp.runAction(() -> {
             for (int i = 0; i < calls; i++) {
                 p.startOne();
             }
@@ -209,5 +209,152 @@ public class DeliveryTest {
             Thread.sleep(1);
         }
         assertEquals(0, theApp.deliveriesPending());
+    }
+
+    @Test
+    public void aDeliveryWithoutFailed_takesItsFailureToOnActionFailure_andWithFailed_onlyItRuns() {
+        var app = new HeldApp();
+        var shown = new ArrayList<String>();
+        class Loading extends AbstractCubePresenter<HeldApp, EmptyScope> {
+            final Delivery<String> plain = delivery(shown::add);
+            final Delivery<String> handled = delivery(shown::add, failure -> shown.add("handled"));
+
+            Loading(HeldApp held) {
+                super(held, new EmptyScope());
+            }
+        }
+        var p = new Loading(app);
+        app.runAction(() -> p.plain.start(() -> {
+            throw new IllegalStateException("plain");
+        }));
+        app.held.get(0).run();
+        assertEquals("the failure reaches the presenter's onActionFailure, and its alert", 1, app.failures.size());
+        assertEquals("plain", app.failures.get(0).getMessage());
+
+        app.runAction(() -> p.handled.start(() -> {
+            throw new IllegalStateException("handled");
+        }));
+        app.held.get(1).run();
+        assertEquals(List.of("handled"), shown);
+        assertEquals("with failed given, only it runs", 1, app.failures.size());
+    }
+
+    @Test
+    public void releasingTheApplication_interruptsTheCallsRunning_runsNoneWaiting_andAppliesNoAnswer() throws Exception {
+        var theApp = new GuardedActionTest.RecordingApp();
+        int running = CubeApplication.MAX_DELIVERIES_RUNNING;
+        var inCall = new CountDownLatch(running);
+        var interrupted = new CountDownLatch(running);
+        var never = new CountDownLatch(1);
+        var started = new AtomicInteger();
+        var shown = new ArrayList<String>();
+        class Waiting extends AbstractCubePresenter<GuardedActionTest.RecordingApp, EmptyScope> {
+            Waiting() {
+                super(theApp, new EmptyScope());
+            }
+
+            void startOne() {
+                this.<String> delivery(shown::add, failure -> shown.add("failed")).start(() -> {
+                    started.incrementAndGet();
+                    inCall.countDown();
+                    try {
+                        never.await();
+                    } catch (InterruptedException e) {
+                        interrupted.countDown();
+                        throw e;
+                    }
+                    return "loaded";
+                });
+            }
+        }
+        var p = new Waiting();
+        theApp.runAction(() -> {
+            for (int i = 0; i <= running; i++) {
+                p.startOne();
+            }
+        });
+        assertTrue(inCall.await(5, TimeUnit.SECONDS));
+
+        theApp.release();
+
+        assertTrue("the calls running are interrupted", interrupted.await(5, TimeUnit.SECONDS));
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (theApp.deliveriesPending() != 0 && System.nanoTime() < until) {
+            Thread.sleep(1);
+        }
+        assertEquals(0, theApp.deliveriesPending());
+        assertEquals("the one waiting for a slot never runs", running, started.get());
+        assertEquals("no answer is applied, not even a failure", List.of(), shown);
+    }
+
+    @Test
+    public void aCallTheHostNeverStarted_isSettledByTheRelease() {
+        var app = new HeldApp();
+        var p = new PagePresenter(app);
+        p.ask("page 1");
+        assertEquals(1, app.deliveriesPending());
+
+        app.release();
+
+        assertEquals("the release settles what no thread will", 0, app.deliveriesPending());
+        assertEquals(1, app.settled);
+        assertEquals(List.of(), p.shown);
+    }
+
+    @Test
+    public void aDeliveryAfterTheRelease_startsNothing_isNotCounted_andSettlesNothing() {
+        var app = new HeldApp();
+        app.release();
+        var answered = new ArrayList<String>();
+
+        app.deliver(() -> "late", (value, failure) -> answered.add(value), true);
+        app.deliver(() -> "late", (value, failure) -> answered.add(value), false);
+
+        assertEquals("no call is started", List.of(), app.held);
+        assertEquals(0, app.deliveriesPending());
+        assertEquals("no settle runs after the release", 0, app.settled);
+        assertEquals(List.of(), answered);
+    }
+
+    @Test
+    public void aPooledThread_takesNoInterruptionOfTheReleaseToItsNextTask() throws Exception {
+        var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            var theApp = new GuardedActionTest.RecordingApp() {
+                @Override
+                protected void startOffTurn(Runnable call) {
+                    pool.execute(call);
+                }
+            };
+            var inCall = new CountDownLatch(1);
+            var leave = new java.util.concurrent.atomic.AtomicBoolean();
+            class Busy extends AbstractCubePresenter<GuardedActionTest.RecordingApp, EmptyScope> {
+                final Delivery<String> load = delivery(value -> {
+                }, failure -> {
+                });
+
+                Busy() {
+                    super(theApp, new EmptyScope());
+                }
+            }
+            var p = new Busy();
+            theApp.runAction(() -> p.load.start(() -> {
+                inCall.countDown();
+                while (!leave.get()) {
+                    Thread.onSpinWait();
+                }
+                return "done";
+            }));
+            assertTrue(inCall.await(5, TimeUnit.SECONDS));
+
+            theApp.release();
+            leave.set(true);
+
+            var next = pool.submit(() -> Thread.currentThread().isInterrupted());
+            assertEquals("the next task of the same thread is not interrupted", Boolean.FALSE,
+                    next.get(5, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

@@ -59,7 +59,12 @@ globalThis.wdcCryptoFallback = {
    * @throws if the peer key is not a valid P-256 point
    */
   ecdhSharedSecret(privateKey, peerSpki) {
-    return p256.getSharedSecret(privateKey, spkiToPoint(peerSpki), true).slice(1)
+    const point = p256.getSharedSecret(privateKey, spkiToPoint(peerSpki), true)
+    try {
+      return point.slice(1)
+    } finally {
+      point.fill(0)
+    }
   },
 
   /**

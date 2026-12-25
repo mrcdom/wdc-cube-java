@@ -561,7 +561,7 @@ public class TodoMvcChallengeTest {
                 .add("late"));
 
         var own = new java.util.ArrayList<>(java.util.List.of("mine"));
-        app.runExclusively(() -> tags.set(own));
+        app.runAction(() -> tags.set(own));
         own.add("changed in place");
         assertEquals(java.util.List.of("mine"), tags.get());
     }

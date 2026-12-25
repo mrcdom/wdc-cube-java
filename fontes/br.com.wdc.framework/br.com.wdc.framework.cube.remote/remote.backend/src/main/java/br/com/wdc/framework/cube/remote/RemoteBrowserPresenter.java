@@ -1,7 +1,6 @@
 package br.com.wdc.framework.cube.remote;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
@@ -36,9 +35,8 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
 
         public static final String CLASS_ID = "7b32e816a191";
 
-        public final Prop<String> instanceId = prop();
-        public final Prop<Integer> alertId = prop(0);
-        public final Prop<List<String>> alertArgs = prop(Collections.emptyList());
+        /** The alert on screen, or none: the client turns its id and arguments into its text. */
+        public final Prop<BrowserAlert> alertMessage = prop();
         /** The root presenter's scope. */
         public final Prop<Scope> content = prop();
 
@@ -47,6 +45,14 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         public final EventOf<String> onStart = eventOf(-1, FormParam.asString("p.path"));
         public final EventOf<String> onHistoryChanged = eventOf(-2, FormParam.asString("p.path"));
 
+    }
+
+    /** An alert of the browser tab: the client turns {@code id} and {@code args} into its text (-1 = unexpected error). */
+    public record BrowserAlert(int id, List<String> args) {
+
+        public BrowserAlert {
+            args = List.copyOf(args);
+        }
     }
 
     /** The browser view's instance id: fixed, the first thing a client talks to. */
@@ -63,13 +69,12 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.remoteApp = app;
 
         this.scope.onAlertOk.bind(this::onAlertOk);
-        this.scope.onKeepAlive.bind(this::onKeepAlive);
+        this.scope.onKeepAlive.bindUnguarded(this::onKeepAlive);
         this.scope.onStart.bind(this::onStart);
         this.scope.onHistoryChanged.bind(this::onHistoryChanged);
 
         // The entry point: drawn by its own view, with the fixed id, not through the catalog
         this.view = new RemoteViewImpl(app, this.scope, BrowserScope.CLASS_ID, BROWSER_VSID);
-        this.scope.instanceId.set(this.view.instanceId());
     }
 
     @Override
@@ -124,22 +129,23 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
                 alertArgs.add(arg != null ? String.valueOf(arg) : ""); // a null argument shows as nothing
             }
         }
-        this.scope.alertId.set(code);
-        this.scope.alertArgs.set(alertArgs);
-        // The same alert again is still a new alert
-        this.update();
+        var alert = new BrowserAlert(code, alertArgs);
+        if (alert.equals(this.scope.alertMessage.get())) {
+            // the same alert again is still a new alert
+            this.scope.alertMessage.touch();
+        } else {
+            this.scope.alertMessage.set(alert);
+        }
     }
 
     // :: Events
 
     private void onAlertOk() throws Exception {
         try {
-            this.scope.alertId.set(0);
-            this.scope.alertArgs.set(Collections.emptyList());
+            this.scope.alertMessage.set(null);
             this.alertAction.runThrows();
         } finally {
             this.alertAction = ThrowingRunnable.noop();
-            this.update();
         }
     }
 
@@ -147,20 +153,22 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.remoteApp.extendLife();
     }
 
+    /**
+     * A start that fails shows the alert of an unexpected error, as a failed event does: the navigation was already
+     * undone, and the page still draws what it has, the root and the alert.
+     */
     private void onStart(String path) {
         try {
             this.remoteApp.safeGo(path);
-        } catch (Exception caught) {
-            LOG.warn("onStart", caught);
+        } catch (RuntimeException caught) {
+            this.app.alertUnexpectedError(LOG, "The page's start failed", caught);
+        } finally {
+            this.remoteApp.updateAllViews();
         }
-        this.remoteApp.updateAllViews();
     }
 
+    /** A move of the browser's history: a failure reaches the event's guard, which shows the alert. */
     private void onHistoryChanged(String path) {
-        try {
-            this.remoteApp.safeGo(path);
-        } catch (Exception caught) {
-            LOG.warn("onHistoryChanged", caught);
-        }
+        this.remoteApp.safeGo(path);
     }
 }

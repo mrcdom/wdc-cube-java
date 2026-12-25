@@ -26,9 +26,9 @@ public class ReceiptForm implements Serializable {
 
         var tgt = new ReceiptForm();
         tgt.purchaseId = src.purchaseId();
-        tgt.date = src.date();
+        tgt.date = src.purchasedAt();
         tgt.items = new ArrayList<>();
-        for (var line : Optional.ofNullable(src.items()).orElse(List.of())) {
+        for (var line : Optional.ofNullable(src.lines()).orElse(List.of())) {
             tgt.items.add(ReceiptItem.of(line));
         }
         tgt.total = src.total();

@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.impl.security;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
 
 import java.nio.charset.StandardCharsets;
@@ -16,6 +17,8 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.framework.domain.security.ChallengeResult;
+import br.com.wdc.framework.domain.security.AuthResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.framework.api.security.ScramVerifier;
@@ -70,8 +73,17 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	 */
 	public AuthenticationServiceImpl(UserRepository rawUserRepo, String jwtSecret, SessionEvents events,
 			LoginThrottle throttle) {
+		this(rawUserRepo, jwtSecret, Duration.ofDays(7), events, throttle);
+	}
+
+	/**
+	 * @param refreshTokenTtl how long a refresh token renews its session, counted from the end of its access token
+	 * @param events how the other backend instances learn of the sessions that change here, and this one of theirs
+	 */
+	public AuthenticationServiceImpl(UserRepository rawUserRepo, String jwtSecret, Duration refreshTokenTtl,
+			SessionEvents events, LoginThrottle throttle) {
 		this.rawUserRepo = rawUserRepo;
-		this.cache = new AccessContextCache(jwtSecret, events);
+		this.cache = new AccessContextCache(jwtSecret, refreshTokenTtl, events);
 		this.events = events;
 		events.listenToUsers(this::userSessionsEnded, this::noticesMissed);
 		this.nonceStore = new NonceStore();
@@ -149,7 +161,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 				? persistentLogins.create(user.id(), UserRepositoryImpl.sessionStampOf(user.userName(), user.roles(),
 						passwordOf(user)))
 				: null;
-		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
+		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
 				serverSignature, persistentToken);
 	}
 
@@ -170,7 +182,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 		// a refresh proves nothing about the password: no server signature
 		return new AuthResult(session.userId(), accessToken, session.refreshToken(), session.expiresAt(),
-				session.publicKeyBase64(), null, null);
+				null, null);
 	}
 
 	@Override
@@ -198,15 +210,14 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		persistentLogins.removeAllOf(userId);
 		var transaction = TransactionScope.current();
 		if (transaction != null) {
-			transaction.afterCommit(() -> tellUserSessionsEnded(userId));
+			transaction.afterCommit(() -> {
+				// a persistent sign-in made after the first removal and before the commit read the user as it was
+				persistentLogins.removeAllOf(userId);
+				tellUserSessionsEnded(userId);
+			});
 		} else {
 			tellUserSessionsEnded(userId);
 		}
-	}
-
-	@Override
-	public String userStamp(Long userId) {
-		return userId == null ? null : UserRepositoryImpl.sessionStampOf(userId);
 	}
 
 	/**
@@ -220,7 +231,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 	/**
 	 * Calls {@code listener} when notices of the other instances may have been missed: a user's sessions may have been
-	 * ended meanwhile, and nobody said so. Whoever keeps a user signed in checks it then ({@link #userStamp}). Closing
+	 * ended meanwhile, and nobody said so. Whoever keeps a user signed in checks it then ({@link UserRepositoryImpl#sessionStampOf}). Closing
 	 * the result stops it.
 	 */
 	public AutoCloseable onNoticesMissed(Runnable listener) {
@@ -278,7 +289,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		// the user is still what it was when the sign-in was proved: a change removes its persistent sign-ins, and one
 		// given while the change was being committed is refused here
 		if (user == null || !entry.stamp()
-				.equals(userStamp(entry.userId()))) {
+				.equals(UserRepositoryImpl.sessionStampOf(entry.userId()))) {
 			persistentLogins.remove(persistentToken);
 			LOG.info("Persistent token refused: user {} changed, or is gone, since it was given", entry.userId());
 			return null;
@@ -294,7 +305,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 				cache.jwtSecret());
 
 		LOG.info("Auto-login via persistent token for user: {} ({})", user.userName(), user.id());
-		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(), session.publicKeyBase64(),
+		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
 				null, null);
 	}
 
@@ -327,14 +338,14 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	}
 
 	/**
-	 * The user whose login this is, whatever its case and surrounding spaces ({@link UserRepositoryImpl#loginKey}, unique):
+	 * The user whose login this is, whatever its case and surrounding spaces ({@link LoginKey#of}, unique):
 	 * its id, login, verifier and roles; {@code null} when there is no such user.
 	 */
 	private User findUser(String userName) {
-		var row = StoreDSLContext.BEAN.get()
+		var row = StoreDSLContext.current()
 				.select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES)
 				.from(EN_USER)
-				.where(EN_USER.USERNAME_KEY.eq(UserRepositoryImpl.loginKey(userName)))
+				.where(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
 				.fetchOne();
 		return row == null ? null
 				: new User()
@@ -362,7 +373,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	 */
 	private byte[] decoySalt(String userName) {
 		// the login as the lookup takes it: two spellings of one login get the same salt, whether the user exists or not
-		var mac = hmac(decoySaltKey, UserRepositoryImpl.loginKey(userName)
+		var mac = hmac(decoySaltKey, LoginKey.of(userName)
 				.getBytes(StandardCharsets.UTF_8));
 		var salt = new byte[ScramVerifier.SALT_SIZE];
 		System.arraycopy(mac, 0, salt, 0, salt.length);

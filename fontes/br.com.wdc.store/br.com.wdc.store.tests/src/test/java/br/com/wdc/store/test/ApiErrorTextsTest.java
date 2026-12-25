@@ -13,7 +13,7 @@ import org.junit.Test;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.store.api.impl.StoreApiImpls;
+import br.com.wdc.store.api.StoreApi;
 import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.ApiErrorMessages;
@@ -27,7 +27,7 @@ public class ApiErrorTextsTest {
 
     private static List<ApiError> everyError() {
         var errors = new LinkedHashSet<ApiError>(List.of(Api.Error.values()));
-        for (var model : StoreApiImpls.registry(token -> null).start()) {
+        for (var model : StoreApi.ALL) {
             errors.addAll(model.errors());
         }
         return new ArrayList<>(errors);
@@ -56,8 +56,10 @@ public class ApiErrorTextsTest {
     @Test
     public void theParamsAreTheArguments() {
         var failure = new ApiException(Api.Error.TOO_MANY_REQUESTS, Map.of("seconds", "37"));
-        assertEquals("Too many requests. Try again in 37 s.", ApiErrorMessages.of(failure)
-                .in("en-US"));
+        var message = ApiErrorMessages.of(failure);
+        assertEquals(Map.of("seconds", "37"), message.args());
+        // a failure brings its seconds only when the server said them: the text promises none
+        assertEquals("Too many requests. Wait a moment and try again.", message.in("en-US"));
     }
 
 }

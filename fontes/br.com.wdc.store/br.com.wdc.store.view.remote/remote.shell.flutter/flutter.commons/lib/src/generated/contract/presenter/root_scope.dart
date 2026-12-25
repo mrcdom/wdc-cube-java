@@ -13,11 +13,11 @@ final class RootState {
 
   String? get contentViewId => wireString(json['contentViewId']);
 
+  String? get dialogViewId => wireString(json['dialogViewId']);
+
   Message? get errorMessage => Message.of(json['errorMessage']);
 
   int? get errorSeq => wireInt(json['errorSeq']);
-
-  String? get dialogViewId => wireString(json['dialogViewId']);
 }
 
 /// Sends the events of RootScope for the view it is bound to.

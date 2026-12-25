@@ -9,7 +9,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-the-cube-knows-only-scopes.md) | The Cube knows only scopes; each rendering technology owns and releases its views | Accepted |
 | [0003](0003-places-declared-by-keys-classes.md) | Places are declared by keys classes, in a tree | Accepted |
-| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope | Accepted; amended by 0021, 0043, 0045 |
+| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope | Accepted; amended by 0021, 0043, 0045, 0080 |
 | [0005](0005-computed-state-once-per-paint.md) | Computed state is committed once per paint cycle | Superseded by 0022 |
 | [0006](0006-access-control-at-the-rest-boundary.md) | Access control lives at the REST boundary, as a data policy per entity | Superseded by 0041 |
 | [0007](0007-resource-calls-named-by-http-verbs.md) | Resource calls are named by HTTP-like verbs; writes open the transaction | Accepted; amended by 0041 |
@@ -19,7 +19,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0011](0011-persistence-with-jooq.md) | Persistence with jOOQ's type-safe DSL, no SQL strings | Accepted |
 | [0012](0012-criteria-are-fields-of-criterion.md) | Criteria are fields of `Criterion`; requests accumulate with AND; alternative groups are server-side only; an empty `in` matches no row | Accepted |
 | [0013](0013-dependency-injection-without-a-framework.md) | Dependency injection without a framework: `BEAN` holders filled by composition roots | Accepted |
-| [0014](0014-server-driven-remote-views.md) | Server-driven remote views over the bridge/skeleton protocol | Accepted; amended by 0023 |
+| [0014](0014-server-driven-remote-views.md) | Server-driven remote views over the bridge/skeleton protocol | Accepted; amended by 0023, 0040, 0080 |
 | [0015](0015-the-server-prices-items.md) | The server decides the price of an item | Superseded by 0020 |
 | [0016](0016-framework-published-apart-from-the-demo.md) | The framework is published apart from the demo | Accepted |
 | [0017](0017-fluent-entities-public-structs.md) | Entities have a fluent API; presentation structs keep public fields | Accepted |
@@ -28,16 +28,16 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0020](0020-the-price-of-an-item-is-its-products.md) | The price of an item is always its product's, for every role | Accepted |
 | [0021](0021-actions-run-one-at-a-time.md) | The actions of one application run one at a time | Accepted; amended by 0039 |
 | [0022](0022-computed-state-in-every-host.md) | Computed state is committed once per paint cycle, in every host | Accepted |
-| [0023](0023-remote-channel-key-per-connection.md) | The remote channel: a key agreed per connection, HMAC signatures, a versioned protocol | Accepted; amended by 0040 |
+| [0023](0023-remote-channel-key-per-connection.md) | The remote channel: a key agreed per connection, HMAC signatures, a versioned protocol | Accepted; amended by 0040, 0058, 0082 |
 | [0024](0024-scram-sign-in.md) | Sign-in with SCRAM-SHA-256; failed sign-ins slow the account down | Accepted; amended by 0046 |
 | [0025](0025-explicit-work-directory.md) | Every host runs from an explicit work directory | Accepted |
 | [0026](0026-metrics-and-health.md) | Metrics with Micrometer in Prometheus format, behind a token; live and ready health checks | Accepted |
 | [0027](0027-design-tokens.md) | One set of design tokens, generated for every view technology | Accepted |
 | [0028](0028-ui-texts-in-one-catalog.md) | The UI texts in one catalog per language, translated by the views from keys | Accepted; amended by 0042 |
-| [0029](0029-sessions-in-the-database-and-a-mesh-between-instances.md) | Sessions in the database, held in memory once read; the instances tell each other over a WebSocket mesh | Accepted |
+| [0029](0029-sessions-in-the-database-and-a-mesh-between-instances.md) | Sessions in the database, held in memory once read; the instances tell each other over a WebSocket mesh | Accepted; amended by 0059 |
 | [0030](0030-compose-setup-with-two-instances.md) | A compose setup with two instances, its image made from what Maven built | Accepted |
 | [0031](0031-remote-transaction-owned-by-user-and-client.md) | A remote transaction belongs to the user's client context, not to the user alone | Superseded by 0041 |
-| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052 |
+| [0032](0032-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; amended by 0041, 0052, 0060, 0061 |
 | [0033](0033-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Superseded by 0041 |
 | [0034](0034-a-login-is-unique-whatever-its-case.md) | A login is unique whatever its case | Accepted |
 | [0035](0035-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted; amended by 0041, 0054 |
@@ -45,16 +45,16 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0037](0037-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amended by 0039 |
 | [0038](0038-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted; amended by 0055 |
 | [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) | What a failed navigation cannot undo waits for its commit | Accepted |
-| [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023; amended by 0056 |
-| [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035 |
+| [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023; amended by 0056, 0058 |
+| [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035; partly superseded by 0060 |
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028 |
 | [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
 | [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted; amended by 0053 |
-| [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004 |
+| [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004; amended by 0080 |
 | [0046](0046-the-client-side-holds-no-server-code.md) | The client side holds no server code, and the build says so | Accepted; amends 0024 |
 | [0047](0047-the-error-a-scope-shows-is-one-prop.md) | The error a scope shows is one prop: its code and its message together | Accepted |
 | [0048](0048-an-action-holds-its-own-structures.md) | An action holds its own structures; a subject's shared ones are in its `Structs` | Accepted |
-| [0049](0049-an-action-answers-its-outcome.md) | An action answers its `Outcome`: the body, the timing and what the headers carry | Accepted |
+| [0049](0049-an-action-answers-its-outcome.md) | An action answers its `Outcome`: the body, the timing and what the headers carry | Accepted; partly superseded by 0060 |
 | [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) | An action for some roles declares them and checks them in its implementation | Accepted |
 | [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) | The generated view contract sends each event and types each scope's state | Accepted |
 | [0052](0052-a-purchase-is-made-once-per-checkout.md) | A purchase is made once per checkout | Accepted; amends 0032 |
@@ -62,5 +62,46 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0054](0054-the-persistent-sign-in-is-a-server-side-record.md) | The persistent sign-in is a server-side record | Accepted; amends 0035 |
 | [0055](0055-a-presenter-asks-and-tells-through-the-applications-dialogs.md) | A presenter asks and tells through the application's dialogs, one at a time | Accepted; amends 0038 |
 | [0056](0056-a-value-set-again-equal-is-no-change-and-a-prop-is-drawn-again-alone.md) | A value set again equal is no change, and a prop is drawn again alone | Accepted; amends 0040 |
+| [0057](0057-a-navigation-finishes-whole-before-the-next-one-and-its-failures-go-together.md) | A navigation finishes whole before the next one, and its failures go together | Accepted; amends 0037, 0039, 0045 |
+| [0058](0058-the-remote-wire-numbers-every-message-and-knows-no-transport.md) | The remote wire numbers every message, and its host knows no transport | Accepted; amends 0023, 0040 |
+| [0059](0059-a-session-holds-no-key-pair-and-the-backend-makes-its-jwt-secret.md) | A session holds no key pair, and the backend makes its JWT secret when none is configured | Accepted; amends 0029 |
+| [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) | An action declares its contract, and the application holds what runs it | Accepted; supersedes parts of 0041, 0049; amends 0032; amended by 0061 |
+| [0061](0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md) | A failure says only what the action declares, and a write that gives credentials keeps no answer | Accepted; amends 0032, 0060 |
+| [0062](0062-the-schema-changes-by-recorded-migrations.md) | The schema changes by recorded migrations, each run once | Accepted; amends 0059 |
+| [0063](0063-one-name-per-concept.md) | One name per concept, in every client | Accepted |
+| [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md) | The application holds its places, its root scope and its dialogs; a released presenter lets its events go | Accepted (amended by 0075, 0079) |
+| [0065](0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md) | The API refuses what it documents, and the backend keeps its secret in a file of its own | Accepted (the image action: superseded by 0072) |
+| [0066](0066-a-remote-message-runs-whole-and-a-session-without-user-waits-for-its-client.md) | A remote message runs whole, and a session without a user waits for its client | Accepted |
+| [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md) | A remote client drops what the server released, and keeps one history entry per step | Accepted (amended by 0075) |
+| [0068](0068-a-null-in-a-structure-is-left-out-and-the-sign-in-waits-for-the-home.md) | A null in a structure is left out, and the sign-in waits for the Home | Accepted |
+| [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) | What the platform shapes, and what is kept on purpose | Accepted; amended by 0075, 0084 |
+| [0070](0070-the-first-message-on-a-connection-answers-the-hello.md) | The first message on a connection answers the hello | Accepted |
+| [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md) | The presenters' computed state runs in a turn of the actions | Accepted (amended by 0074) |
+| [0072](0072-the-product-images-come-from-the-image-route-not-an-action.md) | The product images come from the image route, not an action | Accepted |
+| [0073](0073-the-client-address-comes-from-a-trusted-proxy.md) | The client's address comes from a trusted proxy | Accepted |
+| [0074](0074-a-write-takes-the-turn-when-free-and-never-reads-the-presenters.md) | A write takes the turn when it is free, and never reads the presenters | Accepted |
+| [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) | A released presenter runs and asks nothing more, and a scope declares its rows and its silent events | Accepted |
+| [0076](0076-the-application-says-what-outlives-its-connection-and-the-host-writes-nothing-before-a-session-is-made.md) | The application says what outlives its connection, and the host writes nothing before a session is made | Accepted |
+| [0077](0077-a-renewal-stores-what-it-read-and-every-failure-of-the-api-has-its-body.md) | A renewal stores what it read, and every failure of the API has its body | Accepted |
+| [0078](0078-the-typescript-bridge-is-the-protocols-package-and-its-react-side-and-stops-once.md) | The TypeScript bridge is the protocol's package and its React side, and it stops once | Accepted |
+| [0079](0079-the-application-keeps-the-sessions-cycle-and-the-seed-writes-where-it-was-sent.md) | The application keeps the session's cycle, and the seed writes where it was sent | Accepted |
+| [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) | A scope dispatches its events, and only who publishes the address writes it | Accepted |
+| [0081](0081-the-remote-channel-holds-to-what-it-promises.md) | The remote channel holds to what it promises | Accepted |
+| [0082](0082-one-secret-signs-everything-and-the-api-refuses-what-it-cannot-keep.md) | One secret signs everything, and the API refuses what it cannot keep | Accepted; amends 0023 |
+| [0083](0083-the-store-does-what-it-says-on-the-way-out-and-at-the-edges.md) | The Store does what it says, on the way out and at the edges | Accepted; amended by 0084 |
+| [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md) | A presenter's slot is required, and the core holds at its edges | Accepted; amends 0069, 0083 |
+| [0085](0085-a-failed-browser-navigation-is-shown-and-the-channel-counts-what-it-did-not-do.md) | A failed browser navigation is shown, and the channel counts what it did not do | Accepted |
+| [0086](0086-the-api-keeps-what-it-is-told-apart.md) | The API keeps apart what it is told apart | Accepted |
+| [0087](0087-the-store-refuses-early-and-names-what-it-keeps.md) | The Store refuses early, and names what it keeps | Accepted |
+| [0088](0088-a-release-settles-every-delivery-and-the-core-keeps-its-public-api.md) | A release settles every delivery, and the core keeps its public API | Accepted; amends 0084 |
+| [0089](0089-the-teavm-storage-keeps-what-was-asked-and-the-channel-writes-in-one-order.md) | The TeaVM storage keeps what was asked, and the channel writes in one order | Accepted; amends 0085 |
+| [0090](0090-every-answer-varies-by-origin-and-the-api-says-what-it-sends.md) | Every answer varies by origin, and the API says what it sends | Accepted; amends 0086 |
+| [0091](0091-a-refused-delete-leaves-every-row-and-the-store-keeps-one-rule-of-space.md) | A refused delete leaves every row, and the Store keeps one rule of space | Accepted; amends 0069, 0087 |
+| [0092](0092-the-presenter-maps-come-from-the-constructor-and-nothing-starts-after-the-release.md) | The presenter maps come from the constructor, and nothing starts after the release | Accepted; amends 0088 |
+| [0093](0093-a-storage-change-goes-at-once-and-a-handshake-attaches-only-a-live-session.md) | A storage change goes at once, and a handshake attaches only a live session | Accepted; amends 0089 |
+| [0094](0094-a-request-is-read-before-who-asks-and-an-answer-leaves-out-what-it-lacks.md) | A request is read before who asks, and an answer leaves out what it lacks | Accepted; amends 0090 |
+| [0095](0095-a-repository-refuses-only-a-delete-that-names-no-row.md) | A repository refuses only a delete that names no row | Accepted; amends 0091 |
+| [0096](0096-a-schema-description-ends-without-a-period-and-a-number-is-read-without-the-space-around-it.md) | A schema description ends without a period, and a number is read without the space around it | Accepted; amends 0094 |
+| [0097](0097-the-guard-of-a-delete-reads-the-criterias-own-fields.md) | The guard of a delete reads the criteria's own fields | Accepted; amends 0095 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

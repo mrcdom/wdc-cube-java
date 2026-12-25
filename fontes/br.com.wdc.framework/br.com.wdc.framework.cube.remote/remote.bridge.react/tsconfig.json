@@ -5,10 +5,7 @@
     "moduleResolution": "bundler",
     "jsx": "react",
     "experimentalDecorators": true,
-    "isolatedModules": true,
-    //"jsxImportSource": "preact"
-    "paths": {
-      "@/*": ["./src/*"]
-    }
-  }
+    "isolatedModules": true
+  },
+  "include": ["src"]
 }

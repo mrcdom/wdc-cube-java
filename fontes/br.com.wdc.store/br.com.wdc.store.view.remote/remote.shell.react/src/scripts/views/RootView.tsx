@@ -1,6 +1,5 @@
 import React from "react"
-import bridge, { type ViewProps } from "@root/bridge"
-import { BaseViewClass } from "@root/utils/ViewUtils"
+import bridge, { type ViewProps, BaseViewClass } from "@root/bridge"
 import GlobalSel from "@root/global-sel"
 import { t, tm } from "@root/utils/I18n"
 import { showErrorToast } from "@root/utils/Toast"

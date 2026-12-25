@@ -4,9 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.Test;
 
@@ -36,16 +34,15 @@ public class UndoProbeTest {
 
     static final class App extends CubeApplication {
 
+        App() {
+            super(List.of(ROOT, PAGE));
+        }
+
         /** The rules a page breaks, when set. */
         boolean privateField;
         boolean inPlace;
         boolean swapsCallback;
         int navigations;
-
-        @Override
-        public CubePlace getRootPlace() {
-            return ROOT;
-        }
 
         @Override
         public void updateHistory() {
@@ -62,10 +59,6 @@ public class UndoProbeTest {
             return null;
         }
 
-        @Override
-        protected Map<Integer, CubePresenter> createPresenterMap() {
-            return new HashMap<>();
-        }
     }
 
     static final class RootPresenter extends AbstractCubePresenter<App, RootScope> {
@@ -76,7 +69,7 @@ public class UndoProbeTest {
 
         @Override
         public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
-            intent.setSlot("slot", this.scope.content::set); // a method reference made again at each navigation
+            intent.setScopeSlot("slot", this.scope.content::set); // a method reference made again at each navigation
             return true;
         }
     }
@@ -95,7 +88,7 @@ public class UndoProbeTest {
         @Override
         public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
             app.navigations++;
-            this.ownerSlot = intent.getSlot("slot");
+            this.ownerSlot = intent.getScopeSlot("slot");
             var page = intent.getParameterAsString("p", "");
             this.scope.shown.set(page);
             this.scope.notice.set("about " + page);
@@ -127,7 +120,7 @@ public class UndoProbeTest {
     private static boolean go(App app, String page) {
         var intent = new CubeIntent();
         intent.setParameter("p", page);
-        return app.navigate(PAGE, intent);
+        return app.flip(PAGE, intent);
     }
 
     private static PagePresenter page(App app) {

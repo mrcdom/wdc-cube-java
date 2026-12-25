@@ -75,13 +75,13 @@ graph TD
     ROOT --> OPEN["OPEN (open)<br/><small>guard: if authenticated → RESTRICTED</small>"]
     ROOT --> RESTRICTED["RESTRICTED (restricted)<br/><small>guard: if not authenticated → OPEN</small>"]
     OPEN --> LOGIN["LOGIN (login)<br/><small>public area</small>"]
-    RESTRICTED --> HOME["HOME (home)<br/><small>restricted area (requires Subject)</small>"]
+    RESTRICTED --> HOME["HOME (home)<br/><small>restricted area (requires Subject)<br/>?hm-page=N</small>"]
     HOME --> PRODUCT["PRODUCT (product)<br/><small>?pr-id=N</small>"]
     HOME --> CART["CART (cart)"]
     HOME --> RECEIPT["RECEIPT (receipt)<br/><small>?rc-id=N</small>"]
 ```
 
-Each place has a keys class (`XxxKeys`, in its presenter's package) that **declares the place** from the place of the keys it extends — `RootKeys → RestrictedKeys → HomeKeys → ProductKeys` — and is the only one that knows the names the place reads and writes in the intent, all with its two-letter prefix (`pr-id`, `rc-id`). The getters validate and never throw (the address comes from outside); the setter removes the name from the address when it receives the default. `StoreApplication.PLACES` lists all places, which loads the classes before an address is resolved by name. The full convention is in the Javadoc of `RootKeys`; `PlaceKeysTest` checks prefixes and the tree.
+Each place has a keys class (`XxxKeys`, in its presenter's package) that **declares the place** from the place of the keys it extends — `RootKeys → RestrictedKeys → HomeKeys → ProductKeys` — and is the only one that knows the names the place reads and writes in the intent, all with its two-letter prefix (`pr-id`, `rc-id`, `hm-page`; an attribute such as `lg-session-expired` never goes in the address). Ids start at 1: the keys take only an id above 0. The getters validate and never throw (the address comes from outside); the setter removes the name from the address when it receives the default. `StoreApplication.PLACES` lists all places, which loads the classes before an address is resolved by name. The full convention is in the Javadoc of `RootKeys`; `PlaceKeysTest` checks prefixes and the tree.
 
 ```java
 // Navigate to a product's detail, from the current state
@@ -143,7 +143,7 @@ The presenters never reach the repositories: each thing they ask of the server i
 
 ### Scope
 
-Each presenter has its `Scope` in **its own file**, next to it (`XxxScope.java`). A scope that only exists inside it — a Home panel, the cart row — is a public static inner class of it (`HomeScope.ProductsPanelScope`, `CartScope.CartItemScope`). Each observed field is a `Prop`, created with `prop(...)`; the presenter is made with it (`super(app, new XxxScope())`), which binds it to the application, and then `set` with a different value (`equals`) requests the redraw on its own — the presenter does not call `this.update()` afterwards. The view reads with `get()`. The scope declares its `CLASS_ID` (the bridge protocol classId); the presenter neither creates nor releases a view — each rendering technology draws the scope with the view its own catalog registers for the class, and lets go of it when the scope leaves the screen. Remote serialization is automatic (`ScopeSerializer`, via reflection over the public fields, writing the value of each `Prop`; a `Prop<Scope>`, like the `content` of Root and Home, is written as `"<field>ViewId"`):
+Each presenter has its `Scope` in **its own file**, next to it (`XxxScope.java`). A scope that only exists inside it — a Home panel, the cart row — is a public static inner class of it (`HomeScope.ProductsPanelScope`, `CartScope.CartItemScope`). Each observed field is a `Prop`, created with `prop(...)`; the presenter is made with it (`super(app, new XxxScope())`), which binds it to the application, and then `set` with a different value (`equals`) requests the redraw on its own — the presenter does not call `scope.changed()` afterwards. The view reads with `get()`. The scope declares its `CLASS_ID` (the bridge protocol classId); the presenter neither creates nor releases a view — each rendering technology draws the scope with the view its own catalog registers for the class, and lets go of it when the scope leaves the screen. Remote serialization is automatic (`ScopeSerializer`, via reflection over the public fields, writing the value of each `Prop`; a `Prop<Scope>`, like the `content` of Root and Home, is written as `"<field>ViewId"`):
 
 ```java
 public class ProductScope extends Scope {
@@ -162,7 +162,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 }
 ```
 
-**Changing something inside an already-assigned value** (an item of a list) does not go through the prop: in that case, either assign a new value or call the prop's `touch()`, which draws that prop again (remotely, that field alone). The structures the scopes carry are equal by value (`equals`/`hashCode`), so a list loaded again with the same data is no change. A notice that may repeat with the same text carries a counter instead: `RootPresenter.alertUnexpectedError` increments `RootScope.errorSeq`, and the view shows the unexpected error as a toast whenever the count changes. A list whose items change gets one row scope per item instead (`CartScope.CartItemScope`, reconciled by `CartPresenter.syncRows`), so only the changed row redraws.
+**Changing something inside an already-assigned value** (an item of a list) does not go through the prop: in that case, either assign a new value or call the prop's `touch()`, which draws that prop again (remotely, that field alone). The structures the scopes carry are equal by value (`equals`/`hashCode`), so a list loaded again with the same data is no change. A notice that may repeat with the same text carries a counter instead: `RootPresenter.alertUnexpectedError` increments `RootScope.errorSeq`, and the view shows the unexpected error as a toast whenever the count changes. Both are kept props: a navigation that fails after the toast leaves it shown. A session that ends without the user asking is no toast: the login says it, as its own error. A list whose items change gets one row scope per item instead (`CartScope.CartItemScope`, reconciled by `CartPresenter.syncRows`), so only the changed row redraws.
 
 The JSON generated by the serializer uses `"#"` as the key for the `instanceId`:
 
@@ -180,22 +180,21 @@ An argument is a string — a number, a date and a date-time as a plain decimal,
 
 ### Actions
 
-Whatever a presenter asks of the server is an **action** of the API contract, `br.com.wdc.store.api` (a package per subject: `product`, `purchase`, `session`; [ADR 0041](../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). The request accumulates on the instance through fluent `withXxx(...)` setters and `run(session)` answers it, with the application's session, in the action's `Outcome`: the body, the timing of the call and what the case reads from the answer's headers ([ADR 0049](../../../docs/adr/0049-an-action-answers-its-outcome.md)); a new instance for each use:
+Whatever a presenter asks of the server is an **action** of the API contract, `br.com.wdc.store.api` (a package per subject: `product`, `purchase`, `session`; [ADR 0041](../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). An action is an immutable value: each `withXxx(...)` answers a copy with that field set. The application's runner (`this.app.actions()`) carries it out and answers the action's `Outcome`: the body, the timing of the call and what the case reads from the answer's headers ([ADR 0049](../../../docs/adr/0049-an-action-answers-its-outcome.md), [ADR 0060](../../../docs/adr/0060-an-action-declares-its-contract-and-the-application-runs-it.md)):
 
 ```java
-var product = new ProductQuery()
-        .withProductId(id)
-        .run(this.app.getSession())
+var product = this.app.actions().run(new ProductQuery()
+        .withProductId(id))
         .product();
 ```
 
-The presenter does not know where the action runs. Where the presenters run on the server (Vaadin, SWT, the remote host), `StoreApiImpls.start(...)` bound each action's `RUN` to its implementation, and the call never leaves the process; in teavm.web it is one REST call (`RestHttpCall`). Either way the server runs the same implementation, which decides who may take it, and a write runs in one transaction of its own: the presenter opens none.
+The presenter does not know where the action runs. Where the presenters run on the server (Vaadin, SWT, the remote host), the host made the application with `StoreApiImpls::actions`, a `LocalActionRunner`, and the call never leaves the process; in teavm.web the runner is an `HttpActionRunner`, and each action is one REST call, written from the action's contract. Either way the server runs the same implementation, which decides who may take it, and a write runs in one transaction of its own: the presenter opens none.
 
 The name says the subject and the verb; the HTTP method of its route says what it guarantees:
 
 | Method | Safe | Idempotent | Transaction | Store actions |
 |--------|------|------------|-------------|---------------|
-| `GET` | yes | yes | none of its own | `ProductQuery`, `ProductListQuery`, `ProductPricesQuery`, `ProductImageQuery`, `PurchasesPageQuery`, `ReceiptQuery`, `SessionQuery` |
+| `GET` | yes | yes | none of its own | `ProductQuery`, `ProductListQuery`, `ProductPricesQuery`, `PurchasesPageQuery`, `ReceiptQuery`, `SessionQuery` |
 | `POST` | no | no — but the same call sent again (same `X-Request-Id`) is carried out once | one, opened by the server | `PurchaseCreate`; the sign-in actions (`SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew`, `SignOut`), which keep their own |
 
 | `PUT` | no | yes: the same call sent again leaves the same state | one, opened by the server | `ProductPriceUpdate` |
@@ -213,13 +212,13 @@ The name says the subject and the verb; the HTTP method of its route says what i
 | `ProductPriceUpdate` | `withProductId`, `withPrice` | `ProductItem` with its new price; only for its `ROLES`, ADMIN or MANAGER (`api.FORBIDDEN` to anyone else, `product.INVALID_PRICE`, `product.NOT_FOUND`) |
 | `SessionQuery` | — | `SessionUser`, with the user's roles (`api.SESSION_EXPIRED` when the session ended) |
 
-The sign-in actions are not called by the presenters one by one: **`StoreSession`** (`app.getSession()`) is the application's API session. `signIn(userName, password)` runs the SCRAM-SHA-256 exchange (`SignInChallenge`, then `SignIn`, checking the server's signature); `resume(persistentToken)` signs in again with the "remember me" token; `signOut()` ends the session. It renews the access token once when the server refuses it as expired, and the call is made again.
+The sign-in actions are not called by the presenters one by one: **`StoreSession`** (`app.getSession()`) is the application's API session. `signIn(userName, password)` runs the SCRAM-SHA-256 exchange (`SignInChallenge`, then `SignIn`, checking the server's signature); `resume(persistentToken)` signs in again with the "remember me" token; `signOut()` ends the session. It runs them through the application's runner, renews the access token once when the server refuses it as expired (and the call is made again), and gives the roles a renewal answers to the application's subject.
 
 **Failures.** An action fails with an `ApiException` that carries an item of an error enum: the subject's (`ProductStructs.Error`, `PurchaseStructs.Error`, `SessionStructs.Error`) or `Api.Error` (`SESSION_EXPIRED`, `FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, `UNAVAILABLE`, `INTERNAL`...). The presenter handles the ones its screen has a message for, by `caught.is(item)`, and lets the others go: the action guard shows them as an unexpected error, by the text the catalog has for their code (`ApiErrorMessages`: `purchase.INVALID_ITEM` is `apiError.purchase.invalidItem`).
 
 ```java
 try {
-    purchaseId = this.cart.commit(this.app.getSession());
+    purchaseId = this.cart.commit(this.app.actions());
 } catch (ApiException caught) {
     if (caught.is(PurchaseStructs.Error.PRODUCT_NOT_FOUND)) {
         this.alertProductNotFound();
@@ -231,11 +230,11 @@ try {
 
 #### Adding an action
 
-1. **The action**, in `br.com.wdc.store.api.<subject>`: private request fields with `@Schema`, fluent `withXxx(...)` setters and `xxx()` readers; its `Outcome`, a record nested in it with the body first and the `ApiTiming` (`ProductQuery.Outcome(ProductItem product, ApiTiming timing)`; only the timing for an answer without a body); `run(ApiSession)` answering it, with `@Operation` (and `@Public` only for what an anonymous user may take); a static `RUN` (`AtomicReference<ApiRun<Xxx, Outcome>>`) that starts as `Xxx::remote`; and `remote`, one straight-line `HttpCall.current()` call — the method, the route, `.path(...)`/`.query(...)` or `.body(value, codec)`, `.errors(...)` with the subject's items it may answer, and `.call(session, answerCodec)` — whose reply it makes into the `Outcome` (`return new Outcome(reply.body(), reply.timing());`). No branch may change any of these: the server records the call once to learn the route.
+1. **The action**, in `br.com.wdc.store.api.<subject>`: a `final` class implementing `ApiAction<Outcome>`, with private final request fields, `withXxx(...)` answering a copy (a private constructor with every field) and `xxx()` readers; its `Outcome`, a record nested in it with the body first and the `ApiTiming` (`ProductQuery.Outcome(ProductItem product, ApiTiming timing)`; only the timing for an answer without a body); and its static `CONTRACT`, a nested `Contract extends ActionContract<Xxx, Body, Outcome>` — the method, the route, the subject, the summary, the answer (`ActionAnswer.of(codec, type)`, `optional`, `listOf`, `bytes`, `none`), the subject's error items it may answer, `markPublic()` only for what an anonymous user may take, each parameter as a typed field (`path(...)`, `query(...)`, `queryList(...)` with its `ParamType` and doc) and the body (`body(codec, type, doc)`), and `write`, `read` and `outcome` (`return new Outcome(reply.body(), reply.timing());`). List the contract in `StoreApi.ALL`. A field the request needs is required by the contract (a path parameter) or its codec (`Codecs.required`), which refuse it with `api.INVALID_INPUT`; the implementation does not check it again.
 2. **Its records**, in the same package, each with its `JsonCodec` (`CODEC`), written by hand over `ExtensibleObjectOutput/Input` — the contract compiles to TeaVM, so no reflection.
 3. **An error item**, if the action has a failure of its own: a new item in the subject's enum (`PurchaseStructs.Error`), with its HTTP status and message, and its text in the catalog of every language (`apiError.<subject>.<name>`, then `GenerateMessages`; `ApiErrorTextsTest` fails without it).
-4. **The implementation**, `XxxImpl implements ApiImpl<Xxx, R>` in `br.com.wdc.store.api.impl.<subject>`: it takes the user from `ApiContext` (`context.requireUser()`), never from the request, scopes every id it receives to that user, reaches the repositories through their `BEAN`, and throws `ApiException(item)` for an expected failure. Register it in its subject's `XxxApiImpls.register(...)` (a new subject gets its own, called from `StoreApiImpls.registry(...)`): the start refuses an action without an implementation, and an implementation without an action.
-5. **The contract**: run `GenerateOpenApi` (`store.scripts`) to write `docs/openapi.json` again; `OpenApiSpecTest` fails while the committed document differs from the actions.
+4. **The implementation**, `XxxImpl implements ApiImpl<Xxx, Body>` in `br.com.wdc.store.api.impl.<subject>`: it takes the user from `ApiContext` (`context.requireUser()`), never from the request, scopes every id it receives to that user, reaches the repositories through their `BEAN`, and throws `ApiException(item)` for an expected failure. Register it with its contract in its subject's `XxxApiImpls.register(...)` (`registry.register(Xxx.CONTRACT, new XxxImpl())`; a new subject gets its own, called from `StoreApiImpls.registry(...)`): the start (`requireExactly(StoreApi.ALL)`) refuses an action without an implementation, an implementation without an action, and two actions with the same method and route.
+5. **The contract**: run `GenerateOpenApi` (`store.scripts`) to write `docs/openapi.json` again; `OpenApiSpecTest` fails while the committed document differs from the contracts.
 6. **A test** of the action (`StoreActionTest`), in the process and over REST.
 
 ### DTOs (structs)
@@ -295,13 +294,12 @@ public class XxxPresenter extends AbstractCubePresenter<StoreApplication, XxxSco
 
     // 2. Internal fields — the scope is the base's `scope`, typed XxxScope (it lives in XxxScope.java, alongside;
     //    observed fields are Props; serialization via reflection)
-    private ScopeSlot ownerSlot;
 
     // 3. Constructor: made with its scope, then binds each event the scope declares (scope.onXxx.bind(this::onXxx))
     public XxxPresenter(StoreApplication app) { super(app, new XxxScope()); }
 
     // 4. Events (onXxx, each named like its event)
-    // 5. Cube API (applyParameters — ends with ownerSlot.setScope(this.scope) —, publishParameters)
+    // 5. Cube API (applyParameters — ends with keys.showInParent(this.scope) —, publishParameters)
     // 6. Messages (alertXxx, errorXxx)
 }
 ```
@@ -368,11 +366,11 @@ public CartPresenter(StoreApplication app) {
 }
 
 // a row (segment) gets its own events, reading the formData; CartItemScope declares
-// public final EventOf<Integer> onModifyQuantity = eventOf(2, FormParam.asInteger("p.quantity"));
+// public final EventOf<Integer> onModifyQuantity = eventOf(2, FormParam.asInt("p.quantity"));
 // each row's events act on its product: a small object holds it, and its methods are bound
 var events = new RowEvents(productId);
 row.onRemove.bind(events::onRemove);
 row.onModifyQuantity.bind(events::onModifyQuantity);
 ```
 
-The view triggers the action through the scope it draws (`scope.onBuy.run()`), and the scope's remote skeleton (`scope.skeleton(CLASS_ID)`) dispatches the event code to the event the scope declares with it; a scope that reads form fields on sync does it with `scope.onSync(formData -> ...)` in the constructor (`LoginPresenter`), and marks the prop `@FormField`. The scope declares each code and its form data names in the event itself (`eventOf(2, FormParam.asInteger("p.quantity"))`; a password the client ciphers is `FormParam.ciphered("p.password")`); a code the scope does not declare, an event no presenter bound, or a value that does not decode is the client's mistake. The remote clients' contract is generated from these declarations (`GenerateViewContract`: one file per top-level scope and per structure, with a typed sender per event and the scope's state typed, checked by `ViewContractTest`; ADRs 0043, 0045, 0051).
+The view triggers the action through the scope it draws (`scope.onBuy.run()`), and a remote client's event goes to the scope (`scope.dispatch(code, formData)`), which runs the event it declares with that code; a scope that reads form fields on sync does it with `scope.onSync(formData -> ...)` in the constructor (`LoginPresenter`), and marks the prop `@FormField`. The scope declares each code and its form data names in the event itself (`eventOf(2, FormParam.asInt("p.quantity"))`; a password the client ciphers is `FormParam.ciphered("p.password")`); a code the scope does not declare, an event no presenter bound, or a value that does not decode is the client's mistake. The remote clients' contract is generated from these declarations (`GenerateViewContract`: one file per top-level scope and per structure, with a typed sender per event and the scope's state typed, checked by `ViewContractTest`; ADRs 0043, 0045, 0051).

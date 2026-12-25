@@ -25,7 +25,8 @@ public class JsonStreamWriterTest {
 	@Test
 	public void halfOfASurrogatePair_isRefused() {
 		assertThrows(IllegalArgumentException.class, () -> new JsonStreamWriter().value("a\ud83d"));
-		assertThrows(IllegalArgumentException.class, () -> new JsonStreamWriter().value("\ude00b"));
+		var refusal = assertThrows(IllegalArgumentException.class, () -> new JsonStreamWriter().value("\ude00b"));
+		assertEquals("Text with half of a surrogate pair is no Unicode text", refusal.getMessage());
 	}
 
 	@Test

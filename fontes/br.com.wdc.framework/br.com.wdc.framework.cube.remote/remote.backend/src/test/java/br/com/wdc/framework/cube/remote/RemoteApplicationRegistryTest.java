@@ -7,6 +7,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -14,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.Test;
 
 import br.com.wdc.framework.cube.PresenterBase;
-import io.javalin.websocket.WsContext;
+
 
 /**
  * What the registry tells about its sessions, for several instances of a host: each session made here, and the release
@@ -39,7 +40,7 @@ public class RemoteApplicationRegistryTest {
         }
 
         @Override
-        public RemoteApplicationSupport getSupport() {
+        public RemoteApplicationSupport getRemote() {
             throw new UnsupportedOperationException();
         }
 
@@ -49,12 +50,12 @@ public class RemoteApplicationRegistryTest {
         }
 
         @Override
-        public WsContext getWsSession() {
+        public WebSocketConnection getWsSession() {
             return null;
         }
 
         @Override
-        public boolean isAuthenticated() {
+        public boolean keepsSessionWithoutConnection() {
             return false;
         }
 
@@ -98,7 +99,7 @@ public class RemoteApplicationRegistryTest {
         }
     }
 
-    private final RemoteApplicationRegistry<FakeApp> registry = new RemoteApplicationRegistry<>((id, request) -> {
+    private final RemoteApplicationRegistry<FakeApp> registry = new RemoteApplicationRegistry<>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> {
         var app = new FakeApp(id);
         app.registry = this.registry;
         return app;
@@ -132,7 +133,7 @@ public class RemoteApplicationRegistryTest {
 
     @Test
     public void aSessionThatFailsWhileMade_letsItsFailureThrough() {
-        var failing = new RemoteApplicationRegistry<FakeApp>((id, request) -> {
+        var failing = new RemoteApplicationRegistry<FakeApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> {
             var app = new FakeApp(id);
             app.registry = null;
             // what an application does when making a session fails: it releases it, which takes it out of the registry
@@ -197,5 +198,59 @@ public class RemoteApplicationRegistryTest {
         old.release();
 
         assertSame(made, registry.get("tab-1"));
+    }
+
+    /** With a limit, sessions asked for at the same time never pass it: the check and the making are one step. */
+    @Test
+    public void sessionsMadeAtOnce_neverPassTheLimit() throws Exception {
+        var limited = new RemoteApplicationRegistry<FakeApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> {
+            Thread.onSpinWait(); // the making takes a moment, as a real one does
+            return new FakeApp(id);
+        });
+        limited.setMaxSessions(5);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var refused = new java.util.concurrent.atomic.AtomicInteger();
+        var threads = new ArrayList<Thread>();
+        for (int i = 0; i < 64; i++) {
+            var id = "tab-" + i;
+            threads.add(Thread.ofVirtual()
+                    .start(() -> {
+                        try {
+                            start.await();
+                            limited.getOrCreate(id, Map.of());
+                        } catch (CapacityExceededException full) {
+                            refused.incrementAndGet();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread()
+                                    .interrupt();
+                        }
+                    }));
+        }
+        start.countDown();
+        for (var thread : threads) {
+            thread.join();
+        }
+
+        assertEquals(5, limited.activeSessionCount());
+        assertEquals(59, refused.get());
+    }
+
+    /** A session whose socket closed and that does not outlive its connection waits its grace, then is released. */
+    @Test
+    public void aSessionWithoutUser_waitsItsGrace_thenIsReleased() {
+        var support = HostActionsOneAtATimeTest.supportOf(new UnexpectedErrorAlertTest.FakeApp());
+        support.extendLife();
+        var now = System.currentTimeMillis();
+
+        support.shortenLife();
+
+        assertTrue(support.waitsAfterDrop());
+        var grace = RemoteApplicationSupport.GRACE_AFTER_DROP.toMillis();
+        assertFalse("still within its grace", support.isExpired(now + grace - 1000));
+        assertTrue("past it", support.isExpired(now + grace + 1000));
+
+        support.extendLife();
+        assertFalse("a message gives it its whole life again", support.waitsAfterDrop());
+        assertFalse(support.isExpired(now + grace + 1000));
     }
 }

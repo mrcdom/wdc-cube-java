@@ -43,14 +43,14 @@ public final class TodoHost {
      */
     void start(String address) {
         open(address);
-        if (app.getLastPlace() == null) {
+        if (app.lastPlace() == null) {
             open(RootKeys.PLACE.getName());
         }
     }
 
     /** The user types an address. */
     void open(String address) {
-        enter(() -> app.go(address));
+        enter(() -> app.flip(address));
     }
 
     /** The browser's Back: the address changes first; a navigation that fails puts the browser back where it was. */
@@ -62,7 +62,7 @@ public final class TodoHost {
             index--;
             historyNavigation = true;
             try {
-                app.go(entries.get(index));
+                app.flip(entries.get(index));
             } catch (RuntimeException | Error failure) {
                 index++;
                 throw failure;
@@ -78,7 +78,7 @@ public final class TodoHost {
         } catch (Throwable failure) {
             failures.add(failure);
         }
-        app.runExclusively(this::paint);
+        app.runAction(this::paint);
     }
 
     <T> void click(ActionOf<T> action, T value) {
@@ -87,7 +87,7 @@ public final class TodoHost {
         } catch (Throwable failure) {
             failures.add(failure);
         }
-        app.runExclusively(this::paint);
+        app.runAction(this::paint);
     }
 
     /** The user types in the new todo field: the view mirrors it in the scope, with no redraw (R4). */
@@ -111,7 +111,7 @@ public final class TodoHost {
 
     private void enter(Runnable body) {
         try {
-            app.runExclusively(() -> {
+            app.runAction(() -> {
                 try {
                     body.run();
                 } finally {
@@ -126,7 +126,7 @@ public final class TodoHost {
     // :: The address bar
 
     private void historyChanged() {
-        if (historyNavigation || app.getLastPlace() == null) {
+        if (historyNavigation || app.lastPlace() == null) {
             return;
         }
         var address = address(app.newIntent());
@@ -176,7 +176,7 @@ public final class TodoHost {
 
     /** Paints again, as after an event: the answer of a load arrived, a timer ticked. */
     void refresh() {
-        app.runExclusively(this::paint);
+        app.runAction(this::paint);
     }
 
     String screen() {

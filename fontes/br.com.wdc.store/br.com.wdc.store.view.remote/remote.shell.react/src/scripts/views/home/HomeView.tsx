@@ -1,7 +1,6 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
-import { BaseViewClass } from "@root/utils/ViewUtils"
+import bridge, { type ViewProps, BaseViewClass } from "@root/bridge"
 import HeaderPanel from "./HeaderPanel"
 import Sel from "./home-sel"
 import { t, tm } from "@root/utils/I18n"

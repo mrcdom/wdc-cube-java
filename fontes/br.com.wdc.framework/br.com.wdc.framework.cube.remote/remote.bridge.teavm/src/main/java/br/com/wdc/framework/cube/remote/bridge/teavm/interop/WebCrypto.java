@@ -68,21 +68,27 @@ public final class WebCrypto {
                     onError('crypto.subtle unavailable and wdcCryptoFallback not loaded');
                     return;
                 }
+                var made;
                 try {
-                    var pair = wdcCryptoFallback.ecdhKeyPair();
-                    onPair({ fallback: true, privateKey: pair.privateKey }, b64(pair.publicKey));
+                    made = wdcCryptoFallback.ecdhKeyPair();
                 } catch (e) {
                     onError(String(e));
+                    return;
                 }
+                // what onPair does (the handshake) fails as itself, not as the key pair
+                onPair({ fallback: true, privateKey: made.privateKey }, b64(made.publicKey));
                 return;
             }
             crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits'])
             .then(function(pair) {
                 return crypto.subtle.exportKey('spki', pair.publicKey).then(function(spki) {
-                    onPair({ fallback: false, privateKey: pair.privateKey }, b64(new Uint8Array(spki)));
+                    return { pair: pair, spki: spki };
                 });
             })
-            .catch(function(e) {
+            .then(function(made) {
+                // what onPair does (the handshake) fails as itself, not as the key pair
+                onPair({ fallback: false, privateKey: made.pair.privateKey }, b64(new Uint8Array(made.spki)));
+            }, function(e) {
                 onError(String(e));
             });
             """)

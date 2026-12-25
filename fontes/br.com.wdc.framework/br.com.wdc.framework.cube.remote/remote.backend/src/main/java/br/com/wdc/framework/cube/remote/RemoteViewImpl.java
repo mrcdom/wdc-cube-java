@@ -8,7 +8,6 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
-import br.com.wdc.framework.cube.CubeSkeleton;
 import br.com.wdc.framework.cube.Scope;
 
 /**
@@ -16,11 +15,11 @@ import br.com.wdc.framework.cube.Scope;
  * <p>
  * Each scope drawn for a client (a presenter's, a segment's, a row's) gets one, made by the application
  * ({@link RemoteApplicationSupport#viewOf}) the first time a scope that holds it is written: it tracks whether the
- * client needs the scope again, and delegates submit/syncScope to the scope's skeleton, which dispatches to the actions
- * the presenter bound with an event code.
+ * client needs the scope again, and hands an event and its form data to the scope ({@link Scope#dispatch},
+ * {@link Scope#sync}), which runs what the presenter bound with that code.
  * <p>
  * The first writing of a scope carries it whole; each one after it, only the props changed since the one before (a
- * patch). The whole scope goes again when the presenter asks for it ({@link Scope#update()}) and when the client may
+ * patch). The whole scope goes again when the presenter asks for it ({@link Scope#changed()}) and when the client may
  * have lost what it had ({@link #resend()}).
  * <p>
  * Writing a scope is drawing it, and that is where a scope that left is noticed: each view keeps, field by field, the
@@ -31,7 +30,6 @@ public class RemoteViewImpl {
 
     protected final RemoteApplication app;
     protected final Scope scope;
-    protected final CubeSkeleton skeleton;
     protected final String instanceId;
 
     /** What the scope is told to call on a change: kept to take back only this one. */
@@ -54,7 +52,7 @@ public class RemoteViewImpl {
 
     private boolean released;
 
-    /** The view of a scope: its skeleton dispatches to the actions the presenter bound on the scope. */
+    /** The view of a scope: its events go to what the presenter bound on the scope. */
     public RemoteViewImpl(RemoteApplication app, Scope scope, String classId) {
         this(app, scope, classId, classId + ":" + app.nextInstanceId());
     }
@@ -63,7 +61,6 @@ public class RemoteViewImpl {
     public RemoteViewImpl(RemoteApplication app, Scope scope, String classId, String instanceId) {
         this.app = app;
         this.scope = scope;
-        this.skeleton = scope.skeleton(classId);
         this.instanceId = instanceId;
         this.scope.setUpdater(this.updater);
         this.app.putView(this);
@@ -153,11 +150,12 @@ public class RemoteViewImpl {
     }
 
     public void syncClientToServer(Map<String, Object> formData) {
-        this.skeleton.syncScope(formData);
+        this.scope.sync(formData);
     }
 
-    public void submit(int eventCode, int eventQtde, Map<String, Object> formData) throws Exception {
-        this.skeleton.submit(eventCode, eventQtde, formData);
+    /** Runs an event of the client; {@code count} is how many times it came in the message (the scope runs it once). */
+    public void submit(int eventCode, int count, Map<String, Object> formData) {
+        this.scope.dispatch(eventCode, formData);
     }
 
     /**

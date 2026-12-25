@@ -1,27 +1,24 @@
 package br.com.wdc.store.api.session;
 
-import br.com.wdc.store.api.session.SessionStructs.SignedIn;
-import br.com.wdc.store.api.session.SessionStructs.SessionToken;
-import java.util.concurrent.atomic.AtomicReference;
-
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionBody;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionRequest;
 import br.com.wdc.framework.api.Api;
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.HttpCall;
-import br.com.wdc.framework.api.Public;
-
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
+import br.com.wdc.framework.api.HttpMethod;
+import br.com.wdc.store.api.session.SessionStructs.SessionToken;
+import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 
 /**
  * Starts a session with the persistent token of an earlier sign-in (remember me).
  */
-public class SessionResume {
+public final class SessionResume implements ApiAction<SessionResume.Outcome> {
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<SessionResume, Outcome>> RUN = new AtomicReference<>(
-            SessionResume::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -32,31 +29,63 @@ public class SessionResume {
     public record Outcome(SignedIn signedIn, ApiTiming timing) {
     }
 
-    @Schema(description = "The persistent token")
-    private SessionToken persistentToken;
+    private final SessionToken persistentToken;
+
+    public SessionResume() {
+        this(null);
+    }
+
+    private SessionResume(SessionToken persistentToken) {
+        this.persistentToken = persistentToken;
+    }
 
     /** The persistent token. */
     public SessionResume withPersistentToken(SessionToken persistentToken) {
-        this.persistentToken = persistentToken;
-        return this;
+        return new SessionResume(persistentToken);
     }
 
     public SessionToken persistentToken() {
         return persistentToken;
     }
 
-    @Operation(summary = "Starts a session again")
-    @Public
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(SessionResume action, ApiSession session) {
-        var reply = HttpCall.current().post("/auth/resume")
-                .body(action.persistentToken, SessionToken.CODEC)
-                .errors(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS)
-                .call(session, SignedIn.CODEC);
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code POST /auth/resume}, public. */
+    public static final class Contract extends ActionContract<SessionResume, SignedIn, Outcome> {
+
+        private final ActionBody<SessionToken> persistentToken = body(SessionToken.CODEC, SessionToken.class,
+                "The persistent token");
+
+        private Contract() {
+            super(HttpMethod.POST, "/auth/resume", "session",
+                    "Opens a new session with the persistent token of an earlier sign-in",
+                    ActionAnswer.of(SignedIn.CODEC, SignedIn.class), SessionStructs.Error.INVALID_CREDENTIALS,
+                    Api.Error.TOO_MANY_REQUESTS);
+            describe("The persistent token lasts 30 days, and stops being accepted when the user's password, login or "
+                    + "roles change.");
+            markPublic();
+            // it gives credentials: a copy is carried out again, never given the first one's tokens
+            keepNoAnswer();
+        }
+
+        @Override
+        protected void write(ActionRequest request, SessionResume action) {
+            request.setBody(persistentToken, action.persistentToken());
+        }
+
+        @Override
+        protected SessionResume read(ActionRequest request) {
+            return new SessionResume()
+                    .withPersistentToken(request.body(persistentToken));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<SignedIn> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
 }

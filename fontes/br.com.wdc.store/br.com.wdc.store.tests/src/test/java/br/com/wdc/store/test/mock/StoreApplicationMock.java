@@ -4,10 +4,12 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.BiFunction;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import org.apache.commons.lang3.NotImplementedException;
 
+import br.com.wdc.framework.api.ActionRunner;
+import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.CubePresenter;
@@ -31,6 +33,7 @@ import br.com.wdc.store.test.mock.viewimpl.ProductsPanelViewMock;
 import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock;
 import br.com.wdc.store.test.mock.viewimpl.RootViewMock;
+import br.com.wdc.store.test.util.TestEnvironment;
 
 public class StoreApplicationMock extends StoreApplication {
 
@@ -45,6 +48,21 @@ public class StoreApplicationMock extends StoreApplication {
             CartScope.CartItemScope.class, (app, s) -> new CartItemViewMock(app, (CartScope.CartItemScope) s),
             HomeScope.ProductsPanelScope.class, (app, s) -> new ProductsPanelViewMock(app, (HomeScope.ProductsPanelScope) s),
             HomeScope.PurchasesPanelScope.class, (app, s) -> new PurchasesPanelViewMock(app, (HomeScope.PurchasesPanelScope) s));
+
+    /** The presenters run the store's actions as the test environment that runs gives them. */
+    public StoreApplicationMock() {
+        super((session, clientAddress) -> TestEnvironment.actions(session));
+    }
+
+    /** The presenters run the store's actions through {@code actionsOf}. */
+    public StoreApplicationMock(Function<ApiSession, ActionRunner> actionsOf) {
+        super((session, clientAddress) -> actionsOf.apply(session));
+    }
+
+    /** The presenters run the store's actions through {@code actionsOf}, given the application's client address. */
+    public StoreApplicationMock(ActionsOf actionsOf) {
+        super(actionsOf);
+    }
 
     /** The views made so far; weak on the scope, so a scope that went away takes its view with it. */
     private final Map<Scope, AbstractViewMock<?>> views = Collections.synchronizedMap(new WeakHashMap<>());
@@ -69,13 +87,13 @@ public class StoreApplicationMock extends StoreApplication {
         call.run();
     }
 
-    @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new ConcurrentHashMap<>();
-    }
-
     /** The tests start from the root presenter's scope; every other view is asked for from the scope that holds it. */
     /** The presenter now at {@code place}, or {@code null}. */
+    /** The place of the last navigation accepted. */
+    public br.com.wdc.framework.cube.CubePlace lastPlace() {
+        return getLastPlace();
+    }
+
     public CubePresenter presenterAt(br.com.wdc.framework.cube.CubePlace place) {
         return this.presenterMap.get(place.getId());
     }
@@ -117,10 +135,9 @@ public class StoreApplicationMock extends StoreApplication {
         throw new NotImplementedException();
     }
 
-
     @Override
-    public String getClientIp() {
-        return "127.0.0.1";
+    public String getClientAddress() {
+        return null;
     }
 
     private final InMemoryClientStorage sessionStore    = new InMemoryClientStorage();

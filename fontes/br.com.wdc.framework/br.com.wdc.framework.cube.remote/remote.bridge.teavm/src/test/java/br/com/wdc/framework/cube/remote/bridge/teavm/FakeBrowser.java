@@ -1,0 +1,367 @@
+package br.com.wdc.framework.cube.remote.bridge.teavm;
+
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+import javax.crypto.spec.SecretKeySpec;
+
+import org.teavm.jso.JSObject;
+
+/**
+ * A page of a test on the JVM: one {@link Browser}, with time of its own (nothing runs until the test lets it), fake
+ * WebSockets, the protocol's cryptography ({@link TestCrypto}), and the {@link Tab} it is open in, whose storage and
+ * history outlive a reload. Every callback runs in a task of its own, as in the browser.
+ */
+final class FakeBrowser implements Browser {
+
+    /** A browser tab: what outlives a page's reload. */
+    static final class Tab {
+
+        final Map<String, String> sessionItems = new LinkedHashMap<>();
+        final Map<String, String> localItems = new LinkedHashMap<>();
+        final MemoryStorage sessionStore = new MemoryStorage();
+        final MemoryStorage persistentStore = new MemoryStorage();
+        /** The history's entries (each a hash, {@code ""} for none) and the one the tab is at. */
+        final List<String> entries = new ArrayList<>(List.of(""));
+        int index = 0;
+        boolean reloaded;
+        int sessionIds;
+
+        String hash() {
+            return entries.get(index);
+        }
+    }
+
+    /** The application's storage of one scope, with a secure view of its own. */
+    static final class MemoryStorage implements ClientStorage {
+
+        private final Map<String, String> data = new LinkedHashMap<>();
+        private final MemoryStorage secure;
+
+        MemoryStorage() {
+            this.secure = new MemoryStorage(null);
+        }
+
+        private MemoryStorage(Void secureView) {
+            this.secure = this;
+        }
+
+        @Override
+        public ClientStorage secure() {
+            return secure;
+        }
+
+        @Override
+        public String get(String key) {
+            return data.get(key);
+        }
+
+        @Override
+        public void set(String key, String value) {
+            data.put(key, value);
+        }
+
+        @Override
+        public void remove(String key) {
+            data.remove(key);
+        }
+
+        @Override
+        public Map<String, String> all() {
+            return new LinkedHashMap<>(data);
+        }
+    }
+
+    /** A WebSocket of the page: what the client sent on it, newest last. */
+    final class FakeSocket implements Socket {
+
+        final String url;
+        final SocketListener listener;
+        final List<String> sent = new ArrayList<>();
+        /** 0 connecting, 1 open, 3 closed. */
+        int readyState = 0;
+
+        FakeSocket(String url, SocketListener listener) {
+            this.url = url;
+            this.listener = listener;
+        }
+
+        @Override
+        public void send(String text) {
+            if (readyState != 1) {
+                throw new IllegalStateException("send on a socket that is not open: " + text);
+            }
+            sent.add(text);
+        }
+
+        @Override
+        public void close() {
+            if (readyState == 3) {
+                return;
+            }
+            readyState = 3;
+            setTimeout(() -> listener.onClose(1000), 0);
+        }
+
+        @Override
+        public boolean isOpen() {
+            return readyState == 1;
+        }
+
+        @Override
+        public boolean isOpenOrConnecting() {
+            return readyState == 0 || readyState == 1;
+        }
+    }
+
+    record Pair(KeyPair keys) implements JSObject {
+    }
+
+    record Key(SecretKeySpec spec) implements JSObject {
+    }
+
+    private static final class Task {
+        final int id;
+        final long seq;
+        long due;
+        final Runnable action;
+        final int interval;
+
+        Task(int id, long seq, long due, Runnable action, int interval) {
+            this.id = id;
+            this.seq = seq;
+            this.due = due;
+            this.action = action;
+            this.interval = interval;
+        }
+    }
+
+    final Tab tab;
+    /** Making the key pair of a connection fails, whatever the cryptography. */
+    final boolean keyPairFails;
+    final List<FakeSocket> sockets = new ArrayList<>();
+    final List<String> console = new ArrayList<>();
+    private final List<Runnable> popStateListeners = new ArrayList<>();
+    private final List<Task> tasks = new ArrayList<>();
+    private long now;
+    private long seq;
+    private int nextId = 1;
+
+    FakeBrowser(Tab tab, boolean keyPairFails) {
+        this.tab = tab;
+        this.keyPairFails = keyPairFails;
+    }
+
+    // :: Time
+
+    /** Runs every task due now, and the ones they schedule for now. */
+    void runUntilIdle() {
+        advance(0);
+    }
+
+    /** Lets {@code ms} go by, running each task when it is due. */
+    void advance(long ms) {
+        long target = now + ms;
+        for (int guard = 0; guard < 100_000; guard++) {
+            Task next = null;
+            for (var task : tasks) {
+                if (task.due <= target && (next == null || task.due < next.due
+                        || task.due == next.due && task.seq < next.seq)) {
+                    next = task;
+                }
+            }
+            if (next == null) {
+                now = target;
+                return;
+            }
+            now = Math.max(now, next.due);
+            if (next.interval > 0) {
+                next.due = now + next.interval;
+            } else {
+                tasks.remove(next);
+            }
+            next.action.run();
+        }
+        throw new IllegalStateException("the page never went idle");
+    }
+
+    /** The page is gone (a reload): nothing it scheduled runs. */
+    void discard() {
+        tasks.clear();
+    }
+
+    /** The user goes Back: the tab moves to the entry before, and the page is told. */
+    void back() {
+        if (tab.index == 0) {
+            throw new IllegalStateException("no entry to go back to");
+        }
+        tab.index--;
+        for (var listener : popStateListeners) {
+            setTimeout(listener, 0);
+        }
+    }
+
+    // :: Browser
+
+    @Override
+    public Socket openSocket(String url, SocketListener listener) {
+        var socket = new FakeSocket(url, listener);
+        sockets.add(socket);
+        setTimeout(() -> {
+            if (socket.readyState == 0) {
+                socket.readyState = 1;
+                listener.onOpen();
+            }
+        }, 0);
+        return socket;
+    }
+
+    @Override
+    public int setTimeout(Runnable task, int delay) {
+        int id = nextId++;
+        tasks.add(new Task(id, seq++, now + Math.max(0, delay), task, 0));
+        return id;
+    }
+
+    @Override
+    public void clearTimeout(int id) {
+        tasks.removeIf(task -> task.id == id);
+    }
+
+    @Override
+    public int setInterval(Runnable task, int delay) {
+        int id = nextId++;
+        tasks.add(new Task(id, seq++, now + delay, task, Math.max(1, delay)));
+        return id;
+    }
+
+    @Override
+    public void clearInterval(int id) {
+        clearTimeout(id);
+    }
+
+    @Override
+    public void newKeyPair(BiConsumer<JSObject, String> onPair, Consumer<String> onError) {
+        if (keyPairFails) {
+            setTimeout(() -> onError.accept("the key pair of the connection cannot be made"), 0);
+            return;
+        }
+        var pair = TestCrypto.newKeyPair();
+        setTimeout(() -> onPair.accept(new Pair(pair), TestCrypto.publicKey(pair)), 0);
+    }
+
+    @Override
+    public void deriveKey(JSObject keyPair, String peerKey, String sessionId, Consumer<JSObject> onKey,
+            Consumer<String> onError) {
+        setTimeout(() -> {
+            try {
+                onKey.accept(new Key(TestCrypto.deriveKey(((Pair) keyPair).keys().getPrivate(), peerKey, sessionId)));
+            } catch (GeneralSecurityException | IllegalArgumentException e) {
+                onError.accept(String.valueOf(e));
+            }
+        }, 0);
+    }
+
+    @Override
+    public void cipher(JSObject key, String text, Consumer<String> callback) {
+        var ciphered = TestCrypto.cipher(((Key) key).spec(), text);
+        setTimeout(() -> callback.accept(ciphered), 0);
+    }
+
+    @Override
+    public void decipher(JSObject key, String value, Consumer<String> callback) {
+        var text = TestCrypto.decipher(((Key) key).spec(), value);
+        setTimeout(() -> callback.accept(text != null ? text : ""), 0);
+    }
+
+    @Override
+    public String sessionItem(String key) {
+        return tab.sessionItems.get(key);
+    }
+
+    @Override
+    public void setSessionItem(String key, String value) {
+        tab.sessionItems.put(key, value);
+    }
+
+    @Override
+    public void removeSessionItem(String key) {
+        tab.sessionItems.remove(key);
+    }
+
+    @Override
+    public String localItem(String key) {
+        return tab.localItems.get(key);
+    }
+
+    @Override
+    public void setLocalItem(String key, String value) {
+        tab.localItems.put(key, value);
+    }
+
+    @Override
+    public String locationProtocol() {
+        return "https:";
+    }
+
+    @Override
+    public String locationHost() {
+        return "localhost";
+    }
+
+    @Override
+    public String locationHash() {
+        return tab.hash();
+    }
+
+    @Override
+    public void pushHash(String hash) {
+        while (tab.entries.size() > tab.index + 1) {
+            tab.entries.remove(tab.entries.size() - 1);
+        }
+        tab.entries.add(hash);
+        tab.index++;
+    }
+
+    @Override
+    public void replaceHash(String hash) {
+        tab.entries.set(tab.index, hash);
+    }
+
+    @Override
+    public void onPopState(Runnable listener) {
+        popStateListeners.add(listener);
+    }
+
+    @Override
+    public void reload() {
+        tab.reloaded = true;
+    }
+
+    @Override
+    public void requestSessionId(Consumer<String> callback) {
+        var id = "session-" + ++tab.sessionIds;
+        setTimeout(() -> callback.accept(id), 0);
+    }
+
+    @Override
+    public void log(String message) {
+        console.add("log: " + message);
+    }
+
+    @Override
+    public void warn(String message) {
+        console.add("warn: " + message);
+    }
+
+    @Override
+    public void error(String message) {
+        console.add("error: " + message);
+    }
+}

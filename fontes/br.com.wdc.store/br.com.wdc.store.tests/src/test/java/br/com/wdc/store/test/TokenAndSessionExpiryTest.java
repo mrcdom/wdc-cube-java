@@ -23,7 +23,7 @@ public class TokenAndSessionExpiryTest {
     public void theTokenAndItsSession_expireAtTheSameInstant() {
         var expiresAt = Instant.parse("2026-12-03T12:00:00Z");
         var token = JwtUtil.create("s", 1L, "jdoe", expiresAt, SECRET);
-        var session = new AccessContext("s", 1L, "jdoe", Set.of(), null, expiresAt, "r");
+        var session = new AccessContext("s", 1L, "jdoe", Set.of(), expiresAt, "r");
 
         for (var now : List.of(expiresAt.minusMillis(1), expiresAt, expiresAt.plusMillis(500),
                 expiresAt.plusSeconds(1))) {

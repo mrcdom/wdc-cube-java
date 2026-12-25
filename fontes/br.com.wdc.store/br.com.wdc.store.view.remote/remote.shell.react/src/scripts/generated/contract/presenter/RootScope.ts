@@ -4,9 +4,9 @@ import type { Message } from "../br/com/wdc/store/i18n/Message"
 /** What the root draws (RootPresenter): the scope of the presenter below, the unexpected error of the last action that failed, which the view shows as a passing notice (a toast) over what is on the screen, and the dialog on screen, over the rest. */
 export type RootState = {
   contentViewId?: string
+  dialogViewId?: string
   errorMessage?: Message
   errorSeq?: number
-  dialogViewId?: string
 }
 
 /** Sends the events of RootScope for the view it is bound to. */

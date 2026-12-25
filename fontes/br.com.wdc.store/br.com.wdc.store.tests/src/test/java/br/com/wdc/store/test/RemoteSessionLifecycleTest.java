@@ -1,6 +1,7 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -30,12 +31,14 @@ import org.junit.Test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteDataSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
-import br.com.wdc.framework.cube.remote.RemoteHostModule;
+import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
+import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.scripts.sgbd.DBReset;
@@ -69,13 +72,14 @@ public class RemoteSessionLifecycleTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        registry = new RemoteApplicationRegistry<>((id, request) -> {
+        registry = new RemoteApplicationRegistry<>(security, (id, request) -> {
             var app = StoreApplicationImpl.createApp(id, request);
             whenMade.accept(app);
             return app;
         });
-        StoreApplicationImpl.initialize(security, registry);
-        var module = new RemoteHostModule<>(security, registry, new String[0]);
+        StoreApplicationImpl.initialize(registry);
+        // the tabs connect from 127.0.0.1, listed as the proxy in front: its X-Real-IP names the client
+        var module = new RemoteHostModule<>(registry, new TrustedProxies(List.of("127.0.0.1")), new String[0]);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)
                 .start("127.0.0.1", 0);
@@ -143,15 +147,17 @@ public class RemoteSessionLifecycleTest {
                     .join();
         }
 
-        void handshake() throws Exception {
+        /** The handshake; its answer, which on a session that already started carries every view. */
+        JsonObject handshake() throws Exception {
             var own = ChannelCrypto.newKeyPair();
-            send("{\"protocol\":2,\"clientKey\":\""
+            send("{\"requestId\":-1,\"protocol\":2,\"clientKey\":\""
                     + ChannelCrypto.encodePublicKey(own.getPublic())
                     + "\"}");
             var answer = next(m -> m.has("serverKey"));
             assertNotNull("handshake answered", answer);
             key.useKey(ChannelCrypto.deriveKey(own.getPrivate(), ChannelCrypto.decodePublicKey(answer.get("serverKey")
                     .getAsString()), appId));
+            return answer;
         }
 
         /** The next message that matches, within a few seconds; {@code null} if none came. */
@@ -214,15 +220,15 @@ public class RemoteSessionLifecycleTest {
 
     /**
      * A second connection of a session opens and closes before its handshake, while the first is attached; then the first
-     * closes. The session is let go of — no connection holds it — instead of being kept alive forever by the first,
-     * already gone.
+     * closes. The session waits its grace for its client, and is let go of after it — no connection holds it — instead of
+     * being kept alive forever by the first, already gone.
      */
     @Test
     public void aSessionWhoseConnectionsAreAllGone_isLetGoOf() throws Exception {
         var appId = newSessionId();
         var first = open(appId);
         first.handshake();
-        first.send("{\"event\":[]}");
+        first.send("{\"requestId\":0,\"event\":[]}");
         waitUntil("the session is made", () -> registry.get(appId) != null);
 
         var second = open(appId); // takes the session over, and never says anything
@@ -230,7 +236,7 @@ public class RemoteSessionLifecycleTest {
                 .getWsSession() == null);
         second.close();
 
-        waitUntil("the session is released", () -> registry.get(appId) == null);
+        assertReleasedAfterItsGrace(appId);
     }
 
     /** A connection that takes a session over is attached by its handshake, and gets every live view. */
@@ -239,13 +245,12 @@ public class RemoteSessionLifecycleTest {
         var appId = newSessionId();
         var first = open(appId);
         first.handshake();
-        first.send("{\"event\":[]}");
+        first.send("{\"requestId\":0,\"event\":[]}");
         assertNotNull(first.next(m -> m.has("scopes")));
 
         var second = open(appId);
-        second.handshake();
-        var redraw = second.next(m -> m.has("activeViews"));
-        assertNotNull("the takeover's first write lists every live view", redraw);
+        var redraw = second.handshake();
+        assertTrue("the takeover's first write lists every live view", redraw.has("activeViews"));
         assertTrue(redraw.getAsJsonArray("activeViews")
                 .size() > 0);
         assertTrue("and draws them again", redraw.has("scopes"));
@@ -256,8 +261,21 @@ public class RemoteSessionLifecycleTest {
         assertEquals("the replaced connection is told so, and closed", 4004, first.closed.get(5, TimeUnit.SECONDS)
                 .intValue());
         second.close();
-        waitUntil("released once its last connection closed", () -> registry.get(appId) == null);
-        assertNull(registry.get(appId));
+        assertReleasedAfterItsGrace(appId);
+    }
+
+    /**
+     * A session without a user whose last socket closed waits {@link RemoteApplicationSupport#GRACE_AFTER_DROP} for its
+     * client: still here until then, released by the sweep after it.
+     */
+    private void assertReleasedAfterItsGrace(String appId) throws Exception {
+        waitUntil("its life cut to the grace", () -> registry.get(appId)
+                .waitsAfterDrop());
+        registry.removeExpireds(System.currentTimeMillis());
+        assertNotNull("still within its grace", registry.get(appId));
+
+        registry.removeExpireds(System.currentTimeMillis() + RemoteApplicationSupport.GRACE_AFTER_DROP.toMillis() + 1000);
+        assertNull("released after it", registry.get(appId));
     }
 
     /**
@@ -294,10 +312,12 @@ public class RemoteSessionLifecycleTest {
             waitUntil("the session is made", () -> registry.get(appId) != null);
             assertNull("nothing before the handshake", second.messages.poll(500, TimeUnit.MILLISECONDS));
 
-            second.handshake();
-            var draw = second.next(m -> m.has("scopes"));
-            assertNotNull("the screen comes after it", draw);
-            assertTrue("with the storage's changes", draw.has("storage"));
+            var draw = second.handshake();
+            assertTrue("the screen comes with its answer", draw.has("scopes"));
+            assertFalse("the storage's changes wait for the key it gives", draw.has("storage"));
+            second.send("{\"requestId\":0,\"event\":[]}");
+            var next = second.next(m -> m.has("storage"));
+            assertNotNull("they come in the answer to the next message", next);
             second.close();
         } finally {
             whenMade = app -> {
@@ -323,13 +343,13 @@ public class RemoteSessionLifecycleTest {
         var app = registry.get(appId);
 
         // Written on the first connection as it went away: taken for a message that never arrives
-        var storage = app.getSupport()
+        var storage = app.getRemote()
                 .getClientStorage();
         app.clientPersistentStore()
                 .set("note", "written as the connection went away");
         app.clientPersistentStore()
                 .remove("gone");
-        assertNotNull(storage.drainDeltas());
+        assertNotNull(storage.takeChanges());
 
         var second = open(appId);
         second.handshake();
@@ -447,8 +467,8 @@ public class RemoteSessionLifecycleTest {
     }
 
     /**
-     * The client's address is the one the proxy in front saw ({@code X-Real-IP}), or the connection's own; never what
-     * the client wrote in {@code X-Forwarded-For}, to which a proxy only appends.
+     * The client's address is the one a trusted proxy in front saw ({@code X-Real-IP}), or the connection's own; never
+     * what the client wrote in {@code X-Forwarded-For}, to which a proxy only appends.
      */
     @Test
     public void theClientAddress_isNotTheOneTheClientChose() throws Exception {
@@ -478,10 +498,10 @@ public class RemoteSessionLifecycleTest {
         var appId = newSessionId();
         var tab = open(appId);
         tab.handshake();
-        tab.send("{\"event\":[]}");
+        tab.send("{\"requestId\":0,\"event\":[]}");
         waitUntil("the session is made", () -> registry.get(appId) != null);
         var app = registry.get(appId);
-        app.getSupport()
+        app.getRemote()
                 .runAsAction(() -> {
                     var signedIn = app.getSession()
                             .signIn("jdoe", "jdoe");
@@ -503,6 +523,31 @@ public class RemoteSessionLifecycleTest {
         assertNotNull("the page is told", tab.next(m -> m.has("uri") && m.get("uri")
                 .getAsString()
                 .startsWith("login")));
+        tab.close();
+    }
+
+    /** Only a signed-in user's session outlives its connection; one signed out, or never signed in, does not. */
+    @Test
+    public void onlyTheSessionOfASignedInUser_outlivesItsConnection() throws Exception {
+        var appId = newSessionId();
+        var tab = open(appId);
+        tab.handshake();
+        tab.send("{\"requestId\":0,\"event\":[]}");
+        waitUntil("the session is made", () -> registry.get(appId) != null);
+        var app = registry.get(appId);
+        assertFalse("nobody signed in", app.keepsSessionWithoutConnection());
+
+        app.getRemote()
+                .runAsAction(() -> {
+                    var signedIn = app.getSession()
+                            .signIn("jdoe", "jdoe");
+                    app.setSubject(Subject.of(signedIn.user()));
+                });
+        assertTrue(app.keepsSessionWithoutConnection());
+
+        app.getRemote()
+                .runAsAction(() -> app.setSubject(null));
+        assertFalse("signed out: anonymous again", app.keepsSessionWithoutConnection());
         tab.close();
     }
 }

@@ -62,10 +62,29 @@ public class FailedWriteTest {
         write(counterView); // the client has the counter
 
         counter.count.set(1);
-        assertThrows(RuntimeException.class, () -> support.writeAndSendResponse(null, List.of(counterView, brokenView)));
+        assertThrows(RuntimeException.class, () -> support.writeAndSendResponse(null, null, List.of(counterView, brokenView),
+                app.navigationsStarted()));
 
         var next = write(counterView);
         assertFalse("whole, not a patch of what changed after the failed message", next.has("~"));
+        assertEquals(1, next.get("count").getAsInt());
+    }
+
+    @Test
+    public void aMessageBuiltWhileANavigationStarted_doesNotGo_andItsViewsGoAgainWhole() {
+        var app = new FakeApp();
+        var support = HostActionsOneAtATimeTest.supportOf(app);
+        var counter = new CountScope();
+        var counterView = app.viewOf(counter);
+        support.putView(counterView);
+        write(counterView); // the client has the counter
+
+        counter.count.set(1);
+        // the count read when the screen was checked: a navigation started since
+        assertFalse(support.writeAndSendResponse(null, null, List.of(counterView), app.navigationsStarted() + 1));
+
+        var next = write(counterView);
+        assertFalse("whole, not a patch", next.has("~"));
         assertEquals(1, next.get("count").getAsInt());
     }
 
@@ -80,15 +99,15 @@ public class FailedWriteTest {
         storage.session()
                 .set("b", "1");
 
-        var taken = storage.drainDeltas();
-        assertNull("taken", storage.drainDeltas());
+        var taken = storage.takeChanges();
+        assertNull("taken", storage.takeChanges());
 
         storage.session()
                 .set("b", "2"); // recorded again before the failed message is put back
-        storage.restoreDeltas(taken);
+        storage.putBack(taken);
 
-        var next = storage.drainDeltas();
-        assertEquals(Map.of("a", "1", "b", "2"), next.get(RemoteClientStorage.SCOPE_SESSION));
+        var next = storage.takeChanges();
+        assertEquals(Map.of("a", "1", "b", "2"), next.get(RemoteClientStorage.SESSION));
         assertTrue(security.b64Decipher(storage.wireValue("1"))
                 .equals("1"));
     }

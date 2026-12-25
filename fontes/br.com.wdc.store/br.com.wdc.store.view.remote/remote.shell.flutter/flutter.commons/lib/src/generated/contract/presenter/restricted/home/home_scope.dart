@@ -106,6 +106,6 @@ final class PurchasesPanelEmitter {
 
   void onItemSizeCapacityChanged(int capacity) {
     view.setFormField('p.capacity', capacity);
-    view.submit(3);
+    view.submitSilent(3);
   }
 }

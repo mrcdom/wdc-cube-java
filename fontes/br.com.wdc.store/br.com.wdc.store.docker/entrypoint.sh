@@ -4,12 +4,17 @@
 set -euo pipefail
 
 : "${STORE_JWT_SECRET:?STORE_JWT_SECRET is required}"
-: "${STORE_REMOTE_SIGNING_KEY:?STORE_REMOTE_SIGNING_KEY is required: every instance signs the remote session ids with it}"
 
 cors=""
 if [ -n "${STORE_CORS_ALLOWED_HOSTS:-}" ]; then
   # other origins whose pages call this API (a page served here needs no entry)
   cors="cors.allowedHosts = \"$STORE_CORS_ALLOWED_HOSTS\""
+fi
+
+proxies=""
+if [ -n "${STORE_TRUSTED_PROXIES:-}" ]; then
+  # "172.30.0.10,10.0.0.0/8" → ["172.30.0.10", "10.0.0.0/8"]: the proxies whose X-Real-IP names the client
+  proxies="trustedProxies = [$(printf '%s' "$STORE_TRUSTED_PROXIES" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')]"
 fi
 
 peers=""
@@ -30,6 +35,7 @@ reset = ${STORE_DB_RESET:-false}
 port = 8080
 devMode = false
 $cors
+$proxies
 
 [security]
 jwt.secret = "$STORE_JWT_SECRET"
@@ -37,9 +43,6 @@ auth.requestsPerMinute = ${STORE_AUTH_REQUESTS_PER_MINUTE:-60}
 
 [management]
 token = "${STORE_MANAGEMENT_TOKEN:-}"
-
-[remote]
-signingKey = "$STORE_REMOTE_SIGNING_KEY"
 
 [cluster]
 $peers

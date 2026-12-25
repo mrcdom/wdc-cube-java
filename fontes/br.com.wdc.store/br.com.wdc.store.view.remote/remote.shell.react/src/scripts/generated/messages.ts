@@ -12,6 +12,7 @@ export type MessageKey =
   | "alert.ok"
   | "alert.title"
   | "apiError.api.forbidden"
+  | "apiError.api.inProgress"
   | "apiError.api.internal"
   | "apiError.api.invalidInput"
   | "apiError.api.methodNotAllowed"
@@ -34,6 +35,7 @@ export type MessageKey =
   | "cart.empty"
   | "cart.emptyHint"
   | "cart.quantity"
+  | "cart.remove"
   | "cart.removeQuestion"
   | "cart.subtitle"
   | "cart.title"
@@ -42,6 +44,7 @@ export type MessageKey =
   | "cn1.connecting"
   | "cn1.connectionLost"
   | "cn1.renderError"
+  | "connection.insecurePage"
   | "connection.notConnected"
   | "connection.outdatedApp"
   | "connection.outdatedPage"
@@ -136,7 +139,6 @@ export type MessageKey =
   | "vaadin.printReceipt"
   | "vaadin.productList"
   | "vaadin.quantity"
-  | "vaadin.remove"
 
 /** A text to show, as it travels from the presentation: a key and the values of its placeholders. */
 export interface Message {
@@ -152,16 +154,17 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "alert.ok": "OK",
     "alert.title": "Warning!",
     "apiError.api.forbidden": "You may not do this.",
+    "apiError.api.inProgress": "This request is still being carried out. Try again in a moment.",
     "apiError.api.internal": "Something went wrong on the server.",
     "apiError.api.invalidInput": "The request has an invalid value.",
     "apiError.api.methodNotAllowed": "The server does not take this request this way.",
     "apiError.api.notFound": "The server does not know this request.",
     "apiError.api.sessionExpired": "Your session ended. Sign in again to continue.",
-    "apiError.api.tooManyRequests": "Too many requests. Try again in {seconds,number} s.",
+    "apiError.api.tooManyRequests": "Too many requests. Wait a moment and try again.",
     "apiError.api.unavailable": "The service is unavailable now. Try again in a moment.",
     "apiError.product.invalidPrice": "The price must be more than zero, at most one million dollars, in whole cents.",
     "apiError.product.notFound": "This product does not exist.",
-    "apiError.purchase.invalidItem": "A line of the purchase has no product, or a quantity under 1.",
+    "apiError.purchase.invalidItem": "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.",
     "apiError.purchase.notFound": "This purchase was not found.",
     "apiError.purchase.productNotFound": "A product of the purchase does not exist.",
     "apiError.session.invalidCredentials": "The user name or the password is wrong.",
@@ -174,6 +177,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cart.empty": "Your cart is empty",
     "cart.emptyHint": "Add products to get started",
     "cart.quantity": "Qty:",
+    "cart.remove": "Remove",
     "cart.removeQuestion": "Remove {product} from the cart?",
     "cart.subtitle": "Your selected products",
     "cart.title": "Cart",
@@ -182,6 +186,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cn1.connecting": "Connecting to server...",
     "cn1.connectionLost": "Connection lost. Reconnecting...",
     "cn1.renderError": "Error rendering the screen.",
+    "connection.insecurePage": "This page needs a secure connection (HTTPS) to work.",
     "connection.notConnected": "Not connected.",
     "connection.outdatedApp": "This app is out of date. Please update it to connect to the server.",
     "connection.outdatedPage": "This page is out of date. Reload it to continue.",
@@ -276,22 +281,22 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "vaadin.printReceipt": "PRINT YOUR RECEIPT:",
     "vaadin.productList": "PRODUCT LIST",
     "vaadin.quantity": "Quantity",
-    "vaadin.remove": "Remove",
   },
   "pt-BR": {
     "alert.ok": "OK",
     "alert.title": "Atenção!",
     "apiError.api.forbidden": "Você não tem permissão para isso.",
+    "apiError.api.inProgress": "Esta requisição ainda está sendo executada. Tente de novo em um instante.",
     "apiError.api.internal": "Algo deu errado no servidor.",
     "apiError.api.invalidInput": "A requisição tem um valor inválido.",
     "apiError.api.methodNotAllowed": "O servidor não atende esta requisição desta forma.",
     "apiError.api.notFound": "O servidor não conhece esta requisição.",
     "apiError.api.sessionExpired": "Sua sessão terminou. Entre de novo para continuar.",
-    "apiError.api.tooManyRequests": "Muitas requisições. Tente de novo em {seconds,number} s.",
+    "apiError.api.tooManyRequests": "Muitas requisições. Aguarde um instante e tente de novo.",
     "apiError.api.unavailable": "O serviço está indisponível agora. Tente de novo em instantes.",
     "apiError.product.invalidPrice": "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
     "apiError.product.notFound": "Este produto não existe.",
-    "apiError.purchase.invalidItem": "Uma linha da compra não tem produto, ou tem quantidade menor que 1.",
+    "apiError.purchase.invalidItem": "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.",
     "apiError.purchase.notFound": "Esta compra não foi encontrada.",
     "apiError.purchase.productNotFound": "Um produto da compra não existe.",
     "apiError.session.invalidCredentials": "O usuário ou a senha está errado.",
@@ -304,6 +309,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cart.empty": "Seu carrinho está vazio",
     "cart.emptyHint": "Adicione produtos para começar",
     "cart.quantity": "Qtd.:",
+    "cart.remove": "Remover",
     "cart.removeQuestion": "Remover {product} do carrinho?",
     "cart.subtitle": "Os produtos que você escolheu",
     "cart.title": "Carrinho",
@@ -312,6 +318,7 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "cn1.connecting": "Conectando ao servidor...",
     "cn1.connectionLost": "Conexão perdida. Reconectando...",
     "cn1.renderError": "Erro ao exibir a tela.",
+    "connection.insecurePage": "Esta página precisa de uma conexão segura (HTTPS) para funcionar.",
     "connection.notConnected": "Sem conexão.",
     "connection.outdatedApp": "Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.",
     "connection.outdatedPage": "Esta página está desatualizada. Recarregue-a para continuar.",
@@ -406,7 +413,6 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "vaadin.printReceipt": "IMPRIMA SEU RECIBO:",
     "vaadin.productList": "LISTA DE PRODUTOS",
     "vaadin.quantity": "Quantidade",
-    "vaadin.remove": "Remover",
   },
 }
 

@@ -18,7 +18,7 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
-import br.com.wdc.framework.domain.security.PasswordVerifiers;
+import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.user.User;
@@ -115,7 +115,7 @@ public class RemoteViewFollowsTheUserTest {
         app.release();
 
         assertEquals("its session ended", 0, apiSessionsOf(DBReset.JOHN_DOE_ID));
-        var comeBack = new StoreSession();
+        var comeBack = new StoreSession(TestEnvironment::actions);
         assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
         comeBack.close();
         assertEquals(0, apiSessionsOf(DBReset.JOHN_DOE_ID));
@@ -128,7 +128,7 @@ public class RemoteViewFollowsTheUserTest {
     @Test
     public void aSignInThatComesAfterTheRelease_isEnded_withThePersistentSignInItMade() {
         var before = persistentSignInsOf(DBReset.JOHN_DOE_ID);
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         session.close();
 
         assertThrows(IllegalStateException.class, () -> session.signIn("jdoe", "jdoe"));
@@ -150,12 +150,12 @@ public class RemoteViewFollowsTheUserTest {
         assertNotNull("the sign-in is remembered", token);
 
         app.getSession().close();
-        ((RootPresenter) app.getRootPresenter()).expireSession();
+        app.sessionLost();
 
         assertEquals("the client still keeps it", token, app.clientPersistentStore()
                 .secure()
                 .get(StorageKeys.AUTH_TOKEN));
-        var comeBack = new StoreSession();
+        var comeBack = new StoreSession(TestEnvironment::actions);
         assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
         comeBack.close();
     }
@@ -169,8 +169,41 @@ public class RemoteViewFollowsTheUserTest {
                 .signOutIfChanged();
 
         assertNull(app.getSubject());
-        assertEquals(Messages.errorSigninSessionEnded(), app.getRootPresenter().scope.errorMessage.get());
-        assertTrue("at the login", app.viewOf(app.getRootView().scope.content.get()) instanceof LoginViewMock);
+        var login = LoginViewMock.cast(app.viewOf(app.getRootView().scope.content.get()));
+        assertEquals("the login says why the user is back", Messages.errorSigninSessionEnded(),
+                login.scope.error.message());
+        assertEquals(9, login.scope.error.code());
+        assertEquals("not a toast", Integer.valueOf(0), app.getRootView().scope.errorSeq.get());
+    }
+
+    @Test
+    public void theSavedCart_staysWhenTheSessionEnds_forTheSameUser() {
+        signIn("jdoe");
+        app.clientSessionStore().set(StorageKeys.CART, DBReset.JOHN_DOE_ID + "|" + DBReset.WILSON_BALL_ID + ":2");
+        auth().endSessionsOf(DBReset.JOHN_DOE_ID);
+
+        app.getRootPresenter()
+                .signOutIfChanged();
+
+        assertNull(app.getSubject());
+        assertEquals("kept, under its user's id", DBReset.JOHN_DOE_ID + "|" + DBReset.WILSON_BALL_ID + ":2",
+                app.clientSessionStore().get(StorageKeys.CART));
+
+        signIn("jdoe");
+        assertEquals("the same user finds it", 2, app.getCart().getItemCount());
+    }
+
+    @Test
+    public void theSavedCart_isNotAnotherUsers() {
+        signIn("jdoe");
+        app.clientSessionStore().set(StorageKeys.CART, DBReset.JOHN_DOE_ID + "|" + DBReset.WILSON_BALL_ID + ":2");
+        auth().endSessionsOf(DBReset.JOHN_DOE_ID);
+        app.getRootPresenter()
+                .signOutIfChanged();
+
+        signIn("jroe");
+
+        assertEquals("another user's Home leaves it out", 0, app.getCart().getItemCount());
     }
 
     @Test

@@ -12,13 +12,14 @@ import br.com.wdc.framework.cube.AbstractPresenter;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
 
 public class LiveScopesTest {
 
     static class PageScope extends Scope {
         final Prop<RowScope> panel = prop();
-        final Prop<List<RowScope>> rows = prop();
+        final ScopesProp<RowScope> rows = scopes();
     }
 
     static class RowScope extends Scope {

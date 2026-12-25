@@ -15,19 +15,20 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Test;
 
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionRequest;
 import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
-import br.com.wdc.framework.api.Public;
+import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
@@ -52,6 +53,7 @@ import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.presentation.StoreSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.BaseBusinessTest;
+import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
  * The store's actions, in the same process: what a presenter gets from each one, for the user of its session.
@@ -60,7 +62,7 @@ import br.com.wdc.store.test.util.BaseBusinessTest;
 public class StoreActionTest extends BaseBusinessTest {
 
     private static StoreSession signIn(String userName) {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         session.signIn(userName, userName);
         return session;
     }
@@ -131,7 +133,7 @@ public class StoreActionTest extends BaseBusinessTest {
 
     @Test
     public void signIn_wrongPassword_isRejected() {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         var failure = assertThrows(ApiException.class, () -> session.signIn("admin", "wrong-password"));
         assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse("a wrong password must not open the session", session.isOpen());
@@ -139,7 +141,7 @@ public class StoreActionTest extends BaseBusinessTest {
 
     @Test
     public void signIn_unknownUser_isRejected() {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         var failure = assertThrows(ApiException.class, () -> session.signIn("nobody", "admin"));
         assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse("a nonexistent user must not open the session", session.isOpen());
@@ -147,12 +149,12 @@ public class StoreActionTest extends BaseBusinessTest {
 
     @Test
     public void aCustomerShopsAndReadsTheReceipt() {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         var signedIn = session.signIn("admin", "admin");
         assertEquals("the user must be the administrator", DBReset.ADMIN_ID, signedIn.user().id());
         assertEquals("the user's name did not match", "John Smith", signedIn.user().name());
 
-        var products = new ProductListQuery().run(session).products();
+        var products = session.actions().run(new ProductListQuery()).products();
         assertEquals(4, products.size());
         var names = products.stream().map(ProductItem::name).toList();
         assertEquals("the list is ordered by name", names.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(),
@@ -162,9 +164,8 @@ public class StoreActionTest extends BaseBusinessTest {
             assertTrue("a product's name cannot be empty", StringUtils.isNotBlank(product.name()));
             assertTrue("a product's price is not negative", product.price() >= 0.0);
 
-            var sameProduct = new ProductQuery()
-                    .withProductId(product.id())
-                    .run(session)
+            var sameProduct = session.actions().run(new ProductQuery()
+                    .withProductId(product.id()))
                     .product();
             assertEquals(product.id(), sameProduct.id());
             assertEquals(product.name(), sameProduct.name());
@@ -176,15 +177,14 @@ public class StoreActionTest extends BaseBusinessTest {
         var purchases = purchasesOf(session);
         assertEquals(2, purchases.size());
         assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID, purchases.get(0).id());
-        assertEquals(2, purchases.get(0).items().size());
+        assertEquals(2, purchases.get(0).productNames().size());
         assertEquals(DBReset.ADMIN_FIRST_PURCHASE_ID, purchases.get(1).id());
-        assertEquals(1, purchases.get(1).items().size());
+        assertEquals(1, purchases.get(1).productNames().size());
 
-        var purchaseId = new PurchaseCreate()
+        var purchaseId = session.actions().run(new PurchaseCreate()
                 .withCheckoutId("checkout-1")
                 .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1),
-                        new PurchaseLine(DBReset.THREAD_SEAL_TAPE_ID, 2)))
-                .run(session)
+                            new PurchaseLine(DBReset.THREAD_SEAL_TAPE_ID, 2))))
                 .purchaseId();
         assertEquals(Long.valueOf(DBReset.ADMIN_SECOND_PURCHASE_ID + 1), purchaseId);
 
@@ -192,29 +192,27 @@ public class StoreActionTest extends BaseBusinessTest {
         assertEquals(3, purchases.size());
         var latestPurchase = purchases.getFirst();
         assertEquals(purchaseId, latestPurchase.id());
-        assertEquals(2, latestPurchase.items().size());
+        assertEquals(2, latestPurchase.productNames().size());
         // The catalog's prices: one flash drive at 16.00 and two tapes at 2.67
         assertEquals(21.34, latestPurchase.total(), 0.001);
 
-        var receipt = new ReceiptQuery()
-                .withPurchaseId(purchaseId)
-                .run(session)
+        var receipt = session.actions().run(new ReceiptQuery()
+                .withPurchaseId(purchaseId))
                 .receipt();
         assertNotNull(receipt);
         assertEquals(21.34, receipt.total(), 0.001);
-        assertEquals(2, receipt.items().size());
-        assertEquals(16.0, receipt.items().get(0).value(), 0.001);
-        assertEquals(Integer.valueOf(1), receipt.items().get(0).quantity());
-        assertEquals("2GB Flash Drive", receipt.items().get(0).description());
-        assertEquals(2.67, receipt.items().get(1).value(), 0.001);
-        assertEquals(Integer.valueOf(2), receipt.items().get(1).quantity());
-        assertEquals("Thread Seal Tape", receipt.items().get(1).description());
+        assertEquals(2, receipt.lines().size());
+        assertEquals(16.0, receipt.lines().get(0).price(), 0.001);
+        assertEquals(Integer.valueOf(1), receipt.lines().get(0).quantity());
+        assertEquals("2GB Flash Drive", receipt.lines().get(0).productName());
+        assertEquals(2.67, receipt.lines().get(1).price(), 0.001);
+        assertEquals(Integer.valueOf(2), receipt.lines().get(1).quantity());
+        assertEquals("Thread Seal Tape", receipt.lines().get(1).productName());
 
         var anotherUser = signIn("jroe");
         var notHers = assertThrows("another user's purchase is not found", ApiException.class,
-                () -> new ReceiptQuery()
-                        .withPurchaseId(purchaseId)
-                        .run(anotherUser)
+                () -> anotherUser.actions().run(new ReceiptQuery()
+                        .withPurchaseId(purchaseId))
                         .receipt());
         assertTrue(notHers.is(PurchaseStructs.Error.NOT_FOUND));
     }
@@ -223,10 +221,9 @@ public class StoreActionTest extends BaseBusinessTest {
     public void aPurchaseOfAProductThatDoesNotExist_isRefused() {
         var session = signIn("admin");
         var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
-        var failure = assertThrows(ApiException.class, () -> new PurchaseCreate()
+        var failure = assertThrows(ApiException.class, () -> session.actions().run(new PurchaseCreate()
                 .withCheckoutId("checkout-1")
-                .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1), new PurchaseLine(-1L, 1)))
-                .run(session)
+                .withLines(List.of(new PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1), new PurchaseLine(-1L, 1))))
                 .purchaseId());
         assertTrue(failure.is(PurchaseStructs.Error.PRODUCT_NOT_FOUND));
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
@@ -299,36 +296,51 @@ public class StoreActionTest extends BaseBusinessTest {
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
     }
 
-    private static Long buy(ApiSession session, String checkoutId, long productId) {
-        return new PurchaseCreate()
+    private static Long buy(StoreSession session, String checkoutId, long productId) {
+        return session.actions().run(new PurchaseCreate()
                 .withCheckoutId(checkoutId)
-                .withLines(List.of(new PurchaseLine(productId, 1)))
-                .run(session)
+                .withLines(List.of(new PurchaseLine(productId, 1))))
                 .purchaseId();
     }
 
     // :: A write runs in its transaction
 
     /** A write that records a purchase and only then fails. */
-    public static class FailingWrite {
+    public static final class FailingWrite implements ApiAction<FailingWrite.Outcome> {
 
-        public static final AtomicReference<ApiRun<FailingWrite, Outcome>> RUN = new AtomicReference<>(
-                FailingWrite::remote);
+        public static final Contract CONTRACT = new Contract();
 
         /** What it answers. */
         public record Outcome(Long purchaseId, ApiTiming timing) {
         }
 
-        @Public
-        public Outcome run(ApiSession session) {
-            return RUN.get().run(this, session);
+        @Override
+        public Contract contract() {
+            return CONTRACT;
         }
 
-        private static Outcome remote(FailingWrite action, ApiSession session) {
-            var reply = HttpCall.current()
-                    .post("/failing-write")
-                    .call(session, Codecs.LONG);
-            return new Outcome(reply.body(), reply.timing());
+        public static final class Contract extends ActionContract<FailingWrite, Long, Outcome> {
+
+            private Contract() {
+                super(HttpMethod.POST, "/failing-write", "test", "Records a purchase, then fails",
+                        ActionAnswer.of(Codecs.LONG, Long.class));
+                markPublic();
+            }
+
+            @Override
+            protected void write(ActionRequest request, FailingWrite action) {
+                // it takes nothing
+            }
+
+            @Override
+            protected FailingWrite read(ActionRequest request) {
+                return new FailingWrite();
+            }
+
+            @Override
+            protected Outcome outcome(ApiReply<Long> reply) {
+                return new Outcome(reply.body(), reply.timing());
+            }
         }
 
     }
@@ -338,7 +350,7 @@ public class StoreActionTest extends BaseBusinessTest {
         var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
 
         var registry = new ApiRegistry(StoreTransactions.BEAN::get, token -> null)
-                .register(FailingWrite.class, (action, context) -> {
+                .register(FailingWrite.CONTRACT, (action, context) -> {
                     PurchaseRepository.BEAN.get()
                             .insert(new Purchase()
                                     .withUser(new User()
@@ -346,21 +358,20 @@ public class StoreActionTest extends BaseBusinessTest {
                                     .withBuyDate(OffsetDateTime.now())
                                     .withItems(new ArrayList<>()));
                     throw new IllegalStateException("failure after writing");
-                });
-        var model = registry.start().getFirst();
+                })
+                .requireExactly(List.of(FailingWrite.CONTRACT));
 
-        var failure = assertThrows(ApiException.class,
-                () -> registry.invoker().invoke(model, new FailingWrite(), ApiSession.ANONYMOUS, null));
+        var failure = assertThrows(ApiException.class, () -> registry.invoker()
+                .invoke(FailingWrite.CONTRACT, new FailingWrite(), (String) null, null));
         assertEquals("api.INTERNAL", failure.code());
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
     }
 
     /** All of the user's purchases, most recent first: one page large enough to hold them. */
-    private static List<PurchaseSummary> purchasesOf(ApiSession session) {
-        return new PurchasesPageQuery()
+    private static List<PurchaseSummary> purchasesOf(StoreSession session) {
+        return session.actions().run(new PurchasesPageQuery()
                 .withPage(0)
-                .withPageSize(100)
-                .run(session)
+                .withPageSize(100))
                 .page()
                 .items();
     }

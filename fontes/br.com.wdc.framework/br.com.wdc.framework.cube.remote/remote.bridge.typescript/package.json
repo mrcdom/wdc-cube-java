@@ -1,0 +1,23 @@
+{
+  "name": "wdc-cube-remote-bridge",
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": "Marcelo Domingos <WeDoCode Consultoria LTDA>",
+  "source": "src/index.ts",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@noble/ciphers": "^1.2.0",
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "^1.7.0"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9",
+    "prettier": "^3.8.2",
+    "vitest": "5.1.0"
+  }
+}

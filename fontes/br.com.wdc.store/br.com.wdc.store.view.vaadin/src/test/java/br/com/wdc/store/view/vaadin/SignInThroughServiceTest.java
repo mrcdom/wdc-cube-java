@@ -72,12 +72,12 @@ public class SignInThroughServiceTest {
 
     @Test
     public void signInRememberMeAndSignOut() {
-        var session = new StoreSession();
+        var session = new StoreSession(StoreApiImpls::actions);
         var signedIn = session.signIn("admin", "admin");
         assertTrue(session.isOpen());
         assertNotNull(signedIn.persistentToken());
 
-        var again = new StoreSession();
+        var again = new StoreSession(StoreApiImpls::actions);
         var user = again.resume(signedIn.persistentToken());
         assertNotNull(user);
         assertEquals(signedIn.user().id(), user.id());
@@ -89,7 +89,7 @@ public class SignInThroughServiceTest {
 
     @Test
     public void aWrongPasswordIsRefused() {
-        var session = new StoreSession();
+        var session = new StoreSession(StoreApiImpls::actions);
         var failure = assertThrows(ApiException.class, () -> session.signIn("admin", "wrong"));
         assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse(session.isOpen());

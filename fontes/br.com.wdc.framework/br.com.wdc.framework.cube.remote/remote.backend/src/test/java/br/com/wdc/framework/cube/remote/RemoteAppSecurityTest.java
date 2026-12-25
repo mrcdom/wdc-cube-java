@@ -67,23 +67,15 @@ public class RemoteAppSecurityTest {
     /** A key written with the other Base64 alphabet, or too short, stops the start saying which setting is wrong. */
     @Test
     public void aConfiguredKeyThatIsNoKey_isRefusedByName_withoutShowingIt() {
-        for (var invalid : new String[] { "+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=", "dG9vLXNob3J0" }) {
-            var refused = assertThrows(IllegalStateException.class, () -> fromConfigured(invalid));
+        for (var invalid : new String[] { "+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=", "dG9vLXNob3J0", " " }) {
+            var refused = assertThrows(IllegalStateException.class,
+                    () -> RemoteAppSecurity.withEncodedKey(invalid, "app.signingKey"));
             assertTrue(refused.getMessage(), refused.getMessage()
-                    .contains(RemoteAppSecurity.SIGNING_KEY_PROPERTY));
-            assertFalse(refused.getMessage(), refused.getMessage()
+                    .contains("app.signingKey"));
+            assertFalse(refused.getMessage(), !invalid.isBlank() && refused.getMessage()
                     .contains(invalid));
         }
-        assertNotNull(fromConfigured(RemoteAppSecurity.newEncodedKey()));
-    }
-
-    private static RemoteAppSecurity fromConfigured(String encoded) {
-        System.setProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY, encoded);
-        try {
-            return RemoteAppSecurity.fromSystemProperty();
-        } finally {
-            System.clearProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY);
-        }
+        assertNotNull(RemoteAppSecurity.withEncodedKey(RemoteAppSecurity.newEncodedKey(), "app.signingKey"));
     }
 
     /** What the host signed as an address never passes for a session id: one valid id, the same for everyone. */

@@ -60,8 +60,11 @@ public final class I18n {
         return this.dateTimeFormat.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()));
     }
 
-    /** A price, in US dollars ({@code $1,234.56}) in every language. */
+    /**
+     * A price, in US dollars ({@code $1,234.56}) in every language, rounded to the cent half up, as every view rounds
+     * it.
+     */
     public static String price(double value) {
-        return NumberFormat.getCurrencyInstance(Locale.US).format(value);
+        return NumberFormat.getCurrencyInstance(Locale.US).format(Math.round(value * 100) / 100.0);
     }
 }

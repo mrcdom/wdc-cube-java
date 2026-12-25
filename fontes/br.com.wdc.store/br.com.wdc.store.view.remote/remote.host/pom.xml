@@ -28,11 +28,17 @@
             <version>${project.version}</version>
             <artifactId>persistence.impl</artifactId>
         </dependency>
+        <!-- The store's actions: the remote views run them in this process -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <version>${project.version}</version>
+            <artifactId>br.com.wdc.store.api.impl</artifactId>
+        </dependency>
 
         <!-- Framework: remote application infrastructure -->
         <dependency>
             <groupId>io.github.mrcdom.wdc.java</groupId>
-            <artifactId>framework-cube-remote-backend</artifactId>
+            <artifactId>framework-cube-remote-backend-javalin</artifactId>
         </dependency>
 
         <!-- Javalin HTTP/WebSocket framework -->

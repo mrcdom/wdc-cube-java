@@ -22,6 +22,7 @@ public final class StoreMessages {
     public static final String ALERT_OK = "alert.ok";
     public static final String ALERT_TITLE = "alert.title";
     public static final String API_ERROR_API_FORBIDDEN = "apiError.api.forbidden";
+    public static final String API_ERROR_API_IN_PROGRESS = "apiError.api.inProgress";
     public static final String API_ERROR_API_INTERNAL = "apiError.api.internal";
     public static final String API_ERROR_API_INVALID_INPUT = "apiError.api.invalidInput";
     public static final String API_ERROR_API_METHOD_NOT_ALLOWED = "apiError.api.methodNotAllowed";
@@ -44,6 +45,7 @@ public final class StoreMessages {
     public static final String CART_EMPTY = "cart.empty";
     public static final String CART_EMPTY_HINT = "cart.emptyHint";
     public static final String CART_QUANTITY = "cart.quantity";
+    public static final String CART_REMOVE = "cart.remove";
     public static final String CART_REMOVE_QUESTION = "cart.removeQuestion";
     public static final String CART_SUBTITLE = "cart.subtitle";
     public static final String CART_TITLE = "cart.title";
@@ -52,6 +54,7 @@ public final class StoreMessages {
     public static final String CN1_CONNECTING = "cn1.connecting";
     public static final String CN1_CONNECTION_LOST = "cn1.connectionLost";
     public static final String CN1_RENDER_ERROR = "cn1.renderError";
+    public static final String CONNECTION_INSECURE_PAGE = "connection.insecurePage";
     public static final String CONNECTION_NOT_CONNECTED = "connection.notConnected";
     public static final String CONNECTION_OUTDATED_APP = "connection.outdatedApp";
     public static final String CONNECTION_OUTDATED_PAGE = "connection.outdatedPage";
@@ -146,7 +149,6 @@ public final class StoreMessages {
     public static final String VAADIN_PRINT_RECEIPT = "vaadin.printReceipt";
     public static final String VAADIN_PRODUCT_LIST = "vaadin.productList";
     public static final String VAADIN_QUANTITY = "vaadin.quantity";
-    public static final String VAADIN_REMOVE = "vaadin.remove";
 
     private static final Map<String, Map<String, String>> TEXTS = new HashMap<String, Map<String, String>>();
 
@@ -155,16 +157,17 @@ public final class StoreMessages {
         enus.put(ALERT_OK, "OK");
         enus.put(ALERT_TITLE, "Warning!");
         enus.put(API_ERROR_API_FORBIDDEN, "You may not do this.");
+        enus.put(API_ERROR_API_IN_PROGRESS, "This request is still being carried out. Try again in a moment.");
         enus.put(API_ERROR_API_INTERNAL, "Something went wrong on the server.");
         enus.put(API_ERROR_API_INVALID_INPUT, "The request has an invalid value.");
         enus.put(API_ERROR_API_METHOD_NOT_ALLOWED, "The server does not take this request this way.");
         enus.put(API_ERROR_API_NOT_FOUND, "The server does not know this request.");
         enus.put(API_ERROR_API_SESSION_EXPIRED, "Your session ended. Sign in again to continue.");
-        enus.put(API_ERROR_API_TOO_MANY_REQUESTS, "Too many requests. Try again in {seconds,number} s.");
+        enus.put(API_ERROR_API_TOO_MANY_REQUESTS, "Too many requests. Wait a moment and try again.");
         enus.put(API_ERROR_API_UNAVAILABLE, "The service is unavailable now. Try again in a moment.");
         enus.put(API_ERROR_PRODUCT_INVALID_PRICE, "The price must be more than zero, at most one million dollars, in whole cents.");
         enus.put(API_ERROR_PRODUCT_NOT_FOUND, "This product does not exist.");
-        enus.put(API_ERROR_PURCHASE_INVALID_ITEM, "A line of the purchase has no product, or a quantity under 1.");
+        enus.put(API_ERROR_PURCHASE_INVALID_ITEM, "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.");
         enus.put(API_ERROR_PURCHASE_NOT_FOUND, "This purchase was not found.");
         enus.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "A product of the purchase does not exist.");
         enus.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "The user name or the password is wrong.");
@@ -177,6 +180,7 @@ public final class StoreMessages {
         enus.put(CART_EMPTY, "Your cart is empty");
         enus.put(CART_EMPTY_HINT, "Add products to get started");
         enus.put(CART_QUANTITY, "Qty:");
+        enus.put(CART_REMOVE, "Remove");
         enus.put(CART_REMOVE_QUESTION, "Remove {product} from the cart?");
         enus.put(CART_SUBTITLE, "Your selected products");
         enus.put(CART_TITLE, "Cart");
@@ -185,6 +189,7 @@ public final class StoreMessages {
         enus.put(CN1_CONNECTING, "Connecting to server...");
         enus.put(CN1_CONNECTION_LOST, "Connection lost. Reconnecting...");
         enus.put(CN1_RENDER_ERROR, "Error rendering the screen.");
+        enus.put(CONNECTION_INSECURE_PAGE, "This page needs a secure connection (HTTPS) to work.");
         enus.put(CONNECTION_NOT_CONNECTED, "Not connected.");
         enus.put(CONNECTION_OUTDATED_APP, "This app is out of date. Please update it to connect to the server.");
         enus.put(CONNECTION_OUTDATED_PAGE, "This page is out of date. Reload it to continue.");
@@ -279,22 +284,22 @@ public final class StoreMessages {
         enus.put(VAADIN_PRINT_RECEIPT, "PRINT YOUR RECEIPT:");
         enus.put(VAADIN_PRODUCT_LIST, "PRODUCT LIST");
         enus.put(VAADIN_QUANTITY, "Quantity");
-        enus.put(VAADIN_REMOVE, "Remove");
         TEXTS.put("en-US", enus);
         Map<String, String> ptbr = new HashMap<String, String>();
         ptbr.put(ALERT_OK, "OK");
         ptbr.put(ALERT_TITLE, "Aten\u00e7\u00e3o!");
         ptbr.put(API_ERROR_API_FORBIDDEN, "Voc\u00ea n\u00e3o tem permiss\u00e3o para isso.");
+        ptbr.put(API_ERROR_API_IN_PROGRESS, "Esta requisi\u00e7\u00e3o ainda est\u00e1 sendo executada. Tente de novo em um instante.");
         ptbr.put(API_ERROR_API_INTERNAL, "Algo deu errado no servidor.");
         ptbr.put(API_ERROR_API_INVALID_INPUT, "A requisi\u00e7\u00e3o tem um valor inv\u00e1lido.");
         ptbr.put(API_ERROR_API_METHOD_NOT_ALLOWED, "O servidor n\u00e3o atende esta requisi\u00e7\u00e3o desta forma.");
         ptbr.put(API_ERROR_API_NOT_FOUND, "O servidor n\u00e3o conhece esta requisi\u00e7\u00e3o.");
         ptbr.put(API_ERROR_API_SESSION_EXPIRED, "Sua sess\u00e3o terminou. Entre de novo para continuar.");
-        ptbr.put(API_ERROR_API_TOO_MANY_REQUESTS, "Muitas requisi\u00e7\u00f5es. Tente de novo em {seconds,number} s.");
+        ptbr.put(API_ERROR_API_TOO_MANY_REQUESTS, "Muitas requisi\u00e7\u00f5es. Aguarde um instante e tente de novo.");
         ptbr.put(API_ERROR_API_UNAVAILABLE, "O servi\u00e7o est\u00e1 indispon\u00edvel agora. Tente de novo em instantes.");
         ptbr.put(API_ERROR_PRODUCT_INVALID_PRICE, "O pre\u00e7o deve ser maior que zero, no m\u00e1ximo um milh\u00e3o de d\u00f3lares, em centavos inteiros.");
         ptbr.put(API_ERROR_PRODUCT_NOT_FOUND, "Este produto n\u00e3o existe.");
-        ptbr.put(API_ERROR_PURCHASE_INVALID_ITEM, "Uma linha da compra n\u00e3o tem produto, ou tem quantidade menor que 1.");
+        ptbr.put(API_ERROR_PURCHASE_INVALID_ITEM, "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.");
         ptbr.put(API_ERROR_PURCHASE_NOT_FOUND, "Esta compra n\u00e3o foi encontrada.");
         ptbr.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "Um produto da compra n\u00e3o existe.");
         ptbr.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "O usu\u00e1rio ou a senha est\u00e1 errado.");
@@ -307,6 +312,7 @@ public final class StoreMessages {
         ptbr.put(CART_EMPTY, "Seu carrinho est\u00e1 vazio");
         ptbr.put(CART_EMPTY_HINT, "Adicione produtos para come\u00e7ar");
         ptbr.put(CART_QUANTITY, "Qtd.:");
+        ptbr.put(CART_REMOVE, "Remover");
         ptbr.put(CART_REMOVE_QUESTION, "Remover {product} do carrinho?");
         ptbr.put(CART_SUBTITLE, "Os produtos que voc\u00ea escolheu");
         ptbr.put(CART_TITLE, "Carrinho");
@@ -315,6 +321,7 @@ public final class StoreMessages {
         ptbr.put(CN1_CONNECTING, "Conectando ao servidor...");
         ptbr.put(CN1_CONNECTION_LOST, "Conex\u00e3o perdida. Reconectando...");
         ptbr.put(CN1_RENDER_ERROR, "Erro ao exibir a tela.");
+        ptbr.put(CONNECTION_INSECURE_PAGE, "Esta p\u00e1gina precisa de uma conex\u00e3o segura (HTTPS) para funcionar.");
         ptbr.put(CONNECTION_NOT_CONNECTED, "Sem conex\u00e3o.");
         ptbr.put(CONNECTION_OUTDATED_APP, "Este aplicativo est\u00e1 desatualizado. Atualize-o para se conectar ao servidor.");
         ptbr.put(CONNECTION_OUTDATED_PAGE, "Esta p\u00e1gina est\u00e1 desatualizada. Recarregue-a para continuar.");
@@ -409,7 +416,6 @@ public final class StoreMessages {
         ptbr.put(VAADIN_PRINT_RECEIPT, "IMPRIMA SEU RECIBO:");
         ptbr.put(VAADIN_PRODUCT_LIST, "LISTA DE PRODUTOS");
         ptbr.put(VAADIN_QUANTITY, "Quantidade");
-        ptbr.put(VAADIN_REMOVE, "Remover");
         TEXTS.put("pt-BR", ptbr);
     }
 

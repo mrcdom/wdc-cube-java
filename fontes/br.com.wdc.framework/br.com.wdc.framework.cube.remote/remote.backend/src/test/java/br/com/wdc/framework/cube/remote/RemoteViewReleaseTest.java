@@ -17,6 +17,7 @@ import org.junit.Test;
 
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Scope;
 
@@ -28,7 +29,7 @@ public class RemoteViewReleaseTest {
     public static class PageScope extends Scope {
         public static final String CLASS_ID = "page";
         public final Prop<Scope> content = prop();
-        public final Prop<List<RowScope>> rows = prop(List.of());
+        public final ScopesProp<RowScope> rows = scopes();
     }
 
     public static class PanelScope extends Scope {
@@ -50,12 +51,12 @@ public class RemoteViewReleaseTest {
         int ids;
 
         @Override
-        public RemoteApplicationSupport getSupport() {
+        public RemoteApplicationSupport getRemote() {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public boolean isAuthenticated() {
+        public boolean keepsSessionWithoutConnection() {
             return true;
         }
 

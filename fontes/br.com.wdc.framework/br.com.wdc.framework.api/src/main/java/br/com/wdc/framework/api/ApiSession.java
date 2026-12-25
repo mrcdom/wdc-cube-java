@@ -1,15 +1,15 @@
 package br.com.wdc.framework.api;
 
 /**
- * The session an action is called with: whoever calls hands it to {@code run(session)}, and the action uses it for
- * that call and no other. Nothing is kept between calls, or per thread.
+ * The session of an application's actions: its {@link ActionRunner} sends its access token with each action that is
+ * not public ({@link SessionTransport} over REST; in the server's process, the runner resolves its user from it).
  * <p>
  * A session carries the access token of a sign-in. When the server refuses it as expired, {@link #renew(String)} is
  * asked once to get another one, and the call is made again with what {@link #accessToken()} gives then.
  */
 public interface ApiSession {
 
-    /** No session: for the {@link Public} actions, and for whoever has not signed in. */
+    /** No session: for the public actions ({@link ActionContract#isPublic()}), and for whoever has not signed in. */
     ApiSession ANONYMOUS = () -> null;
 
     /** The access token, sent as {@code Authorization: Bearer}; {@code null} for no session. */

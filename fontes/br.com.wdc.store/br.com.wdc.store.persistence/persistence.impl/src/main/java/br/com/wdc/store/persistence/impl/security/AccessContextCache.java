@@ -1,9 +1,5 @@
 package br.com.wdc.store.persistence.impl.security;
 
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -32,9 +28,7 @@ public final class AccessContextCache {
 
 	private static final Log LOG = Log.getLogger(AccessContextCache.class);
 
-	private static final int RSA_KEY_SIZE = 2048;
 	private static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(30);
-	private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
 
 	private final ConcurrentHashMap<String, AccessContext> bySessionId = new ConcurrentHashMap<>();
 	private final ConcurrentHashMap<String, String> sessionIdByRefreshToken = new ConcurrentHashMap<>();
@@ -46,12 +40,15 @@ public final class AccessContextCache {
 	private final AtomicLong dropped = new AtomicLong();
 
 	private final String jwtSecret;
+	private final Duration refreshTokenTtl;
 	private final SessionStore store;
 	private final SessionEvents events;
 
-	public AccessContextCache(String jwtSecret, SessionEvents events) {
+	/** @param refreshTokenTtl how long a refresh token renews, counted from the end of its access token */
+	public AccessContextCache(String jwtSecret, Duration refreshTokenTtl, SessionEvents events) {
 		this.jwtSecret = jwtSecret;
-		this.store = new SessionStore(jwtSecret);
+		this.refreshTokenTtl = refreshTokenTtl;
+		this.store = new SessionStore();
 		this.events = events;
 		events.listen(this::changedElsewhere, this::missedNotices);
 	}
@@ -68,8 +65,8 @@ public final class AccessContextCache {
 	 * each device has its own independent session.
 	 */
 	public AccessContext createSession(Long userId, String userName, Set<String> roles) {
-		var ctx = new AccessContext(UUID.randomUUID().toString(), userId, userName, roles, generateRsaKeyPair(),
-				expiryFromNow(), UUID.randomUUID().toString());
+		var ctx = new AccessContext(UUID.randomUUID().toString(), userId, userName, roles, expiryFromNow(),
+				UUID.randomUUID().toString());
 		store.insert(ctx);
 		hold(ctx);
 
@@ -78,7 +75,7 @@ public final class AccessContextCache {
 	}
 
 	/**
-	 * Renews the access token using the refresh token: the same session, with a new refresh token and a new key, and
+	 * Renews the access token using the refresh token: the same session, with a new refresh token, and
 	 * the user's current roles and login ({@code currentUser}). Returns null if the refresh token is unknown, already
 	 * used, or past its window, or the user no longer exists (the session then ends).
 	 */
@@ -90,7 +87,7 @@ public final class AccessContextCache {
 		if (existing == null || !refreshToken.equals(existing.refreshToken())) {
 			return null;
 		}
-		if (Instant.now().isAfter(existing.expiresAt().plus(REFRESH_TOKEN_TTL))) {
+		if (Instant.now().isAfter(existing.expiresAt().plus(this.refreshTokenTtl))) {
 			end(existing.sessionId());
 			return null;
 		}
@@ -102,8 +99,7 @@ public final class AccessContextCache {
 			return null;
 		}
 		var renewed = new AccessContext(existing.sessionId(), existing.userId(), user.userName(),
-				Role.names(Role.parse(user.roles())), generateRsaKeyPair(), expiryFromNow(),
-				UUID.randomUUID().toString());
+				Role.names(Role.parse(user.roles())), expiryFromNow(), UUID.randomUUID().toString());
 		if (!store.renew(renewed, refreshToken)) {
 			// renewed meanwhile, here or on another instance: this refresh token is spent
 			drop(existing.sessionId());
@@ -111,14 +107,14 @@ public final class AccessContextCache {
 		}
 		drop(existing.sessionId());
 		hold(renewed);
-		events.sessionChanged(renewed.sessionId());
+		tellChanged(renewed.sessionId());
 
 		LOG.info("Session refreshed for user: {} ({})", existing.userName(), existing.userId());
 		return renewed;
 	}
 
 	/**
-	 * The live (unexpired) session of the id an access token carries: its roles and its RSA key. From memory when this
+	 * The live (unexpired) session of the id an access token carries: who, with which roles. From memory when this
 	 * instance holds it; otherwise, or when the copy held expired, from the database.
 	 */
 	public AccessContext getBySessionId(String sessionId) {
@@ -181,7 +177,7 @@ public final class AccessContextCache {
 			transaction.afterCommit(() -> {
 				for (var sessionId : ended) {
 					drop(sessionId);
-					events.sessionChanged(sessionId);
+					tellChanged(sessionId);
 				}
 				for (var sessionId : store.sessionIdsOf(userId)) {
 					end(sessionId);
@@ -205,7 +201,7 @@ public final class AccessContextCache {
 				drop(ctx.sessionId());
 			}
 		}
-		var deleted = store.deleteExpiredBefore(Instant.now().minus(REFRESH_TOKEN_TTL));
+		var deleted = store.deleteExpiredBefore(Instant.now().minus(this.refreshTokenTtl));
 		if (deleted > 0) {
 			LOG.debug("Deleted {} sessions past their refresh window", deleted);
 		}
@@ -266,9 +262,21 @@ public final class AccessContextCache {
 		drop(sessionId);
 		var deleted = store.delete(sessionId);
 		drop(sessionId);
-		events.sessionChanged(sessionId);
+		tellChanged(sessionId);
 		LOG.info("Session ended: {}", sessionId);
 		return deleted;
+	}
+
+	/**
+	 * Tells the other instances that the session changed, so that they read it again. A notice that fails is a notice
+	 * missed, not a renewal or an end that failed: what was stored stands, and their copies expire.
+	 */
+	private void tellChanged(String sessionId) {
+		try {
+			events.sessionChanged(sessionId);
+		} catch (RuntimeException e) {
+			LOG.warn("Could not tell the other instances that session {} changed: {}", sessionId, e.getMessage());
+		}
 	}
 
 	private void changedElsewhere(String sessionId) {
@@ -281,15 +289,5 @@ public final class AccessContextCache {
 		bySessionId.clear();
 		sessionIdByRefreshToken.clear();
 		LOG.info("Session copies dropped: notices from other instances may have been missed");
-	}
-
-	private static KeyPair generateRsaKeyPair() {
-		try {
-			var gen = KeyPairGenerator.getInstance("RSA");
-			gen.initialize(RSA_KEY_SIZE, new SecureRandom());
-			return gen.generateKeyPair();
-		} catch (NoSuchAlgorithmException e) {
-			throw new AssertionError("RSA not available", e);
-		}
 	}
 }

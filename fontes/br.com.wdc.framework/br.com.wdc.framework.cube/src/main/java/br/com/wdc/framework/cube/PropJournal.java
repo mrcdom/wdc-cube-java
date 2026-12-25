@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube;
 
+import br.com.wdc.framework.commons.util.Rethrow;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,18 +48,27 @@ final class PropJournal {
     /**
      * Gives every prop changed meanwhile its first value back, last changed first. A prop that no longer holds what the
      * navigation set in it was written since by someone else (the view, with {@link Prop#setSilently}: what the user
-     * typed meanwhile) and keeps that value.
+     * typed meanwhile) and keeps that value. Each prop is given back whatever failed before it (what draws one, told of
+     * the change); the first failure is thrown once all were, the others suppressed in it.
      */
     void undo() {
+        Throwable failure = null;
         try {
             for (int i = this.order.size() - 1; i >= 0; i--) {
                 var prop = this.order.get(i);
-                if (Objects.equals(prop.get(), this.written.get(prop))) {
-                    prop.restore(this.before.get(prop));
+                try {
+                    if (Objects.equals(prop.get(), this.written.get(prop))) {
+                        prop.restore(this.before.get(prop));
+                    }
+                } catch (Throwable restoreFailed) {
+                    failure = CubeNavigation.joined(failure, restoreFailed);
                 }
             }
         } finally {
             discard();
+        }
+        if (failure != null) {
+            throw Rethrow.asRuntimeException(failure);
         }
     }
 }

@@ -1,7 +1,6 @@
 import React from "react"
 import clsx from "clsx"
-import { type ViewProps } from "@root/bridge"
-import { BaseViewClass } from "@root/utils/ViewUtils"
+import { type ViewProps, BaseViewClass } from "@root/bridge"
 import { Button, FieldLabel, Textfield } from "@root/swc"
 import { t, tm } from "@root/utils/I18n"
 import Sel from "./login-sel"

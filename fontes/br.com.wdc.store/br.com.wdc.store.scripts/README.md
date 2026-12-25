@@ -9,6 +9,7 @@ graph TD
     root["br.com.wdc.store.scripts"]
     root --> sgbd["sgbd/"]
     sgbd --> DBCreate["DBCreate.java<br/><small>Creates the missing tables, sequences and indexes</small>"]
+    sgbd --> Runner["MigrationRunner.java, Migration*.java<br/><small>The migrations, each step once, recorded in EN_MIGRATION_LOG</small>"]
     sgbd --> DBReset["DBReset.java<br/><small>Clears the tables and inserts the seed</small>"]
     root --> codegen["codegen/"]
     codegen --> Gen["GenerateJooqSchema.java<br/><small>Generates the jOOQ classes from DBCreate</small>"]
@@ -31,11 +32,31 @@ new DBCreate()
 `run()`:
 
 1. initializes the dialect's JSON support (`JsonDialect.of(dialect).initialize(connection)`);
-2. creates each data table that does not exist yet — `EN_USER`, `EN_PRODUCT`, `EN_PURCHASE`, `EN_PURCHASEITEM` — with its sequence (`SQ_USER`, `SQ_PRODUCT`, `SQ_PURCHASE`, `SQ_PURCHASEITEM`) and its indexes;
-3. creates each security table that does not exist yet, without seeding: `EN_LOGIN_FAILURE` (failed sign-ins per account), `EN_USER_SESSION` (the users' sessions), `EN_AUTH_NONCE` (the sign-in challenges in flight) and `EN_PERSISTENT_LOGIN` (the digests of the persistent sign-ins);
-4. converts the passwords an older database stored as MD5 digests into SCRAM-SHA-256 verifiers of the same password (widening the column if needed), so every user keeps signing in; a stored value that is neither a verifier nor a digest is left as it is, with a warning, and the start goes on;
-5. adds to an older `EN_PURCHASE` the `CHECKOUT_ID` of the checkout that made each purchase, unique per user (ADR 0052);
-6. runs `DBReset` when it created any data table or `withReset()` was requested — unless `withSkipReset()` was called.
+2. creates the migration log, `EN_MIGRATION_LOG` with `SQ_MIGRATION_LOG`, when there is none;
+3. creates each data table that does not exist yet — `EN_USER`, `EN_PRODUCT`, `EN_PURCHASE`, `EN_PURCHASEITEM` — with its sequence (`SQ_USER`, `SQ_PRODUCT`, `SQ_PURCHASE`, `SQ_PURCHASEITEM`) and its indexes;
+4. creates each security table that does not exist yet, without seeding: `EN_LOGIN_FAILURE` (failed sign-ins per account), `EN_USER_SESSION` (the users' sessions), `EN_AUTH_NONCE` (the sign-in challenges in flight) and `EN_PERSISTENT_LOGIN` (the digests of the persistent sign-ins);
+5. runs the migration steps the log does not hold (`MigrationRunner`, below);
+6. runs `DBReset` when it created any data table or `withReset()` was requested — unless `withSkipReset()` was called. The seed comes after the migrations: it already writes in the current format.
+
+A table is created as it is now, with every foreign key: `EN_PURCHASE` and `EN_PURCHASEITEM` refer to the user, the product and the purchase; `EN_USER_SESSION` and `EN_PERSISTENT_LOGIN` refer to the user (`FK_USER_SESSION_USER`, `FK_PERSISTENT_LOGIN_USER`), with no action on delete — `UserRepositoryImpl.delete` ends the user's sessions and removes their rows and the persistent sign-ins before the user. `EN_AUTH_NONCE` and `EN_LOGIN_FAILURE` are kept by login, which may name no user, and refer to none.
+
+### Migrations
+
+A database made before a change of the schema is brought to it by a migration: a class of `sgbd` implementing `Migration`, named `MigrationNNNNWhatItDoes`, whose `steps()` lists its steps in order, each a name and what it does. `DBCreate.migrations()` lists the migrations in the order they run. `MigrationRunner` runs each step the log does not hold and records it in `EN_MIGRATION_LOG` (`ID`, `SCRIPT_NAME` — the migration —, `STEP_NAME`, `EXECUTED_AT` in UTC; a step is recorded once, `UK_MIGRATION_LOG_STEP`). A started database runs only what is new, without looking at its schema again (ADR 0062).
+
+- **A step and its record are one transaction**: a step that fails leaves nothing recorded and runs again on the next start; on H2 a statement that changes the schema commits by itself, so what a step changes in the data is what is undone there.
+- **One runner at a time**: a lock in the JVM, and on PostgreSQL a lock on the log until the step commits; the second instance to start finds the step recorded.
+- **A step finds out whether there is anything for it to do.** The migrations also run on a database `DBCreate` has just made, which is already their result: each step changes nothing there, and is recorded.
+
+| Migration | What it brings |
+|-----------|----------------|
+| `Migration0001Baseline` | The schema as it was when the log came in. A database made before the log may be of any earlier version: its one step makes what it lacks — the passwords stored as MD5 digests become SCRAM-SHA-256 verifiers of the same password (the column widened if needed; a value that is neither is left, with a warning), the login key unique whatever the case (a start with two logins that are the same one stops, naming them, changing nothing), `EN_PRODUCT.NAME` compared as written on H2, an index on each foreign key, the session's login as wide as the user's, `EN_PURCHASE.CHECKOUT_ID` unique per user (ADR 0052), `CUSTOMER` as the default role |
+| `Migration0002SessionWithoutKeyPair` | `EN_USER_SESSION` without `PUBLIC_KEY` and `PRIVATE_KEY`: a session holds no key pair (ADR 0059); the sessions stay |
+| `Migration0003UserForeignKeys` | `EN_USER_SESSION` and `EN_PERSISTENT_LOGIN` refer to `EN_USER`; the rows of users no longer there are removed first |
+| `Migration0004LoginKeyWidth` | `EN_USER.USERNAME_KEY` is 510 wide, twice the login's: lower case can be longer than the text it comes from |
+| `Migration0005NonceWidth` | `EN_AUTH_NONCE.NONCE` is 64 wide: the nonce is 24 random bytes in Base64 URL, 32 characters |
+
+A new change of the schema: change the table's DDL in `DBCreate`, write the migration that brings an existing database to the same result and add it at the end of `migrations()`, and regenerate the jOOQ classes.
 
 Each index sits next to its table with a comment naming the `OrderBy` of the criteria it serves (e.g. `IX_PRODUCT_PRICE` for `CHEAPEST_FIRST` and `MOST_EXPENSIVE_FIRST`): a new ordering comes in together with the index that supports it.
 
@@ -45,7 +66,7 @@ Column types that differ between the databases are chosen per dialect: in `EN_PR
 
 ## DBReset — the seed
 
-`DBReset.run()` deletes every row of the four data tables and of the three security tables (failed sign-ins, sessions, challenges), and inserts the reference data through the repositories (`UserRepository.BEAN`, `ProductRepository.BEAN`, `PurchaseRepository.BEAN`) and the module's `StoreDSLContext.BEAN` — so it runs after `StoreRepositoryBootstrap.initialize`. It restarts each sequence at the next free id.
+`DBReset.run(connection, dialect)` (which `DBCreate` calls with its own connection) deletes every row of the four data tables and of the four security tables (failed sign-ins, sessions, challenges, persistent sign-ins) — what refers to a row before the row; the migration log stays —, and inserts the reference data through the Store's repositories made over that connection (`StoreRepositoryBootstrap.overConnection`), so the rows pass the same rules as the application's and land in the database `DBCreate` was given, whatever database the module is bound to. The emptying and the sequences are SQL; each sequence restarts at the next free id, and the seeded purchases keep the price paid back then.
 
 | Data | Content |
 |------|---------|
@@ -57,7 +78,7 @@ The generated ids are exposed as public static fields (`DBReset.ADMIN_ID`, `DBRe
 
 ## GenerateJooqSchema — the jOOQ classes
 
-`GenerateJooqSchema` creates an in-memory H2 database, runs `DBCreate` on it and invokes the jOOQ code generator against its `PUBLIC` schema. The output goes to `src/main/java` of `persistence.impl`, in the package `br.com.wdc.store.persistence.impl.scheme` (`Tables`, `Sequences`, `tables.EnProduct`, ...), and each generated file gets `// @formatter:off` at the top.
+`GenerateJooqSchema` creates an in-memory H2 database, runs `DBCreate` on it and invokes the jOOQ code generator against its `PUBLIC` schema, leaving out the migration log (`EN_MIGRATION_LOG`, `SQ_MIGRATION_LOG`: the scripts' own, which `MigrationRunner` names itself). The classes carry no keys, so a constraint added or changed does not change them. The output goes to `src/main/java` of `persistence.impl`, in the package `br.com.wdc.store.persistence.impl.scheme` (`Tables`, `Sequences`, `tables.EnProduct`, ...), and each generated file gets `// @formatter:off` at the top.
 
 Run it from `fontes/` after changing the DDL:
 

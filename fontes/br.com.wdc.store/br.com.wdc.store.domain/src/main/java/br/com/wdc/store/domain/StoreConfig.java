@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 
 import br.com.wdc.framework.domain.config.AppConfig;
 
@@ -51,6 +52,8 @@ public final class StoreConfig {
     private static String jwtSecret;
 
     private static int authRequestsPerMinute = 60;
+
+    private static int refreshTokenTtlDays = 7;
 
     private StoreConfig() {
         super();
@@ -126,8 +129,12 @@ public final class StoreConfig {
     /** The shortest {@code security.jwt.secret} accepted, in UTF-8 bytes: the key of HMAC-SHA256. */
     public static final int MIN_JWT_SECRET_BYTES = 32;
 
-    /** The secret the example configuration once carried: public, so it protects nothing. */
-    static final String EXAMPLE_JWT_SECRET = "wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n";
+    /**
+     * The secrets an example configuration shows, or once carried: public, so they protect nothing. Refused as written,
+     * spaces around them included.
+     */
+    static final Set<String> EXAMPLE_JWT_SECRETS = Set.of("a-long-random-secret",
+            "wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n");
 
     /**
      * Gives back {@code secret} when it can protect the tokens, the sessions and the mesh derived from it: at least
@@ -139,7 +146,7 @@ public final class StoreConfig {
         if (secret == null || secret.isBlank()) {
             throw new IllegalStateException("security.jwt.secret is not set" + howTo);
         }
-        if (secret.equals(EXAMPLE_JWT_SECRET)) {
+        if (EXAMPLE_JWT_SECRETS.contains(secret.trim())) {
             throw new IllegalStateException("security.jwt.secret is the example's, which is public" + howTo);
         }
         if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_JWT_SECRET_BYTES) {
@@ -152,6 +159,14 @@ public final class StoreConfig {
     /** Requests to {@code /api/auth} (challenge, login, refresh) per client address and minute; {@code 0} = no limit. */
     public static int getAuthRequestsPerMinute() {
         return authRequestsPerMinute;
+    }
+
+    /**
+     * How long a refresh token renews its session, in days, counted from the end of the access token it came with
+     * ({@code security.refresh.token.ttl.days}, 7 by default).
+     */
+    public static int getRefreshTokenTtlDays() {
+        return refreshTokenTtlDays;
     }
 
     public static class Internals {
@@ -178,6 +193,14 @@ public final class StoreConfig {
             StoreConfig.authRequestsPerMinute = limit;
         }
 
+        /** Refuses a life of less than a day: a refresh token that does not outlive its access token renews nothing. */
+        public static void setRefreshTokenTtlDays(int days) {
+            if (days < 1) {
+                throw new IllegalStateException("security.refresh.token.ttl.days must be at least 1, not " + days);
+            }
+            StoreConfig.refreshTokenTtlDays = days;
+        }
+
         /**
          * Loads {@code config/application.toml} of {@code dir} and points every folder at it; {@code data/},
          * {@code log/} and {@code temp/} are created when missing.
@@ -195,6 +218,7 @@ public final class StoreConfig {
             StoreConfig.config = loaded;
             setJwtSecret(loaded.get("security.jwt.secret"));
             setAuthRequestsPerMinute(loaded.getInt("security.auth.requestsPerMinute", 60));
+            setRefreshTokenTtlDays(loaded.getInt("security.refresh.token.ttl.days", 7));
             return loaded;
         }
     }

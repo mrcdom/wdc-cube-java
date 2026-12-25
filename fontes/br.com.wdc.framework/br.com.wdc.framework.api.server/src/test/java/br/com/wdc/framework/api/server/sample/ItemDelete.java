@@ -1,16 +1,18 @@
 package br.com.wdc.framework.api.server.sample;
 
-import java.util.concurrent.atomic.AtomicReference;
-
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.HttpMethod;
+import br.com.wdc.framework.api.ParamType;
 
-public class ItemDelete {
+public final class ItemDelete implements ApiAction<ItemDelete.Outcome> {
 
-    public static final AtomicReference<ApiRun<ItemDelete, Outcome>> RUN = new AtomicReference<>(ItemDelete::remote);
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers: no body.
@@ -20,26 +22,52 @@ public class ItemDelete {
     public record Outcome(ApiTiming timing) {
     }
 
-    private Long itemId;
+    private final Long itemId;
+
+    public ItemDelete() {
+        this(null);
+    }
+
+    private ItemDelete(Long itemId) {
+        this.itemId = itemId;
+    }
 
     public ItemDelete withItemId(Long itemId) {
-        this.itemId = itemId;
-        return this;
+        return new ItemDelete(itemId);
     }
 
     public Long itemId() {
         return itemId;
     }
 
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(ItemDelete action, ApiSession session) {
-        var reply = HttpCall.current().delete("/items/{itemId}")
-                .path("itemId", action.itemId)
-                .call(session, Codecs.VOID);
-        return new Outcome(reply.timing());
+    public static final class Contract extends ActionContract<ItemDelete, Void, Outcome> {
+
+        private final ActionParam<Long> itemId = path("itemId", ParamType.LONG, "The item");
+
+        private Contract() {
+            super(HttpMethod.DELETE, "/items/{itemId}", "item", "Deletes an item", ActionAnswer.none());
+        }
+
+        @Override
+        protected void write(ActionRequest request, ItemDelete action) {
+            request.set(itemId, action.itemId());
+        }
+
+        @Override
+        protected ItemDelete read(ActionRequest request) {
+            return new ItemDelete()
+                    .withItemId(request.get(itemId));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Void> reply) {
+            return new Outcome(reply.timing());
+        }
     }
 
 }

@@ -326,7 +326,6 @@ public class ConcurrentThroughputScenario {
     private static HostClient openWarmedSession(String serverUrl) throws Exception {
         var client = HostClient.connect(serverUrl);
         try {
-            client.awaitResponse();
             var root = BrowserPresenterClient.get(client).root();
             root.pageAs(LoginPresenterClient.class).onEnter("admin", "admin");
             // the sign-in answers at once and navigates once the credentials are checked: wait for the products

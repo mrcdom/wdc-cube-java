@@ -122,8 +122,8 @@ The modules are organized into two groups:
 | `framework.commons` | Functional interfaces with checked exceptions, extensible serialization, SQL abstraction, cryptography (`ChannelCrypto`: the remote channel's ECDH, HKDF and AES-GCM), Base62, multiplatform logging |
 | `framework.domain` | Generic domain abstractions: `Repository`, `Page`, criteria, projections, `TransactionService`, security |
 | `framework.persistence` | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`, `TransactionScope` |
-| `framework.api` | The contract of the actions: `ApiRun`, `ApiSession`, `ApiError`, `HttpCall`/`RestHttpCall`, `JsonCodec`; compiles to TeaVM |
-| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `ApiInvoker`, `ApiDispatcher`, `JavalinApiRoutes`, `OpenApiWriter` |
+| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner`/`HttpActionRunner`, `ApiSession`, `ApiError`, `JsonCodec`; compiles to TeaVM |
+| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `JavalinApiRoutes`, `OpenApiWriter` |
 | `framework.cube` | Cube MVP engine: presenters, views, navigation, intents, slots |
 | `framework.cube.remote` | Remote Presentation protocol: scope serialization, WebSocket dispatcher, bridges for React/Flutter/TeaVM |
 | `framework.jooq` | jOOQ support: JSON query helpers (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`); the `DSLContext` is injected by the application (no global holder) |
@@ -206,7 +206,7 @@ public class CartScope extends Scope {
     // A row of the cart: a segment with its own view and actions (see below)
     public static class CartItemScope extends Scope { /* ... */ }
 
-    public final Prop<List<CartItemScope>> rows = prop(Collections.emptyList());
+    public final ScopesProp<CartItemScope> rows = scopes();
     public final Prop<Double> total = prop(0.0);
     // The error shown, or none: a code and a Message (br.com.wdc.store.i18n), a catalog key and its arguments,
     // which each view translates
@@ -222,13 +222,11 @@ public class CartScope extends Scope {
 ```java
 public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartScope> {
 
-    private ScopeSlot ownerSlot;
-
     public CartPresenter(StoreApplication app) {
         // made with its scope (the base's `scope`, typed): bound to the application from the first line
         super(app, new CartScope());
         // Bound once, on the field itself; the event guards itself: it runs in a turn of the actions, sends unhandled
-        // failures to the app and republishes the address at the end. The scope's skeleton dispatches event 1 to it
+        // failures to the app and republishes the address at the end. The scope dispatches event 1 to it (`Scope.dispatch`)
         this.scope.onBuy.bind(this::onBuy);
         this.scope.onOpenProducts.bind(this::onOpenProducts);
     }
@@ -243,8 +241,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         this.syncRows();   // brings scope.rows and scope.total in line with the cart
 
         // The parent puts the scope into one of its Prop<Scope>; the parent's view is the one that requests this scope's view
-        this.ownerSlot = new CartKeys(this.app, intent).parentSlot();
-        this.ownerSlot.setScope(this.scope);
+        new CartKeys(this.app, intent).showInParent(this.scope);
         return true;
     }
 
@@ -256,7 +253,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 }
 ```
 
-The Presenter never creates nor releases a view: it only feeds the scope and hands it to the parent through the slot. `framework.cube` has no view concept at all — the view belongs to the rendering technology, which keeps its own catalog (scope class → view factory) and map of live views; its `viewOf(scope)` creates the view the first time it is requested and installs it as the scope's updater (`scope.setUpdater(...)`), without the Presenter knowing which UI technology is in use. The scope's static `CLASS_ID` is the bridge protocol classId, and the remote skeleton belongs to the scope (`scope.skeleton(CLASS_ID)`), which dispatches each event, by its code, to the event the scope declares with it (ADR 0045).
+The Presenter never creates nor releases a view: it only feeds the scope and hands it to the parent through the slot. `framework.cube` has no view concept at all — the view belongs to the rendering technology, which keeps its own catalog (scope class → view factory) and map of live views; its `viewOf(scope)` creates the view the first time it is requested and installs it as the scope's updater (`scope.setUpdater(...)`), without the Presenter knowing which UI technology is in use. The scope's static `CLASS_ID` is the bridge protocol classId, and the scope dispatches a remote client's event (`scope.dispatch(code, formData)`) to the event it declares with that code (ADR 0045, 0080).
 
 Every Presenter is navigable (`AbstractCubePresenter<A, S>`, managed by the navigation engine). A piece of the screen that does not need its own navigation — such as the products and purchases panels of the Home — **does not get a Presenter**: it is a **smaller scope**, declared as a public static inner class of the scope of whoever shows it:
 
@@ -277,9 +274,9 @@ public class HomeScope extends Scope {
 
 The `HomePresenter` binds the segment's events (`productsPanel.onOpenProduct.bind(this::onOpenProduct)`) and only puts it into the scope (`scope.productsPanel.set(productsPanel)`). The rendering technology chooses the view: the Home view requests the panel's view with its own `viewOf(scope)` while it draws, which creates it the first time from the technology's catalog. From then on, a change in the segment redraws only its own view (until then, it redraws the owner). When the Home view draws without it — the segment left the `Prop`, or the Home view itself was let go — the technology releases it. The remote host registers nothing: `RemoteViewImpl.forScope` makes a remote view for any scope, using its `CLASS_ID`. The view never knows the Presenter — it only reads the scope and fires its actions —, so one Presenter can orchestrate several segments without a class per segment.
 
-In remote mode the segment is a view like any other: it has its own `classId`, its own skeleton (the code-based dispatch of the events it declares), and the parent references it by the view id (`"productsPanelViewId"`).
+In remote mode the segment is a view like any other: it has its own `classId`, its own dispatch of the events it declares, by code, and the parent references it by the view id (`"productsPanelViewId"`).
 
-**List rows are segments too.** Each cart row is a `CartScope.CartItemScope`, with its own view and actions bound to the item itself (`onRemove`, `onModifyQuantity(quantity)` — the row does not send the product id back: it *is* the item). The `CartScope` holds `Prop<List<CartItemScope>> rows`, which the serializer writes as `"rowsViewIds": [...]`, in order. The `CartPresenter` reuses the row by product id while the item stays, creates the row for a new item (the view is born when the cart requests it), and drops the row of an item that left from the list — the cart's view, drawing without it, releases its view; changing a quantity redraws only that row, and the total (`CartScope.total`) comes from the server.
+**List rows are segments too.** Each cart row is a `CartScope.CartItemScope`, with its own view and actions bound to the item itself (`onRemove`, `onModifyQuantity(quantity)` — the row does not send the product id back: it *is* the item). The `CartScope` declares its rows with `scopes()` (`ScopesProp<CartItemScope> rows`; a plain `prop` refuses a list of scopes), which the serializer writes as `"rowsViewIds": [...]`, in order. The `CartPresenter` reuses the row by product id while the item stays, creates the row for a new item (the view is born when the cart requests it), and drops the row of an item that left from the list — the cart's view, drawing without it, releases its view; changing a quantity redraws only that row, and the total (`CartScope.total`) comes from the server.
 
 ---
 
@@ -333,7 +330,7 @@ public final class ProductKeys extends HomeKeys {
 ```
 
 - **Two-letter prefix per class**, unique within the application; every name it declares starts with it (`pr-id`). `PlaceKeysTest` checks this.
-- **A child place inherits the parent's getters** to read what the upper levels passed down; the only name deliberately reused is the composition slot (`parentSlot()`).
+- **A child place inherits the parent's getters** to read what the upper levels passed down; the only name deliberately reused is the composition slot (`showInParent` reads it, `withParentSlot` offers it).
 - **Without an intent, the keys start from the current state** (`app.newIntent()`); inside `applyParameters`, a redirect uses the in-flight intent: `new HomeKeys(app, intent).flip()`.
 - A place declared in a static field only enters the tree when its class loads; that is why `StoreApplication.PLACES` lists them all.
 
@@ -351,9 +348,9 @@ The `CubeNavigation` navigation engine performs transitions between states as fo
 4. It invokes `release()` on the Presenters that are not part of the active state, in reverse order (from deepest to shallowest).  
 5. It calls `app.updateHistory()` so the host republishes the address.
 
-The views are not redrawn by the engine: each `Prop` a Presenter changes requests the redraw of the view that draws its scope. `commitComputedState()` (an opportunity to synchronize derived state) is called on all Presenters once per paint cycle, before the dirty views are drawn: by each technology's flush of dirty views (Vaadin, SWT, teavm.web) and by the remote host before it serializes the dirty scopes. What it changes is painted in the same cycle.
+The views are not redrawn by the engine: each `Prop` a Presenter changes requests the redraw of the view that draws its scope. `commitComputedState()` (an opportunity to synchronize derived state) is called on all Presenters once per paint cycle, before the dirty views are drawn: by each technology's flush of dirty views (Vaadin, SWT, teavm.web) and by the remote host before it serializes the dirty scopes, in a turn of the actions, as all the presenters' code. What it changes is painted in the same cycle; when an action holds the turn, the remote host writes what changed at once and the derived state in the write after the action. The address a remote write carries is the one the application published in the turn (`publishParameters` is presenters' code too), and a remote write made during a navigation, or built while one started, never carries a screen half built.
 
-The actions of one application run **one at a time**, in the order they arrive: every guarded action runs inside `CubeApplication.runExclusively`, so an action that starts while another waits on I/O waits for it, and an action that runs another on the same thread runs it at once. An action that waits for the user (an "Are you sure?" dialog) waits with `CubeApplication.await(answer)`, which lets the other actions run meanwhile, the click that answers among them; not inside a navigation.
+The actions of one application run **one at a time**, in the order they arrive: every guarded action runs inside `CubeApplication.runAction`, so an action that starts while another waits on I/O waits for it, and an action that runs another on the same thread runs it at once. An action that waits for the user (an "Are you sure?" dialog) waits with `CubeApplication.await(answer)`, which lets the other actions run meanwhile, the click that answers among them; not inside a navigation.
 
 When navigating from `product?pr-id=5` to `cart`, the sequence is:
 
@@ -362,7 +359,7 @@ When navigating from `product?pr-id=5` to `cart`, the sequence is:
 
 Presenters shared between the previous state and the new one are not recreated — they are only notified with `applyParameters(intent, false, ...)`.
 
-When `applyParameters` fails with any `Throwable`, the navigation is undone, not walked back. While it runs, each prop it changes keeps the value it had first in the navigation's journal (`PropJournal`, reached from the prop through its scope and the application; the composition itself lives in props, since a slot puts the child's scope into a prop of the parent). On failure, the presenters it created are released, leaves first. Every prop gets its first value back and, when that differs from the current one, is drawn again. The slot is given back, and the failure is thrown to the caller with the composition from before, exactly. No `applyParameters` runs on the way back, so no guard can lead elsewhere. This requires that what a navigation changes in a reused presenter, and what a slot does, live in props. What a navigation starts or stops outside the props (a timer, a subscription, a load) goes through `CubeApplication.afterCommit`, which runs it once the navigation is accepted and never when it fails. The journal takes back only what the navigation still holds: what the view wrote meanwhile with `setSilently` (what the user typed) stays, and so do kept props (`Scope.keptProp`: a notice). A prop keeps a collection as an unmodifiable copy, and a prop changed on another thread while a navigation runs is refused. In tests, `UndoProbe.install(app)` tries and undoes each navigation before it runs, and reports what did not come back exactly (a private field, a value changed in place), so these rules show on the normal path. Chained redirects are limited: past ten, `IllegalStateException`, and the navigation fails like any other. See [ADR 0037](adr/0037-a-failed-navigation-is-undone-not-walked-back.md) and [ADR 0039](adr/0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md).
+When `applyParameters` fails with any `Throwable`, the navigation is undone, not walked back. While it runs, each prop it changes keeps the value it had first in the navigation's journal (`PropJournal`, reached from the prop through its scope and the application; the composition itself lives in props, since a slot puts the child's scope into a prop of the parent). On failure, the presenters it created are released, leaves first. Every prop gets its first value back and, when that differs from the current one, is drawn again. The slot is given back, and the failure is thrown to the caller with the composition from before, exactly; what failed on the way back (the history, a prop whose redraw failed) is suppressed in it, and every prop is given back regardless. No `applyParameters` runs on the way back, so no guard can lead elsewhere. This requires that what a navigation changes in a reused presenter, and what a slot does, live in props. What a navigation starts or stops outside the props (a timer, a subscription, a load) goes through `CubeApplication.afterCommit`, which runs it once the navigation is accepted and never when it fails. The journal takes back only what the navigation still holds: what the view wrote meanwhile with `setSilently` (what the user typed) stays, and so do kept props (`Scope.keptProp`: a notice). A prop keeps a collection as an unmodifiable copy, and a prop changed on another thread while a navigation runs is refused. In tests, `UndoProbe.install(app)` tries and undoes each navigation before it runs, and reports what did not come back exactly (a private field, a value changed in place), so these rules show on the normal path. Chained redirects are limited: past ten, `IllegalStateException`, and the navigation fails like any other. An accepted navigation keeps the slot until its listeners, its history and its effects ran; a navigation asked meanwhile on its thread runs after them, and one asked from another thread waits for the slot. See [ADR 0037](adr/0037-a-failed-navigation-is-undone-not-walked-back.md), [ADR 0039](adr/0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) and [ADR 0057](adr/0057-a-navigation-finishes-whole-before-the-next-one-and-its-failures-go-together.md).
 
 ### Access Control — Navigation Guards
 
@@ -390,9 +387,9 @@ Returning `false` interrupts the navigation chain — the deeper Presenters are 
 ```mermaid
 classDiagram
     class CubeApplication {
-        +navigate(place, intent) boolean
+        +flip(place, intent) boolean
         +newIntent() CubeIntent
-        +go(String address) boolean
+        +flip(String address) boolean
     }
 
     class CubePresenter {
@@ -413,7 +410,8 @@ classDiagram
         #prop(initial) Prop
         +setUpdater(updater)
         +clearUpdater(updater)
-        +skeleton(classId) CubeSkeleton
+        +dispatch(eventCode, formData)
+        +sync(formData)
         +onSync(syncScope)
     }
 
@@ -440,8 +438,8 @@ classDiagram
     class CubeIntent {
         +setParameter(key, value)
         +getParameterValue(key) Object
-        +getSlot(name) ScopeSlot
-        +setSlot(name, slot)
+        +getScopeSlot(name) ScopeSlot
+        +setScopeSlot(name, slot)
     }
 
     CubePresenter <|.. AbstractCubePresenter
@@ -490,9 +488,8 @@ public boolean applyParameters(CubeIntent intent, boolean initialization, boolea
 The child Presenter receives the slot and uses it to fit in:
 
 ```java
-// ProductPresenter receives the slot and hands over its scope
-this.ownerSlot = new ProductKeys(this.app, intent).parentSlot();
-this.ownerSlot.setScope(this.scope);
+// ProductPresenter receives the slot and hands over its scope; a parent that offers none fails, naming the place
+new ProductKeys(this.app, intent).showInParent(this.scope);
 ```
 
 The parent view requests the view of whatever scope is there — its own `viewOf(scope.content.get())`, while it draws — regardless of which child Presenter put it there. The host only draws the root Presenter's scope (`app.viewOf(getRootPresenter().scope)`); every other view is requested by the view that holds the scope, and a held view it no longer requests is released. Until a scope gets a view, a change in it redraws the owner (the scope that holds it in a `Prop` adopts it); after that, only its own view. In remote mode, a `Prop<Scope>` field goes out in the JSON as `"<field>ViewId"` (`content` → `"contentViewId"`). This mechanism works identically in all five view implementations.
@@ -700,7 +697,7 @@ The protocol implements session encryption in two layers:
 1. **A key per connection**: every WebSocket connection starts with a handshake in which the shell and the host exchange ephemeral ECDH P-256 public keys, with the protocol version; both derive the connection's AES-256 key with HKDF-SHA256, salted with the session id. No long-lived ciphering key exists, so a recorded connection cannot be deciphered later. A shell the host does not speak is refused and told it is out of date.
 2. **AES-GCM values**: after the handshake, the sensitive values (client storage, `p.password`) travel encrypted with the connection key, each with a random IV of its own.
 
-Additionally, the session id (`appId`) and the navigation address (the `sign` parameter) are signed with HMAC-SHA256 under a key only the server has (`[remote] signingKey`), preventing a client from forging a session or navigating to places it was not granted. See [bridge-skeleton-protocol.md](bridge-skeleton-protocol.md) for the wire-level details.
+Additionally, the session id (`appId`) and the navigation address (the `sign` parameter) are signed with HMAC-SHA256 under a key only the server has (in the WDC Store, derived from `security.jwt.secret`), preventing a client from forging a session or navigating to places it was not granted. See [bridge-skeleton-protocol.md](bridge-skeleton-protocol.md) for the wire-level details.
 
 ### Delta Serialization of Scopes
 

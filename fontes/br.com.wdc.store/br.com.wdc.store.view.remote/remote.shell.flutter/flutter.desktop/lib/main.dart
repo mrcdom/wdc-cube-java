@@ -102,7 +102,6 @@ void main() async {
           (k) =>
               !k.startsWith('app_') &&
               !k.startsWith('sec.') &&
-              k != 'req_seq' &&
               k != 'last_path',
         ))
           key: _prefs.getString(key)!,
@@ -118,12 +117,6 @@ void main() async {
       baseWebSocketUrl: baseWsUrl,
       sessionStorage: sessionStorage,
       persistentStorage: persistentStorage,
-      onPersistRequestSeq: (count) {
-        _prefs.setInt('req_seq', count);
-      },
-      onRestoreRequestSeq: () {
-        return _prefs.getInt('req_seq') ?? 0;
-      },
     ),
   );
 
@@ -135,7 +128,6 @@ void main() async {
 
   // Persist navigation path on every URI change from server
   coordinator.onUriChanged = (uri) {
-    coordinator.path = uri;
     _prefs.setString('last_path', uri);
   };
 
@@ -146,7 +138,6 @@ void main() async {
       _prefs.setString('app_id', newAppId);
       coordinator.useSession(newAppId);
     }
-    _prefs.remove('req_seq');
     _prefs.remove('last_path');
     coordinator.onStop();
     coordinator.onStart();
@@ -186,7 +177,11 @@ class ConnectionErrorApp extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, size: 64, color: StoreTokens.textMuted),
+              const Icon(
+                Icons.cloud_off,
+                size: 64,
+                color: StoreTokens.textMuted,
+              ),
               const SizedBox(height: 16),
               Text(
                 StoreI18n.text(MessageKeys.errorConnection),
@@ -195,7 +190,10 @@ class ConnectionErrorApp extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 _resolveBaseHttpUrl(),
-                style: const TextStyle(fontSize: StoreTokens.fontSizeSm, color: StoreTokens.textSecondary),
+                style: const TextStyle(
+                  fontSize: StoreTokens.fontSizeSm,
+                  color: StoreTokens.textSecondary,
+                ),
               ),
             ],
           ),

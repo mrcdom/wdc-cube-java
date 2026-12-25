@@ -59,9 +59,10 @@ String formatDate(int millis, {String? fallback}) {
   return formatDatePattern(d, StoreI18n.text(MessageKeys.formatDate));
 }
 
-/// Formats a double as US dollars: "$1,234.56" (negative: "-$1,234.56").
+/// Formats a double as US dollars: "$1,234.56" (negative: "-$1,234.56"),
+/// rounded to the cent half up, as every view rounds it.
 String formatCurrency(double value) {
-  final fixed = value.abs().toStringAsFixed(2);
+  final fixed = ((value * 100).round() / 100).abs().toStringAsFixed(2);
   final dot = fixed.indexOf('.');
   final intPart = fixed.substring(0, dot);
   final grouped = StringBuffer();

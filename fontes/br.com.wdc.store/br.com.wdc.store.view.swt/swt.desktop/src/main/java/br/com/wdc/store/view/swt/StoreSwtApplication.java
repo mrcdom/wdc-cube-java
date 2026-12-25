@@ -26,8 +26,8 @@ import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -84,7 +84,9 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	private volatile boolean historyDirty;
 	private String lastIntent;
 
+	/** The presenters run the store's actions in this process ({@link StoreApiImpls#actions}). */
 	public StoreSwtApplication(Display display, Shell shell) {
+		super(StoreApiImpls::actions);
 		this.display = display;
 		this.shell = shell;
 		this.renderTimerRunnable = ThrowingRunnable.noop();
@@ -186,23 +188,13 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	}
 
 	@Override
-	public void runAction(Runnable action) {
+	public void submitAction(Runnable action) {
 		runPresenterAction(action);
 	}
 
 	@Override
 	public void onActionError(String context, Throwable e) {
 		alertUnexpectedError(LOG, context, e);
-	}
-
-	@Override
-	protected Map<Integer, CubePresenter> createPresenterMap() {
-		return new ConcurrentHashMap<>();
-	}
-
-	@Override
-	protected Map<String, Object> createAttributeMap() {
-		return new ConcurrentHashMap<>();
 	}
 
 	public boolean isDevMode() {
@@ -263,7 +255,7 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 	public void safeGo(String intent) {
 		this.runPresenterAction(() -> {
 			try {
-				this.go(intent);
+				this.flip(intent);
 			} catch (RuntimeException caught) {
 				LOG.warn("Could not open " + intent + ": " + caught + "; going to the root");
 				new RootKeys(this).flip();
@@ -388,7 +380,7 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		synchronized (this.views) {
 			scope = this.scopes.get(view);
 		}
-		if (scope != null && this.getRootPresenter() != null && scope == this.getDialogs().current()) {
+		if (scope != null && scope == this.getDialogs().current()) {
 			return true;
 		}
 		return LiveScopes.isLive(scope, this.presenterMap.values());
@@ -475,14 +467,10 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		throw new AssertionError("not implemented");
 	}
 
-
+	/** None: the application is its own client, on this machine. */
 	@Override
-	public String getClientIp() {
-		try {
-			return java.net.InetAddress.getLocalHost().getHostAddress();
-		} catch (java.net.UnknownHostException e) {
-			return "127.0.0.1";
-		}
+	public String getClientAddress() {
+		return null;
 	}
 
 	private final InMemoryClientStorage sessionStore = new InMemoryClientStorage();

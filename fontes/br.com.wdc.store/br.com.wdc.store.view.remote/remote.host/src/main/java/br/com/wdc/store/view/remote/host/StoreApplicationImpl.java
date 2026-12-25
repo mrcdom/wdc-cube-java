@@ -1,9 +1,7 @@
 package br.com.wdc.store.view.remote.host;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
 import br.com.wdc.framework.commons.log.Log;
@@ -11,12 +9,10 @@ import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.CubePresenter;
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
-import br.com.wdc.framework.cube.remote.RemoteDataSecurity;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.presentation.StoreApplication;
 
 /**
@@ -29,15 +25,24 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	private static final Log LOG = Log.getLogger(StoreApplicationImpl.class);
 
-	private static RemoteAppSecurity appSecurity;
 	private static RemoteApplicationRegistry<StoreApplicationImpl> registry;
+	private static volatile ActionsOf actionsOf = StoreApiImpls::actions;
 
 	/**
-	 * Initializes module-level references. Called once during bootstrap.
+	 * Initializes module-level references. Called once during bootstrap. The remote views run the store's actions in
+	 * this process ({@link StoreApiImpls#actions}), counting their client's address.
 	 */
-	public static void initialize(RemoteAppSecurity sec, RemoteApplicationRegistry<StoreApplicationImpl> reg) {
-		appSecurity = sec;
+	public static void initialize(RemoteApplicationRegistry<StoreApplicationImpl> reg) {
+		initialize(reg, StoreApiImpls::actions);
+	}
+
+	/**
+	 * Initializes module-level references, with what runs the actions of each remote view's session. Called once during
+	 * bootstrap.
+	 */
+	public static void initialize(RemoteApplicationRegistry<StoreApplicationImpl> reg, ActionsOf actions) {
 		registry = reg;
+		actionsOf = actions;
 	}
 
 	public static RemoteApplicationRegistry<StoreApplicationImpl> getRegistry() {
@@ -51,19 +56,11 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	// :: Constructor
 
+	/** A remote view's presenters run the store's actions as {@link #initialize} was told. */
 	public StoreApplicationImpl(String id) {
-		this.support = new RemoteApplicationSupport(id, new HostCallbacks(), appSecurity);
+		super(actionsOf);
+		this.support = new RemoteApplicationSupport(id, new HostCallbacks(), registry.getSecurity());
 		this.support.postConstruct(this);
-	}
-
-	@Override
-	protected Map<Integer, CubePresenter> createPresenterMap() {
-		return new ConcurrentHashMap<>();
-	}
-
-	@Override
-	protected Map<String, Object> createAttributeMap() {
-		return new ConcurrentHashMap<>();
 	}
 
 	// :: Deliveries
@@ -82,8 +79,9 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	// :: StoreApplication overrides
 
+	/** A signed-in user's session waits for its client to reconnect, until it expires. */
 	@Override
-	public boolean isAuthenticated() {
+	public boolean keepsSessionWithoutConnection() {
 		return this.getSubject() != null;
 	}
 
@@ -97,9 +95,10 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		return this.support.getDataSecurity().b64Decipher(b64Text);
 	}
 
+	/** The socket's client, or the last one's after it closed ({@link RemoteApplicationSupport#getClientAddress}). */
 	@Override
-	public String getClientIp() {
-		return this.support.getClientIp();
+	public String getClientAddress() {
+		return this.support.getClientAddress();
 	}
 
 	@Override
@@ -131,7 +130,6 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 			LOG.error("Running removeInstanceAction", caught);
 		} finally {
 			registry.remove(this.getId(), this);
-			LOG.info("Application removed: {}", RemoteAppSecurity.logName(this.getId()));
 		}
 	}
 
@@ -164,7 +162,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	// :: RemoteApplication interface
 
 	@Override
-	public RemoteApplicationSupport getSupport() {
+	public RemoteApplicationSupport getRemote() {
 		return this.support;
 	}
 
@@ -175,26 +173,10 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		var app = new StoreApplicationImpl(appId);
 		try {
 			app.cleanUp.push(() -> registry.remove(appId, app));
-			app.support.setTimeSpan(registry.getSessionTimeSpan());
+			app.support.setLifeSpan(registry.getSessionLifeSpan());
 
-			// The connection's key, before the bootstrap storage, which comes ciphered with it
-			app.support.getDataSecurity().useKey((byte[]) request.get(RemoteDataSecurity.CHANNEL_KEY));
-
-			// Populate client storage from bootstrap payload (both scopes)
-			app.support.getClientStorage().loadFromBootstrap(request.get("storage"));
-
-			var path = app.getFragment();
-			var browserViewId = app.getSupport().getBrowserPresenter().getView().instanceId();
-
-			Map<String, Object> browserFormData = (Map<String, Object>) request.get(browserViewId);
-			if (browserFormData != null) {
-				var requestPath = (String) browserFormData.get("p.path");
-				if (StringUtils.isNotBlank(requestPath)) {
-					path = requestPath;
-				}
-			}
-
-			app.safeGo(path);
+			// with the connection's key, what the client keeps and the address it is at
+			app.support.start(request);
 		} catch (Exception caught) {
 			app.release();
 			return ExceptionUtils.rethrow(caught);
@@ -217,18 +199,13 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 		}
 
 		@Override
-		public RemoteAppSecurity getAppSecurity() {
-			return appSecurity;
-		}
-
-		@Override
 		public void performGo(CubeIntent intent) {
-			StoreApplicationImpl.this.go(intent);
+			StoreApplicationImpl.this.flip(intent);
 		}
 
 		@Override
 		public boolean isAuthenticated() {
-			return StoreApplicationImpl.this.isAuthenticated();
+			return StoreApplicationImpl.this.getSubject() != null;
 		}
 	}
 }

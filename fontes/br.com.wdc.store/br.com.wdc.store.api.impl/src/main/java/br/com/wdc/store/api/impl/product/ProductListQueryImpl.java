@@ -1,7 +1,10 @@
 package br.com.wdc.store.api.impl.product;
 
 import java.util.List;
+import java.util.Map;
 
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.framework.domain.repository.RowCap;
@@ -15,14 +18,16 @@ public final class ProductListQueryImpl implements ApiImpl<ProductListQuery, Lis
 
     @Override
     public List<ProductItem> run(ProductListQuery action, ApiContext context) {
-        var limit = action.limit() == null ? RowCap.MAX_ROWS : Math.max(0, Math.min(action.limit(), RowCap.MAX_ROWS));
-        var criteria = new ProductCriteria()
-                .withProjection(ProductItems.projection())
-                .withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z);
-        criteria.projection()
-                .withDescription(null);
+        var limit = action.limit() == null ? RowCap.MAX_ROWS : action.limit();
+        if (limit < 1 || limit > RowCap.MAX_ROWS) {
+            throw new ApiException(Api.Error.INVALID_INPUT, "limit from 1 to " + RowCap.MAX_ROWS, Map.of());
+        }
+        // the list shows no description: the projection leaves it out
         return ProductRepository.BEAN.get()
-                .fetch(criteria, 0, limit)
+                .fetch(new ProductCriteria()
+                        .withProjection(ProductItems.projection()
+                                .withDescription(null))
+                        .withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z), 0, limit)
                 .stream()
                 .map(ProductItems::of)
                 .toList();

@@ -7,31 +7,35 @@ import br.com.wdc.framework.commons.function.ThrowingBiConsumer;
 
 /**
  * An action with two values that a remote client fires:
- * {@code public final EventOf2<Long, Integer> onModify = eventOf2(2, FormParam.asLong("p.id"), FormParam.asInteger("p.qty"));}
+ * {@code public final EventOf2<Long, Integer> onModify = eventOf2(2, FormParam.asLong("p.id"), FormParam.asInt("p.qty"));}
  * in the scope, {@code scope.onModify.bind(this::onModify)} in the presenter. See {@link ScopeEvent}.
  */
 public final class EventOf2<T, U> extends ScopeEvent implements ActionOf2<T, U> {
 
-    private ThrowingBiConsumer<T, U> body;
-
-    EventOf2(Scope owner, int code, FormParam<T> first, FormParam<U> second) {
-        super(owner, code, List.of(first, second));
+    EventOf2(Scope owner, int code, FormParam<T> first, FormParam<U> second, boolean silent) {
+        super(owner, code, List.of(first, second), silent);
     }
+
 
     /** What the event does, once. */
     public void bind(ThrowingBiConsumer<T, U> body) {
-        markBound();
-        this.body = body;
+        bindBody(body);
     }
 
     @Override
     public void run(T first, U second) {
-        guarded(() -> body.acceptThrows(first, second), first + ", " + second);
+        call(body(), first, second);
     }
 
     @SuppressWarnings("unchecked")
     @Override
-    void fire(Map<String, Object> formData) {
-        run((T) read(0, formData), (U) read(1, formData));
+    void fire(Object body, Map<String, Object> formData) {
+        call(body, (T) read(0, formData), (U) read(1, formData));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void call(Object body, T first, U second) {
+        var typed = (ThrowingBiConsumer<T, U>) body;
+        guarded(typed == null ? null : () -> typed.acceptThrows(first, second));
     }
 }

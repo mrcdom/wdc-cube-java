@@ -1,7 +1,7 @@
 # 0029. Sessions in the database, held in memory once read; the instances tell each other over a WebSocket mesh
 
 - **Date:** 2026-11-27
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0059](0059-a-session-holds-no-key-pair-and-the-backend-makes-its-jwt-secret.md) (a session's row holds no key)
 
 ## Context
 

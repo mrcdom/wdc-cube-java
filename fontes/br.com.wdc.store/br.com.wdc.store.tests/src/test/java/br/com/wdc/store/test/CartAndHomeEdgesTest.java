@@ -16,7 +16,6 @@ import org.junit.Test;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.cube.CubeNavigation;
 import br.com.wdc.framework.domain.exception.OfflineException;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
 import br.com.wdc.store.domain.StoreTransactions;
@@ -68,6 +67,9 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
     }
 
     /** An application that, while {@code failing}, cannot tell its user to a navigation: the Home cannot open. */
+    /** The framework's navigation, package-private there: named by its class name. */
+    private static final String NAVIGATION_CLASS = "br.com.wdc.framework.cube.CubeNavigation";
+
     static final class HomeFailsApp extends StoreApplicationMock {
 
         boolean failing;
@@ -76,7 +78,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         public Subject getSubject() {
             if (this.failing && StackWalker.getInstance()
                     .walk(frames -> frames.anyMatch(f -> f.getClassName()
-                            .equals(CubeNavigation.class.getName())))) {
+                            .equals(NAVIGATION_CLASS)))) {
                 throw new IllegalStateException("the home failed");
             }
             return super.getSubject();
@@ -151,6 +153,21 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
     }
 
     @Test
+    public void removingARowWhoseProductAlreadyLeft_asksNothing() {
+        var homeView = signIn(this.app);
+        var cartView = addToCart(homeView, DBReset.WILSON_BALL_ID, 1);
+        var row = cartView.scope.rows.get()
+                .get(0);
+        this.app.getCart()
+                .removeProduct(DBReset.WILSON_BALL_ID);
+
+        row.onRemove.run();
+
+        assertNull("nothing to ask", this.app.getDialogs()
+                .current());
+    }
+
+    @Test
     public void aPriceChangedBeforeBuying_isShown_notBought_andTheNextBuyGoesThrough() {
         var homeView = signIn(this.app);
         var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 2);
@@ -191,10 +208,9 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         var homeView = signIn(this.app);
         var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 1);
         var before = purchasesOfJdoe();
-        var bound = PurchaseCreate.RUN.get();
         var lose = new AtomicBoolean(true);
-        PurchaseCreate.RUN.set((action, session) -> {
-            var outcome = bound.run(action, session);
+        this.intercepts.around(PurchaseCreate.class, (action, next) -> {
+            var outcome = next.run(action);
             if (lose.getAndSet(false)) {
                 // the server made the purchase, and its answer never came back
                 throw new ApiException(Api.Error.UNAVAILABLE);
@@ -212,7 +228,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
             assertEquals("the same checkout: nothing bought twice", before + 1, purchasesOfJdoe());
             ReceiptViewMock.cast(this.app.viewOf(homeView.scope.content.get()));
         } finally {
-            PurchaseCreate.RUN.set(bound);
+            this.intercepts.clear(PurchaseCreate.class);
         }
     }
 
@@ -221,10 +237,9 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         var homeView = signIn(this.app);
         var cartView = addToCart(homeView, DBReset.FLASH_DRIVE_2GB_ID, 1);
         var before = purchasesOfJdoe();
-        var bound = PurchaseCreate.RUN.get();
         var lose = new AtomicBoolean(true);
-        PurchaseCreate.RUN.set((action, session) -> {
-            var outcome = bound.run(action, session);
+        this.intercepts.around(PurchaseCreate.class, (action, next) -> {
+            var outcome = next.run(action);
             if (lose.getAndSet(false)) {
                 throw new ApiException(Api.Error.UNAVAILABLE);
             }
@@ -239,7 +254,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
 
             assertEquals("the first, then the changed cart", before + 2, purchasesOfJdoe());
         } finally {
-            PurchaseCreate.RUN.set(bound);
+            this.intercepts.clear(PurchaseCreate.class);
         }
     }
 

@@ -17,6 +17,7 @@ import br.com.wdc.store.api.session.SessionQuery;
 import br.com.wdc.store.presentation.StoreSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.BaseBusinessTest;
+import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
  * An action only some roles may run, in the same process: a price is changed by an administrator, and refused to a
@@ -25,15 +26,14 @@ import br.com.wdc.store.test.util.BaseBusinessTest;
 public class ProductPriceUpdateTest extends BaseBusinessTest {
 
     private static StoreSession signIn(String userName) {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         session.signIn(userName, userName);
         return session;
     }
 
     private static Double priceOf(StoreSession session, Long productId) {
-        return new ProductQuery()
-                .withProductId(productId)
-                .run(session)
+        return session.actions().run(new ProductQuery()
+                .withProductId(productId))
                 .product()
                 .price();
     }
@@ -42,10 +42,9 @@ public class ProductPriceUpdateTest extends BaseBusinessTest {
     public void anAdministrator_changesThePrice() {
         var admin = signIn("admin");
 
-        var product = new ProductPriceUpdate()
+        var product = admin.actions().run(new ProductPriceUpdate()
                 .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                .withPrice(12.34)
-                .run(admin)
+                .withPrice(12.34))
                 .product();
 
         assertEquals(12.34, product.price(), 0.0);
@@ -56,10 +55,9 @@ public class ProductPriceUpdateTest extends BaseBusinessTest {
     public void aCustomer_isForbidden_andThePriceStays() {
         var customer = signIn("jdoe");
 
-        var refused = assertThrows(ApiException.class, () -> new ProductPriceUpdate()
+        var refused = assertThrows(ApiException.class, () -> customer.actions().run(new ProductPriceUpdate()
                 .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                .withPrice(0.01)
-                .run(customer));
+                .withPrice(0.01)));
 
         assertTrue(refused.code(), refused.is(Api.Error.FORBIDDEN));
         assertEquals(16.0, priceOf(customer, DBReset.FLASH_DRIVE_2GB_ID), 0.0);
@@ -67,10 +65,9 @@ public class ProductPriceUpdateTest extends BaseBusinessTest {
 
     @Test
     public void aCustomer_isForbidden_beforeTheProductIsLookedFor() {
-        var refused = assertThrows(ApiException.class, () -> new ProductPriceUpdate()
+        var refused = assertThrows(ApiException.class, () -> signIn("jdoe").actions().run(new ProductPriceUpdate()
                 .withProductId(999_999L)
-                .withPrice(1.0)
-                .run(signIn("jdoe")));
+                .withPrice(1.0)));
 
         assertTrue("forbidden, not not found: " + refused.code(), refused.is(Api.Error.FORBIDDEN));
     }
@@ -79,23 +76,27 @@ public class ProductPriceUpdateTest extends BaseBusinessTest {
     public void anAdministrator_isRefusedAnInvalidPrice() {
         var admin = signIn("admin");
 
-        for (var price : new Double[] { null, 0.0, -1.0, 1.001, 1_000_000.01, Double.NaN,
-                Double.POSITIVE_INFINITY }) {
-            var refused = assertThrows(ApiException.class, () -> new ProductPriceUpdate()
+        for (var price : new Double[] { null, 0.0, -1.0, 1.001, 1_000_000.01 }) {
+            var refused = assertThrows(ApiException.class, () -> admin.actions().run(new ProductPriceUpdate()
                     .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                    .withPrice(price)
-                    .run(admin));
+                    .withPrice(price)));
             assertTrue(price + ": " + refused.code(), refused.is(ProductStructs.Error.INVALID_PRICE));
+        }
+        // JSON has no such numbers: the request cannot carry them, in the process as over the network
+        for (var price : new Double[] { Double.NaN, Double.POSITIVE_INFINITY }) {
+            var refused = assertThrows(ApiException.class, () -> admin.actions().run(new ProductPriceUpdate()
+                    .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
+                    .withPrice(price)));
+            assertTrue(price + ": " + refused.code(), refused.is(Api.Error.INVALID_INPUT));
         }
         assertEquals(16.0, priceOf(admin, DBReset.FLASH_DRIVE_2GB_ID), 0.0);
     }
 
     @Test
     public void anAdministrator_changesTheHighestPrice() {
-        var product = new ProductPriceUpdate()
+        var product = signIn("admin").actions().run(new ProductPriceUpdate()
                 .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
-                .withPrice(ProductPriceUpdate.MAX_PRICE)
-                .run(signIn("admin"))
+                .withPrice(ProductPriceUpdate.MAX_PRICE))
                 .product();
 
         assertEquals(ProductPriceUpdate.MAX_PRICE, product.price(), 0.0);
@@ -103,22 +104,19 @@ public class ProductPriceUpdateTest extends BaseBusinessTest {
 
     @Test
     public void anAdministrator_findsNoProductThatDoesNotExist() {
-        var refused = assertThrows(ApiException.class, () -> new ProductPriceUpdate()
+        var refused = assertThrows(ApiException.class, () -> signIn("admin").actions().run(new ProductPriceUpdate()
                 .withProductId(999_999L)
-                .withPrice(1.0)
-                .run(signIn("admin")));
+                .withPrice(1.0)));
 
         assertTrue(refused.code(), refused.is(ProductStructs.Error.NOT_FOUND));
     }
 
     @Test
     public void theSessionUser_carriesTheRoles() {
-        assertEquals(List.of("ADMIN"), new SessionQuery()
-                .run(signIn("admin"))
+        assertEquals(List.of("ADMIN"), signIn("admin").actions().run(new SessionQuery())
                 .user()
                 .roles());
-        assertEquals(List.of("CUSTOMER"), new SessionQuery()
-                .run(signIn("jdoe"))
+        assertEquals(List.of("CUSTOMER"), signIn("jdoe").actions().run(new SessionQuery())
                 .user()
                 .roles());
     }

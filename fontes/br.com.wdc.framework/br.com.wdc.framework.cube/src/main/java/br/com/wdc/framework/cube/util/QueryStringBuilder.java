@@ -3,7 +3,6 @@ package br.com.wdc.framework.cube.util;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
 
@@ -12,23 +11,32 @@ import br.com.wdc.framework.commons.lang.CoerceUtils;
  */
 public class QueryStringBuilder {
 
-    StringBuilder query = new StringBuilder();
+    private final StringBuilder query = new StringBuilder();
 
-    public void appendValue(final String name, final Object value) {
-        if (value != null) {
-            var svalue = CoerceUtils.asString(value);
-            if (StringUtils.isNotBlank(svalue)) {
-                if (!this.query.isEmpty()) {
-                    this.query.append('&');
-                }
-                encode(this.query, name);
-                this.query.append('=');
-                encode(this.query, svalue);
-            }
-
+    /**
+     * Appends {@code name=value}, the value percent-encoded: an empty value is written {@code name=}, and reads back
+     * empty, one of spaces is encoded as any other; only a {@code null} is left out.
+     */
+    private void appendValue(final String name, final Object value) {
+        if (value == null) {
+            return;
         }
+        var svalue = CoerceUtils.asString(value);
+        if (svalue == null) {
+            return;
+        }
+        if (!this.query.isEmpty()) {
+            this.query.append('&');
+        }
+        encode(this.query, name);
+        this.query.append('=');
+        encode(this.query, svalue);
     }
 
+    /**
+     * Appends each parameter: an array or an {@link Iterable} gives a {@code name=value} for each of its values, in
+     * order; a {@code null} value is left out.
+     */
     public QueryStringBuilder append(final Map<String, Object> parameters) {
         for (var entry : parameters.entrySet()) {
             var value = entry.getValue();
@@ -41,6 +49,10 @@ public class QueryStringBuilder {
             if (value.getClass().isArray()) {
                 for (int i = 0, iSize = ReflectArrayCompat.getLength(value); i < iSize; i++) {
                     this.appendValue(name, ReflectArrayCompat.get(value, i));
+                }
+            } else if (value instanceof Iterable<?> values) {
+                for (var each : values) {
+                    this.appendValue(name, each);
                 }
             } else {
                 this.appendValue(name, value);

@@ -22,8 +22,9 @@ public class RemoteAppSecurityLogNameTest {
     }
 
     @Test
-    public void aShortOrMissingId_asItIs() {
-        assertEquals("abc", RemoteAppSecurity.logName("abc"));
+    public void aShortId_keepsWhatComesBeforeItsSignature_andAMissingOneIsADash() {
+        assertEquals("abc…", RemoteAppSecurity.logName("abc"));
+        assertEquals("abc…", RemoteAppSecurity.logName("abc.signature"));
         assertEquals("-", RemoteAppSecurity.logName(null));
     }
 }

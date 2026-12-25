@@ -1,5 +1,5 @@
 name: remote_bridge_flutter
-description: Framework bridge for Flutter remote shell clients — WebSocket protocol, ViewScope state, security, and base view abstractions.
+description: Framework bridge for Flutter remote shell clients — WebSocket protocol, ViewBinding state, security, and base view abstractions.
 version: 1.0.0
 
 environment:

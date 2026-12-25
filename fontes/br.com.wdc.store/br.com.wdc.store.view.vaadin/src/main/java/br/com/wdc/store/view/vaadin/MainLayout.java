@@ -46,7 +46,7 @@ public class MainLayout extends Div {
                             var location = this.app.getIntentSigner().stripSignature(signedIntent);
                             LOG.info("Application restored from cache, re-navigating to: {}", location);
                             try {
-                                this.app.go(location);
+                                this.app.flip(location);
                             } catch (Exception e) {
                                 LOG.error("Failed to restore navigation to: {}", location, e);
                             }

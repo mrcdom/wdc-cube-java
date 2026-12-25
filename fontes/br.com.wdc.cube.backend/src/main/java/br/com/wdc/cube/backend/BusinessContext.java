@@ -9,6 +9,7 @@ import br.com.wdc.cube.backend.cluster.ClusterKey;
 import br.com.wdc.cube.backend.cluster.ClusterMesh;
 import br.com.wdc.cube.backend.cluster.StoreCluster;
 import br.com.wdc.cube.backend.supports.JtaSupport;
+import br.com.wdc.cube.backend.supports.JwtSecretSupport;
 import br.com.wdc.cube.backend.supports.SqlDataSourceSupport;
 import br.com.wdc.framework.api.server.ApiDispatcher;
 import br.com.wdc.framework.api.server.ApiRegistry;
@@ -25,7 +26,6 @@ import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.persistence.impl.concurrent.ScheduledExecutorAdapter;
 import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
 import br.com.wdc.store.persistence.impl.security.SessionEvents;
-import br.com.wdc.store.presentation.presenter.open.login.LoginPresenter;
 import br.com.wdc.store.scripts.codegen.GenerateOpenApi;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
@@ -58,9 +58,8 @@ public class BusinessContext {
      */
     public void configureApi(JavalinConfig config, String prefix) {
         JavalinApiRoutes.configure(config, prefix, apiRegistry, apiDispatcher);
-        var document = GenerateOpenApi.toJson(apiRegistry.models(), prefix + "/api");
-        config.routes.get(prefix + "/openapi.json", ctx -> ctx.contentType("application/json")
-                .result(document));
+        var document = GenerateOpenApi.toJson(apiRegistry.contracts(), prefix + "/api");
+        JavalinApiRoutes.document(config, prefix + "/openapi.json", document);
     }
 
     public void configure(Defer cleanUp) {
@@ -120,16 +119,20 @@ public class BusinessContext {
                 this.apiDispatcher = null;
             });
 
-            // without the secret there is no sign-in, and no action but the public ones answers; with a weak one,
-            // anyone could make tokens
-            var jwtSecret = StoreConfig.requireJwtSecret(StoreConfig.getJwtSecret());
+            // the configured secret, or one generated on the first start and kept in the local configuration — but not
+            // for a mesh, whose instances must all have the same one; a weak one is refused: anyone could make tokens
             this.peers = config.getList("cluster.peers");
+            var configured = config.get("security.jwt.secret");
+            if (!peers.isEmpty() && (configured == null || configured.isBlank())) {
+                throw new IllegalStateException("cluster.peers needs security.jwt.secret, the same on every instance: "
+                        + "the instances accept each other's tokens and prove to each other a key derived from it");
+            }
+            var jwtSecret = StoreConfig.requireJwtSecret(JwtSecretSupport.ensure(config));
+            StoreConfig.Internals.setJwtSecret(jwtSecret);
             var cluster = createCluster(jwtSecret, cleanUp);
             StoreRepositoryBootstrap.initializeSecurity(jwtSecret,
                     cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
             followUsersFromRemoteViews(cleanUp);
-
-            LoginPresenter.simulateSlowLogin(config.getBoolean("simulation.slowLogin", false));
         } catch (Exception e) {
             throw new IllegalStateException("Failed to configure store backend context", e);
         }
@@ -157,10 +160,6 @@ public class BusinessContext {
     private StoreCluster createCluster(String jwtSecret, Defer cleanUp) {
         if (peers.isEmpty()) {
             return null;
-        }
-        if (jwtSecret == null || jwtSecret.isBlank()) {
-            throw new IllegalStateException(
-                    "cluster.peers needs security.jwt.secret: the instances prove to each other a key derived from it");
         }
         var mesh = new ClusterMesh(ClusterKey.from(jwtSecret));
         cleanUp.push(mesh::close);

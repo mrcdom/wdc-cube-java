@@ -22,8 +22,10 @@ import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
+import br.com.wdc.framework.domain.exception.NotFoundException;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
+import br.com.wdc.store.domain.product.ProductRepository;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.persistence.impl.LocalDataSource;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
@@ -139,7 +141,7 @@ public class StoreSwtMain {
             this.app.setDevMode(this.devMode);
             this.app.start();
 
-            // The user's sign-in comes back with the persistent token, when the root presenter starts (tryAutoLogin)
+            // The user's sign-in comes back with the persistent token, when the root presenter starts (StoreApplication.resumeSession)
             var savedIntent = tryRestoreIntent();
             if (savedIntent != null) {
                 this.app.safeGo(savedIntent);
@@ -168,7 +170,7 @@ public class StoreSwtMain {
         }
     }
 
-    private void init(Defer cleanUp) throws Exception {
+    void init(Defer cleanUp) throws Exception {
         var config = StoreConfig.Internals.load(workDir);
         this.devMode = config.getBoolean("dev.mode", false);
 
@@ -233,6 +235,9 @@ public class StoreSwtMain {
         }
         StoreRepositoryBootstrap.initializeSecurity(StoreConfig.requireJwtSecret(jwtSecret), cleanUp);
         StoreApiImpls.start(cleanUp);
+        // the images come from where the backend's image route reads them: this process holds the repositories
+        ProductImageCache.getInstance().useImages(StoreSwtMain::imageOf);
+        cleanUp.push(() -> ProductImageCache.getInstance().useImages(null));
 
         LOG.info("Backend initialized with database {}", db.url());
     }
@@ -299,5 +304,15 @@ public class StoreSwtMain {
         if (savedIntent.startsWith("login")) return null;
 
         return savedIntent;
+    }
+
+    /** A product's image, from the repository; {@code null} when it has none, or no longer exists. */
+    private static byte[] imageOf(long productId) {
+        try {
+            return ProductRepository.BEAN.get()
+                    .fetchImage(productId);
+        } catch (NotFoundException noProduct) {
+            return null;
+        }
     }
 }

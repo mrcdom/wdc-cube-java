@@ -1,29 +1,53 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.Test;
 
 public class HandshakeTest {
 
     @Test
-    public void helloCarriesTheVersionAndTheKeyAndNothingElse() {
-        var hello = Handshake.hello("MFkw");
+    public void helloCarriesTheLastAnswerTheNewPageTheAddressTheVersionAndTheKey() {
+        var hello = Handshake.hello(-1, true, "start?sign=a", "MFkw");
 
-        assertEquals(Map.of("protocol", 2, "clientKey", "MFkw"), hello);
-        assertEquals("{\"protocol\":2,\"clientKey\":\"MFkw\"}", JsonParser.stringify(hello));
+        assertEquals("{\"requestId\":-1,\"clientKey\":\"MFkw\",\"protocol\":2,"
+                + "\"path\":\"start?sign=a\",\"newPage\":true}", JsonParser.stringify(hello));
+        assertFalse(hello.containsKey("event"));
+        assertFalse(hello.containsKey("storage"));
     }
 
     @Test
-    public void anAnswerWithTheVersionAndAKeyIsAccepted() {
-        var answer = JsonParser.parseObject("{\"protocol\":2,\"serverKey\":\"MFkwEw\"}");
+    public void helloOfAPageAHandshakeOfWhichWasAnsweredIsNotNew() {
+        var hello = Handshake.hello(7, false, null, "MFkw");
+
+        assertEquals(7L, hello.get("requestId"));
+        assertEquals(false, hello.get("newPage"));
+        assertEquals("", hello.get("path"));
+    }
+
+    @Test
+    public void theAnsweredRequestIdIsMinusOneWhenTheMessageNamesNone() {
+        assertEquals(40L, Handshake.answeredRequestId(JsonParser.parseObject("{\"requestId\":40}")));
+        assertEquals(-1L, Handshake.answeredRequestId(JsonParser.parseObject("{\"protocol\":2}")));
+    }
+
+    @Test
+    public void anAnswerWithTheVersionAKeyAndTheLastRequestIsAccepted() {
+        var answer = JsonParser.parseObject("{\"requestId\":-1,\"protocol\":2,\"serverKey\":\"MFkwEw\"}");
 
         assertEquals(Handshake.Answer.ACCEPTED, Handshake.read(answer));
         assertEquals("MFkwEw", Handshake.serverKey(answer));
+    }
+
+    @Test
+    public void anAnswerWithNoLastRequestIsUnexpected() {
+        var answer = JsonParser.parseObject("{\"protocol\":2,\"serverKey\":\"MFkwEw\"}");
+
+        assertEquals(Handshake.Answer.UNEXPECTED, Handshake.read(answer));
     }
 
     @Test

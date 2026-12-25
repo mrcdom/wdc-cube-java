@@ -9,15 +9,19 @@ public final class SessionApiImpls {
         // prevent instantiation
     }
 
-    /** Registers each action of the subject with its implementation. A new action of the subject goes here. */
+    /**
+     * Registers each action of the subject with its implementation. A new action of the subject goes here. The
+     * sign-ins of this registry count the calls per client address on their own ({@link AddressRateLimit}).
+     */
     public static ApiRegistry register(ApiRegistry registry) {
+        var addressLimit = AddressRateLimit.forSignIns();
         return registry
-                .register(br.com.wdc.store.api.session.SignInChallenge.class, new SignInChallengeImpl())
-                .register(br.com.wdc.store.api.session.SignIn.class, new SignInImpl())
-                .register(br.com.wdc.store.api.session.SessionResume.class, new SessionResumeImpl())
-                .register(br.com.wdc.store.api.session.SessionRenew.class, new SessionRenewImpl())
-                .register(br.com.wdc.store.api.session.SignOut.class, new SignOutImpl())
-                .register(br.com.wdc.store.api.session.SessionQuery.class, new SessionQueryImpl());
+                .register(br.com.wdc.store.api.session.SignInChallenge.CONTRACT, new SignInChallengeImpl(addressLimit))
+                .register(br.com.wdc.store.api.session.SignIn.CONTRACT, new SignInImpl(addressLimit))
+                .register(br.com.wdc.store.api.session.SessionResume.CONTRACT, new SessionResumeImpl(addressLimit))
+                .register(br.com.wdc.store.api.session.SessionRenew.CONTRACT, new SessionRenewImpl(addressLimit))
+                .register(br.com.wdc.store.api.session.SignOut.CONTRACT, new SignOutImpl())
+                .register(br.com.wdc.store.api.session.SessionQuery.CONTRACT, new SessionQueryImpl());
     }
 
 }

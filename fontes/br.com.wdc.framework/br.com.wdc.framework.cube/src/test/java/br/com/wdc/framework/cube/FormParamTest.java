@@ -17,7 +17,7 @@ public class FormParamTest {
     public void aWholeNumber_isRead() {
         assertEquals(Long.valueOf(42), FormParam.asLong("p.id")
                 .read(Map.of("p.id", 42.0), null));
-        assertEquals(Integer.valueOf(3), FormParam.asInteger("p.page")
+        assertEquals(Integer.valueOf(3), FormParam.asInt("p.page")
                 .read(Map.of("p.page", 3.0), null));
     }
 
@@ -27,7 +27,50 @@ public class FormParamTest {
             assertThrows(String.valueOf(value), ClientInputException.class, () -> FormParam.asLong("p.id")
                     .read(Map.of("p.id", value), null));
         }
-        assertThrows(ClientInputException.class, () -> FormParam.asInteger("p.page")
+        assertThrows(ClientInputException.class, () -> FormParam.asInt("p.page")
                 .read(Map.of("p.page", 4294967297d), null));
+    }
+
+    @Test
+    public void aDecoderThatThrowsIllegalState_isTheClientsMistake_butDecipheringIsTheServers() {
+        var odd = FormParam.<Integer> of("p.size", value -> {
+            throw new IllegalStateException("not a size");
+        });
+        assertThrows(ClientInputException.class, () -> odd.read(Map.of("p.size", "x"), null));
+        var unsupported = FormParam.<Integer> of("p.size", value -> {
+            throw new UnsupportedOperationException("no sizes");
+        });
+        assertThrows(ClientInputException.class, () -> unsupported.read(Map.of("p.size", "x"), null));
+
+        assertThrows("a ciphered value read with no application", IllegalStateException.class,
+                () -> FormParam.ciphered("p.password")
+                        .read(Map.of("p.password", "c2VjcmV0"), null));
+    }
+
+    @Test
+    public void aCipheredValueSentBeforeTheKey_isTheClientsMistake() {
+        var app = new KeylessApp();
+        assertThrows(ClientInputException.class, () -> FormParam.ciphered("p.password")
+                .read(Map.of("p.password", "c2VjcmV0"), app));
+    }
+
+    @Test
+    public void aCipheredValueInAnApplicationWithNoRemoteClient_isTheServersMistake() {
+        var app = new LocalApp();
+        assertThrows(UnsupportedOperationException.class, () -> FormParam.ciphered("p.password")
+                .read(Map.of("p.password", "c2VjcmV0"), app));
+    }
+
+    /** The remote host before its connection agreed a key. */
+    private static final class KeylessApp extends LocalApp {
+
+        @Override
+        public String decipherClientValue(String b64Text) {
+            throw new IllegalStateException("no key agreed");
+        }
+    }
+
+    /** An application with no remote client: it deciphers nothing. */
+    private static class LocalApp extends CubePlaceTest.TestApp {
     }
 }

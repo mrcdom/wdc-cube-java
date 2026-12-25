@@ -3,8 +3,9 @@ set -e
 cd "$(dirname "$0")"
 
 # Install the dependencies when missing (exactly what package-lock.json locks): this shell's, and those of the
-# bridge it takes from its sources (alias @wdc/remote-bridge-react), which resolve from the bridge's folder
-BRIDGE_DIR="../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react"
+# bridge it takes from its sources (aliases wdc-cube-remote-bridge and wdc-cube-remote-bridge-react): the protocol's
+# (@noble/*) resolve from its folder; the React side imports only React and the protocol, both aliased here
+BRIDGE_DIR="../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.typescript"
 if [ ! -d "node_modules" ]; then
     npm ci --no-audit --no-fund
 fi

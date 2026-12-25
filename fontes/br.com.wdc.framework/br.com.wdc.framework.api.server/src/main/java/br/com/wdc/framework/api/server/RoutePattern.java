@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A route of an action, as {@code /products/{productId}/image}: fixed segments and variable ones, which match any one
+ * A route of an action, as {@code /products/{productId}/price}: fixed segments and variable ones, which match any one
  * segment.
  */
 public final class RoutePattern {

@@ -1,6 +1,5 @@
 import React from "react"
-import { type ViewProps } from "@root/bridge"
-import { BaseViewClass } from "@root/utils/ViewUtils"
+import { type ViewProps, BaseViewClass } from "@root/bridge"
 import { Button } from "@root/swc"
 import Sel from "./dialog-sel"
 import DialogFrame from "./DialogFrame"

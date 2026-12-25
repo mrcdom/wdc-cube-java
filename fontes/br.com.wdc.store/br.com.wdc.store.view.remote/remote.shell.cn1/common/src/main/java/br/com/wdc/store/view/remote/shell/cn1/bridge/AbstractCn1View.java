@@ -43,6 +43,12 @@ public abstract class AbstractCn1View {
             session.submit(vsid, code, form);
         }
 
+        /** The shell shows no busy state: it goes as any other. */
+        @Override
+        public void sendSilent(int code, Map<String, Object> form) {
+            send(code, form);
+        }
+
         @Override
         public Object secret(String clearText) {
             return new SecretValue(clearText);

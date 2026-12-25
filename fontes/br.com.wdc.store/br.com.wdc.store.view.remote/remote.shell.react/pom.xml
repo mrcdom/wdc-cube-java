@@ -24,8 +24,9 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.7.0</version>
                 <executions>
-                    <!-- the bridge is taken from its sources (alias @wdc/remote-bridge-react): its own dependencies
-                         (@noble/*) resolve from its folder -->
+                    <!-- the bridge is taken from its sources (aliases wdc-cube-remote-bridge and
+                         wdc-cube-remote-bridge-react): the protocol's own dependencies (@noble/*) resolve from its
+                         folder; the React side imports only React and the protocol, both aliased here -->
                     <execution>
                         <id>npm-install-bridge</id>
                         <phase>initialize</phase>
@@ -34,7 +35,7 @@
                         </goals>
                         <configuration>
                             <executable>npm</executable>
-                            <workingDirectory>${project.basedir}/../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react</workingDirectory>
+                            <workingDirectory>${project.basedir}/../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.typescript</workingDirectory>
                             <arguments>
                                 <argument>ci</argument>
                             </arguments>

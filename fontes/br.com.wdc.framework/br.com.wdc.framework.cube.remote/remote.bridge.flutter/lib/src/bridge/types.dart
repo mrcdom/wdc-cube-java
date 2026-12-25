@@ -1,6 +1,8 @@
+import 'package:pointycastle/export.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'client_storage.dart';
+import 'page_history.dart';
 
 /// Factory that creates a widget given its vsid and optional props.
 typedef ViewFactory = Object Function(String vsid, Map<String, dynamic> props);
@@ -24,6 +26,9 @@ class SecretValue {
   String toString() => 'SecretValue(***)';
 }
 
+/// Makes the ephemeral key pair of a connection.
+typedef KeyPairMaker = AsymmetricKeyPair<ECPublicKey, ECPrivateKey> Function();
+
 /// Configuration needed to bootstrap the coordinator (platform provides these).
 class CoordinatorConfig {
   final String appId;
@@ -35,22 +40,30 @@ class CoordinatorConfig {
   /// Persistent-scoped storage (backed by SharedPreferences / Keychain).
   final ClientStorage? persistentStorage;
 
-  /// Called to persist the request sequence counter (survives F5).
-  final void Function(int requestCount)? onPersistRequestSeq;
+  /// What the bridge keeps for itself while the tab lives, apart from the
+  /// application's storage: it survives a reload of the page (on the web, the
+  /// tab's `sessionStorage`, under keys of its own). In memory when absent.
+  final ClientStorage? tabStorage;
 
-  /// Called once on init to restore the persisted request sequence counter.
-  final int Function()? onRestoreRequestSeq;
+  /// The browser's history of the page, where there is one (the web); `null`
+  /// on desktop and mobile, where the address is the bridge's alone.
+  final PageHistory? history;
 
   /// Opens the WebSocket channel; [WebSocketChannel.connect] when absent.
   final ChannelConnector? connectChannel;
+
+  /// Makes the key pair of each connection; [ChannelCrypto.newKeyPair] when
+  /// absent. A failure stops the client: it cannot speak protocol 2.
+  final KeyPairMaker? newKeyPair;
 
   const CoordinatorConfig({
     required this.appId,
     required this.baseWebSocketUrl,
     this.sessionStorage,
     this.persistentStorage,
-    this.onPersistRequestSeq,
-    this.onRestoreRequestSeq,
+    this.tabStorage,
+    this.history,
     this.connectChannel,
+    this.newKeyPair,
   });
 }

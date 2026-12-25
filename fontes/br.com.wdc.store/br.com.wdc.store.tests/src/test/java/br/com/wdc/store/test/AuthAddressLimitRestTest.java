@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import org.junit.ClassRule;
 import org.junit.Test;
 
+import br.com.wdc.framework.api.Api;
 import br.com.wdc.store.test.util.TestEnvironment;
 
 /**
@@ -48,6 +49,8 @@ public class AuthAddressLimitRestTest {
             var refused = post(call[0], call[1]);
             assertEquals(call[0], 429, refused.statusCode());
             assertTrue(call[0], refused.body().contains("\"api.TOO_MANY_REQUESTS\""));
+            assertTrue("the code's own text: " + refused.body(), refused.body()
+                    .contains("\"" + Api.Error.TOO_MANY_REQUESTS.message() + "\""));
             var wait = Long.parseLong(refused.headers()
                     .firstValue("Retry-After")
                     .orElseThrow());

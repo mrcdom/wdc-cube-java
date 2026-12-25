@@ -11,11 +11,11 @@ public final class AlertScope<M> extends Scope {
     public static final String CLASS_ID = "a84f2b6c03d9";
 
     /** How it reads: the view picks its icon and colour from it. */
-    public final Prop<AlertSeverity> severity = prop();
+    public final Prop<AlertSeverity> severity = sealedProp();
     /** The title; {@code null} for the view's own, by the severity. */
-    public final Prop<M> title = prop();
+    public final Prop<M> title = sealedProp();
     /** What it says. */
-    public final Prop<M> message = prop();
+    public final Prop<M> message = sealedProp();
 
     /** The user closed it. */
     public final Event onClose = event(1);

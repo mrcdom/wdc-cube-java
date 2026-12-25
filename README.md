@@ -48,7 +48,7 @@ graph TD
 | **Mobile/Desktop/Web** | Flutter 3 + Material Design | WebSocket (JSON delta) | `view.remote` |
 | **Web (SSR)** | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
 | **Native Desktop** | Eclipse SWT 3.135.0 | Direct, in memory | `view.swt` |
-| **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (the actions, `RestHttpCall`) | `view.teavm` |
+| **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (the actions, `HttpActionRunner`) | `view.teavm` |
 
 **Key features:**
 
@@ -108,8 +108,8 @@ graph TD
 | **framework.commons** | Functional interfaces with checked exceptions (`ThrowingFunction`, `ThrowingConsumer`, etc.), extensible serialization, SQL abstractions (`SqlDataSource`), utilities (`CoerceUtils`, `DateUtil`, `Defer`), cryptography (`ChannelCrypto` for the remote channel, `Base62`), multiplatform logging (`Log` — a lightweight facade with JUL and SLF4J backends), concurrency (`ScheduledExecutor`) |
 | **framework.cube** | Engine of the Cube MVP pattern: `CubeApplication`, `CubePresenter`, `AbstractCubePresenter`, `Scope`/`Prop`/`ScopeSlot`, `CubePlace`, `CubeIntent`, `CubeNavigation` — no view concept: drawing a scope is up to each rendering technology |
 | **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `ModelCodec`, `Criteria`/`Criterion`, `Projection*`, base exceptions (`BusinessException`, `AccessDeniedException`, ...), security contracts (`SecurityContext`, `AuthenticationService`), `AppConfig`, `TransactionService` |
-| **framework.api** | The contract of the actions ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md)): `ApiRun`, `ApiSession`, `ApiError`/`ApiException`, `HttpCall` and its REST implementation `RestHttpCall`, `JsonCodec`/`Codecs` — no reflection, so it compiles to TeaVM |
-| **framework.api.server** | Runs the actions on the server: `ApiRegistry` (records each action's call, binds `RUN` to its implementation), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP), `JavalinApiRoutes`, `OpenApiWriter` |
+| **framework.api** | The contract of the actions ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md), [ADR 0060](docs/adr/0060-an-action-declares-its-contract-and-the-application-runs-it.md)): `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiSession`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs` — no reflection, so it compiles to TeaVM |
+| **framework.api.server** | Runs the actions on the server: `ApiRegistry` (one implementation per contract), `LocalActionRunner` (an action run in the process), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP), `JavalinApiRoutes`, `OpenApiWriter` |
 | **framework.jooq** | JSON query helpers over jOOQ (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
 | **framework.persistence** | CMT-style transactions in dual JTA/JDBC mode (`TransactionServiceImpl`, `TransactionScope`) |
 | **framework.cube.remote** | Remote protocol of the Cube MVP engine: WebSocket backend (`ScopeSerializer`, `RemoteViewImpl`) and client bridges (Java, TeaVM, React, Flutter) |
@@ -138,7 +138,7 @@ graph TD
 | **view.remote / remote.shell.flutter** | Flutter 3 + Material Design for iOS, Android, Desktop (macOS) and Web. Bidirectional WebSocket communication, same protocol as React — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/README.md) |
 | **view.remote / remote.shell.teavm** | TeaVM frontend that communicates with the server over WebSocket |
 | **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~41 MB) |
-| **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which writes the signing key (`[remote] signingKey`) into `application.local.toml` when absent. The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
+| **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which signs the remote session ids with a key derived from the JWT secret (`RemoteSigningKey`). The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
 | **view.vaadin** | Server-side web view with Vaadin 25 + Lumo theme + embedded Jetty 12 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin/README.md) |
 | **view.swt** | Native desktop view with Eclipse SWT 3.135.0 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.swt/README.md) |
 | **view.teavm** | Multiplatform (Web + Desktop + Android + iOS) with TeaVM 0.16 + Tauri 2 + Bootstrap 5 — Java compiled to JS — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.teavm/README.md) |
@@ -305,13 +305,11 @@ Every Java host starts from an explicit **work directory**, given by `--workdir=
 # port = 8080    # Javalin only
 
 [security]
-# jwt.secret = "..."   # required, at least 32 bytes, kept in application.local.toml (start-server.sh writes one)
+# jwt.secret = "..."   # at least 32 bytes; when absent, the backend generates one; the remote signing key derives from it
+# refresh.token.ttl.days = 7   # how long a refresh token renews its session
 
 [management]
 # token = "..."   # enables GET /metrics (Prometheus format), with Authorization: Bearer <token>
-
-[remote]
-# signingKey = "..."   # signs the remote session ids; generated into application.local.toml when absent
 
 [cluster]
 # peers = ["ws://store-a:8080", "ws://store-b:8080"]   # the mesh between instances (needs [security] jwt.secret)
@@ -372,10 +370,10 @@ A change of a user's login, password or roles, or the user's deletion, ends the 
 
 ```toml
 [security]
-jwt.secret = "your-secret-key-here"
+jwt.secret = "a-long-random-secret"   # the example: refused; make one with `openssl rand -hex 32`
 ```
 
-`jwt.secret` is required: the backend does not start without it.
+A configured `jwt.secret` is the one used; one shorter than 32 bytes, or the example's text (spaces around it included), stops the start. The key that signs the remote view's session ids derives from it (`RemoteSigningKey`), so changing it ends those too. With none, the backend generates a random one on its first start (48 bytes, in Base64), keeps it in `config/jwt.secret` (not committed, readable by its owner only) with a warning in the log, and reads it there on the next starts; two starts at once keep the same one. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
 
 ## Cube MVP Pattern
 

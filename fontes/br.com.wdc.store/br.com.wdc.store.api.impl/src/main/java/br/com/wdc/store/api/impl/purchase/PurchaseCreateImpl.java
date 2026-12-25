@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.store.api.impl.product.ProductPricesQueryImpl;
@@ -35,7 +36,7 @@ public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
     public Long run(PurchaseCreate action, ApiContext context) {
         var userId = context.requireUser().userId();
         var checkoutId = action.checkoutId();
-        if (checkoutId == null || !CHECKOUT_ID.matcher(checkoutId).matches()) {
+        if (!CHECKOUT_ID.matcher(checkoutId).matches()) {
             throw new ApiException(Api.Error.INVALID_INPUT, "checkoutId is 1 to 64 letters, digits, '-' or '_'",
                     Map.of());
         }
@@ -51,7 +52,10 @@ public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
         }
         var productIds = new LinkedHashSet<Long>();
         for (var line : lines) {
-            if (line == null || line.productId() == null || line.quantity() == null || line.quantity() < 1) {
+            // a line without its fields is a request malformed, refused as the codec refuses it over REST
+            Codecs.required(line, "lines", "the checkout");
+            Codecs.required(line.productId(), "productId", PurchaseLine.WHAT);
+            if (Codecs.required(line.quantity(), "quantity", PurchaseLine.WHAT) < 1) {
                 throw new ApiException(PurchaseStructs.Error.INVALID_ITEM);
             }
             productIds.add(line.productId());

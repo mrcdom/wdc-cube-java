@@ -1,7 +1,7 @@
 # 0045. A remote event is a final field of the scope, and the presenter binds it
 
 - **Date:** 2026-12-18
-- **Status:** Accepted; supersedes the `@Event` annotation of [0043](0043-the-scope-declares-its-remote-contract.md) and amends [0004](0004-actions-are-guarded-scope-fields.md)
+- **Status:** Accepted; supersedes the `@Event` annotation of [0043](0043-the-scope-declares-its-remote-contract.md) and amends [0004](0004-actions-are-guarded-scope-fields.md) (amended by [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md))
 
 ## Context
 

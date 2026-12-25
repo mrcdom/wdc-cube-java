@@ -56,9 +56,15 @@ jobs:
         working-directory: fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.react
         run: npm test
 
+      # the Maven build installed the protocol's bridge (the React shell takes it from its sources)
+      - name: TypeScript bridge tests
+        working-directory: fontes/br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.typescript
+        run: npm test
+
+      # the React side links the protocol's bridge, installed above
       - name: React bridge tests
         working-directory: fontes/br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react
-        run: npm test
+        run: npm ci --no-audit --no-fund && npm test
 
       - name: Flutter tests
         working-directory: fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/flutter.commons
@@ -121,7 +127,6 @@ jobs:
             echo "STORE_DB_PASSWORD=$(openssl rand -hex 24)"
             echo "STORE_JWT_SECRET=$(openssl rand -hex 32)"
             echo "STORE_MANAGEMENT_TOKEN=$(openssl rand -hex 24)"
-            echo "STORE_REMOTE_SIGNING_KEY=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
           } > .env
 
       - name: Start

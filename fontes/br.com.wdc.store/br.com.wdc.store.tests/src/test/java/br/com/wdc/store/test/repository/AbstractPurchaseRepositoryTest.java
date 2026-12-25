@@ -288,6 +288,18 @@ public abstract class AbstractPurchaseRepositoryTest {
 		assertEquals(0, repo().count(new PurchaseCriteria()));
 	}
 
+	/** The product is not a column of the purchase, and its items go first: the purchases are found before. */
+	@Test
+	public void deleteByProductId_deletesThePurchasesThatContainIt_andTheirItems() {
+		int deleted = repo().delete(new PurchaseCriteria()
+				.withProductId(DBReset.WILSON_BALL_ID));
+		assertEquals(1, deleted);
+		assertNull(repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, null));
+		assertEquals("its other item went too", 0, purchaseItemRepo().count(new PurchaseItemCriteria()
+				.withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID)));
+		assertNotNull("a purchase without the product stays", repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, null));
+	}
+
 	@Test
 	public void update_withoutProjectionNorOldState_writesOnlyTheFieldsWithAValue() {
 		var date = OffsetDateTime.parse("2020-02-03T04:05:06Z");
@@ -308,6 +320,32 @@ public abstract class AbstractPurchaseRepositoryTest {
 		// a foreign key that happens to stop it
 		var refused = assertThrows(InvalidRequestException.class, () -> repo().delete(new PurchaseCriteria()));
 		assertTrue(refused.getMessage(), refused.getMessage().contains("without"));
+		assertEquals(2, repo().count(new PurchaseCriteria()));
+	}
+
+	/** A group that filters nothing translates to no condition: alternative groups alone are no criterion. */
+	@Test
+	public void deleteWithOnlyAGroupThatFiltersNothing_isRefused() {
+		var refused = assertThrows(InvalidRequestException.class, () -> repo().delete(new PurchaseCriteria()
+				.withAnyOf(java.util.List.of(new PurchaseCriteria()))));
+		assertEquals("delete of Purchase without any criterion", refused.getMessage());
+		assertEquals(2, repo().count(new PurchaseCriteria()));
+	}
+
+	/** More purchases than one statement names (1000 a part): they all go, in parts. */
+	@Test
+	public void deleteOfManyPurchases_takesThemAll() {
+		var many = 1_005;
+		for (var i = 0; i < many; i++) {
+			assertTrue(repo().insert(new Purchase()
+					.withBuyDate(OffsetDateTime.now())
+					.withUser(new User()
+							.withId(DBReset.JOHN_DOE_ID))));
+		}
+		assertEquals(many, repo().delete(new PurchaseCriteria()
+				.withUserId(DBReset.JOHN_DOE_ID)));
+		assertEquals(0, repo().count(new PurchaseCriteria()
+				.withUserId(DBReset.JOHN_DOE_ID)));
 		assertEquals(2, repo().count(new PurchaseCriteria()));
 	}
 

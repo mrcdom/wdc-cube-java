@@ -12,7 +12,7 @@ import br.com.wdc.framework.api.security.CryptoProvider;
  * The signature prevents casual tampering with the URL hash by the user.
  * Uses a random per-session secret (generated through crypto.getRandomValues in the browser).
  * <p>
- * Format: {@code intent&s=<base62_signature>} (e.g. {@code home?rt-user=0&s=3kTm8Gx2Rn1})
+ * Format: {@code intent&s=<base62_signature>} (e.g. {@code product?pr-id=4&s=3kTm8Gx2Rn1})
  */
 public class IntentSigner {
 

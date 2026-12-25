@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +19,7 @@ import com.google.gson.JsonParser;
 
 /**
  * Generates the UI text catalog's code for every view technology from {@code br.com.wdc.store.i18n/src/main/catalog}:
- * one folder per language ({@code en-US}, {@code pt-BR}), each with JSON files of key → text with
+ * one folder per language ({@code en-US}, the default, and any other found, such as {@code pt-BR}), each with JSON files of key → text with
  * {@code {placeholders}}, merged in name order.
  *
  * <p>
@@ -48,8 +49,8 @@ import com.google.gson.JsonParser;
  */
 public final class GenerateMessages {
 
-    /** The default language, first: the repository's. */
-    public static final List<String> LANGUAGES = List.of("en-US", "pt-BR");
+    /** The default language: the repository's, first among the catalog's. */
+    public static final String DEFAULT_LANGUAGE = "en-US";
 
     public static final Path CATALOG = Path.of("br.com.wdc.store/br.com.wdc.store.i18n/src/main/catalog");
 
@@ -96,7 +97,7 @@ public final class GenerateMessages {
     /** The texts of each language, in key order; checked to have the same keys and placeholders. */
     public static Map<String, Map<String, String>> read(Path dir) {
         var catalog = new LinkedHashMap<String, Map<String, String>>();
-        for (var language : LANGUAGES) {
+        for (var language : languagesIn(dir)) {
             var texts = new TreeMap<String, String>();
             var origin = new LinkedHashMap<String, String>();
             try (Stream<Path> files = Files.list(dir.resolve(language))) {
@@ -120,9 +121,27 @@ public final class GenerateMessages {
         return catalog;
     }
 
+    /** The languages of the catalog, a folder each: the default first, then the others by name. */
+    static List<String> languagesIn(Path dir) {
+        try (Stream<Path> entries = Files.list(dir)) {
+            var found = new ArrayList<>(entries.filter(Files::isDirectory)
+                    .map(p -> p.getFileName()
+                            .toString())
+                    .sorted()
+                    .toList());
+            if (!found.remove(DEFAULT_LANGUAGE)) {
+                throw new IllegalStateException("The catalog has no " + DEFAULT_LANGUAGE + ": " + dir);
+            }
+            found.add(0, DEFAULT_LANGUAGE);
+            return found;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static void check(Map<String, Map<String, String>> catalog) {
-        var reference = catalog.get(LANGUAGES.get(0));
-        for (var language : LANGUAGES.subList(1, LANGUAGES.size())) {
+        var reference = catalog.get(DEFAULT_LANGUAGE);
+        for (var language : catalog.keySet().stream().skip(1).toList()) {
             var texts = catalog.get(language);
             var missing = new LinkedHashSet<>(reference.keySet());
             missing.removeAll(texts.keySet());
@@ -130,14 +149,14 @@ public final class GenerateMessages {
             extra.removeAll(reference.keySet());
             if (!missing.isEmpty() || !extra.isEmpty()) {
                 throw new IllegalStateException(language + ": missing keys " + missing + ", keys not in "
-                        + LANGUAGES.get(0) + " " + extra);
+                        + DEFAULT_LANGUAGE + " " + extra);
             }
             for (var key : reference.keySet()) {
                 var expected = placeholders(reference.get(key));
                 var actual = placeholders(texts.get(key));
                 if (!expected.equals(actual)) {
                     throw new IllegalStateException(language + ": the placeholders of " + key + " " + actual
-                            + " differ from " + LANGUAGES.get(0) + "'s " + expected);
+                            + " differ from " + DEFAULT_LANGUAGE + "'s " + expected);
                 }
             }
         }
@@ -146,18 +165,28 @@ public final class GenerateMessages {
                 throw new IllegalStateException("A key is dotted camelCase words: " + key);
             }
         }
+        // two keys that give the same accessor ("cart.title" and "cartTitle") would make code that does not compile
+        var byAccessor = new HashMap<String, String>();
+        for (var key : reference.keySet()) {
+            var other = byAccessor.put(constant(key), key);
+            if (other != null) {
+                throw new IllegalStateException("The keys " + other + " and " + key + " give the same accessor, "
+                        + constant(key));
+            }
+        }
     }
 
     /**
      * The placeholders of a text, in order of first use: name → type ({@code text} when it declares none). A type not
-     * in {@link #TYPES}, or a name used with two types, is refused.
+     * in {@link #TYPES} ({@code text} among them: a text declares none), or a name used with two types, is refused.
      */
     public static Map<String, String> placeholders(String text) {
         var names = new LinkedHashMap<String, String>();
         var matcher = PLACEHOLDER.matcher(text);
         while (matcher.find()) {
-            var type = matcher.group(2) == null ? "text" : matcher.group(2);
-            if (!type.equals("text") && !TYPES.contains(type)) {
+            var declared = matcher.group(2);
+            var type = declared == null ? "text" : declared;
+            if (declared != null && !TYPES.contains(declared)) {
                 throw new IllegalStateException("The placeholder " + matcher.group() + " has a type not in " + TYPES
                         + ": " + text);
             }
@@ -182,16 +211,16 @@ public final class GenerateMessages {
         sb.append(" * to the key itself.\n */\n");
         sb.append("public final class StoreMessages {\n\n");
         sb.append("    /** The default language. */\n    public static final String DEFAULT_LANGUAGE = \"")
-                .append(LANGUAGES.get(0)).append("\";\n\n");
+                .append(DEFAULT_LANGUAGE).append("\";\n\n");
         sb.append("    /** The languages of the catalog, the default first. */\n    public static final String[] LANGUAGES = { ");
-        sb.append(String.join(", ", LANGUAGES.stream().map(GenerateMessages::javaString).toList())).append(" };\n\n");
-        for (var key : catalog.get(LANGUAGES.get(0)).keySet()) {
+        sb.append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::javaString).toList())).append(" };\n\n");
+        for (var key : catalog.get(DEFAULT_LANGUAGE).keySet()) {
             sb.append("    public static final String ").append(constant(key)).append(" = ").append(javaString(key))
                     .append(";\n");
         }
         sb.append("\n    private static final Map<String, Map<String, String>> TEXTS = new HashMap<String, Map<String, String>>();\n\n");
         sb.append("    static {\n");
-        for (var language : LANGUAGES) {
+        for (var language : catalog.keySet()) {
             sb.append("        Map<String, String> ").append(variable(language)).append(" = new HashMap<String, String>();\n");
             for (var entry : catalog.get(language).entrySet()) {
                 sb.append("        ").append(variable(language)).append(".put(").append(constant(entry.getKey()))
@@ -531,7 +560,7 @@ public final class GenerateMessages {
     }
 
     private static String factories(Map<String, Map<String, String>> catalog) {
-        var reference = catalog.get(LANGUAGES.get(0));
+        var reference = catalog.get(DEFAULT_LANGUAGE);
         var sb = new StringBuilder();
         sb.append("// @formatter:off\n// ").append(NOTICE).append("\npackage br.com.wdc.store.i18n;\n\n");
         sb.append("/**\n * One {@link Message} per key of the catalog ({@link StoreMessages}), with a parameter per placeholder, typed by\n");
@@ -581,11 +610,11 @@ public final class GenerateMessages {
         var sb = new StringBuilder();
         sb.append("// ").append(NOTICE).append("\n/* eslint-disable */\n\n");
         sb.append("/** The languages of the catalog, the default first. */\n");
-        sb.append("export const LANGUAGES = [").append(String.join(", ", LANGUAGES.stream().map(GenerateMessages::jsString).toList()))
+        sb.append("export const LANGUAGES = [").append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::jsString).toList()))
                 .append("] as const\n\nexport type Language = (typeof LANGUAGES)[number]\n\n");
-        sb.append("export const DEFAULT_LANGUAGE: Language = ").append(jsString(LANGUAGES.get(0))).append("\n\n");
+        sb.append("export const DEFAULT_LANGUAGE: Language = ").append(jsString(DEFAULT_LANGUAGE)).append("\n\n");
         sb.append("export type MessageKey =\n");
-        var keys = new ArrayList<>(catalog.get(LANGUAGES.get(0)).keySet());
+        var keys = new ArrayList<>(catalog.get(DEFAULT_LANGUAGE).keySet());
         for (int i = 0; i < keys.size(); i++) {
             sb.append("  | ").append(jsString(keys.get(i))).append(i == keys.size() - 1 ? "\n\n" : "\n");
         }
@@ -594,7 +623,7 @@ public final class GenerateMessages {
         sb.append("/** The value of a placeholder: a number, a date or a date-time travels as a string; a message as a message. */\n");
         sb.append("export type MessageArg = string | Message | null | undefined\n\n");
         sb.append("const TEXTS: Record<Language, Record<MessageKey, string>> = {\n");
-        for (var language : LANGUAGES) {
+        for (var language : catalog.keySet()) {
             sb.append("  ").append(jsString(language)).append(": {\n");
             for (var entry : catalog.get(language).entrySet()) {
                 sb.append("    ").append(jsString(entry.getKey())).append(": ").append(jsString(entry.getValue())).append(",\n");
@@ -729,14 +758,14 @@ public final class GenerateMessages {
         sb.append("// ").append(NOTICE).append("\n// ignore_for_file: lines_longer_than_80_chars\n\n");
         sb.append("import '../utils/format_utils.dart' show formatDatePattern;\n\n");
         sb.append("/// The languages of the catalog, the default first.\nconst List<String> languages = [")
-                .append(String.join(", ", LANGUAGES.stream().map(GenerateMessages::dartString).toList())).append("];\n\n");
-        sb.append("const String defaultLanguage = ").append(dartString(LANGUAGES.get(0))).append(";\n\n");
+                .append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::dartString).toList())).append("];\n\n");
+        sb.append("const String defaultLanguage = ").append(dartString(DEFAULT_LANGUAGE)).append(";\n\n");
         sb.append("/// The keys of the catalog.\nabstract final class MessageKeys {\n");
-        for (var key : catalog.get(LANGUAGES.get(0)).keySet()) {
+        for (var key : catalog.get(DEFAULT_LANGUAGE).keySet()) {
             sb.append("  static const String ").append(method(key)).append(" = ").append(dartString(key)).append(";\n");
         }
         sb.append("}\n\nconst Map<String, Map<String, String>> _texts = {\n");
-        for (var language : LANGUAGES) {
+        for (var language : catalog.keySet()) {
             sb.append("  ").append(dartString(language)).append(": {\n");
             for (var entry : catalog.get(language).entrySet()) {
                 sb.append("    ").append(dartString(entry.getKey())).append(": ").append(dartString(entry.getValue())).append(",\n");

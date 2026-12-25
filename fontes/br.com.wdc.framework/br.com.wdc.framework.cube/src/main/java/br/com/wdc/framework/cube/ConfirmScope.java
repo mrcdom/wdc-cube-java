@@ -11,9 +11,9 @@ public final class ConfirmScope<M> extends Scope {
     public static final String CLASS_ID = "5d1c8e3a9f27";
 
     /** The title; {@code null} for the view's own. */
-    public final Prop<M> title = prop();
+    public final Prop<M> title = sealedProp();
     /** What is asked. */
-    public final Prop<M> message = prop();
+    public final Prop<M> message = sealedProp();
 
     /** The answer is yes. */
     public final Event onYes = event(1);

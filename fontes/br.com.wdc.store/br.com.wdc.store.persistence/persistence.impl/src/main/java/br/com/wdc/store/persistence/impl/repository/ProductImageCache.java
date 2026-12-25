@@ -17,7 +17,8 @@ import br.com.wdc.framework.commons.log.Log;
  * <p>
  * {@link ProductRepositoryImpl} fills it only on reads outside a transaction, which see committed data, and drops an
  * image after the commit of the transaction that changed it: dropping it earlier would let a read in between, which
- * still sees the old image, put it back. A delete of products drops them all.
+ * still sees the old image, put it back. A delete of products drops the images of the products it took, by id, and an
+ * image written to no product changes nothing.
  * </p>
  * <p>
  * The images changed here are told to whoever listens ({@link #onChanged}: the mesh between backend instances), and
@@ -63,14 +64,18 @@ public final class ProductImageCache {
 
     /** Drops the image of {@code productId}, changed on another instance. */
     public static void evict(Long productId) {
-        DROPS.incrementAndGet();
-        IMAGES.remove(productId);
+        synchronized (IMAGES) {
+            DROPS.incrementAndGet();
+            IMAGES.remove(productId);
+        }
     }
 
     /** Drops every image. */
     public static void clear() {
-        DROPS.incrementAndGet();
-        IMAGES.clear();
+        synchronized (IMAGES) {
+            DROPS.incrementAndGet();
+            IMAGES.clear();
+        }
     }
 
     static byte[] get(Long productId) {
@@ -82,28 +87,36 @@ public final class ProductImageCache {
         return DROPS.get();
     }
 
-    /** Keeps the image read, unless a drop came after {@code generation} — then what was read may be the old one. */
+    /**
+     * Keeps the image read, unless a drop came after {@code generation} — then what was read may be the old one. The
+     * check and the put go under the lock the drops take, so no old image is ever seen, not even for a moment.
+     */
     static void put(Long productId, byte[] image, long generation) {
-        if (image == null || DROPS.get() != generation) {
+        if (image == null) {
             return;
         }
-        IMAGES.put(productId, image);
-        if (DROPS.get() != generation) {
-            IMAGES.remove(productId, image); // a drop came between the check and the put
+        synchronized (IMAGES) {
+            if (DROPS.get() == generation) {
+                IMAGES.put(productId, image);
+            }
         }
     }
 
     /** The image of {@code productId} changed here. */
     static void changed(Long productId) {
-        DROPS.incrementAndGet();
-        IMAGES.remove(productId);
+        synchronized (IMAGES) {
+            DROPS.incrementAndGet();
+            IMAGES.remove(productId);
+        }
         tell(productId);
     }
 
     /** Every image may have changed here. */
     static void changedAll() {
-        DROPS.incrementAndGet();
-        IMAGES.clear();
+        synchronized (IMAGES) {
+            DROPS.incrementAndGet();
+            IMAGES.clear();
+        }
         tell(null);
     }
 

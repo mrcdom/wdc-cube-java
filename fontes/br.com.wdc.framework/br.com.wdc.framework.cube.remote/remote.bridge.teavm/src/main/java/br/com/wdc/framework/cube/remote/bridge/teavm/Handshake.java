@@ -28,11 +28,22 @@ final class Handshake {
     private Handshake() {
     }
 
-    /** The first message of a connection: {@code {"protocol": 2, "clientKey": "<Base64 SPKI>"}}, nothing else. */
-    static Map<String, Object> hello(String clientKey) {
+    /**
+     * The first message of a connection: {@code {"requestId", "clientKey", "protocol": 2, "path",
+     * "newPage"}}, nothing else.
+     *
+     * @param lastAnswered the last request the page saw answered, {@code -1} when none
+     * @param newPage whether no handshake of the page was answered yet: none of its requests went out
+     * @param path the page's address (its hash, without {@code #})
+     * @param clientKey the ephemeral P-256 public key, Base64 SubjectPublicKeyInfo
+     */
+    static Map<String, Object> hello(long lastAnswered, boolean newPage, String path, String clientKey) {
         var message = new LinkedHashMap<String, Object>();
-        message.put("protocol", PROTOCOL);
+        message.put("requestId", lastAnswered);
         message.put("clientKey", clientKey);
+        message.put("protocol", PROTOCOL);
+        message.put("path", path != null ? path : "");
+        message.put("newPage", newPage);
         return message;
     }
 
@@ -42,10 +53,15 @@ final class Handshake {
             return Answer.REFUSED;
         }
         if (message.get("protocol") instanceof Number version && version.doubleValue() == PROTOCOL
-                && serverKey(message) != null) {
+                && serverKey(message) != null && message.get("requestId") instanceof Number) {
             return Answer.ACCEPTED;
         }
         return Answer.UNEXPECTED;
+    }
+
+    /** The last request the host says it ran ({@code requestId}), or {@code -1} when the message names none. */
+    static long answeredRequestId(Map<String, Object> message) {
+        return message.get("requestId") instanceof Number n ? n.longValue() : -1L;
     }
 
     /** The host's public key (Base64 SPKI) in an accepted answer, or {@code null}. */

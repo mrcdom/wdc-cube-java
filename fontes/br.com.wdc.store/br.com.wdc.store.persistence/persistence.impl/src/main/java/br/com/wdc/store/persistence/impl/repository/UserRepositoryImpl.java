@@ -2,7 +2,9 @@ package br.com.wdc.store.persistence.impl.repository;
 
 import static br.com.wdc.framework.domain.repository.Repository.changed;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_USER;
+import static br.com.wdc.store.persistence.impl.scheme.tables.EnPersistentLogin.EN_PERSISTENT_LOGIN;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
+import static br.com.wdc.store.persistence.impl.scheme.tables.EnUserSession.EN_USER_SESSION;
 
 import java.util.Arrays;
 import java.util.List;
@@ -13,14 +15,16 @@ import org.jooq.SortField;
 import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
+import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.framework.domain.security.PasswordVerifiers;
+import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.framework.api.security.ScramVerifier;
 import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
+import br.com.wdc.store.domain.user.LoginKey;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
@@ -88,6 +92,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
     @Override
     public boolean insert(User user) {
         requireVerifier(user.password());
+        requireLoginThatSignsIn(user.userName());
         var dsl = dsl();
 
         if (user.id() == null) {
@@ -99,7 +104,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
         if (user.userName() != null) {
             step.set(EN_USER.USERNAME, user.userName());
-            step.set(EN_USER.USERNAME_KEY, loginKey(user.userName()));
+            step.set(EN_USER.USERNAME_KEY, LoginKey.of(user.userName()));
         }
         if (user.password() != null) {
             step.set(EN_USER.PASSWORD, user.password());
@@ -115,15 +120,6 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
     }
 
     /**
-     * The login as it is unique: trimmed, in lower case ({@code EN_USER.USERNAME_KEY}, under a unique constraint).
-     * "Admin" and "admin " are the same login — a second one is refused as taken — and a sign-in finds the user by it.
-     */
-    public static String loginKey(String userName) {
-        return userName.trim()
-                .toLowerCase(Locale.ROOT);
-    }
-
-    /**
      * What a user's sessions stand on — the login, the roles and the password's verifier — as one digest (SHA-256,
      * Base64): it changes when any of them does, and a password written again gets a new salt, so even the same password
      * changes it. It never leaves the server.
@@ -132,8 +128,11 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         try {
             var digest = java.security.MessageDigest.getInstance("SHA-256");
             for (var part : new String[] { userName, roles, verifier }) {
-                digest.update((part == null ? "" : part).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                digest.update((byte) 0);
+                // each part with its length: a login that ends as another's roles begin gives another digest, whatever
+                // characters they hold
+                var bytes = (part == null ? "" : part).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                digest.update((bytes.length + ":").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                digest.update(bytes);
             }
             return java.util.Base64.getEncoder()
                     .encodeToString(digest.digest());
@@ -152,12 +151,23 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
     }
 
     /**
+     * A login longer than {@value LoginKey#MAX_LENGTH} characters, or whose key ({@link LoginKey#of}, which a few letters make
+     * longer than the login) is, is refused where it would be written.
+     */
+    private static void requireLoginThatSignsIn(String userName) {
+        if (userName != null
+                && (userName.length() > LoginKey.MAX_LENGTH || LoginKey.of(userName).length() > LoginKey.MAX_LENGTH)) {
+            throw new InvalidRequestException("The login is longer than " + LoginKey.MAX_LENGTH + " characters");
+        }
+    }
+
+    /**
      * {@code EN_USER.PASSWORD} holds verifiers ({@link PasswordVerifiers}), never a password: whoever writes one here
      * has already turned the password into its verifier (the REST API does it for its clients).
      */
     private static void requireVerifier(String password) {
         if (password != null && ScramVerifier.parse(password) == null) {
-            throw new InvalidRequestException("the password must be stored as its verifier");
+            throw new InvalidRequestException("The password is stored as its SCRAM verifier, never as it is typed");
         }
     }
 
@@ -172,7 +182,9 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         }
 
         if (projection == null) {
-            projection = this.newProjection();
+            // the password too: a read's default leaves it out, but an update that carries one means to write it
+            projection = this.newProjection()
+                    .withPassword(ProjectionValues.INSTANCE.str);
             if (oldBean == null) {
                 oldBean = new User(); // neither a projection nor the old state: the fields with a value
             }
@@ -187,8 +199,9 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         boolean sessionsStale = false;
 
         if (changed(newBean, oldBean, projection, u -> u.userName())) {
+            requireLoginThatSignsIn(newBean.userName());
             step.set(EN_USER.USERNAME, newBean.userName());
-            step.set(EN_USER.USERNAME_KEY, newBean.userName() == null ? null : loginKey(newBean.userName()));
+            step.set(EN_USER.USERNAME_KEY, newBean.userName() == null ? null : LoginKey.of(newBean.userName()));
             hasChanges = true;
             sessionsStale = true;
         }
@@ -232,24 +245,28 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
     @Override
     public int delete(UserCriteria criteria) {
-        // The field always exists; what matters is whether it is set. Without this guard, empty criteria would
-        // translate to noCondition() and the DELETE would wipe the whole table.
-        if (criteria == null || !criteria.hasUserId()) {
-            throw new InvalidRequestException("delete of User without the key (id)");
-        }
+        requireFilter("User", criteria);
 
         var dsl = dsl();
         var condition = applyConditions(EN_USER, criteria);
-        var userIds = dsl.select(EN_USER.ID)
+        var users = DSL.select(EN_USER.ID)
                 .from(EN_USER)
-                .where(condition)
-                .fetch(EN_USER.ID);
-        var deleted = dsl.deleteFrom(EN_USER)
+                .where(condition);
+        // what refers to the user goes before it: its sessions are ended first, as on a change (the copies held in
+        // memory and the remote views signed in as the user too, not only the rows), then whatever rows are left of
+        // them and of its persistent sign-ins
+        dsl.fetch(users)
+                .getValues(EN_USER.ID)
+                .forEach(UserRepositoryImpl::endSessionsOf);
+        dsl.deleteFrom(EN_USER_SESSION)
+                .where(EN_USER_SESSION.USERID.in(users))
+                .execute();
+        dsl.deleteFrom(EN_PERSISTENT_LOGIN)
+                .where(EN_PERSISTENT_LOGIN.USERID.in(users))
+                .execute();
+        return dsl.deleteFrom(EN_USER)
                 .where(condition)
                 .execute();
-        // a deleted user's sessions end with the user
-        userIds.forEach(UserRepositoryImpl::endSessionsOf);
-        return deleted;
     }
 
     @Override

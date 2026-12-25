@@ -6,7 +6,7 @@ This document explains how to create a new view in the TeaVM thin client of the 
 
 A view in this shell is a thin adapter that:
 
-1. Receives its scope from the server over WebSocket (JSON → `ViewScope`)
+1. Receives its scope from the server over WebSocket (JSON → `ViewBinding`)
 2. Adapts that JSON into the presentation `Scope` type and hands it to a **shared view** from `teavm.commons`, which renders the virtual tree (`VNode`)
 3. Emits interaction events back to the server (`setFormField` + `submit`)
 
@@ -156,7 +156,7 @@ import java.util.List;
 import java.util.Map;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
-import br.com.wdc.framework.cube.remote.bridge.teavm.ViewScope;
+import br.com.wdc.framework.cube.remote.bridge.teavm.ViewBinding;
 import br.com.wdc.store.presentation.presenter.restricted.wishlist.WishlistScope;
 import br.com.wdc.store.presentation.presenter.restricted.wishlist.structs.WishlistItem;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
@@ -196,13 +196,13 @@ public class WishlistView extends AbstractRemoteView {
 
     // 5. JSON → scope adaptation
     private WishlistScope adaptScope() {
-        ViewScope scope = scope();
+        ViewBinding scope = scope();
         adaptedScope.error.set(getError("error"));   // {"code": ..., "message": {"key": ..., "args": {...}}} → ScopeError<Message>
         adaptedScope.items.set(getItems(scope));
         return adaptedScope;
     }
 
-    private List<WishlistItem> getItems(ViewScope scope) {
+    private List<WishlistItem> getItems(ViewBinding scope) {
         var result = new ArrayList<WishlistItem>();
         if (scope.getValues().get("items") instanceof List<?> list) {
             for (var entry : list) {
@@ -257,13 +257,13 @@ Host (Scope)                          Shell (View)
 └──────────────────────┘              └──────────────────────┘
 ```
 
-On the host, `RemoteViewImpl::forScope` (used by `RemoteApplicationSupport.viewOf` for every scope) reads the scope's `CLASS_ID` and uses it as the classId of the remote view and of the skeleton.
+On the host, `RemoteViewImpl::forScope` (used by `RemoteApplicationSupport.viewOf` for every scope) reads the scope's `CLASS_ID` and uses it as the classId of the remote view.
 
-When the host sends a JSON scope with that ID, the `ScopeCoordinator` looks up the registered factory, instantiates the view (if new) and delivers its values via `ViewScope`.
+When the host sends a JSON scope with that ID, the `ScopeCoordinator` looks up the registered factory, instantiates the view (if new) and delivers its values via `ViewBinding`.
 
-### ViewScope — Reading the Scope
+### ViewBinding — Reading the Scope
 
-`ViewScope` (`br.com.wdc.framework.cube.remote.bridge.teavm`) is a wrapper over the `Map<String, Object>` received from the server. Available methods:
+`ViewBinding` (`br.com.wdc.framework.cube.remote.bridge.teavm`) is a wrapper over the `Map<String, Object>` received from the server. Available methods:
 
 | Method | Returns | Use |
 |--------|---------|-----|
@@ -279,7 +279,7 @@ A message of the presenter (`{"key": ..., "args": {...}}` on the wire) is read w
 
 ### Child views
 
-A segment or list row with a scope of its own goes out as a view id: a `Prop<XxxScope>` field as `"<field>ViewId"`, a `Prop<List<XxxRowScope>>` as `"<field>ViewIds"`. The parent gets the child's element with `getChildViewElement(vsid)` and mounts it with `VNode.slot(element)` — see `RootView` (`contentViewId`) and `CartView` (`rowsViewIds`).
+A segment or list row with a scope of its own goes out as a view id: a `Prop<XxxScope>` field as `"<field>ViewId"`, a `ScopesProp<XxxRowScope>` (declared with `scopes()`) as `"<field>ViewIds"`. The parent gets the child's element with `getChildViewElement(vsid)` and mounts it with `VNode.slot(element)` — see `RootView` (`contentViewId`) and `CartView` (`rowsViewIds`).
 
 ### submit() and setFormField() — Emitting Events
 
@@ -292,7 +292,7 @@ setFormField("p.itemId", itemId);
 submit(ON_REMOVE_ITEM);  // Presenter receives formData with the fields
 ```
 
-The scope's event states its code and how to read the field, and the Presenter binds it; the scope's skeleton (`scope.skeleton(CLASS_ID)`) dispatches:
+The scope's event states its code and how to read the field, and the Presenter binds it; the scope dispatches it (`scope.dispatch(code, formData)`):
 
 ```java
 // WishlistScope

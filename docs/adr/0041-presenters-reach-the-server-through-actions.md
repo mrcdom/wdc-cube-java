@@ -1,7 +1,7 @@
 # 0041. Presenters reach the server through actions
 
 - **Date:** 2026-12-18
-- **Status:** Accepted; supersedes [0006](0006-access-control-at-the-rest-boundary.md), [0010](0010-client-driven-remote-transactions.md), [0031](0031-remote-transaction-owned-by-user-and-client.md) and [0033](0033-one-remote-transaction-per-user-at-a-time.md); amends [0007](0007-resource-calls-named-by-http-verbs.md) (calls become actions), [0032](0032-a-call-is-carried-out-once.md) (the id names an action call) and [0035](0035-a-remote-view-follows-its-user.md) (a remote view follows its user through its session)
+- **Status:** Accepted; supersedes [0006](0006-access-control-at-the-rest-boundary.md), [0010](0010-client-driven-remote-transactions.md), [0031](0031-remote-transaction-owned-by-user-and-client.md) and [0033](0033-one-remote-transaction-per-user-at-a-time.md); amends [0007](0007-resource-calls-named-by-http-verbs.md) (calls become actions), [0032](0032-a-call-is-carried-out-once.md) (the id names an action call) and [0035](0035-a-remote-view-follows-its-user.md) (a remote view follows its user through its session); its parts on `RUN`, the `remote` and the recording registry are superseded by [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) (an action declares its contract, and the application holds what runs it)
 
 ## Context
 

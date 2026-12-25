@@ -27,38 +27,43 @@ import com.codename1.ui.CN;
  * </p>
  *
  * <p>
- * Threads: the WebSocket's callbacks and the reconnection timer run on background threads; what the shell reads
- * (the scope map, the client storage, the saved address, the messages that wait) changes only on the EDT. A server
- * message is parsed where it arrives, then applied and handed to the shell ({@link Listener#onPush}) in one EDT
- * task.
+ * Threads: the WebSocket's callbacks and the timers run on background threads; what the shell reads (the scope map,
+ * the client storage, the saved address) and the queue of requests change only on the EDT. A server message is
+ * parsed where it arrives, then applied and handed to the shell ({@link Listener#onPush}) in one EDT task.
  * </p>
  *
  * <p>
- * Each connection starts with the handshake of protocol {@value #PROTOCOL} ({@link Cn1Crypto}): the first message
- * is {@code {"protocol":2,"clientKey":…}} and nothing else goes out until the host answers with its
- * {@code serverKey}; both ends then hold the connection's AES-256 key, which ciphers the storage values and
- * sensitive parameters (e.g. the password). Messages submitted meanwhile wait, and go out after the bootstrap
- * message. A host that refuses the version ({@code unsupported-protocol}, close {@value #CLOSE_UNSUPPORTED_PROTOCOL})
- * leaves the session out of date: nothing more is sent and the shell is told ({@code onOutdated}).
+ * The wire is the remote protocol, version {@value #PROTOCOL} ({@code conformance/README.md} of the remote
+ * framework). The page's requests are numbered from {@code 0} and wait in a {@link RequestQueue} until the host says
+ * it ran them. Each connection starts with the handshake ({@link Cn1Crypto}): {@code {"requestId": <last answered>,
+ * "newPage", "path", "clientKey", "protocol": 2}}, and nothing else goes out until the host answers with
+ * its {@code serverKey}; both ends then hold the connection's AES-256 key, which ciphers the storage values and
+ * sensitive parameters (e.g. the password). Right after the answer the first message goes, with the client storage:
+ * the requests from the first one the host did not run — the page's start (event {@code -1} of the browser, with the
+ * saved address) the first time —, or the keep-alive (event {@code 2} of the browser) when none waits. A host that
+ * refuses the version ({@code unsupported-protocol}, close {@value #CLOSE_UNSUPPORTED_PROTOCOL}) leaves the session
+ * out of date: nothing more is sent and the shell is told ({@code onOutdated}).
  * </p>
  *
  * <p>
  * A connection that drops is opened again, after {@code min(2000·n, 120000)} ms for the n-th attempt in a row, on
- * the same session: the host resends every scope. A close {@value #CLOSE_SESSION_INVALID} (the session is gone)
- * first asks for a new session id, and the shell drops the views of the old one ({@link ConnectionListener}).
+ * the same session; the count starts again once the host answers past a handshake. A close
+ * {@value #CLOSE_SESSION_INVALID} (the session is gone) starts a new page: a new session id, and the shell drops the
+ * views of the old one ({@link ConnectionListener}); refused again before the host answered a handshake, the session
+ * is out of date instead.
  * </p>
  *
  * <p>
- * Once the handshake is done, the keep-alive ({@code {"ping":true}}) goes every {@link #PING_INTERVAL_MS}: the server
- * extends the session's life and answers with the views it released ({@code releasedViews}) and, now and then, the
- * snapshot of every live one ({@code activeViews}), which the shell reconciles with the views it has mounted.
+ * Once the handshake is answered, the keep-alive goes every {@link #KEEP_ALIVE_INTERVAL_MS}: the server extends the
+ * session's life and answers with the views it released ({@code releasedViews}), which the shell reconciles with the
+ * views it has mounted.
  * </p>
  *
  * <p>
- * A navigation whose loads are still pending (§9.3) is held ({@link NavigationHold}): its message and those after it
- * are applied together, in one EDT task, once the last load is answered or a second passed — the user sees the screen
- * they were on, then the new one with its data. When the connection drops, what is held is applied (it arrived whole,
- * and the reconnection writes every scope again); when the session stops for good, it is dropped.
+ * A navigation whose loads are still pending is held ({@link NavigationHold}): its message and those after it are
+ * applied together, in one EDT task, once the last load is answered or a second passed — the user sees the screen
+ * they were on, then the new one with its data. When the connection drops, what is held is applied (it arrived whole);
+ * when the session stops for good, it is dropped.
  * </p>
  */
 public final class BridgeSession {
@@ -66,11 +71,15 @@ public final class BridgeSession {
     /** BrowserPresenter's vsid (root of the navigation tree). */
     public static final String BROWSER_VSID = "7b32e816a191:0";
 
+    /** The browser's codes: the page's start, the keep-alive. */
+    private static final int START = -1;
+    private static final int KEEP_ALIVE = 2;
+
     /** Preference (client-only) with the last navigated path, to restore the screen on reopening. */
     private static final String INTENT_PREF = "wdc.lastIntent";
 
     /** How often the keep-alive goes to the server. */
-    private static final long PING_INTERVAL_MS = 15000L;
+    private static final long KEEP_ALIVE_INTERVAL_MS = 15000L;
 
     /** Connection and response timeout of {@code /api/session/init}. */
     private static final int SESSION_INIT_TIMEOUT_MS = 10000;
@@ -78,7 +87,7 @@ public final class BridgeSession {
     /** The version of the remote protocol this client speaks. */
     public static final int PROTOCOL = 2;
 
-    /** The key that marks a scope sent as a patch (docs/bridge-skeleton-protocol.md §11). */
+    /** The key that marks a scope sent as a patch. */
     static final String PATCH = "~";
 
     /** Close code of a host that does not speak {@link #PROTOCOL}. */
@@ -106,8 +115,8 @@ public final class BridgeSession {
      * Push notification — on the EDT, with the vsids of the views <b>received</b> (dirty on the server),
      * <b>released</b> in this push, and the server's snapshot of every <b>active</b> view ({@code null} when the
      * message has none). The scopes of the released views and of those out of the snapshot are still in the map: the
-     * shell drops ({@link #forget}) those it does not have mounted (spec §12). Each push passes its own lists (no
-     * shared state), so bursts of pushes do not overwrite each other.
+     * shell drops ({@link #forget}) those it does not have mounted. Each push passes its own lists (no shared state),
+     * so bursts of pushes do not overwrite each other.
      */
     public interface Listener {
         void onPush(List<String> received, List<String> released, List<String> active);
@@ -122,27 +131,31 @@ public final class BridgeSession {
      */
     private final Runnable onOutdated;
     private final ConnectionListener connectionListener;
-    /** Consecutive failed attempts; back to 0 when a handshake is answered. */
+    /** Consecutive failed attempts; back to 0 when the host answers past a handshake. */
     private int attempts;
     private Timer retry;
 
     private final Map<String, Map<String, Object>> scopes = new HashMap<>();
     private final Cn1ClientStorage clientStorage = new Cn1ClientStorage();
+    /** The page's requests (EDT). */
+    private final RequestQueue queue = new RequestQueue();
     /** The current connection; {@code null} between a drop and the next attempt. */
     private volatile WebSocket ws;
     private volatile String appId;
-    /** This connection's key agreement, until the host answers it. */
+    /** This connection's key agreement, until the host answers it (EDT). */
     private Cn1Crypto.Handshake handshake;
-    /** The connection key; {@code null} until the handshake is answered. */
-    private volatile Cn1Crypto crypto;
-    /** Whether the bootstrap message went out (EDT): until then, submitted messages wait in {@link #pending}. */
-    private volatile boolean ready;
-    /** Messages that wait for a connection (EDT): submitted before the bootstrap message, or whose send failed. */
-    private final List<Map<String, Object>> pending = new ArrayList<>();
+    /** The connection key; {@code null} until the handshake is answered (EDT). */
+    private Cn1Crypto crypto;
+    /** Whether the handshake went out on the current connection, and whether the host answered it (EDT). */
+    private boolean helloSent;
+    private boolean helloAnswered;
+    /** Whether the next message goes with the client storage: the first after an answered handshake (EDT). */
+    private boolean storageDue;
+    /** Whether the page started again for a refused session (4001) and no handshake was answered since. */
+    private boolean reloadedForSession;
     private volatile boolean outdated;
     private volatile boolean replaced;
     private String uri = "";
-    private long requestCounter = 0;
     private Timer pinger;
     /** A navigation held while its loads are pending (EDT): each message with the key that deciphers its storage. */
     private final NavigationHold<Received> hold = new NavigationHold<>(BridgeSession::scheduleOnEdt,
@@ -167,10 +180,23 @@ public final class BridgeSession {
         this.connectionListener = connectionListener;
     }
 
-    /** Blocking (call off the EDT): performs session/init and opens the WebSocket. */
+    /** Blocking (call off the EDT): performs session/init, queues the page's start and opens the WebSocket. */
     public void connect() {
         appId = newSessionId();
+        CN.callSeriallyAndWait(this::queueStart);
         openSocket();
+    }
+
+    /**
+     * The page's start (event {@code -1} of the browser), at the saved address — the last screen — or the start; it
+     * goes once the host answers the handshake (EDT).
+     */
+    private void queueStart() {
+        String savedPath = Preferences.get(INTENT_PREF, "");
+        uri = savedPath != null && !savedPath.isEmpty() ? savedPath : "/";
+        Map<String, Object> browserForm = new HashMap<>();
+        browserForm.put("p.path", uri);
+        queue.add(BROWSER_VSID, START, browserForm);
     }
 
     /** Asks the host for a new session id ({@code GET /api/session/init}); blocking. */
@@ -200,60 +226,71 @@ public final class BridgeSession {
     /** Opens a connection on the current session id; its handshake comes first. */
     private void openSocket() {
         WebSocket socket = WebSocket.build(wsBase + "/dispatcher/" + appId)
-                .onConnect(w -> sendHandshake(w))
+                .onConnect(w -> CN.callSerially(() -> sendHandshake(w)))
                 .onTextMessage((w, msg) -> {
                     if (w != ws) {
                         return; // a connection a newer one replaced
                     }
-                    if (crypto == null) {
-                        handleHandshakeAnswer(w, msg);
-                    } else {
-                        handleMessage(msg);
+                    final Map<String, Object> resp;
+                    try {
+                        resp = parse(msg);
+                    } catch (RuntimeException malformed) {
+                        return; // malformed message — ignored; the previous scopes remain
                     }
+                    CN.callSerially(() -> receive(w, resp));
                 })
-                .onClose((w, code, reason) -> {
-                    if (w != ws) {
-                        return;
+                .onClose((w, code, reason) -> CN.callSerially(() -> closed(w, code)))
+                .onError((w, ex) -> CN.callSerially(() -> {
+                    if (w == ws) {
+                        stopPinging();
+                        scheduleReconnect(false);
                     }
-                    stopPinging();
-                    if (code == CLOSE_UNSUPPORTED_PROTOCOL) {
-                        markOutdated();
-                    } else if (code == CLOSE_SESSION_REPLACED) {
-                        replaced = true;
-                        markOutdated();
-                    } else {
-                        scheduleReconnect(code == CLOSE_SESSION_INVALID);
-                    }
-                })
-                .onError((w, ex) -> {
-                    if (w != ws) {
-                        return;
-                    }
-                    stopPinging();
-                    scheduleReconnect(false);
-                });
+                }));
         ws = socket; // before connecting: the callbacks only listen to the current connection
         socket.connect();
     }
 
+    /** The connection closed (EDT). */
+    private void closed(WebSocket w, int code) {
+        if (w != ws) {
+            return;
+        }
+        stopPinging();
+        if (code == CLOSE_UNSUPPORTED_PROTOCOL) {
+            markOutdated();
+        } else if (code == CLOSE_SESSION_REPLACED) {
+            replaced = true;
+            markOutdated();
+        } else if (code == CLOSE_SESSION_INVALID && reloadedForSession) {
+            // refused again before the host answered a handshake: out of date, instead of starting over forever
+            markOutdated();
+        } else if (code == CLOSE_SESSION_INVALID) {
+            reloadedForSession = true;
+            scheduleReconnect(true);
+        } else {
+            scheduleReconnect(false);
+        }
+    }
+
     /**
-     * After a dropped connection: waits {@code min(2000·n, 120000)} ms and opens another, with a new session id
-     * first when the host no longer has this one. Once per dropped connection.
+     * After a dropped connection (EDT): waits {@code min(2000·n, 120000)} ms and opens another, with a new page on a
+     * new session id first when the host no longer has this one. Once per dropped connection.
      */
     private synchronized void scheduleReconnect(final boolean newSession) {
         if (outdated || retry != null) {
             return;
         }
-        ready = false; // first: from here on, what is submitted waits for the next connection
-        ws = null;
+        ws = null; // first: from here on, what is submitted waits for the next connection
         crypto = null;
+        handshake = null;
+        helloSent = false;
+        helloAnswered = false;
+        storageDue = false;
         attempts++;
         final int attempt = attempts;
         final long delay = Math.min(2000L * attempt, 120000L);
-        CN.callSerially(() -> {
-            hold.release(); // after the messages already on their way to the EDT
-            connectionListener.onDisconnected(attempt, delay);
-        });
+        hold.release(); // after the messages already on their way to the EDT
+        connectionListener.onDisconnected(attempt, delay);
         retry = new Timer();
         retry.schedule(new TimerTask() {
             @Override
@@ -264,92 +301,133 @@ public final class BridgeSession {
                 try {
                     if (newSession) {
                         appId = newSessionId();
-                        // The old session's scopes go before the new connection opens, so none of its pushes is wiped
+                        // The old session's scopes go before the new connection opens, so none of its pushes is wiped;
+                        // the page starts again, its requests counted from the start
                         CN.callSeriallyAndWait(() -> {
                             scopes.clear();
+                            queue.reset();
+                            queueStart();
                             connectionListener.onSessionReplaced();
                         });
                     }
                     openSocket();
                 } catch (RuntimeException failed) {
-                    scheduleReconnect(newSession);
+                    CN.callSerially(() -> scheduleReconnect(newSession));
                 }
             }
         }, delay);
     }
 
-    /** The first message of the connection: this client's version and ephemeral key, and nothing else. */
+    /** The first message of the connection (EDT): the last request answered, the version and an ephemeral key. */
     private void sendHandshake(WebSocket w) {
+        if (w != ws || outdated) {
+            return;
+        }
         stopPinging();
-        ready = false;
         crypto = null;
+        helloAnswered = false;
+        storageDue = false;
         handshake = Cn1Crypto.newHandshake();
-        Map<String, Object> hello = new HashMap<>();
-        hello.put("protocol", PROTOCOL);
-        hello.put("clientKey", handshake.clientKey());
-        w.send(JSONParser.mapToJson(hello));
+        if (trySend(w, JSONParser.mapToJson(queue.hello(uri, handshake.clientKey(), PROTOCOL)))) {
+            helloSent = true;
+        }
     }
 
     /**
-     * The host's answer to the handshake: its key, from which the connection key is derived; then (on the EDT) the
-     * bootstrap message, the messages that waited, and the keep-alive. A refusal of the version leaves the session
-     * out of date; any other answer closes the connection.
+     * A server message (EDT): the answer to the handshake brings the host's key, from which the connection key is
+     * derived, and the last request the host ran; each message drops the requests it answers, and is applied — or
+     * held with a pending navigation —; then what waits goes out. A refusal of the version leaves the session out of
+     * date.
      */
-    private void handleHandshakeAnswer(WebSocket w, String msg) {
-        Map<String, Object> answer;
-        try {
-            answer = parse(msg);
-        } catch (Exception e) {
-            answer = new HashMap<>();
-        }
-        if ("unsupported-protocol".equals(str(answer.get("error")))) {
-            markOutdated();
+    private void receive(WebSocket w, Map<String, Object> resp) {
+        if (w != ws || outdated) {
             return;
         }
-        Object serverKey = answer.get("serverKey");
-        final Cn1Crypto agreed;
-        try {
-            if (!(serverKey instanceof String) || handshake == null) {
-                throw new IllegalArgumentException("not a handshake answer");
-            }
-            agreed = handshake.agree((String) serverKey, appId);
-        } catch (Exception e) {
+        Object serverKey = resp.get("serverKey");
+        // the first message on the socket answers the hello: one that is no such answer (no key, another version, no
+        // request id) comes from no host this client can talk to, and the connection goes
+        if (helloSent && !helloAnswered && !"unsupported-protocol".equals(str(resp.get("error")))
+                && !answersHandshake(resp)) {
+            scheduleReconnect(false);
             w.close();
             return;
-        } finally {
-            handshake = null;
         }
-        crypto = agreed;
-        attempts = 0;
-        CN.callSerially(() -> {
-            if (outdated || ws != w) {
-                return; // the connection dropped meanwhile: the next one does its own handshake
-            }
-            if (!trySend(w, bootstrapMessage(agreed))) {
+        // the connection is back once the host answers past the handshake: a session it could not make closes the
+        // connection after the handshake's answer (1011), and the next attempt waits longer
+        if (attempts > 0 && serverKey == null) {
+            attempts = 0;
+        }
+        if ("unsupported-protocol".equals(str(resp.get("error")))) {
+            markOutdated();
+            w.close();
+            return;
+        }
+        if (serverKey instanceof String && handshake != null) {
+            try {
+                crypto = handshake.agree((String) serverKey, appId);
+                storageDue = true;
+            } catch (Exception e) {
+                w.close();
                 return;
+            } finally {
+                handshake = null;
             }
-            ready = true;
-            while (!pending.isEmpty() && trySend(w, pending.get(0), agreed)) {
-                pending.remove(0);
-            }
+        }
+        long requestId = resp.get("requestId") instanceof Number ? ((Number) resp.get("requestId")).longValue() : -1;
+        if (helloSent && !helloAnswered) {
+            helloAnswered = true;
+            reloadedForSession = false;
+            queue.handshakeAnswered(requestId);
             startPinging();
-        });
+        } else {
+            queue.answered(requestId);
+        }
+        hold.offer(new Received(resp, crypto), NavigationHold.isPending(resp), NavigationHold.isNavigation(resp));
+        flush(w);
     }
 
-    /** The host does not speak this client's protocol: nothing more goes out, and the shell is told once. */
+    /** Whether a message answers the hello: the host's key, this client's version and the last request it ran. */
+    static boolean answersHandshake(Map<String, Object> resp) {
+        Object serverKey = resp.get("serverKey");
+        Object version = resp.get("protocol");
+        return serverKey instanceof String && ((String) serverKey).length() > 0 && version instanceof Number
+                && ((Number) version).intValue() == PROTOCOL && resp.get("requestId") instanceof Number;
+    }
+
+    /** Sends what waits (EDT): the first message after the handshake goes even with nothing queued. */
+    private void flush(WebSocket w) {
+        if (w == null || w != ws || !helloAnswered || outdated || crypto == null) {
+            return;
+        }
+        if (storageDue && !queue.hasUnsent()) {
+            queue.add(BROWSER_VSID, KEEP_ALIVE, null);
+        }
+        Map<String, Object> msg = queue.next();
+        if (msg == null) {
+            return;
+        }
+        if (storageDue) {
+            storageDue = false;
+            Map<String, Object> storage = clientStorage.bootstrap(crypto);
+            if (!storage.isEmpty()) {
+                msg.put("storage", storage);
+            }
+        }
+        // a message that does not go out stays in the queue: the next handshake's answer sends it again
+        trySend(w, msg, crypto);
+    }
+
+    /** The host does not speak this client's protocol: nothing more goes out, and the shell is told once (EDT). */
     private void markOutdated() {
         if (outdated) {
             return;
         }
         outdated = true;
         stopPinging();
-        CN.callSerially(() -> {
-            pending.clear();
-            hold.drop();
-            if (onOutdated != null) {
-                onOutdated.run();
-            }
-        });
+        hold.drop();
+        if (onOutdated != null) {
+            onOutdated.run();
+        }
     }
 
     /**
@@ -365,7 +443,7 @@ public final class BridgeSession {
         return replaced;
     }
 
-    /** Sends the keep-alive on the EDT, like every other message, while the socket is open. */
+    /** Sends the keep-alive (event {@value #KEEP_ALIVE} of the browser) on the EDT, while the connection is open. */
     private synchronized void startPinging() {
         stopPinging();
         pinger = new Timer();
@@ -373,12 +451,12 @@ public final class BridgeSession {
             @Override
             public void run() {
                 CN.callSerially(() -> {
-                    if (ready && !outdated) {
-                        trySend(ws, "{\"ping\":true}");
+                    if (helloAnswered && !outdated) {
+                        submit(BROWSER_VSID, KEEP_ALIVE, null);
                     }
                 });
             }
-        }, PING_INTERVAL_MS, PING_INTERVAL_MS);
+        }, KEEP_ALIVE_INTERVAL_MS, KEEP_ALIVE_INTERVAL_MS);
     }
 
     private synchronized void stopPinging() {
@@ -386,42 +464,6 @@ public final class BridgeSession {
             pinger.cancel();
             pinger = null;
         }
-    }
-
-    /**
-     * The bootstrap message, the first after the handshake: the client storage (ciphered with the connection key)
-     * for the server to populate the scopes.
-     */
-    private String bootstrapMessage(Cn1Crypto key) {
-        Map<String, Object> boot = new HashMap<>();
-        boot.put("event", new ArrayList<>());
-        Map<String, Object> storage = clientStorage.bootstrap(key);
-        if (!storage.isEmpty()) {
-            boot.put("storage", storage);
-        }
-        // Restores the last screen: resends the saved path as the browser's p.path (createApp → safeGo).
-        String savedPath = Preferences.get(INTENT_PREF, "");
-        if (savedPath != null && !savedPath.isEmpty()) {
-            Map<String, Object> browserForm = new HashMap<>();
-            browserForm.put("p.path", savedPath);
-            boot.put(BROWSER_VSID, browserForm);
-        }
-        return JSONParser.mapToJson(boot);
-    }
-
-    /**
-     * A server message (on the WebSocket's thread): parsed here, then, on the EDT, applied — the scopes, the address and
-     * the storage delta — in the same task that hands it to the shell, or held with a pending navigation.
-     */
-    private void handleMessage(String msg) {
-        final Map<String, Object> resp;
-        try {
-            resp = parse(msg);
-        } catch (RuntimeException malformed) {
-            return; // malformed message — ignored; the previous scopes remain
-        }
-        final Received received = new Received(resp, crypto);
-        CN.callSerially(() -> hold.offer(received, NavigationHold.isPending(resp), NavigationHold.isNavigation(resp)));
     }
 
     /** Runs a task on the EDT after a delay; what it returns cancels it. */
@@ -533,7 +575,7 @@ public final class BridgeSession {
 
     /**
      * Applies the server's storage deltas: deciphers the values with the connection key and stores them, or removes
-     * the key when the value is {@code null} or empty (spec §14).
+     * the key when the value is {@code null} or empty.
      */
     static void applyStorageDelta(Object storageObj, Cn1Crypto key, Cn1ClientStorage clientStorage) {
         if (!(storageObj instanceof Map)) {
@@ -611,23 +653,15 @@ public final class BridgeSession {
     }
 
     /**
-     * Submits an event to the server (on the EDT); while there is no connection to send it on (before the bootstrap
-     * message, or once the connection dropped), it waits.
+     * Submits an event to the server (on the EDT): it waits in the queue until a connection takes it, and until the host
+     * says it ran it.
      */
     public void submit(String vsid, int eventCode, Map<String, Object> form) {
         if (outdated) {
             return;
         }
-        long id = ++requestCounter;
-        Map<String, Object> msg = new HashMap<>();
-        msg.put("requestId", id);
-        List<String> ev = new ArrayList<>();
-        ev.add(vsid + ":" + eventCode);
-        msg.put("event", ev);
-        msg.put(vsid, form != null ? form : new HashMap<>());
-        if (!ready || !trySend(ws, msg, crypto)) {
-            pending.add(msg); // goes out on the next connection, after its bootstrap message
-        }
+        queue.add(vsid, eventCode, form);
+        flush(ws);
     }
 
     /** Sends a message on {@code w}, its secrets ciphered with {@code key}; {@code false} when it did not go out. */
@@ -678,8 +712,8 @@ public final class BridgeSession {
     // -- util --
 
     /**
-     * Parses a JSON object keeping its {@code null} values: a {@code null} in a storage delta removes the key (spec
-     * §14), and Codename One's parser drops them unless asked to keep them.
+     * Parses a JSON object keeping its {@code null} values: a {@code null} in a storage delta removes the key, and
+     * Codename One's parser drops them unless asked to keep them.
      */
     static Map<String, Object> parse(String json) {
         try {

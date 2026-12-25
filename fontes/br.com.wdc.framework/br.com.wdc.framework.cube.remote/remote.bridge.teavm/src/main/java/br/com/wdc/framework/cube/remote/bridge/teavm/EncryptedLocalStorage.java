@@ -1,8 +1,11 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSObject;
@@ -53,8 +56,16 @@ public final class EncryptedLocalStorage implements ClientStorage {
 
     private final Map<String, String> cache = new LinkedHashMap<>();
 
+    /** The keys written or removed while the stored values are read: what was asked meanwhile wins over what was stored. */
+    private final Set<String> touched = new HashSet<>();
+
     /** Non-null once {@link #initialize} completes successfully. */
     private JSObject cryptoKey = null;
+
+    /** Whether {@link #initialize} was called, and whether it finished; who asks meanwhile waits for it. */
+    private static boolean started;
+    private static boolean ready;
+    private static final List<Runnable> waiting = new ArrayList<>();
 
     private EncryptedLocalStorage() {
     }
@@ -75,11 +86,13 @@ public final class EncryptedLocalStorage implements ClientStorage {
 
     @Override
     public void set(String key, String value) {
+        touched.add(key);
         cache.put(key, value);
         if (cryptoKey != null) {
             var k = cryptoKey;
             encryptValue(k, value, encrypted -> {
-                if (!encrypted.isEmpty()) {
+                // a value set or removed after this one was asked for wins: the writes reach the storage in order
+                if (encrypted != null && value.equals(cache.get(key))) {
                     lsSetItem(lsPrefix + key, encrypted);
                 }
             });
@@ -88,6 +101,7 @@ public final class EncryptedLocalStorage implements ClientStorage {
 
     @Override
     public void remove(String key) {
+        touched.add(key);
         cache.remove(key);
         lsRemoveItem(lsPrefix + key);
     }
@@ -112,10 +126,52 @@ public final class EncryptedLocalStorage implements ClientStorage {
      * @param onReady called once initialization is complete
      */
     public static void initialize(Runnable onReady) {
+        if (ready) {
+            onReady.run();
+            return;
+        }
+        waiting.add(onReady);
+        if (started) {
+            // called again while it loads: the second caller is called back with the first
+            return;
+        }
+        started = true;
         openOrCreateKey(key -> {
             INSTANCE.cryptoKey = key;
-            decryptAll(key, onReady);
+            if (isFailed(key)) {
+                // in memory only: what is stored stays, for a page that can read it
+                INSTANCE.touched.clear();
+                ready();
+                return;
+            }
+            decryptAll(key, () -> {
+                INSTANCE.writeTouched();
+                ready();
+            });
         });
+    }
+
+    private static void ready() {
+        ready = true;
+        var callbacks = new ArrayList<>(waiting);
+        waiting.clear();
+        for (var callback : callbacks) {
+            callback.run();
+        }
+    }
+
+    /**
+     * What was set before the key opened went to the cache only: once it opens, each value still held is written,
+     * ciphered, and then the keys asked for during the load are no longer told apart.
+     */
+    private void writeTouched() {
+        for (var key : new ArrayList<>(touched)) {
+            var value = cache.get(key);
+            if (value != null) {
+                set(key, value);
+            }
+        }
+        touched.clear();
     }
 
     private static void decryptAll(JSObject key, Runnable onReady) {
@@ -142,8 +198,14 @@ public final class EncryptedLocalStorage implements ClientStorage {
             String shortKey = pair[0];
             String b64 = pair[1];
             decryptValue(key, b64, plaintext -> {
-                if (plaintext != null && !plaintext.isEmpty()) {
-                    INSTANCE.cache.put(shortKey, plaintext);
+                if (!INSTANCE.touched.contains(shortKey)) {
+                    if (plaintext != null) {
+                        // an empty text is a value too
+                        INSTANCE.cache.put(shortKey, plaintext);
+                    } else if (b64.equals(lsGetItem(lsPrefix + shortKey))) {
+                        // unreadable (another key's, or damaged): taken away, unless it was written again meanwhile
+                        lsRemoveItem(lsPrefix + shortKey);
+                    }
                 }
                 remaining[0]--;
                 if (remaining[0] == 0) {
@@ -226,16 +288,19 @@ public final class EncryptedLocalStorage implements ClientStorage {
             """)
     private static native void openOrCreateKey(JsObjectConsumer callback);
 
+    @JSBody(params = {"key"}, script = "return !!key._idbFailed;")
+    private static native boolean isFailed(JSObject key);
+
     // -----------------------------------------------------------------------
     // AES-GCM encrypt / decrypt
     // -----------------------------------------------------------------------
 
     /**
      * Encrypts {@code text} with the given CryptoKey and calls back with
-     * {@code base64(iv[12] || ciphertext)}, or empty string on failure.
+     * {@code base64(iv[12] || ciphertext)}, or {@code null} on failure.
      */
     @JSBody(params = {"key", "text", "callback"}, script = """
-            if (key._idbFailed) { callback(''); return; }
+            if (key._idbFailed) { callback(null); return; }
             var iv = crypto.getRandomValues(new Uint8Array(12));
             var encoded = new TextEncoder().encode(text);
             crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, encoded)
@@ -250,20 +315,20 @@ public final class EncryptedLocalStorage implements ClientStorage {
                 callback(btoa(binary));
             }).catch(function(e) {
                 console.error('[EncryptedLocalStorage] encrypt failed:', e);
-                callback('');
+                callback(null);
             });
             """)
     private static native void encryptValue(JSObject key, String text, JsStringConsumer callback);
 
     /**
      * Decrypts a {@code base64(iv[12] || ciphertext)} value and calls back with
-     * the plaintext, or empty string on failure.
+     * the plaintext, which may be empty, or {@code null} on failure.
      */
     @JSBody(params = {"key", "b64", "callback"}, script = """
-            if (key._idbFailed) { callback(''); return; }
+            if (key._idbFailed) { callback(null); return; }
             try {
                 var binary = atob(b64);
-                if (binary.length <= 12) { callback(''); return; }
+                if (binary.length <= 12) { callback(null); return; }
                 var combined = new Uint8Array(binary.length);
                 for (var i = 0; i < binary.length; i++) combined[i] = binary.charCodeAt(i);
                 var iv = combined.slice(0, 12);
@@ -273,10 +338,10 @@ public final class EncryptedLocalStorage implements ClientStorage {
                     callback(new TextDecoder().decode(new Uint8Array(pt)));
                 }).catch(function(e) {
                     console.warn('[EncryptedLocalStorage] decrypt failed (stale key?):', e);
-                    callback('');
+                    callback(null);
                 });
             } catch(e) {
-                callback('');
+                callback(null);
             }
             """)
     private static native void decryptValue(JSObject key, String b64, JsStringConsumer callback);

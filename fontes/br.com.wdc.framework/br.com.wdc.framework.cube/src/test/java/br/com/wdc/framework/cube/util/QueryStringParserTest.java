@@ -1,7 +1,11 @@
 package br.com.wdc.framework.cube.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertNull;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import java.nio.charset.StandardCharsets;
 
@@ -15,8 +19,14 @@ public class QueryStringParserTest {
 
 	private CubeIntent parseQuery(String queryString) {
 		var intent = new CubeIntent();
-		QueryStringParser.parse(intent, queryString, StandardCharsets.UTF_8);
+		QueryStringParser.parse(intent, queryString);
 		return intent;
+	}
+
+	@Test
+	public void aQueryOfNoBreakSpacesOnly_readsNothing() {
+		var intent = parseQuery("\u00A0\u2007\u202F");
+		assertEquals(new CubeIntent().toString(), intent.toString());
 	}
 
 	// ── Single key=value ───────────────────────────────────────────────
@@ -104,7 +114,7 @@ public class QueryStringParserTest {
 	@Test
 	public void nullData_noop() {
 		var intent = new CubeIntent();
-		QueryStringParser.parse(intent, null, StandardCharsets.UTF_8);
+		QueryStringParser.parse(intent, null);
 		assertNull(intent.getParameterValue("any"));
 	}
 
@@ -121,16 +131,16 @@ public class QueryStringParserTest {
 	}
 
 	@Test
-	public void nullByteArray_noop() {
+	public void parseParametersOfNull_noop() {
 		var intent = new CubeIntent();
-		QueryStringParser.parseParameters(intent, null, StandardCharsets.UTF_8);
+		QueryStringParser.parseParameters(intent, null);
 		assertNull(intent.getParameterValue("any"));
 	}
 
 	@Test
-	public void emptyByteArray_noop() {
+	public void parseParametersOfEmpty_noop() {
 		var intent = new CubeIntent();
-		QueryStringParser.parseParameters(intent, new byte[0], StandardCharsets.UTF_8);
+		QueryStringParser.parseParameters(intent, "");
 		assertNull(intent.getParameterValue("any"));
 	}
 
@@ -186,10 +196,9 @@ public class QueryStringParserTest {
 	// ── parseParameters direct call ────────────────────────────────────
 
 	@Test
-	public void parseParameters_directWithBytes() {
+	public void parseParameters_direct() {
 		var intent = new CubeIntent();
-		byte[] data = "x=10&y=20".getBytes(StandardCharsets.UTF_8);
-		QueryStringParser.parseParameters(intent, data, StandardCharsets.UTF_8);
+		QueryStringParser.parseParameters(intent, "x=10&y=20");
 		assertEquals("10", intent.getParameterValue("x"));
 		assertEquals("20", intent.getParameterValue("y"));
 	}
@@ -253,13 +262,78 @@ public class QueryStringParserTest {
 	@Test
 	public void whatTheBuilderWrites_readsBackTheSame() {
 		var value = "a&b=c %d+e/f?g#h é 😀";
-		var builder = new QueryStringBuilder();
-		builder.appendValue("q", value);
-		builder.appendValue("id", 42L);
-		var text = builder.toString();
+		var parameters = new java.util.LinkedHashMap<String, Object>();
+		parameters.put("q", value);
+		parameters.put("id", 42L);
+		var text = new QueryStringBuilder().append(parameters)
+				.toString();
 		assertEquals("id=42 stays readable", true, text.endsWith("&id=42"));
 		var intent = parseQuery(text);
 		assertEquals(value, intent.getParameterValue("q"));
 		assertEquals("42", intent.getParameterValue("id"));
 	}
+
+	// ── A name repeated, and values written back ───────────────────────
+
+	@Test
+	public void aNameRepeated_keepsEveryValue_inOrder_andIsWrittenBackTheSame() {
+		var intent = parseQuery("a=1&a=2&a=3");
+		assertArrayEquals(new String[] { "1", "2", "3" }, (String[]) intent.getParameterValue("a"));
+
+		Map<String, Object> parameters = new LinkedHashMap<>();
+		parameters.put("a", intent.getParameterValue("a"));
+		assertEquals("a=1&a=2&a=3", new QueryStringBuilder().append(parameters).toString());
+	}
+
+	@Test
+	public void anEmptyValue_isWrittenAsNameEquals_andReadsBackEmpty() {
+		Map<String, Object> parameters = new LinkedHashMap<>();
+		parameters.put("a", "");
+		parameters.put("b", " ");
+		parameters.put("c", null);
+		parameters.put("d", " ~*");
+		var written = new QueryStringBuilder().append(parameters).toString();
+
+		assertEquals("a=&b=%20&d=%20~%2A", written);
+		var read = parseQuery(written);
+		assertEquals("", read.getParameterValue("a"));
+		assertEquals(" ", read.getParameterValue("b"));
+		assertNull(read.getParameterValue("c"));
+		assertEquals(" ~*", read.getParameterValue("d"));
+	}
+
+	@Test
+	public void parseParametersOfBytes_leavesThemAsTheyWere() {
+		var intent = new CubeIntent();
+		byte[] data = "x=a%20b&y=2".getBytes(StandardCharsets.UTF_8);
+		var copy = data.clone();
+		QueryStringParser.parseParameters(intent, data, StandardCharsets.UTF_8);
+		assertEquals("a b", intent.getParameterValue("x"));
+		org.junit.Assert.assertArrayEquals(copy, data);
+	}
+
+	@Test
+	public void aNullEncoding_isUtf8() {
+		var intent = new CubeIntent();
+		QueryStringParser.parse(intent, "name=caf%C3%A9", null);
+		QueryStringParser.parseParameters(intent, "other=%C3%A7".getBytes(StandardCharsets.UTF_8), null);
+		assertEquals("café", intent.getParameterValue("name"));
+		assertEquals("ç", intent.getParameterValue("other"));
+	}
+
+    @Test
+    public void aNameReadManyTimes_keepsEveryValueInOrder_afterTheOneTheIntentHeld() {
+        var intent = new CubeIntent();
+        intent.setParameter("k", "0");
+        var query = new StringBuilder();
+        for (int i = 1; i <= 500; i++) {
+            query.append(i == 1 ? "" : "&").append("k=").append(i);
+        }
+        QueryStringParser.parse(intent, query.toString());
+        var values = (String[]) intent.getParameterValue("k");
+        assertEquals(501, values.length);
+        assertEquals("0", values[0]);
+        assertEquals("1", values[1]);
+        assertEquals("500", values[500]);
+    }
 }

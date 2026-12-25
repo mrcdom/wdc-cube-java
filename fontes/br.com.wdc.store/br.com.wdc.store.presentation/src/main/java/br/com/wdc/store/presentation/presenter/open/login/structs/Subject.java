@@ -15,7 +15,7 @@ public class Subject implements Serializable {
 
     private String nickName;
 
-    private List<String> roles = List.of();
+    private volatile List<String> roles = List.of();
 
     public Long getId() {
         return id;

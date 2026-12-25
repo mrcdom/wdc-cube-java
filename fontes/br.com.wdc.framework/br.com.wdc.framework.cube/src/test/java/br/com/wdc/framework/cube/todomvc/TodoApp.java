@@ -1,12 +1,10 @@
 package br.com.wdc.framework.cube.todomvc;
 
+import br.com.wdc.framework.commons.log.Log;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePlace;
@@ -18,7 +16,7 @@ import br.com.wdc.framework.cube.todomvc.support.Faults;
 /** TodoMVC with several lists, on the Cube. */
 public final class TodoApp extends CubeApplication {
 
-    /** Every place: listing them loads their keys, which declare them. */
+    /** Every place an address can name. */
     static final List<CubePlace> PLACES = List.of(RootKeys.PLACE, LoginKeys.PLACE, ListsKeys.PLACE, ListKeys.PLACE,
             TodoKeys.PLACE);
 
@@ -55,21 +53,17 @@ public final class TodoApp extends CubeApplication {
     final List<Throwable> alerted = new ArrayList<>();
 
     TodoApp(FakeClock clock, FakeServer server) {
+        super(PLACES);
         this.clock = clock;
         this.server = server;
     }
 
     @Override
-    public CubePlace getRootPlace() {
-        return PLACES.get(0);
-    }
-
-    @Override
-    public boolean navigate(CubePlace target, CubeIntent intent) {
+    public boolean flip(CubePlace target, CubeIntent intent) {
         if (intent.getAttribute(TARGET) == null) {
             intent.setAttribute(TARGET, target);
         }
-        return super.navigate(target, intent);
+        return super.flip(target, intent);
     }
 
     /** The address the navigation in transit goes to: where the login sends the user back (R8). */
@@ -99,7 +93,7 @@ public final class TodoApp extends CubeApplication {
     }
 
     @Override
-    public void alertUnexpectedError(String message, Throwable error) {
+    public void alertUnexpectedError(Log logger, String message, Throwable error) {
         alerted.add(error);
         if (appScope != null) {
             appScope.errorSeq.set(appScope.errorSeq.get() + 1);
@@ -116,6 +110,11 @@ public final class TodoApp extends CubeApplication {
         return (ListPresenter) presenterMap.get(ListKeys.PLACE.getId());
     }
 
+    /** The place of the last navigation accepted, for its host. */
+    CubePlace lastPlace() {
+        return getLastPlace();
+    }
+
     CubePresenter presenterOf(CubePlace place) {
         return presenterMap.get(place.getId());
     }
@@ -124,18 +123,4 @@ public final class TodoApp extends CubeApplication {
         return presenterMap.size();
     }
 
-    @Override
-    public ClientStorage clientSessionStore() {
-        return null;
-    }
-
-    @Override
-    public ClientStorage clientPersistentStore() {
-        return null;
-    }
-
-    @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new HashMap<>();
-    }
 }

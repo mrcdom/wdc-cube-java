@@ -14,7 +14,7 @@ SPA frontend for the WDC Store system, built with **React 19**, **TypeScript** a
 | Parcel                               | 2.13.3  | Bundler                   |
 | Prettier                             | 3.8.2   | Code formatting           |
 
-The protocol client (coordinator, WebSocket, crypto, storage) is the framework module `remote.bridge.react`, imported through the `@wdc/remote-bridge-react` alias.
+The protocol client (coordinator, WebSocket, crypto, storage) is the framework module `remote.bridge.typescript` (`wdc-cube-remote-bridge`), and its React side (the `bridge` API, `BaseViewClass`, `BasePanelClass`) is `remote.bridge.react` (`wdc-cube-remote-bridge-react`); both are taken from their sources, through aliases of the same names.
 
 ## Project Structure
 
@@ -29,10 +29,9 @@ graph TD
     scripts --> swcTs["swc.ts<br/><small>Re-exports of the @swc-react components</small>"]
     scripts --> globalSel["global-sel.ts<br/><small>Global class names</small>"]
 
-    scripts --> bridge["bridge/index.tsx<br/><small>Re-exports @wdc/remote-bridge-react</small>"]
+    scripts --> bridge["bridge/index.tsx<br/><small>Re-exports wdc-cube-remote-bridge-react<br/>(bridge, BaseViewClass, BasePanelClass)</small>"]
 
     scripts --> utils["utils/ — Utilities"]
-    utils --> ViewUtils["ViewUtils.tsx<br/><small>BaseViewClass, BasePanelClass</small>"]
     utils --> OtherUtils["DateUtils.ts, NumberUtils.ts, EndpointUtils.ts"]
     utils --> I18nUtils["I18n.ts, DatePattern.ts<br/><small>Texts and dates in the user's language</small>"]
     scripts --> generated["generated/messages.ts<br/><small>The UI text catalog (GenerateMessages)</small>"]
@@ -48,8 +47,10 @@ graph TD
     views --> receipt["receipt/ReceiptView.tsx"]
     views --> dialog["dialog/<br/><small>ConfirmView, AlertView, DialogFrame<br/>(drawn by RootView over the content)</small>"]
 
-    bridgeFw["remote.bridge.react (framework)<br/><small>ScopeCoordinator, FlushRequestContext, ReconnectController,<br/>DataSecurity, ViewScope, ViewGarbageCollector, ClientStorage, EncryptedLocalStorage</small>"]
-    bridge --> bridgeFw
+    bridgeReact["remote.bridge.react (framework)<br/><small>bridge, ReactViews, BaseViewClass, BasePanelClass</small>"]
+    bridgeFw["remote.bridge.typescript (framework)<br/><small>ScopeCoordinator, FlushRequestContext, ReconnectController,<br/>DataSecurity, ViewBinding, ViewGarbageCollector, ClientStorage, EncryptedLocalStorage</small>"]
+    bridge --> bridgeReact
+    bridgeReact --> bridgeFw
 ```
 
 ## How It Works
@@ -58,7 +59,7 @@ graph TD
 
 1. **Bootstrap** (`index.tsx`): Calls `bridge.configure("~rr:")`, registers all views with `bridge.registerComponents(...)` and renders `bridge.createBrowserView()` inside the Spectrum `<Theme>`
 2. **Connection** (`BrowserView`): On mount, calls `bridge.onStart()`, which opens the WebSocket
-3. **Receiving scopes**: The backend sends serialized scopes over WebSocket → `applyScopes()` updates the `ViewScope`s → React re-renders
+3. **Receiving scopes**: The backend sends serialized scopes over WebSocket → `applyScopes()` updates the `ViewBinding`s → React re-renders
 4. **Sending events**: User actions call the sender the contract generates for the event, through the view's emitter (`this.send.onEnter(userName, password)`, with `send = new LoginEmitter(this)` from `generated/contract/presenter/open/login/LoginScope.ts`), which sets the form data and calls `bridge.submit(vsid, eventId)`, sending the event to the corresponding presenter on the backend over WebSocket
 
 ### View Pattern
@@ -104,8 +105,7 @@ While a user submit is in flight (`submitting` in the browser view's scope), `Br
 The `@root/*` alias maps to `./src/scripts/*`:
 
 ```typescript
-import bridge from "@root/bridge"
-import { BaseViewClass } from "@root/utils/ViewUtils"
+import bridge, { BaseViewClass } from "@root/bridge"
 ```
 
 Configured in `package.json` (Parcel) and `tsconfig.json` (TypeScript/IDE).

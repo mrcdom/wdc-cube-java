@@ -25,6 +25,7 @@ import br.com.wdc.framework.cube.EventOf2;
 import br.com.wdc.framework.cube.EventOf3;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.ScopeEvent;
 
 /**
@@ -132,6 +133,9 @@ public final class ViewContractModel {
 
     private WireField wireField(Class<?> owner, Field field) {
         var doc = docOf(owner, field.getName());
+        if (ScopesProp.class.isAssignableFrom(field.getType())) {
+            return new WireField(field.getName() + "ViewIds", new ListOf(new Scalar(Kind.STRING)), false, doc);
+        }
         Type type = field.getGenericType();
         if (Prop.class.isAssignableFrom(field.getType())) {
             type = propValueType(type);
@@ -143,7 +147,8 @@ public final class ViewContractModel {
         if (raw != null && Collection.class.isAssignableFrom(raw) && type instanceof ParameterizedType list) {
             var item = rawOf(list.getActualTypeArguments()[0]);
             if (item != null && Scope.class.isAssignableFrom(item)) {
-                return new WireField(field.getName() + "ViewIds", new ListOf(new Scalar(Kind.STRING)), false, doc);
+                throw new IllegalStateException(owner.getSimpleName() + "." + field.getName()
+                        + " holds scopes in a list: declare it with scopes()");
             }
         }
         boolean always = field.getType() == boolean.class || field.getType().isPrimitive();

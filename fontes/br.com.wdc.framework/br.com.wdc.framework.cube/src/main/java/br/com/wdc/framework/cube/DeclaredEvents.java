@@ -22,7 +22,7 @@ public final class DeclaredEvents {
      * One declared event: the field that holds the action, its code, the names of its values, and the names of those the
      * client ciphers.
      */
-    public record Declared(String field, int code, List<String> params, Set<String> ciphered) {
+    public record Declared(String field, int code, List<String> params, Set<String> ciphered, boolean silent) {
     }
 
     private static final Map<Class<?>, Map<Integer, Declared>> BY_CLASS = new ConcurrentHashMap<>();
@@ -75,8 +75,8 @@ public final class DeclaredEvents {
         for (var event : scope.events()) {
             var field = fieldOf.get(event);
             if (field == null) {
-                throw new IllegalStateException(scopeClass.getSimpleName() + " declares the event code "
-                        + event.code() + " in no field");
+                throw new IllegalStateException(scopeClass.getSimpleName() + ": event code " + event.code()
+                        + " is held by no field");
             }
             var ciphered = new LinkedHashSet<String>();
             for (var param : event.formParams()) {
@@ -84,7 +84,8 @@ public final class DeclaredEvents {
                     ciphered.add(param.name());
                 }
             }
-            out.put(event.code(), new Declared(field, event.code(), event.params(), Collections.unmodifiableSet(ciphered)));
+            out.put(event.code(), new Declared(field, event.code(), event.params(), Collections.unmodifiableSet(ciphered),
+                    event.isSilent()));
         }
         return Collections.unmodifiableMap(out);
     }

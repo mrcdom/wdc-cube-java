@@ -1,89 +1,63 @@
 package br.com.wdc.store.test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.Arrays;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
 
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
+import br.com.wdc.store.view.remote.host.RemoteSigningKey;
 
 import io.javalin.Javalin;
 
-/**
- * The key that signs the remote sessions, generated on the first start: the next starts find it in the local
- * configuration, and accept what was signed before.
- */
+/** Instances with the same JWT secret sign remote session ids with the same key; another secret, another key. */
 public class RemoteSigningKeyTest {
 
-    @Rule
-    public TemporaryFolder workDir = new TemporaryFolder();
-
-    private Path localToml;
-
-    @Before
-    public void setUp() throws Exception {
-        var config = workDir.newFolder("config").toPath();
-        Files.writeString(config.resolve("application.toml"), "[server]\nport = 8080\n");
-        localToml = config.resolve("application.local.toml");
-    }
-
-    @After
-    public void tearDown() {
-        System.clearProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY);
+    @Test
+    public void theSameSecret_givesTheSameKey_andAnotherSecretAnother() {
+        var key = RemoteSigningKey.from("a-long-random-secret");
+        assertEquals(32, key.length);
+        assertArrayEquals(key, RemoteSigningKey.from("a-long-random-secret"));
+        assertFalse(Arrays.equals(key, RemoteSigningKey.from("another-long-random-secret")));
     }
 
     @Test
-    public void withNoLocalConfiguration_theKeyLasts() {
-        assertEquals(start(), start());
+    public void aSessionIdMadeByOneInstance_isAcceptedByAnotherOfTheSameConfiguration_only() {
+        // instance A makes the id the page carries
+        var id = RemoteAppSecurity.withKey(RemoteSigningKey.from("the-deployment-secret"))
+                .newSessionId();
+
+        // instance B, configured with another secret, refuses it
+        assertFalse(RemoteAppSecurity.withKey(RemoteSigningKey.from("another-deployment-secret"))
+                .isSessionId(id));
+
+        // instance B, with the same configuration as A, accepts it
+        assertTrue(RemoteAppSecurity.withKey(RemoteSigningKey.from("the-deployment-secret"))
+                .isSessionId(id));
     }
 
     @Test
-    public void aKeyLeftBlank_isFilledInOnce_andNothingElseChanges() throws Exception {
-        Files.writeString(localToml, """
-                [remote]
-                # the key of the remote sessions
-                signingKey = ""
-                other = "kept"
-
-                [elsewhere]
-                signingKey = ""
-                """);
-
-        var key = start();
-        assertFalse(key.isBlank());
-        assertEquals("the next start finds it", key, start());
-
-        var config = StoreConfig.getConfig();
-        assertEquals("kept", config.get("remote.other"));
-        assertEquals("another table's is its own", "", config.get("elsewhere.signingKey"));
-    }
-
-    /** What the starts before left: keys that never were in force, over the blank one that won. */
-    @Test
-    public void keysLeftOverABlankOne_doNotComeBack() throws Exception {
-        Files.writeString(localToml, """
-                [remote]
-                signingKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-                signingKey = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
-                signingKey = ""
-                """);
-
-        assertEquals(start(), start());
-    }
-
-    /** Starts the host over the work directory; the key it signs with. */
-    private String start() {
-        StoreConfig.Internals.load(workDir.getRoot().toPath());
-        Javalin.create(RemoteHostBootstrap::configure);
-        return System.getProperty(RemoteAppSecurity.SIGNING_KEY_PROPERTY);
+    public void withoutAJwtSecret_theRemoteHostDoesNotStart() {
+        var before = StoreConfig.getJwtSecret();
+        try {
+            StoreConfig.Internals.setJwtSecret(null);
+            Throwable refused = assertThrows(RuntimeException.class,
+                    () -> Javalin.create(config -> RemoteHostBootstrap.configure(config, TrustedProxies.NONE)));
+            while (!(refused instanceof IllegalStateException) && refused.getCause() != null) {
+                refused = refused.getCause();
+            }
+            assertTrue(String.valueOf(refused.getMessage()), String.valueOf(refused.getMessage())
+                    .contains("security.jwt.secret"));
+        } finally {
+            StoreConfig.Internals.setJwtSecret(before);
+        }
     }
 }

@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.util;
 
+import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.presentation.StoreSession;
@@ -20,7 +21,7 @@ public record RestSession(StoreSession session, SignedIn signedIn) {
 
     /** Signs in with SCRAM-SHA-256: the password does not leave the client. */
     public static RestSession signIn(String userName, String password) {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         var signedIn = session.signIn(userName, password);
         return new RestSession(session, signedIn);
     }
@@ -28,6 +29,11 @@ public record RestSession(StoreSession session, SignedIn signedIn) {
     /** The session, as the actions take it. */
     public ApiSession api() {
         return session;
+    }
+
+    /** The actions, run with the session. */
+    public ActionRunner actions() {
+        return session.actions();
     }
 
     /** The id of the user who signed in. */

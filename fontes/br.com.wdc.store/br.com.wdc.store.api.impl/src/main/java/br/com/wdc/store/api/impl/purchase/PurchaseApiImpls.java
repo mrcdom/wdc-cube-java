@@ -12,9 +12,9 @@ public final class PurchaseApiImpls {
     /** Registers each action of the subject with its implementation. A new action of the subject goes here. */
     public static ApiRegistry register(ApiRegistry registry) {
         return registry
-                .register(br.com.wdc.store.api.purchase.PurchaseCreate.class, new PurchaseCreateImpl())
-                .register(br.com.wdc.store.api.purchase.PurchasesPageQuery.class, new PurchasesPageQueryImpl())
-                .register(br.com.wdc.store.api.purchase.ReceiptQuery.class, new ReceiptQueryImpl());
+                .register(br.com.wdc.store.api.purchase.PurchaseCreate.CONTRACT, new PurchaseCreateImpl())
+                .register(br.com.wdc.store.api.purchase.PurchasesPageQuery.CONTRACT, new PurchasesPageQueryImpl())
+                .register(br.com.wdc.store.api.purchase.ReceiptQuery.CONTRACT, new ReceiptQueryImpl());
     }
 
 }

@@ -1,7 +1,6 @@
 import React from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps } from "@root/bridge"
-import { BaseViewClass } from "@root/utils/ViewUtils"
+import bridge, { type ViewProps, BaseViewClass } from "@root/bridge"
 import { Button, ActionButton, Divider, Textfield } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as EndpointUtils from "@root/utils/EndpointUtils"

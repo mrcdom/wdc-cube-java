@@ -25,22 +25,12 @@ public class ExampleMain {
 
         try (var client = HostClient.connect(serverUrl)) {
 
-            // -- Step 1: Wait for the initial async scope push --
-            out.println("\n[1] Awaiting initial scope push...");
-            HostResponse initial = client.awaitResponse();
-            out.println("    Response: " + initial);
+            // -- Step 1: connect() returns once the page's start is answered: the first screen is there --
+            out.println("\n[1] The first screen, at " + client.uri());
             printScopes("Initial scopes", client);
 
-            if (initial.uri() == null) {
-                out.println("    No URI in initial push — server may still be loading.");
-                out.println("    Waiting for second push...");
-                initial = client.awaitResponse();
-                out.println("    Response: " + initial);
-                printScopes("After second push", client);
-            }
-
-            // -- Step 2: Go to the signed address of the initial push (history, event -2) --
-            String navigationUri = initial.uri();
+            // -- Step 2: Go to the signed address the host sent (history, event -2) --
+            String navigationUri = client.uri();
             if (navigationUri != null) {
                 out.println("\n[2] Navigating to: " + navigationUri);
                 HostResponse afterNav = client.navigate(navigationUri);
@@ -55,13 +45,13 @@ public class ExampleMain {
             if (!allScopes.isEmpty()) {
                 ScopeSnapshot firstView = allScopes.iterator().next();
                 out.println("\n[3] Submitting event 1 on: " + firstView.instanceId());
-                client.submit(firstView.instanceId(), 1, Map.of());
+                long requestId = client.submit(firstView.instanceId(), 1, Map.of());
                 try {
-                    HostResponse afterEvent = client.awaitResponse();
+                    HostResponse afterEvent = client.awaitResponseFor(requestId);
                     out.println("    Response: " + afterEvent);
                     printScopes("After event", client);
                 } catch (java.util.concurrent.TimeoutException e) {
-                    out.println("    No response after event (event may have no handler).");
+                    out.println("    No response after event.");
                 }
             } else {
                 out.println("\n[3] No scopes available — skipping event submission.");

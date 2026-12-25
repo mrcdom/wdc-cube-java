@@ -53,18 +53,21 @@ After starting the server:
 - **Sign-in**: http://localhost:8080/api/auth/challenge (POST `{userName}`), then http://localhost:8080/api/auth/login (POST)
 - **The actions**: http://localhost:8080/api/* (Bearer JWT required, but for the sign-in actions and the product images) — the list is [docs/openapi.json](../../docs/openapi.json)
 - **OpenAPI**: http://localhost:8080/openapi.json
-- **Product Images**: http://localhost:8080/api/products/{productId}/image and http://localhost:8080/image/product/{productId}.png (public, no auth)
+- **Product Images**: http://localhost:8080/image/product/{productId}.png (public, no auth; also under a frontend's context, `/<context>/image/product/{productId}.png`) — see [Product images](#product-images)
 
 ## Features
 
 ### Static Asset Serving
 Each subdirectory of the work directory's `frontend/` (filled by `./work/bin/build-frontends.sh`) is registered as an external static file source at `/<subdir>`, together with the actions under `/<subdir>/api/...`. Images packaged in the classpath (`/META-INF/resources/images`) are served at `/images`.
 
+### Product images
+`ImageController` serves `GET /image/product/{productId}.png`, for a page's `<img>`: the PNG, with `Cache-Control: no-cache` and an `ETag` (the first 16 bytes of the image's SHA-256, quoted). The address stays when the image changes; the browser keeps the image and asks again on every use, and an `If-None-Match` naming the current `ETag` gets `304` without the image. `?size=` scales it to that many pixels on its longer side, keeping the proportion (16 to 1024: a number outside is brought to the nearest end; an image already that small is served as it is). The original comes from `ProductRepository.fetchImage`, whose cache (`ProductImageCache`) drops an image once it changes, here or on another instance; the scaled ones are kept by the digest of the original they came from, so the `ETag` follows the image either way. `204` when the product has no image, `404` when there is no such product, `400` when the address names no product number or the size is not a number.
+
 ### SPA Routing
 A before-handler redirects a request at `/<context>/...` to `/<context>/index.html` when its path is not a static file (judged by the extension), does not contain `/api/` and does not start with `/ws/`, `/health`, `/dispatcher`, `/web-cache/` or `/__dev/`.
 
 ### Sessions
-The application sessions of the remote frontends are managed by `remote.host`. Their limits come from the `[server]` section of `application.toml`: `maxSessions` (concurrent sessions) and `sessionTtlSeconds` (how long an authenticated session survives a WebSocket disconnect).
+The application sessions of the remote frontends are managed by `remote.host`. Their limits come from the `[server]` section of `application.toml`: `maxSessions` (concurrent sessions) and `sessionTtlSeconds` (how long an authenticated session survives a WebSocket disconnect). Any other session, or every one when `sessionTtlSeconds = 0`, waits 30 s for its client after a disconnect.
 
 ### Several instances
 
@@ -78,7 +81,7 @@ peers = ["ws://store-a:8080", "ws://store-b:8080"]
 What the instances share, what each keeps in memory and how to route them: [running-several-instances.md](../../docs/running-several-instances.md); a compose setup with two instances: [br.com.wdc.store.docker](../br.com.wdc.store/br.com.wdc.store.docker/README.md).
 
 ### CORS
-Configured in `[server]`: `cors.allowAll` reflects any origin (development); otherwise only the origins in `cors.allowedHosts` get the CORS headers (`Cors`) — `scheme://host[:port]` as the browser sends it, a host without a scheme meaning https, `*.example.org` for its subdomains. A request from another origin is served without them, not refused: the browser keeps the response from that page. `cors.allowCredentials` defaults to `true`. A request whose `Origin` names the host and port it was sent to is the server's own and needs no entry (`SameOriginFilter`): a page served here loads its scripts and calls the API at whatever address the server is reached, behind a proxy included.
+Configured in `[server]`: `cors.allowAll` lets any origin read the answers (`*`, development), without credentials — the two together stop the start; otherwise only the origins in `cors.allowedHosts` get the CORS headers (`Cors`) — `scheme://host[:port]` as the browser sends it, a host without a scheme meaning https, `*.example.org` for its subdomains. A request from another origin is served without them, not refused: the browser keeps the response from that page. `cors.allowCredentials` defaults to `true` (`false` with `allowAll`). The answers expose `Server-Timing` to the pages allowed, and, unless the policy is `*`, every answer carries `Vary: Origin` (a `Vary` added later goes after it, `Cors.addVary`). A request whose `Origin` names the host and port it was sent to is the server's own and needs no entry (`SameOriginFilter`): a page served here loads its scripts and calls the API at whatever address the server is reached, behind a proxy included.
 
 ### Development mode
 With `server.devMode = true`, the server registers the development endpoints: live reload (`/__dev/ws`, `/__dev/notify`), database reset, heap and GC.
@@ -93,7 +96,7 @@ SLF4J + Logback. `LogBootstrap` loads the work directory's `config/logback.xml`,
 | Meter | What |
 |-------|------|
 | `jvm_*`, `process_*`, `system_*` | memory, GC, threads, classes, CPU, uptime |
-| `http_server_requests_seconds{method,route,status}` | every HTTP request, labeled by the route **as declared** (`/api/products/{productId}/image`); requests that match no route (static files, redirects, 404s) share `unmatched` |
+| `http_server_requests_seconds{method,route,status}` | every HTTP request, labeled by the route **as declared** (`/api/products/{productId}`); requests that match no route (static files, redirects, 404s) share `unmatched` |
 | `store_signins_total{outcome}` | sign-ins: `ok`; `refused` (wrong password, unknown user, bad nonce); `throttled` (refused while the account must wait) |
 | `store_sessions_live`, `store_sessions_renewed_total`, `store_sessions_changed_elsewhere_total` | user sessions held in memory; sessions renewed by refresh token; copies dropped because another instance renewed or ended them |
 | `store_cluster_peers`, `store_cluster_links_ready`, `store_cluster_messages_{sent,received}_total{type}`, `store_cluster_connections_total` | with `[cluster] peers`: other instances connected here; connections from here, ready; the mesh's messages; connections made |
@@ -139,7 +142,7 @@ Environment="SERVER_PORT=8080"
 
 ## Security
 
-`[security] jwt.secret` is required: the backend does not start without it (`StoreConfig.requireJwtSecret`), and every action but the public ones needs a session.
+`[security] jwt.secret` signs the sessions, and every action but the public ones needs a session. A configured one is the one used, and a weak one stops the start (`StoreConfig.requireJwtSecret`); with none, the backend generates a random one on its first start (`supports.JwtSecretSupport`: 48 bytes from `SecureRandom`, in Base64), keeps it in `config/jwt.secret`, which git ignores and only its owner may read, logs a warning saying so, and reads it there on the next starts. The file appears whole and only once: two starts at once keep the one written first. With `[cluster] peers` none is generated: the instances of a mesh all need the same one, and the backend does not start without it.
 
 ### Authentication Flow
 
@@ -151,13 +154,13 @@ The sign-in is SCRAM-SHA-256 ([security-architecture.md](../../docs/security-arc
 4. Server checks the proof against the stored verifier and returns `{user, accessToken, refreshToken, expiresAt, serverSignature, persistentToken}`; the client checks the server's signature
 5. Every other action must carry `Authorization: Bearer <accessToken>`
 
-Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), counted in `EN_LOGIN_FAILURE`; the sign-in actions take at most `[security] auth.requestsPerMinute` requests (default 60) per client address. Both answer 429 `api.TOO_MANY_REQUESTS` with `Retry-After`.
+Five failed sign-ins in a row make the account wait (30 s, doubling up to 15 min), counted in `EN_LOGIN_FAILURE`; the sign-in actions take at most `[security] auth.requestsPerMinute` requests (default 60) per client address, over REST and from a remote view. Behind a proxy, list its address in `[server] trustedProxies` (addresses and CIDR ranges): only from it is `X-Real-IP` believed, on the REST and the remote views' sockets alike. Both answer 429 `api.TOO_MANY_REQUESTS` with `Retry-After`.
 
 ### Who may take each action
 
 `ApiDispatcher` (`framework.api.server`, adapted to Javalin by `JavalinApiRoutes`) answers every request under `/api`:
 - Reads the Bearer token; an action that is not public is refused without one — 401 `api.SESSION_EXPIRED` — before its request is read
-- `ApiInvoker` resolves the token to its session's user, populates `SecurityContext.CURRENT` while the implementation runs, and opens the transaction of a write
+- `ApiInvoker` resolves the token to its session's user, hands that user to the implementation in its `ApiContext` (`context.user()`), and opens the transaction of a write
 - Each implementation (`store.api.impl`) decides who may take it ([security-architecture.md](../../docs/security-architecture.md#authorization-per-action)); an `AccessDeniedException` becomes 403 `api.FORBIDDEN`, the database out of reach 503 `api.UNAVAILABLE`
 
 ### Startup Order

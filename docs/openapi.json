@@ -1,25 +1,29 @@
 {
-  "openapi" : "3.0.1",
+  "openapi" : "3.0.3",
   "info" : {
     "title" : "WDC Store API",
-    "description" : "The actions of the WDC Store: each one a route, with what it takes and what it gives back. The presenters call the same actions, in the server's process or over this API.\n\n**Session**: sign in with `POST /auth/challenge` and then `POST /auth/login` (SCRAM-SHA-256: the password never leaves the client), and send the access token as `Authorization: Bearer`. When the server refuses it as expired (`401`, `api.SESSION_EXPIRED`), renew it with `POST /auth/refresh`.\n\n**Failures**: every failure answers its status and an `ApiErrorBody`, whose `code` (`subject.NAME`) says what failed.\n\n**Writes**: a write that carries `X-Request-Id` is carried out once per id, however many times it arrives.\n",
+    "description" : "The WDC Store's actions: each a use case, at a route of its own under `/api` (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them — the apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}` (`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones (`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`, `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included (`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call again), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and address (and, without a token, body), so a call your HTTP client sends again gets the first one's answer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.\n\n**Security.** The server always runs with a JWT secret: every action requires `Authorization: Bearer <accessToken>`, except the session's, which give the token (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it), and the product image. An action for some roles only says which in its summary, and refuses anyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without it, with a key the server makes once and keeps in its work directory: security is always on.\n",
     "version" : "1.0.0"
   },
   "servers" : [ {
     "url" : "/api"
   } ],
   "tags" : [ {
-    "name" : "product"
+    "name" : "product",
+    "description" : "The catalog, as the presentation reads it, the products' images, and the change of a price, which only the roles ADMIN and MANAGER may make."
   }, {
-    "name" : "purchase"
+    "name" : "purchase",
+    "description" : "The caller's purchases: the statement, a receipt, a checkout."
   }, {
-    "name" : "session"
+    "name" : "session",
+    "description" : "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for."
   } ],
   "paths" : {
     "/auth/challenge" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Starts a sign-in",
+        "summary" : "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
+        "description" : "SCRAM-SHA-256 (RFC 5802, RFC 7677). The nonce is single use, for this user only. An unknown user gets made-up parameters, the same every time. Limited per client address and minute (429, with `Retry-After`).",
         "operationId" : "SignInChallenge",
         "requestBody" : {
           "description" : "Who signs in",
@@ -37,7 +41,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -53,6 +57,16 @@
           },
           "400" : {
             "description" : "`api.INVALID_INPUT`: The request has an invalid value.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -97,10 +111,11 @@
     "/auth/login" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Ends a sign-in",
+        "summary" : "Signs in with the proof of a challenge, and opens a session",
+        "description" : "The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the answer carries the server's signature, for the client to check, and a persistent token, to resume after a restart. A wrong password, an unknown user, or a nonce that is not this user's, was used or expired: `session.INVALID_CREDENTIALS`. After five failures in a row on a user, each attempt waits, from 30 seconds up to 15 minutes, whatever the password (429).",
         "operationId" : "SignIn",
         "requestBody" : {
-          "description" : "The answer to the challenge",
+          "description" : "The answer to the challenge: the proof that the client knows the password",
           "content" : {
             "application/json" : {
               "schema" : {
@@ -115,7 +130,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -185,9 +200,11 @@
     "/auth/logout" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Ends a session",
+        "summary" : "Ends a session and the persistent sign-in it came from",
+        "description" : "Answers the same whether or not the tokens named anything. A persistent token signed out no longer resumes a session, even if a copy of it was kept.",
         "operationId" : "SignOut",
         "requestBody" : {
+          "description" : "The tokens to end",
           "content" : {
             "application/json" : {
               "schema" : {
@@ -202,7 +219,7 @@
             "description" : "Done; no answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -211,6 +228,16 @@
           },
           "400" : {
             "description" : "`api.INVALID_INPUT`: The request has an invalid value.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -245,7 +272,8 @@
     "/auth/refresh" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Renews the access token",
+        "summary" : "Renews a session whose access token expired; the refresh token is replaced",
+        "description" : "Answers a new access token and a new refresh token: the one sent stops being accepted. The new session carries the user's roles and login as they are now.",
         "operationId" : "SessionRenew",
         "requestBody" : {
           "description" : "The refresh token",
@@ -263,7 +291,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -333,7 +361,8 @@
     "/auth/resume" : {
       "post" : {
         "tags" : [ "session" ],
-        "summary" : "Starts a session again",
+        "summary" : "Opens a new session with the persistent token of an earlier sign-in",
+        "description" : "The persistent token lasts 30 days, and stops being accepted when the user's password, login or roles change.",
         "operationId" : "SessionResume",
         "requestBody" : {
           "description" : "The persistent token",
@@ -351,7 +380,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -421,13 +450,15 @@
     "/products" : {
       "get" : {
         "tags" : [ "product" ],
-        "summary" : "Lists the products by name",
+        "summary" : "The products by name, without their descriptions",
         "operationId" : "ProductListQuery",
         "parameters" : [ {
           "name" : "limit",
           "in" : "query",
-          "description" : "How many products at most",
+          "description" : "At most this many, 1 to 1000; 1000 when absent",
           "schema" : {
+            "maximum" : 1000,
+            "minimum" : 1,
             "type" : "integer",
             "format" : "int32"
           }
@@ -437,7 +468,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -503,12 +534,12 @@
     "/products/prices" : {
       "get" : {
         "tags" : [ "product" ],
-        "summary" : "Reads what products cost now",
+        "summary" : "What the products cost now; a product that is not there left the catalog",
         "operationId" : "ProductPricesQuery",
         "parameters" : [ {
           "name" : "productId",
           "in" : "query",
-          "description" : "The products",
+          "description" : "The products, once each: ?productId=1&productId=2",
           "schema" : {
             "type" : "array",
             "items" : {
@@ -522,7 +553,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -588,7 +619,7 @@
     "/products/{productId}" : {
       "get" : {
         "tags" : [ "product" ],
-        "summary" : "Reads a product",
+        "summary" : "One product, with its description",
         "operationId" : "ProductQuery",
         "parameters" : [ {
           "name" : "productId",
@@ -605,7 +636,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -675,84 +706,6 @@
         } ]
       }
     },
-    "/products/{productId}/image" : {
-      "get" : {
-        "tags" : [ "product" ],
-        "summary" : "Reads the picture of a product",
-        "operationId" : "ProductImageQuery",
-        "parameters" : [ {
-          "name" : "productId",
-          "in" : "path",
-          "description" : "The product",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "The bytes",
-            "headers" : {
-              "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "content" : {
-              "application/octet-stream" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "`api.INVALID_INPUT`: The request has an invalid value.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "`product.NOT_FOUND`: No such product.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "500" : {
-            "description" : "`api.INTERNAL`: Something went wrong on the server.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "503" : {
-            "description" : "`api.UNAVAILABLE`: The service is unavailable now. Try again in a moment.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/products/{productId}/price" : {
       "put" : {
         "tags" : [ "product" ],
@@ -784,7 +737,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -799,7 +752,7 @@
             }
           },
           "400" : {
-            "description" : "`api.INVALID_INPUT`: The request has an invalid value.\n\n`product.INVALID_PRICE`: The price must be more than zero, at most one million dollars, in whole cents.",
+            "description" : "`product.INVALID_PRICE`: The price must be more than zero, at most one million dollars, in whole cents.\n\n`api.INVALID_INPUT`: The request has an invalid value.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -838,6 +791,16 @@
               }
             }
           },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "`api.INTERNAL`: Something went wrong on the server.",
             "content" : {
@@ -867,12 +830,12 @@
     "/purchases" : {
       "get" : {
         "tags" : [ "purchase" ],
-        "summary" : "Lists the signed-in user's purchases",
+        "summary" : "One page of the caller's purchases, from the most recent to the oldest",
         "operationId" : "PurchasesPageQuery",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
-          "description" : "The page, from 0",
+          "description" : "The page, from 0; 0 when absent",
           "schema" : {
             "minimum" : 0,
             "type" : "integer",
@@ -881,8 +844,9 @@
         }, {
           "name" : "pageSize",
           "in" : "query",
-          "description" : "How many purchases a page has",
+          "description" : "How many purchases a page has, 1 to 1000; 10 when absent",
           "schema" : {
+            "maximum" : 1000,
             "minimum" : 1,
             "type" : "integer",
             "format" : "int32"
@@ -893,7 +857,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -954,7 +918,7 @@
       },
       "post" : {
         "tags" : [ "purchase" ],
-        "summary" : "Records a purchase of the signed-in user",
+        "summary" : "The caller buys the lines at what each product costs now; a checkout id already bought with answers that purchase",
         "operationId" : "PurchaseCreate",
         "requestBody" : {
           "description" : "The checkout: its id and the lines to buy",
@@ -972,7 +936,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -988,7 +952,7 @@
             }
           },
           "400" : {
-            "description" : "`api.INVALID_INPUT`: The request has an invalid value.\n\n`purchase.INVALID_ITEM`: A line of the purchase has no product, or a quantity under 1.",
+            "description" : "`purchase.INVALID_ITEM`: A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.\n\n`api.INVALID_INPUT`: The request has an invalid value.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1009,6 +973,16 @@
           },
           "404" : {
             "description" : "`purchase.PRODUCT_NOT_FOUND`: A product of the purchase does not exist.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1046,7 +1020,7 @@
     "/purchases/{purchaseId}/receipt" : {
       "get" : {
         "tags" : [ "purchase" ],
-        "summary" : "Reads the receipt of a purchase",
+        "summary" : "The receipt of one of the caller's purchases",
         "operationId" : "ReceiptQuery",
         "parameters" : [ {
           "name" : "purchaseId",
@@ -1063,7 +1037,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -1136,14 +1110,14 @@
     "/session" : {
       "get" : {
         "tags" : [ "session" ],
-        "summary" : "Reads the signed-in user",
+        "summary" : "Who the caller's session is for",
         "operationId" : "SessionQuery",
         "responses" : {
           "200" : {
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -1192,6 +1166,101 @@
           "bearer" : [ ]
         } ]
       }
+    },
+    "/image/product/{productId}.png" : {
+      "get" : {
+        "tags" : [ "product" ],
+        "summary" : "A product's image",
+        "description" : "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024; a number outside is brought into it). Revalidated by `ETag`: `If-None-Match` with the current one answers 304. Public: an `<img>` points at it.",
+        "operationId" : "productImage",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "path",
+          "description" : "The product",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "Pixels on the longer side, 16 to 1024; the original without it",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "If-None-Match",
+          "in" : "header",
+          "description" : "The `ETag` of the image already held",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "The image",
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "204" : {
+            "description" : "The product has no image"
+          },
+          "304" : {
+            "description" : "The image held is the current one"
+          },
+          "400" : {
+            "description" : "`api.INVALID_INPUT`: the address names no product number, or `size` is no number",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "`api.NOT_FOUND`: no such product",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "`api.INTERNAL`: anything else went wrong",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503" : {
+            "description" : "`api.UNAVAILABLE`: the database is out of reach",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "servers" : [ {
+        "url" : "/"
+      } ]
     }
   },
   "components" : {
@@ -1202,18 +1271,18 @@
         "properties" : {
           "code" : {
             "type" : "string",
-            "description" : "The failure, as `subject.NAME`"
+            "description" : "The failure: its subject and its name, `subject.NAME` (`purchase.INVALID_ITEM`)"
           },
           "message" : {
             "type" : "string",
-            "description" : "What failed, for a person"
+            "description" : "What went wrong: the failure's own text, or the detail of a refused request"
           },
           "params" : {
             "type" : "object",
             "additionalProperties" : {
               "type" : "string"
             },
-            "description" : "The values the message speaks of, by name"
+            "description" : "The values the message speaks of, by name (`seconds` to wait, on a 429)"
           }
         },
         "description" : "A failure: its code (`subject.NAME`), a message, and the values the message speaks of"
@@ -1223,23 +1292,23 @@
         "properties" : {
           "nonce" : {
             "type" : "string",
-            "description" : "The single-use nonce"
+            "description" : "The nonce of this attempt, good once and for a minute"
           },
           "salt" : {
             "type" : "string",
-            "description" : "The salt of the verifier, in Base64"
+            "description" : "The salt of the user's verifier (Base64)"
           },
           "iterations" : {
             "type" : "integer",
-            "description" : "The iterations of the verifier",
+            "description" : "The PBKDF2 iterations of the user's verifier",
             "format" : "int32"
           },
           "expiresAt" : {
             "type" : "string",
-            "description" : "When the nonce expires, ISO-8601"
+            "description" : "When the nonce expires (ISO-8601, UTC)"
           }
         },
-        "description" : "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time."
+        "description" : "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time"
       },
       "Checkout" : {
         "type" : "object",
@@ -1264,18 +1333,18 @@
         "properties" : {
           "userName" : {
             "type" : "string",
-            "description" : "Who signs in"
+            "description" : "Who signs in: the login, as sent to the challenge"
           },
           "proof" : {
             "type" : "string",
-            "description" : "The client's SCRAM proof, in Base64"
+            "description" : "The SCRAM client proof (Base64)"
           },
           "nonce" : {
             "type" : "string",
             "description" : "The nonce of the challenge made for `userName`"
           }
         },
-        "description" : "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client."
+        "description" : "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client"
       },
       "NewPrice" : {
         "type" : "object",
@@ -1288,31 +1357,31 @@
             "format" : "double"
           }
         },
-        "description" : "A product's new price."
+        "description" : "A product's new price"
       },
       "ProductItem" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The product",
+            "description" : "The product's id",
             "format" : "int64"
           },
           "name" : {
             "type" : "string",
-            "description" : "Its name"
+            "description" : "The product's name"
           },
           "price" : {
             "type" : "number",
-            "description" : "Its price, in US dollars",
+            "description" : "What one unit costs now, in US dollars",
             "format" : "double"
           },
           "description" : {
             "type" : "string",
-            "description" : "Its description; `null` where the screen does not show it (the list)"
+            "description" : "The product's description; absent in a list, and when it has none"
           }
         },
-        "description" : "A product as the screens show it."
+        "description" : "A product as a screen shows it"
       },
       "ProductPrice" : {
         "type" : "object",
@@ -1324,11 +1393,11 @@
           },
           "price" : {
             "type" : "number",
-            "description" : "Its price, in US dollars",
+            "description" : "What one unit costs now, in US dollars",
             "format" : "double"
           }
         },
-        "description" : "What a product costs now."
+        "description" : "What one product costs now"
       },
       "PurchaseLine" : {
         "type" : "object",
@@ -1345,7 +1414,7 @@
             "format" : "int32"
           }
         },
-        "description" : "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded."
+        "description" : "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded"
       },
       "PurchasePage" : {
         "type" : "object",
@@ -1370,30 +1439,30 @@
           "totalItems" : {
             "type" : "integer",
             "description" : "How many purchases there are",
-            "format" : "int64"
+            "format" : "int32"
           }
         },
-        "description" : "A page of the signed-in user's purchases, the most recent first."
+        "description" : "One page of the caller's purchases, from the most recent to the oldest"
       },
       "PurchaseSummary" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The purchase",
+            "description" : "The purchase's id",
             "format" : "int64"
           },
-          "date" : {
+          "purchasedAt" : {
             "type" : "integer",
-            "description" : "When it was made, in milliseconds since the epoch",
+            "description" : "When it was made, in milliseconds since the epoch (UTC)",
             "format" : "int64"
           },
           "total" : {
             "type" : "number",
-            "description" : "Its total, in US dollars",
+            "description" : "What it cost, in US dollars",
             "format" : "double"
           },
-          "items" : {
+          "productNames" : {
             "type" : "array",
             "description" : "The names of its products",
             "items" : {
@@ -1401,22 +1470,22 @@
             }
           }
         },
-        "description" : "A purchase in the list of the signed-in user's purchases."
+        "description" : "A purchase as the statement shows it"
       },
       "Receipt" : {
         "type" : "object",
         "properties" : {
           "purchaseId" : {
             "type" : "integer",
-            "description" : "The purchase",
+            "description" : "The purchase's id",
             "format" : "int64"
           },
-          "date" : {
+          "purchasedAt" : {
             "type" : "integer",
-            "description" : "When it was made, in milliseconds since the epoch",
+            "description" : "When it was made, in milliseconds since the epoch (UTC)",
             "format" : "int64"
           },
-          "items" : {
+          "lines" : {
             "type" : "array",
             "description" : "Its lines, in the order they were recorded",
             "items" : {
@@ -1425,36 +1494,36 @@
           },
           "total" : {
             "type" : "number",
-            "description" : "Its total, in US dollars",
+            "description" : "What it cost, in US dollars: the sum over its lines of price times quantity",
             "format" : "double"
           }
         },
-        "description" : "The receipt of a purchase of the signed-in user."
+        "description" : "The receipt of a purchase of the signed-in user"
       },
       "ReceiptLine" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The line",
+            "description" : "The line's id",
             "format" : "int64"
           },
-          "description" : {
+          "productName" : {
             "type" : "string",
-            "description" : "The name of the product"
+            "description" : "The product's name; absent when it has none"
           },
-          "value" : {
+          "price" : {
             "type" : "number",
-            "description" : "What one cost, in US dollars",
+            "description" : "What one unit cost, in US dollars",
             "format" : "double"
           },
           "quantity" : {
             "type" : "integer",
-            "description" : "How many",
+            "description" : "How many units",
             "format" : "int32"
           }
         },
-        "description" : "A line of a receipt."
+        "description" : "A line of a receipt: what was bought, at what it cost then"
       },
       "SessionToken" : {
         "type" : "object",
@@ -1464,14 +1533,14 @@
             "description" : "The token"
           }
         },
-        "description" : "A token of a session, in a request body: the refresh token or the persistent one."
+        "description" : "A token of a session, in a request body: the refresh token or the persistent one"
       },
       "SessionUser" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The user",
+            "description" : "The user's id",
             "format" : "int64"
           },
           "name" : {
@@ -1480,45 +1549,45 @@
           },
           "roles" : {
             "type" : "array",
-            "description" : "The names of the user's roles, in order: what the screens offer depends on them; each action still checks them on the server",
+            "description" : "The names of the user's roles, in alphabetical order: what the screens offer depends on them; an action that asks for a role checks it again on the server",
             "items" : {
               "type" : "string"
             }
           }
         },
-        "description" : "The signed-in user, as the screens greet them."
+        "description" : "The signed-in user, as the server knows it now"
       },
       "SignedIn" : {
         "type" : "object",
         "properties" : {
           "user" : {
-            "description" : "Who signed in",
+            "description" : "Who the session is for",
             "allOf" : [ {
               "$ref" : "#/components/schemas/SessionUser"
             } ]
           },
           "accessToken" : {
             "type" : "string",
-            "description" : "What each action carries, until it expires"
+            "description" : "The token each action carries, as `Authorization: Bearer`, until it expires"
           },
           "refreshToken" : {
             "type" : "string",
-            "description" : "What renews the access token"
+            "description" : "The token that renews the session; replaced at each renewal"
           },
           "expiresAt" : {
             "type" : "string",
-            "description" : "When the access token expires, ISO-8601"
+            "description" : "When the access token expires (ISO-8601, UTC)"
           },
           "serverSignature" : {
             "type" : "string",
-            "description" : "The server's SCRAM signature, in Base64, that the client checks; only on a sign-in by password"
+            "description" : "The server's SCRAM signature (Base64): proof that it holds the user's verifier; only on a sign-in with the password"
           },
           "persistentToken" : {
             "type" : "string",
-            "description" : "What signs the user in again when the application is opened again (remember me); `null` on a renewal"
+            "description" : "The token that opens a new session later, without the password; only on a sign-in with the password"
           }
         },
-        "description" : "A session that started: who signed in and the session's tokens."
+        "description" : "A session opened or renewed: who it is for, and its tokens"
       },
       "Tokens" : {
         "type" : "object",
@@ -1532,7 +1601,7 @@
             "description" : "The persistent token of the sign-in, when the client kept one"
           }
         },
-        "description" : "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token."
+        "description" : "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token"
       },
       "UserName" : {
         "type" : "object",
@@ -1542,7 +1611,7 @@
             "description" : "The user's login"
           }
         },
-        "description" : "Who a sign-in is for, in a request body."
+        "description" : "Who a sign-in is for, in a request body"
       }
     },
     "securitySchemes" : {

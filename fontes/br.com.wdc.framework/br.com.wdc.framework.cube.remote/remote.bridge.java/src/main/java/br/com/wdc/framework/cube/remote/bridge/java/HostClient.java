@@ -5,64 +5,64 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.security.KeyPair;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.storage.ClientStorage;
-import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ChannelKey;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeMap;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
 
 /**
- * Main facade for connecting a Java program to the Host as a Shell.
+ * Main facade for connecting a Java program to the Host as a Shell: one page of the remote protocol, version
+ * {@value #PROTOCOL} ({@code conformance/README.md} of the remote framework).
  * <p>
  * Usage:
  * <pre>{@code
- * var client = HostClient.connect("http://localhost:8080");
- * HostResponse initial = client.awaitResponse();          // async initial scope push
- * client.submit("productList:1", 3, Map.of());            // a view's action: a click
- * HostResponse after = client.awaitResponse();
- * client.navigate(initial.uri());                         // back, to an address the host signed
+ * var client = HostClient.connect("http://localhost:8080");   // the page started: its first screen is there
+ * long id = client.submit("productList:1", 3, Map.of());       // a view's action: a click
+ * HostResponse after = client.awaitResponseFor(id);
+ * client.navigate(signedUri);                                  // back, to an address the host signed
  * ScopeSnapshot cart = client.scope("cart:1");
  * client.close();
  * }</pre>
  *
  * <h3>Protocol flow</h3>
  * <ol>
- *   <li>{@code GET /api/session/init} -> {@code {appId}}</li>
+ *   <li>The tab's session id ({@code app_id} in its {@linkplain Options#withSessionStorage storage}), or a new one from
+ *       {@code GET /api/session/init}</li>
  *   <li>WS connect {@code ws://host/dispatcher/{appId}} (sub-protocol {@code wdc})</li>
- *   <li>Handshake: {@code {"protocol": 2, "clientKey": "..."}} -> {@code {"protocol": 2, "serverKey": "..."}}; both
- *       ends derive the connection's key (ECDH P-256, HKDF-SHA256)</li>
- *   <li>Send: {@code {"event": []}} (with the ciphered storage) -- no requestId</li>
- *   <li>Server responds asynchronously with the initial scopes push</li>
- *   <li>Start: {@code {"requestId": N, "event": ["7b32e816a191:0:-1"], "7b32e816a191:0": {"p.path": uri}}} — every
- *       view comes back whole; navigate (history): the same with event {@code -2}, to a signed {@code uri}</li>
- *   <li>Submit: {@code {"requestId": N, "event": ["instanceId:eventCode"], "instanceId": {formData}}}</li>
+ *   <li>Handshake: {@code {"requestId": <last answered, -1>, "newPage": true, "path": ..., "clientKey":
+ *       ..., "protocol": 2}} -> {@code {"requestId", "serverKey", "protocol"}}; both ends derive the
+ *       connection's key (ECDH P-256, HKDF-SHA256)</li>
+ *   <li>The first message after it, with what the page keeps ({@code storage}): the page's start, {@code
+ *       {"requestId": 0, "event": ["7b32e816a191:0:-1"], "7b32e816a191:0": {"p.path": path}}}, which the host answers
+ *       with the first screen</li>
+ *   <li>Submit: {@code {"requestId": N, "event": ["instanceId:eventCode"], "instanceId": {formData}}}; the keep-alive
+ *       is the browser's event {@code 2}</li>
  * </ol>
  * <p>
- * A navigation whose loads are still pending (protocol §9.3) is held until they are answered, for at most a second:
- * its message, and those after it, reach the scopes and the waits ({@link #awaitResponseFor}, {@link #awaitUntil})
- * together, once the last load is answered.
+ * A socket that drops is opened again, and what the host did not answer goes again; the requests are numbered from
+ * {@code 0} with each page. A navigation whose loads are still pending is held until they are answered, for at most a
+ * second: its message, and those after it, reach the scopes and the waits ({@link #awaitResponseFor},
+ * {@link #awaitUntil}) together. A page the host refuses (another protocol version, a session taken over by another
+ * client) stops ({@link #isOutdated()}), and says why in the browser's {@code alertMessage}.
  */
 public final class HostClient implements AutoCloseable {
 
@@ -74,154 +74,206 @@ public final class HostClient implements AutoCloseable {
      */
     public static final String BROWSER_VSID = HostClientSession.BROWSER_VSID;
 
+    /** The version of the remote protocol this client speaks. */
+    public static final int PROTOCOL = HostClientSession.PROTOCOL;
+
+    /** What the user is told when the host does not speak this client's version. */
+    public static final String OUTDATED_MESSAGE = "This page is out of date. Reload it to continue.";
+
+    /** What the user is told when the client cannot make its key: the session can't be secured. */
+    public static final String INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work.";
+
+    /** What the user is told when another connection took this page's session over. */
+    public static final String TAKEN_OVER_MESSAGE =
+            "This page was opened in another tab or window. Reload it to continue here.";
+
     @SuppressWarnings("java:S1075") // Protocol-defined path, not deployment-specific
     private static final String SESSION_INIT_PATH = "/api/session/init";
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
-    /** The version of the remote protocol this client speaks. */
-    public static final int PROTOCOL = 2;
-
-    private static final Gson GSON = new GsonBuilder()
-            .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE)
-            .create();
+    private static final Gson GSON = new Gson();
 
     private static final TypeToken<Map<String, Object>> MAP_TYPE = new TypeToken<>() {};
 
+    /** How a page starts: where, with what it keeps, and what it does on a reload. */
+    public static final class Options {
+
+        private final String serverUrl;
+        private String path = "/";
+        private ClientStorage sessionStorage;
+        private ClientStorage persistentStorage;
+        private Runnable onReload;
+        private Duration reconnectStep = Duration.ofSeconds(2);
+        private Duration reconnectMax = Duration.ofMinutes(2);
+        private String outdatedMessage = OUTDATED_MESSAGE;
+        private String insecureMessage = INSECURE_MESSAGE;
+        private String takenOverMessage = TAKEN_OVER_MESSAGE;
+        private Transport transport = Transport.JDK;
+        private Supplier<KeyPair> keyPairs = ChannelCrypto::newKeyPair;
+        private Supplier<String> sessionIds;
+
+        /** @param serverUrl base URL of the Host server (e.g., {@code http://localhost:8080}) */
+        public Options(String serverUrl) {
+            this.serverUrl = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
+        }
+
+        /** The address the page starts at: one the host signed (a {@code uri} it sent), or {@code "/"}. */
+        public Options withPath(String path) {
+            this.path = path == null || path.isBlank() ? "/" : path;
+            return this;
+        }
+
+        /**
+         * What the tab keeps (the protocol's {@code session} scope), which outlives a reload: the session id is kept
+         * there too, apart from what goes to the host. A {@link MapClientStorage} by default.
+         */
+        public Options withSessionStorage(ClientStorage sessionStorage) {
+            this.sessionStorage = sessionStorage;
+            return this;
+        }
+
+        /**
+         * What the client keeps across visits (the protocol's {@code persistent} scope; its {@link ClientStorage#secure()}
+         * view, the {@code persistent-secure} one). A {@link MapClientStorage} by default.
+         */
+        public Options withPersistentStorage(ClientStorage persistentStorage) {
+            this.persistentStorage = persistentStorage;
+            return this;
+        }
+
+        /** What a reload of the page does; by default the client starts the page again, on a new socket. */
+        public Options withOnReload(Runnable onReload) {
+            this.onReload = onReload;
+            return this;
+        }
+
+        /** The wait before the n-th reconnection in a row: {@code min(step·n, max)}; 2 s and 2 min by default. */
+        public Options withReconnectDelay(Duration step, Duration max) {
+            this.reconnectStep = step;
+            this.reconnectMax = max;
+            return this;
+        }
+
+        /** The texts of the browser's alert when the page stops, in the user's language; English by default. */
+        public Options withMessages(String outdated, String insecure, String takenOver) {
+            this.outdatedMessage = outdated;
+            this.insecureMessage = insecure;
+            this.takenOverMessage = takenOver;
+            return this;
+        }
+
+        Options withTransport(Transport transport) {
+            this.transport = transport;
+            return this;
+        }
+
+        Options withKeyPairs(Supplier<KeyPair> keyPairs) {
+            this.keyPairs = keyPairs;
+            return this;
+        }
+
+        Options withSessionIds(Supplier<String> sessionIds) {
+            this.sessionIds = sessionIds;
+            return this;
+        }
+    }
+
     private final String serverUrl;
-    private final ChannelKey channelKey;
     private final HostClientSession session;
     private final ScopeMap scopes;
-    private final ClientStorage sessionStorage;
-    private final ClientStorage persistentStorage;
-    private final AtomicLong requestCounter = new AtomicLong(0);
 
-    private HostClient(String serverUrl, ChannelKey channelKey, HostClientSession session,
-                       ScopeMap scopes, ClientStorage sessionStorage, ClientStorage persistentStorage) {
+    private HostClient(String serverUrl, HostClientSession session) {
         this.serverUrl = serverUrl;
-        this.channelKey = channelKey;
         this.session = session;
-        this.scopes = scopes;
-        this.sessionStorage = sessionStorage;
-        this.persistentStorage = persistentStorage;
+        this.scopes = session.scopes();
     }
 
     // :: Factory
 
     /**
-     * Connects to the Host at the given base URL (e.g. {@code http://localhost:8080}).
-     * <p>
-     * This method:
-     * <ol>
-     *   <li>Calls {@code GET /api/session/init}</li>
-     *   <li>Opens a WebSocket to {@code ws://host/dispatcher/{appId}}</li>
-     *   <li>Agrees on the connection's key with the host (the handshake of protocol {@value #PROTOCOL})</li>
-     *   <li>Sends the init message, triggering the async scope push</li>
-     * </ol>
+     * Starts a page and returns at once: the client connects, and keeps connecting, on its own. The page's start goes
+     * as soon as the host answers the handshake; {@link #awaitResponseFor}({@link #startRequestId()}) waits for its
+     * answer.
+     */
+    public static HostClient open(Options options) {
+        Supplier<String> sessionIds = options.sessionIds != null ? options.sessionIds : () -> newSessionId(options.serverUrl);
+        var config = new HostClientSession.Config(options.serverUrl, options.path,
+                options.sessionStorage != null ? options.sessionStorage : new MapClientStorage(),
+                options.persistentStorage != null ? options.persistentStorage : new MapClientStorage(),
+                options.onReload, options.transport, options.keyPairs, sessionIds, options.reconnectStep,
+                options.reconnectMax, options.outdatedMessage, options.insecureMessage, options.takenOverMessage);
+        var session = new HostClientSession(config);
+        var client = new HostClient(options.serverUrl, session);
+        LOG.info("Connecting to {}", options.serverUrl);
+        session.start();
+        return client;
+    }
+
+    /**
+     * Connects to the Host at the given base URL (e.g. {@code http://localhost:8080}) and returns once the page's
+     * start is answered: its first screen is in the scopes.
      *
-     * @param serverUrl base URL of the Host server (e.g., {@code http://localhost:8080})
-     * @throws IOException          if the HTTP request fails
+     * @throws IOException          if the host refuses the page, or does not answer in time
      * @throws InterruptedException if interrupted during connection
      */
     public static HostClient connect(String serverUrl) throws IOException, InterruptedException {
-        return connect(serverUrl, new InMemoryClientStorage());
+        return connect(new Options(serverUrl));
     }
 
     /**
-     * Connects to the Host, sending bootstrap storage from the given {@link ClientStorage}.
-     * The storage entries (persistent + secure) are ciphered and sent in the init message
+     * {@link #connect(String)}, with what the client keeps across visits: it goes to the host with the page's start,
      * so the server can restore the user's session (auto-login via persistent token).
-     *
-     * @param serverUrl          base URL of the Host server
-     * @param persistentStorage  storage to bootstrap from (may be {@code null})
-     * @throws IOException          if the HTTP request fails
-     * @throws InterruptedException if interrupted during connection
      */
-    public static HostClient connect(String serverUrl, ClientStorage persistentStorage) throws IOException, InterruptedException {
-        LOG.info("Connecting to {}", serverUrl);
+    public static HostClient connect(String serverUrl, ClientStorage persistentStorage)
+            throws IOException, InterruptedException {
+        return connect(new Options(serverUrl).withPersistentStorage(persistentStorage));
+    }
 
-        // 1. Session init
-        var http = HttpClient.newHttpClient();
-        var req = HttpRequest.newBuilder()
-                .uri(URI.create(serverUrl + SESSION_INIT_PATH))
-                .GET()
-                .build();
-        var resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-        if (resp.statusCode() != 200) {
-            throw new IOException("Session init failed with HTTP " + resp.statusCode() + ": " + resp.body());
-        }
-        Map<String, Object> initData = GSON.fromJson(resp.body(), MAP_TYPE.getType());
-        String appId = (String) initData.get("appId");
-        LOG.debug("Session init: appId={}", appId);
-
-        // 2. Open WebSocket
-        var sharedScopes = new ScopeMap();
-        var wsBase = serverUrl.replaceFirst("^http", "ws");
-        var wsUrl = wsBase + "/dispatcher/" + appId;
-
-        var clientSession = new HostClientSession(sharedScopes);
-        clientSession.connect(wsUrl);
-
-        // 3. Handshake: the connection's key
-        var channelKey = handshake(clientSession, appId);
-        clientSession.startPinging();
-
-        // 4. Send init message (no requestId -- triggers the async scope push)
-        Map<String, Object> initMsg = new HashMap<>();
-        initMsg.put("event", List.of());
-
-        // Bootstrap storage: send persistent + secure entries ciphered
-        if (persistentStorage != null) {
-            var storageMap = buildBootstrapStorage(persistentStorage, channelKey);
-            if (!storageMap.isEmpty()) {
-                initMsg.put("storage", storageMap);
+    /** {@link #open} that returns once the page's start is answered. */
+    public static HostClient connect(Options options) throws IOException, InterruptedException {
+        var client = open(options);
+        long deadline = System.currentTimeMillis() + DEFAULT_TIMEOUT.toMillis();
+        while (client.session.receiveFor(client.startRequestId(), Duration.ofMillis(100)) == null) {
+            if (client.isOutdated() || System.currentTimeMillis() >= deadline) {
+                var why = client.isOutdated() ? "The host refused the page"
+                        : "The host did not answer the page's start";
+                client.close();
+                throw new IOException(why + " (" + options.serverUrl + ")");
             }
         }
-
-        clientSession.send(GSON.toJson(initMsg));
-
-        LOG.info("Connected and init message sent");
-        return new HostClient(serverUrl, channelKey, clientSession, sharedScopes, new InMemoryClientStorage(), persistentStorage);
+        LOG.info("Connected");
+        return client;
     }
 
-    /**
-     * The handshake of protocol {@value #PROTOCOL}: sends this client's ephemeral P-256 key and derives the
-     * connection's key from the host's.
-     *
-     * @throws IOException if the host does not speak this version, or does not answer in time
-     */
-    private static ChannelKey handshake(HostClientSession session, String appId)
-            throws IOException, InterruptedException {
-        var own = ChannelCrypto.newKeyPair();
-        Map<String, Object> hello = new HashMap<>();
-        hello.put("protocol", PROTOCOL);
-        hello.put("clientKey", ChannelCrypto.encodePublicKey(own.getPublic()));
-
-        Map<String, Object> answer;
+    /** Asks the host for a session id ({@code GET /api/session/init}). */
+    private static String newSessionId(String serverUrl) {
         try {
-            answer = session.handshake(GSON.toJson(hello), DEFAULT_TIMEOUT);
-        } catch (TimeoutException | IllegalStateException failed) {
-            throw new IOException("The host did not answer the handshake", failed);
+            var http = HttpClient.newHttpClient();
+            var req = HttpRequest.newBuilder()
+                    .uri(URI.create(serverUrl + SESSION_INIT_PATH))
+                    .timeout(DEFAULT_TIMEOUT)
+                    .GET()
+                    .build();
+            var resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() != 200) {
+                throw new IllegalStateException("Session init failed with HTTP " + resp.statusCode());
+            }
+            Map<String, Object> initData = GSON.fromJson(resp.body(), MAP_TYPE.getType());
+            return initData.get("appId") instanceof String appId ? appId : null;
+        } catch (IOException failed) {
+            throw new IllegalStateException("Session init failed: " + failed.getMessage(), failed);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread()
+                    .interrupt();
+            throw new IllegalStateException("Session init interrupted", interrupted);
         }
-        if (answer.get("error") != null || !(answer.get("serverKey") instanceof String serverKey)) {
-            throw new IOException("The host does not speak protocol " + PROTOCOL + ": " + answer);
-        }
-        var key = ChannelCrypto.deriveKey(own.getPrivate(), ChannelCrypto.decodePublicKey(serverKey), appId);
-        return new ChannelKey(key);
     }
 
     // :: Navigation
 
-    /**
-     * Starts the page at {@code path}, as a browser does on a load or a reload (event {@code -1}): the host navigates
-     * there and draws <em>every</em> view again, whole. Blocks until the host answers.
-     * <p>
-     * {@code path} is an address the host signed (a {@code uri} it sent, kept from an earlier session); one it did not
-     * sign is refused, and the page starts where the session already is.
-     *
-     * @return the host's answer
-     */
-    public HostResponse start(String path) throws InterruptedException, TimeoutException {
-        return browserEvent(-1, path);
+    /** The request of the page's start (the browser's event {@code -1}): the host answers it with the first screen. */
+    public long startRequestId() {
+        return session.startRequestId();
     }
 
     /**
@@ -235,7 +287,9 @@ public final class HostClient implements AutoCloseable {
      * @return the host's answer
      */
     public HostResponse navigate(String path) throws InterruptedException, TimeoutException {
-        return browserEvent(-2, path);
+        long reqId = session.navigate(path);
+        LOG.debug("history -> requestId={}, path={}", reqId, path);
+        return awaitResponseFor(reqId);
     }
 
     /** The last address the host sent, signed: where its history is; {@code null} before the first. */
@@ -243,22 +297,29 @@ public final class HostClient implements AutoCloseable {
         return session.uri();
     }
 
-    private HostResponse browserEvent(int eventCode, String path) throws InterruptedException, TimeoutException {
-        long reqId = requestCounter.incrementAndGet();
-        Map<String, Object> formData = new HashMap<>();
-        formData.put("p.path", path);
-
-        Map<String, Object> msg = new HashMap<>();
-        msg.put("requestId", reqId);
-        msg.put("event", List.of(HostClientSession.BROWSER_VSID + ":" + eventCode));
-        msg.put(HostClientSession.BROWSER_VSID, formData);
-
-        session.send(GSON.toJson(msg));
-        LOG.debug("browser event {} -> requestId={}, path={}", eventCode, reqId, path);
-        return awaitResponseFor(reqId);
+    /**
+     * Whether the page stopped: the host refused this client's version, the client could not make its key, or another
+     * connection took the session over. Nothing more is sent; the browser's {@code alertMessage} says why, and its OK
+     * (event {@code 1} of the browser) reloads the page.
+     */
+    public boolean isOutdated() {
+        return session.isOutdated();
     }
 
     // :: Event submission
+
+    /**
+     * Sets what the user typed in a field of a view's form; it goes with the next event. A {@link #secret} value
+     * travels ciphered.
+     */
+    public void setFormField(String instanceId, String name, Object value) {
+        session.setFormField(instanceId, name, value);
+    }
+
+    /** A form value that goes ciphered with the key of the socket its request goes on (a password). */
+    public static SecretValue secret(String clearText) {
+        return new SecretValue(clearText);
+    }
 
     /**
      * Sends an event to the given view instance and returns the {@code requestId} used.
@@ -269,18 +330,12 @@ public final class HostClient implements AutoCloseable {
      *
      * @param instanceId  the view instance ID (e.g., {@code "productList:1"})
      * @param eventCode   the numeric event code defined on the presenter
-     * @param formData    field values for the event (may be empty)
-     * @return the requestId used for this submission (use with {@link #awaitResponseFor})
+     * @param formData    field values for the event (may be empty); a {@link SecretValue} goes ciphered
+     * @return the requestId used for this submission (use with {@link #awaitResponseFor}); {@code -1} when the page
+     *         stopped and nothing went out
      */
     public long submit(String instanceId, int eventCode, Map<String, Object> formData) {
-        long reqId = requestCounter.incrementAndGet();
-
-        Map<String, Object> msg = new HashMap<>();
-        msg.put("requestId", reqId);
-        msg.put("event", List.of(instanceId + ":" + eventCode));
-        msg.put(instanceId, formData != null ? formData : Map.of());
-
-        session.send(GSON.toJson(msg));
+        long reqId = session.submit(instanceId, eventCode, formData);
         LOG.debug("submit -> requestId={}, instanceId={}, event={}", reqId, instanceId, eventCode);
         return reqId;
     }
@@ -288,10 +343,8 @@ public final class HostClient implements AutoCloseable {
     // :: Response handling
 
     /**
-     * Blocks until the next server message arrives (default 10-second timeout).
-     * Returns <em>any</em> queued message — intermediate or final.
-     * Use this only for the initial async push (no requestId) that the server
-     * sends immediately after connection.
+     * Blocks until the next server message is drawn (default 10-second timeout).
+     * Returns <em>any</em> queued message — intermediate or final, a handshake's answer included.
      *
      * @return the parsed response, never {@code null}
      * @throws TimeoutException if no response arrives within the default timeout
@@ -315,10 +368,11 @@ public final class HostClient implements AutoCloseable {
     }
 
     /**
-     * Blocks until the server message with the given {@code requestId} arrives
-     * (default 10-second timeout), skipping any intermediate messages.
+     * Blocks until a server message that answers the given {@code requestId} arrives — its {@code requestId} is that
+     * one or a later one: the host's answer covers every request up to it — (default 10-second timeout), skipping any
+     * intermediate messages.
      * <p>
-     * Intermediate messages (no {@code requestId} or a different one) are discarded
+     * Intermediate messages (no {@code requestId} or an earlier one) are discarded
      * from the caller's perspective — they are already applied to the
      * shared {@link ScopeMap} by the WebSocket listener.
      *
@@ -329,7 +383,7 @@ public final class HostClient implements AutoCloseable {
     }
 
     /**
-     * Blocks until the server message with the given {@code requestId} arrives
+     * Blocks until a server message that answers the given {@code requestId} arrives
      * or the timeout elapses, skipping intermediate messages.
      *
      * @throws TimeoutException if the matching response does not arrive within {@code timeout}
@@ -368,7 +422,7 @@ public final class HostClient implements AutoCloseable {
         }
     }
 
-    /** The messages read from the connection after the handshake, held ones included. */
+    /** The messages read from the sockets and handled, held ones included. */
     long messagesRead() {
         return session.messagesRead();
     }
@@ -498,27 +552,27 @@ public final class HostClient implements AutoCloseable {
     }
 
     /**
-     * The key of the current connection, to cipher sensitive values (e.g., {@code p.password}) for the host.
+     * The key of the current socket, {@code null} before its handshake is answered. A form value to cipher goes as a
+     * {@link #secret}, ciphered with the key of the socket its request goes on.
      */
     public ChannelKey channelKey() {
-        return channelKey;
+        return session.channelKey();
     }
 
     /**
-     * Returns the session-scoped store for this connection.
-     * Always backed by an {@link InMemoryClientStorage} — lives for the duration of the connection.
+     * What the tab keeps ({@link Options#withSessionStorage}): the protocol's {@code session} scope, kept up to date
+     * with what the host changes in it.
      */
     public ClientStorage clientSessionStore() {
-        return sessionStorage;
+        return session.sessionStore();
     }
 
     /**
-     * Returns the persistent-scoped store for this connection.
-     * When created via {@link #connect(String)} the default backing is {@link InMemoryClientStorage}.
-     * Pass a custom {@link ClientStorage} to {@link #connect(String, ClientStorage)} to use real persistence.
+     * What the client keeps across visits ({@link Options#withPersistentStorage}): the protocol's {@code persistent}
+     * scope, and {@code persistent-secure} in its secure view, kept up to date with what the host changes in them.
      */
     public ClientStorage clientPersistentStore() {
-        return persistentStorage;
+        return session.persistentStore();
     }
 
     // :: Dev utilities
@@ -545,55 +599,6 @@ public final class HostClient implements AutoCloseable {
                     "DB reset failed with HTTP " + resp.statusCode() + ": " + resp.body());
         }
         LOG.info("DB reset completed");
-    }
-
-    // :: Storage sync
-
-    /**
-     * Applies a storage delta received from the server.
-     * Values are deciphered; a {@code null}/empty value means removal.
-     * Call this after each {@link #awaitResponse()} / {@link #awaitResponseFor(long)}.
-     */
-    @SuppressWarnings("unchecked")
-    public void applyStorageDelta(HostResponse response) {
-        var delta = response.storageDelta();
-        if (delta == null || persistentStorage == null) return;
-
-        applyScope((Map<String, Object>) delta.get("persistent"), persistentStorage);
-        applyScope((Map<String, Object>) delta.get("persistent-secure"), persistentStorage.secure());
-    }
-
-    private void applyScope(Map<String, Object> scope, ClientStorage storage) {
-        if (scope == null) return;
-        for (var entry : scope.entrySet()) {
-            var key = entry.getKey();
-            var ciphered = entry.getValue();
-            if (!(ciphered instanceof String s) || s.isEmpty()) {
-                storage.remove(key);
-            } else {
-                storage.set(key, channelKey.decipher(s));
-            }
-        }
-    }
-
-    private static Map<String, Object> buildBootstrapStorage(ClientStorage storage, ChannelKey secret) {
-        var result = new LinkedHashMap<String, Object>();
-
-        var persistentEntries = storage.all();
-        if (!persistentEntries.isEmpty()) {
-            var map = new LinkedHashMap<String, String>();
-            persistentEntries.forEach((k, v) -> map.put(k, secret.encipher(v)));
-            result.put("persistent", map);
-        }
-
-        var secureEntries = storage.secure().all();
-        if (!secureEntries.isEmpty()) {
-            var map = new LinkedHashMap<String, String>();
-            secureEntries.forEach((k, v) -> map.put(k, secret.encipher(v)));
-            result.put("persistent-secure", map);
-        }
-
-        return result;
     }
 
     // :: Lifecycle

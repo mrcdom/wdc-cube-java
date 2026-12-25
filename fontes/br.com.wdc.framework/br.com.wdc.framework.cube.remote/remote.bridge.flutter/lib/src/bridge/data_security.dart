@@ -15,13 +15,22 @@ class DataSecurity {
   /// The version of the remote protocol this client speaks.
   static const int protocol = 2;
 
+  /// Makes the key pair of each connection.
+  final AsymmetricKeyPair<ECPublicKey, ECPrivateKey> Function() _newKeyPair;
+
+  DataSecurity([
+    AsymmetricKeyPair<ECPublicKey, ECPrivateKey> Function()? newKeyPair,
+  ]) : _newKeyPair = newKeyPair ?? ChannelCrypto.newKeyPair;
+
   ECPrivateKey? _ownKey;
   Uint8List? _key;
 
   /// Starts the handshake of a new connection and returns the client's public
   /// key (Base64 SubjectPublicKeyInfo). Forgets the previous connection's key.
+  ///
+  /// Throws what the key pair's maker throws: this client cannot make one.
   String beginHandshake() {
-    final pair = ChannelCrypto.newKeyPair();
+    final pair = _newKeyPair();
     _ownKey = pair.privateKey;
     _key = null;
     return ChannelCrypto.encodePublicKey(pair.publicKey);

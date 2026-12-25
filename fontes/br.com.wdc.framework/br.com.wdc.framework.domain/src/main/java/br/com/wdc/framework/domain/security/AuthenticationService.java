@@ -2,12 +2,11 @@ package br.com.wdc.framework.domain.security;
 
 import br.com.wdc.framework.api.security.Scram;
 
-import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Signs users in and keeps their sessions, for all views. On the server it is the implementation itself; in a client,
- * a proxy to the server's {@code /api/auth}.
+ * Signs users in and keeps their sessions, on the server: the sign-in actions' implementations reach it, and a client
+ * signs in through those actions.
  * <p>
  * The sign-in is a SCRAM-SHA-256 exchange ({@link Scram}): {@link #challenge(String)} gives a single-use nonce and the
  * parameters of the user's verifier, the client answers with its proof ({@link #login}), and the server proves back,
@@ -16,31 +15,6 @@ import java.util.concurrent.atomic.AtomicReference;
 public interface AuthenticationService {
 
     AtomicReference<AuthenticationService> BEAN = new AtomicReference<>();
-
-    /**
-     * Result of a successful login or refresh operation.
-     *
-     * @param serverSignature the server's SCRAM signature (Base64) over the exchange: what the client checks against
-     *                        {@link Scram.ClientResponse#serverIsAuthentic}; {@code null} on a refresh or a sign-in by
-     *                        persistent token, which prove nothing about the password
-     * @param persistentToken the token that signs the user in again on the client's next run
-     *                        ({@link #loginWithPersistentToken}), when the sign-in asked for one; {@code null} otherwise
-     */
-    record AuthResult(
-            Long userId,
-            String accessToken,
-            String refreshToken,
-            Instant expiresAt,
-            String publicKey,
-            String serverSignature,
-            String persistentToken) {}
-
-    /**
-     * The server's challenge for one user's sign-in: a single-use {@code nonce} and the parameters of the user's
-     * verifier — the {@code salt} (Base64) and the {@code iterations} — so the client derives the same key. An unknown
-     * user gets made-up parameters, the same every time, so the answer does not tell whether the user exists.
-     */
-    record ChallengeResult(String nonce, String salt, int iterations, Instant expiresAt) {}
 
     /** Starts {@code userName}'s sign-in: a single-use nonce and the parameters of the user's verifier. */
     ChallengeResult challenge(String userName);
@@ -53,8 +27,9 @@ public interface AuthenticationService {
      * @param nonce    nonce of the {@link #challenge(String)} made for {@code userName}
      * @param persistent whether the client keeps the user signed in: the answer then carries a persistent token, made
      *                   for what the user was when the proof was checked
-     * @return result with tokens, public key and server signature; {@code null} when the proof is wrong, the nonce is
-     *         unknown, expired or someone else's, or the user does not exist — the same answer for all
+     * @return result with the user, the tokens, their expiry, the server signature and the persistent token, if asked;
+     *         {@code null} when the proof is wrong, the nonce is unknown, expired or someone else's, or the user does
+     *         not exist — the same answer for all
      * @throws br.com.wdc.framework.domain.exception.TooManyRequestsException when the user failed too often and must
      *                                                                       wait, with the seconds to wait
      */
@@ -81,16 +56,6 @@ public interface AuthenticationService {
      */
     default void endSessionsOf(Long userId) {
         // no sessions kept here
-    }
-
-    /**
-     * What the user's sessions stand on now — the login, the roles and the password's verifier — as one value, which
-     * changes when any of them does (a password written again gets a new salt). It never leaves the server: a persistent
-     * sign-in keeps the one the user had when the sign-in was proved, and signs in only while the user is still that.
-     * {@code null} when there is no such user, or the service cannot tell (a client's).
-     */
-    default String userStamp(Long userId) {
-        return null;
     }
 
     /**

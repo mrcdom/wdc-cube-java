@@ -31,8 +31,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
     private static final Duration FLUSH_INTERVAL = Duration.ofMillis(50);
     private static final Duration EXPIRY_CHECK_INTERVAL = Duration.ofSeconds(30);
-    private static final long WAKEUP_MIN_GAP_NANOS = Duration.ofMillis(10).toNanos();
-    private static final long WAKEUP_FAST_GAP_NANOS = Duration.ofMillis(16).toNanos();
+    static final long WAKEUP_MIN_GAP_NANOS = Duration.ofMillis(16).toNanos();
 
     private final ConcurrentHashMap<String, T> instanceMap = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<T> dirtyAppQueue = new ConcurrentLinkedQueue<>();
@@ -41,6 +40,9 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     private final AtomicReference<Registration> flushRegistration = new AtomicReference<>(Registration.noop());
     private final AtomicReference<Registration> expiryRegistration = new AtomicReference<>(Registration.noop());
 
+    private final RemoteAppSecurity security;
+    /** Makes the check against the limit and the making one step, when there is a limit. */
+    private final Object capacityLock = new Object();
     private final BiFunction<String, Map<String, Object>, T> factory;
 
     private final CopyOnWriteArrayList<MessageListener> messageListeners = new CopyOnWriteArrayList<>();
@@ -60,26 +62,33 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     /**
      * Maximum number of concurrent application sessions. {@code -1} (default) means unlimited.
      */
-    private int maxInstances = -1;
+    private int maxSessions = -1;
 
     /**
      * TTL for authenticated sessions after WebSocket disconnect. {@code Duration.ZERO} means immediate release (no
-     * cache). Default: {@link RemoteApplicationSupport#DEFAULT_TIME_SPAN}.
+     * cache). Default: {@link RemoteApplicationSupport#DEFAULT_LIFE_SPAN}.
      */
-    private Duration sessionTimeSpan = RemoteApplicationSupport.DEFAULT_TIME_SPAN;
+    private Duration sessionLifeSpan = RemoteApplicationSupport.DEFAULT_LIFE_SPAN;
 
     /**
+     * @param security the host's signatures: of the session ids it hands out, and of the addresses its sessions send
      * @param factory creates a new application instance given (appId, initialRequest)
      */
-    public RemoteApplicationRegistry(BiFunction<String, Map<String, Object>, T> factory) {
+    public RemoteApplicationRegistry(RemoteAppSecurity security, BiFunction<String, Map<String, Object>, T> factory) {
+        this.security = java.util.Objects.requireNonNull(security, "security");
         this.factory = factory;
+    }
+
+    /** The host's signatures: each session it makes signs with them, and the routes check the ids with them. */
+    public RemoteAppSecurity getSecurity() {
+        return security;
     }
 
     /**
      * Sets the maximum number of concurrent sessions. {@code -1} disables the limit (default).
      */
-    public void setMaxInstances(int maxInstances) {
-        this.maxInstances = maxInstances;
+    public void setMaxSessions(int maxSessions) {
+        this.maxSessions = maxSessions;
     }
 
     /**
@@ -146,29 +155,29 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     }
 
     /** The sessions alive now. */
-    public int size() {
+    public int activeSessionCount() {
         return instanceMap.size();
     }
 
     public boolean isFull() {
-        return maxInstances > 0 && instanceMap.size() >= maxInstances;
+        return maxSessions > 0 && instanceMap.size() >= maxSessions;
     }
 
     /**
      * Sets the TTL for authenticated sessions after WebSocket disconnect. Use {@code Duration.ZERO} to disable caching
      * (immediate release).
      */
-    public void setSessionTimeSpan(Duration sessionTimeSpan) {
-        this.sessionTimeSpan = sessionTimeSpan != null ? sessionTimeSpan : RemoteApplicationSupport.DEFAULT_TIME_SPAN;
+    public void setSessionLifeSpan(Duration sessionLifeSpan) {
+        this.sessionLifeSpan = sessionLifeSpan != null ? sessionLifeSpan : RemoteApplicationSupport.DEFAULT_LIFE_SPAN;
     }
 
-    public Duration getSessionTimeSpan() {
-        return sessionTimeSpan;
+    public Duration getSessionLifeSpan() {
+        return sessionLifeSpan;
     }
 
-    /** Returns true when sessions are released immediately on disconnect (TTL = 0). */
+    /** Returns true when no session outlives its connection (TTL = 0): each waits only {@link RemoteApplicationSupport#GRACE_AFTER_DROP}. */
     public boolean isImmediateRelease() {
-        return sessionTimeSpan.isZero();
+        return sessionLifeSpan.isZero();
     }
 
     public void init(Defer cleanUp) {
@@ -215,16 +224,41 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         return instanceMap.get(appId);
     }
 
+    /**
+     * The session {@code appId}, made from {@code request} when it is not here. With a limit to sessions, the check and
+     * the making are one step: two made at once would both find a place left, and pass the limit.
+     *
+     * @throws CapacityExceededException when it is not here and the host has its most sessions alive
+     */
     public T getOrCreate(String appId, Map<String, Object> request) {
         T existing = instanceMap.get(appId);
         if (existing != null) {
             return existing;
         }
-        if (isFull()) {
-            throw new CapacityExceededException(maxInstances);
-        }
         var created = new boolean[1];
-        var app = instanceMap.computeIfAbsent(appId, id -> {
+        T app;
+        if (maxSessions < 1) {
+            app = this.create(appId, request, created);
+        } else {
+            synchronized (this.capacityLock) {
+                existing = instanceMap.get(appId);
+                if (existing != null) {
+                    return existing;
+                }
+                if (isFull()) {
+                    throw new CapacityExceededException(maxSessions);
+                }
+                app = this.create(appId, request, created);
+            }
+        }
+        if (created[0]) {
+            arrived(appId);
+        }
+        return app;
+    }
+
+    private T create(String appId, Map<String, Object> request, boolean[] created) {
+        return instanceMap.computeIfAbsent(appId, id -> {
             created[0] = true;
             var outer = creating.get();
             creating.set(id);
@@ -234,10 +268,6 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
                 creating.set(outer);
             }
         });
-        if (created[0]) {
-            arrived(appId);
-        }
-        return app;
     }
 
     /**
@@ -278,15 +308,18 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         }
     }
 
-    public void triggerImmediateFlush(RemoteApplication app) {
+    /**
+     * Wakes the flush for {@code app} soon: no sooner than the least gap between wake-ups
+     * ({@code WAKEUP_MIN_GAP_NANOS}), so changes made close together go in one write.
+     */
+    public void flushSoon(RemoteApplication app) {
         if (app == null) {
             return;
         }
 
         long now = System.nanoTime();
         long last = app.getLastWakeupNanos();
-        long gap = app.isProcessingSubmit() ? WAKEUP_FAST_GAP_NANOS : WAKEUP_MIN_GAP_NANOS;
-        if (now - last < gap) {
+        if (now - last < WAKEUP_MIN_GAP_NANOS) {
             return;
         }
         app.setLastWakeupNanos(now);
@@ -298,7 +331,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
         scheduler.execute(() -> {
             try {
-                if (!app.flushDirtyViewsFromRegistry()) {
+                if (!app.flushDirtyViews()) {
                     enqueueDirty(app); // busy now: the background flush takes it
                 }
             } catch (@SuppressWarnings("java:S1181") Throwable e) {
@@ -313,10 +346,23 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
      * again, and no session would expire after it.
      */
     void removeExpireds() {
-        var now = System.currentTimeMillis();
+        removeExpireds(System.currentTimeMillis());
+    }
+
+    /** {@link #removeExpireds()} as at {@code now} (epoch millis). */
+    public void removeExpireds(long now) {
         for (var app : instanceMap.values()) {
             try {
-                if (app.isExpired(now) && !releaseIfIdle(app)) {
+                if (!app.isExpired(now)) {
+                    continue;
+                }
+                // its life was cut when its socket closed, and it came to outlive its connection since (a sign-in that
+                // ended after the drop): it gets the whole life of one that does
+                if (app.keepsSessionWithoutConnection() && !isImmediateRelease() && app.waitsAfterDrop()) {
+                    app.extendLife();
+                    continue;
+                }
+                if (!releaseIfIdle(app)) {
                     app.extendLife();
                 }
             } catch (@SuppressWarnings("java:S1181") Throwable e) {
@@ -336,7 +382,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         T app;
         while ((app = dirtyAppQueue.poll()) != null) {
             try {
-                if (!app.flushDirtyViewsFromRegistry()) {
+                if (!app.flushDirtyViews()) {
                     if (busy == null) {
                         busy = new ArrayList<>();
                     }

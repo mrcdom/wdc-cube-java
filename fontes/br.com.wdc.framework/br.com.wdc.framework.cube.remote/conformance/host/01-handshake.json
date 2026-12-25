@@ -1,13 +1,32 @@
 {
-  "description": "The first message of a connection carries the client's key and version; the host answers with its own key and version, and nothing else. After it, the bootstrap message makes the initial push, which carries the browser view.",
+  "description": "The handshake: the client's key and version are answered with the host's key and version, and nothing else — a session not started yet has no screen to give. The first message after it brings what the client kept in its storage (none here) and starts the session where the client is (the handshake's path): its answer carries the first scopes — the browser and the application's root scope inside it — and a signed address, even when the request itself changed nothing. The keep-alive, the browser view's event 2, is answered with its id.",
   "steps": [
     {
-      "send": { "protocol": 2, "clientKey": "$clientKey" },
-      "expect": { "protocol": 2, "serverKey": "$string", "error": "$absent", "scopes": "$absent" }
+      "send": { "requestId": -1, "path": "/", "clientKey": "$clientKey", "protocol": 2 },
+      "expect": {
+        "requestId": -1,
+        "serverKey": "$string",
+        "protocol": 2,
+        "uri": "$absent",
+        "scopes": "$absent"
+      }
     },
     {
-      "send": { "event": [] },
-      "expect": { "scopes": { "$contains": { "#": "7b32e816a191:0" } } }
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 0,
+        "serverKey": "$absent",
+        "protocol": "$absent",
+        "uri": "$string",
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "$capture:counter" },
+          { "#": "${counter}", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    {
+      "send": { "requestId": 1, "event": ["7b32e816a191:0:2"] },
+      "expect": { "requestId": 1, "serverKey": "$absent", "protocol": "$absent", "error": "$absent" }
     }
   ]
 }

@@ -16,7 +16,7 @@ public final class FormParam<T> {
         return of(name, CoerceUtils::asLong);
     }
 
-    public static FormParam<Integer> asInteger(String name) {
+    public static FormParam<Integer> asInt(String name) {
         return of(name, CoerceUtils::asInteger);
     }
 
@@ -67,13 +67,26 @@ public final class FormParam<T> {
     /**
      * The value of the field in the form data, decoded.
      *
-     * @throws ClientInputException if the value does not decode: the client sent what the action cannot take
+     * @throws ClientInputException  if the value does not decode: the client sent what the action cannot take, whatever
+     *             the decoder threw; a ciphered value sent before its connection agreed a key, too
+     * @throws IllegalStateException  for a ciphered value read with no application, the server's failure
+     * @throws UnsupportedOperationException for a ciphered value in an application with no remote client
      */
     public T read(Map<String, Object> formData, CubeApplication app) {
+        if (ciphered && app == null) {
+            throw new IllegalStateException("form value '" + name + "' is ciphered, and no application deciphers it");
+        }
         try {
             return decoder.apply(app, formData.get(name));
         } catch (ClientInputException e) {
             throw e;
+        } catch (UnsupportedOperationException e) {
+            // an application that takes no ciphered values was sent one: the server's mistake; any other decoder's is
+            // the client's, as every other failure of a conversion
+            if (ciphered) {
+                throw e;
+            }
+            throw new ClientInputException("form value '" + name + "' does not convert: " + e.getMessage(), e);
         } catch (RuntimeException e) {
             throw new ClientInputException("form value '" + name + "' does not convert: " + e.getMessage(), e);
         }

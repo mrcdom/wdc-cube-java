@@ -2,6 +2,7 @@ package br.com.wdc.cube.backend;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.net.URI;
@@ -106,15 +107,90 @@ public class CorsTest {
     }
 
     @Test
-    public void allowAll_reflectsAnyOrigin() throws Exception {
-        var port = start(new CorsSettings(true, List.of(), true));
+    public void allowAll_letsAnyOriginRead_withoutCredentials() throws Exception {
+        var port = start(new CorsSettings(true, List.of(), false));
 
         var response = get(port, "https://anywhere.example.com");
 
-        assertEquals("https://anywhere.example.com", header(response, "Access-Control-Allow-Origin"));
+        assertEquals("*", header(response, "Access-Control-Allow-Origin"));
+        assertEquals(null, header(response, "Access-Control-Allow-Credentials"));
+        assertEquals("Server-Timing", header(response, "Access-Control-Expose-Headers"));
+    }
+
+    @Test
+    public void allowAll_withCredentials_isRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new CorsSettings(true, List.of(), true));
+    }
+
+    /** A wildcard is for https, at its default port: any other stops the start, saying why. */
+    @Test
+    public void anInvalidWildcard_isRefusedAtTheStart_withTheReason() {
+        for (var invalid : new String[] { "http://*.example.org", "https://*.example.org:443", "*.example.org:8443",
+                "*.", "*.example.org/shop", "shop.*.example.org", "*" }) {
+            var refused = assertThrows(invalid, IllegalArgumentException.class,
+                    () -> new CorsSettings(false, List.of(invalid), true));
+            assertTrue(refused.getMessage(), refused.getMessage()
+                    .contains("a wildcard is only for https, with no port written"));
+        }
+        // the two ways to write one, both read the same
+        var written = List.of("https://*.example.org");
+        new CorsSettings(false, written, true);
+        assertTrue(Cors.allows("https://a.example.org", written));
+        assertFalse(Cors.allows("http://a.example.org", written));
+        assertFalse(Cors.allows("https://a.example.org:8443", written));
+    }
+
+    /** An entry that is no origin stops the start, rather than being left out in silence. */
+    @Test
+    public void anEntryThatIsNoOrigin_isRefusedAtTheStart() {
+        for (var invalid : new String[] { "https://shop.example.org/", "https://shop.example.org/app",
+                "https://user@shop.example.org", "shop example.org", "https://shop.example.org?x=1", "", "://" }) {
+            var refused = assertThrows(invalid, IllegalArgumentException.class,
+                    () -> new CorsSettings(false, List.of(invalid), true));
+            assertTrue(refused.getMessage(), refused.getMessage()
+                    .contains("Not a valid origin"));
+        }
+        // the forms the class reads
+        new CorsSettings(false, List.of("https://shop.example.org", "shop.example.org:8443", "http://localhost:8080",
+                "tauri://localhost"), true);
     }
 
     // -------------------------------------------------------------------------
+
+    @Test
+    public void everyAnswer_variesByOrigin_whenThePolicyIsNotStar_withOrWithoutOne_andAddsToAVaryAlreadyThere()
+            throws Exception {
+        var cors = new Cors(new CorsSettings(false, HOSTS, true));
+        app = Javalin.create(config -> {
+            cors.configure(config);
+            config.routes.get("/ping", ctx -> ctx.result("pong"));
+            config.routes.get("/encoded", ctx -> {
+                Cors.addVary(ctx, "Accept-Encoding");
+                ctx.result("pong");
+            });
+        });
+        app.start("127.0.0.1", 0);
+        var port = app.port();
+
+        assertEquals("Origin", header(get(port, "https://store.example.com"), "Vary"));
+        assertEquals("a refused origin too", "Origin", header(get(port, "https://evil.example.com"), "Vary"));
+        var none = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/ping"))
+                .build();
+        var encoded = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/encoded"))
+                .build();
+        try (var http = HttpClient.newHttpClient()) {
+            assertEquals("no Origin at all", "Origin",
+                    header(http.send(none, HttpResponse.BodyHandlers.ofString()), "Vary"));
+            assertEquals("Origin, Accept-Encoding",
+                    header(http.send(encoded, HttpResponse.BodyHandlers.ofString()), "Vary"));
+        }
+    }
+
+    @Test
+    public void allowAll_doesNotVary() throws Exception {
+        var port = start(new CorsSettings(true, List.of(), false));
+        assertEquals(null, header(get(port, "https://anywhere.example.com"), "Vary"));
+    }
 
     private int start(CorsSettings settings) {
         var cors = new Cors(settings);

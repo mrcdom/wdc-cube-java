@@ -1,0 +1,209 @@
+package br.com.wdc.framework.cube.remote.conformance;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import br.com.wdc.framework.commons.storage.ClientStorage;
+import br.com.wdc.framework.cube.AbstractCubePresenter;
+import br.com.wdc.framework.cube.CubeApplication;
+import br.com.wdc.framework.cube.CubeIntent;
+import br.com.wdc.framework.cube.CubePlace;
+import br.com.wdc.framework.cube.Event;
+import br.com.wdc.framework.cube.EventOf;
+import br.com.wdc.framework.cube.FormParam;
+import br.com.wdc.framework.cube.PresenterBase;
+import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
+import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
+import br.com.wdc.framework.cube.remote.RemoteApplication;
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
+import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
+
+/**
+ * The conformance application of {@code conformance/README.md}: a counter, and rows that can be added and removed. Its
+ * root scope (vid {@code c0ffee000001}) has a {@code count} and a list of {@code rows}; event {@code 1} adds one to the
+ * count, event {@code 2} adds a row whose {@code label} is the form value {@code p.label}. A row (vid
+ * {@code c0ffee000002}) has a {@code label}, and event {@code 1} removes it.
+ */
+public final class ConformanceApplication extends CubeApplication implements RemoteApplication {
+
+    public static final class CounterScope extends Scope {
+
+        public static final String CLASS_ID = "c0ffee000001";
+
+        public final Prop<Integer> count = prop(0);
+        public final ScopesProp<RowScope> rows = scopes();
+
+        public final Event onIncrement = event(1);
+        public final EventOf<String> onAddRow = eventOf(2, FormParam.asString("p.label"));
+    }
+
+    public static final class RowScope extends Scope {
+
+        public static final String CLASS_ID = "c0ffee000002";
+
+        public final Prop<String> label = prop();
+
+        public final Event onRemove = event(1);
+    }
+
+    static final class CounterPresenter extends AbstractCubePresenter<ConformanceApplication, CounterScope> {
+
+        CounterPresenter(ConformanceApplication app) {
+            super(app, new CounterScope());
+            this.scope.onIncrement.bind(this::onIncrement);
+            this.scope.onAddRow.bind(this::onAddRow);
+        }
+
+        /** What a navigation does to the counter before it is accepted: nothing, unless a test needs it slow or failing. */
+        static volatile java.util.function.Consumer<CounterScope> duringApply = scope -> {
+            // NOOP
+        };
+
+        @Override
+        public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
+            if (!initialization) {
+                duringApply.accept(this.scope);
+            }
+            return super.applyParameters(intent, initialization, deepest);
+        }
+
+        // :: Events
+
+        private void onIncrement() {
+            this.scope.count.set(this.scope.count.get() + 1);
+        }
+
+        private void onAddRow(String label) {
+            var row = new RowScope();
+            row.label.set(label);
+            row.onRemove.bind(new RowEvents(row)::onRemove);
+            var rows = new ArrayList<>(this.scope.rows.get());
+            rows.add(row);
+            this.scope.rows.set(rows);
+        }
+
+        /** The events of one row, which need the row. */
+        private final class RowEvents {
+
+            private final RowScope row;
+
+            RowEvents(RowScope row) {
+                this.row = row;
+            }
+
+            void onRemove() {
+                var rows = new ArrayList<>(CounterPresenter.this.scope.rows.get());
+                rows.remove(this.row);
+                CounterPresenter.this.scope.rows.set(rows);
+            }
+        }
+    }
+
+    static final CubePlace PLACE = CubePlace.root("counter", CounterPresenter::new);
+
+    private final RemoteApplicationSupport support;
+    private final RemoteApplicationRegistry<ConformanceApplication> registry;
+
+    private ConformanceApplication(String id, RemoteAppSecurity security,
+            RemoteApplicationRegistry<ConformanceApplication> registry) {
+        super(List.of(PLACE));
+        this.registry = registry;
+        this.support = new RemoteApplicationSupport(id, new RemoteApplicationSupport.Host() {
+            @Override
+            public CubeApplication getCubeApp() {
+                return ConformanceApplication.this;
+            }
+
+            @Override
+            public RemoteApplicationRegistry<?> getRegistry() {
+                return ConformanceApplication.this.registry;
+            }
+
+            @Override
+            public void performGo(CubeIntent intent) {
+                ConformanceApplication.this.flip(intent);
+            }
+
+            @Override
+            public boolean isAuthenticated() {
+                return false;
+            }
+        }, security);
+        this.support.postConstruct(this);
+    }
+
+    /** The registry's factory: the session made from its first message, as the protocol says. */
+    public static RemoteApplicationRegistry<ConformanceApplication> registry(RemoteAppSecurity security) {
+        var holder = new Object() {
+            RemoteApplicationRegistry<ConformanceApplication> registry;
+        };
+        holder.registry = new RemoteApplicationRegistry<>(security, (id, request) -> {
+            var app = new ConformanceApplication(id, security, holder.registry);
+            app.support.start(request);
+            return app;
+        });
+        return holder.registry;
+    }
+
+    /** Runs each time the presenters' computed state is committed, before it: for the tests. */
+    volatile Runnable onCommitComputedState = () -> {
+    };
+
+    @Override
+    public void commitComputedState() {
+        this.onCommitComputedState.run();
+        super.commitComputedState();
+    }
+
+    /** Runs each time the presenters publish the address, before they do: for the tests. */
+    volatile Runnable onPublishParameters = () -> {
+    };
+
+    @Override
+    public void publishParameters(CubeIntent intent) {
+        this.onPublishParameters.run();
+        super.publishParameters(intent);
+    }
+
+    @Override
+    public RemoteApplicationSupport getRemote() {
+        return this.support;
+    }
+
+    @Override
+    public PresenterBase getRootPresenter() {
+        return this.presenterMap.get(PLACE.getId());
+    }
+
+    @Override
+    public boolean keepsSessionWithoutConnection() {
+        return false;
+    }
+
+    @Override
+    public void updateHistory() {
+        this.support.updateHistory();
+    }
+
+    @Override
+    public ClientStorage clientSessionStore() {
+        return this.support.getClientStorage()
+                .session();
+    }
+
+    @Override
+    public ClientStorage clientPersistentStore() {
+        return this.support.getClientStorage()
+                .persistent();
+    }
+
+    @Override
+    public void release() {
+        if (this.support.release()) {
+            super.release();
+            this.registry.remove(this.getId(), this);
+        }
+    }
+}

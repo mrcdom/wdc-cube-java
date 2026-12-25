@@ -75,7 +75,7 @@ void main() async {
   // secureStorage uses an in-memory cache pre-populated from FlutterSecureStorage.
   // This is necessary because FlutterSecureStorage is async-only: get() and all()
   // must be synchronous for the WebSocket bootstrap payload. Without the cache,
-  // all() returns {} → server never sees the token → tryAutoLogin() never runs.
+  // all() returns {} → server never sees the token → resumeSession() never signs in.
   final secureCache = Map<String, String>.from(await _securePrefs.readAll());
   final secureStorage = DelegateClientStorage(
     get: (key) => secureCache[key],
@@ -101,7 +101,7 @@ void main() async {
     all: () {
       final result = <String, String>{};
       for (final key in _prefs.getKeys()) {
-        if (key.startsWith('app_') || key == 'req_seq' || key == 'last_path') {
+        if (key.startsWith('app_') || key == 'last_path') {
           continue;
         }
         final v = _prefs.getString(key);
@@ -119,12 +119,6 @@ void main() async {
       baseWebSocketUrl: baseWsUrl,
       sessionStorage: sessionStorage,
       persistentStorage: persistentStorage,
-      onPersistRequestSeq: (count) {
-        _prefs.setInt('req_seq', count);
-      },
-      onRestoreRequestSeq: () {
-        return _prefs.getInt('req_seq') ?? 0;
-      },
     ),
   );
 
@@ -136,7 +130,6 @@ void main() async {
 
   // Persist navigation path on every URI change from server
   coordinator.onUriChanged = (uri) {
-    coordinator.path = uri;
     _prefs.setString('last_path', uri);
   };
 
@@ -147,7 +140,6 @@ void main() async {
       _prefs.setString('app_id', newAppId);
       coordinator.useSession(newAppId);
     }
-    _prefs.remove('req_seq');
     _prefs.remove('last_path');
     coordinator.onStop();
     coordinator.onStart();
@@ -188,7 +180,11 @@ class ConnectionErrorApp extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, size: 64, color: StoreTokens.textMuted),
+              const Icon(
+                Icons.cloud_off,
+                size: 64,
+                color: StoreTokens.textMuted,
+              ),
               const SizedBox(height: 16),
               Text(
                 StoreI18n.text(MessageKeys.errorConnection),
@@ -197,7 +193,10 @@ class ConnectionErrorApp extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 endpoint,
-                style: const TextStyle(fontSize: StoreTokens.fontSizeSm, color: StoreTokens.textSecondary),
+                style: const TextStyle(
+                  fontSize: StoreTokens.fontSizeSm,
+                  color: StoreTokens.textSecondary,
+                ),
               ),
             ],
           ),

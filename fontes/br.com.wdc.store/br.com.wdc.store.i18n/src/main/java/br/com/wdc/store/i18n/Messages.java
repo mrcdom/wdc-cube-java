@@ -28,6 +28,11 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_API_FORBIDDEN);
     }
 
+    /** This request is still being carried out. Try again in a moment. */
+    public static Message apiErrorApiInProgress() {
+        return Message.of(StoreMessages.API_ERROR_API_IN_PROGRESS);
+    }
+
     /** Something went wrong on the server. */
     public static Message apiErrorApiInternal() {
         return Message.of(StoreMessages.API_ERROR_API_INTERNAL);
@@ -53,9 +58,9 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_API_SESSION_EXPIRED);
     }
 
-    /** Too many requests. Try again in &#123;seconds,number&#125; s. */
-    public static Message apiErrorApiTooManyRequests(Number seconds) {
-        return Message.of(StoreMessages.API_ERROR_API_TOO_MANY_REQUESTS, "seconds", Message.number(seconds));
+    /** Too many requests. Wait a moment and try again. */
+    public static Message apiErrorApiTooManyRequests() {
+        return Message.of(StoreMessages.API_ERROR_API_TOO_MANY_REQUESTS);
     }
 
     /** The service is unavailable now. Try again in a moment. */
@@ -73,7 +78,7 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_PRODUCT_NOT_FOUND);
     }
 
-    /** A line of the purchase has no product, or a quantity under 1. */
+    /** A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1. */
     public static Message apiErrorPurchaseInvalidItem() {
         return Message.of(StoreMessages.API_ERROR_PURCHASE_INVALID_ITEM);
     }
@@ -138,6 +143,11 @@ public final class Messages {
         return Message.of(StoreMessages.CART_QUANTITY);
     }
 
+    /** Remove */
+    public static Message cartRemove() {
+        return Message.of(StoreMessages.CART_REMOVE);
+    }
+
     /** Remove &#123;product&#125; from the cart? */
     public static Message cartRemoveQuestion(Object product) {
         return Message.of(StoreMessages.CART_REMOVE_QUESTION, "product", product);
@@ -176,6 +186,11 @@ public final class Messages {
     /** Error rendering the screen. */
     public static Message cn1RenderError() {
         return Message.of(StoreMessages.CN1_RENDER_ERROR);
+    }
+
+    /** This page needs a secure connection (HTTPS) to work. */
+    public static Message connectionInsecurePage() {
+        return Message.of(StoreMessages.CONNECTION_INSECURE_PAGE);
     }
 
     /** Not connected. */
@@ -646,10 +661,5 @@ public final class Messages {
     /** Quantity */
     public static Message vaadinQuantity() {
         return Message.of(StoreMessages.VAADIN_QUANTITY);
-    }
-
-    /** Remove */
-    public static Message vaadinRemove() {
-        return Message.of(StoreMessages.VAADIN_REMOVE);
     }
 }

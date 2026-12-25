@@ -28,6 +28,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.framework.domain.security.ChallengeResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.framework.api.security.ScramVerifier;
@@ -110,7 +111,7 @@ public class LoginSecurityRestTest {
         // wrong, and it alone must refuse the sign-in
         var forJdoe = challenge("jdoe");
         var forJroe = challenge("jroe");
-        var onJroesNonce = new AuthenticationService.ChallengeResult(forJroe.nonce(), forJdoe.salt(),
+        var onJroesNonce = new ChallengeResult(forJroe.nonce(), forJdoe.salt(),
                 forJdoe.iterations(), forJroe.expiresAt());
         var validProof = scram.respond("jdoe", "jdoe", onJroesNonce.nonce(), onJroesNonce.salt(), onJroesNonce.iterations()).proof();
         assertEquals("someone else's nonce", 401,
@@ -136,7 +137,7 @@ public class LoginSecurityRestTest {
 
     @Test
     public void aWrongPassword_isRefused_andTheServerSeesNoPassword() {
-        var session = new StoreSession();
+        var session = new StoreSession(TestEnvironment::actions);
         var e = assertThrows(ApiException.class, () -> session.signIn("jdoe", "not-jdoe"));
         assertTrue(e.code(), e.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse(session.isOpen());
@@ -167,9 +168,12 @@ public class LoginSecurityRestTest {
         var retryAfter = Long.parseLong(refused.headers().firstValue("Retry-After").orElseThrow());
         assertTrue("about 30 s: " + retryAfter, retryAfter > 0 && retryAfter <= 30);
         assertTrue(refused.body(), refused.body().contains("\"seconds\""));
+        assertTrue("the code's own text, never the domain's: " + refused.body(), refused.body()
+                .contains("\"" + Api.Error.TOO_MANY_REQUESTS.message() + "\""));
 
         // a client gets it as the failure, with the wait
-        var e = assertThrows(ApiException.class, () -> new StoreSession().signIn("jroe", "jroe"));
+        var session = new StoreSession(TestEnvironment::actions);
+        var e = assertThrows(ApiException.class, () -> session.signIn("jroe", "jroe"));
         assertTrue(e.code(), e.is(Api.Error.TOO_MANY_REQUESTS));
         var seconds = Long.parseLong(e.params().get("seconds"));
         assertTrue("a wait to tell: " + seconds, seconds > 0);
@@ -178,13 +182,29 @@ public class LoginSecurityRestTest {
         assertNotNull(RestSession.signIn("jdoe").session().accessToken());
     }
 
+    /** A blank login is no request: 400 {@code api.INVALID_INPUT}, at the challenge and at the login. */
+    @Test
+    public void aBlankUserName_isAnInvalidInput() throws Exception {
+        for (var userName : new String[] { "", "   " }) {
+            var challenge = post("/api/auth/challenge", "{\"userName\":\"" + userName + "\"}");
+            assertEquals(400, challenge.statusCode());
+            assertTrue(challenge.body(), challenge.body()
+                    .contains("\"api.INVALID_INPUT\""));
+
+            var login = post("/api/auth/login", loginJson(userName, "AAAA", "AAAA"));
+            assertEquals(400, login.statusCode());
+            assertTrue(login.body(), login.body()
+                    .contains("\"api.INVALID_INPUT\""));
+        }
+    }
+
     @Test
     public void thePersistentToken_doesNotOpenTheApi() {
         var persistent = RestSession.signIn("admin")
                 .signedIn()
                 .persistentToken();
-        var e = assertThrows(ApiException.class, () -> new SessionQuery()
-                .run(ApiSession.bearer(persistent))
+        var asTheToken = TestEnvironment.actions(ApiSession.bearer(persistent));
+        var e = assertThrows(ApiException.class, () -> asTheToken.run(new SessionQuery())
                 .user());
         assertTrue(e.code(), e.is(Api.Error.SESSION_EXPIRED));
 
@@ -196,12 +216,11 @@ public class LoginSecurityRestTest {
 
     // :: Helpers
 
-    private static AuthenticationService.ChallengeResult challenge(String userName) {
-        var challenge = new SignInChallenge()
-                .withUser(new UserName(userName))
-                .run(ApiSession.ANONYMOUS)
+    private static ChallengeResult challenge(String userName) {
+        var challenge = TestEnvironment.actions(ApiSession.ANONYMOUS).run(new SignInChallenge()
+                .withUser(new UserName(userName)))
                 .challenge();
-        return new AuthenticationService.ChallengeResult(challenge.nonce(), challenge.salt(), challenge.iterations(),
+        return new ChallengeResult(challenge.nonce(), challenge.salt(), challenge.iterations(),
                 Instant.parse(challenge.expiresAt()));
     }
 

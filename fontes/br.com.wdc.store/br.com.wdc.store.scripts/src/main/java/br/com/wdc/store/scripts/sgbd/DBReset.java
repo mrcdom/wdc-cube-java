@@ -16,6 +16,7 @@ import static br.com.wdc.store.persistence.impl.scheme.tables.EnUserSession.EN_U
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -23,16 +24,16 @@ import java.util.List;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.jooq.SQLDialect;
+import org.jooq.Table;
 
-import br.com.wdc.framework.domain.security.PasswordVerifiers;
+import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.store.domain.product.Product;
-import br.com.wdc.store.domain.product.ProductRepository;
 import br.com.wdc.store.domain.purchase.Purchase;
-import br.com.wdc.store.domain.purchase.PurchaseRepository;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
 import br.com.wdc.store.domain.user.User;
-import br.com.wdc.store.domain.user.UserRepository;
-import br.com.wdc.store.persistence.impl.StoreDSLContext;
+import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
+import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap.SeedRepositories;
 import br.com.wdc.store.persistence.impl.repository.ProductRepositoryImpl;
 
 @SuppressWarnings("java:S3008")
@@ -54,25 +55,46 @@ public class DBReset {
 	public static Long ADMIN_SECOND_PURCHASE_ITEM0_ID;
 	public static Long ADMIN_SECOND_PURCHASE_ITEM1_ID;
 
+	/**
+	 * The tables a reset empties, in the order they go: what refers to a row goes before the row. What signing in
+	 * leaves behind goes too: failed sign-ins kept would make a user just made anew wait, and a challenge handed out
+	 * before the reset would still be answerable after it.
+	 */
+	public static final List<Table<?>> CLEARED_TABLES = List.of(EN_PURCHASEITEM, EN_PURCHASE, EN_PRODUCT,
+			EN_USER_SESSION, EN_PERSISTENT_LOGIN, EN_USER, EN_LOGIN_FAILURE, EN_AUTH_NONCE);
+
+	/**
+	 * The tables a reset leaves as they are. The migration log says what was done to the schema, not to the data:
+	 * emptied, every migration would run again on tables already in their last form.
+	 */
+	public static final List<String> KEPT_TABLES = List.of("EN_MIGRATION_LOG");
+
 	private DBReset() {
 		super();
 	}
 
-	public static void run() {
-		var dsl = StoreDSLContext.BEAN.get();
+	/**
+	 * Empties the tables and writes the demo data over {@code connection}, and no other: the rows go through the
+	 * repositories' rules, the emptying and the sequences in SQL. The connection is the caller's, neither committed
+	 * nor closed here.
+	 */
+	public static void run(Connection connection, SQLDialect dialect) {
+		StoreRepositoryBootstrap.overConnection(connection, dialect, repositories -> {
+			seed(repositories);
+			return null;
+		});
+	}
+
+	private static void seed(SeedRepositories repositories) {
+		var dsl = repositories.dsl();
 
 		/*
 		 * Clean all
 		 */
 
-		dsl.deleteFrom(EN_PURCHASEITEM).execute();
-		dsl.deleteFrom(EN_PURCHASE).execute();
-		dsl.deleteFrom(EN_PRODUCT).execute();
-		dsl.deleteFrom(EN_USER).execute();
-		dsl.deleteFrom(EN_LOGIN_FAILURE).execute();
-		dsl.deleteFrom(EN_USER_SESSION).execute();
-		dsl.deleteFrom(EN_AUTH_NONCE).execute();
-		dsl.deleteFrom(EN_PERSISTENT_LOGIN).execute();
+		for (var table : CLEARED_TABLES) {
+			dsl.deleteFrom(table).execute();
+		}
 		ProductRepositoryImpl.clearImageCache();
 
 		long id;
@@ -81,31 +103,31 @@ public class DBReset {
 		 * Users
 		 */
 
-		id = 0;
-		addUser(DBReset.ADMIN_ID = id++, "admin", "admin", "John Smith", "ADMIN");
-		addUser(DBReset.JOHN_DOE_ID = id++, "jdoe", "jdoe", "John Doe", "CUSTOMER");
-		addUser(DBReset.JANE_ROE_ID = id++, "jroe", "jroe", "Jane Roe", "CUSTOMER");
+		id = 1;
+		addUser(repositories, DBReset.ADMIN_ID = id++, "admin", "admin", "John Smith", "ADMIN");
+		addUser(repositories, DBReset.JOHN_DOE_ID = id++, "jdoe", "jdoe", "John Doe", "CUSTOMER");
+		addUser(repositories, DBReset.JANE_ROE_ID = id++, "jroe", "jroe", "Jane Roe", "CUSTOMER");
 		dsl.alterSequence(SQ_USER).restartWith(id).execute();
 
 		/*
 		 * Products
 		 */
 
-		id = 0;
-		addProduct(DBReset.COFFEE_MAKER_ID = id++, "Italian Design Coffee Maker", 199.99, "<ul>" + "<li>Makes up to 30 cups (50 ml each) or 24 cups (62 ml each)</li>" + "<li>Drip-stop system</li>"
+		id = 1;
+		addProduct(repositories, DBReset.COFFEE_MAKER_ID = id++, "Italian Design Coffee Maker", 199.99, "<ul>" + "<li>Makes up to 30 cups (50 ml each) or 24 cups (62 ml each)</li>" + "<li>Drip-stop system</li>"
 				+ "<li>Includes a removable permanent filter and a measuring spoon</li>" + "<li>Works with paper filters</li>"
 				+ "<li>Water reservoir with level markings</li>" + "<li>Illuminated on/off switch</li>" + "<li>Easy to clean</li>"
 				+ "<li>Parts are dishwasher-safe (except the motor base)</li>"
 				+ "<li>Power: 1000 W - equivalent to 1 kWh (kilowatt-hour).</li>" + "</ul>",
 				"images/coffee-maker.png");
 
-		addProduct(DBReset.WILSON_BALL_ID = id++, "Wilson Ball", 45.30, "<ul>" + "<li>Wilson ball, official size and weight.</li>"
+		addProduct(repositories, DBReset.WILSON_BALL_ID = id++, "Wilson Ball", 45.30, "<ul>" + "<li>Wilson ball, official size and weight.</li>"
 				+ "<li>Warranty: covers manufacturing defects.</li>" + "<li>Origin: imported.</li>" + "</ul>", "images/wilson-ball.png");
 
-		addProduct(DBReset.THREAD_SEAL_TAPE_ID = id++, "Thread Seal Tape", 2.67, "<ul>" + "<li>Brand: Tigre.</li>" + "<li>Size: 18 mm x 10 m.</li>"
+		addProduct(repositories, DBReset.THREAD_SEAL_TAPE_ID = id++, "Thread Seal Tape", 2.67, "<ul>" + "<li>Brand: Tigre.</li>" + "<li>Size: 18 mm x 10 m.</li>"
 				+ "<li>Material: Teflon.</li>" + "<li>Use: sealing threaded joints.</li>" + "</ul>", "images/thread-seal-tape.png");
 
-		addProduct(DBReset.FLASH_DRIVE_2GB_ID = id++, "2GB Flash Drive", 16.0, "Ideal for carrying data files, audio, video, "
+		addProduct(repositories, DBReset.FLASH_DRIVE_2GB_ID = id++, "2GB Flash Drive", 16.0, "Ideal for carrying data files, audio, video, "
 				+ "photos and much more. The best value for storing and transferring information. Portable, "
 				+ "easy to use and super light, it keeps your data safe, has an activity LED and "
 				+ "is drop-resistant. A flash drive with 2 GB of storage: convenience " + "and quality for your files!",
@@ -117,27 +139,28 @@ public class DBReset {
 		 * Purchases
 		 */
 
-		id = 0;
+		id = 1;
 
 		DBReset.ADMIN_FIRST_PURCHASE_ID = id++;
-		DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID = 0L;
-		addPurchase(DBReset.ADMIN_FIRST_PURCHASE_ID, DBReset.ADMIN_ID, OffsetDateTime.of(2010, 1, 1, 14, 30, 0, 0, ZoneOffset.UTC),
+		DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID = 1L;
+		addPurchase(repositories, DBReset.ADMIN_FIRST_PURCHASE_ID, DBReset.ADMIN_ID, OffsetDateTime.of(2010, 1, 1, 14, 30, 0, 0, ZoneOffset.UTC),
 				newItem(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID, DBReset.COFFEE_MAKER_ID, 1, 200.0));
 
 		DBReset.ADMIN_SECOND_PURCHASE_ID = id++;
-		DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID = 1L;
-		DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID = 2L;
-		addPurchase(DBReset.ADMIN_SECOND_PURCHASE_ID, DBReset.ADMIN_ID, OffsetDateTime.of(2011, 4, 3, 9, 15, 0, 0, ZoneOffset.UTC),
+		DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID = 2L;
+		DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID = 3L;
+		addPurchase(repositories, DBReset.ADMIN_SECOND_PURCHASE_ID, DBReset.ADMIN_ID, OffsetDateTime.of(2011, 4, 3, 9, 15, 0, 0, ZoneOffset.UTC),
 				newItem(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, DBReset.WILSON_BALL_ID, 1, 45.30),
 				newItem(DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID, DBReset.THREAD_SEAL_TAPE_ID, 1, 2.67));
 
 		dsl.alterSequence(SQ_PURCHASE).restartWith(id).execute();
-		dsl.alterSequence(SQ_PURCHASEITEM).restartWith(3L).execute();
+		dsl.alterSequence(SQ_PURCHASEITEM).restartWith(4L).execute();
 	}
 
-	private static void addUser(long id, String userName, String password, String name, String roles) {
-		var userRepo = UserRepository.BEAN.get();
-		
+	private static void addUser(SeedRepositories repositories, long id, String userName, String password, String name,
+			String roles) {
+		var userRepo = repositories.users();
+
 		var user = new User()
 				.withId(id)
 				.withUserName(userName)
@@ -146,12 +169,13 @@ public class DBReset {
 		if (StringUtils.isNotBlank(password)) {
 			user.withPassword(PasswordVerifiers.fromPassword(password));
 		}
-		userRepo.insert(user);
+		check(userRepo.insert(user), "the seed's user " + userName + " did not go in");
 	}
 
-	private static void addProduct(long id, String name, double price, String description, String imageResource) {
-		var productRepo = ProductRepository.BEAN.get();
-		
+	private static void addProduct(SeedRepositories repositories, long id, String name, double price,
+			String description, String imageResource) {
+		var productRepo = repositories.products();
+
 		var product = new Product()
 				.withId(id)
 				.withName(name)
@@ -169,7 +193,7 @@ public class DBReset {
 			}
 		}
 
-		productRepo.insert(product);
+		check(productRepo.insert(product), "the seed's product " + name + " did not go in");
 	}
 
 	private static PurchaseItem newItem(long id, long productId, int amount, double price) {
@@ -182,9 +206,10 @@ public class DBReset {
 		return item;
 	}
 
-	private static void addPurchase(long id, long userId, OffsetDateTime buyDate, PurchaseItem... items) {
-		var purchaseRepo = PurchaseRepository.BEAN.get();
-		
+	private static void addPurchase(SeedRepositories repositories, long id, long userId, OffsetDateTime buyDate,
+			PurchaseItem... items) {
+		var purchaseRepo = repositories.purchases();
+
 		var purchase = new Purchase()
 				.withId(id)
 				.withUser(new User()
@@ -195,16 +220,23 @@ public class DBReset {
 		for (int i = 0; i < items.length; i++) {
 			paid[i] = items[i].price();
 		}
-		purchaseRepo.insert(purchase);
+		check(purchaseRepo.insert(purchase), "the seed's purchase " + id + " did not go in");
 
 		// The seed's purchases are history, paid at prices the catalog no longer has. The repository records the
 		// product's current price, as for any new item; the price paid back then is written here, as data.
-		var dsl = StoreDSLContext.BEAN.get();
+		var dsl = repositories.dsl();
 		for (int i = 0; i < items.length; i++) {
-			dsl.update(EN_PURCHASEITEM)
+			check(dsl.update(EN_PURCHASEITEM)
 					.set(EN_PURCHASEITEM.PRICE, BigDecimal.valueOf(paid[i]))
 					.where(EN_PURCHASEITEM.ID.eq(items[i].id()))
-					.execute();
+					.execute() == 1, "the price paid for the seed's item " + items[i].id() + " did not go in");
+		}
+	}
+
+	/** A seed that does not go in whole stops: a database half seeded would answer as if it were whole. */
+	private static void check(boolean wentIn, String what) {
+		if (!wentIn) {
+			throw new IllegalStateException(what);
 		}
 	}
 

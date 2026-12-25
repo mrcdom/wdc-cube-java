@@ -34,7 +34,7 @@ public class DialogsTest {
     }
 
     private DialogsTest atHome() {
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
         return this;
     }
 
@@ -82,6 +82,26 @@ public class DialogsTest {
     }
 
     @Test
+    public void anAnswerToADialogNoLongerShown_orOfAReleasedOwner_republishesTheAddress() {
+        atHome();
+        dialogs.confirm(home(), "remove?", yes -> answers.add("remove " + yes));
+        var asked = confirmOnScreen();
+        asked.onNo.run();
+
+        var updates = app.historyUpdates;
+        asked.onYes.run();
+        assertTrue("a stale answer republishes the address", app.historyUpdates > updates);
+
+        dialogs.confirm(home(), "keep?", yes -> answers.add("keep " + yes));
+        var kept = confirmOnScreen();
+        app.release();
+        updates = app.historyUpdates;
+        kept.onYes.run();
+        assertTrue("an answer to a released owner republishes the address", app.historyUpdates > updates);
+        assertEquals(List.of("remove false"), answers);
+    }
+
+    @Test
     public void theDialogLeavesBeforeItsAnswer_whichMayAskAgain() {
         atHome();
         dialogs.confirm(home(), "sure?", yes -> {
@@ -104,7 +124,7 @@ public class DialogsTest {
         var asked = confirmOnScreen();
 
         // the home stays under the detail: the user still went somewhere else
-        assertTrue(app.navigate(Places.DETAIL, app.newIntent()));
+        assertTrue(app.flip(Places.DETAIL, app.newIntent()));
 
         assertNull(dialogs.current());
         assertEquals(0, dialogs.size());
@@ -123,11 +143,11 @@ public class DialogsTest {
         };
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
         assertNull(dialogs.current());
         assertEquals(List.of(), shown);
 
-        assertTrue(app.navigate(Places.DETAIL, app.newIntent()));
+        assertTrue(app.flip(Places.DETAIL, app.newIntent()));
         @SuppressWarnings("unchecked")
         var alert = (AlertScope<String>) dialogs.current();
         assertEquals("inside", alert.message.get());
@@ -163,5 +183,69 @@ public class DialogsTest {
         @SuppressWarnings("unchecked")
         var alert = (AlertScope<String>) dialogs.current();
         assertEquals("next", alert.message.get());
+    }
+
+    @Test
+    public void aPresenterReleased_takesItsDialogsAwayUnanswered_andTheNextOneOfAnotherOwnerComes() {
+        atHome();
+        var other = new AbstractCubePresenter<FailedNavigationTest.App, EmptyScope>(app, new EmptyScope()) {
+        };
+        var home = home();
+        dialogs.confirm(home, "keep?", yes -> answers.add("keep " + yes));
+        dialogs.alert(home, AlertSeverity.INFO, "home's notice");
+        dialogs.alert(other, AlertSeverity.INFO, "other's notice", null, () -> answers.add("other closed"));
+        var asked = confirmOnScreen();
+
+        home.markReleased();
+        app.presenterReleased((CubePresenter) home);
+
+        @SuppressWarnings("unchecked")
+        var alert = (AlertScope<String>) dialogs.current();
+        assertEquals("other's notice", alert.message.get());
+        assertEquals(1, dialogs.size());
+        asked.onYes.run();
+        assertEquals("the released presenter's dialog is gone unanswered", List.of(), answers);
+
+        alert.onClose.run();
+        assertEquals(List.of("other closed"), answers);
+    }
+
+    @Test
+    public void aPresenterReleasedByANavigation_takesItsDialogsAway() {
+        atHome();
+        dialogs.confirm(home(), "first?", yes -> answers.add("first " + yes));
+
+        assertTrue(app.flip(Places.DETAIL, app.newIntent()));
+
+        assertNull(dialogs.current());
+        assertEquals(0, dialogs.size());
+        assertEquals(List.of(), answers);
+    }
+
+    @Test
+    public void aDialogThatCannotComeUp_isTheApplicationsUnexpectedError_emptiesTheQueue_andTheAnswerStillArrives() {
+        atHome();
+        var failing = new boolean[1];
+        var onScreen = new Scope[1];
+        var dialogs = new Dialogs<String>(app, scope -> {
+            if (failing[0]) {
+                throw new IllegalStateException("show failed");
+            }
+            onScreen[0] = scope;
+        });
+        dialogs.confirm(home(), "first?", yes -> answers.add("first " + yes));
+        dialogs.confirm(home(), "second?", yes -> answers.add("second " + yes));
+        failing[0] = true;
+
+        ((ConfirmScope<?>) onScreen[0]).onYes.run();
+
+        assertEquals(List.of("show failed"), app.alerts);
+        assertEquals(List.of("first true"), answers);
+        assertEquals(0, dialogs.size());
+        // the queue starts again: the next question is the one on screen
+        failing[0] = false;
+        dialogs.confirm(home(), "third?", yes -> answers.add("third " + yes));
+        ((ConfirmScope<?>) onScreen[0]).onNo.run();
+        assertEquals(List.of("first true", "third false"), answers);
     }
 }

@@ -68,19 +68,16 @@ public class StoreCn1RemoteApp extends Lifecycle {
     private final Map<String, AbstractCn1View> views = new HashMap<>();
     /** Views to re-render on the next flush (single primitive, like SWT's {@code dirtyViews}). */
     private final Set<AbstractCn1View> dirty = new LinkedHashSet<>();
+    /** The views the server let go of that were still on screen: dropped once a drawing leaves them off it. */
+    private final Set<String> releasedByServer = new HashSet<>();
     /** The form's only child: holds the root view (and the splash) — "mount only on transition" guard. */
     private Slot rootSlot;
     /** Splash (connecting/error) — built once, reused via setState. */
     private SplashCn1View splash;
     private boolean flushScheduled;
     private boolean wasExpanded;
-    /** The host alert being shown: a browser push while it is open does not show it again. */
-    private int shownAlertId;
-    /**
-     * The host alert dismissed whose clearing has not come yet: pushes that still carry it (a reconnection resends
-     * every scope) do not show it again; a push with no alert ({@code alertId == 0}) ends the wait.
-     */
-    private int dismissedAlertId;
+    /** Whether the host alert is on screen: a browser push while it is open does not show it again. */
+    private boolean alertOpen;
     private boolean wasPortrait;
 
     /**
@@ -224,11 +221,14 @@ public class StoreCn1RemoteApp extends Lifecycle {
     /**
      * Receives a server push (on the EDT): lets go of the views the server released and, when the push brings the
      * snapshot of the live ones ({@code active}), of every view out of it — but never of a mounted view nor the
-     * browser's (spec §12). Then mounts the root if it changed and marks the view of each received scope
+     * browser's. Then mounts the root if it changed and marks the view of each received scope
      * <b>dirty</b> — mirrors the SWT shell's {@code applyResponse}. The actual render is done by the coalesced
      * {@link #flush()}.
      */
     private void onPush(List<String> received, List<String> released, List<String> active) {
+        // a view the server sends is alive, whatever it said before (a session made anew hands out the ids of the one
+        // before)
+        releasedByServer.removeAll(received);
         for (String vsid : released) {
             release(vsid);
         }
@@ -243,7 +243,9 @@ public class StoreCn1RemoteApp extends Lifecycle {
             }
         }
         mountRootIfChanged();
-        showHostAlert();
+        if (received.contains(BridgeSession.BROWSER_VSID)) {
+            showHostAlert();
+        }
         for (String vsid : received) {
             AbstractCn1View v = views.get(vsid); // already created/mounted (creation is lazy, via the parent)
             if (v != null) {
@@ -253,13 +255,32 @@ public class StoreCn1RemoteApp extends Lifecycle {
         requestFlush();
     }
 
-    /** Lets go of a view the server no longer has, with its scope, unless it is mounted or is the browser's. */
+    /**
+     * Lets go of a view the server no longer has, with its scope; one still on screen goes once a drawing leaves it off
+     * the screen. The browser's view stays.
+     */
     private void release(String vsid) {
-        if (BridgeSession.BROWSER_VSID.equals(vsid) || isMounted(views.get(vsid))) {
+        if (BridgeSession.BROWSER_VSID.equals(vsid)) {
             return;
         }
+        if (isMounted(views.get(vsid))) {
+            releasedByServer.add(vsid);
+            return;
+        }
+        releasedByServer.remove(vsid);
         evict(vsid);
         session.forget(vsid);
+    }
+
+    /** Lets go of the views the server released while they were on screen and that a drawing took off it. */
+    private void dropReleasedOffScreen() {
+        for (String vsid : new ArrayList<>(releasedByServer)) {
+            if (!isMounted(views.get(vsid))) {
+                releasedByServer.remove(vsid);
+                evict(vsid);
+                session.forget(vsid);
+            }
+        }
     }
 
     /** Whether the view's element is in the form's tree (on screen). */
@@ -306,23 +327,22 @@ public class StoreCn1RemoteApp extends Lifecycle {
     private static final int ALERT_UNEXPECTED_ERROR = -1;
 
     /**
-     * The host alert (the browser's {@code alertId}/{@code alertArgs}): stays on screen until dismissed, which
-     * notifies the host (browser event 1), whose alert action can then run.
+     * The host alert (the browser's {@code alertMessage}: {@code {id, args}}), drawn whenever the browser's scope
+     * brings it — the same alert shown again comes as the same value again —, unless one is open. It stays on screen
+     * until dismissed, which notifies the host (browser event 1), whose alert action can then run.
      */
     private void showHostAlert() {
         Map<String, Object> browser = session.scope(BridgeSession.BROWSER_VSID);
-        final int alertId = browser != null ? Json.intOf(browser, "alertId") : 0;
-        if (alertId == 0) {
-            dismissedAlertId = 0; // the host cleared it: the same alert again is a new one
+        Object alertObj = browser != null ? browser.get("alertMessage") : null;
+        if (!(alertObj instanceof Map) || alertOpen) {
             return;
         }
-        if (alertId == shownAlertId || alertId == dismissedAlertId) {
-            return;
-        }
-        shownAlertId = alertId;
+        @SuppressWarnings("unchecked")
+        Map<String, Object> alert = (Map<String, Object>) alertObj;
+        final int alertId = Json.intOf(alert, "id");
 
         List<String> args = new ArrayList<>();
-        for (Object item : Json.asList(browser.get("alertArgs"))) {
+        for (Object item : Json.asList(alert.get("args"))) {
             args.add(String.valueOf(item));
         }
         String first = args.isEmpty() || args.get(0).isEmpty() ? null : args.get(0);
@@ -336,13 +356,11 @@ public class StoreCn1RemoteApp extends Lifecycle {
             message = first != null ? first : Texts.text(StoreMessages.ERROR_UNEXPECTED);
         }
 
+        alertOpen = true;
         CN.callSerially(() -> {
             Dialog.show(Texts.text(StoreMessages.ALERT_TITLE), message,
                     Texts.text(StoreMessages.ALERT_OK), null);
-            dismissedAlertId = alertId;
-            if (shownAlertId == alertId) {
-                shownAlertId = 0;
-            }
+            alertOpen = false;
             session.submit(BridgeSession.BROWSER_VSID, 1, new HashMap<String, Object>());
         });
     }
@@ -383,6 +401,7 @@ public class StoreCn1RemoteApp extends Lifecycle {
                 v.doUpdate();
             }
             form.revalidate();
+            dropReleasedOffScreen();
         } catch (Exception e) {
             com.codename1.io.Log.e(e);
             showSplash(true, Texts.text(StoreMessages.CN1_RENDER_ERROR), null);

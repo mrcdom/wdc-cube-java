@@ -1,9 +1,7 @@
 package br.com.wdc.store.api.impl.product;
 
 import java.math.BigDecimal;
-import java.util.Map;
 
-import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
@@ -23,22 +21,19 @@ public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate,
     @Override
     public ProductItem run(ProductPriceUpdate action, ApiContext context) {
         context.requireRole(ProductPriceUpdate.ROLES);
-
-        if (action.productId() == null) {
-            throw new ApiException(Api.Error.INVALID_INPUT, "productId is required", Map.of());
-        }
         if (!isValid(action.price())) {
             throw new ApiException(ProductStructs.Error.INVALID_PRICE);
         }
 
         var repository = ProductRepository.BEAN.get();
-        if (repository.fetchById(action.productId(), ProductItems.projection()) == null) {
-            throw new ApiException(ProductStructs.Error.NOT_FOUND);
-        }
-        repository.update(new Product()
+        // one statement: no row changed is a product that does not exist
+        var changed = repository.update(new Product()
                 .withId(action.productId())
                 .withPrice(action.price()), null, new Product()
                         .withPrice(ProjectionValues.INSTANCE.f64));
+        if (!changed) {
+            throw new ApiException(ProductStructs.Error.NOT_FOUND);
+        }
 
         return ProductItems.of(repository.fetchById(action.productId(), ProductItems.projection()));
     }

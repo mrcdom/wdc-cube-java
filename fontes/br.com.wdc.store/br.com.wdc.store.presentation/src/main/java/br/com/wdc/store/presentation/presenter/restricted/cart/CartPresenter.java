@@ -15,7 +15,6 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.AlertSeverity;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.api.product.ProductPricesQuery;
 import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.i18n.Messages;
@@ -34,7 +33,6 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     // :: Internal Instance Fields
 
     private CartManager cart;
-    private ScopeSlot ownerSlot;
     private Registration pendingErrorClear;
 
     /** The rows by product id: a row is reused while its item stays in the cart. */
@@ -62,12 +60,12 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
         var shown = cents(this.scope.total.get());
         var prices = new HashMap<Long, Double>();
         try {
-            var read = new ProductPricesQuery()
-                    .withProductId(this.cart.getCartItems()
-                            .stream()
-                            .map(item -> item.id)
-                            .toList())
-                    .run(this.app.getSession())
+            var read = this.app.actions()
+                    .run(new ProductPricesQuery()
+                            .withProductId(this.cart.getCartItems()
+                                    .stream()
+                                    .map(item -> item.id)
+                                    .toList()))
                     .prices();
             for (var price : read) {
                 if (price.productId() != null && price.price() != null) {
@@ -98,7 +96,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
         Long purchaseId;
         try {
-            purchaseId = this.cart.commit(this.app.getSession());
+            purchaseId = this.cart.commit(this.app.actions());
         } catch (ApiException caught) {
             if (caught.is(PurchaseStructs.Error.INVALID_ITEM)) {
                 this.alertThereIsItemWhichValueIsLessThanOne();
@@ -140,17 +138,25 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         this.syncRows();
 
-        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         var keys = new CartKeys(this.app, intent);
-        this.ownerSlot = keys.parentSlot();
         if (keys.quantityLimited()) {
             this.alertQuantityLimited();
             LOG.info("applyParameters.alertQuantityLimited: {}", this.scope.error.message());
         }
 
-        this.ownerSlot.setScope(this.scope);
+        // Read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.showInParent(this.scope);
 
         return true;
+    }
+
+    /** The timer of the message goes with the cart: it would clear the message of a cart no longer shown. */
+    @Override
+    public void release() {
+        if (this.pendingErrorClear != null) {
+            this.pendingErrorClear.remove();
+            this.pendingErrorClear = null;
+        }
     }
 
     // :: Rows
@@ -179,6 +185,7 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
             LOG.info("modifyQuantity.alertQuantityLimited: {}", this.scope.error.message());
         } else {
             this.scope.error.clear();
+            this.cancelErrorClear();
         }
         this.syncRows();
     }
@@ -247,10 +254,17 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
         /** Asks first, naming the product. */
         void onRemove() {
-            var row = rowsById.get(productId);
-            var name = row != null ? row.name.get() : null;
+            // a row a view still shows after its product left the cart: nothing to ask, nothing to remove
+            var item = cart.getCartItems()
+                    .stream()
+                    .filter(candidate -> candidate.id == productId)
+                    .findFirst()
+                    .orElse(null);
+            if (item == null) {
+                return;
+            }
             app.getDialogs()
-                    .confirm(CartPresenter.this, Messages.cartRemoveQuestion(name), this::removeAnswered);
+                    .confirm(CartPresenter.this, Messages.cartRemoveQuestion(item.name), this::removeAnswered);
         }
 
         /** The item goes for a yes; one already gone is not removed twice. */
@@ -272,14 +286,36 @@ public class CartPresenter extends AbstractCubePresenter<StoreApplication, CartS
 
     // :: Message Methods
 
+    /**
+     * Clears the message in a while. The timer is swapped once the navigation that asked for it (the cart opened with
+     * the quantity limited) is accepted: a navigation that fails gives the earlier message back, and its timer with it.
+     */
     private void clearErrorAfterDelay() {
-        if (this.pendingErrorClear != null) {
-            this.pendingErrorClear.remove();
-        }
-        // the timer fires off the turn of the actions: the clear takes a turn, as an action does
-        this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runExclusively(() -> {
-            this.scope.error.clear();
-        }), Duration.ofSeconds(3));
+        this.app.afterCommit(() -> {
+            if (this.isReleased()) {
+                return;
+            }
+            if (this.pendingErrorClear != null) {
+                this.pendingErrorClear.remove();
+            }
+            // the timer fires off the turn of the actions: the clear takes a turn, as an action does
+            this.pendingErrorClear = ScheduledExecutor.BEAN.get().schedule(() -> this.app.runAction(() -> {
+                this.scope.error.clear();
+            }), Duration.ofSeconds(3));
+        });
+    }
+
+    /**
+     * Takes back the clear an earlier message asked for: a message given after this must not go in that message's
+     * time. Once the navigation is accepted, as the timer was set.
+     */
+    private void cancelErrorClear() {
+        this.app.afterCommit(() -> {
+            if (this.pendingErrorClear != null) {
+                this.pendingErrorClear.remove();
+                this.pendingErrorClear = null;
+            }
+        });
     }
 
     protected void alertThereIsItemWhichValueIsLessThanOne() {

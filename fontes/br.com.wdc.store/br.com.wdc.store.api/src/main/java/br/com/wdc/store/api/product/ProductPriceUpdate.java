@@ -1,26 +1,30 @@
 package br.com.wdc.store.api.product;
 
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionBody;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionParam;
+import br.com.wdc.framework.api.ActionRequest;
 import br.com.wdc.framework.api.Api;
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.ParamType;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * Changes the price of a product. Only a user with one of {@link #ROLES} may: any other is refused with
  * {@code api.FORBIDDEN}.
  */
-public class ProductPriceUpdate {
+public final class ProductPriceUpdate implements ApiAction<ProductPriceUpdate.Outcome> {
 
     /** The roles that may change a price: a user holding any of them may. */
     public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER");
@@ -28,9 +32,8 @@ public class ProductPriceUpdate {
     /** The highest price a product may have, in US dollars. */
     public static final double MAX_PRICE = 1_000_000.0;
 
-    /** What runs it: the call over REST, or, on the server, its implementation. */
-    public static final AtomicReference<ApiRun<ProductPriceUpdate, Outcome>> RUN = new AtomicReference<>(
-            ProductPriceUpdate::remote);
+    /** How it goes over REST. */
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -41,16 +44,21 @@ public class ProductPriceUpdate {
     public record Outcome(ProductItem product, ApiTiming timing) {
     }
 
-    @Schema(description = "The product")
-    private Long productId;
+    private final Long productId;
+    private final Double price;
 
-    @Schema(description = "The new price")
-    private NewPrice price;
+    public ProductPriceUpdate() {
+        this(null, null);
+    }
+
+    private ProductPriceUpdate(Long productId, Double price) {
+        this.productId = productId;
+        this.price = price;
+    }
 
     /** The product. */
     public ProductPriceUpdate withProductId(Long productId) {
-        this.productId = productId;
-        return this;
+        return new ProductPriceUpdate(productId, price);
     }
 
     public Long productId() {
@@ -59,26 +67,49 @@ public class ProductPriceUpdate {
 
     /** The new price, in US dollars. */
     public ProductPriceUpdate withPrice(Double price) {
-        this.price = new NewPrice(price);
-        return this;
+        return new ProductPriceUpdate(productId, price);
     }
 
     public Double price() {
-        return price == null ? null : price.price();
+        return price;
     }
 
-    @Operation(summary = "Changes the price of a product (roles ADMIN or MANAGER)")
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(ProductPriceUpdate action, ApiSession session) {
-        var reply = HttpCall.current().put("/products/{productId}/price")
-                .path("productId", action.productId)
-                .body(action.price, NewPrice.CODEC)
-                .errors(Api.Error.FORBIDDEN, ProductStructs.Error.NOT_FOUND, ProductStructs.Error.INVALID_PRICE)
-                .call(session, ProductItem.CODEC);
-        return new Outcome(reply.body(), reply.timing());
+    /** {@code PUT /products/{productId}/price}. */
+    public static final class Contract extends ActionContract<ProductPriceUpdate, ProductItem, Outcome> {
+
+        private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
+        private final ActionBody<NewPrice> price = body(NewPrice.CODEC, NewPrice.class, "The new price");
+
+        private Contract() {
+            super(HttpMethod.PUT, "/products/{productId}/price", "product",
+                    "Changes the price of a product (roles ADMIN or MANAGER)",
+                    ActionAnswer.of(ProductItem.CODEC, ProductItem.class), Api.Error.FORBIDDEN,
+                    ProductStructs.Error.NOT_FOUND, ProductStructs.Error.INVALID_PRICE);
+        }
+
+        @Override
+        protected void write(ActionRequest request, ProductPriceUpdate action) {
+            request.set(productId, action.productId());
+            request.setBody(price, new NewPrice(action.price()));
+        }
+
+        @Override
+        protected ProductPriceUpdate read(ActionRequest request) {
+            return new ProductPriceUpdate()
+                    .withProductId(request.get(productId))
+                    .withPrice(request.body(price)
+                            .price());
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<ProductItem> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
     /**
@@ -86,7 +117,7 @@ public class ProductPriceUpdate {
      *
      * @param price in US dollars: more than zero, at most {@link ProductPriceUpdate#MAX_PRICE}, in whole cents
      */
-    @Schema(description = "A product's new price.")
+    @Schema(description = "A product's new price")
     public record NewPrice(
             @Schema(description = "In US dollars: more than zero, at most 1000000, in whole cents", minimum = "0.01",
                     maximum = "1000000") Double price) {

@@ -16,6 +16,7 @@ import com.google.gson.JsonParser;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.cube.ErrorProp;
 import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.RemoteViewReleaseTest.FakeApp;
 
@@ -34,7 +35,7 @@ public class ScopePatchTest {
         public final Prop<Integer> count = prop(0);
         public final Prop<Boolean> busy = prop(false);
         public final Prop<Scope> content = prop();
-        public final Prop<List<RowScope>> rows = prop(List.of());
+        public final ScopesProp<RowScope> rows = scopes();
     }
 
     public static class RowScope extends Scope {
@@ -53,6 +54,26 @@ public class ScopePatchTest {
     public static class FormScope extends Scope {
         public static final String CLASS_ID = "form";
         public final ErrorProp<String> error = errorProp();
+    }
+
+    /** A structure as a record, with a component that may be null. */
+    public record Line(String name, String image, int quantity) {
+    }
+
+    /** A scope that carries a record. */
+    public static class LineScope extends Scope {
+        public static final String CLASS_ID = "line";
+        public final Prop<Line> line = prop();
+    }
+
+    public enum Size {
+        SMALL, LARGE
+    }
+
+    /** A scope that carries an enum. */
+    public static class SizeScope extends Scope {
+        public static final String CLASS_ID = "size";
+        public final Prop<Size> size = prop(Size.LARGE);
     }
 
     /** Writes the view of {@code scope}; {@code null} when nothing was written. */
@@ -163,7 +184,7 @@ public class ScopePatchTest {
         var view = app.viewOf(page);
         write(view);
 
-        page.update();
+        page.changed();
         var written = write(view);
 
         assertFalse(written.has("~"));
@@ -269,5 +290,26 @@ public class ScopePatchTest {
 
         form.error.clear();
         assertEquals(JsonNull.INSTANCE, write(view).get("error"));
+    }
+
+    @Test
+    public void aNullComponentOfARecord_isLeftOut_asANullFieldOfAClassIs() {
+        var app = new FakeApp();
+        var scope = new LineScope();
+        scope.line.set(new Line("Ball", null, 2));
+        var view = app.viewOf(scope);
+
+        var line = write(view).getAsJsonObject("line");
+
+        assertEquals(Set.of("name", "quantity"), line.keySet());
+    }
+
+    @Test
+    public void anEnum_goesByTheNameOfItsConstant() {
+        var app = new FakeApp();
+        var view = app.viewOf(new SizeScope());
+
+        assertEquals("LARGE", write(view).get("size")
+                .getAsString());
     }
 }

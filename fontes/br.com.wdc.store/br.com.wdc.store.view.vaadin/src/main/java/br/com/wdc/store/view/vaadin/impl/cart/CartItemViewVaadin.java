@@ -114,7 +114,7 @@ public class CartItemViewVaadin extends AbstractViewVaadin<CartItemScope> {
 
             dom.image(img -> {
                 img.setSrc("images/delete.png");
-                img.setAlt(text(StoreMessages.VAADIN_REMOVE));
+                img.setAlt(text(StoreMessages.CART_REMOVE));
                 img.setWidth("16px");
                 img.setHeight("16px");
                 img.getStyle().set("cursor", "pointer");

@@ -6,8 +6,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What a call of an action got back: the body, how long it took and the headers of the answer. An action's
- * {@code remote} makes its {@code Outcome} of it.
+ * What a call of an action got back: the body, how long it took and the headers of the answer. An action's contract
+ * makes its {@code Outcome} of it ({@link ActionContract#outcomeOf}).
  *
  * @param body    the answer's body, read with the codec of the call; {@code null} for none
  * @param timing  how long the call took

@@ -13,7 +13,7 @@
 
 	<artifactId>framework-cube-remote-bridge-react</artifactId>
 	<name>framework-cube-remote-bridge-react</name>
-	<description>TypeScript/React Shell bridge for the Cube MVP remote protocol (source only, not a Maven artifact)</description>
+	<description>React side of the TypeScript client of the Cube MVP remote protocol (source only, not a Maven artifact)</description>
 	<packaging>pom</packaging>
 
 </project>

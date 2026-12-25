@@ -20,7 +20,7 @@ public class ProductScope extends Scope {
     /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
     public final Prop<Boolean> priceEditable = prop(false);
 
-    public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInteger("p.quantity"));
+    public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInt("p.quantity"));
     public final EventOf<String> onChangePrice = eventOf(3, FormParam.asString("p.price"));
     public final Event onOpenProducts = event(1);
 

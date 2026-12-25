@@ -1,6 +1,5 @@
 package br.com.wdc.store.view.teavm;
 
-import br.com.wdc.store.presentation.presenter.open.login.LoginPresenter;
 import br.com.wdc.store.view.teavm.app.StoreTeaVMApplication;
 import br.com.wdc.store.view.teavm.commons.I18n;
 import br.com.wdc.store.view.teavm.commons.interop.Console;
@@ -41,7 +40,6 @@ public class Main {
             EncryptedLocalStorage.initialize(() -> {
                 app.start();
                 removeLoadingScreen();
-                LoginPresenter.simulateSlowLogin(false);
                 Console.log("WDC Store TeaVM - Started.");
             });
         } catch (Exception e) {

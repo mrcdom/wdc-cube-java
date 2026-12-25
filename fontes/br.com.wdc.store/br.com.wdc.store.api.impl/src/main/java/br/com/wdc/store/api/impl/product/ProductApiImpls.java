@@ -12,11 +12,10 @@ public final class ProductApiImpls {
     /** Registers each action of the subject with its implementation. A new action of the subject goes here. */
     public static ApiRegistry register(ApiRegistry registry) {
         return registry
-                .register(br.com.wdc.store.api.product.ProductListQuery.class, new ProductListQueryImpl())
-                .register(br.com.wdc.store.api.product.ProductQuery.class, new ProductQueryImpl())
-                .register(br.com.wdc.store.api.product.ProductPricesQuery.class, new ProductPricesQueryImpl())
-                .register(br.com.wdc.store.api.product.ProductPriceUpdate.class, new ProductPriceUpdateImpl())
-                .register(br.com.wdc.store.api.product.ProductImageQuery.class, new ProductImageQueryImpl());
+                .register(br.com.wdc.store.api.product.ProductListQuery.CONTRACT, new ProductListQueryImpl())
+                .register(br.com.wdc.store.api.product.ProductQuery.CONTRACT, new ProductQueryImpl())
+                .register(br.com.wdc.store.api.product.ProductPricesQuery.CONTRACT, new ProductPricesQueryImpl())
+                .register(br.com.wdc.store.api.product.ProductPriceUpdate.CONTRACT, new ProductPriceUpdateImpl());
     }
 
 }

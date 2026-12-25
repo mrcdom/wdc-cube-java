@@ -47,7 +47,7 @@ public class EnUser extends TableImpl<Record> {
 
     public final TableField<Record, String> USERNAME = createField(DSL.name("USERNAME"), SQLDataType.VARCHAR(255).nullable(false), this, "");
 
-    public final TableField<Record, String> USERNAME_KEY = createField(DSL.name("USERNAME_KEY"), SQLDataType.VARCHAR(255).nullable(false), this, "");
+    public final TableField<Record, String> USERNAME_KEY = createField(DSL.name("USERNAME_KEY"), SQLDataType.VARCHAR(510).nullable(false), this, "");
 
     public final TableField<Record, String> PASSWORD = createField(DSL.name("PASSWORD"), SQLDataType.VARCHAR(255).nullable(false), this, "");
 

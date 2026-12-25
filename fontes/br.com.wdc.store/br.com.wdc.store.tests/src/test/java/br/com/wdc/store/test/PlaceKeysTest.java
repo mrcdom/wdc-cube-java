@@ -173,9 +173,9 @@ public class PlaceKeysTest extends BasePresentationTest {
     @Test
     public void anAddressResolvesToItsPlaceAndAnUnknownOneToTheRoot() {
         for (var place : StoreApplication.PLACES) {
-            Assert.assertSame(place, this.app.resolvePlace(CubeIntent.parse(place.getName()).getPlace()));
+            Assert.assertSame(place, this.app.placeOf(CubeIntent.parse(place.getName()).getPlace().getName()));
         }
-        Assert.assertSame(RootKeys.PLACE, this.app.resolvePlace(CubeIntent.parse("nowhere").getPlace()));
+        Assert.assertSame(RootKeys.PLACE, this.app.placeOf("nowhere"));
     }
 
     // ── Getters ────────────────────────────────────────────────────────
@@ -189,11 +189,28 @@ public class PlaceKeysTest extends BasePresentationTest {
         Assert.assertEquals(Long.valueOf(7), productIdOf("pr-id=7"));
         Assert.assertNull(productIdOf("pr-id=abc"));
         Assert.assertNull(productIdOf("pr-id=-3"));
-        Assert.assertEquals("ids start at 0 in this database", Long.valueOf(0), productIdOf("pr-id=0"));
+        Assert.assertNull("ids start at 1", productIdOf("pr-id=0"));
         Assert.assertNull("the old name is no longer read", productIdOf("productId=7"));
 
         var receipt = new ReceiptKeys(this.app, CubeIntent.parse("receipt?rc-id=x"));
         Assert.assertNull(receipt.purchaseId());
+        Assert.assertNull("ids start at 1", new ReceiptKeys(this.app, CubeIntent.parse("receipt?rc-id=0")).purchaseId());
+        Assert.assertEquals("an id below 1 leaves the address", "receipt", new ReceiptKeys(this.app,
+                CubeIntent.parse("receipt"))
+                .withPurchaseId(0L)
+                .intent()
+                .toString());
+
+        Assert.assertEquals(3, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=3")).purchasesPage());
+        Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=-1")).purchasesPage());
+        Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=x")).purchasesPage());
+        Assert.assertEquals(HomeKeys.MAX_PURCHASES_PAGE,
+                new HomeKeys(this.app, CubeIntent.parse("home?hm-page=" + Integer.MAX_VALUE)).purchasesPage());
+        Assert.assertEquals("the first page leaves the address", "home", new HomeKeys(this.app,
+                CubeIntent.parse("home?hm-page=3"))
+                .withPurchasesPage(0)
+                .intent()
+                .toString());
         Assert.assertFalse("an attribute never comes from the address", receipt.purchaseMade());
 
         // the default leaves the address
@@ -217,10 +234,59 @@ public class PlaceKeysTest extends BasePresentationTest {
     @Test
     public void anAddressWithoutAUsableIdRedirectsToTheHome() {
         signIn();
-        for (var address : List.of("product?pr-id=abc", "product", "receipt?rc-id=-1", "receipt", "public")) {
-            this.app.go(address);
+        for (var address : List.of("product?pr-id=abc", "product", "product?pr-id=0", "receipt?rc-id=-1",
+                "receipt?rc-id=0", "receipt", "public", "restricted")) {
+            this.app.flip(address);
             Assert.assertNull(address + ": the home shows no inner place", home().scope.content.get());
-            Assert.assertSame(address, HomeKeys.PLACE, this.app.getLastPlace());
+            Assert.assertSame(address, HomeKeys.PLACE, this.app.lastPlace());
+        }
+    }
+
+    @Test
+    public void theUserIsNotInTheAddress() {
+        signIn();
+
+        Assert.assertFalse(this.app.newIntent().toString(), this.app.newIntent().toString().contains("rt-"));
+    }
+
+    @Test
+    public void thePurchasesPage_isInTheAddress_andAnAddressOpensIt() {
+        signIn();
+        var panel = home().getPurchasesPanelScope();
+        panel.onItemSizeCapacityChanged.run(1);
+        Assert.assertFalse("the first page is not named", this.app.newIntent().toString().contains("hm-page"));
+
+        panel.onPageChange.run(1);
+        Assert.assertTrue(this.app.newIntent().toString(), this.app.newIntent().toString().contains("hm-page=1"));
+        Assert.assertEquals((long) DBReset.ADMIN_FIRST_PURCHASE_ID, panel.purchases.get().get(0).id);
+
+        panel.onPageChange.run(0);
+        this.app.flip("home?hm-page=1");
+        Assert.assertEquals(Integer.valueOf(1), panel.page.get());
+        Assert.assertEquals("the page the address named", (long) DBReset.ADMIN_FIRST_PURCHASE_ID,
+                panel.purchases.get().get(0).id);
+    }
+
+    @Test
+    public void theFirstCapacity_keepsThePageTheAddressAskedFor() {
+        signIn();
+        var reloaded = new br.com.wdc.store.test.mock.StoreApplicationMock();
+        try {
+            reloaded.flip("home?hm-page=1");
+            new LoginKeys(reloaded).flip();
+            var loginView = LoginViewMock.cast(reloaded.viewOf(reloaded.getRootView().scope.content.get()));
+            loginView.scope.onEnter.run("admin", "admin");
+            reloaded.flip("home?hm-page=1");
+            var panel = HomeViewMock.cast(reloaded.viewOf(reloaded.getRootView().scope.content.get()))
+                    .getPurchasesPanelScope();
+            Assert.assertTrue("nothing loads before the view measures", panel.purchases.get().isEmpty());
+
+            panel.onItemSizeCapacityChanged.run(1);
+
+            Assert.assertEquals(Integer.valueOf(1), panel.page.get());
+            Assert.assertEquals((long) DBReset.ADMIN_FIRST_PURCHASE_ID, panel.purchases.get().get(0).id);
+        } finally {
+            reloaded.release();
         }
     }
 
@@ -235,7 +301,7 @@ public class PlaceKeysTest extends BasePresentationTest {
         Assert.assertTrue(this.app.newIntent().toString(),
                 this.app.newIntent().toString().contains("pr-id=" + DBReset.FLASH_DRIVE_2GB_ID));
 
-        this.app.go("receipt?rc-id=" + DBReset.ADMIN_SECOND_PURCHASE_ID);
+        this.app.flip("receipt?rc-id=" + DBReset.ADMIN_SECOND_PURCHASE_ID);
         Assert.assertTrue(this.app.newIntent().toString(),
                 this.app.newIntent().toString().contains("rc-id=" + DBReset.ADMIN_SECOND_PURCHASE_ID));
     }

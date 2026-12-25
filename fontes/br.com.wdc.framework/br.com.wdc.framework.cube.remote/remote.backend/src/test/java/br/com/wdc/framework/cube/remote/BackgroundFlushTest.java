@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Test;
 
 import br.com.wdc.framework.cube.PresenterBase;
-import io.javalin.websocket.WsContext;
+
 
 /**
  * The background flush serves every dirty session from one thread: one that is busy (a slow navigation holds it, or its
@@ -33,7 +33,7 @@ public class BackgroundFlushTest {
         }
 
         @Override
-        public boolean flushDirtyViewsFromRegistry() {
+        public boolean flushDirtyViews() {
             dirtyQueued.set(false);
             if (failure != null) {
                 log.add(id + " failed");
@@ -49,7 +49,7 @@ public class BackgroundFlushTest {
         }
 
         @Override
-        public RemoteApplicationSupport getSupport() {
+        public RemoteApplicationSupport getRemote() {
             throw new UnsupportedOperationException();
         }
 
@@ -59,12 +59,12 @@ public class BackgroundFlushTest {
         }
 
         @Override
-        public WsContext getWsSession() {
+        public WebSocketConnection getWsSession() {
             return null;
         }
 
         @Override
-        public boolean isAuthenticated() {
+        public boolean keepsSessionWithoutConnection() {
             return false;
         }
 
@@ -81,7 +81,7 @@ public class BackgroundFlushTest {
 
     @Test
     public void aBusySession_waitsForTheNextTick_andTheOthersAreServed() {
-        var registry = new RemoteApplicationRegistry<FlushingApp>((id, request) -> null);
+        var registry = new RemoteApplicationRegistry<FlushingApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> null);
         var log = new ArrayList<String>();
         var busy = new FlushingApp("busy", log);
         busy.busy = true;
@@ -106,7 +106,7 @@ public class BackgroundFlushTest {
      */
     @Test
     public void aSessionWhoseFlushThrows_doesNotStopTheFlush() {
-        var registry = new RemoteApplicationRegistry<FlushingApp>((id, request) -> null);
+        var registry = new RemoteApplicationRegistry<FlushingApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> null);
         var log = new ArrayList<String>();
         var failing = new FlushingApp("failing", log);
         failing.failure = new AssertionError("Missing WebSocket Session");

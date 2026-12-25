@@ -24,9 +24,6 @@ import br.com.wdc.framework.commons.security.ChannelCrypto;
  */
 public final class RemoteAppSecurity {
 
-    /** The system property that carries the key, Base64 URL-safe, at least 32 bytes. */
-    public static final String SIGNING_KEY_PROPERTY = "wdc.remote.signing_key";
-
     private static final int SIGNATURE_LENGTH = 16;
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -48,30 +45,33 @@ public final class RemoteAppSecurity {
     static final int LOG_NAME_LENGTH = 8;
 
     /**
-     * A session id as it goes to the logs: its first characters, enough to tell sessions apart. The whole id opens the
+     * A session id as it goes to the logs: the first characters of its random part, then {@code …}, enough to tell sessions
+     * apart. The whole id opens the
      * session — whoever reads it from a log could open a socket to it and take it.
      */
     public static String logName(String sessionId) {
         if (sessionId == null) {
             return "-";
         }
-        return sessionId.length() <= LOG_NAME_LENGTH ? sessionId : sessionId.substring(0, LOG_NAME_LENGTH) + "…";
+        var dot = sessionId.indexOf('.');
+        var random = dot < 0 ? sessionId : sessionId.substring(0, dot);
+        return random.substring(0, Math.min(random.length(), LOG_NAME_LENGTH)) + "…";
     }
 
     /**
-     * With the key in the system property {@value #SIGNING_KEY_PROPERTY}.
+     * With the key as the configuration writes it: Base64 URL-safe, at least 32 bytes.
      *
-     * @throws IllegalStateException if it is not set, or is not the Base64 URL-safe text of at least 32 bytes
+     * @param setting the name of the setting it came from, which the refusal names (never the key itself)
+     * @throws IllegalStateException if it is blank, or is not the Base64 URL-safe text of at least 32 bytes
      */
-    public static RemoteAppSecurity fromSystemProperty() {
-        var encoded = System.getProperty(SIGNING_KEY_PROPERTY);
+    public static RemoteAppSecurity withEncodedKey(String encoded, String setting) {
         if (encoded == null || encoded.isBlank()) {
-            throw new IllegalStateException("The remote signing key is not configured (" + SIGNING_KEY_PROPERTY + ")");
+            throw new IllegalStateException("The remote signing key is not configured (" + setting + ")");
         }
         try {
             return new RemoteAppSecurity(Base64.getUrlDecoder().decode(encoded.trim()));
         } catch (IllegalArgumentException invalid) {
-            throw new IllegalStateException("The remote signing key (" + SIGNING_KEY_PROPERTY
+            throw new IllegalStateException("The remote signing key (" + setting
                     + ") must be Base64 URL-safe (- and _ in place of + and /) of at least 32 bytes", invalid);
         }
     }

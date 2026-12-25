@@ -2,6 +2,7 @@ package br.com.wdc.store.view.remote.shell.teavm;
 
 import br.com.wdc.framework.cube.remote.bridge.teavm.EncryptedLocalStorage;
 import br.com.wdc.framework.cube.remote.bridge.teavm.ScopeCoordinator;
+import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.view.teavm.commons.I18n;
 import br.com.wdc.store.view.teavm.commons.interop.Console;
 import br.com.wdc.store.view.remote.shell.teavm.views.RootView;
@@ -33,8 +34,14 @@ public class Main {
             // Configure sync namespace — must be before ScopeCoordinator.INSTANCE is used
             ScopeCoordinator.configure("~rt:");
 
-            // Register view factories
             ScopeCoordinator app = ScopeCoordinator.INSTANCE;
+
+            // What the bridge tells the user when the page stops, in the user's language
+            app.outdatedMessage = I18n.text(StoreMessages.CONNECTION_OUTDATED_PAGE);
+            app.insecureMessage = I18n.text(StoreMessages.CONNECTION_INSECURE_PAGE);
+            app.takenOverMessage = I18n.text(StoreMessages.CONNECTION_REPLACED_PAGE);
+
+            // Register view factories
             app.registerView(BrowserView.VIEW_ID, BrowserView::new);
             app.registerView(RootView.VIEW_ID, RootView::new);
             app.registerView(LoginView.VIEW_ID, LoginView::new);

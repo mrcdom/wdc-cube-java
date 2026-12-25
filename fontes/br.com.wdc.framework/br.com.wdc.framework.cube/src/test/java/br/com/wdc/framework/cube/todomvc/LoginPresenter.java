@@ -2,12 +2,9 @@ package br.com.wdc.framework.cube.todomvc;
 
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubeIntent;
-import br.com.wdc.framework.cube.ScopeSlot;
 
 /** {@code /login?next=…}: signs in and goes back to {@code next}. */
 final class LoginPresenter extends AbstractCubePresenter<TodoApp, LoginScope> {
-
-    private ScopeSlot ownerSlot;
 
     LoginPresenter(TodoApp app) {
         super(app, new LoginScope());
@@ -17,9 +14,8 @@ final class LoginPresenter extends AbstractCubePresenter<TodoApp, LoginScope> {
     @Override
     public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
         var keys = new LoginKeys(app, intent);
-        this.ownerSlot = keys.parentSlot();
         this.scope.next.set(keys.next());
-        this.ownerSlot.setScope(this.scope);
+        keys.showInParent(this.scope);
         app.faults.checkApply("login");
         return true;
     }
@@ -33,7 +29,7 @@ final class LoginPresenter extends AbstractCubePresenter<TodoApp, LoginScope> {
         app.session.signIn(user, app.clock.now());
         var next = this.scope.next.get();
         if (next != null) {
-            app.go(next);
+            app.flip(next);
         } else {
             new ListsKeys(app).flip();
         }

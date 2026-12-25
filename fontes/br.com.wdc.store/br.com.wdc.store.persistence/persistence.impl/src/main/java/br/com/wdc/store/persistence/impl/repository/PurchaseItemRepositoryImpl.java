@@ -88,7 +88,7 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
         var purchase = projection.purchase();
         if (purchase != null && purchase.items() != null && !purchase.items()
                 .isEmpty()) {
-            throw new InvalidRequestException("An item's purchase does not bring the purchase's items");
+            throw new InvalidRequestException("An item's purchase does not bring its items: ask the purchase for them");
         }
     }
 
@@ -151,9 +151,10 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
         if (item.purchase() != null && item.purchase().id() != null) {
             step.set(EN_PURCHASEITEM.PURCHASEID, item.purchase().id());
         }
-        if (item.product() != null && item.product().id() != null) {
-            step.set(EN_PURCHASEITEM.PRODUCTID, item.product().id());
+        if (item.product() == null || item.product().id() == null) {
+            throw new InvalidRequestException("purchase item without the product");
         }
+        step.set(EN_PURCHASEITEM.PRODUCTID, item.product().id());
         if (item.amount() != null) {
             requireAtLeastOne(item.amount());
             step.set(EN_PURCHASEITEM.AMOUNT, item.amount());
@@ -245,12 +246,7 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
 
     @Override
     public int delete(PurchaseItemCriteria criteria) {
-        // Items go by any of their fields (a purchase's, say), but not by none: empty criteria translate to
-        // noCondition(), and the DELETE would wipe every item
-        if (criteria == null || !(criteria.hasPurchaseItemId() || criteria.hasPurchaseId() || criteria.hasProductId()
-                || criteria.hasAmount() || criteria.hasPrice() || criteria.hasUserId() || criteria.hasAnyOf())) {
-            throw new InvalidRequestException("delete of PurchaseItem without any criterion");
-        }
+        requireFilter("PurchaseItem", criteria);
         return dsl().deleteFrom(EN_PURCHASEITEM)
                 .where(applyConditions(EN_PURCHASEITEM, criteria))
                 .execute();
@@ -290,7 +286,7 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
     /** A line of a purchase has at least one unit: zero or fewer is no purchase (and would make a negative total). */
     private static void requireAtLeastOne(Integer amount) {
         if (amount != null && amount < 1) {
-            throw new InvalidRequestException("amount: at least 1");
+            throw new InvalidRequestException("the item quantity must be greater than zero");
         }
     }
 
@@ -348,13 +344,15 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
             if (!criteria.hasUserId()) {
                 return null;
             }
-            var onUser = CriterionTranslator.translate(EN_PURCHASE.USERID, criteria.userId());
+            // a name of its own: the query around may already read EN_PURCHASE (an item's purchase, projected)
+            var purchase = EN_PURCHASE.as("pu_of_user");
+            var onUser = CriterionTranslator.translate(purchase.USERID, criteria.userId());
             if (onUser == null) {
                 return null;
             }
             return DSL.exists(DSL.selectOne()
-                    .from(EN_PURCHASE)
-                    .where(EN_PURCHASE.ID.eq(this.enPurchaseItem.PURCHASEID))
+                    .from(purchase)
+                    .where(purchase.ID.eq(this.enPurchaseItem.PURCHASEID))
                     .and(onUser));
         }
     }

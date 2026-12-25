@@ -3,6 +3,7 @@ package br.com.wdc.store.test.repository;
 import static org.junit.Assert.*;
 
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.Test;
 
@@ -13,6 +14,7 @@ import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.product.ProductCriteria;
 import br.com.wdc.store.domain.product.ProductRepository;
+import br.com.wdc.store.persistence.impl.repository.ProductImageCache;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 
 public abstract class AbstractProductRepositoryTest {
@@ -302,6 +304,51 @@ public abstract class AbstractProductRepositoryTest {
 		assertEquals(3, repo().count(new ProductCriteria()));
 	}
 
+	/** A deleted product's image leaves the cache by its id; the others stay. */
+	@Test
+	public void deleteByProductId_dropsThatImageOnly() {
+		var dropped = new CopyOnWriteArrayList<Long>();
+		var registration = ProductImageCache.onChanged(dropped::add);
+		try {
+			repo().delete(new ProductCriteria()
+					.withProductId(DBReset.FLASH_DRIVE_2GB_ID));
+		} finally {
+			registration.remove();
+		}
+		assertEquals(List.of(DBReset.FLASH_DRIVE_2GB_ID), dropped);
+	}
+
+	/**
+	 * A product a purchase holds is refused by the database, in autocommit: nothing goes, so the product stays, and its
+	 * image with it, cached as it was.
+	 */
+	@Test
+	public void deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() {
+		var dropped = new CopyOnWriteArrayList<Long>();
+		var registration = ProductImageCache.onChanged(dropped::add);
+		try {
+			assertThrows(RuntimeException.class, () -> repo().delete(new ProductCriteria()
+					.withProductId(DBReset.COFFEE_MAKER_ID)));
+		} finally {
+			registration.remove();
+		}
+		assertEquals("no image dropped", List.of(), dropped);
+		assertEquals(1, repo().count(new ProductCriteria()
+				.withProductId(DBReset.COFFEE_MAKER_ID)));
+	}
+
+	@Test
+	public void anImageWrittenToNoProduct_dropsNothingFromTheCache() {
+		var dropped = new CopyOnWriteArrayList<Long>();
+		var registration = ProductImageCache.onChanged(dropped::add);
+		try {
+			assertFalse(repo().updateImage(Long.MAX_VALUE, new byte[] { 1, 2, 3 }));
+		} finally {
+			registration.remove();
+		}
+		assertEquals(List.of(), dropped);
+	}
+
 	@Test
 	public void deleteNonExistent_returnsZero() {
 		int deleted = repo().delete(new ProductCriteria()
@@ -414,13 +461,47 @@ public abstract class AbstractProductRepositoryTest {
 		// Without this guard, an empty criteria would translate to noCondition() and the DELETE would wipe the whole table.
 		try {
 			repo().delete(new ProductCriteria());
-			fail("delete without a key should be refused");
+			fail("delete without any criterion should be refused");
 		} catch (InvalidRequestException expected) {
 			// Local or through the API (400): the same request refused by the guard — not by a foreign key that
 			// happens to stop the DELETE — and nothing deleted
-			assertTrue(expected.getMessage(), expected.getMessage().contains("without the key"));
+			assertEquals("delete of Product without any criterion", expected.getMessage());
 			assertEquals(4, repo().count(new ProductCriteria()));
 		}
+	}
+
+	/** A field touched and cleared filters nothing, and alternative groups alone do not count: the delete is refused. */
+	@Test
+	public void delete_withAFieldCleared_andOnlyAlternativeGroups_isRefused() {
+		var criteria = new ProductCriteria()
+				.withName("Coffee")
+				.withAnyOf(new ProductCriteria()
+						.withProductId(DBReset.COFFEE_MAKER_ID));
+		criteria.name().clear();
+		try {
+			repo().delete(criteria);
+			fail("delete without any criterion of its own should be refused");
+		} catch (InvalidRequestException expected) {
+			assertEquals("delete of Product without any criterion", expected.getMessage());
+			assertEquals(4, repo().count(new ProductCriteria()));
+		}
+	}
+
+	/** Which rows a delete takes is the asking action's rule: the repository takes any field that names some. */
+	@Test
+	public void delete_byAFieldThatIsNotTheKey_takesTheRowsItNames() {
+		var product = new Product()
+				.withName("Throwaway")
+				.withPrice(1.0)
+				.withDescription("To be deleted");
+		assertTrue(repo().insert(product));
+		assertEquals(5, repo().count(new ProductCriteria()));
+
+		var criteria = new ProductCriteria();
+		criteria.name().eq("Throwaway");
+		assertEquals(1, repo().delete(criteria));
+		assertEquals(4, repo().count(new ProductCriteria()));
+		assertEquals(0, repo().count(criteria));
 	}
 
 	// :: Fields that are not the key — the filter surface covers every field of the entity

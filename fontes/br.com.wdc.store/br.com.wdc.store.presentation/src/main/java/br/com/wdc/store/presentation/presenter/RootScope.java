@@ -15,17 +15,17 @@ public class RootScope extends Scope {
 
     /** The scope of the presenter below (the home, the login): the view layer draws it. */
     public final Prop<Scope> content = prop();
-    /** What the last unexpected error says. */
-    public final Prop<Message> errorMessage = prop();
-    /**
-     * Counts the unexpected errors: a view shows a toast when it changes, not when the scope is sent again for another
-     * reason. The same message twice is two errors, and two toasts.
-     */
-    public final Prop<Integer> errorSeq = prop(0);
     /**
      * The confirmation or alert on screen ({@code ConfirmScope}, {@code AlertScope}), drawn over the content; {@code null}
      * while there is none. Kept: a failed navigation does not bring a dialog back.
      */
     public final Prop<Scope> dialog = keptProp(null);
+    /** What the last unexpected error says. Kept: a failed navigation does not take back what the user was told. */
+    public final Prop<Message> errorMessage = keptProp(null);
+    /**
+     * Counts the unexpected errors: a view shows a toast when it changes, not when the scope is sent again for another
+     * reason. The same message twice is two errors, and two toasts. Kept, as the message is.
+     */
+    public final Prop<Integer> errorSeq = keptProp(0);
 
 }

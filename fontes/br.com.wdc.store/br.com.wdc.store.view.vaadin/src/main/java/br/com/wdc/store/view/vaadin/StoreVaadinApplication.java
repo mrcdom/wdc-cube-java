@@ -19,12 +19,13 @@ import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinSession;
 
 import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
-import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootScope;
@@ -81,16 +82,6 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
     /** The applications of this one's browser session; {@code null} outside a session. */
     private final AppCache<StoreVaadinApplication> cache;
 
-    @Override
-    protected Map<Integer, CubePresenter> createPresenterMap() {
-        return new ConcurrentHashMap<>();
-    }
-
-    @Override
-    protected Map<String, Object> createAttributeMap() {
-        return new ConcurrentHashMap<>();
-    }
-
     /** A load off the turn of the actions runs on a virtual thread. */
     @Override
     protected void startOffTurn(Runnable call) {
@@ -111,10 +102,13 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         }
     }
 
+    /** The presenters run the store's actions in this process ({@link StoreApiImpls#actions}). */
     public StoreVaadinApplication(UI ui) {
+        super(StoreApiImpls::actions);
         this.ui = ui;
         this.i18n = new I18n(localeOf(ui));
         this.cache = cacheOf(VaadinSession.getCurrent());
+        this.getClientAddress();
     }
 
     /** The applications kept for {@code session}; {@code null} when there is no session or it keeps none. */
@@ -275,11 +269,11 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         try {
             var intent = this.newIntent();
             var intentStr = intent.toString();
-            if (intentStr.equals(this.fragment)) {
+            if (intentStr.equals(this.getFragment())) {
                 // Every action republishes the address; only a change becomes a history entry
                 return;
             }
-            this.fragment = intentStr;
+            this.setFragment(intentStr);
             if (!navigatingFromBrowser.get()) {
                 var signedUrl = intentSigner.sign(intentStr);
                 this.keepUnder(signedUrl);
@@ -299,8 +293,8 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         if (!intentSigner.verify(signedLocation)) {
             LOG.warn("Rejected tampered URL: {}", signedLocation);
             // Re-push the current valid state to the browser
-            if (this.fragment != null) {
-                var signedUrl = intentSigner.sign(this.fragment);
+            if (this.getFragment() != null) {
+                var signedUrl = intentSigner.sign(this.getFragment());
                 Optional.ofNullable(this.ui).ifPresent(currentUi -> {
                     currentUi.access(() -> {
                         currentUi.getPage().executeJs(
@@ -314,7 +308,7 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         var location = intentSigner.stripSignature(signedLocation);
         this.navigatingFromBrowser.set(true);
         try {
-            this.go(location);
+            this.flip(location);
         } catch (Exception e) {
             LOG.error("Failed to handle browser navigation to: {}", location, e);
         } finally {
@@ -336,21 +330,36 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         throw new AssertionError("not implemented");
     }
 
+    /**
+     * The proxies in front whose {@code X-Real-IP} names the client ({@code server.trustedProxies}); none until the
+     * start reads them.
+     */
+    private static volatile TrustedProxies trustedProxies = TrustedProxies.NONE;
 
-    @Override
-    public String getClientIp() {
-        VaadinRequest request = VaadinService.getCurrentRequest();
-        if (request == null) {
-            return "127.0.0.1";
-        }
-        // X-Real-IP, which the proxy in front overwrites with the address that connected to it. The first item of
-        // X-Forwarded-For will not do: a proxy appends to what the client sent, so the client chooses it.
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
-        }
-        return request.getRemoteAddr();
+    /** Sets the proxies in front whose {@code X-Real-IP} names the client: read once, as the server starts. */
+    static void useTrustedProxies(TrustedProxies proxies) {
+        trustedProxies = proxies;
     }
+
+    /**
+     * The client's address: of the request being served, or the one the last request told (an action run with no
+     * request, as a load's answer). Behind a trusted proxy, the address it tells; from anyone else, the connection's.
+     */
+    @Override
+    public String getClientAddress() {
+        VaadinRequest request = VaadinService.getCurrentRequest();
+        if (request != null) {
+            var address = trustedProxies.clientAddress(request.getRemoteAddr(),
+                    request.getHeader(TrustedProxies.HEADER));
+            if (address != null) {
+                this.clientAddress = address;
+            }
+        }
+        return this.clientAddress;
+    }
+
+    /** The address the last request told ({@link #getClientAddress}). */
+    private volatile String clientAddress;
 
     private final InMemoryClientStorage sessionStore    = new InMemoryClientStorage();
     private final InMemoryClientStorage persistentStore = new InMemoryClientStorage();

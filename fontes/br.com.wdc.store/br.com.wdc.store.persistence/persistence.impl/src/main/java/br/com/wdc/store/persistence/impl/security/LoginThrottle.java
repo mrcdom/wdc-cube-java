@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.impl.security;
 
+import br.com.wdc.store.domain.user.LoginKey;
 import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_LOGIN_FAILURE;
 
 import java.nio.charset.StandardCharsets;
@@ -34,7 +35,7 @@ import br.com.wdc.store.persistence.impl.repository.UserRepositoryImpl;
 public final class LoginThrottle {
 
 	/** The width of {@code USERNAME}: a longer name is kept by its hash. */
-	private static final int MAX_KEY = 100;
+	private static final int MAX_KEY = LoginKey.MAX_LENGTH;
 
 	/** Reads of the count an attempt makes at most, when other attempts keep counting before it. */
 	private static final int MAX_ROUNDS = 8;
@@ -136,16 +137,16 @@ public final class LoginThrottle {
 	}
 
 	private static DSLContext dsl() {
-		return StoreDSLContext.BEAN.get();
+		return StoreDSLContext.current();
 	}
 
 	private static LocalDateTime utc(Instant instant) {
 		return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
 	}
 
-	/** How a user name is kept: as the login is unique ({@link UserRepositoryImpl#loginKey}), a longer one than the column by its SHA-256. */
+	/** How a user name is kept: as the login is unique ({@link LoginKey#of}), a longer one than the column by its SHA-256. */
 	static String key(String userName) {
-		var key = UserRepositoryImpl.loginKey(userName);
+		var key = LoginKey.of(userName);
 		if (key.length() <= MAX_KEY) {
 			return key;
 		}

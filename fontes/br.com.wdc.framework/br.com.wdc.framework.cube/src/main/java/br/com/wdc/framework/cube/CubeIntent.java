@@ -2,16 +2,14 @@ package br.com.wdc.framework.cube;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.util.QueryStringBuilder;
 import br.com.wdc.framework.cube.util.QueryStringParser;
 
@@ -21,18 +19,17 @@ import br.com.wdc.framework.cube.util.QueryStringParser;
  */
 public class CubeIntent {
 
-    /** A logger for this class */
-    private static final Logger logger = Logger.getLogger(CubeIntent.class.getName());
+    private static final Log LOG = Log.getLogger(CubeIntent.class);
 
     public static CubeIntent parse(String placeStr) {
         // If we have a not blank URI, then we will proceed with URI parsing
         var intent = new CubeIntent();
         if (StringUtils.isNotBlank(placeStr)) {
-            // First, we are going to brake the URI into two parts
-            String[] parts = placeStr.split("\\?");
+            // the place's name, and what follows the first '?': a '?' in a value belongs to it
+            String[] parts = placeStr.split("\\?", 2);
             intent.setPlace(CubePlace.unresolved(parts[0]));
             if (parts.length > 1) {
-                QueryStringParser.parse(intent, parts[1], StandardCharsets.UTF_8);
+                QueryStringParser.parse(intent, parts[1]);
             }
         } else {
             intent.setPlace(CubePlace.unresolved("unknown"));
@@ -93,7 +90,7 @@ public class CubeIntent {
         }
     }
 
-    public Object remoteAttribute(String name) {
+    public Object removeAttribute(String name) {
         if (this.attributes == null) {
             return null;
         } else {
@@ -101,11 +98,31 @@ public class CubeIntent {
         }
     }
 
-    public void setSlot(String name, ScopeSlot slot) {
-        this.setAttribute(name, slot);
+    /** Offers {@code slot} under {@code name}; {@code null} takes the one offered away. */
+    public void setScopeSlot(String name, ScopeSlot slot) {
+        if (slot == null) {
+            this.removeAttribute(name);
+        } else {
+            this.setAttribute(name, slot);
+        }
     }
 
-    public ScopeSlot getSlot(String name) {
+    /**
+     * Shows {@code scope} in the slot offered under {@code slotName}. A slot never comes from the address: the parent
+     * offers it in the same navigation, so a missing one is a mistake in the parent, and this fails naming the place.
+     *
+     * @throws IllegalStateException when no slot was offered under {@code slotName}
+     */
+    public void showScope(String slotName, Scope scope) {
+        var slot = this.getScopeSlot(slotName);
+        if (slot == null) {
+            var place = this.place != null ? this.place.getName() : "?";
+            throw new IllegalStateException(place + ": no slot was offered by its parent");
+        }
+        slot.setScope(scope);
+    }
+
+    public ScopeSlot getScopeSlot(String name) {
         var value = this.getAttribute(name);
         if (value instanceof ScopeSlot v) {
             return v;
@@ -444,6 +461,19 @@ public class CubeIntent {
         return this.parameters.get(name);
     }
 
+    /** The value of {@code name}; of a name given more than once, its first value. */
+    private Object singleValue(final String name) {
+        var value = this.parameters.get(name);
+        if (value instanceof Object[] values) {
+            return values.length > 0 ? values[0] : null;
+        }
+        if (value instanceof Iterable<?> values) {
+            var it = values.iterator();
+            return it.hasNext() ? it.next() : null;
+        }
+        return value;
+    }
+
     /**
      * <p>
      * Returns the value of a request parameter as a BigDecimal, or null if the parameter does not exist.
@@ -461,7 +491,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public String getParameterAsString(final String name, final String defaultValue) {
-        var svalue = CoerceUtils.asString(this.parameters.get(name));
+        var svalue = CoerceUtils.asString(this.singleValue(name));
         return svalue == null ? defaultValue : svalue;
     }
 
@@ -482,7 +512,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public BigDecimal getParameterAsBigDecimal(final String name, final BigDecimal defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof BigDecimal v) {
             return v;
@@ -492,7 +522,7 @@ public class CubeIntent {
             try {
                 return new BigDecimal(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -516,7 +546,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Double getParameterAsDouble(final String name, final Double defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Double v) {
             return v;
@@ -526,7 +556,7 @@ public class CubeIntent {
             try {
                 return Double.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -550,7 +580,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Float getParameterAsFloat(final String name, final Float defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Float v) {
             return v;
@@ -560,7 +590,7 @@ public class CubeIntent {
             try {
                 return Float.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -584,7 +614,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public BigInteger getParameterAsBigInteger(final String name, final BigInteger defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof BigInteger v) {
             return v;
@@ -594,7 +624,7 @@ public class CubeIntent {
             try {
                 return new BigInteger(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -618,7 +648,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Long getParameterAsLong(final String name, final Long defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Long v) {
             return v;
@@ -628,7 +658,7 @@ public class CubeIntent {
             try {
                 return Long.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -652,7 +682,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Integer getParameterAsInteger(final String name, final Integer defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Integer v) {
             return v;
@@ -662,7 +692,7 @@ public class CubeIntent {
             try {
                 return Integer.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -686,7 +716,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Short getParameterAsShort(final String name, final Short defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Short v) {
             return v;
@@ -696,7 +726,7 @@ public class CubeIntent {
             try {
                 return Short.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -720,7 +750,7 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Byte getParameterAsByte(final String name, final Byte defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Byte v) {
             return v;
@@ -730,7 +760,7 @@ public class CubeIntent {
             try {
                 return Byte.valueOf(CoerceUtils.asString(value));
             } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
+                LOG.warn("NumberFormatException: {}", exn.getMessage());
             }
         }
 
@@ -754,19 +784,15 @@ public class CubeIntent {
      * @return a String representing the single value of the parameter
      */
     public Character getParameterAsCharacter(final String name, final Character defaultValue) {
-        var value = this.parameters.get(name);
+        var value = this.singleValue(name);
 
         if (value instanceof Character v) {
             return v;
         }
 
         if (value != null) {
-            try {
-                String svalue = CoerceUtils.asString(value);
-                return StringUtils.isBlank(svalue) ? defaultValue : Character.valueOf(svalue.charAt(0));
-            } catch (NumberFormatException exn) {
-                logger.log(Level.WARNING, NumberFormatException.class.getSimpleName(), exn);
-            }
+            String svalue = CoerceUtils.asString(value);
+            return StringUtils.isBlank(svalue) ? defaultValue : Character.valueOf(svalue.charAt(0));
         }
 
         return defaultValue;
@@ -787,13 +813,15 @@ public class CubeIntent {
         return builder.toString();
     }
 
+    /** The address of this intent: the place's name ({@code unknown} with none), then its parameters. */
     @Override
     public String toString() {
+        var placeName = this.place != null ? this.place.getName() : "unknown";
         String queryString = this.getQueryString();
         if (StringUtils.isBlank(queryString)) {
-            return this.place.getName();
+            return placeName;
         } else {
-            return this.place.getName() + '?' + queryString;
+            return placeName + '?' + queryString;
         }
     }
 

@@ -7,6 +7,7 @@ import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_PRODUCT;
 import java.util.Arrays;
 import java.util.List;
 
+import org.jooq.SQLDialect;
 import org.jooq.Condition;
 import org.jooq.SortField;
 import org.jooq.impl.DSL;
@@ -180,18 +181,36 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
 
     @Override
     public int delete(ProductCriteria criteria) {
-        // The field always exists; what matters is whether it is set. Without this guard, empty criteria would
-        // translate to noCondition() and the DELETE would wipe the whole table.
-        if (criteria == null || !criteria.hasProductId()) {
-            throw new InvalidRequestException("delete of Product without the key (id)");
-        }
+        requireFilter("Product", criteria);
 
-        var deleted = dsl()
-                .deleteFrom(EN_PRODUCT)
-                .where(applyConditions(EN_PRODUCT, criteria))
-                .execute();
-        afterCommit(ProductImageCache::changedAll);
-        return deleted;
+        // the deleted products' images go from the cache with them, by id: the route that serves them is public
+        var dsl = dsl();
+        var condition = applyConditions(EN_PRODUCT, criteria);
+        List<Long> deleted;
+        if (dsl.dialect()
+                .family() == SQLDialect.POSTGRES) {
+            // one statement, which the database carries out whole or not at all
+            deleted = dsl.deleteFrom(EN_PRODUCT)
+                    .where(condition)
+                    .returning(EN_PRODUCT.ID)
+                    .fetch(EN_PRODUCT.ID);
+        } else {
+            // H2 writes RETURNING as a select over the delete, whose row goes in autocommit even when a reference
+            // refuses it: the keys are read first, and a plain DELETE is refused whole
+            var ids = dsl.select(EN_PRODUCT.ID)
+                    .from(EN_PRODUCT)
+                    .where(condition)
+                    .fetch(EN_PRODUCT.ID);
+            if (ids.isEmpty()) {
+                return 0;
+            }
+            var count = dsl.deleteFrom(EN_PRODUCT)
+                    .where(EN_PRODUCT.ID.in(ids))
+                    .execute();
+            deleted = count == 0 ? List.of() : ids;
+        }
+        afterCommit(() -> deleted.forEach(ProductImageCache::changed));
+        return deleted.size();
     }
 
     @Override
@@ -257,7 +276,9 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
                 .set(EN_PRODUCT.IMAGE, imageOrNull(image))
                 .where(EN_PRODUCT.ID.eq(productId))
                 .execute() > 0;
-        afterCommit(() -> ProductImageCache.changed(productId));
+        if (updated) {
+            afterCommit(() -> ProductImageCache.changed(productId));
+        }
         return updated;
     }
 

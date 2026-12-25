@@ -81,6 +81,6 @@ export class PurchasesPanelEmitter {
   readonly onItemSizeCapacityChanged = (capacity: number): void => {
     const { vsid } = this.view
     bridge.setFormField(vsid, "p.capacity", capacity)
-    bridge.submit(vsid, 3)
+    bridge.submitSilent(vsid, 3)
   }
 }

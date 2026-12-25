@@ -2,19 +2,16 @@ package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.Test;
-
-import br.com.wdc.framework.commons.storage.ClientStorage;
 
 /**
  * A failed navigation gives the caller its failure with the composition from before it, as it was: no place is walked
@@ -43,6 +40,11 @@ public class FailedNavigationTest {
 
         final List<String> log = new ArrayList<>();
         RootScope root;
+
+        App() {
+            super(Places.ALL);
+        }
+
         boolean signedIn;
         int homeFailures;
         int detailFailures;
@@ -55,6 +57,14 @@ public class FailedNavigationTest {
         };
         /** The loads started off the turn, held: none runs unless a test runs it. */
         final List<Runnable> offTurn = new ArrayList<>();
+        /** The messages of the failures given to {@link #alertUnexpectedError}, in order. */
+        final List<String> alerts = new ArrayList<>();
+
+        @Override
+        public void alertUnexpectedError(br.com.wdc.framework.commons.log.Log logger, String message, Throwable error) {
+            this.alerts.add(error.getMessage());
+            super.alertUnexpectedError(logger, message, error);
+        }
 
         @Override
         protected void startOffTurn(Runnable call) {
@@ -64,11 +74,9 @@ public class FailedNavigationTest {
         /** Run by every presenter of these places when released, with its name. */
         java.util.function.Consumer<String> onRelease = name -> {
         };
-
-        @Override
-        public CubePlace getRootPlace() {
-            return Places.ROOT;
-        }
+        /** Run by every presenter of these places when asked for its derived fields, with its name. */
+        java.util.function.Consumer<String> onCompute = name -> {
+        };
 
         /** Thrown by the next history update, when set. */
         RuntimeException historyFailure;
@@ -84,20 +92,6 @@ public class FailedNavigationTest {
             }
         }
 
-        @Override
-        public ClientStorage clientSessionStore() {
-            return null;
-        }
-
-        @Override
-        public ClientStorage clientPersistentStore() {
-            return null;
-        }
-
-        @Override
-        protected Map<Integer, CubePresenter> createPresenterMap() {
-            return new HashMap<>();
-        }
     }
 
     /** What every presenter of these places does: it logs what it is asked, and whether it was released. */
@@ -116,6 +110,12 @@ public class FailedNavigationTest {
             released = true;
             app.log.add(name + "-");
             app.onRelease.accept(name);
+        }
+
+        @Override
+        public void commitComputedState() {
+            app.log.add(name + " computes");
+            app.onCompute.accept(name);
         }
     }
 
@@ -162,7 +162,7 @@ public class FailedNavigationTest {
         public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
             if (app.signedIn) {
                 app.log.add("open redirects");
-                return app.navigate(Places.HOME, app.newIntent());
+                return app.flip(Places.HOME, app.newIntent());
             }
             return super.applyParameters(intent, initialization, deepest);
         }
@@ -187,7 +187,7 @@ public class FailedNavigationTest {
                 app.other.root.content.set(null);
             }
             if (app.loop) {
-                return app.navigate(Places.LOOP, app.newIntent());
+                return app.flip(Places.LOOP, app.newIntent());
             }
             if (initialization && app.homeError != null) {
                 throw app.homeError;
@@ -223,11 +223,12 @@ public class FailedNavigationTest {
         static final CubePlace HOME = ROOT.child("home", HomePresenter::new);
         static final CubePlace DETAIL = HOME.child("detail", DetailPresenter::new);
         static final CubePlace LOOP = ROOT.child("loop", (App a) -> new HomePresenter(a));
+        static final List<CubePlace> ALL = List.of(ROOT, OPEN, HOME, DETAIL, LOOP);
     }
 
     private static App appAt(CubePlace place) {
         var app = new App();
-        assertTrue(app.navigate(place, app.newIntent()));
+        assertTrue(app.flip(place, app.newIntent()));
         app.log.clear();
         return app;
     }
@@ -252,7 +253,7 @@ public class FailedNavigationTest {
         app.signedIn = true; // the sign-in sets the user, then goes to the home
         app.homeFailures = 1;
 
-        var caught = assertThrows(IllegalStateException.class, () -> app.navigate(Places.HOME, app.newIntent()));
+        var caught = assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
 
         assertEquals("home failed, 1", caught.getMessage());
         assertEquals(0, caught.getSuppressed().length);
@@ -264,7 +265,7 @@ public class FailedNavigationTest {
         assertTrue("the restored root is drawn again", redraws[0] > 0);
 
         // the application goes on answering
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
         assertLive(app, Places.ROOT, Places.HOME);
     }
 
@@ -277,7 +278,7 @@ public class FailedNavigationTest {
         home.scope.setUpdater(() -> redraws[0]++);
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
 
         assertEquals("own panels", home.scope.shown.get());
         assertSame(home.scope, app.root.content.get());
@@ -293,7 +294,7 @@ public class FailedNavigationTest {
         app.detailFailures = 1;
         var before = Scope.stamp();
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
 
         assertEquals("own panels", home.scope.shown.get());
         assertTrue(home.scope.shown.changedAt() > before);
@@ -323,14 +324,14 @@ public class FailedNavigationTest {
         var app = appAt(Places.OPEN);
         app.homeError = new AssertionError("boom");
 
-        assertThrows(AssertionError.class, () -> app.navigate(Places.HOME, app.newIntent()));
+        assertThrows(AssertionError.class, () -> app.flip(Places.HOME, app.newIntent()));
 
         assertNull(app.navigation);
         assertLive(app, Places.ROOT, Places.OPEN);
         assertTrue(app.log.contains("home-"));
 
         app.homeError = null;
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
     }
 
     @Test
@@ -339,26 +340,26 @@ public class FailedNavigationTest {
         var openScope = presenterAt(app, Places.OPEN).scope;
         app.loop = true;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.LOOP, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.LOOP, app.newIntent()));
 
         assertNull(app.navigation);
         assertLive(app, Places.ROOT, Places.OPEN);
         assertSame(openScope, app.root.content.get());
         app.loop = false;
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
         assertLive(app, Places.ROOT, Places.HOME);
     }
 
     @Test
     public void aNavigationThatGoesThrough_leavesNothingRecorded() {
         var app = appAt(Places.OPEN);
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
         var home = presenterAt(app, Places.HOME);
 
         home.scope.shown.set("after");
         // a later failed navigation must not bring back what was changed between navigations
         app.detailFailures = 1;
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
         assertEquals("after", home.scope.shown.get());
     }
 
@@ -371,7 +372,7 @@ public class FailedNavigationTest {
         home.panel.setUpdater(() -> redraws[0]++);
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
 
         assertEquals("latest products", home.panel.title.get());
         assertTrue(redraws[0] > 0);
@@ -384,7 +385,7 @@ public class FailedNavigationTest {
         app.other = other;
         app.homeFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.HOME, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
 
         assertNull("the other application's change, on the same thread, is not undone", other.root.content.get());
         assertNull(app.navigation);
@@ -397,7 +398,7 @@ public class FailedNavigationTest {
         app.historyFailure = new IllegalStateException("history failed");
         app.historyUpdates = 0;
 
-        var caught = assertThrows(IllegalStateException.class, () -> app.navigate(Places.HOME, app.newIntent()));
+        var caught = assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
 
         assertEquals("history failed", caught.getMessage());
         assertEquals("not rolled back, which would update it again", 1, app.historyUpdates);
@@ -412,18 +413,20 @@ public class FailedNavigationTest {
         app.homeFailures = 1;
         app.historyFailure = new IllegalStateException("history failed");
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.HOME, app.newIntent()));
+        var caught = assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
 
+        assertEquals("the navigation's own failure", "home failed, 1", caught.getMessage());
+        assertEquals("history failed", caught.getSuppressed()[0].getMessage());
         assertNull(app.navigation);
         assertLive(app, Places.ROOT, Places.OPEN);
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
         assertLive(app, Places.ROOT, Places.HOME);
     }
 
     // :: What lives outside the props waits for the commit
 
     @Test
-    public void anEffect_runsOnceTheCompositionIsAccepted_withNoNavigationRunning() {
+    public void anEffect_runsOnceTheCompositionIsAccepted_beforeTheSlotIsGivenBack_andNothingItChangesIsJournaled() {
         var app = appAt(Places.OPEN);
         var during = new ArrayList<CubeNavigation<?>>();
         app.onApply = name -> {
@@ -435,11 +438,150 @@ public class FailedNavigationTest {
             }
         };
 
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
 
         assertEquals(List.of("root", "home+", "open-", "effect"), app.log);
         assertEquals(1, during.size());
-        assertNull("no navigation runs: what an effect changes is not journaled", during.get(0));
+        assertTrue("the accepted navigation still holds the slot", during.get(0).isCommitted());
+        assertNull("what an effect changes is not journaled", during.get(0).journalFor(app.root));
+        assertNull(app.navigation);
+    }
+
+    @Test
+    public void aNavigationAnEffectAsksFor_runsOnceTheEffectsRanAndTheSlotWasGivenBack() {
+        var app = appAt(Places.OPEN);
+        var asked = new java.util.concurrent.atomic.AtomicBoolean();
+        app.onApply = name -> {
+            if (name.equals("home") && !asked.getAndSet(true)) {
+                app.afterCommit(() -> {
+                    app.log.add("effect");
+                    assertTrue(app.flip(Places.DETAIL, app.newIntent()));
+                    app.log.add("asked");
+                });
+                app.afterCommit(() -> app.log.add("second effect"));
+            }
+        };
+
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
+
+        assertEquals(List.of("root", "home+", "open-", "effect", "asked", "second effect", "root", "home", "detail+"),
+                app.log);
+        assertLive(app, Places.ROOT, Places.HOME, Places.DETAIL);
+        assertNull(app.navigation);
+    }
+
+    @Test
+    public void thePresenterMap_isReplacedWhole_andTheOldOneKeepsTheCompositionBefore() {
+        var app = appAt(Places.OPEN);
+        var before = app.presenterMap;
+
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
+
+        assertNotSame(before, app.presenterMap);
+        assertEquals(java.util.Set.of(Places.ROOT.getId(), Places.OPEN.getId()), before.keySet());
+        assertEquals(java.util.Set.of(Places.ROOT.getId(), Places.HOME.getId()), app.presenterMap.keySet());
+    }
+
+    @Test
+    public void whatFailsAfterTheCommit_goesAlongWithTheFirstFailure_andAllOfItRuns() {
+        var app = appAt(Places.OPEN);
+        app.whenNavigationAccepted(() -> {
+            throw new IllegalStateException("listener failed");
+        });
+        app.historyFailure = new IllegalStateException("history failed");
+        app.onApply = name -> {
+            if (name.equals("home")) {
+                app.afterCommit(() -> app.log.add("effect"));
+            }
+        };
+
+        var caught = assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
+
+        assertEquals("listener failed", caught.getMessage());
+        assertEquals(1, caught.getSuppressed().length);
+        assertEquals("history failed", caught.getSuppressed()[0].getMessage());
+        assertTrue(app.log.contains("effect"));
+        assertLive(app, Places.ROOT, Places.HOME);
+    }
+
+    @Test
+    public void aPropThatFailsToComeBack_doesNotStopTheOthers_andItsFailureGoesAlongWithTheNavigations() {
+        var app = appAt(Places.OPEN);
+        var open = presenterAt(app, Places.OPEN);
+        app.root.setUpdater(() -> {
+            if (app.root.content.get() == open.scope) {
+                throw new IllegalStateException("redraw failed"); // as the content comes back
+            }
+        });
+        app.onApply = name -> {
+            if (name.equals("root")) {
+                open.scope.shown.set("changed by the navigation");
+            }
+        };
+        app.homeFailures = 1;
+
+        var caught = assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
+
+        assertEquals("home failed, 1", caught.getMessage());
+        assertTrue(java.util.Arrays.stream(caught.getSuppressed())
+                .anyMatch(failed -> "redraw failed".equals(failed.getMessage())));
+        assertEquals("", open.scope.shown.get());
+        assertSame(open.scope, app.root.content.get());
+        assertNull(app.navigation);
+    }
+
+    @Test
+    public void aNavigationAskedFromAnotherThread_waitsForTheSlot() throws Exception {
+        var app = appAt(Places.OPEN);
+        var result = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        var other = new Thread(() -> result.set(app.flip(Places.DETAIL, new CubeIntent())));
+        app.onApply = name -> {
+            if (name.equals("home") && !other.isAlive() && result.get() == null) {
+                other.start();
+                awaitWaiting(other);
+            }
+        };
+
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
+        other.join(5000);
+
+        assertEquals(Boolean.TRUE, result.get());
+        assertEquals(List.of("root", "home+", "open-", "root", "home", "detail+"), app.log);
+        assertLive(app, Places.ROOT, Places.HOME, Places.DETAIL);
+    }
+
+    @Test
+    public void aNavigationThatWaits_givesUp_whenTheOneItWaitedForFails_orALaterOneWaits() throws Exception {
+        var app = appAt(Places.OPEN);
+        var first = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        var second = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        var earlier = new Thread(() -> first.set(app.flip(Places.DETAIL, new CubeIntent())));
+        var later = new Thread(() -> second.set(app.flip(Places.DETAIL, new CubeIntent())));
+        app.onApply = name -> {
+            if (name.equals("home") && !earlier.isAlive() && first.get() == null) {
+                earlier.start();
+                awaitWaiting(earlier);
+                later.start();
+                awaitWaiting(later);
+            }
+        };
+        app.homeFailures = 1;
+
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
+        earlier.join(5000);
+        later.join(5000);
+
+        assertEquals("a later one waits", Boolean.FALSE, first.get());
+        assertEquals("the one it waited for failed", Boolean.FALSE, second.get());
+        assertLive(app, Places.ROOT, Places.OPEN);
+    }
+
+    private static void awaitWaiting(Thread thread) {
+        var until = System.nanoTime() + 5_000_000_000L;
+        while (thread.getState() != Thread.State.WAITING && System.nanoTime() < until) {
+            Thread.onSpinWait();
+        }
+        assertEquals(Thread.State.WAITING, thread.getState());
     }
 
     @Test
@@ -461,11 +603,11 @@ public class FailedNavigationTest {
         };
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
         assertEquals("a composition that was not accepted loads nothing", List.of(), app.offTurn);
         assertEquals(0, app.deliveriesPending());
 
-        assertTrue(app.navigate(Places.DETAIL, app.newIntent()));
+        assertTrue(app.flip(Places.DETAIL, app.newIntent()));
         assertEquals("both start once it is accepted", 2, app.offTurn.size());
         assertEquals("the screen waits for the one it needs only", 1, app.deliveriesPending());
     }
@@ -476,14 +618,14 @@ public class FailedNavigationTest {
         app.onApply = name -> app.afterCommit(() -> app.log.add("effect of " + name));
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
 
         assertFalse(app.log.toString(), app.log.stream()
                 .anyMatch(line -> line.startsWith("effect")));
 
         app.onApply = name -> {
         };
-        assertTrue(app.navigate(Places.HOME, app.newIntent()));
+        assertTrue(app.flip(Places.HOME, app.newIntent()));
         assertFalse("nothing left over for the next commit", app.log.stream()
                 .anyMatch(line -> line.startsWith("effect")));
     }
@@ -498,6 +640,18 @@ public class FailedNavigationTest {
     }
 
     @Test
+    public void aRedirect_countsAsANavigationStarted() {
+        var app = appAt(Places.OPEN);
+        app.signedIn = true; // the open area redirects to the home
+        var started = app.navigationsStarted();
+
+        app.flip(Places.OPEN, app.newIntent());
+
+        assertLive(app, Places.ROOT, Places.HOME);
+        assertEquals("the navigation and its redirect", started + 2, app.navigationsStarted());
+    }
+
+    @Test
     public void theEffectsOfAnInterruptedNavigation_runAtTheCommitOfTheRedirect() {
         var app = appAt(Places.OPEN);
         var asked = new int[1];
@@ -508,7 +662,7 @@ public class FailedNavigationTest {
         };
         app.signedIn = true; // the open area redirects to the home
 
-        app.navigate(Places.OPEN, app.newIntent());
+        app.flip(Places.OPEN, app.newIntent());
 
         assertLive(app, Places.ROOT, Places.HOME);
         assertEquals("asked for by the first navigation, run once by the redirect that went through", 1, app.log.stream()
@@ -522,7 +676,7 @@ public class FailedNavigationTest {
         app.onRelease = name -> app.afterCommit(() -> app.log.add("effect of " + name + "'s release"));
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
 
         assertTrue(app.log.toString(), app.log.contains("effect of detail's release"));
     }
@@ -539,7 +693,7 @@ public class FailedNavigationTest {
             }
         };
 
-        var caught = assertThrows(IllegalStateException.class, () -> app.navigate(Places.HOME, app.newIntent()));
+        var caught = assertThrows(IllegalStateException.class, () -> app.flip(Places.HOME, app.newIntent()));
 
         assertEquals("effect failed", caught.getMessage());
         assertTrue(app.log.contains("second effect"));
@@ -560,7 +714,7 @@ public class FailedNavigationTest {
         };
         app.detailFailures = 1;
 
-        assertThrows(IllegalStateException.class, () -> app.navigate(Places.DETAIL, app.newIntent()));
+        assertThrows(IllegalStateException.class, () -> app.flip(Places.DETAIL, app.newIntent()));
 
         assertEquals("own panels", home.scope.shown.get());
         assertEquals("the detail may fail: its data is partial", home.scope.notice.get());

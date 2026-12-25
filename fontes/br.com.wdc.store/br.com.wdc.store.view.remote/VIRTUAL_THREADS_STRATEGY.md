@@ -58,22 +58,23 @@ The registry schedules its periodic tasks on `ScheduledExecutor.BEAN` when it st
 
 | Task | Interval | What it does |
 |---|---|---|
-| `executeBackgroundFlush` | 50 ms (`FLUSH_INTERVAL`) | Drains the queue of sessions with dirty views and sends their states (`flushDirtyViewsFromRegistry`) |
+| `executeBackgroundFlush` | 50 ms (`FLUSH_INTERVAL`) | Drains the queue of sessions with dirty views and sends their states (`flushDirtyViews`) |
 | `removeExpireds` | 30 s (`EXPIRY_CHECK_INTERVAL`) | Releases the expired sessions that have no WebSocket; extends the life of the ones still connected |
 
-While a submit is being processed, a view marked dirty asks for an immediate flush (`triggerImmediateFlush`), which runs through `ScheduledExecutor.BEAN.execute(...)` (rate-limited to one wake-up every 10–16 ms per session).
+While a submit is being processed, a view marked dirty asks for a flush soon (`flushSoon`), which runs through `ScheduledExecutor.BEAN.execute(...)` (rate-limited to one wake-up every 10–16 ms per session).
 
-The session limits come from `application.toml` (`RemoteHostBootstrap`): `server.maxSessions` (`-1` = unlimited) and `server.sessionTtlSeconds` (`0` = release on disconnect; default TTL 3 min).
+The session limits come from `application.toml` (`RemoteHostBootstrap`): `server.maxSessions` (`-1` = unlimited) and `server.sessionTtlSeconds` (`0` = no session outlives its connection: each waits 30 s for its client after a disconnect; default TTL 3 min).
 
 ## Synchronization
 
 - `RemoteApplicationSupport` guards a session's client→server state sync, navigation (`safeGo`), alerts and the `commitComputedState` pass with a `ReentrantLock`.
-- `CubeApplication` runs the actions of a session one at a time, in a `synchronized` block (`runExclusively`).
+- One message of a session runs at a time, from its start to its answer (a second `ReentrantLock`, taken first): a handshake, the session's start or another message never comes between; the flush does not take it.
+- `CubeApplication` runs the actions of a session one at a time, in a `synchronized` block (`runAction`).
 - On Java 25, a virtual thread that blocks inside `synchronized` releases its carrier thread (JEP 491), so neither form pins a carrier thread.
 
 ## Cryptography
 
-The handshake work runs on the same virtual thread as the message that carries it: an ECDH P-256 agreement and an HKDF derivation per connection (`DispatcherController`), and the AES-GCM operations on the storage values and sensitive parameters. There is no separate executor for them.
+The handshake work runs on the same virtual thread as the message that carries it: an ECDH P-256 agreement and an HKDF derivation per connection (`RemoteDispatcher`), and the AES-GCM operations on the storage values and sensitive parameters. There is no separate executor for them.
 
 ## Monitoring
 

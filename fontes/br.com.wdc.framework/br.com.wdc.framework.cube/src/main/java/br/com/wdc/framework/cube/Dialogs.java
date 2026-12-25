@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 
 import br.com.wdc.framework.commons.function.ThrowingConsumer;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
+import br.com.wdc.framework.commons.log.Log;
 
 /**
  * The application's confirmations and alerts: one on screen at a time, the others waiting in the order they were asked
@@ -51,6 +52,8 @@ public final class Dialogs<M> {
 
     private final CubeApplication app;
 
+    private static final Log LOG = Log.getLogger(Dialogs.class);
+
     private final Consumer<Scope> show;
 
     private final Deque<Entry> queue = new ArrayDeque<>();
@@ -58,6 +61,7 @@ public final class Dialogs<M> {
     public Dialogs(CubeApplication app, Consumer<Scope> show) {
         this.app = Objects.requireNonNull(app);
         this.show = Objects.requireNonNull(show);
+        app.whenPresenterReleased(this::dropAll);
         app.whenNavigationAccepted(this::dropAll);
     }
 
@@ -84,8 +88,8 @@ public final class Dialogs<M> {
     public void confirm(AbstractPresenter<?, ?> owner, M message, M title, ThrowingConsumer<Boolean> answer) {
         Objects.requireNonNull(answer);
         var scope = new ConfirmScope<M>();
-        scope.message.set(message);
-        scope.title.set(title);
+        scope.message.put(message);
+        scope.title.put(title);
         var entry = new Entry(owner, scope);
         scope.onYes.bind(() -> answered(entry, () -> answer.acceptThrows(true)));
         scope.onNo.bind(() -> answered(entry, () -> answer.acceptThrows(false)));
@@ -104,9 +108,9 @@ public final class Dialogs<M> {
     public void alert(AbstractPresenter<?, ?> owner, AlertSeverity severity, M message, M title,
             ThrowingRunnable closed) {
         var scope = new AlertScope<M>();
-        scope.severity.set(Objects.requireNonNull(severity));
-        scope.message.set(message);
-        scope.title.set(title);
+        scope.severity.put(Objects.requireNonNull(severity));
+        scope.message.put(message);
+        scope.title.put(title);
         var entry = new Entry(owner, scope);
         scope.onClose.bind(() -> answered(entry, closed != null ? closed : ThrowingRunnable.noop()));
         enqueue(entry);
@@ -126,15 +130,43 @@ public final class Dialogs<M> {
         });
     }
 
-    /** The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer. */
+    /**
+     * The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer. If the next
+     * one cannot come up, that is the application's unexpected error and the queue is emptied, so no dialog is left on
+     * screen that answers nothing; the user's answer still reaches its owner.
+     */
     private void answered(Entry entry, ThrowingRunnable answer) {
         if (queue.peekFirst() != entry) {
             return;
         }
         queue.removeFirst();
-        show.accept(current());
+        try {
+            show.accept(current());
+        } catch (RuntimeException e) {
+            app.alertUnexpectedError(LOG, "Showing the next dialog", e);
+            queue.clear();
+            try {
+                show.accept(null);
+            } catch (RuntimeException cleared) {
+                if (cleared != e) {
+                    e.addSuppressed(cleared);
+                }
+            }
+        }
         if (!entry.owner().isReleased()) {
             entry.owner().guarded(answer);
+        }
+    }
+
+    /** {@code owner} was released: its dialogs go away unanswered, and the next one of another owner comes. */
+    private void dropAll(CubePresenter owner) {
+        var shown = queue.peekFirst();
+        if (!queue.removeIf(entry -> entry.owner() == owner)) {
+            return;
+        }
+        var next = queue.peekFirst();
+        if (next != shown) {
+            show.accept(next != null ? next.scope() : null);
         }
     }
 

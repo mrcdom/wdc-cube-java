@@ -15,7 +15,8 @@
   },
   "alias": {
     "@root/*": "./src/scripts/$1",
-    "@wdc/remote-bridge-react": "../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react/src/bridge/index.tsx",
+    "wdc-cube-remote-bridge": "../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.typescript/src/index.ts",
+    "wdc-cube-remote-bridge-react": "../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react/src/index.tsx",
     "react": "./node_modules/react",
     "react-dom": "./node_modules/react-dom",
     "universal-cookie": "./node_modules/universal-cookie"

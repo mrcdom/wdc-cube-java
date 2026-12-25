@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubeKeys;
 import br.com.wdc.framework.cube.CubePlace;
+import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopeSlot;
 import br.com.wdc.store.presentation.StoreApplication;
 
@@ -18,13 +19,14 @@ import br.com.wdc.store.presentation.StoreApplication;
  * prefixes are unique.</li>
  * <li><b>The keys declare the place</b>, from the place of the keys they extend
  * ({@code PLACE = HomeKeys.PLACE.child("product", ProductPresenter::new)}), so the class tree is the place tree:
- * {@code RootKeys → RestrictedKeys → HomeKeys → ProductKeys}. A name is declared once, in the keys of whoever publishes
- * it; the places below inherit it to read. {@link StoreApplication#PLACES} lists them all, which also loads them;
- * {@code PlaceKeysTest} checks the tree.</li>
- * <li><b>The one name reused on purpose is the composition slot</b> ({@link #parentSlot()}): each level reads the slot
+ * {@code RootKeys → OpenKeys → LoginKeys} and {@code RootKeys → RestrictedKeys → HomeKeys → ProductKeys}. A name
+ * is declared once, in the keys of whoever publishes it; the places below inherit it to read.
+ * {@link StoreApplication#PLACES} lists them all, which also loads them; {@code PlaceKeysTest} checks the tree.</li>
+ * <li><b>The one name reused on purpose is the composition slot</b> ({@link #showInParent} reads it, {@link #withParentSlot} offers it): each level reads the slot
  * it got and republishes, under the same name, the slot of its content for the level below.</li>
  * <li><b>Validation is in the getter, which never throws</b>: the address is input from outside. A getter returns a
- * usable value or {@code null}. A setter given the default (or {@code null}) removes the name from the address.</li>
+ * usable value or {@code null}. A setter given the default (or {@code null}) removes the name from the address. The
+ * slot is the one exception: it never comes from the address, so reading a missing one fails.</li>
  * <li><b>Navigating starts from the state:</b> without an intent, the keys start from
  * {@link StoreApplication#newIntent}, which asks every live presenter what it shows —
  * {@code new ProductKeys(app).withProductId(id).flip()}.</li>
@@ -32,18 +34,14 @@ import br.com.wdc.store.presentation.StoreApplication;
  * ({@code new HomeKeys(app, intent).flip()}), not a new one: that presenter is not accepted yet, and a new intent would
  * lose what the address just brought.</li>
  * </ul>
- * The root has no screen of its own: going to it goes on to the home (or to the login, when there is no user).
+ * The root has no screen of its own: going to it goes on to the restricted area, which shows the home (or sends to the
+ * login, when there is no user).
  */
 public class RootKeys extends CubeKeys<StoreApplication> {
 
     public static final String PREFIX = "rt";
 
     public static final CubePlace PLACE = CubePlace.root("public", RootPresenter::new);
-
-    private static final class P {
-        /** The user signed in; published by the root, never accepted from the address. */
-        static final String USER_ID = PREFIX + "-user";
-    }
 
     private static final class A {
         /** Where the level below shows its view; each level republishes it for the next. */
@@ -62,24 +60,19 @@ public class RootKeys extends CubeKeys<StoreApplication> {
         super(app, intent, place);
     }
 
-    /** The slot where this level shows its scope; a level with content republishes it for the level below. */
-    public ScopeSlot parentSlot() {
-        return intent().getSlot(A.PARENT_SLOT);
+    /**
+     * Shows {@code scope} in the slot the parent offered; a level with content republishes a slot of its own for the
+     * level below ({@link #withParentSlot}). The slot never comes from the address: the parent puts it in the same
+     * navigation, so a missing one is a mistake in the parent, and this fails, naming the place.
+     *
+     * @throws IllegalStateException when no parent offered one
+     */
+    public void showInParent(Scope scope) {
+        intent().showScope(A.PARENT_SLOT, scope);
     }
 
     public RootKeys withParentSlot(ScopeSlot slot) {
-        intent().setSlot(A.PARENT_SLOT, slot);
-        return this;
-    }
-
-    /** An id (0 or more), or {@code null}. */
-    public Long userId() {
-        var id = intent().getParameterAsLong(P.USER_ID, null);
-        return id != null && id >= 0 ? id : null;
-    }
-
-    public RootKeys withUserId(Long id) {
-        intent().setParameter(P.USER_ID, id != null && id >= 0 ? id : null);
+        intent().setScopeSlot(A.PARENT_SLOT, slot);
         return this;
     }
 }

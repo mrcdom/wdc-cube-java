@@ -1,29 +1,40 @@
 package br.com.wdc.framework.cube;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 
 public abstract class CubeApplication {
     
     private static final Log LOG = Log.getLogger(CubeApplication.class.getSimpleName());
 
-	protected Map<Integer, CubePresenter> presenterMap;
-
-	protected Map<String, Object> attributeMap;
+	/** The presenters alive, by place id: replaced whole when a navigation is accepted, never changed in place. */
+	protected volatile Map<Integer, CubePresenter> presenterMap;
+	private final Supplier<Map<Integer, CubePresenter>> presenterMaps;
 
 	protected CubePlace lastPlace;
 
-	protected String fragment;
+	/** The address the application last published: read off the turn by a host that writes it to its client. */
+	private volatile String fragment;
 
 	/**
-	 * The turn of the actions of this application ({@link #runExclusively}). A monitor and its {@code wait}, not a
+	 * The turn of the actions of this application ({@link #runAction}). A monitor and its {@code wait}, not a
 	 * {@code java.util.concurrent} lock, because the same presenters run in the browser under TeaVM, whose threads
 	 * support monitors and nothing else.
 	 */
@@ -37,32 +48,95 @@ public abstract class CubeApplication {
 	private long nextTurn;
 	private long turnNow;
 
+	/** The places an address can name, by name; the root among them. */
+	private final Map<String, CubePlace> placesByName;
+	private final CubePlace rootPlace;
+
+	/** An application with no places, which never navigates. */
 	protected CubeApplication() {
-		this.presenterMap = this.createPresenterMap();
-		this.attributeMap = this.createAttributeMap();
+		this(List.of());
 	}
 
-	public void release() {
-		var presenterIds = new ArrayList<Integer>();
-		presenterIds.addAll(presenterMap.keySet());
+	/**
+	 * @param places every place an address can name, the root of their tree ({@link CubePlace#root}) among them. Listing
+	 *               them loads the keys classes that declare them, so an address names a place whose class was never
+	 *               used before.
+	 * @throws IllegalArgumentException for two places with one name, for no root or more than one, and for a place of
+	 *                                  another tree
+	 */
+	protected CubeApplication(List<CubePlace> places) {
+		this(places, ConcurrentHashMap::new);
+	}
 
+	/**
+	 * @param places        as in {@link #CubeApplication(List)}
+	 * @param presenterMaps makes each map of the presenters alive: the first one here, then one at each navigation's
+	 *                      commit and at the release. It is given to the constructor, so no method of a subclass runs
+	 *                      before the subclass is made.
+	 */
+	protected CubeApplication(List<CubePlace> places, Supplier<Map<Integer, CubePresenter>> presenterMaps) {
+		this.presenterMaps = Objects.requireNonNull(presenterMaps, "presenterMaps");
+		var byName = new LinkedHashMap<String, CubePlace>();
+		var roots = new ArrayList<CubePlace>();
+		for (var place : places) {
+			if (place == null || place.isUnresolved()) {
+				throw new IllegalArgumentException("An application lists the places of its tree: " + place);
+			}
+			if (byName.putIfAbsent(place.getName(), place) != null) {
+				throw new IllegalArgumentException("Two places with the same name: " + places);
+			}
+			if (place.getParent() == null) {
+				roots.add(place);
+			}
+		}
+		if (!byName.isEmpty() && roots.size() != 1) {
+			throw new IllegalArgumentException(
+					"The places have one root, and only one: " + (roots.isEmpty() ? "none" : roots));
+		}
+		var root = roots.isEmpty() ? null : roots.get(0);
+		var strangers = new ArrayList<CubePlace>();
+		for (var place : byName.values()) {
+			if (place.getRoot() != root) {
+				strangers.add(place);
+			}
+		}
+		if (!strangers.isEmpty()) {
+			throw new IllegalArgumentException("Places of another tree: " + strangers);
+		}
+		this.placesByName = Collections.unmodifiableMap(byName);
+		this.rootPlace = root;
+		this.presenterMap = this.createPresenterMap();
+	}
+
+	/**
+	 * Releases every presenter, the deepest first. The map of the presenters alive is replaced at once, as a
+	 * navigation's commit replaces it: whoever reads it meanwhile finds either every presenter or none. Then the calls
+	 * of the deliveries stop: the ones running are interrupted, the ones waiting run nothing, and none of their answers
+	 * is applied.
+	 */
+	public void release() {
+		var released = this.presenterMap;
+		this.presenterMap = this.createPresenterMap();
+
+		var presenterIds = new ArrayList<Integer>(released.keySet());
 		presenterIds.sort(Comparator.reverseOrder());
 
 		for (var presenterId : presenterIds) {
-			var presenter = presenterMap.remove(presenterId);
+			var presenter = released.get(presenterId);
 			if (presenter != null) {
-				if (presenter instanceof AbstractPresenter<?, ?> released) {
-					released.markReleased();
+				if (presenter instanceof AbstractPresenter<?, ?> leaving) {
+					leaving.markReleased();
 				}
 				try {
 					presenter.release();
 				} catch (Exception caught) {
-				    LOG.error("releasing " + presenter.getClass() + ": " + caught.getMessage());
+				    LOG.error("releasing " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
 				}
+				this.presenterReleased(presenter);
 			}
 		}
 
-		this.presenterMap.clear();
+		this.stopDeliveries();
 	}
 
 	/**
@@ -72,7 +146,7 @@ public abstract class CubeApplication {
 	 * order they arrived: a click and then Back run in that order. An action that runs another one, on the same thread,
 	 * runs it at once.
 	 */
-	public final void runExclusively(Runnable body) {
+	public final void runAction(Runnable body) {
 		synchronized (this.actionMonitor) {
 			var current = Thread.currentThread();
 			if (this.actionThread == current) {
@@ -90,6 +164,37 @@ public abstract class CubeApplication {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Runs {@code body} as the application's action when no other is in progress or waiting, and tells whether it ran:
+	 * for a caller that must not wait for the turn and tries again later (the remote host's flush, which writes the
+	 * screen with its derived fields only between two actions). Inside an action, on its thread, it runs at once, as
+	 * {@link #runAction} does.
+	 */
+	public final boolean tryRunAction(Runnable body) {
+		synchronized (this.actionMonitor) {
+			var current = Thread.currentThread();
+			if (this.actionThread == current) {
+				this.actionDepth++;
+			} else if (this.actionThread == null && this.nextTurn == this.turnNow) {
+				this.nextTurn++;
+				this.actionThread = current;
+				this.actionDepth = 1;
+			} else {
+				return false;
+			}
+		}
+		try {
+			body.run();
+		} finally {
+			synchronized (this.actionMonitor) {
+				if (--this.actionDepth == 0) {
+					this.giveTurn();
+				}
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -147,8 +252,15 @@ public abstract class CubeApplication {
 	private final Object deliveryMonitor = new Object();
 
 	private final List<Runnable> navigationAccepted = new ArrayList<>();
+
+	private final List<Consumer<CubePresenter>> presenterReleased = new ArrayList<>();
 	private int deliveriesPending;
 	private int deliveriesRunning;
+	/** Set by {@link #release}: a delivery runs nothing more, and gives no answer. */
+	private boolean deliveriesStopped;
+	/** The threads running a delivery's call now, interrupted by {@link #release}. */
+	private final Set<Thread> deliveryThreads = new HashSet<>();
+	private final Set<Runnable> deliveriesUnsettled = new HashSet<>();
 
 	/**
 	 * How many calls started off the turn ({@link Delivery}) have not had their answer applied yet, the
@@ -173,17 +285,31 @@ public abstract class CubeApplication {
 	 * {@code counted} call is among the {@link #deliveriesPending pending} until then.
 	 */
 	final <T> void deliver(ThrowingSupplier<T> call, DeliveryAnswer<T> answer, boolean counted) {
-		if (counted) {
-			synchronized (this.deliveryMonitor) {
+		synchronized (this.deliveryMonitor) {
+			if (this.deliveriesStopped) {
+				// released: a call started now has no one to answer
+				return;
+			}
+			if (counted) {
 				this.deliveriesPending++;
 			}
 		}
 		var settled = new AtomicBoolean(!counted);
+		Runnable[] self = new Runnable[1];
 		Runnable settle = () -> {
 			if (settled.compareAndSet(false, true)) {
+				synchronized (this.deliveryMonitor) {
+					this.deliveriesUnsettled.remove(self[0]);
+				}
 				this.deliverySettled();
 			}
 		};
+		self[0] = settle;
+		if (counted) {
+			synchronized (this.deliveryMonitor) {
+				this.deliveriesUnsettled.add(settle);
+			}
+		}
 		try {
 			this.startOffTurn(() -> this.runDelivery(call, answer, settle));
 		} catch (RuntimeException | Error e) {
@@ -197,7 +323,10 @@ public abstract class CubeApplication {
 			T value = null;
 			Exception failure = null;
 			try {
-				this.takeDeliverySlot();
+				if (!this.takeDeliverySlot()) {
+					settle.run();
+					return;
+				}
 				try {
 					value = call.getThrows();
 				} finally {
@@ -206,11 +335,16 @@ public abstract class CubeApplication {
 			} catch (Exception caught) {
 				failure = caught;
 			}
+			if (this.deliveriesStopped()) {
+				// released while the call ran: its answer is for no one
+				settle.run();
+				return;
+			}
 			final T outcome = value;
 			final Exception outcomeFailure = failure;
 			this.dispatch(() -> {
 				try {
-					this.runExclusively(() -> answer.accept(outcome, outcomeFailure));
+					this.runAction(() -> answer.accept(outcome, outcomeFailure));
 				} finally {
 					settle.run();
 				}
@@ -221,20 +355,57 @@ public abstract class CubeApplication {
 		}
 	}
 
-	private void takeDeliverySlot() throws InterruptedException {
+	/** Waits for a slot to run a call: {@code false} when the application was released meanwhile, and none is taken. */
+	private boolean takeDeliverySlot() throws InterruptedException {
 		synchronized (this.deliveryMonitor) {
-			while (this.deliveriesRunning >= MAX_DELIVERIES_RUNNING) {
+			while (!this.deliveriesStopped && this.deliveriesRunning >= MAX_DELIVERIES_RUNNING) {
 				this.deliveryMonitor.wait();
 			}
+			if (this.deliveriesStopped) {
+				return false;
+			}
 			this.deliveriesRunning++;
+			this.deliveryThreads.add(Thread.currentThread());
+			return true;
 		}
 	}
 
 	private void giveDeliverySlot() {
 		synchronized (this.deliveryMonitor) {
 			this.deliveriesRunning--;
+			this.deliveryThreads.remove(Thread.currentThread());
+			if (this.deliveriesStopped) {
+				// an interruption the release sent is the call's: a pooled thread takes none to its next task
+				Thread.interrupted();
+			}
 			this.deliveryMonitor.notifyAll();
 		}
+	}
+
+	private boolean deliveriesStopped() {
+		synchronized (this.deliveryMonitor) {
+			return this.deliveriesStopped;
+		}
+	}
+
+	/**
+	 * The application was released: the calls running are interrupted, the ones waiting run nothing, and a delivery
+	 * whose call never started (a host that dropped it) is settled. A thread is interrupted while it holds its slot,
+	 * under the monitor it gives the slot back with, so the interruption reaches only the call it was meant for.
+	 */
+	private void stopDeliveries() {
+		List<Runnable> unsettled;
+		synchronized (this.deliveryMonitor) {
+			this.deliveriesStopped = true;
+			for (var thread : this.deliveryThreads) {
+				if (thread != Thread.currentThread()) {
+					thread.interrupt();
+				}
+			}
+			unsettled = new ArrayList<>(this.deliveriesUnsettled);
+			this.deliveryMonitor.notifyAll();
+		}
+		unsettled.forEach(Runnable::run);
 	}
 
 	private void deliverySettled() {
@@ -275,7 +446,8 @@ public abstract class CubeApplication {
 	 * @throws UnsupportedOperationException in an application with no remote client
 	 */
 	public String decipherClientValue(String b64Text) {
-		throw new UnsupportedOperationException(getClass().getSimpleName() + " has no remote client");
+		// an application with no remote client never gets a ciphered value: one that does is the server's mistake
+		throw new UnsupportedOperationException("This application takes no ciphered values");
 	}
 
 	/** Takes a turn and waits for it; holding the monitor. */
@@ -304,16 +476,44 @@ public abstract class CubeApplication {
 		this.actionMonitor.notifyAll();
 	}
 
+	/**
+	 * Tells {@code listener} of each presenter released, by a navigation or by {@link #release}, after its own
+	 * {@code release()} ({@link Dialogs}).
+	 */
+	final void whenPresenterReleased(Consumer<CubePresenter> listener) {
+		this.presenterReleased.add(listener);
+	}
+
+	/** {@code presenter} was released: tells the listeners, each one whatever failed before it. */
+	final void presenterReleased(CubePresenter presenter) {
+		for (var listener : List.copyOf(this.presenterReleased)) {
+			try {
+				listener.accept(presenter);
+			} catch (Exception caught) {
+				LOG.error("After releasing " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
+			}
+		}
+	}
+
 	/** Runs {@code listener} each time a navigation is accepted, before what waited for its commit ({@link Dialogs}). */
 	final void whenNavigationAccepted(Runnable listener) {
 		this.navigationAccepted.add(listener);
 	}
 
-	/** A navigation was accepted: tells the listeners, in the order they came. */
-	final void navigationAccepted() {
+	/**
+	 * A navigation was accepted: tells the listeners, in the order they came, each one whatever failed before it.
+	 * Returns the first failure, the others suppressed in it; {@code null} when none failed.
+	 */
+	final Throwable navigationAccepted() {
+		Throwable failure = null;
 		for (var listener : List.copyOf(this.navigationAccepted)) {
-			listener.run();
+			try {
+				listener.run();
+			} catch (Throwable listenerFailed) {
+				failure = CubeNavigation.joined(failure, listenerFailed);
+			}
 		}
+		return failure;
 	}
 
 	/**
@@ -323,9 +523,11 @@ public abstract class CubeApplication {
 	 * subscription, a load whose answer comes later.
 	 *
 	 * <p>
-	 * The effects run in the order they were asked for, with no navigation in progress: what they change in the props is
-	 * not journaled, and a navigation they ask for is a navigation of its own. A failure of one does not stop the others;
-	 * the first reaches the caller of the navigation, as a failure of the history does, with the composition kept.
+	 * The effects run in the order they were asked for, after the history, while the accepted navigation still holds
+	 * the slot: what they change in the props is not journaled, an effect an effect asks for runs at once, and a
+	 * navigation they ask for runs once every effect ran and the slot was given back. A failure of one does not stop the
+	 * others; the first reaches the caller of the navigation, with the composition kept and the other failures
+	 * suppressed in it.
 	 * </p>
 	 */
 	public final void afterCommit(Runnable effect) {
@@ -335,7 +537,8 @@ public abstract class CubeApplication {
 		}
 	}
 
-	public CubePlace getLastPlace() {
+	/** The place of the last navigation accepted; {@code null} before the first. For the application's own host. */
+	protected CubePlace getLastPlace() {
 		return this.lastPlace;
 	}
 
@@ -343,7 +546,8 @@ public abstract class CubeApplication {
 		return this.fragment;
 	}
 
-	public void setFragment(String fragment) {
+	/** Only the application that publishes its address writes it. */
+	protected void setFragment(String fragment) {
 		this.fragment = fragment;
 	}
 
@@ -358,7 +562,7 @@ public abstract class CubeApplication {
 			try {
 				presenter.commitComputedState();
 			} catch (Exception caught) {
-			    LOG.error("Processing " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
+			    LOG.error("commitComputedState of " + presenter.getClass().getSimpleName() + ": " + caught.getMessage());
 			}
 		}
 	}
@@ -370,7 +574,42 @@ public abstract class CubeApplication {
 		return place;
 	}
 
-	CubeNavigation<?> navigation;
+	/** The navigation that holds the slot; {@code null} when none runs. */
+	volatile CubeNavigation<?> navigation;
+
+	/**
+	 * Whether a navigation holds the slot: from the moment it takes it until the effects of its commit ran, or its rollback
+	 * ended. What it changes meanwhile is a screen half built, or one its failure will undo: a host that writes off the
+	 * turn of the actions (an action's progress) waits for it to end.
+	 */
+	public boolean isNavigating() {
+		return this.navigation != null;
+	}
+
+	/**
+	 * How many navigations have started, redirects included: a host that writes off the turn of the actions reads it
+	 * before and after it builds a message, and does not send a screen a navigation started on meanwhile, even one that
+	 * already ended.
+	 */
+	public long navigationsStarted() {
+		return this.navigationsStarted;
+	}
+
+	/** Counted under the slot's monitor, read off it. */
+	private volatile long navigationsStarted;
+
+	/** Guards the slot, and wakes whoever waits for it ({@link #flip}). */
+	private final Object navigationMonitor = new Object();
+
+	/** The last navigation asked from another thread that waits for the slot: an earlier one gives up. */
+	private Object waitingNavigation;
+
+	/** How many navigations ended, and whether the last one was accepted. */
+	private long navigationsEnded;
+	private boolean lastNavigationAccepted;
+
+	/** A navigation asked while an accepted one finishes, on its thread: it runs once that one gave the slot back. */
+	private Runnable deferredNavigation;
 
 	/** Checks, in tests, that each navigation could be undone ({@link UndoProbe}); {@code null} otherwise. */
 	NavigationProbe probe;
@@ -384,94 +623,206 @@ public abstract class CubeApplication {
 	/**
 	 * Goes to the place, walking its path from the root. {@code false} when some presenter interrupted the walk. When it
 	 * fails, the composition from before comes back as it was before the failure is thrown (see {@link CubeNavigation}).
+	 *
+	 * <p>
+	 * While another navigation holds the slot:
+	 * </p>
+	 * <ul>
+	 * <li>asked on its thread before its composition was accepted (a presenter in {@code applyParameters}), it is a
+	 * redirect: it interrupts that one and takes over what it made;</li>
+	 * <li>asked on its thread once its composition was accepted (a listener, the history, an effect), it runs as soon as
+	 * that one gives the slot back, and returns {@code true} meanwhile; the last one asked is the one that runs;</li>
+	 * <li>asked on another thread, it waits for the slot. Only the last one that waits goes on: an earlier one gives up
+	 * ({@code false}), and so does the one that waits when the navigation it waited for fails.</li>
+	 * </ul>
 	 */
-	public boolean navigate(CubePlace target, CubeIntent intent) {
+	public boolean flip(CubePlace target, CubeIntent intent) {
+		if (target == null || target.getRoot() != this.getRootPlace()) {
+			throw new IllegalArgumentException("The place '" + target + "' is not of this application's tree");
+		}
+		var current = this.navigation;
+		if (current != null && current.thread == Thread.currentThread() && current.isCommitted()) {
+			this.deferredNavigation = () -> this.flip(target, intent);
+			return true;
+		}
 		var probe = this.probe;
-		if (probe != null && this.navigation == null) {
+		if (probe != null && current == null) {
 			probe.beforeNavigation(this, target, intent);
 		}
-		return this.newNavigation().execute(target, intent);
+		var navigation = this.newNavigation();
+		return navigation != null && navigation.execute(target, intent);
 	}
 
-	/** Goes to the place named in the address ({@code name?param=value}). */
-	public boolean go(String address) {
-		return this.go(CubeIntent.parse(address));
+	/** Goes to the place named in the address ({@code name?param=value}); see {@link #placeOf}. */
+	public boolean flip(String address) {
+		return this.flip(CubeIntent.parse(address));
 	}
 
-	/** Goes to the intent's place, resolving it by name in the place tree; an unknown name goes to the root. */
-	public boolean go(CubeIntent intent) {
-		var place = this.resolvePlace(intent.getPlace());
+	/** Goes to the place the intent names, found by its name ({@link #placeOf}), with its parameters. */
+	public boolean flip(CubeIntent intent) {
+		var named = intent.getPlace();
+		var place = this.placeOf(named != null ? named.getName() : null);
 		intent.setPlace(place);
-		return this.navigate(place, intent);
+		return this.flip(place, intent);
 	}
 
-	/** The place of the tree with the same name; the root when there is none. */
-	public CubePlace resolvePlace(CubePlace place) {
-		var root = this.getRootPlace();
-		if (place == null) {
-			return root;
-		}
-		if (!place.isUnresolved()) {
-			return place;
-		}
-		var found = root.find(place.getName());
-		return found != null ? found : root;
+	/** The place named {@code placeName} among this application's places; the root when none has it. */
+	public CubePlace placeOf(String placeName) {
+		var found = placeName != null ? this.placesByName.get(placeName) : null;
+		return found != null ? found : this.getRootPlace();
 	}
 
+	/** The places an address can name, the root among them. */
+	public final Collection<CubePlace> getPlaces() {
+		return this.placesByName.values();
+	}
+
+	/**
+	 * Takes the slot for a new navigation: at once when it is free; as a redirect of the one that holds it, on its
+	 * thread; after waiting for it, on another thread ({@link #flip}). {@code null} when it gave up.
+	 */
 	CubeNavigation<?> newNavigation() {
-        if (this.navigation != null) {
-            // checked before interrupting: the navigation in progress then rolls back and gives its slot back
-            if (this.navigation.reflowCount > 10) {
-                throw new IllegalStateException("Navigation recursion detected");
-            }
+		var me = Thread.currentThread();
+		synchronized (this.navigationMonitor) {
+			Object waiting = null;
+			while (this.navigation != null && this.navigation.thread != me) {
+				if (waiting == null) {
+					waiting = new Object();
+					this.waitingNavigation = waiting;
+				}
+				var ended = this.navigationsEnded;
+				try {
+					while (this.navigationsEnded == ended) {
+						this.navigationMonitor.wait();
+					}
+				} catch (InterruptedException e) {
+					me.interrupt();
+					if (this.waitingNavigation == waiting) {
+						this.waitingNavigation = null;
+					}
+					return null;
+				}
+				if (this.waitingNavigation != waiting) {
+					return null; // a later request took its place
+				}
+				if (!this.lastNavigationAccepted) {
+					this.waitingNavigation = null;
+					return null; // the navigation it waited for failed
+				}
+			}
+			if (waiting != null) {
+				this.waitingNavigation = null;
+			}
 
-            this.navigation.interrupt();
+			var current = this.navigation;
+			var newContext = new CubeNavigation<>(this);
+			if (current != null) {
+				// checked before interrupting: the navigation in progress then rolls back and gives its slot back
+				if (current.reflowCount > 10) {
+					throw new IllegalStateException("Navigation recursion detected");
+				}
 
-            var newContext = new CubeNavigation<>(this);
-            newContext.reflowCount = this.navigation.reflowCount + 1;
+				current.interrupt();
 
-            // Migrate created presenters from interrupted navigation
-            newContext.newPresenterMap.putAll(this.navigation.newPresenterMap);
-            // and its journal: a failure goes back to the composition from before the first navigation
-            newContext.journal = this.navigation.journal;
-            // and what waits for the commit
-            newContext.effects = this.navigation.effects;
-            // and, for a probe, that it must not commit
-            newContext.trial = this.navigation.trial;
+				newContext.reflowCount = current.reflowCount + 1;
 
-            this.navigation = newContext;
-            return newContext;
-        } else {
-            var newContext = new CubeNavigation<>(this);
-            this.navigation = newContext;
-            return newContext;
-        }
+				// Migrate created presenters from interrupted navigation
+				newContext.newPresenterMap.putAll(current.newPresenterMap);
+				// and its journal: a failure goes back to the composition from before the first navigation
+				newContext.journal = current.journal;
+				// and what waits for the commit
+				newContext.effects = current.effects;
+				// and, for a probe, that it must not commit
+				newContext.trial = current.trial;
+			}
+			this.navigationsStarted++;
+			this.navigation = newContext;
+			return newContext;
+		}
+	}
+
+	/**
+	 * {@code ended} gives the slot back, if it still holds it (a navigation it redirected may have taken it), and wakes
+	 * whoever waits for it; then runs the navigation asked while it finished. Returns how that one failed, or
+	 * {@code null}.
+	 */
+	final Throwable endNavigation(CubeNavigation<?> ended, boolean accepted) {
+		synchronized (this.navigationMonitor) {
+			if (this.navigation == ended) {
+				this.navigation = null;
+			}
+			// a probe's trial is no end: what waits for the slot waits for the navigation that follows it
+			if (!ended.trial || accepted) {
+				this.navigationsEnded++;
+				this.lastNavigationAccepted = accepted;
+				this.navigationMonitor.notifyAll();
+			}
+		}
+		var deferred = this.deferredNavigation;
+		this.deferredNavigation = null;
+		if (deferred != null && accepted) {
+			try {
+				deferred.run();
+			} catch (Throwable failed) {
+				return failed;
+			}
+		}
+		return null;
 	}
 
 	// Abstract
 
-	public abstract CubePlace getRootPlace();
-
-	public abstract void updateHistory();
-
-	/** Session storage — in-memory, lives while the app instance is active. */
-	public abstract ClientStorage clientSessionStore();
-
-	/** Persistent storage — survives restarts; call {@code .secure()} for secure backing. */
-	public abstract ClientStorage clientPersistentStore();
-	
-	protected abstract Map<Integer, CubePresenter> createPresenterMap();
-
 	/**
-	 * Factory for the attribute map. Override to return a thread-safe map
-	 * in multi-threaded environments (e.g. ConcurrentHashMap).
+	 * The root of the application's places: the first step of every navigation.
+	 *
+	 * @throws IllegalStateException in an application with no places
 	 */
-	protected Map<String, Object> createAttributeMap() {
-		return new java.util.HashMap<>();
+	public final CubePlace getRootPlace() {
+		if (this.rootPlace == null) {
+			throw new IllegalStateException(
+					"The application has no places: give CubeApplication its place tree, with its root (CubePlace.root)");
+		}
+		return this.rootPlace;
 	}
 
-	/** A failure nobody handled, such as one caught by a guarded action. Logs it; the application may also show it. */
-	public void alertUnexpectedError(String message, Throwable error) {
-		LOG.error(message, error);
+	/** Publishes the address of what the application shows, where its host keeps one; nothing by default. */
+	public void updateHistory() {
+		// no address to publish
+	}
+
+	private final ClientStorage inMemorySession = new InMemoryClientStorage();
+
+	private final ClientStorage inMemoryPersistent = new InMemoryClientStorage();
+
+	/**
+	 * What the application keeps on the client for the session: gone when the client closes (the browser's tab, the
+	 * app's process). In memory unless the application gives another; a remote view's is kept in the user's browser.
+	 */
+	public ClientStorage clientSessionStore() {
+		return this.inMemorySession;
+	}
+
+	/**
+	 * What the application keeps on the client across runs — through its {@link ClientStorage#secure} view, what must be
+	 * ciphered at rest. In memory unless the application gives another: then it lasts as long as the application.
+	 */
+	public ClientStorage clientPersistentStore() {
+		return this.inMemoryPersistent;
+	}
+	
+	/**
+	 * The map of the presenters alive, made anew at each navigation's commit, by what the constructor was given: a
+	 * concurrent one by default.
+	 */
+	protected final Map<Integer, CubePresenter> createPresenterMap() {
+		return this.presenterMaps.get();
+	}
+
+	/**
+	 * A failure nobody handled, such as one caught by a guarded action: the application shows it as it can. By default it
+	 * is only logged, with {@code logger}, the logger of the code that caught it (a presenter's own class).
+	 */
+	public void alertUnexpectedError(Log logger, String message, Throwable error) {
+		(logger != null ? logger : LOG).error(message, error);
 	}
 }

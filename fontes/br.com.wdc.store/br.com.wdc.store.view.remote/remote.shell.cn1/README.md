@@ -21,7 +21,7 @@ rendering layer changes.
 - **Channel crypto, remote protocol 2** (`bridge/Cn1Crypto`, `bridge/P256`, spec in
   `docs/bridge-skeleton-protocol.md` §6): `/api/session/init` gives only the `appId`. On every
   WebSocket open, the first and only message is `{"protocol":2,"clientKey":…}` (Base64
-  SubjectPublicKeyInfo of an ephemeral P-256 key); nothing else goes out — no ping, no request —
+  SubjectPublicKeyInfo of an ephemeral P-256 key); nothing else goes out — no keep-alive, no request —
   until the host answers `{"protocol":2,"serverKey":…}`. Both ends derive the connection key with
   HKDF-SHA256 (ECDH x-coordinate, salt = `appId`, info = `wdc-cube-remote/aes-256-gcm/v1`). Then the
   bootstrap message (`{"event":[]}` + storage), the requests that waited, and the 15 s keep-alive.

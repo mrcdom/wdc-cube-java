@@ -1,35 +1,32 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.teavm.jso.JSBody;
 import org.teavm.jso.JSObject;
 
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Console;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsIntConsumer;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsRunnable;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.JsStringConsumer;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.Timers;
-import br.com.wdc.framework.cube.remote.bridge.teavm.interop.WebCrypto;
-
 /**
- * Manages the WebSocket connection, request queue, keepalive and submitting state.
+ * Manages the WebSocket connection, the request queue, the keep-alive and the submitting state (the conformance
+ * fixtures' README, {@code conformance/README.md}).
  * <p>
  * Every connection, the first one and each reconnection, starts with the handshake of protocol version
- * {@value Handshake#PROTOCOL} (docs/bridge-skeleton-protocol.md §6): the first and only message is the client's
- * ephemeral P-256 key; once the host answers with its own, both derive the connection key ({@link DataSecurity}), and
- * only then go out the bootstrap message (with the client storage ciphered with that key), the requests that waited,
- * and the keep-alive pings. A host that refuses the version leaves the page out of date: no reconnection follows.
+ * {@value Handshake#PROTOCOL}: the first message carries the last request the page saw answered, whether the page is
+ * new, its address and the client's ephemeral P-256 key, and nothing else goes out before the host answers. The
+ * answer says the last request the host ran: the queue drops what it ran and sends the rest again. Once both ends
+ * derived the connection key ({@link DataSecurity}), the first message goes out at once — the requests that waited,
+ * or a keep-alive when none did — with what the page keeps ({@code storage}) ciphered with that key. Every message
+ * carries its {@code requestId}; the keep-alive is the browser's event {@code 2}, a request like any other.
  * <p>
- * A navigation's message that says more is coming ({@code uri} with {@code "pending": true}, §9.3) is held, with the
- * messages after it, until one comes without {@code "pending": true} or {@link #HOLD_LIMIT} ms pass; then they are
- * applied in order, in one task, so the views draw once: the user sees the screen they were on, then the new one with
- * its data.
+ * A message that follows a step of the user's and says more is coming ({@code uri} with {@code "pending": true}) is
+ * held, with the messages after it, until one comes without {@code "pending": true} or {@link #HOLD_LIMIT} ms pass;
+ * then they are drawn in order, in one task, so the views draw once: the user sees the screen they were on, then the
+ * new one with its data.
  */
 public class FlushRequestContext {
 
@@ -37,69 +34,80 @@ public class FlushRequestContext {
     /** The longest a navigation's message is held while the loads it started are pending (ms). */
     static final int HOLD_LIMIT = 1000;
 
-    private static final int CLOSE_RELOAD_REQUIRED = 4001;
-    /** Set while the page reloads because the host refused its session (4001), until a handshake is answered. */
-    private static final String RELOADED_FOR_4001 = "reloaded_for_4001"; // one of ClientStorage.BRIDGE_SESSION_KEYS
-    private static final int CLOSE_UNSUPPORTED_PROTOCOL = 4002;
-    /** Another tab or window took the session over: this page stops, and does not reconnect. */
-    private static final int CLOSE_SESSION_REPLACED = 4004;
+    /** The browser view's code of the keep-alive. */
+    static final int KEEP_ALIVE_EVENT = 2;
 
-    /** Where the current connection is (docs/bridge-skeleton-protocol.md §7.3). */
+    static final int CLOSE_SESSION_INVALID = 4001;
+    static final int CLOSE_UNSUPPORTED_PROTOCOL = 4002;
+    /** Another tab or window took the session over: this page stops, and does not reconnect. */
+    static final int CLOSE_SESSION_REPLACED = 4004;
+
+    /** Where the current connection is. */
     private enum Phase {
         /** No connection. */
         CLOSED,
         /** The client's key went out (or is being made); waiting for the host's. */
         HANDSHAKE,
-        /** The host answered: deriving the connection key and ciphering the bootstrap storage. */
+        /** The host answered: deriving the connection key and ciphering what the page keeps. */
         KEYING,
-        /** The bootstrap message went out; requests flow. */
+        /** The first message after the handshake went out; requests flow. */
         CONNECTED,
-        /** The host refused the protocol version: the page is out of date, and it does not reconnect. */
-        OUTDATED
+        /** The page stopped (out of date, no cryptography, session taken over): it does not reconnect. */
+        STOPPED
     }
 
     private final ScopeCoordinator app;
+    private final Browser browser;
 
-    private JSObject socket;
-    private final Map<Integer, Map<String, Object>> requestMap = new LinkedHashMap<>();
-    private final Set<Integer> userRequestIds = new HashSet<>();
+    private Browser.Socket socket;
+    private final Map<Long, Map<String, Object>> requestMap = new LinkedHashMap<>();
+    private final Set<Long> userRequestIds = new HashSet<>();
+    /**
+     * The step of the user's each message belongs to: {@code true} when it ends the step (it answers the user's first
+     * request still open), {@code false} when it comes during it (an action's progress). A message outside a step has
+     * none.
+     */
+    private final Map<Map<String, Object>, Boolean> stepEnds = new IdentityHashMap<>();
+    /** Whether the step of the user's that runs already made its entry in the browser's history. */
+    private boolean stepAddressShown;
 
-    int lastSentRequestId = -1;
-    int requestCount = 0;
-    int lastProcessedId = -1;
+    long lastSentRequestId = -1;
+    long requestCount = 0;
+    long lastProcessedId = -1;
+    /**
+     * Whether the host answered a handshake of this page, on any of its sockets. Until then none of the page's requests
+     * went out, so the host ran none of them: the handshake says the page is new ({@code newPage}). After it, the page
+     * is not new, even when it saw no request answered: what it sent on a socket that dropped may have run.
+     */
+    private boolean pageAnswered;
+    /** The request of the last Back or Forward whose answer has not been drawn; {@code -1} when none waits. */
+    private long historyRequestId = -1;
     private int keepAliveHandler = 0;
     private int pendingKeepAlive = 0;
     private int submittingTimer = 0;
     private int submittingTimeout = 0;
     private Phase phase = Phase.CLOSED;
     private JSObject keyPair;
+    /** What the host sent while the connection key was being derived, drawn once it is. */
     private final List<String> heldMessages = new ArrayList<>();
     /** The messages held since a navigation said more is coming, in the order received; empty when none is. */
     private final List<Map<String, Object>> heldNavigation = new ArrayList<>();
     private int holdTimer = 0;
-    private boolean bootstrapPending;
-    Map<String, Object> pendingStorage;
+    /** Whether the first message after the handshake is still to go: it goes even with nothing queued. */
+    private boolean firstMessageDue;
+    /** What the page keeps, ciphered with the connection key, for the first message after the handshake. */
+    private Map<String, Object> storageForTheHost;
 
     public FlushRequestContext(ScopeCoordinator app) {
         this.app = app;
-
-        String savedSeq = getSessionItem("req_seq");
-        if (savedSeq != null && !savedSeq.isEmpty()) {
-            try {
-                int parsed = Integer.parseInt(savedSeq);
-                if (parsed > 0) {
-                    this.requestCount = parsed;
-                }
-            } catch (NumberFormatException ignored) {
-                // cookie value was not a valid integer — start from zero
-            }
-        }
+        this.browser = app.browser;
     }
 
     public void submit(Map<String, Object> formMap, String vsid, int eventId, boolean silent) {
         cancelPendingKeepAlive();
 
-        formMap.put("requestId", requestCount);
+        long requestId = requestCount++;
+        formMap.put("requestId", requestId);
         @SuppressWarnings("unchecked")
         List<String> events = (List<String>) formMap.get("event");
         if (events == null) {
@@ -108,15 +116,23 @@ public class FlushRequestContext {
         }
         events.add(vsid + ":" + eventId);
 
-        requestMap.put(requestCount, formMap);
+        requestMap.put(requestId, formMap);
         if (!silent) {
-            userRequestIds.add(requestCount);
+            userRequestIds.add(requestId);
         }
-        requestCount++;
-        persistState();
 
         resetKeepAliveTimer();
         flush();
+    }
+
+    /** The request just submitted is a Back or Forward of the browser's: its answer gives the entry the browser is at. */
+    void historyRequested() {
+        historyRequestId = requestCount - 1;
+    }
+
+    /** The keep-alive: the browser's event {@value #KEEP_ALIVE_EVENT}, with nothing the user typed. */
+    private void submitKeepAlive() {
+        submit(new LinkedHashMap<>(), ScopeCoordinator.BROWSER_VSID, KEEP_ALIVE_EVENT, true);
     }
 
     /** A flush is ciphering the secrets of its message: the next one waits for it, so requests go in order. */
@@ -125,19 +141,24 @@ public class FlushRequestContext {
 
     @SuppressWarnings("unchecked")
     public void flush() {
-        if (phase != Phase.CONNECTED || socket == null || !isSocketOpen(socket)) {
+        if (phase != Phase.CONNECTED || socket == null || !socket.isOpen()) {
             return;
         }
         if (flushing) {
             flushAgain = true;
             return;
         }
+        // the first message after the handshake goes even with nothing queued: it brings what the page keeps
+        if (firstMessageDue && lastSentRequestId + 1 >= requestCount) {
+            submitKeepAlive();
+            return;
+        }
 
         Map<String, Object> requestObj = new LinkedHashMap<>();
         List<String> allEvents = new ArrayList<>();
-        boolean hasData = false;
+        long lastId = -1;
 
-        for (int i = lastSentRequestId + 1; i < requestCount; i++) {
+        for (long i = lastSentRequestId + 1; i < requestCount; i++) {
             Map<String, Object> requestItemObj = requestMap.get(i);
             if (requestItemObj == null) {
                 continue;
@@ -146,70 +167,59 @@ public class FlushRequestContext {
             for (Map.Entry<String, Object> entry : requestItemObj.entrySet()) {
                 String key = entry.getKey();
                 Object value = entry.getValue();
-                if (value == null) continue;
-
+                if (value == null || "requestId".equals(key)) {
+                    continue;
+                }
                 if ("event".equals(key)) {
-                    List<String> valueArray = (List<String>) value;
-                    allEvents.addAll(valueArray);
-                } else if ("requestId".equals(key)) {
-                    // will be set below
+                    allEvents.addAll((List<String>) value);
+                } else if (value instanceof Map<?, ?> valueMap) {
+                    var formData = (Map<String, Object>) requestObj.computeIfAbsent(key, k -> new LinkedHashMap<>());
+                    formData.putAll((Map<String, Object>) valueMap);
                 } else {
-                    Map<String, Object> formData = (Map<String, Object>) requestObj.get(key);
-                    if (formData == null) {
-                        formData = new LinkedHashMap<>();
-                        requestObj.put(key, formData);
-                    }
-                    if (value instanceof Map<?, ?> valueMap) {
-                        formData.putAll((Map<String, Object>) valueMap);
-                    } else {
-                        requestObj.put(key, value);
-                    }
+                    requestObj.put(key, value);
                 }
             }
-
-            requestObj.put("requestId", i);
-            hasData = true;
+            lastId = i;
         }
 
-        if (hasData || bootstrapPending || pendingStorage != null) {
-            requestObj.put("event", allEvents);
-            if (bootstrapPending) {
-                addCurrentPath(requestObj);
-            }
-            var secrets = secretsOf(requestObj);
-            if (secrets.isEmpty()) {
-                send(requestObj, hasData);
-                return;
-            }
-            // secrets ciphered now, with the key of the connection they go on
-            flushing = true;
-            var onSocket = socket;
-            var withRequests = hasData;
-            cipherSecrets(secrets, 0, () -> {
-                flushing = false;
-                if (socket == onSocket && phase == Phase.CONNECTED && isSocketOpen(socket)) {
-                    send(requestObj, withRequests);
-                }
-                // otherwise the connection changed meanwhile: the next one's handshake flushes these again
-                if (flushAgain) {
-                    flushAgain = false;
-                    flush();
-                }
-            });
+        if (lastId < 0) {
+            return;
         }
+        requestObj.put("event", allEvents);
+        requestObj.put("requestId", lastId);
+
+        var secrets = secretsOf(requestObj);
+        if (secrets.isEmpty()) {
+            send(requestObj, lastId);
+            return;
+        }
+        // secrets ciphered now, with the key of the connection they go on
+        flushing = true;
+        var onSocket = socket;
+        long sentId = lastId;
+        cipherSecrets(secrets, 0, () -> {
+            flushing = false;
+            if (socket == onSocket && phase == Phase.CONNECTED && socket.isOpen()) {
+                send(requestObj, sentId);
+            }
+            // otherwise the connection changed meanwhile: these go again after the next handshake
+            if (flushAgain) {
+                flushAgain = false;
+                flush();
+            }
+        });
     }
 
-    private void send(Map<String, Object> requestObj, boolean hasData) {
-        if (hasData) {
-            lastSentRequestId = ((Number) requestObj.get("requestId")).intValue();
+    private void send(Map<String, Object> requestObj, long lastId) {
+        lastSentRequestId = lastId;
+        if (firstMessageDue) {
+            firstMessageDue = false;
+            if (storageForTheHost != null) {
+                requestObj.put("storage", storageForTheHost);
+                storageForTheHost = null;
+            }
         }
-        bootstrapPending = false;
-        if (pendingStorage != null) {
-            requestObj.put("storage", pendingStorage);
-            pendingStorage = null;
-        }
-        String json = JsonParser.stringify(requestObj);
-        sendToSocket(socket, json);
+        socket.send(JsonParser.stringify(requestObj));
         if (!userRequestIds.isEmpty()) {
             setSubmitting(true);
         }
@@ -233,7 +243,7 @@ public class FlushRequestContext {
 
     /** Ciphers each secret in place, one after the other, then runs {@code done}. */
     @SuppressWarnings("unchecked")
-    private static void cipherSecrets(List<Object[]> secrets, int index, Runnable done) {
+    private void cipherSecrets(List<Object[]> secrets, int index, Runnable done) {
         if (index == secrets.size()) {
             done.run();
             return;
@@ -241,72 +251,88 @@ public class FlushRequestContext {
         var form = (Map<String, Object>) secrets.get(index)[0];
         var name = (String) secrets.get(index)[1];
         var secret = (SecretValue) form.get(name);
-        DataSecurity.cipher(secret.text, ciphered -> {
+        app.dataSecurity.cipher(secret.text, ciphered -> {
             form.put(name, ciphered);
             cipherSecrets(secrets, index + 1, done);
         });
     }
 
     public void open(String url) {
-        if (phase == Phase.OUTDATED || socket != null && isSocketOpenOrConnecting(socket)) {
+        if (phase == Phase.STOPPED || socket != null && socket.isOpenOrConnecting()) {
             return;
         }
 
-        Console.log("WebSocket opening: " + url);
+        browser.log("WebSocket opening: " + url);
 
-        var opened = createWebSocket(url);
-        socket = opened;
-        // What a connection this bridge let go of already says — a late close, an error after the close — is about no
+        // What a connection this bridge let go of still says — a late close, an error after the close — is about no
         // page: only the current connection's events are handled
-        setupWebSocket(opened,
-                (JsRunnable) () -> {
-                    if (opened == socket) {
-                        handleOpen();
-                    }
-                },
-                (JsIntConsumer) code -> {
-                    if (opened == socket) {
-                        handleClose(code);
-                    }
-                },
-                (JsRunnable) () -> {
-                    if (opened == socket) {
-                        handleError();
-                    }
-                },
-                (JsStringConsumer) data -> {
-                    if (opened == socket) {
-                        handleMessage(data);
-                    }
-                });
+        var listener = new Browser.SocketListener() {
+
+            Browser.Socket opened;
+
+            @Override
+            public void onOpen() {
+                if (opened == socket) {
+                    handleOpen();
+                }
+            }
+
+            @Override
+            public void onClose(int code) {
+                if (opened == socket) {
+                    handleClose(code);
+                }
+            }
+
+            @Override
+            public void onError() {
+                if (opened == socket) {
+                    handleError();
+                }
+            }
+
+            @Override
+            public void onMessage(String data) {
+                if (opened == socket) {
+                    handleMessage(data);
+                }
+            }
+        };
+        socket = browser.openSocket(url, listener);
+        listener.opened = socket;
     }
 
     public void close() {
         if (socket != null) {
-            closeSocket(socket);
+            socket.close();
             socket = null;
         }
     }
 
-    /** Whether the host refused this client's protocol version (the page is out of date). */
-    public boolean isOutdated() {
-        return phase == Phase.OUTDATED;
+    /** Whether the page stopped: it sends nothing more and does not reconnect. */
+    public boolean isStopped() {
+        return phase == Phase.STOPPED;
     }
 
     // -- WebSocket event handlers --
 
     private void handleOpen() {
-        Console.log("WebSocket connected; handshake (protocol " + Handshake.PROTOCOL + ")");
+        browser.log("WebSocket connected; handshake (protocol " + Handshake.PROTOCOL + ")");
         var opened = socket;
         phase = Phase.HANDSHAKE;
-        DataSecurity.forgetKey();
-        WebCrypto.newKeyPair((pair, clientKey) -> {
+        app.dataSecurity.forgetKey();
+        browser.newKeyPair((pair, clientKey) -> {
             if (opened != socket || phase != Phase.HANDSHAKE) {
                 return;
             }
             keyPair = pair;
-            sendToSocket(opened, JsonParser.stringify(Handshake.hello(clientKey)));
-        }, reason -> failHandshake(opened, reason));
+            opened.send(JsonParser.stringify(Handshake.hello(lastProcessedId, !pageAnswered, app.path, clientKey)));
+        }, reason -> {
+            // without cryptography (a page on plain HTTP with no fallback) the session can't be secured, and a host
+            // refuses a handshake without a key: stop, and tell the user why
+            browser.warn("[FlushRequestContext] no cryptography, the session cannot be secured: " + reason);
+            stop(app.insecureMessage);
+        });
     }
 
     /** The first message from the host on a connection: the answer to the handshake. */
@@ -314,7 +340,7 @@ public class FlushRequestContext {
         var opened = socket;
         var answer = JsonParser.parseObject(data);
         switch (Handshake.read(answer)) {
-            case REFUSED -> outdated();
+            case REFUSED -> outdated(answer);
             case ACCEPTED -> {
                 var pair = keyPair;
                 keyPair = null;
@@ -322,8 +348,12 @@ public class FlushRequestContext {
                     failHandshake(opened, "an answer before the handshake");
                     return;
                 }
+                pageAnswered = true;
+                app.sessionAccepted();
                 phase = Phase.KEYING;
-                WebCrypto.deriveKey(pair, Handshake.serverKey(answer), app.id,
+                handshakeAnswered(Handshake.answeredRequestId(answer));
+                hold(answer);
+                browser.deriveKey(pair, Handshake.serverKey(answer), app.id,
                         key -> handleConnectionKey(opened, key),
                         reason -> failHandshake(opened, reason));
             }
@@ -331,21 +361,43 @@ public class FlushRequestContext {
         }
     }
 
-    /** The connection agreed on its key: the bootstrap message goes out, then the requests that waited. */
-    private void handleConnectionKey(JSObject opened, JSObject key) {
+    /**
+     * The answer to a handshake says the last request the host ran: the queue drops up to there and sends the rest
+     * again. A number above every request of the page — the host ran, under this session id, another page's — makes
+     * the page number its next request after it, or the host would take it for one it already ran.
+     */
+    private void handshakeAnswered(long answered) {
+        lastSentRequestId = answered;
+        if (answered >= requestCount) {
+            requestCount = answered + 1;
+        }
+        dropAnswered(answered);
+    }
+
+    /** The host ran the requests up to {@code answered}: they leave the queue. */
+    private void dropAnswered(long answered) {
+        for (long i = lastProcessedId + 1; i <= answered; i++) {
+            requestMap.remove(i);
+            userRequestIds.remove(i);
+            lastProcessedId = i;
+        }
+    }
+
+    /** The connection agreed on its key: the first message goes out, with what the page keeps. */
+    private void handleConnectionKey(Browser.Socket opened, JSObject key) {
         if (opened != socket || phase != Phase.KEYING) {
             return;
         }
-        DataSecurity.useKey(key);
-        removeSessionItem(RELOADED_FOR_4001); // the session was taken: a later 4001 may reload again
-        app.buildBootstrapStorage(() -> {
+        app.dataSecurity.useKey(key);
+        app.storageForTheHost(storage -> {
             if (opened != socket || phase != Phase.KEYING) {
                 return;
             }
+            storageForTheHost = storage;
             phase = Phase.CONNECTED;
             app.isConnected = true;
             initKeepAliveChecks();
-            bootstrapPending = true;
+            firstMessageDue = true;
             flush();
 
             var held = new ArrayList<>(heldMessages);
@@ -356,104 +408,111 @@ public class FlushRequestContext {
         });
     }
 
-    private void failHandshake(JSObject opened, String reason) {
-        Console.error("[FlushRequestContext] handshake failed: " + reason);
+    private void failHandshake(Browser.Socket opened, String reason) {
+        browser.error("[FlushRequestContext] handshake failed: " + reason);
         if (opened == socket && opened != null) {
-            closeSocket(opened);
+            opened.close();
         }
     }
 
     /** The host does not speak this client's protocol version: no reconnection; the user is told to reload. */
-    private void outdated() {
-        Console.warn("[FlushRequestContext] the host refused protocol " + Handshake.PROTOCOL + ": the page is out of date");
-        stop(false);
+    private void outdated(Map<String, Object> refusal) {
+        browser.warn("[FlushRequestContext] the host speaks protocol " + refusal.get("protocols") + ", this page "
+                + Handshake.PROTOCOL + ": the page is out of date");
+        stop(app.outdatedMessage);
     }
 
-    /**
-     * Stops for good — no reconnection — and tells the user to reload: the host refused this client's protocol version,
-     * or ({@code replaced}) another tab or window took the session over.
-     */
-    private void stop(boolean replaced) {
-        phase = Phase.OUTDATED;
+    /** Stops for good — no reconnection — and tells the user {@code message}, through the browser's alert. */
+    void stop(String message) {
+        phase = Phase.STOPPED;
         var closing = socket;
         socket = null;
         if (closing != null) {
-            closeSocket(closing);
+            closing.close();
         }
         keyPair = null;
         heldMessages.clear();
         dropHeldNavigation();
-        pendingStorage = null;
-        bootstrapPending = false;
-        DataSecurity.forgetKey();
+        storageForTheHost = null;
+        firstMessageDue = false;
+        app.dataSecurity.forgetKey();
         app.isConnected = false;
         stopKeepAliveChecks();
         cancelPendingKeepAlive();
         userRequestIds.clear();
+        stepEnds.clear();
+        stepAddressShown = false;
         setSubmitting(false);
         app.reconnectController.close();
-        app.showOutdated(replaced);
+        app.showStopped(message);
     }
 
     private void handleClose(int code) {
-        Console.warn("WebSocket closed: " + code);
-        if (phase == Phase.OUTDATED) {
+        browser.warn("WebSocket closed: " + code);
+        if (phase == Phase.STOPPED) {
             return;
         }
         if (code == CLOSE_UNSUPPORTED_PROTOCOL) {
-            outdated();
+            stop(app.outdatedMessage);
             return;
         }
         if (code == CLOSE_SESSION_REPLACED) {
-            Console.warn("[FlushRequestContext] another tab or window took the session over");
-            stop(true);
+            browser.warn("[FlushRequestContext] another tab or window took the session over");
+            stop(app.takenOverMessage);
             return;
         }
-        if (code == CLOSE_RELOAD_REQUIRED) {
-            // Discard the stored app_id before reloading — otherwise the reload reconnects with the same invalid id.
-            // If the new page's session is refused too, before any handshake was answered, reloading again would
-            // loop: the page is out of date instead.
-            if (getSessionItem(RELOADED_FOR_4001) != null) {
-                removeSessionItem(RELOADED_FOR_4001);
-                outdated();
-                return;
-            }
-            removeSessionItem("app_id");
-            setSessionItem(RELOADED_FOR_4001, "1");
-            reload();
+        if (code == CLOSE_SESSION_INVALID) {
+            releaseHeldNavigation();
+            disconnected();
+            app.sessionInvalid();
             return;
         }
         handleDisconnect("WebSocket closed: " + code);
     }
 
     private void handleError() {
-        Console.error("WebSocket error");
-        if (phase == Phase.OUTDATED) {
+        browser.error("WebSocket error");
+        if (phase == Phase.STOPPED) {
             return;
         }
         handleDisconnect("WebSocket error");
     }
 
     /**
-     * The connection dropped: what a pending navigation held is applied first — those messages arrived whole, and
-     * their storage and answered requests count; the reconnection then writes every scope again.
+     * The connection dropped: what a pending navigation held is drawn first — those messages arrived whole —, then the
+     * page connects again. A browser may tell a drop twice (an error, then the close): it is one attempt, since the
+     * second comes from a socket this bridge let go of.
      */
     private void handleDisconnect(String cause) {
         releaseHeldNavigation();
-        socket = null;
-        phase = Phase.CLOSED;
-        keyPair = null;
-        heldMessages.clear();
-        pendingStorage = null;
-        bootstrapPending = false;
-        DataSecurity.forgetKey();
-        app.isConnected = false;
-        stopKeepAliveChecks();
-        userRequestIds.clear();
-        setSubmitting(false);
+        disconnected();
         app.reconnectController.reconnect(cause);
     }
 
+    private void disconnected() {
+        var closing = socket;
+        socket = null;
+        if (closing != null && closing.isOpenOrConnecting()) {
+            closing.close();
+        }
+        phase = Phase.CLOSED;
+        keyPair = null;
+        heldMessages.clear();
+        storageForTheHost = null;
+        firstMessageDue = false;
+        flushing = false;
+        flushAgain = false;
+        app.dataSecurity.forgetKey();
+        app.isConnected = false;
+        stopKeepAliveChecks();
+        cancelPendingKeepAlive();
+        userRequestIds.clear();
+        stepEnds.clear();
+        stepAddressShown = false;
+        setSubmitting(false);
+    }
+
+    @SuppressWarnings("unchecked")
     private void handleMessage(String data) {
         switch (phase) {
             case HANDSHAKE -> {
@@ -464,7 +523,7 @@ public class FlushRequestContext {
                 heldMessages.add(data);
                 return;
             }
-            case CLOSED, OUTDATED -> {
+            case CLOSED, STOPPED -> {
                 return;
             }
             case CONNECTED -> {
@@ -472,14 +531,45 @@ public class FlushRequestContext {
             }
         }
 
+        Map<String, Object> response = JsonParser.parseObject(data);
+        if (response.isEmpty()) {
+            return;
+        }
+        if (Handshake.UNSUPPORTED_PROTOCOL.equals(response.get("error"))) {
+            outdated(response);
+            return;
+        }
+
         // the host answered after the handshake: the session works, and the count of attempts starts over
         if (app.reconnectController.count > 0) {
             app.reconnectController.reset();
         }
 
-        Map<String, Object> response = JsonParser.parseObject(data);
-        if (response.isEmpty()) return;
+        long answered = Handshake.answeredRequestId(response);
+        if (!userRequestIds.isEmpty() && answered >= 0) {
+            stepEnds.put(response, Collections.min(userRequestIds) <= answered);
+        }
+        dropAnswered(answered);
+        hold(response);
 
+        // what the host changed in the page's storage: kept as it comes, also while the drawing is held
+        if (response.get("storage") instanceof Map<?, ?> storageDelta) {
+            app.applyStorageDelta((Map<String, Object>) storageDelta);
+        }
+
+        flush();
+        // a held screen stays busy: the user does not act on a screen whose data is still coming
+        setSubmitting(!userRequestIds.isEmpty() || !heldNavigation.isEmpty());
+    }
+
+    // -- Hold of a pending navigation --
+
+    /**
+     * Draws {@code response}, or holds it: a message that follows a step of the user's (the host sends {@code uri}
+     * with it) and says more is coming is held, with the ones after it, until one does not say so or
+     * {@link #HOLD_LIMIT} ms pass.
+     */
+    private void hold(Map<String, Object> response) {
         boolean pending = Boolean.TRUE.equals(response.get("pending"));
         if (!heldNavigation.isEmpty()) {
             heldNavigation.add(response);
@@ -490,21 +580,16 @@ public class FlushRequestContext {
         }
         if (pending && response.get("uri") instanceof String) {
             heldNavigation.add(response);
-            holdTimer = Timers.setTimeout((Timers.TimerCallback) this::releaseHeldNavigation, HOLD_LIMIT);
+            holdTimer = browser.setTimeout(this::releaseHeldNavigation, HOLD_LIMIT);
             return;
         }
-
-        applyResponse(response);
-        flush();
-        setSubmitting(!userRequestIds.isEmpty());
+        draw(response);
     }
 
-    // -- Hold of a pending navigation (§9.3) --
-
-    /** Applies what a pending navigation held, in order, in this one task: the views draw once. */
+    /** Draws what a pending navigation held, in order, in this one task: the views draw once. */
     private void releaseHeldNavigation() {
         if (holdTimer != 0) {
-            Timers.clearTimeout(holdTimer);
+            browser.clearTimeout(holdTimer);
             holdTimer = 0;
         }
         if (heldNavigation.isEmpty()) {
@@ -513,58 +598,51 @@ public class FlushRequestContext {
         var held = new ArrayList<>(heldNavigation);
         heldNavigation.clear();
         for (var response : held) {
-            applyResponse(response);
+            draw(response);
         }
-        flush();
         setSubmitting(!userRequestIds.isEmpty());
     }
 
     /** Forgets what a pending navigation held: the page stops. */
     private void dropHeldNavigation() {
         if (holdTimer != 0) {
-            Timers.clearTimeout(holdTimer);
+            browser.clearTimeout(holdTimer);
             holdTimer = 0;
         }
         heldNavigation.clear();
     }
 
     @SuppressWarnings("unchecked")
-    private void applyResponse(Map<String, Object> response) {
-        Object released = response.get("releasedViews");
-        if (released instanceof List<?> releasedList) {
-            app.viewGarbageCollector.release((List<String>) releasedList);
-        }
-
-        Object active = response.get("activeViews");
-        if (active instanceof List<?> activeList) {
-            app.viewGarbageCollector.sweep((List<String>) activeList);
-        }
-
-        Object reqId = response.get("requestId");
-        if (reqId instanceof Number n) {
-            int processedId = n.intValue();
-            for (int i = lastProcessedId + 1; i <= processedId; i++) {
-                requestMap.remove(i);
-                userRequestIds.remove(i);
-                lastProcessedId = i;
+    private void draw(Map<String, Object> response) {
+        // while a Back or Forward waits for its answer, the browser is at the entry the user went to: an address from
+        // before that answer (the one the answer to a handshake brings) changes nothing
+        Boolean step = stepEnds.remove(response);
+        if (response.get("uri") instanceof String uri
+                && (historyRequestId < 0 || Handshake.answeredRequestId(response) >= historyRequestId)) {
+            // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
+            // address of a step after the one that made its entry (an action's progress, and then its answer): one
+            // entry per step
+            boolean replace = historyRequestId >= 0 || (step != null && stepAddressShown);
+            if (app.showAddress(uri, replace) && step != null) {
+                stepAddressShown = true;
             }
+            historyRequestId = -1;
+        }
+        if (Boolean.TRUE.equals(step)) {
+            stepAddressShown = false;
         }
 
-        Object uri = response.get("uri");
-        if (uri instanceof String u) {
-            app.path = u;
-            setLocationHref("#" + u);
-            app.persistUri(u);
-        }
-
-        Object scopes = response.get("scopes");
-        if (scopes instanceof List<?> list) {
+        if (response.get("scopes") instanceof List<?> list) {
             app.applyScopes(list);
         }
 
-        Object storage = response.get("storage");
-        if (storage instanceof Map<?, ?> storageDelta) {
-            app.applyStorageDelta((Map<String, Object>) storageDelta);
+        // after the scopes that let go of them
+        if (response.get("releasedViews") instanceof List<?> releasedList) {
+            app.viewGarbageCollector.released(releasedList);
+        }
+
+        if (response.get("activeViews") instanceof List<?> activeList) {
+            app.viewGarbageCollector.active(activeList);
         }
     }
 
@@ -572,24 +650,23 @@ public class FlushRequestContext {
 
     private void initKeepAliveChecks() {
         stopKeepAliveChecks();
-        keepAliveHandler = Timers.setTimeout((Timers.TimerCallback) this::keepAlive, KEEP_ALIVE_INTERVAL);
+        keepAliveHandler = browser.setTimeout(this::keepAlive, KEEP_ALIVE_INTERVAL);
     }
 
     private void stopKeepAliveChecks() {
         if (keepAliveHandler != 0) {
-            Timers.clearTimeout(keepAliveHandler);
+            browser.clearTimeout(keepAliveHandler);
             keepAliveHandler = 0;
         }
     }
 
     private void keepAliveNow() {
         cancelPendingKeepAlive();
-        if (phase == Phase.CONNECTED && socket != null && isSocketOpen(socket)) {
-            pendingKeepAlive = Timers.setTimeout((Timers.TimerCallback) () -> {
+        if (phase == Phase.CONNECTED && socket != null && socket.isOpen()) {
+            pendingKeepAlive = browser.setTimeout(() -> {
                 pendingKeepAlive = 0;
-                persistState();
-                if (phase == Phase.CONNECTED && socket != null && isSocketOpen(socket)) {
-                    sendToSocket(socket, "{\"ping\":true}");
+                if (phase == Phase.CONNECTED && socket != null && socket.isOpen()) {
+                    submitKeepAlive();
                 }
             }, 80);
         }
@@ -597,7 +674,7 @@ public class FlushRequestContext {
 
     private void cancelPendingKeepAlive() {
         if (pendingKeepAlive != 0) {
-            Timers.clearTimeout(pendingKeepAlive);
+            browser.clearTimeout(pendingKeepAlive);
             pendingKeepAlive = 0;
         }
     }
@@ -605,14 +682,14 @@ public class FlushRequestContext {
     private void resetKeepAliveTimer() {
         if (keepAliveHandler != 0) {
             stopKeepAliveChecks();
-            keepAliveHandler = Timers.setTimeout((Timers.TimerCallback) this::keepAlive, KEEP_ALIVE_INTERVAL);
+            keepAliveHandler = browser.setTimeout(this::keepAlive, KEEP_ALIVE_INTERVAL);
         }
     }
 
     private void keepAlive() {
-        stopKeepAliveChecks();
+        keepAliveHandler = 0;
         keepAliveNow();
-        keepAliveHandler = Timers.setTimeout((Timers.TimerCallback) this::keepAlive, KEEP_ALIVE_INTERVAL);
+        keepAliveHandler = browser.setTimeout(this::keepAlive, KEEP_ALIVE_INTERVAL);
     }
 
     // -- Submitting state --
@@ -620,24 +697,24 @@ public class FlushRequestContext {
     private void setSubmitting(boolean value) {
         if (value) {
             if (submittingTimer == 0) {
-                submittingTimer = Timers.setTimeout((Timers.TimerCallback) () -> {
+                submittingTimer = browser.setTimeout(() -> {
                     submittingTimer = 0;
                     applySubmitting(true);
                 }, 200);
             }
             if (submittingTimeout == 0) {
-                submittingTimeout = Timers.setTimeout((Timers.TimerCallback) () -> {
+                submittingTimeout = browser.setTimeout(() -> {
                     submittingTimeout = 0;
                     setSubmitting(false);
                 }, 15_000);
             }
         } else {
             if (submittingTimer != 0) {
-                Timers.clearTimeout(submittingTimer);
+                browser.clearTimeout(submittingTimer);
                 submittingTimer = 0;
             }
             if (submittingTimeout != 0) {
-                Timers.clearTimeout(submittingTimeout);
+                browser.clearTimeout(submittingTimeout);
                 submittingTimeout = 0;
             }
             applySubmitting(false);
@@ -655,68 +732,5 @@ public class FlushRequestContext {
                 scope.forceUpdate();
             }
         }
-    }
-
-    private void persistState() {
-        setSessionItem("req_seq", String.valueOf(requestCount));
-    }
-
-    // -- JS interop --
-
-    @JSBody(params = {"url"}, script = ""
-            + "var s = new WebSocket(url, ['wdc']);"
-            + "s.withCredentials = true;"
-            + "return s;")
-    private static native JSObject createWebSocket(String url);
-
-    @JSBody(params = {"ws", "onOpen", "onClose", "onError", "onMessage"}, script = ""
-            + "ws.onopen = onOpen;"
-            + "ws.onclose = function(e) { onClose(e.code); };"
-            + "ws.onerror = onError;"
-            + "ws.onmessage = function(e) { onMessage(e.data); };")
-    private static native void setupWebSocket(JSObject ws, JsRunnable onOpen, JsIntConsumer onClose, JsRunnable onError, JsStringConsumer onMessage);
-
-    @JSBody(params = {"ws", "data"}, script = "ws.send(data);")
-    private static native void sendToSocket(JSObject ws, String data);
-
-    @JSBody(params = {"ws"}, script = "ws.close();")
-    private static native void closeSocket(JSObject ws);
-
-    @JSBody(params = {"ws"}, script = "return ws.readyState === 1;")
-    private static native boolean isSocketOpen(JSObject ws);
-
-    @JSBody(params = {"ws"}, script = "return ws.readyState === 0 || ws.readyState === 1;")
-    private static native boolean isSocketOpenOrConnecting(JSObject ws);
-
-    @JSBody(params = {"key"}, script = "try { return sessionStorage.getItem(key); } catch(e) { return null; }")
-    private static native String getSessionItem(String key);
-
-    @JSBody(params = {"key", "val"}, script = "try { sessionStorage.setItem(key, val); } catch(e) {}")
-    private static native void setSessionItem(String key, String val);
-
-    @JSBody(params = {"key"}, script = "try { sessionStorage.removeItem(key); } catch(e) {}")
-    private static native void removeSessionItem(String key);
-
-    @JSBody(params = {}, script = "location.reload();")
-    private static native void reload();
-
-    @JSBody(params = {"href"}, script = "window.location.href = href;")
-    private static native void setLocationHref(String href);
-
-    /**
-     * The bootstrap carries the address the client is at (the browser view's {@code p.path}): a host that no longer has
-     * the session — released, expired, or on another instance — makes it again at that address, not at the root.
-     */
-    @SuppressWarnings("unchecked")
-    private void addCurrentPath(Map<String, Object> requestObj) {
-        var path = app.path;
-        if (path == null || path.isEmpty()) {
-            return;
-        }
-        var form = requestObj.get(ScopeCoordinator.BROWSER_VSID) instanceof Map<?, ?> m
-                ? (Map<String, Object>) m
-                : new LinkedHashMap<String, Object>();
-        form.putIfAbsent("p.path", path);
-        requestObj.put(ScopeCoordinator.BROWSER_VSID, form);
     }
 }

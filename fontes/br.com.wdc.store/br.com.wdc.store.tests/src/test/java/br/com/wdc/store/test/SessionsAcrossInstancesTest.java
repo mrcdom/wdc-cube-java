@@ -1,16 +1,13 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -21,7 +18,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
-import br.com.wdc.framework.domain.security.AuthenticationService.AuthResult;
+import br.com.wdc.framework.domain.security.AuthResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.store.domain.user.User;
@@ -106,6 +103,18 @@ public class SessionsAcrossInstancesTest {
         return answered.login("jdoe", response.proof(), challenge.nonce(), false);
     }
 
+    /** A challenge's nonce is 24 random bytes in Base64 URL without padding: 32 characters, a new one each time. */
+    @Test
+    public void aChallengesNonce_is24RandomBytesInBase64Url() {
+        var first = a.challenge("jdoe")
+                .nonce();
+        var second = a.challenge("jdoe")
+                .nonce();
+
+        assertTrue(first, first.matches("[A-Za-z0-9_-]{32}"));
+        assertNotEquals(first, second);
+    }
+
     @Test
     public void aChallengeFromOne_isAnsweredOnTheOther_once() {
         var challenge = a.challenge("jdoe");
@@ -124,8 +133,7 @@ public class SessionsAcrossInstancesTest {
         assertNotNull(onB);
         assertEquals(onA.userId(), onB.userId());
         assertEquals(onA.roles(), onB.roles());
-        assertEquals("the same key, read back from the database", onA.publicKeyBase64(), onB.publicKeyBase64());
-        assertEquals(onA.privateKey(), onB.privateKey());
+        assertEquals(onA.userName(), onB.userName());
         assertSame("held once read", onB, b.resolveToken(signedIn.accessToken()));
     }
 
@@ -147,13 +155,35 @@ public class SessionsAcrossInstancesTest {
 
         var renewed = a.refresh(signedIn.refreshToken());
         assertNotNull(renewed);
-        assertNotEquals(signedIn.publicKey(), renewed.publicKey());
+        assertNotEquals(signedIn.refreshToken(), renewed.refreshToken());
 
         var after = b.resolveToken(renewed.accessToken());
-        assertNotEquals(before.publicKeyBase64(), after.publicKeyBase64());
-        assertEquals(renewed.publicKey(), after.publicKeyBase64());
+        assertNotSame("told, b reads the renewed one", before, after);
+        assertEquals(before.userId(), after.userId());
         assertNull("spent: renewed once, on whichever instance", b.refresh(signedIn.refreshToken()));
         assertNotNull("the new one renews on the other instance", b.refresh(renewed.refreshToken()));
+    }
+
+    /** A notice that fails to go out is a notice missed: the renewal stands, and the new refresh token is the one. */
+    @Test
+    public void aRenewal_standsWhenItsNoticeFails() {
+        var failing = instance(new SessionEvents() {
+            @Override
+            public void sessionChanged(String sessionId) {
+                throw new IllegalStateException("the mesh is down");
+            }
+
+            @Override
+            public void listen(Consumer<String> onChanged, Runnable onMissed) {
+                // nothing comes
+            }
+        });
+        var signedIn = signIn(failing, failing);
+
+        var renewed = failing.refresh(signedIn.refreshToken());
+        assertNotNull("renewed, though nobody was told", renewed);
+        assertNotNull(failing.resolveToken(renewed.accessToken()));
+        assertNull("spent", failing.refresh(signedIn.refreshToken()));
     }
 
     @Test
@@ -193,27 +223,6 @@ public class SessionsAcrossInstancesTest {
         var signedIn = signIn(a, a);
         var fresh = instance(SessionEvents.NONE);
         assertNotNull(fresh.refresh(signedIn.refreshToken()));
-    }
-
-    /** Each session's private key is sealed under an IV of its own: AES-GCM with an IV twice gives the key away. */
-    @Test
-    public void everySealedPrivateKey_hasAnIVOfItsOwn() {
-        signIn(a, a);
-        var renewed = a.refresh(signIn(a, a).refreshToken());
-        assertNotNull(renewed);
-        var ivs = new HashSet<String>();
-        for (var sealed : StoreDSLContext.BEAN.get()
-                .select(Tables.EN_USER_SESSION.PRIVATE_KEY)
-                .from(Tables.EN_USER_SESSION)
-                .fetch(Tables.EN_USER_SESSION.PRIVATE_KEY)) {
-            assertTrue(sealed, sealed.startsWith("v1:"));
-            var iv = Arrays.copyOf(Base64.getDecoder()
-                    .decode(sealed.substring(3)), 12);
-            assertFalse("not an all-zero IV", Arrays.equals(iv, new byte[12]));
-            assertTrue("an IV used once", ivs.add(Base64.getEncoder()
-                    .encodeToString(iv)));
-        }
-        assertTrue("several sessions sealed: " + ivs.size(), ivs.size() >= 2);
     }
 
     /** A logout with a refresh token already spent — renewed elsewhere — does not end the session that goes on. */
@@ -257,6 +266,29 @@ public class SessionsAcrossInstancesTest {
         var renewed = a.refresh(signedIn.refreshToken());
         assertEquals(Set.of("MANAGER"), a.resolveToken(renewed.accessToken())
                 .roles());
+    }
+
+    /**
+     * The renewal stores the login and the roles it read, under the same session id: an instance that reads the
+     * session from the database gets them, not the ones signed in with.
+     */
+    @Test
+    public void aRenewedSessionReadFromTheDatabase_hasTheLoginAndRolesTheRenewalRead() {
+        var signedIn = signIn(a, a);
+        StoreDSLContext.BEAN.get()
+                .update(Tables.EN_USER)
+                .set(Tables.EN_USER.ROLES, "MANAGER")
+                .set(Tables.EN_USER.USERNAME, "jdoe2")
+                .where(Tables.EN_USER.ID.eq(DBReset.JOHN_DOE_ID))
+                .execute();
+
+        var renewed = a.refresh(signedIn.refreshToken());
+        var read = instance(SessionEvents.NONE).resolveToken(renewed.accessToken());
+
+        assertNotNull("the session the renewal kept, read from the database", read);
+        assertEquals(DBReset.JOHN_DOE_ID, read.userId());
+        assertEquals("jdoe2", read.userName());
+        assertEquals(Set.of("MANAGER"), read.roles());
     }
 
     /** A user who no longer exists renews nothing, and the session ends. */

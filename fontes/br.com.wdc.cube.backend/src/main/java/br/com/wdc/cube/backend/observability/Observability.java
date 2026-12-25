@@ -128,7 +128,7 @@ public final class Observability {
     private void bindRemoteViews(Defer cleanUp) {
         Gauge.builder("store.remote.sessions", () -> {
             var apps = remoteApps.get();
-            return apps == null ? 0 : apps.size();
+            return apps == null ? 0 : apps.activeSessionCount();
         })
                 .description("Remote view sessions alive on this instance")
                 .register(registry);
@@ -177,7 +177,7 @@ public final class Observability {
                 .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
     }
 
-    /** The route as declared ({@code /api/products/{productId}/image}), not the address, so that the series stay few. */
+    /** The route as declared ({@code /api/products/{productId}}), not the address, so that the series stay few. */
     private static String routeOf(Context ctx) {
         try {
             var endpoint = ctx.endpoints().matchedHttpEndpoint();

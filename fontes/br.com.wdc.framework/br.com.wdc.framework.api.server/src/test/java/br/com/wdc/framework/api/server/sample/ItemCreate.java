@@ -1,16 +1,18 @@
 package br.com.wdc.framework.api.server.sample;
 
-import java.util.concurrent.atomic.AtomicReference;
-
-import br.com.wdc.framework.api.ApiRun;
-import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.ActionAnswer;
+import br.com.wdc.framework.api.ActionBody;
+import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionRequest;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
-import br.com.wdc.framework.api.HttpCall;
+import br.com.wdc.framework.api.HttpMethod;
 
-public class ItemCreate {
+public final class ItemCreate implements ApiAction<ItemCreate.Outcome> {
 
-    public static final AtomicReference<ApiRun<ItemCreate, Outcome>> RUN = new AtomicReference<>(ItemCreate::remote);
+    public static final Contract CONTRACT = new Contract();
 
     /**
      * What it answers.
@@ -21,27 +23,53 @@ public class ItemCreate {
     public record Outcome(Long itemId, ApiTiming timing) {
     }
 
-    private Item item;
+    private final Item item;
+
+    public ItemCreate() {
+        this(null);
+    }
+
+    private ItemCreate(Item item) {
+        this.item = item;
+    }
 
     public ItemCreate withItem(Item item) {
-        this.item = item;
-        return this;
+        return new ItemCreate(item);
     }
 
     public Item item() {
         return item;
     }
 
-    public Outcome run(ApiSession session) {
-        return RUN.get().run(this, session);
+    @Override
+    public Contract contract() {
+        return CONTRACT;
     }
 
-    private static Outcome remote(ItemCreate action, ApiSession session) {
-        var reply = HttpCall.current().post("/items")
-                .body(action.item, Item.CODEC)
-                .errors(ItemError.DUPLICATE)
-                .call(session, Codecs.LONG);
-        return new Outcome(reply.body(), reply.timing());
+    public static final class Contract extends ActionContract<ItemCreate, Long, Outcome> {
+
+        private final ActionBody<Item> item = body(Item.CODEC, Item.class, "The item");
+
+        private Contract() {
+            super(HttpMethod.POST, "/items", "item", "Makes an item", ActionAnswer.of(Codecs.LONG, Long.class),
+                    ItemError.DUPLICATE);
+        }
+
+        @Override
+        protected void write(ActionRequest request, ItemCreate action) {
+            request.setBody(item, action.item());
+        }
+
+        @Override
+        protected ItemCreate read(ActionRequest request) {
+            return new ItemCreate()
+                    .withItem(request.body(item));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Long> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 
 }

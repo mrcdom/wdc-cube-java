@@ -1,22 +1,21 @@
 package br.com.wdc.framework.cube.remote.bridge.java;
 
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
+import java.security.KeyPair;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ExecutionException;
+import java.util.TreeMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,315 +25,860 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 
+import br.com.wdc.framework.commons.security.ChannelCrypto;
+import br.com.wdc.framework.commons.storage.ClientStorage;
+import br.com.wdc.framework.cube.remote.bridge.java.model.ChannelKey;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeMap;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
 
 /**
- * Low-level WebSocket session for the Host/Shell protocol.
+ * The client side of the remote protocol, version {@value #PROTOCOL}, for one page: the session id, the handshake of
+ * each socket, the requests waiting for the host, the reconnection, the hold of a pending navigation, what the page
+ * keeps, and the scopes the host sends ({@code conformance/README.md} of the remote framework).
  * <p>
- * Manages the WebSocket connection, message framing, JSON parsing, and an
- * inbound queue. Consumers call {@link #receive(Duration)} to block until
- * the next server message arrives.
+ * The page's requests are numbered from {@code 0} and wait in a queue until the host says it ran them: every message
+ * carries the last {@code requestId} it holds, and the requests not sent yet go together in one message. Each socket
+ * starts with the handshake ({@code clientKey}, the last request seen answered, whether the page is new, its address);
+ * nothing else goes on it before the host answers. Right after the answer the first message goes, with what the page
+ * keeps ({@code storage}): the requests from the first one the host did not run, or the keep-alive (event
+ * {@code 7b32e816a191:0:2}) when none waits. The keep-alive goes again every {@link #KEEP_ALIVE_INTERVAL}.
  * <p>
- * While connected, it sends the keep-alive ({@code {"ping":true}}) every {@link #PING_INTERVAL}: the server extends
- * the session's life and answers with the views it released ({@code releasedViews}), which arrive in the inbound
- * queue as a message with no request id.
+ * A socket that drops is one failed attempt, shown on the client's copy of the browser's scope ({@code error}:
+ * {@code numAttempt}, {@code delay}); the next one opens after {@code min(step·n, max)}, and the count starts again
+ * once the host answers past a handshake. Close {@value #CLOSE_SESSION_INVALID}: the page forgets its session id and
+ * reloads, once ({@value #RELOADED_KEY} in the tab's storage), and is out of date if that one is refused too;
+ * {@value #CLOSE_UNSUPPORTED_PROTOCOL}, an {@code unsupported-protocol} answer, {@value #CLOSE_SESSION_REPLACED} or a
+ * key it cannot make stop the page: nothing more goes out, and the browser's {@code alertMessage} says why.
  * <p>
- * A navigation's message that says more is coming ({@code uri} with {@code "pending": true}, protocol §9.3) is held,
- * with every message after it, until one comes without {@code "pending": true} or {@link #HOLD_LIMIT} passes; then they
- * are applied in order, at once: the scopes, the address and the released views of each, and each goes to the inbound
- * queue. A held answer reaches {@link #receiveFor} at the latest {@link #HOLD_LIMIT} after it arrived.
+ * A message that brings {@code "pending": true} and a {@code uri} is held, with every message after it, until one
+ * comes without {@code "pending": true}, {@link #HOLD_LIMIT} passes or the socket ends; then they are drawn in order:
+ * the scopes, the address and the released views of each, and each goes to the inbound queue the waits read.
+ * <p>
+ * Every change of state happens under one lock: the socket's callbacks, the timers and the caller's submits.
  */
-final class HostClientSession implements AutoCloseable {
+final class HostClientSession {
 
     private static final Logger LOG = LoggerFactory.getLogger(HostClientSession.class);
 
     static final String BROWSER_VSID = "7b32e816a191:0";
 
-    /** How often the keep-alive goes to the server. */
-    static final Duration PING_INTERVAL = Duration.ofSeconds(15);
+    /** The version of the remote protocol this client speaks. */
+    static final int PROTOCOL = 2;
 
-    /** The longest a navigation's message is held while the loads it started are pending. */
+    /** The browser's codes: the page's start, a move of the history, the alert's OK, the keep-alive. */
+    static final int START = -1;
+    static final int HISTORY = -2;
+    static final int ALERT_OK = 1;
+    static final int KEEP_ALIVE = 2;
+
+    static final int CLOSE_SESSION_INVALID = 4001;
+    static final int CLOSE_UNSUPPORTED_PROTOCOL = 4002;
+    static final int CLOSE_SESSION_REPLACED = 4004;
+
+    /** The tab's session id, in its storage. */
+    static final String SESSION_ID_KEY = "app_id";
+
+    /** Set in the tab before reloading for a refused session (4001); cleared once the host answers a handshake. */
+    static final String RELOADED_KEY = "app_reloaded_for_session";
+
+    /** The prefix of the entries a secure view keeps, ciphered at rest, in its plain storage. */
+    private static final String SECURE_PREFIX = "_sec.";
+
+    /** The scopes of the protocol's {@code storage}. */
+    static final String SESSION = "session";
+    static final String PERSISTENT = "persistent";
+    static final String PERSISTENT_SECURE = "persistent-secure";
+
+    /** How often the keep-alive goes to the host. */
+    static final Duration KEEP_ALIVE_INTERVAL = Duration.ofSeconds(15);
+
+    /** The longest a message is held while the loads its screen waits for are on their way. */
     static final Duration HOLD_LIMIT = Duration.ofMillis(1000);
 
-    private static final String PING = "{\"ping\":true}";
-
     private static final Gson GSON = new GsonBuilder()
-            .serializeNulls()
             .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE)
             .create();
 
     private static final TypeToken<Map<String, Object>> MAP_TYPE = new TypeToken<>() {};
 
-    private final HttpClient http;
-    private WebSocket ws;
-    private final LinkedBlockingQueue<HostResponse> inbound = new LinkedBlockingQueue<>();
-    /** The host's answer to the handshake: the first message of the connection. */
-    private final CompletableFuture<Map<String, Object>> handshake = new CompletableFuture<>();
-    private final ScopeMap scopeMap;
+    /** What a session is made with. */
+    record Config(String serverUrl, String path, ClientStorage sessionStore, ClientStorage persistentStore,
+            Runnable onReload, Transport transport, Supplier<KeyPair> keyPairs, Supplier<String> sessionIds,
+            Duration reconnectStep, Duration reconnectMax, String outdatedMessage, String insecureMessage,
+            String takenOverMessage) {
+    }
 
-    /** The last address the host sent ({@code uri}), signed: where its history is. */
-    private volatile String uri;
-    private volatile boolean closed = false;
-    /** Runs the keep-alive and the end of a hold. */
+    private final Config config;
+    private final Object lock = new Object();
+    private final ScopeMap scopeMap = new ScopeMap();
+    private final LinkedBlockingQueue<HostResponse> inbound = new LinkedBlockingQueue<>();
+    private final AtomicLong messagesRead = new AtomicLong();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
         var t = new Thread(r, "host-client-timer");
         t.setDaemon(true);
         return t;
     });
 
-    /** Guards {@link #held} and {@link #holdNumber}. */
-    private final Object holdLock = new Object();
-    /** The messages held since a navigation said more is coming, in the order received; empty when none is. */
-    private final List<Map<String, Object>> held = new ArrayList<>();
-    /** Counts the holds: the end of a hold's time lets go only of that hold. */
-    private long holdNumber;
-    /** The messages read from the connection after the handshake, held ones included. */
-    private final AtomicLong messagesRead = new AtomicLong();
+    // :: The page
 
-    HostClientSession(ScopeMap scopeMap) {
-        this.http = HttpClient.newHttpClient();
-        this.scopeMap = scopeMap;
+    /** The session id; {@code null} until the tab has one. */
+    private String id;
+    private boolean fetchingId;
+    /** The page's address, which the handshake says and a Back moves. */
+    private String path;
+    /** The last address the host sent, signed; {@code null} before the first. */
+    private volatile String uri;
+    /** What the user typed since the last request, by view. */
+    private Map<String, Map<String, Object>> formMap = new LinkedHashMap<>();
+    /** The requests the host has not said it ran, by id: each {@code {"event": [...], <vsid>: {form}}}. */
+    private final TreeMap<Long, Map<String, Object>> requests = new TreeMap<>();
+    private long requestCount;
+    private long lastSentRequestId = -1;
+    private long lastProcessedId = -1;
+    /** The request of the page's start. */
+    private long startRequestId;
+    /** The request of the last Back or Forward whose answer has not been drawn; {@code null} when none waits. */
+    private Long historyRequestId;
+    /** Whether the host answered a handshake of this page, on any of its sockets. */
+    private boolean pageAnswered;
+    /** Whether the page stopped: nothing more goes out. */
+    private volatile boolean outdated;
+    private volatile boolean closed;
+
+    // :: The socket
+
+    private Transport.Socket socket;
+    /** Counts the sockets: what an older one tells is not heard. */
+    private int generation;
+    private boolean helloSent;
+    private boolean helloAnswered;
+    /** Whether the next message goes with what the page keeps: the first after an answered handshake. */
+    private boolean storageDue;
+    private KeyPair keyPair;
+    private volatile ChannelKey key;
+    private ScheduledFuture<?> keepAlive;
+
+    // :: Reconnection
+
+    private int attempts;
+    private ScheduledFuture<?> retry;
+
+    // :: Hold of a pending navigation
+
+    /** The messages held, in the order they came; {@code null} when nothing is held. */
+    private List<Map<String, Object>> held;
+    private ScheduledFuture<?> holdTimer;
+
+    HostClientSession(Config config) {
+        this.config = config;
     }
 
-    void connect(String wsUrl) {
-        LOG.debug("Connecting to {}", wsUrl);
-        this.ws = http.newWebSocketBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .buildAsync(URI.create(wsUrl), new MessageListener())
-                .join();
-        LOG.debug("WebSocket connected");
-    }
+    // :: Life
 
-    /**
-     * Sends the handshake and waits for the host's answer, the connection's first message.
-     *
-     * @return the answer: {@code {"protocol", "serverKey"}}, or {@code {"error": "unsupported-protocol", ...}}
-     */
-    Map<String, Object> handshake(String message, Duration timeout) throws InterruptedException, TimeoutException {
-        send(message);
-        try {
-            return handshake.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (ExecutionException closed) {
-            throw new IllegalStateException("The connection closed during the handshake", closed.getCause());
+    /** Starts the page: it asks for its address (the browser's start) and connects. */
+    void start() {
+        synchronized (lock) {
+            scopeMap.clear();
+            scopeMap.setField(BROWSER_VSID, "contentViewId", null);
+            path = config.path();
+            setFormFieldLocked(BROWSER_VSID, "p.path", path);
+            startRequestId = submitLocked(BROWSER_VSID, START, null);
+            ensureConnected();
         }
     }
 
-    /** Starts the keep-alive, once the handshake is done (a ping is not a handshake). */
-    void startPinging() {
-        long interval = PING_INTERVAL.toMillis();
-        timer.scheduleAtFixedRate(this::ping, interval, interval, TimeUnit.MILLISECONDS);
+    /** Starts the page again, as a reload does: a new page, on the session id the tab keeps (or a new one). */
+    private void restart() {
+        synchronized (lock) {
+            dropSocket();
+            cancel(retry);
+            retry = null;
+            attempts = 0;
+            dropHeld();
+            requests.clear();
+            formMap = new LinkedHashMap<>();
+            requestCount = 0;
+            lastSentRequestId = -1;
+            lastProcessedId = -1;
+            historyRequestId = null;
+            pageAnswered = false;
+            outdated = false;
+            uri = null;
+            id = null;
+        }
+        start();
     }
 
-    /** One message at a time: the WebSocket takes a new one only after the previous was sent. */
-    synchronized void send(String json) {
-        LOG.debug("→ {}", json);
-        ws.sendText(json, true).join();
+    void close() {
+        synchronized (lock) {
+            closed = true;
+            drawHeld();
+            cancel(retry);
+            if (socket != null) {
+                socket.close(1000, "bye");
+            }
+            dropSocket();
+        }
+        timer.shutdownNow();
     }
 
-    private void ping() {
-        if (closed) {
+    /** Opens a socket, unless one is open or opening; the session id first, when the tab has none. */
+    private void ensureConnected() {
+        if (closed || outdated || socket != null) {
             return;
         }
+        if (id == null) {
+            id = config.sessionStore().get(SESSION_ID_KEY);
+        }
+        if (id == null) {
+            if (!fetchingId) {
+                fetchingId = true;
+                timer.execute(() -> fetchSessionId(1000));
+            }
+            return;
+        }
+        openSocket();
+    }
+
+    /** Asks the host for a session id; one that does not answer is asked again, waiting longer each time. */
+    private void fetchSessionId(long wait) {
+        String fetched = null;
         try {
-            send(PING);
-        } catch (Exception caught) {
-            LOG.debug("Keep-alive not sent: {}", caught.getMessage());
+            fetched = config.sessionIds().get();
+        } catch (RuntimeException failed) {
+            LOG.warn("No session id from the host: {}", failed.getMessage());
+        }
+        synchronized (lock) {
+            if (closed) {
+                return;
+            }
+            if (fetched == null || fetched.isEmpty()) {
+                timer.schedule(() -> fetchSessionId(Math.min(wait * 2, 30_000)), wait, TimeUnit.MILLISECONDS);
+                return;
+            }
+            fetchingId = false;
+            id = fetched;
+            config.sessionStore().set(SESSION_ID_KEY, fetched);
+            ensureConnected();
         }
     }
 
-    /**
-     * Blocks until the next server message is available or the timeout elapses.
-     *
-     * @return the parsed response, or {@code null} on timeout
-     */
-    HostResponse receive(Duration timeout) throws InterruptedException {
-        return inbound.poll(timeout.toMillis(), TimeUnit.MILLISECONDS);
+    private void openSocket() {
+        int gen = ++generation;
+        helloSent = false;
+        helloAnswered = false;
+        storageDue = false;
+        key = null;
+        keyPair = null;
+        var wsUrl = config.serverUrl().replaceFirst("^http", "ws") + "/dispatcher/" + id;
+        LOG.debug("Connecting to {}", wsUrl);
+        socket = config.transport().open(URI.create(wsUrl), new SocketListener(gen));
+    }
+
+    /** Whether a message answers the hello: the host's key, this client's version and the last request it ran. */
+    private static boolean answersHandshake(Map<String, Object> message) {
+        return message.get("serverKey") instanceof String serverKey && !serverKey.isEmpty()
+                && message.get("protocol") instanceof Number version && version.intValue() == PROTOCOL
+                && message.get("requestId") instanceof Number;
+    }
+
+    /** Forgets the socket: what it tells from now on is not heard. */
+    private void dropSocket() {
+        generation++;
+        socket = null;
+        helloSent = false;
+        helloAnswered = false;
+        storageDue = false;
+        cancel(keepAlive);
+        keepAlive = null;
+    }
+
+    // :: The socket's events
+
+    private void opened() {
+        try {
+            keyPair = config.keyPairs().get();
+        } catch (RuntimeException noCrypto) {
+            // without a key the session can't be secured, and a host refuses a handshake without one
+            LOG.warn("No key pair: the session cannot be secured", noCrypto);
+            stop(config.insecureMessage());
+            socket.close(1000, "insecure");
+            dropSocket();
+            return;
+        }
+        var hello = new LinkedHashMap<String, Object>();
+        hello.put("requestId", lastProcessedId);
+        hello.put("newPage", !pageAnswered);
+        hello.put("path", path);
+        hello.put("clientKey", ChannelCrypto.encodePublicKey(keyPair.getPublic()));
+        hello.put("protocol", PROTOCOL);
+        send(hello);
+        helloSent = true;
+    }
+
+    private void closed(int code) {
+        drawHeld();
+        if (code == CLOSE_SESSION_INVALID) {
+            dropSocket();
+            sessionInvalid();
+            return;
+        }
+        if (code == CLOSE_SESSION_REPLACED) {
+            stop(config.takenOverMessage());
+        } else if (code == CLOSE_UNSUPPORTED_PROTOCOL && !outdated) {
+            stop(config.outdatedMessage());
+        }
+        disconnected();
+    }
+
+    /** The socket is gone: one failed attempt, and another socket after a while, unless the page stopped. */
+    private void disconnected() {
+        drawHeld();
+        dropSocket();
+        if (outdated || closed) {
+            return;
+        }
+        attempts++;
+        long delay = Math.min(config.reconnectStep()
+                .toMillis() * attempts,
+                config.reconnectMax()
+                        .toMillis());
+        var error = new LinkedHashMap<String, Object>();
+        error.put("numAttempt", attempts);
+        error.put("delay", delay);
+        scopeMap.setField(BROWSER_VSID, "error", error);
+        cancel(retry);
+        retry = timer.schedule(() -> {
+            synchronized (lock) {
+                retry = null;
+                ensureConnected();
+            }
+        }, delay, TimeUnit.MILLISECONDS);
     }
 
     /**
-     * Blocks until a server message with the given {@code requestId} arrives, or the timeout elapses.
-     * Intermediate messages (no requestId or different requestId) are discarded — their scopes are
-     * already applied to the shared {@link ScopeMap} by the WebSocket listener.
-     *
-     * @return the matching response, or {@code null} on timeout
+     * The host does not accept this session: the tab forgets its id and the page reloads, to take another; refused
+     * again before the host answered a handshake, the page is out of date instead of reloading forever.
      */
-    HostResponse receiveFor(long requestId, Duration timeout) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + timeout.toMillis();
-        while (true) {
-            long remaining = deadline - System.currentTimeMillis();
-            if (remaining <= 0) return null;
-            HostResponse r = inbound.poll(remaining, TimeUnit.MILLISECONDS);
-            if (r == null) return null;
-            if (r.requestId() != null && r.requestId() == requestId) return r;
-            LOG.debug("Skipping intermediate message (requestId={})", r.requestId());
+    private void sessionInvalid() {
+        var store = config.sessionStore();
+        store.remove(SESSION_ID_KEY);
+        id = null;
+        if (store.get(RELOADED_KEY) != null) {
+            store.remove(RELOADED_KEY);
+            stop(config.outdatedMessage());
+            return;
         }
+        store.set(RELOADED_KEY, "1");
+        reload();
+    }
+
+    private void reload() {
+        var onReload = config.onReload();
+        if (onReload != null) {
+            onReload.run();
+        } else {
+            timer.execute(this::restart);
+        }
+    }
+
+    /** The page can't go on ({@link #isOutdated()}): nothing more is sent, and the browser's alert says why. */
+    private void stop(String message) {
+        outdated = true;
+        cancel(keepAlive);
+        keepAlive = null;
+        var alert = new LinkedHashMap<String, Object>();
+        alert.put("id", -1L);
+        alert.put("args", List.of(message));
+        scopeMap.setField(BROWSER_VSID, "alertMessage", alert);
+    }
+
+    private void received(String text) {
+        Map<String, Object> message;
+        try {
+            message = GSON.fromJson(text, MAP_TYPE.getType());
+        } catch (RuntimeException malformed) {
+            LOG.warn("A message from the host is no JSON object: {}", text);
+            return;
+        }
+        if (message != null) {
+            receive(message);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void receive(Map<String, Object> message) {
+        // the first message on the socket answers the hello: one that is no such answer (no key, another version, no
+        // request id) comes from no host this client can talk to, and the socket goes
+        if (helloSent && !helloAnswered && !"unsupported-protocol".equals(message.get("error"))
+                && !answersHandshake(message)) {
+            LOG.warn("An answer to the handshake was expected, not {}", message);
+            var gone = socket;
+            disconnected();
+            gone.close(1000, "no handshake answer");
+            return;
+        }
+
+        // the connection is back once the host answers past the handshake: a session it could not make closes the
+        // socket after the handshake's answer, and the next attempt waits longer
+        if (attempts > 0 && message.get("serverKey") == null) {
+            attempts = 0;
+            scopeMap.setField(BROWSER_VSID, "error", null);
+        }
+
+        if ("unsupported-protocol".equals(message.get("error"))) {
+            LOG.warn("The host speaks protocol {}, this client {}", message.get("protocols"), PROTOCOL);
+            stop(config.outdatedMessage());
+            socket.close(1000, "outdated");
+            dropSocket();
+            return;
+        }
+
+        if (message.get("serverKey") instanceof String serverKey && keyPair != null) {
+            try {
+                key = new ChannelKey(ChannelCrypto.deriveKey(keyPair.getPrivate(),
+                        ChannelCrypto.decodePublicKey(serverKey), id));
+                storageDue = true;
+            } catch (RuntimeException failed) {
+                LOG.error("The handshake failed", failed);
+            }
+            keyPair = null;
+        }
+
+        // the first message on this socket answers the handshake: the requests that waited can go
+        boolean answersHello = helloSent && !helloAnswered;
+        if (answersHello) {
+            helloAnswered = true;
+            pageAnswered = true;
+            config.sessionStore()
+                    .remove(RELOADED_KEY);
+            startKeepAlive();
+        }
+
+        long requestId = message.get("requestId") instanceof Number n ? n.longValue() : -1;
+        if (answersHello) {
+            // the last request the host ran: the ones after it go again; one above every request this page made
+            // (another page's, under this session id) numbers the next one after it
+            lastSentRequestId = requestId;
+            if (requestId >= requestCount) {
+                requestCount = requestId + 1;
+            }
+        }
+        if (requestId > lastProcessedId) {
+            requests.headMap(requestId, true)
+                    .clear();
+            lastProcessedId = requestId;
+        }
+
+        hold(message);
+
+        if (message.get("storage") instanceof Map<?, ?> storage) {
+            keep((Map<String, Object>) storage);
+        }
+
+        flush();
+    }
+
+    // :: Requests
+
+    void setFormField(String vsid, String name, Object value) {
+        synchronized (lock) {
+            setFormFieldLocked(vsid, name, value);
+        }
+    }
+
+    private void setFormFieldLocked(String vsid, String name, Object value) {
+        formMap.computeIfAbsent(vsid, any -> new LinkedHashMap<>())
+                .put(name, value);
+    }
+
+    /**
+     * Queues the event {@code <vsid>:<code>} with what the user typed since the last one ({@code form} joins it) and
+     * sends what the socket allows.
+     *
+     * @return the request's id; {@code -1} when the page stopped and nothing goes out
+     */
+    long submit(String vsid, int code, Map<String, Object> form) {
+        synchronized (lock) {
+            return submitLocked(vsid, code, form);
+        }
+    }
+
+    /** Moves the history to {@code path} (the browser's event {@code -2}); its answer gives the entry it is at. */
+    long navigate(String path) {
+        synchronized (lock) {
+            this.path = path;
+            setFormFieldLocked(BROWSER_VSID, "p.path", path);
+            long requestId = submitLocked(BROWSER_VSID, HISTORY, null);
+            if (requestId >= 0) {
+                historyRequestId = requestId;
+            }
+            return requestId;
+        }
+    }
+
+    private long submitLocked(String vsid, int code, Map<String, Object> form) {
+        if (outdated || closed) {
+            // the alert's OK of a page that stopped: a new page
+            if (outdated && !closed && BROWSER_VSID.equals(vsid) && code == ALERT_OK) {
+                reload();
+            }
+            return -1;
+        }
+        if (form != null && !form.isEmpty()) {
+            formMap.computeIfAbsent(vsid, any -> new LinkedHashMap<>())
+                    .putAll(form);
+        }
+        var request = new LinkedHashMap<String, Object>(formMap);
+        formMap = new LinkedHashMap<>();
+        request.put("event", List.of(vsid + ":" + code));
+        long requestId = requestCount++;
+        requests.put(requestId, request);
+        flush();
+        return requestId;
+    }
+
+    /** Sends, as one message, every request not sent yet; the first after the handshake goes even with none. */
+    @SuppressWarnings("unchecked")
+    private void flush() {
+        if (socket == null || !helloAnswered || outdated) {
+            return;
+        }
+        if (storageDue && lastSentRequestId + 1 >= requestCount) {
+            submitLocked(BROWSER_VSID, KEEP_ALIVE, null);
+            return;
+        }
+        var unsent = requests.tailMap(lastSentRequestId, false);
+        if (unsent.isEmpty()) {
+            return;
+        }
+        var message = new LinkedHashMap<String, Object>();
+        var events = new ArrayList<String>();
+        message.put("requestId", 0L);
+        message.put("event", events);
+        for (var entry : unsent.entrySet()) {
+            for (var field : entry.getValue()
+                    .entrySet()) {
+                if ("event".equals(field.getKey())) {
+                    events.addAll((List<String>) field.getValue());
+                } else {
+                    var form = (Map<String, Object>) message.computeIfAbsent(field.getKey(),
+                            any -> new LinkedHashMap<String, Object>());
+                    ((Map<String, Object>) field.getValue()).forEach((name, value) -> form.put(name,
+                            value instanceof SecretValue secret ? key.encipher(secret.text()) : value));
+                }
+            }
+            message.put("requestId", entry.getKey());
+            lastSentRequestId = entry.getKey();
+        }
+        if (storageDue) {
+            storageDue = false;
+            var storage = storageForTheHost();
+            if (!storage.isEmpty()) {
+                message.put("storage", storage);
+            }
+        }
+        send(message);
+    }
+
+    private void send(Map<String, Object> message) {
+        var json = GSON.toJson(message);
+        LOG.debug("→ {}", json);
+        socket.send(json);
+    }
+
+    private void startKeepAlive() {
+        cancel(keepAlive);
+        long interval = KEEP_ALIVE_INTERVAL.toMillis();
+        keepAlive = timer.scheduleAtFixedRate(() -> {
+            synchronized (lock) {
+                if (socket != null && helloAnswered && !outdated) {
+                    submitLocked(BROWSER_VSID, KEEP_ALIVE, null);
+                }
+            }
+        }, interval, interval, TimeUnit.MILLISECONDS);
+    }
+
+    // :: Storage
+
+    /** Whether a key of a scope is not the application's: the bridge's own in the tab, a secure view's at rest. */
+    private static boolean reserved(String scope, String key) {
+        return (!PERSISTENT_SECURE.equals(scope) && key.startsWith(SECURE_PREFIX))
+                || (SESSION.equals(scope) && (SESSION_ID_KEY.equals(key) || RELOADED_KEY.equals(key)));
+    }
+
+    /** The page's store of a scope of the protocol's {@code storage}; {@code null} for one it does not have. */
+    private ClientStorage storeOf(String scope) {
+        return switch (scope) {
+            case SESSION -> config.sessionStore();
+            case PERSISTENT -> config.persistentStore();
+            case PERSISTENT_SECURE -> {
+                var secure = config.persistentStore()
+                        .secure();
+                yield secure != config.persistentStore() ? secure : null;
+            }
+            default -> null;
+        };
+    }
+
+    /** What the page keeps, by scope, ciphered with the socket's key; a scope with nothing kept is left out. */
+    private Map<String, Object> storageForTheHost() {
+        var result = new LinkedHashMap<String, Object>();
+        for (var scope : List.of(SESSION, PERSISTENT, PERSISTENT_SECURE)) {
+            var store = storeOf(scope);
+            if (store == null) {
+                continue;
+            }
+            var ciphered = new LinkedHashMap<String, String>();
+            store.all()
+                    .forEach((k, v) -> {
+                        if (!reserved(scope, k) && v != null) {
+                            ciphered.put(k, key.encipher(v));
+                        }
+                    });
+            if (!ciphered.isEmpty()) {
+                result.put(scope, ciphered);
+            }
+        }
+        return result;
+    }
+
+    /** Keeps what the host changed, in order: a value is kept, {@code null} removes the key, one that does not decipher is refused. */
+    private void keep(Map<String, Object> delta) {
+        for (var scope : List.of(SESSION, PERSISTENT, PERSISTENT_SECURE)) {
+            var store = storeOf(scope);
+            if (store == null || !(delta.get(scope) instanceof Map<?, ?> entries)) {
+                continue;
+            }
+            for (var entry : entries.entrySet()) {
+                var name = String.valueOf(entry.getKey());
+                if (reserved(scope, name)) {
+                    LOG.warn("The host kept a reserved key: {}", name);
+                } else if (entry.getValue() instanceof String ciphered && !ciphered.isEmpty()) {
+                    try {
+                        store.set(name, key.decipher(ciphered));
+                    } catch (RuntimeException undecipherable) {
+                        LOG.warn("A value the host kept did not decipher: {}", name);
+                    }
+                } else {
+                    store.remove(name);
+                }
+            }
+        }
+    }
+
+    // :: Hold and draw
+
+    private void hold(Map<String, Object> message) {
+        boolean pending = Boolean.TRUE.equals(message.get("pending"));
+        if (held != null) {
+            held.add(message);
+            if (!pending) {
+                drawHeld();
+            }
+            return;
+        }
+        if (pending && message.get("uri") != null) {
+            held = new ArrayList<>();
+            held.add(message);
+            holdTimer = timer.schedule(() -> {
+                synchronized (lock) {
+                    drawHeld();
+                }
+            }, HOLD_LIMIT.toMillis(), TimeUnit.MILLISECONDS);
+            return;
+        }
+        draw(message);
+    }
+
+    private void drawHeld() {
+        var waiting = held;
+        if (waiting == null) {
+            return;
+        }
+        held = null;
+        cancel(holdTimer);
+        waiting.forEach(this::draw);
+    }
+
+    private void dropHeld() {
+        held = null;
+        cancel(holdTimer);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void draw(Map<String, Object> message) {
+        Long requestId = message.get("requestId") instanceof Number n ? n.longValue() : null;
+        var msgUri = message.get("uri") instanceof String s ? s : null;
+        // while a Back or Forward waits for its answer, the client is at the entry it went to: an address from
+        // before that answer (the one a handshake's answer brings) changes nothing
+        if (msgUri != null && (historyRequestId == null || (requestId != null && requestId >= historyRequestId))) {
+            path = msgUri;
+            uri = msgUri;
+            historyRequestId = null;
+        }
+
+        List<ScopeSnapshot> snapshots = Collections.emptyList();
+        if (message.get("scopes") instanceof List<?> scopes && !scopes.isEmpty()) {
+            snapshots = scopeMap.applyScopes((List<Object>) scopes);
+        }
+
+        // after the scopes that let go of them
+        List<String> released = Collections.emptyList();
+        if (message.get("releasedViews") instanceof List<?> list) {
+            released = new ArrayList<>();
+            for (Object vsid : list) {
+                released.add(String.valueOf(vsid));
+            }
+            scopeMap.applyReleased(released);
+        }
+        // the views the host still has, after a reconnection or in the answer that starts a session made again: any
+        // other was released while the socket was down, or belonged to the session before
+        if (message.get("activeViews") instanceof List<?> list) {
+            var alive = new ArrayList<String>();
+            for (Object vsid : list) {
+                alive.add(String.valueOf(vsid));
+            }
+            scopeMap.applyActive(alive, BROWSER_VSID);
+        }
+
+        var storage = message.get("storage") instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+        inbound.add(new HostResponse(requestId, msgUri, snapshots, released, storage));
+    }
+
+    // :: Reading
+
+    ScopeMap scopes() {
+        return scopeMap;
+    }
+
+    /** The key of the current socket; {@code null} before its handshake is answered. */
+    ChannelKey channelKey() {
+        return key;
+    }
+
+    String uri() {
+        return uri;
+    }
+
+    long startRequestId() {
+        synchronized (lock) {
+            return startRequestId;
+        }
+    }
+
+    boolean isOutdated() {
+        return outdated;
     }
 
     boolean isClosed() {
         return closed;
     }
 
-    /** The messages read from the connection after the handshake, held ones included. */
+    ClientStorage sessionStore() {
+        return config.sessionStore();
+    }
+
+    ClientStorage persistentStore() {
+        return config.persistentStore();
+    }
+
+    /** The messages read from the sockets, handled. */
     long messagesRead() {
         return messagesRead.get();
     }
 
-    @Override
-    public void close() {
-        closed = true;
-        releaseHeld();
-        timer.shutdownNow();
-        if (ws != null) {
-            ws.sendClose(WebSocket.NORMAL_CLOSURE, "bye");
-        }
-        http.close();
-    }
-
-    /** The last address the host sent, signed; {@code null} before the first. */
-    String uri() {
-        return uri;
-    }
-
-    // :: Hold of a pending navigation (protocol §9.3)
-
-    /**
-     * Applies a message from the host, or holds it: a navigation's message that says more is coming starts a hold,
-     * and while one lasts each message joins it, until one says nothing more is.
-     */
-    private void deliver(Map<String, Object> msg) {
-        synchronized (holdLock) {
-            boolean pending = Boolean.TRUE.equals(msg.get("pending"));
-            if (!held.isEmpty()) {
-                held.add(msg);
-                if (!pending) {
-                    releaseHeldLocked();
-                }
-            } else if (pending && msg.get("uri") != null && !closed) {
-                held.add(msg);
-                long hold = ++holdNumber;
-                timer.schedule(() -> endOfHold(hold), HOLD_LIMIT.toMillis(), TimeUnit.MILLISECONDS);
-            } else {
-                inbound.add(apply(msg));
+    /** The next message drawn, or {@code null} when none comes within {@code timeout} or the client is closed. */
+    HostResponse receive(Duration timeout) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeout.toMillis();
+        while (true) {
+            var response = inbound.poll(Math.min(100, Math.max(0, deadline - System.currentTimeMillis())),
+                    TimeUnit.MILLISECONDS);
+            if (response != null) {
+                return response;
             }
-        }
-        messagesRead.incrementAndGet();
-    }
-
-    /** The hold's time is over: what it held is applied, if that hold is still the one going on. */
-    private void endOfHold(long hold) {
-        synchronized (holdLock) {
-            if (hold == holdNumber) {
-                releaseHeldLocked();
+            if (closed || System.currentTimeMillis() >= deadline) {
+                return null;
             }
         }
     }
 
     /**
-     * Applies what is held, in order. When the connection ends, the messages it delivered are applied: they arrived
-     * whole, and an answer among them may be awaited.
+     * The first message drawn that answers {@code requestId} — its {@code requestId} is that one or a later one —,
+     * skipping the others; {@code null} when none comes within {@code timeout}.
      */
-    private void releaseHeld() {
-        synchronized (holdLock) {
-            releaseHeldLocked();
-        }
-    }
-
-    private void releaseHeldLocked() {
-        holdNumber++;
-        for (var msg : held) {
-            inbound.add(apply(msg));
-        }
-        held.clear();
-    }
-
-    /** Applies a message to the shared scopes and the address, and parses it. */
-    @SuppressWarnings("unchecked")
-    private HostResponse apply(Map<String, Object> msg) {
-        Long requestId = null;
-        Object rid = msg.get("requestId");
-        if (rid instanceof Number n) requestId = n.longValue();
-
-        String msgUri = (String) msg.get("uri");
-        if (msgUri != null) {
-            this.uri = msgUri;
-        }
-
-        // Parse storage delta (if present)
-        Map<String, Object> storageDelta = null;
-        Object rawStorage = msg.get("storage");
-        if (rawStorage instanceof Map<?, ?> storageMap) {
-            storageDelta = (Map<String, Object>) storageMap;
-        }
-
-        // Parse scopes
-        List<ScopeSnapshot> snapshots = Collections.emptyList();
-        Object rawScopes = msg.get("scopes");
-        if (rawScopes instanceof List<?> scopeList && !scopeList.isEmpty()) {
-            // Applied to the shared map first: a patch is answered with the scope as it is after it
-            snapshots = scopeMap.applyScopes((List<Object>) scopeList);
-        }
-
-        // Parse released views
-        List<String> released = Collections.emptyList();
-        Object rawReleased = msg.get("releasedViews");
-        if (rawReleased instanceof List<?> relList) {
-            released = new ArrayList<>();
-            for (Object r : relList) {
-                released.add(String.valueOf(r));
+    HostResponse receiveFor(long requestId, Duration timeout) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeout.toMillis();
+        while (true) {
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) {
+                return null;
             }
-            scopeMap.applyReleased(released);
+            var response = receive(Duration.ofMillis(remaining));
+            if (response == null) {
+                return null;
+            }
+            if (response.requestId() != null && response.requestId() >= requestId) {
+                return response;
+            }
+            LOG.debug("Skipping a message that answers request {}", response.requestId());
         }
-
-        return new HostResponse(requestId, msgUri, snapshots, released, storageDelta);
     }
 
-    // :: WebSocket Listener
+    private static void cancel(ScheduledFuture<?> task) {
+        if (task != null) {
+            task.cancel(false);
+        }
+    }
 
-    private final class MessageListener implements WebSocket.Listener {
+    /** Hears one socket: what an older one tells is not heard, and its end is heard once. */
+    private final class SocketListener implements Transport.Listener {
 
-        private final StringBuilder buf = new StringBuilder();
+        private final int gen;
+
+        SocketListener(int gen) {
+            this.gen = gen;
+        }
 
         @Override
-        public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
-            buf.append(data);
-            if (last) {
-                String text = buf.toString();
-                buf.setLength(0);
-                try {
-                    if (!handshake.isDone()) {
-                        LOG.debug("← {}", text);
-                        handshake.complete(GSON.fromJson(text, MAP_TYPE.getType()));
-                    } else {
-                        LOG.debug("← {}", text);
-                        deliver(GSON.fromJson(text, MAP_TYPE.getType()));
-                    }
-                } catch (Exception e) {
-                    LOG.warn("Failed to parse server message: {}", text, e);
+        public void onOpen() {
+            synchronized (lock) {
+                if (gen == generation && socket != null) {
+                    opened();
                 }
             }
-            ws.request(1);
-            return null;
         }
 
         @Override
-        public CompletionStage<?> onClose(WebSocket ws, int statusCode, String reason) {
-            LOG.debug("WebSocket closed: {} {}", statusCode, reason);
-            closed = true;
-            handshake.completeExceptionally(new IllegalStateException("closed: " + statusCode + " " + reason));
-            releaseHeld();
-            timer.shutdownNow();
-            return null;
+        public void onText(String text) {
+            LOG.debug("← {}", text);
+            synchronized (lock) {
+                if (gen == generation && socket != null) {
+                    received(text);
+                }
+            }
+            messagesRead.incrementAndGet();
         }
 
         @Override
-        public void onError(WebSocket ws, Throwable error) {
-            LOG.warn("WebSocket error", error);
-            closed = true;
-            handshake.completeExceptionally(error);
-            releaseHeld();
-            timer.shutdownNow();
+        public void onClose(int code) {
+            LOG.debug("Socket closed: {}", code);
+            synchronized (lock) {
+                if (gen == generation && socket != null) {
+                    closed(code);
+                }
+            }
+        }
+
+        @Override
+        public void onError(Throwable error) {
+            LOG.debug("Socket failed: {}", error.toString());
+            synchronized (lock) {
+                if (gen == generation && socket != null) {
+                    disconnected();
+                }
+            }
         }
     }
 }

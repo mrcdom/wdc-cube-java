@@ -1,0 +1,29 @@
+# remote.backend.javalin
+
+The remote host's HTTP and WebSocket routes for **Javalin 7.2**. The protocol itself is in [`remote.backend`](../remote.backend/README.md), with no transport: this module adapts each Javalin socket to a `WebSocketConnection` and hands it to the `RemoteDispatcher`.
+
+## Main Classes
+
+| Class | Responsibility |
+|-------|----------------|
+| `RemoteHostModule` | Registers the routes below in a Javalin config |
+| `DispatcherController` | WebSocket `ws://.../dispatcher/{appId}` (and `/{ctx}/dispatcher/{appId}`): wraps each socket in a `JavalinWebSocketConnection`, enables pings every 15 s, and passes connect, message and close to the `RemoteDispatcher` |
+| `JavalinWebSocketConnection` | A Javalin socket as a `WebSocketConnection`: its session id, `sendText`, `close` (only while open), and the client's address (`X-Real-IP` from a socket of a trusted proxy, `TrustedProxies`; the socket's own otherwise) |
+| `SessionInitController` | `GET /api/session/init` (and `/{ctx}/api/session/init`): a new `{appId}` for each client (a browser tab with none, a desktop or mobile application); HTTP 503 when the server is at capacity |
+| `IndexHtmlController` | `before` handler on `/{ctx}/index.html`: anti-cache headers |
+
+## Conformance
+
+`DispatcherControllerTest` runs the host fixtures (`../conformance/host`) over a real Javalin socket, with the conformance application of `remote.backend`'s test jar.
+
+## Dependencies
+
+- `framework-cube-remote-backend`
+- `io.javalin:javalin` 7.2.4
+- `org.apache.commons:commons-lang3`
+
+## Build
+
+```bash
+cd fontes && mvn clean install -pl br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.backend.javalin -am
+```

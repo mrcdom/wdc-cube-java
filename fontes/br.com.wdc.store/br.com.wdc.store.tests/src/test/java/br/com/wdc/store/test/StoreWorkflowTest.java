@@ -5,6 +5,7 @@ import java.util.List;
 import org.junit.Assert;
 import org.junit.Test;
 
+import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePlace;
@@ -31,6 +32,7 @@ import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock;
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock;
 import br.com.wdc.store.test.util.BasePresentationTest;
+import br.com.wdc.store.test.util.TestEnvironment;
 
 public class StoreWorkflowTest extends BasePresentationTest {
 
@@ -289,14 +291,13 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
     @Test
     public void aReceipt_keepsTheIdsOfItsItems_inOrder() {
-        var admin = new StoreSession();
+        var admin = new StoreSession(TestEnvironment::actions);
         admin.signIn("admin", "admin");
-        var receipt = new ReceiptQuery()
-                .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID)
-                .run(admin)
+        var receipt = admin.actions().run(new ReceiptQuery()
+                .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
                 .receipt();
 
-        var ids = receipt.items()
+        var ids = receipt.lines()
                 .stream()
                 .map(ReceiptLine::id)
                 .toList();
@@ -310,18 +311,29 @@ public class StoreWorkflowTest extends BasePresentationTest {
     public void aZeroQuantityAtCheckout_isRefused_andWritesNothing() {
         var before = PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria());
-        var admin = new StoreSession();
+        var admin = new StoreSession(TestEnvironment::actions);
         admin.signIn("admin", "admin");
 
-        var failure = Assert.assertThrows(ApiException.class, () -> new PurchaseCreate()
+        var failure = Assert.assertThrows(ApiException.class, () -> admin.actions().run(new PurchaseCreate()
                 .withCheckoutId("zero-quantity")
-                .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0)))
-                .run(admin)
+                .withLines(List.of(new PurchaseLine(DBReset.WILSON_BALL_ID, 0))))
                 .purchaseId());
         Assert.assertTrue(failure.is(PurchaseStructs.Error.INVALID_ITEM));
 
         Assert.assertEquals(before, PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria()));
+    }
+
+    @Test
+    public void aLineWithoutItsProduct_isARequestMalformed_inTheProcessToo() {
+        var admin = new StoreSession(TestEnvironment::actions);
+        admin.signIn("admin", "admin");
+
+        var failure = Assert.assertThrows(ApiException.class, () -> admin.actions().run(new PurchaseCreate()
+                .withCheckoutId("no-product")
+                .withLines(List.of(new PurchaseLine(null, 1))))
+                .purchaseId());
+        Assert.assertTrue(failure.is(Api.Error.INVALID_INPUT));
     }
 
     @Test

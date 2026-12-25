@@ -188,10 +188,49 @@ public class MessagesCatalogTest {
 
         assertThrows(IllegalStateException.class, () -> GenerateMessages.read(catalog("{when,date}", "{when}")));
         assertThrows(IllegalStateException.class, () -> GenerateMessages.read(catalog("{when,time}", "{when,time}")));
+        // a text declares no type: {when,text} is refused as any other type not known
+        assertThrows(IllegalStateException.class, () -> GenerateMessages.placeholders("At {when,text}."));
+        assertEquals(Map.of("when", "text"), GenerateMessages.placeholders("At {when}."));
         assertEquals(Map.of("when", "date"), GenerateMessages.placeholders("On {when,date}."));
         assertEquals("On {when,date}.", GenerateMessages.read(catalog("On {when,date}.", "Em {when,date}."))
                 .get("en-US")
                 .get("a.when"));
+    }
+
+    @Test
+    public void theGeneratorRefusesTwoKeysThatGiveTheSameAccessor() throws IOException {
+        var dir = folder.newFolder()
+                .toPath();
+        for (var language : new String[] { "en-US", "pt-BR" }) {
+            Files.createDirectories(dir.resolve(language));
+            Files.writeString(dir.resolve(language)
+                    .resolve("common.json"), "{\"cart.title\": \"Cart\", \"cartTitle\": \"Cart\"}");
+        }
+        var failure = assertThrows(IllegalStateException.class, () -> GenerateMessages.read(dir));
+        assertTrue(failure.getMessage(), failure.getMessage()
+                .contains("CART_TITLE"));
+    }
+
+    @Test
+    public void theLanguages_areTheCatalogsFolders_theDefaultFirst() throws IOException {
+        var dir = folder.newFolder()
+                .toPath();
+        for (var language : new String[] { "pt-BR", "es-ES", "en-US" }) {
+            Files.createDirectories(dir.resolve(language));
+            Files.writeString(dir.resolve(language)
+                    .resolve("common.json"), "{\"a.title\": \"" + language + "\"}");
+        }
+        assertEquals(java.util.List.of("en-US", "es-ES", "pt-BR"), new java.util.ArrayList<>(GenerateMessages.read(dir)
+                .keySet()));
+
+        var noDefault = folder.newFolder()
+                .toPath();
+        Files.createDirectories(noDefault.resolve("pt-BR"));
+        Files.writeString(noDefault.resolve("pt-BR")
+                .resolve("common.json"), "{\"a.title\": \"x\"}");
+        var failure = assertThrows(IllegalStateException.class, () -> GenerateMessages.read(noDefault));
+        assertTrue(failure.getMessage(), failure.getMessage()
+                .contains("en-US"));
     }
 
     /** A catalog of one key, {@code a.when}, with the text of each language. */

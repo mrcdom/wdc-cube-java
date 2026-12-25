@@ -77,9 +77,11 @@ public class CollectionSliceSqlTest {
                     .withSkipReset()
                     .run();
             try (var st = connection.createStatement()) {
-                // a database from before these indexes
+                // a database from before these indexes, and so from before the migration log
                 st.execute("DROP INDEX IX_PURCHASE_USER");
                 st.execute("DROP INDEX IX_PURCHASEITEM_PURCHASE");
+                st.execute("DROP TABLE EN_MIGRATION_LOG");
+                st.execute("DROP SEQUENCE SQ_MIGRATION_LOG");
             }
 
             new DBCreate()

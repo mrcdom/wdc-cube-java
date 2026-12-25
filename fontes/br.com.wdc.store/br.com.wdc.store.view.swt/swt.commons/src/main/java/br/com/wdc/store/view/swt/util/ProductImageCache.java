@@ -10,11 +10,6 @@ import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 
-import br.com.wdc.framework.api.ApiException;
-import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.product.ProductStructs;
-import br.com.wdc.store.api.product.ProductImageQuery;
-
 /**
  * The product images as SWT images, read from the repository away from the UI thread ({@link ImageLoads}).
  * <p>
@@ -36,8 +31,22 @@ public class ProductImageCache {
 
     private volatile ImageLoads<Image> loads;
 
+    private volatile Source images;
+
+    /** Where the images come from: the image of a product, {@code null} when it has none or no longer exists. */
+    @FunctionalInterface
+    public interface Source {
+
+        byte[] imageOf(long productId);
+    }
+
     public static ProductImageCache getInstance() {
         return INSTANCE;
+    }
+
+    /** Where the images come from (they need no sign-in); {@code null} for none. */
+    public void useImages(Source images) {
+        this.images = images;
     }
 
     /**
@@ -80,7 +89,7 @@ public class ProductImageCache {
                 current = this.loads;
                 if (current == null) {
                     current = new ImageLoads<>(
-                            ProductImageCache::fetch,
+                            this::fetch,
                             bytes -> new Image(display, new ImageData(new ByteArrayInputStream(bytes))),
                             Image::dispose,
                             this.reader,
@@ -93,18 +102,12 @@ public class ProductImageCache {
     }
 
     /** The product's image; {@code null} when the product has none, or no longer exists. */
-    private static byte[] fetch(long productId) {
-        try {
-            return new ProductImageQuery()
-                    .withProductId(productId)
-                    .run(ApiSession.ANONYMOUS)
-                    .image();
-        } catch (ApiException caught) {
-            if (caught.is(ProductStructs.Error.NOT_FOUND)) {
-                return null;
-            }
-            throw caught;
+    private byte[] fetch(long productId) {
+        var source = this.images;
+        if (source == null) {
+            throw new IllegalStateException("The product images have no source");
         }
+        return source.imageOf(productId);
     }
 
     private static void onUiThread(Display display, Runnable task) {

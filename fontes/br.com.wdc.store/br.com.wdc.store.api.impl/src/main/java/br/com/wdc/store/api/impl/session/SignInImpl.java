@@ -1,31 +1,35 @@
 package br.com.wdc.store.api.impl.session;
 
+import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
-import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.store.api.session.SignIn;
 import br.com.wdc.store.api.session.SessionStructs.SignedIn;
 
 /**
  * Anyone may answer a challenge. A wrong proof, an unknown or spent nonce and an unknown user get the same answer;
- * the failure is counted and the nonce spent, whatever the answer — the service keeps its own transactions.
+ * the failure is counted and the nonce spent, whatever the answer — the service keeps its own transactions. A user who
+ * failed too often is told {@code api.TOO_MANY_REQUESTS}, with the seconds to wait.
  */
 public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnTransactions {
 
+    private final AddressRateLimit addressLimit;
+
+    SignInImpl(AddressRateLimit addressLimit) {
+        this.addressLimit = addressLimit;
+    }
+
     @Override
     public SignedIn run(SignIn action, ApiContext context) {
-        AddressRateLimit.AUTH.check(context.clientAddress());
+        this.addressLimit.check(context.clientAddress());
         var credentials = action.credentials();
-        var userName = Sessions.required(credentials == null ? null : credentials.userName(), "userName");
-        var proof = Sessions.required(credentials.proof(), "proof");
-        var nonce = Sessions.required(credentials.nonce(), "nonce");
-        var service = Sessions.service();
-        try {
-            // the client keeps the user signed in: the persistent token is made for what the proof was checked against
-            return Sessions.signedIn(service.login(userName, proof, nonce, true));
-        } catch (TooManyRequestsException refused) {
-            throw Sessions.tooMany(refused);
-        }
+        // what the wire's codec refuses, refused for a caller in the process too
+        Codecs.required(credentials.userName(), "userName", "the credentials");
+        Codecs.required(credentials.proof(), "proof", "the credentials");
+        Codecs.required(credentials.nonce(), "nonce", "the credentials");
+        // the client keeps the user signed in: the persistent token is made for what the proof was checked against
+        return Sessions.signedIn(Sessions.service()
+                .login(credentials.userName(), credentials.proof(), credentials.nonce(), true));
     }
 
 }

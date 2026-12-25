@@ -206,6 +206,35 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 		assertEquals(DBReset.FLASH_DRIVE_2GB_ID, fetched.product().id());
 	}
 
+	/** A line of no unit is no line, and the refusal says so in the store's terms. */
+	@Test
+	public void insert_ofNoUnit_isRefused_sayingWhy() {
+		var refused = assertThrows(InvalidRequestException.class, () -> repo().insert(new PurchaseItem()
+				.withAmount(0)
+				.withPurchase(new Purchase()
+						.withId(DBReset.ADMIN_FIRST_PURCHASE_ID))
+				.withProduct(new Product()
+						.withId(DBReset.FLASH_DRIVE_2GB_ID))));
+		assertEquals("the item quantity must be greater than zero", refused.getMessage());
+	}
+
+	@Test
+	public void insert_ofNoProduct_isRefused_sayingWhy() {
+		var refused = assertThrows(InvalidRequestException.class, () -> repo().insert(new PurchaseItem()
+				.withAmount(1)
+				.withPurchase(new Purchase()
+						.withId(DBReset.ADMIN_FIRST_PURCHASE_ID))));
+		assertEquals("purchase item without the product", refused.getMessage());
+	}
+
+	@Test
+	public void deleteWithOnlyAGroupThatFiltersNothing_isRefused() {
+		var refused = assertThrows(InvalidRequestException.class, () -> repo().delete(new PurchaseItemCriteria()
+				.withAnyOf(java.util.List.of(new PurchaseItemCriteria()))));
+		assertEquals("delete of PurchaseItem without any criterion", refused.getMessage());
+		assertEquals(3, repo().count(new PurchaseItemCriteria()));
+	}
+
 	// :: update
 
 	@Test
