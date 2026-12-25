@@ -130,7 +130,9 @@
                             <sourceMapsGenerated>false</sourceMapsGenerated>
                             <optimizationLevel>SIMPLE</optimizationLevel>
                             <targetType>JAVASCRIPT</targetType>
-                            <stopOnErrors>false</stopOnErrors>
+                            <stopOnErrors>true</stopOnErrors>
+                            <!-- the presenters run their actions blocking: the REST calls suspend (@Async) -->
+                            <asyncEnabled>true</asyncEnabled>
                             <compileScopes>
                                 <scope>compile</scope>
                                 <scope>runtime</scope>
@@ -183,7 +185,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <version>3.7.0</version>
+                        <version>3.8.0</version>
                         <configuration>
                             <mainClass>br.com.wdc.store.view.teavm.commons.devtools.DevWatcher</mainClass>
                             <systemProperties>

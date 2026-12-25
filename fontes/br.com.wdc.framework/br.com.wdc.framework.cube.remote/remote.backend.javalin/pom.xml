@@ -16,7 +16,7 @@
 	<description>Javalin routes of the Cube MVP remote host: the WebSocket dispatcher, the session init endpoint and the index.html headers</description>
 
 	<properties>
-		<javalin.version>7.2.4</javalin.version>
+		<javalin.version>7.3.0</javalin.version>
 	</properties>
 
 	<dependencyManagement>

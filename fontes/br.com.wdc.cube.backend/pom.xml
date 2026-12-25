@@ -19,7 +19,7 @@
     <description>Standalone Javalin-based HTTP backend that assembles application modules and launches a single process (monorepo host)</description>
 
     <properties>
-        <javalin.version>7.2.4</javalin.version>
+        <javalin.version>7.3.0</javalin.version>
         <!-- Version of the WDC Store application modules packaged by this backend -->
         <store.version>1.0.0</store.version>
         <!-- Working directory for exec:java (must contain config/application.toml) -->
@@ -40,7 +40,7 @@
             <dependency>
                 <groupId>io.micrometer</groupId>
                 <artifactId>micrometer-bom</artifactId>
-                <version>1.17.2</version>
+                <version>1.18.1</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -168,7 +168,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
-                <version>3.7.0</version>
+                <version>3.8.0</version>
                 <configuration>
                     <mainClass>br.com.wdc.cube.backend.BackendServer</mainClass>
                     <arguments>

@@ -19,7 +19,7 @@
 
     <properties>
         <store.serverCodeAllowed>false</store.serverCodeAllowed>
-        <teavm.version>0.16.0</teavm.version>
+        <teavm.version>0.17.1</teavm.version>
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
     </properties>
@@ -109,7 +109,7 @@
                             <sourceMapsGenerated>false</sourceMapsGenerated>
                             <optimizationLevel>SIMPLE</optimizationLevel>
                             <targetType>JAVASCRIPT</targetType>
-                            <stopOnErrors>false</stopOnErrors>
+                            <stopOnErrors>true</stopOnErrors>
                             <compileScopes>
                                 <scope>compile</scope>
                                 <scope>runtime</scope>
@@ -186,7 +186,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <version>3.7.0</version>
+                        <version>3.8.0</version>
                         <configuration>
                             <mainClass>br.com.wdc.store.view.teavm.commons.devtools.DevWatcher</mainClass>
                             <systemProperties>

@@ -15,7 +15,7 @@
 	<description>The server side of an API contract: the registry of implementations, the dispatcher, the runner in the same process and the OpenAPI document</description>
 
 	<properties>
-		<javalin.version>7.2.4</javalin.version>
+		<javalin.version>7.3.0</javalin.version>
 	</properties>
 
 	<dependencyManagement>

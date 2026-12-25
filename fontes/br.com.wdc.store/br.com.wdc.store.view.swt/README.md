@@ -1,6 +1,6 @@
 # WDC Store — SWT Desktop View
 
-Native desktop implementation of WDC Store using **Eclipse SWT 3.135.0** (Cocoa/macOS aarch64).
+Native desktop implementation of WDC Store using **Eclipse SWT 3.136.0** (Cocoa/macOS aarch64).
 It shares the same presentation layer (Cube MVP) with the other views (TeaVM, React, Flutter, Vaadin).
 
 ## Architecture
@@ -66,7 +66,7 @@ The application's dialogs (the root's `dialog`: a `ConfirmScope` or an `AlertSco
 
 | Dependency | Version | Purpose |
 |-------------|--------|-----------|
-| Eclipse SWT (Cocoa macOS aarch64) | 3.135.0 | Native GUI toolkit |
+| Eclipse SWT (Cocoa macOS aarch64) | 3.136.0 | Native GUI toolkit |
 | br.com.wdc.store.presentation | 1.0.0 | Presenters and scopes (Cube MVP) — via `swt.commons` |
 | persistence.impl | 1.0.0 | Repositories (jOOQ) — `swt.desktop` only |
 | br.com.wdc.store.scripts | 1.0.0 | DDL and seed data (`DBCreate`/`DBReset`) — `swt.desktop` only |

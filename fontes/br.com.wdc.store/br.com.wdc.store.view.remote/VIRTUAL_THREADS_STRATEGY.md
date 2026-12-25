@@ -7,7 +7,7 @@ The backend that hosts the remote presentation (`br.com.wdc.cube.backend` + `rem
 | Component | Version |
 |---|---|
 | Java | 25 (`maven.compiler.release` of the backend and demos) |
-| Javalin | 7.2.4 (Jetty 12) |
+| Javalin | 7.3.0 (Jetty 12) |
 
 ## Where the threads come from
 

@@ -1,6 +1,6 @@
 # WeDoCode Cube Backend
 
-Standalone HTTP server built with [Javalin 7.2.4](https://javalin.io). It is the composition root of the WDC Store: it wires the database, the repositories and the transactions, and serves the web frontends, the remote host (WebSocket) and the REST API from a single self-contained JAR.
+Standalone HTTP server built with [Javalin 7.3.0](https://javalin.io). It is the composition root of the WDC Store: it wires the database, the repositories and the transactions, and serves the web frontends, the remote host (WebSocket) and the REST API from a single self-contained JAR.
 
 ## Overview
 
@@ -106,7 +106,7 @@ The framework modules take no metrics library: the backend reads what they expos
 
 ## Technical Details
 
-- **Framework**: Javalin 7.2.4
+- **Framework**: Javalin 7.3.0
 - **Java Version**: 25
 - **Assembly Method**: maven-shade-plugin with manifest configuration
 - **Entry Point**: `br.com.wdc.cube.backend.BackendServer`
@@ -117,7 +117,7 @@ Core dependencies:
 - `remote.host` - Remote host (WebSocket), views of the remote frontends
 - `br.com.wdc.store.api.impl` - The actions' implementations (and, through it, the contract, the domain and `framework-api-server`)
 - `br.com.wdc.store.scripts` - Schema and seed (`DBCreate`, `DBReset`)
-- Javalin 7.2.4 - Web framework
+- Javalin 7.3.0 - Web framework
 - Agroal + Narayana - Connection pool and JTA transaction manager (in `supports/`)
 - H2 and PostgreSQL - JDBC drivers
 - Logback - Logging

@@ -22,23 +22,23 @@
 | `jakarta.servlet-api` | 6.1.0 |
 | `jakarta.websocket-api` | 2.2.0 |
 | `jakarta.websocket-client-api` | 2.2.0 |
-| `logback-classic` | 1.6.7 |
+| `logback-classic` | 1.6.10 |
 | `gson` | 2.15.0 |
 | `agroal-api` | 3.3 |
 | `agroal-pool` | 3.3 |
 | `agroal-narayana` | 3.3 |
 | `narayana-jta` | 7.3.4.Final |
 | `jboss-logging` | 3.6.3.Final |
-| `postgresql` | 42.7.14 |
-| `h2` | 2.5.252 |
+| `postgresql` | 42.7.15 |
+| `h2` | 2.6.260 |
 | `commons-lang3` | 3.22.0 |
 | `commons-text` | 1.15.0 |
 | `commons-codec` | 1.23.0 |
 | `commons-io` | 2.22.0 |
-| `jooq` | 3.21.9 |
-| `jakarta.xml.bind-api` | 4.0.2 |
-| `jooq-codegen` | 3.21.9 |
-| `jackson-databind` | 2.23.0 |
+| `jooq` | 3.21.10 |
+| `jakarta.xml.bind-api` | 4.0.6 |
+| `jooq-codegen` | 3.21.10 |
+| `jackson-databind` | 2.23.1 |
 | `jakarta.transaction-api` | 2.0.1 |
 
 ### Internal (`io.github.mrcdom.wdc.java`)

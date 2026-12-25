@@ -1,6 +1,6 @@
 # Remote Shell TeaVM
 
-Java thin client compiled to JavaScript via **TeaVM 0.16.0**, using a **Virtual DOM** (VNode API) with Spectrum Web Components. It communicates with `remote.host` over WebSocket — **no local business logic**.
+Java thin client compiled to JavaScript via **TeaVM 0.17.1**, using a **Virtual DOM** (VNode API) with Spectrum Web Components. It communicates with `remote.host` over WebSocket — **no local business logic**.
 
 ## Concept
 
