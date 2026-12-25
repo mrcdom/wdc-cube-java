@@ -1,13 +1,13 @@
 import React, { ReactNode } from "react"
 import clsx from "clsx"
-import bridge, { type ViewProps, BROWSER_VID, ON_ALERT_OK, type BrowserScope, BaseViewClass } from "@root/bridge"
+import bridge, { type ViewProps, BrowserEmitter, BaseViewClass } from "@root/bridge"
 import { t } from "@root/utils/I18n"
 import { ActionButton, ProgressCircle } from "@root/swc"
 import Sel from "./browser-sel"
 
 // :: View
 
-class BrowserViewClass extends BaseViewClass<ViewProps, BrowserScope> {
+export default class BrowserView extends BaseViewClass<BrowserEmitter> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -57,17 +57,12 @@ class BrowserViewClass extends BaseViewClass<ViewProps, BrowserScope> {
 
   // :: Emissores
 
-  readonly emitAlertOk = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_ALERT_OK)
-  }
+  readonly emitAlertOk = () => this.send.onAlertOk()
 
   readonly onRecconectNow = () => {
     bridge.connect()
   }
 }
-
-export default BaseViewClass.FC(BrowserViewClass, BROWSER_VID)
 
 // :: Internal - AppAlert
 

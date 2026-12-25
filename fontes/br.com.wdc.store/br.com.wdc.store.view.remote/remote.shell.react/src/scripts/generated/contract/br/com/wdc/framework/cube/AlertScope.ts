@@ -12,6 +12,8 @@ export type AlertState = {
 /** Sends the events of AlertScope for the view it is bound to. */
 export class AlertEmitter {
   static readonly CLASS_ID = "a84f2b6c03d9"
+  /** The state of the scope it sends for: a type the bridge reads, with no value. */
+  declare readonly state: AlertState
 
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}

@@ -9,8 +9,6 @@ export type ViewProps = {
   class?: string
 }
 
-export type ViewComponent = Component<ViewProps> & { VIEW_ID: string }
-
 /**
  * The Solid side of the bridge: the components registered for each vid, and the binding of a component to the scope it
  * draws. The coordinator knows no Solid: it keeps each view's scope, changed in place, and calls its `forceUpdate`. Here
@@ -89,7 +87,7 @@ export class SolidViews {
   }
 }
 
-/** The factory of a component registered for its `VIEW_ID`: it draws the component with its vsid. */
-export function componentFactory(Component: ViewComponent): IViewFactory {
+/** The factory of a registered component: it draws the component with its vsid. */
+export function componentFactory(Component: Component<ViewProps>): IViewFactory {
   return (vsid, props) => createComponent(Component, { ...props, vsid } as ViewProps)
 }

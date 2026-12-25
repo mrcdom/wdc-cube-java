@@ -274,13 +274,11 @@ import { type ViewProps, BaseViewClass } from "@root/bridge"
 import { Button, ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import { t, tm } from "@root/utils/I18n" // over the generated messages.ts
-import { WishlistEmitter, type WishlistState } from "@root/generated/contract/presenter/restricted/wishlist/WishlistScope"
+import { WishlistEmitter } from "@root/generated/contract/presenter/restricted/wishlist/WishlistScope"
 
 // :: View
 
-class WishlistViewClass extends BaseViewClass<ViewProps, WishlistState> {
-  readonly send = new WishlistEmitter(this)
-
+export default class WishlistView extends BaseViewClass<WishlistEmitter> {
   override render({ className }: ViewProps) {
     const { scope, send } = this
 
@@ -308,37 +306,23 @@ class WishlistViewClass extends BaseViewClass<ViewProps, WishlistState> {
     )
   }
 }
-
-export default BaseViewClass.FC(WishlistViewClass, WishlistEmitter.CLASS_ID)
 ```
 
 **Important rules:**
 - Run `GenerateViewContract` after declaring the scope (Step 1.2): it writes `WishlistState` (the fields the `ScopeSerializer` writes, typed, with their javadoc; `items` typed by its structure) and `WishlistEmitter`, with the class id and a sender per event.
-- The view makes its emitter once, bound to itself (`readonly send = new WishlistEmitter(this)`), and an event goes with its sender, `send.onRemoveItem(itemId)`: it sets the form data of the view's scope under the names the `FormParam`s read (`"p.itemId"`), ciphered where the scope says so, and submits the code. A view never names a code or a form data name.
-- The view registers under `WishlistEmitter.CLASS_ID`, never a literal.
+- The view is a `BaseViewClass` of its scope's emitter: `scope` is the emitter's state (`WishlistState`), and `send` the emitter, made once and bound to the view. An event goes with its sender, `send.onRemoveItem(itemId)`: it sets the form data of the view's scope under the names the `FormParam`s read (`"p.itemId"`), ciphered where the scope says so, and submits the code. A view never names a code or a form data name.
+- The view registers under its emitter (`bridge.register(WishlistEmitter, WishlistView)`), never a class id literal; a view class registered under another scope's emitter does not compile.
 - Texts come from the catalog (`t(key)`, `tm(message)`), with each key in every language of [`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md), and colors from the design tokens of [`br.com.wdc.store.design`](../br.com.wdc.store.design/README.md) (the generated `_tokens.scss`), never literals
 
 ### 4.2 Register the view
 
-In the file `src/scripts/index.tsx`, import it and add it to the `bridge.registerComponents(...)` call:
+In the file `src/scripts/index.tsx`, import it with its emitter and register it:
 
 ```tsx
 import WishlistView from "./views/wishlist/WishlistView"
+import { WishlistEmitter } from "./generated/contract/presenter/restricted/wishlist/WishlistScope"
 
-bridge.registerComponents(
-  BrowserView,
-  SlotView,
-  RootView,
-  LoginView,
-  RestrictedView,
-  CartView,
-  CartItemView,
-  ReceiptView,
-  ProductView,
-  ProductsPanel,
-  PurchasesPanel,
-  WishlistView, // NEW
-)
+bridge.register(WishlistEmitter, WishlistView) // NEW, after the other views
 ```
 
 ---
@@ -382,11 +366,11 @@ And in the frontend, add a button or link that emits the corresponding event.
   - [ ] In each local host, add the view to the host's view catalog (in `StoreVaadinApplication.VIEWS`: `WishlistScope.class, (app, s) -> new WishlistViewVaadin(app, (WishlistScope) s)`); the remote host registers nothing
 
 - [ ] **React Client**
-  - [ ] Create `views/wishlist/WishlistView.tsx` with `BaseViewClass.FC(Class, CLASS_ID)`
+  - [ ] Create `views/wishlist/WishlistView.tsx`: `export default class WishlistView extends BaseViewClass<WishlistEmitter>`
   - [ ] Define event codes (must match the codes the scope declares)
   - [ ] Define the scope type (must match the Java scope's fields; `error?: ScopeError`)
   - [ ] Add the view's texts (`wishlist.*`, the `error.wishlist.*` of the presenter) to the catalog of every language and run `GenerateMessages`; colors from the design tokens
-  - [ ] Register in `index.tsx` via `bridge.registerComponents()`
+  - [ ] Register in `index.tsx`: `bridge.register(WishlistEmitter, WishlistView)`
 
 ---
 

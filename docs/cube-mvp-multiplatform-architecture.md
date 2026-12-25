@@ -618,15 +618,13 @@ public class CartView extends AbstractVDomView<CartScope> {
 }
 ```
 
-**view.remote / remote.shell.react** — React shell in TypeScript. Each view is a `BaseViewClass` registered under the scope's `CLASS_ID`; it renders the scope received over WebSocket, typed by the generated contract (one file per scope, `generated/contract/...`), and sends events back through the emitter the contract generates for its scope, which it holds bound to itself. A row is a view of its own, created from its vsid:
+**view.remote / remote.shell.react** — React shell in TypeScript. Each view is a `BaseViewClass` of the emitter the contract generates for its scope (one file per scope, `generated/contract/...`), registered under that emitter: it renders the scope received over WebSocket, typed by the emitter's state, and sends events back through the emitter, bound to it as `send`. A row is a view of its own, created from its vsid:
 
 ```tsx
-import { CartEmitter, type CartState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
+import { CartEmitter } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 
-// CartState: rowsViewIds, total, error ({code, message}, translated with tm(...))
-class CartViewClass extends BaseViewClass<ViewProps, CartState> {
-  readonly send = new CartEmitter(this)
-
+// this.scope is the CartState: rowsViewIds, total, error ({code, message}, translated with tm(...))
+export default class CartView extends BaseViewClass<CartEmitter> {
   override render({ className }: ViewProps) {
     const rows = this.scope.rowsViewIds ?? []
     // ... header, error banner, empty state ...
@@ -645,7 +643,8 @@ class CartViewClass extends BaseViewClass<ViewProps, CartState> {
   readonly emitBuy = () => this.send.onBuy()
 }
 
-export default BaseViewClass.FC(CartViewClass, CartEmitter.CLASS_ID)
+// index.tsx
+bridge.register(CartEmitter, CartView)
 ```
 
 **view.remote / remote.shell.flutter** — Flutter shell in Dart. The same WebSocket protocol, but with Flutter widgets for rendering; each view is a `BaseView` whose `State` reads the `scope` map through the generated state class and sends events through the generated emitter:

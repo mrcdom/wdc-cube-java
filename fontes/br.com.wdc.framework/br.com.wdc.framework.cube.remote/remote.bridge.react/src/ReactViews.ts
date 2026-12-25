@@ -10,8 +10,6 @@ export type ViewProps = {
   style?: React.CSSProperties
 }
 
-export type ViewComponent = React.ComponentType<ViewProps> & { VIEW_ID: string }
-
 /**
  * The React side of the bridge: the components registered for each vid, and the binding of a function component to
  * the scope it draws. The coordinator knows no React: it keeps the scopes, and calls each one's `forceUpdate`, which

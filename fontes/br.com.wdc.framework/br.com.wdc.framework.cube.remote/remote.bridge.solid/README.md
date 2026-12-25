@@ -10,9 +10,9 @@ Written for Solid 2 (`solid-js` ^2.0.5, a peer dependency). It holds no JSX and 
 
 ```
 src/
-  index.ts            # Public entry: bridge, IViewFactory, ViewComponent, ViewProps, and what a shell needs from the
-                      # protocol (BROWSER_VID, BROWSER_VSID, ON_ALERT_OK, ViewBinding, BrowserScope…)
-  Bridge.ts           # The bridge API: configure, registerComponents, createView, bindView, submit, setFormField…
+  index.ts            # Public entry: bridge, BrowserEmitter, IViewFactory, ViewProps, and what a shell needs from
+                      # the protocol (BROWSER_VID, BROWSER_VSID, EmitterClass, StateOf, ViewBinding, BrowserScope…)
+  Bridge.ts           # The bridge API: configure, register, createView, bindView, submit, setFormField…
   SolidViews.ts       # Components registered per vid, createView, bindView: a store per scope, and the view's
                       # entering and leaving the screen told to the coordinator's collector
 test/
@@ -24,32 +24,32 @@ test/
 ## Integration with a Solid Shell
 
 ```tsx
-import bridge, { type ViewComponent, type ViewProps } from "wdc-cube-java-remote-bridge-solid"
+import bridge, { BrowserEmitter, type ViewProps } from "wdc-cube-java-remote-bridge-solid"
+import { CartEmitter } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 import { For } from "solid-js"
+
+// A view: `scope` is its state (CartState), read field by field; `send` its emitter, bound to the view
+function CartView(props: ViewProps) {
+  const { scope, send } = bridge.bindView(props, CartEmitter)
+  return (
+    <section>
+      <h1>{scope.title}</h1> {/* drawn again only when title changes */}
+      {bridge.createView(scope.summaryViewId)} {/* a child view: a new vsid makes a new view */}
+      <For each={scope.rowsViewIds}>{(vsid) => bridge.createView(vsid)}</For> {/* rows */}
+      <button onClick={() => send.onBuy()}>Buy</button>
+    </section>
+  )
+}
 
 // How the bridge is made, before its first use: the namespace isolates this shell's client storage keys ('' by default)
 bridge.configure("~sp:") // optional 2nd argument: { outdatedMessage, takenOverMessage, insecureMessage } — the alerts
-bridge.registerComponents(BrowserView, CartView, CartItemView /* , ... the shell's view components */)
-
-// A view: registered under its scope's CLASS_ID (VIEW_ID), drawn with its vsid
-const CartView: ViewComponent = Object.assign(
-  (props: ViewProps) => {
-    const { scope } = bridge.bindView<CartState>(props.vsid)
-    const send = new CartEmitter(props) // reads props.vsid at each send
-    return (
-      <section>
-        <h1>{scope.title}</h1>                                       {/* drawn again only when title changes */}
-        {bridge.createView(scope.summaryViewId)}                     {/* a child view: a new vsid makes a new view */}
-        <For each={scope.rowsViewIds}>{(vsid) => bridge.createView(vsid)}</For>  {/* rows */}
-        <button onClick={() => send.onBuy()}>Buy</button>
-      </section>
-    )
-  },
-  { VIEW_ID: CartEmitter.CLASS_ID },
-)
+bridge.register(BrowserEmitter, BrowserView)
+bridge.register(CartEmitter, CartView)
 ```
 
-`bridge.bindView(vsid)` gives the view's scope as a **store**: the coordinator changes the scope in place and calls the binding's one `forceUpdate`, and the store is reconciled with a copy of the scope then, so a patch that changes one field draws again only what reads that field (deeper too: a struct whose one field changed notifies only that field's readers). Every component bound to the same vsid reads the same store, so a view drawn in two places follows its scope in both. The store is a copy: what the view writes into it never reaches the scope the coordinator keeps.
+`bridge.register(Emitter, View)` registers a view under its scope's emitter: the generated class whose `CLASS_ID` names the scope's views and whose `state` (a type, no value) is the scope's state. A scope with no generated contract registers under its view id (`bridge.register(viewId, View)`); the browser's view has `BrowserEmitter`, with its alert's OK.
+
+`bridge.bindView(props, Emitter)` gives the view's scope as a **store**, and the emitter bound to the view (`bridge.bindView<T>(vsid)` gives the store alone): the coordinator changes the scope in place and calls the binding's one `forceUpdate`, and the store is reconciled with a copy of the scope then, so a patch that changes one field draws again only what reads that field (deeper too: a struct whose one field changed notifies only that field's readers). Every component bound to the same vsid reads the same store, so a view drawn in two places follows its scope in both. The store is a copy: what the view writes into it never reaches the scope the coordinator keeps.
 
 The view is on screen from `bindView` until its component is disposed (`onCleanup`), counted per vsid: a view drawn in two places leaves the screen when the last one goes. A view the host released has no scope: binding it throws, since its parent drew a view its own scope no longer names. The browser's view (`createBrowserView()`, `BROWSER_VSID`) is never dropped. `bridge.isStopped()` tells a view that the browser view's alert is the bridge's own (the page stopped).
 

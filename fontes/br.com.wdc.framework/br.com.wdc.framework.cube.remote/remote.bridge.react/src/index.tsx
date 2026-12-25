@@ -1,6 +1,6 @@
 // Public entry of wdc-cube-java-remote-bridge-react: the React side of wdc-cube-java-remote-bridge.
-export { default } from "./Bridge"
-export type { IViewFactory, ViewComponent, ViewProps } from "./ReactViews"
+export { default, BrowserEmitter } from "./Bridge"
+export type { IViewFactory, ViewProps } from "./ReactViews"
 export { BaseViewClass, BasePanelClass } from "./ViewClasses"
 
 // What a React shell needs from the protocol's client, so that it imports a single package
@@ -12,4 +12,4 @@ export {
   OUTDATED_MESSAGE,
   ViewBinding,
 } from "wdc-cube-java-remote-bridge"
-export type { BridgeOptions, BrowserAlert, BrowserScope } from "wdc-cube-java-remote-bridge"
+export type { BridgeOptions, BrowserAlert, BrowserScope, EmitterClass, StateOf } from "wdc-cube-java-remote-bridge"

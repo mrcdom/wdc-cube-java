@@ -6,7 +6,7 @@ import { createEffect, createRoot, flush } from "solid-js"
 import { beforeEach, expect, test } from "vitest"
 
 import { BROWSER_VSID, ScopeCoordinator } from "wdc-cube-java-remote-bridge"
-import { SolidViews, componentFactory, type ViewComponent } from "../src/SolidViews"
+import { SolidViews, componentFactory, type ViewProps } from "../src/SolidViews"
 
 type Scope = { title?: string; count?: number; item?: { name: string; price: number }; rowsViewIds?: string[] }
 
@@ -169,11 +169,10 @@ test("createView draws the component registered for the vid with its vsid; an un
   const app = new ScopeCoordinator()
   const views = new SolidViews(app)
   const drawn: string[] = []
-  const Row = ((props) => {
+  const Row = (props: ViewProps) => {
     drawn.push(props.vsid)
     return null
-  }) as ViewComponent
-  Row.VIEW_ID = ROW
+  }
   views.registerView(ROW, componentFactory(Row))
 
   const dispose = createRoot((dispose) => {
@@ -185,5 +184,30 @@ test("createView draws the component registered for the vid with its vsid; an un
   expect(drawn).toEqual([`${ROW}:1`, `${ROW}:2`])
   expect(app.findView(`${ROW}:2`)).not.toBeNull()
   expect(() => views.createView("cccccccccccc:1")).toThrow(/No view registered/)
+  dispose()
+})
+
+test("the bridge registers a view under its emitter, and binds it with the emitter: its scope and its events", async () => {
+  const { default: bridge } = await import("../src/Bridge")
+  class CardEmitter {
+    static readonly CLASS_ID = "dddddddddddd"
+    declare readonly state: { title?: string }
+    constructor(readonly view: { readonly vsid: string }) {}
+  }
+  const bound: { title?: string; send?: CardEmitter }[] = []
+  bridge.register(CardEmitter, (props) => {
+    const { scope, send } = bridge.bindView(props, CardEmitter)
+    bound.push({ title: scope.title, send })
+    return null
+  })
+
+  const dispose = createRoot((dispose) => {
+    bridge.createView(`${CardEmitter.CLASS_ID}:1`)
+    return dispose
+  })
+
+  expect(bound).toHaveLength(1)
+  expect(bound[0].send).toBeInstanceOf(CardEmitter)
+  expect(bound[0].send!.view.vsid).toBe(`${CardEmitter.CLASS_ID}:1`)
   dispose()
 })

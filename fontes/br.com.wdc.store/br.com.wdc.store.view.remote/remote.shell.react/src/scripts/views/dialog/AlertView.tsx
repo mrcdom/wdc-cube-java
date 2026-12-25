@@ -1,11 +1,11 @@
 import React from "react"
-import { type ViewProps, BaseViewClass } from "@root/bridge"
+import { BaseViewClass } from "@root/bridge"
 import { Button } from "@root/swc"
 import Sel from "./dialog-sel"
 import DialogFrame from "./DialogFrame"
 import { t, tm } from "@root/utils/I18n"
 import type { MessageKey } from "@root/generated/messages"
-import { AlertEmitter, type AlertState } from "@root/generated/contract/br/com/wdc/framework/cube/AlertScope"
+import { AlertEmitter } from "@root/generated/contract/br/com/wdc/framework/cube/AlertScope"
 
 /** How each severity reads: its accent, its icon and its own title. */
 const SEVERITIES: Record<string, { accent: string; icon: string; title: MessageKey }> = {
@@ -16,9 +16,7 @@ const SEVERITIES: Record<string, { accent: string; icon: string; title: MessageK
 }
 
 /** A notice the user closes, by its button or any other way. */
-class AlertViewClass extends BaseViewClass<ViewProps, AlertState> {
-  readonly send = new AlertEmitter(this)
-
+export default class AlertView extends BaseViewClass<AlertEmitter> {
   // :: Renderes
 
   override render() {
@@ -45,5 +43,3 @@ class AlertViewClass extends BaseViewClass<ViewProps, AlertState> {
     this.send.onClose()
   }
 }
-
-export default BaseViewClass.FC(AlertViewClass, AlertEmitter.CLASS_ID)

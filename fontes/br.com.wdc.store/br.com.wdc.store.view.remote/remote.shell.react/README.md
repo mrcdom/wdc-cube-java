@@ -57,19 +57,17 @@ graph TD
 
 ### Lifecycle
 
-1. **Bootstrap** (`index.tsx`): Calls `bridge.configure("~rr:")`, registers all views with `bridge.registerComponents(...)` and renders `bridge.createBrowserView()` inside the Spectrum `<Theme>`
+1. **Bootstrap** (`index.tsx`): Calls `bridge.configure("~rr:")`, registers each view under its emitter (`bridge.register(LoginEmitter, LoginView)`) and renders `bridge.createBrowserView()` inside the Spectrum `<Theme>`
 2. **Connection** (`BrowserView`): On mount, calls `bridge.onStart()`, which opens the WebSocket
 3. **Receiving scopes**: The backend sends serialized scopes over WebSocket → `applyScopes()` updates the `ViewBinding`s → React re-renders
-4. **Sending events**: User actions call the sender the contract generates for the event, through the view's emitter (`this.send.onEnter(userName, password)`, with `send = new LoginEmitter(this)` from `generated/contract/presenter/open/login/LoginScope.ts`), which sets the form data and calls `bridge.submit(vsid, eventId)`, sending the event to the corresponding presenter on the backend over WebSocket
+4. **Sending events**: User actions call the sender the contract generates for the event, through the view's emitter (`this.send.onEnter(userName, password)`, the `LoginEmitter` from `generated/contract/presenter/open/login/LoginScope.ts`, bound to the view), which sets the form data and calls `bridge.submit(vsid, eventId)`, sending the event to the corresponding presenter on the backend over WebSocket
 
 ### View Pattern
 
-Each view is a class that extends `BaseViewClass<Props, Scope>` and is converted into a Functional Component via `BaseViewClass.FC()`:
+Each view is a class that extends `BaseViewClass` of its scope's emitter, registered under that emitter; the bridge makes the function component that draws it:
 
 ```typescript
-class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
-  readonly send = new LoginEmitter(this)
-
+export default class LoginView extends BaseViewClass<LoginEmitter> {
   override render({ className }: ViewProps) {
     const { scope } = this
     // ... rendering based on the scope received from the backend
@@ -81,13 +79,14 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)
+// index.tsx
+bridge.register(LoginEmitter, LoginView)
 ```
 
 - The **scope** (`this.scope`) comes from the backend (presenter); it is not managed locally
-- The scope's type (`LoginState`) and the structures it carries are generated from the presentation's scope (`GenerateViewContract`), with each field's doc
-- **Events** go through the generated emitter (`readonly send = new LoginEmitter(this)`, then `this.send.onEnter(userName, password)`; it reads the view's `vsid` when it sends, and its class holds the `CLASS_ID` the view registers under), which sets the form data (ciphering the values the scope ciphers) and submits the event's code; a view never names a code or a form data name
-- Each view is identified by its **VIEW_ID**, the `CLASS_ID` of the scope it draws on the backend
+- The scope's type (`LoginState`, which the emitter declares as its `state`) and the structures it carries are generated from the presentation's scope (`GenerateViewContract`), with each field's doc
+- **Events** go through the generated emitter (`this.send.onEnter(userName, password)`; it reads the view's `vsid` when it sends, and its class holds the `CLASS_ID` the view registers under), which sets the form data (ciphering the values the scope ciphers) and submits the event's code; a view never names a code or a form data name
+- Each view is registered under its emitter, whose `CLASS_ID` is that of the scope it draws on the backend; a view class registered under another scope's emitter does not compile
 
 ### WebSocket Communication
 

@@ -1,5 +1,16 @@
-import { type BridgeOptions, BROWSER_VSID, ScopeCoordinator } from "wdc-cube-java-remote-bridge"
-import { type IViewFactory, SolidViews, type ViewComponent, componentFactory } from "./SolidViews"
+import type { Component } from "solid-js"
+import {
+  type BridgeOptions,
+  BROWSER_VID,
+  BROWSER_VSID,
+  type BrowserScope,
+  type EmitterClass,
+  ON_ALERT_OK,
+  ScopeCoordinator,
+  type StateOf,
+  type ViewBinding,
+} from "wdc-cube-java-remote-bridge"
+import { type IViewFactory, SolidViews, type ViewProps, componentFactory } from "./SolidViews"
 
 let instance: { coordinator: ScopeCoordinator; views: SolidViews } | null = null
 let configuration: { storageNamespace: string; options: BridgeOptions } = { storageNamespace: "", options: {} }
@@ -76,14 +87,12 @@ const publicApp = new (class {
     views().registerView(viewId, factory)
   }
 
-  registerComponent(Component: ViewComponent) {
-    views().registerView(Component.VIEW_ID, componentFactory(Component))
-  }
-
-  registerComponents(...components: ViewComponent[]) {
-    for (const Component of components) {
-      this.registerComponent(Component)
-    }
+  /**
+   * Registers the component that draws the views of a scope: under its emitter (`CartEmitter`, whose `CLASS_ID` names
+   * them), or under the view id itself for a scope with none.
+   */
+  register(scope: EmitterClass<unknown> | string, View: Component<ViewProps>) {
+    views().registerView(typeof scope === "string" ? scope : scope.CLASS_ID, componentFactory(View))
   }
 
   /**
@@ -101,9 +110,19 @@ const publicApp = new (class {
     return views().createView(BROWSER_VSID)
   }
 
-  /** Binds the calling component to its view's scope: a store read field by field ({@link SolidViews.bindView}). */
-  bindView<T>(vsid: string) {
-    return views().bindView<T>(vsid)
+  /**
+   * Binds the calling component to its view's scope: `scope` is a store read field by field, and `send` the scope's
+   * emitter, bound to the view (`const { scope, send } = bridge.bindView(props, CartEmitter)`). With a vsid alone it
+   * gives the scope, typed by the caller.
+   */
+  bindView<E>(view: { readonly vsid: string }, Emitter: EmitterClass<E>): BoundView<StateOf<E>> & { send: E }
+  bindView<T>(vsid: string): BoundView<T>
+  bindView(view: string | { readonly vsid: string }, Emitter?: EmitterClass<unknown>) {
+    if (typeof view === "string") {
+      return views().bindView(view)
+    }
+    const bound = views().bindView(view.vsid)
+    return { ...bound, send: new Emitter!(view) }
   }
 
   onStart() {
@@ -116,3 +135,17 @@ const publicApp = new (class {
 })()
 
 export default publicApp
+
+/** A view bound to its scope. */
+type BoundView<T> = { scope: T; viewBinding: ViewBinding }
+
+/** The events of the browser's view, which no generated contract holds: the view drawn under it is the page's own. */
+export class BrowserEmitter {
+  static readonly CLASS_ID = BROWSER_VID
+  declare readonly state: BrowserScope
+
+  constructor(private readonly view: { readonly vsid: string }) {}
+
+  /** The alert's OK: a page that stopped reloads. */
+  readonly onAlertOk = () => publicApp.submit(this.view.vsid, ON_ALERT_OK)
+}

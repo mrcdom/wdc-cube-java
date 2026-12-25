@@ -12,7 +12,7 @@ import type { ProductInfo } from "@root/generated/contract/presenter/restricted/
 
 // :: View
 
-class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelState> {
+export default class ProductsPanel extends BaseViewClass<ProductsPanelEmitter> {
   override render({ className }: ViewProps): React.ReactNode {
     const { vsid, scope } = this
 
@@ -31,7 +31,6 @@ class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelState> {
     )
   }
 }
-export default BaseViewClass.FC(ProductPanelClass, ProductsPanelEmitter.CLASS_ID)
 
 // :: Internal - ProductCard
 

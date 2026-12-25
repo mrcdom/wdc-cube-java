@@ -23,9 +23,7 @@ const DefaultProduct: ProductInfo = {
 /** The scope as the server sends it, and the quantity the user picks, kept on it by this view. */
 type ProductViewState = ProductState & { quantity?: number }
 
-class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
-  readonly send = new ProductEmitter(this)
-
+export default class ProductView extends BaseViewClass<ProductEmitter, ProductViewState> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -144,5 +142,3 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
     }
   }
 }
-
-export default BaseViewClass.FC(ProductViewClass, ProductEmitter.CLASS_ID)

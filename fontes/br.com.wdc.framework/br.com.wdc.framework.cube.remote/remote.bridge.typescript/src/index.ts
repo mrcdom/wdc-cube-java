@@ -20,3 +20,4 @@ export {
   TAKEN_OVER_MESSAGE,
 } from "./constants"
 export type { BrowserAlert, BrowserScope, FormMapType } from "./types"
+export type { EmitterClass, StateOf } from "./Emitter"

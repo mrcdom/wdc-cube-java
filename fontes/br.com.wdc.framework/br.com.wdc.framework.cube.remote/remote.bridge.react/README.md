@@ -10,34 +10,48 @@ Consumed by `remote.shell.react` (WDC Store application) and any other React she
 
 ```
 src/
-  index.tsx           # Public entry: bridge, IViewFactory, ViewComponent, ViewProps, BaseViewClass, BasePanelClass,
-                      # and what a shell needs from the protocol (BROWSER_VID, ON_ALERT_OK, ViewBinding, BrowserScope…)
-  Bridge.tsx          # The bridge API: configure, registerComponents, createView, bindView, submit, setFormField…
+  index.tsx           # Public entry: bridge, BrowserEmitter, IViewFactory, ViewProps, BaseViewClass, BasePanelClass,
+                      # and what a shell needs from the protocol (BROWSER_VID, EmitterClass, StateOf, ViewBinding…)
+  Bridge.tsx          # The bridge API: configure, register, createView, bindView, submit, setFormField…
   ReactViews.ts       # Components registered per vid, createView, bindView (hooks): the scope, and the view's
                       # entering and leaving the screen told to the coordinator's collector
   ViewClasses.tsx     # BaseViewClass and BasePanelClass: a view, or a piece of one, as a class
 test/
-  reactViews.test.ts  # A released view can't be bound; one released on screen goes when it leaves it
+  reactViews.test.ts  # A released view can't be bound; one released on screen goes when it leaves it; a view class
+                      # gets its state and its emitter
 ```
 
 ## Integration with a React Shell
 
 ```tsx
-import bridge, { BaseViewClass, type ViewProps } from "wdc-cube-java-remote-bridge-react"
+import bridge, { BaseViewClass, BrowserEmitter, type ViewProps } from "wdc-cube-java-remote-bridge-react"
+import { CartEmitter, CartItemEmitter } from "@root/generated/contract/presenter/restricted/cart/CartScope"
+
+// A view as a class: `scope` is the emitter's state (CartState), `send` the emitter, bound to the view
+export default class CartView extends BaseViewClass<CartEmitter> {
+  override render() {
+    return <button onClick={() => this.send.onBuy()}>{this.scope.total}</button>
+  }
+}
+
+// Or as a function component
+function CartItemView(props: ViewProps) {
+  const { scope, send } = bridge.bindView(props, CartItemEmitter)
+  return <button onClick={() => send.onRemove()}>{scope.name}</button>
+}
 
 // How the bridge is made, before its first use: the namespace isolates this shell's client storage keys ('' by default)
 bridge.configure("~rr:") // optional 2nd argument: { outdatedMessage, takenOverMessage, insecureMessage } — the alerts
-bridge.registerComponents(BrowserView, LoginView, CartView /* , ... the shell's view components */)
-
-// In a view component (registered under the scope's CLASS_ID; vsid is its instance id), firing event 1 of the login:
-bridge.setFormField(vsid, "p.userName", userName)
-bridge.setSecretFormField(vsid, "p.password", password) // ciphered when its request goes out
-bridge.submit(vsid, 1)
+bridge.register(BrowserEmitter, BrowserView)
+bridge.register(CartEmitter, CartView)
+bridge.register(CartItemEmitter, CartItemView)
 ```
 
-The bridge is made on its first use, not on import or `configure`: a module that imports it does nothing where there is no browser, and a `configure` after the first use throws. Each registered component is wrapped in `React.memo`: a parent drawn again does not draw its children again, since each view draws itself when its own scope arrives.
+The bridge is made on its first use, not on import or `configure`: a module that imports it does nothing where there is no browser, and a `configure` after the first use throws.
 
-`bridge.bindView(vsid)` (which `BaseViewClass` calls) binds the calling function component to the scope of its view and draws it again when a new scope arrives. A view the host released has no scope: binding it throws, since its parent drew a view its own scope no longer names. `bridge.isStopped()` tells a view that the browser view's alert is the bridge's own (the page stopped).
+`bridge.register(Emitter, View)` registers a view under its scope's emitter: the generated class whose `CLASS_ID` names the scope's views and whose `state` (a type, no value) is the scope's state. A view class registered under another scope's emitter does not compile. A scope with no generated contract registers under its view id (`bridge.register(viewId, View)`); the browser's view has `BrowserEmitter`, with its alert's OK. Each view is wrapped in `React.memo`: a parent drawn again does not draw its children again, since each view draws itself when its own scope arrives.
+
+`bridge.bindView(props, Emitter)` binds the calling function component to the scope of its view and draws it again when a new scope arrives; it gives the scope's state and the emitter, made once for the view (`bridge.bindView<T>(vsid)` gives the scope alone). A `BaseViewClass` is bound the same way, with the emitter it is registered under. A view the host released has no scope: binding it throws, since its parent drew a view its own scope no longer names. `bridge.isStopped()` tells a view that the browser view's alert is the bridge's own (the page stopped).
 
 ## Tests
 

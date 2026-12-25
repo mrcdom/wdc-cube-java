@@ -2,13 +2,13 @@ import React from "react"
 import * as ReactDOM from "react-dom/client"
 import clsx from "clsx"
 
-import bridge from "./bridge"
+import bridge, { BrowserEmitter } from "./bridge"
 import { Theme } from "./swc"
 import GlobalSel from "./global-sel"
 import { LANGUAGE, t } from "./utils/I18n"
 
 import BrowserView from "./views/browser/BrowserView"
-import SlotView from "./views/SlotView"
+import SlotView, { SLOT_VIEW_ID } from "./views/SlotView"
 import RootView from "./views/RootView"
 import LoginView from "./views/login/LoginView"
 import RestrictedView from "./views/home/HomeView"
@@ -20,6 +20,18 @@ import ProductsPanel from "./views/home/ProductsPanel"
 import PurchasesPanel from "./views/home/PurchasesPanel"
 import ConfirmView from "./views/dialog/ConfirmView"
 import AlertView from "./views/dialog/AlertView"
+import { RootEmitter } from "./generated/contract/presenter/RootScope"
+import { LoginEmitter } from "./generated/contract/presenter/open/login/LoginScope"
+import {
+  HomeEmitter,
+  ProductsPanelEmitter,
+  PurchasesPanelEmitter,
+} from "./generated/contract/presenter/restricted/home/HomeScope"
+import { CartEmitter, CartItemEmitter } from "./generated/contract/presenter/restricted/cart/CartScope"
+import { ReceiptEmitter } from "./generated/contract/presenter/restricted/receipt/ReceiptScope"
+import { ProductEmitter } from "./generated/contract/presenter/restricted/products/ProductScope"
+import { ConfirmEmitter } from "./generated/contract/br/com/wdc/framework/cube/ConfirmScope"
+import { AlertEmitter } from "./generated/contract/br/com/wdc/framework/cube/AlertScope"
 
 document.documentElement.lang = LANGUAGE
 
@@ -29,21 +41,19 @@ bridge.configure("~rr:", {
   insecureMessage: t("connection.insecurePage"),
 })
 
-bridge.registerComponents(
-  BrowserView,
-  SlotView,
-  RootView,
-  LoginView,
-  RestrictedView,
-  CartView,
-  CartItemView,
-  ReceiptView,
-  ProductView,
-  ProductsPanel,
-  PurchasesPanel,
-  ConfirmView,
-  AlertView,
-)
+bridge.register(BrowserEmitter, BrowserView)
+bridge.register(SLOT_VIEW_ID, SlotView)
+bridge.register(RootEmitter, RootView)
+bridge.register(LoginEmitter, LoginView)
+bridge.register(HomeEmitter, RestrictedView)
+bridge.register(CartEmitter, CartView)
+bridge.register(CartItemEmitter, CartItemView)
+bridge.register(ReceiptEmitter, ReceiptView)
+bridge.register(ProductEmitter, ProductView)
+bridge.register(ProductsPanelEmitter, ProductsPanel)
+bridge.register(PurchasesPanelEmitter, PurchasesPanel)
+bridge.register(ConfirmEmitter, ConfirmView)
+bridge.register(AlertEmitter, AlertView)
 
 const domContainer = document.querySelector("#root") as HTMLElement | null
 if (domContainer) {

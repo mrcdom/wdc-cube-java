@@ -3,9 +3,9 @@ import bridge, { type ViewProps, BaseViewClass } from "@root/bridge"
 import GlobalSel from "@root/global-sel"
 import { t, tm } from "@root/utils/I18n"
 import { showErrorToast } from "@root/utils/Toast"
-import { RootEmitter, type RootState } from "@root/generated/contract/presenter/RootScope"
+import { RootEmitter } from "@root/generated/contract/presenter/RootScope"
 
-class RootViewClass extends BaseViewClass<ViewProps, RootState> {
+export default class RootView extends BaseViewClass<RootEmitter> {
   /** The count of the last unexpected error shown. */
   private shownErrorSeq = 0
 
@@ -44,5 +44,3 @@ class RootViewClass extends BaseViewClass<ViewProps, RootState> {
     )
   }
 }
-
-export default BaseViewClass.FC(RootViewClass, RootEmitter.CLASS_ID)

@@ -1,14 +1,21 @@
 import React from "react"
-import type { ViewBinding } from "wdc-cube-java-remote-bridge"
-import app from "./Bridge"
+import type { EmitterClass, StateOf, ViewBinding } from "wdc-cube-java-remote-bridge"
 import type { ViewProps } from "./ReactViews"
 
 const ZERO_DEPS: React.DependencyList = []
 
-/** A view as a class: `FC` turns it into the function component registered under the scope's view id. */
-export abstract class BaseViewClass<P extends ViewProps, S> {
+/** Binds a function component to the scope of a vsid (a hook). */
+export type Bind = (vsid: string) => { scope: unknown; viewBinding: ViewBinding }
+
+/**
+ * A view as a class, for the scope of its emitter `E`: `scope` is its state (`S`, the emitter's own unless the view keeps
+ * more on it), `send` its events. Registered under its emitter (`bridge.register(CartEmitter, CartView)`), which makes
+ * the function component that draws it.
+ */
+export abstract class BaseViewClass<E, S extends StateOf<E> = StateOf<E>, P extends ViewProps = ViewProps> {
   vsid!: string
   scope!: S
+  send!: E
   viewBinding!: ViewBinding
   initialized!: boolean
 
@@ -17,27 +24,36 @@ export abstract class BaseViewClass<P extends ViewProps, S> {
   protected forceUpdate() {
     this.viewBinding.forceUpdate()
   }
+}
 
-  static FC<P extends ViewProps, S>(ctor: new (props: P) => BaseViewClass<P, S>, viewId: string) {
-    const memoFactory = (props: P) => new ctor(props)
-    View.VIEW_ID = viewId
-    return View
+/** A view class for the scope of the emitter `E`. */
+export type ViewClass<E = any> = new (props: any) => BaseViewClass<E, any, any>
 
-    function View(props: P) {
-      const memo = React.useMemo(() => memoFactory(props), ZERO_DEPS)
+/** Whether what is registered is a view class rather than a function component. */
+export function isViewClass(View: unknown): View is ViewClass {
+  return typeof View === "function" && View.prototype instanceof BaseViewClass
+}
 
-      const { scope, viewBinding } = app.bindView<S>(props.vsid)
-      memo.vsid = props.vsid
-      memo.scope = scope
-      memo.viewBinding = viewBinding
+/** The function component that draws a view class, bound with its emitter. */
+export function classComponent(ctor: ViewClass, Emitter: EmitterClass<unknown>, bind: Bind) {
+  return function View(props: ViewProps) {
+    const memo = React.useMemo(() => {
+      const view = new ctor(props)
+      view.send = new Emitter(view)
+      return view
+    }, ZERO_DEPS)
 
-      if (memo.initialized) {
-        return memo.render(props, false)
-      }
+    const { scope, viewBinding } = bind(props.vsid)
+    memo.vsid = props.vsid
+    memo.scope = scope as never
+    memo.viewBinding = viewBinding
 
-      memo.initialized = true
-      return memo.render(props, true)
+    if (memo.initialized) {
+      return memo.render(props, false)
     }
+
+    memo.initialized = true
+    return memo.render(props, true)
   }
 }
 
