@@ -134,7 +134,7 @@ graph TD
 | Module | Description |
 |--------|-----------|
 | **view.remote** | Remote view via the browser — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.remote/README.md) |
-| **view.remote / remote.shell.react** | SPA in React 19 + TypeScript + Spectrum Web Components (`@swc-react`), bundled with Parcel. Bidirectional WebSocket communication, reconnection management, client-side security |
+| **view.remote / remote.shell.react** | SPA in React 19 + TypeScript + Spectrum Web Components (`@swc-react`), bundled with Vite. Bidirectional WebSocket communication, reconnection management, client-side security |
 | **view.remote / remote.shell.flutter** | Flutter 3 + Material Design for iOS, Android, Desktop (macOS) and Web. Bidirectional WebSocket communication, same protocol as React — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/README.md) |
 | **view.remote / remote.shell.teavm** | TeaVM frontend that communicates with the server over WebSocket |
 | **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~41 MB) |
@@ -423,7 +423,7 @@ Each presenter has a serializable **Scope** that is sent to the frontend over We
 | Tests | JUnit | 4.13.2 |
 | Frontend | React | 19 |
 | UI Components | Spectrum Web Components (`@swc-react`) | 1.12 |
-| Bundler | Parcel | 2.13.3 |
+| Bundler | Vite | 8.4 |
 | Language (frontend) | TypeScript | ES2024 |
 
 ## License

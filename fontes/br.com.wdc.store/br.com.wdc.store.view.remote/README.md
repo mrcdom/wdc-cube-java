@@ -115,7 +115,7 @@ Generic pieces, in framework `remote.backend` (`br.com.wdc.framework.cube.remote
 | `RemoteDispatcher` | The protocol's socket side, with no transport (handshake, refusals, session making) |
 | `javalin/DispatcherController` (`remote.backend.javalin`) | WebSocket endpoint `/dispatcher/{id}`, which hands each socket to the `RemoteDispatcher` |
 
-### remote.shell.react (Node.js — Parcel)
+### remote.shell.react (Node.js — Vite)
 
 Thin client that acts as the rendering surface in the browser:
 
@@ -123,7 +123,7 @@ Thin client that acts as the rendering surface in the browser:
 - Bidirectional **WebSocket** for communication with the host
 - **No business logic** — each view renders the received scope and emits interaction events
 - **Independent views** — each component is self-sufficient, with no coupling between views
-- Built with **Parcel 2.13** — output in `work/frontend/remote.shell.react/`, served by the backend
+- Built with **Vite 8** — output in `work/frontend/remote.shell.react/`, served by the backend
 
 ### remote.shell.teavm (Maven — TeaVM)
 
@@ -264,7 +264,7 @@ File `work/config/application.toml`:
 
 ```bash
 cd remote.shell.react
-pnpm run watch  # Parcel in watch mode, output in work/frontend/remote.shell.react
+pnpm run watch  # Vite in watch mode, output in work/frontend/remote.shell.react
 ```
 
 ## Virtual Threads

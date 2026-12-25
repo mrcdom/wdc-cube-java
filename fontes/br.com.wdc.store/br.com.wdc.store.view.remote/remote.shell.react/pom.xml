@@ -15,7 +15,7 @@
     <packaging>pom</packaging>
 
     <name>WDC Store View Remote - React Frontend</name>
-    <description>React 19 + TypeScript + MUI frontend (Parcel bundler)</description>
+    <description>React 19 + TypeScript + Spectrum Web Components frontend (Vite bundler)</description>
 
     <build>
         <plugins>

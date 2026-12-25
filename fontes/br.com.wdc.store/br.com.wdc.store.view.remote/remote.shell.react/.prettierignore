@@ -1,5 +1,5 @@
 node_modules
-.parcel-cache
+node_modules/.vite
 dist
 build
 work

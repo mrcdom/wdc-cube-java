@@ -57,6 +57,11 @@ jobs:
         working-directory: fontes
         run: xvfb-run -a mvn clean install
 
+      # tsc checks the types, which the bundler and the test runner do not
+      - name: TypeScript type check
+        working-directory: fontes
+        run: pnpm -r --if-present typecheck
+
       - name: React tests
         working-directory: fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.react
         run: pnpm test

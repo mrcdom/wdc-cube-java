@@ -1,5 +1,7 @@
 {
   "compilerOptions": {
+    "skipLibCheck": true,
+    "strict": true,
     "target": "ES2024",
     "lib": ["ES2024", "DOM"],
     "moduleResolution": "bundler",
@@ -7,7 +9,7 @@
     "experimentalDecorators": true,
     "isolatedModules": true,
     //"jsxImportSource": "preact"
-    // the same aliases as Parcel's (package.json): the bridge from its sources, with the shell's React types
+    // the same aliases as Vite's (vite.config.mts): the bridge from its sources, with the shell's React types
     "paths": {
       "@root/*": ["./src/scripts/*"],
       "wdc-cube-java-remote-bridge": [

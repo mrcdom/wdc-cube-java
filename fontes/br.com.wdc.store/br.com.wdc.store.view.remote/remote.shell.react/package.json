@@ -7,40 +7,23 @@
     "url": "https://github.com/mrcdom/wdc-cube-java.git",
     "directory": "fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.react"
   },
-  "source": "src/index.html",
-  "targets": {
-    "default": {
-      "distDir": "../../../../work/frontend/remote.shell.react"
-    }
-  },
-  "alias": {
-    "@root/*": "./src/scripts/$1",
-    "wdc-cube-java-remote-bridge": "../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.typescript/src/index.ts",
-    "wdc-cube-java-remote-bridge-react": "../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react/src/index.tsx",
-    "react": "./node_modules/react",
-    "react-dom": "./node_modules/react-dom",
-    "universal-cookie": "./node_modules/universal-cookie"
-  },
   "scripts": {
-    "clean": "rm -rf .parcel-cache ../../../../work/frontend/remote.shell.react",
-    "copy-context": "mkdir -p ../../../../work/frontend/remote.shell.react && cp context.html ../../../../work/frontend/remote.shell.react/context.html",
-    "inject-externals": "node scripts/inject-externals.js",
-    "start": "node scripts/watch.js",
-    "watch": "node scripts/watch.js",
-    "watch:clean": "pnpm run clean && node scripts/watch.js",
-    "build": "parcel build --public-url ./ --cache-dir .parcel-cache && pnpm run inject-externals && pnpm run copy-context",
-    "build:clean": "pnpm run clean && parcel build --public-url ./ --cache-dir .parcel-cache && pnpm run inject-externals && pnpm run copy-context",
+    "clean": "rm -rf ../../../../work/frontend/remote.shell.react",
+    "watch": "vite build --watch",
+    "build": "vite build",
+    "build:clean": "pnpm run clean && vite build",
+    "typecheck": "tsc --noEmit -p .",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@parcel/transformer-sass": "^2.16.4",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.2",
-    "parcel": "^2.13.3",
     "prettier": "^3.8.2",
-    "process": "^0.11.10"
+    "sass": "2.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   },
   "dependencies": {
     "@spectrum-web-components/theme": "^1.12.1",

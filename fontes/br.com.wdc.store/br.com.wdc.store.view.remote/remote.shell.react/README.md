@@ -10,8 +10,8 @@ SPA frontend for the WDC Store system, built with **React 19**, **TypeScript** a
 | TypeScript                           | ES2024  | Static typing             |
 | Spectrum Web Components (@swc-react) | 1.12    | Visual components         |
 | Bootstrap Icons                      | 1.11.3  | Icons (`bi bi-*` classes) |
-| Sass (@parcel/transformer-sass)      | 2.16    | View stylesheets          |
-| Parcel                               | 2.13.3  | Bundler                   |
+| Sass                                 | 2.3     | View stylesheets          |
+| Vite                                 | 8.4     | Bundler                   |
 | Prettier                             | 3.8.2   | Code formatting           |
 
 The protocol client (coordinator, WebSocket, crypto, storage) is the framework module `remote.bridge.typescript` (`wdc-cube-java-remote-bridge`), and its React side (the `bridge` API, `BaseViewClass`, `BasePanelClass`) is `remote.bridge.react` (`wdc-cube-java-remote-bridge-react`); both are taken from their sources, through aliases of the same names.
@@ -107,7 +107,7 @@ The `@root/*` alias maps to `./src/scripts/*`:
 import bridge, { BaseViewClass } from "@root/bridge"
 ```
 
-Configured in `package.json` (Parcel) and `tsconfig.json` (TypeScript/IDE).
+Configured in `vite.config.mts` (Vite) and `tsconfig.json` (TypeScript/IDE).
 
 ## Build Output
 
@@ -117,7 +117,7 @@ The compiled assets are generated into:
 work/frontend/remote.shell.react/
 ```
 
-The backend serves that folder (plus the copied `context.html`) at `/remote.shell.react/`.
+The backend serves that folder (with `context.html`, copied from `public/`) at `/remote.shell.react/`.
 
 ## Commands
 
@@ -125,11 +125,14 @@ The backend serves that folder (plus the copied `context.html`) at `/remote.shel
 # Install dependencies
 pnpm install
 
-# Development (watch mode; re-injects externals after each rebuild)
+# Development (watch mode)
 pnpm run watch
 
 # Production build
 pnpm run build
+
+# Type check (the bundler does not check types)
+pnpm run typecheck
 
 # Format code
 pnpm run format
