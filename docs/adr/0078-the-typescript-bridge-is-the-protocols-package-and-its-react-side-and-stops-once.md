@@ -1,7 +1,7 @@
 # 0078. The TypeScript bridge is the protocol's package and its React side, and it stops once
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; its package names replaced by [0099](0099-the-typescript-bridge-has-a-solid-side-and-its-packages-are-named-for-this-port.md)
 
 ## Context
 

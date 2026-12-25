@@ -4,11 +4,11 @@ import bridge, { type ViewProps, BaseViewClass } from "@root/bridge"
 import HeaderPanel from "./HeaderPanel"
 import Sel from "./home-sel"
 import { t, tm } from "@root/utils/I18n"
-import { HomeEmitter, type HomeState } from "@root/generated/contract/presenter/restricted/home/HomeScope"
+import { HomeEmitter } from "@root/generated/contract/presenter/restricted/home/HomeScope"
 
 // :: View
 
-class HomeViewClass extends BaseViewClass<ViewProps, HomeState> {
+export default class HomeView extends BaseViewClass<HomeEmitter> {
   private showingProducts = true
 
   // :: Renderes
@@ -100,5 +100,3 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeState> {
     this.forceUpdate()
   }
 }
-
-export default BaseViewClass.FC(HomeViewClass, HomeEmitter.CLASS_ID)

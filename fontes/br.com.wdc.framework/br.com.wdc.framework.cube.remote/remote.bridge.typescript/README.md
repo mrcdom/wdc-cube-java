@@ -1,8 +1,8 @@
 # remote.bridge.typescript
 
-TypeScript client of the **Remote Cube MVP** Host/Shell protocol, with no UI technology (npm package `wdc-cube-remote-bridge`). It runs in the browser: connects to `remote.host` over WebSocket, agrees on each connection's key with the host (remote protocol version 2: ephemeral ECDH P-256 + HKDF-SHA256 → AES-256-GCM), keeps the scopes the host publishes (each presenter's view state, serialized), sends the views' events and keeps the page's storage.
+TypeScript client of the **Remote Cube MVP** Host/Shell protocol, with no UI technology (npm package `wdc-cube-java-remote-bridge`). It runs in the browser: connects to `remote.host` over WebSocket, agrees on each connection's key with the host (remote protocol version 2: ephemeral ECDH P-256 + HKDF-SHA256 → AES-256-GCM), keeps the scopes the host publishes (each presenter's view state, serialized), sends the views' events and keeps the page's storage.
 
-A technology binding draws the views: [`remote.bridge.react`](../remote.bridge.react/README.md) (`wdc-cube-remote-bridge-react`) is the React one. It is the TypeScript counterpart of the Java (`remote.bridge.java`) and TeaVM (`remote.bridge.teavm`) bridges.
+A technology binding draws the views: [`remote.bridge.react`](../remote.bridge.react/README.md) (`wdc-cube-java-remote-bridge-react`) is the React one, [`remote.bridge.solid`](../remote.bridge.solid/README.md) (`wdc-cube-java-remote-bridge-solid`) the Solid one. It is the TypeScript counterpart of the Java (`remote.bridge.java`) and TeaVM (`remote.bridge.teavm`) bridges.
 
 > `packaging=pom` module — contains only TypeScript source code; it produces no JAR.
 
@@ -33,6 +33,7 @@ src/
     LangUtils.ts              # General utilities
 test/
   conformance.test.ts         # Runs ../conformance/client/*.json against the bridge (fake WebSocket as the host)
+  ClientRunner.ts             # Runs one fixture's steps; the Solid side runs a fixture through it with views on screen
   FixtureMatcher.ts           # The fixtures' matching rules (conformance/README.md → Matching)
   remoteHost.ts               # The host's end for the tests: fake WebSocket, Node's crypto
   browserGlobals.ts           # The browser globals the bridge reads, for running it in Node (a fake tab history too)
@@ -46,7 +47,7 @@ test/
 A technology binding makes one `ScopeCoordinator` per page, draws each view from its binding, and tells the collector when a view enters and leaves the screen:
 
 ```ts
-import { ScopeCoordinator } from "wdc-cube-remote-bridge"
+import { ScopeCoordinator } from "wdc-cube-java-remote-bridge"
 
 // the prefix of this page's keys in the browser's storage ('' by default); the alerts in the user's language
 const coordinator = new ScopeCoordinator("~rr:", { outdatedMessage, takenOverMessage, insecureMessage })

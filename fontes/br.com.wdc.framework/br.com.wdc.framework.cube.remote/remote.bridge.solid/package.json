@@ -1,0 +1,24 @@
+{
+  "name": "wdc-cube-java-remote-bridge-solid",
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": "Marcelo Domingos <WeDoCode Consultoria LTDA>",
+  "source": "src/index.ts",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "wdc-cube-java-remote-bridge": "file:../remote.bridge.typescript"
+  },
+  "peerDependencies": {
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.2",
+    "solid-js": "2.0.5",
+    "vitest": "5.1.0"
+  }
+}

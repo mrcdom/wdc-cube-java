@@ -7,8 +7,16 @@
     "experimentalDecorators": true,
     "isolatedModules": true,
     //"jsxImportSource": "preact"
+    // the same aliases as Parcel's (package.json): the bridge from its sources, with the shell's React types
     "paths": {
-      "@root/*": ["./src/scripts/*"]
+      "@root/*": ["./src/scripts/*"],
+      "wdc-cube-java-remote-bridge": [
+        "../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.typescript/src/index.ts"
+      ],
+      "wdc-cube-java-remote-bridge-react": [
+        "../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.react/src/index.tsx"
+      ],
+      "react": ["./node_modules/@types/react"]
     }
   }
 }

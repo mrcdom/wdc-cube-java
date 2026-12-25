@@ -83,7 +83,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) | A released presenter runs and asks nothing more, and a scope declares its rows and its silent events | Accepted |
 | [0076](0076-the-application-says-what-outlives-its-connection-and-the-host-writes-nothing-before-a-session-is-made.md) | The application says what outlives its connection, and the host writes nothing before a session is made | Accepted |
 | [0077](0077-a-renewal-stores-what-it-read-and-every-failure-of-the-api-has-its-body.md) | A renewal stores what it read, and every failure of the API has its body | Accepted |
-| [0078](0078-the-typescript-bridge-is-the-protocols-package-and-its-react-side-and-stops-once.md) | The TypeScript bridge is the protocol's package and its React side, and it stops once | Accepted |
+| [0078](0078-the-typescript-bridge-is-the-protocols-package-and-its-react-side-and-stops-once.md) | The TypeScript bridge is the protocol's package and its React side, and it stops once | Accepted; names replaced by 0099 |
 | [0079](0079-the-application-keeps-the-sessions-cycle-and-the-seed-writes-where-it-was-sent.md) | The application keeps the session's cycle, and the seed writes where it was sent | Accepted |
 | [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) | A scope dispatches its events, and only who publishes the address writes it | Accepted |
 | [0081](0081-the-remote-channel-holds-to-what-it-promises.md) | The remote channel holds to what it promises | Accepted |
@@ -104,5 +104,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0096](0096-a-schema-description-ends-without-a-period-and-a-number-is-read-without-the-space-around-it.md) | A schema description ends without a period, and a number is read without the space around it | Accepted; amends 0094 |
 | [0097](0097-the-guard-of-a-delete-reads-the-criterias-own-fields.md) | The guard of a delete reads the criteria's own fields | Accepted; amends 0095 |
 | [0098](0098-a-child-presenter-takes-care-of-a-segment-with-state-of-its-own.md) | A child presenter takes care of a segment with state of its own | Accepted |
+| [0099](0099-the-typescript-bridge-has-a-solid-side-and-its-packages-are-named-for-this-port.md) | The TypeScript bridge has a Solid side, and its packages are named for this port | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

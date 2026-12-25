@@ -1,17 +1,15 @@
 import React from "react"
 import clsx from "clsx"
-import { type ViewProps, BaseViewClass } from "@root/bridge"
+import { BaseViewClass } from "@root/bridge"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import Sel from "./cart-sel"
-import { CartItemEmitter, type CartItemState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
+import { CartItemEmitter } from "@root/generated/contract/presenter/restricted/cart/CartScope"
 
 // :: View
 
 /** A row of the cart: a view of its own, whose actions are the row's — no product id goes back. */
-class CartItemViewClass extends BaseViewClass<ViewProps, CartItemState> {
-  readonly send = new CartItemEmitter(this)
-
+export default class CartItemView extends BaseViewClass<CartItemEmitter> {
   override render() {
     const { scope } = this
     const price = scope.price ?? 0
@@ -61,5 +59,3 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemState> {
     this.send.onRemove()
   }
 }
-
-export default BaseViewClass.FC(CartItemViewClass, CartItemEmitter.CLASS_ID)

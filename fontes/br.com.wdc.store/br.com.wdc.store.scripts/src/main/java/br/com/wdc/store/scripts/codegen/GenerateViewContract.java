@@ -602,7 +602,9 @@ public final class GenerateViewContract {
             out.append("}\n");
             out.append("\n/** Sends the events of ").append(scope.name()).append(" for the view it is bound to. */\n");
             out.append("export class ").append(scope.emitterName()).append(" {\n");
-            out.append("  static readonly CLASS_ID = \"").append(scope.classId()).append("\"\n\n");
+            out.append("  static readonly CLASS_ID = \"").append(scope.classId()).append("\"\n");
+            out.append("  /** The state of the scope it sends for: a type the bridge reads, with no value. */\n");
+            out.append("  declare readonly state: ").append(scope.stateName()).append("\n\n");
             out.append("  /** @param view the view whose scope the events go to; its vsid is read at each send */\n");
             out.append("  constructor(private readonly view: { readonly vsid: string }) {}\n");
             for (var event : scope.events()) {

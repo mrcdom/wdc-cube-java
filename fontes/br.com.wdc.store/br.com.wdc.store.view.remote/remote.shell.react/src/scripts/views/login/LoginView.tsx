@@ -4,13 +4,11 @@ import { type ViewProps, BaseViewClass } from "@root/bridge"
 import { Button, FieldLabel, Textfield } from "@root/swc"
 import { t, tm } from "@root/utils/I18n"
 import Sel from "./login-sel"
-import { LoginEmitter, type LoginState } from "@root/generated/contract/presenter/open/login/LoginScope"
+import { LoginEmitter } from "@root/generated/contract/presenter/open/login/LoginScope"
 
 // :: View
 
-class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
-  readonly send = new LoginEmitter(this)
-
+export default class LoginView extends BaseViewClass<LoginEmitter> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
@@ -178,5 +176,3 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
     passEl.value = ""
   }
 }
-
-export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)

@@ -35,8 +35,9 @@ graph LR
 | `remote.backend` | Java 21 | Server — `RemoteDispatcher` (the socket side, transport-free), `RemoteApplication`, `RemoteApplicationSupport`, `ScopeSerializer` |
 | `remote.backend.javalin` | Java 21 | The host's routes for Javalin — `DispatcherController` (WebSocket), `SessionInitController`, `IndexHtmlController`, `RemoteHostModule` |
 | `remote.bridge.java` | Java 21 | Java bridge (fat client) — `HostClient`, `HostClientSession`, `AbstractPresenterClient`, protocol 2 handshake (ECDH P-256, AES-GCM); used by `remote.shell.probe` and `remote.shell.swt` |
-| `remote.bridge.typescript` | TypeScript | Thin-client bridge with no UI technology (npm `wdc-cube-remote-bridge`) — `ScopeCoordinator`, reconnection, data security, view GC |
-| `remote.bridge.react` | TypeScript/React | Its React side (npm `wdc-cube-remote-bridge-react`) — the `bridge` API, `bindView`, `BaseViewClass`/`BasePanelClass` |
+| `remote.bridge.typescript` | TypeScript | Thin-client bridge with no UI technology (npm `wdc-cube-java-remote-bridge`) — `ScopeCoordinator`, reconnection, data security, view GC |
+| `remote.bridge.react` | TypeScript/React | Its React side (npm `wdc-cube-java-remote-bridge-react`) — the `bridge` API, `bindView`, `BaseViewClass`/`BasePanelClass` |
+| `remote.bridge.solid` | TypeScript/Solid | Its Solid side (npm `wdc-cube-java-remote-bridge-solid`) — the same `bridge` API, `bindView` returning a store read field by field |
 | `remote.bridge.teavm` | Java (TeaVM) | TeaVM thin-client bridge — same logic as React, compiled to JavaScript via TeaVM |
 | `remote.bridge.flutter` | Dart/Flutter | Flutter thin-client bridge — `ScopeCoordinator`, `BaseView`/`BaseViewState`, reconnection, data security, view GC; used by the Flutter shells |
 
@@ -61,7 +62,7 @@ Main server-side classes:
 
 ## remote.bridge.typescript
 
-TypeScript module that runs in the browser, with no UI technology (`remote.bridge.react` is its React side):
+TypeScript module that runs in the browser, with no UI technology (`remote.bridge.react` is its React side, `remote.bridge.solid` its Solid side):
 
 | File | Responsibility |
 |------|----------------|
