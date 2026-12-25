@@ -320,6 +320,24 @@ test("what is held when the session is refused (4001) is applied, and the connec
   expect(app.isConnected).toBe(false)
 })
 
+test("a refused session (4001) ends the page's busy state, as any other ending of the connection does", async () => {
+  const reload = vi.fn()
+  vi.stubGlobal("location", { ...globalThis.location, reload, hash: "" })
+  const app = newApp()
+  app.onStart()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, socket)
+  await waitFor(() => sentAfterHandshake(socket).length > 0)
+  const browser = () => app.viewMap.get("7b32e816a191:0")?.getScope() as Record<string, unknown>
+
+  app.submit("aaaaaaaaaaaa:1", 3) // a request of the user's, never answered: the page shows it is busy
+  await waitFor(() => browser().submitting === true, 2000)
+
+  socket.hostClose(4001)
+  expect(reload).toHaveBeenCalledTimes(1)
+  expect(browser().submitting).toBe(false)
+})
+
 test("a plain scope's key with the prefix the secure scope is kept under is refused; the secure scope takes it", () => {
   const app = newApp()
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {})

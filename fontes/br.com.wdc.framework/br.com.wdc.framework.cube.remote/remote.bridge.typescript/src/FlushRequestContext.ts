@@ -315,6 +315,8 @@ export class FlushRequestContext {
         this.releaseHeldLater(this.held)
         this.stopKeepAliveChecks()
         this.userRequestIds.clear()
+        this.stepAddressShown = false
+        this.stopSubmitting()
         return
       }
       if (event.code === CLOSE_UNSUPPORTED_PROTOCOL) {
