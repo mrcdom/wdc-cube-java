@@ -43,6 +43,7 @@
     "process": "^0.11.10"
   },
   "dependencies": {
+    "@spectrum-web-components/theme": "^1.12.1",
     "@swc-react/action-button": "^1.12.1",
     "@swc-react/button": "^1.12.1",
     "@swc-react/divider": "^1.12.1",

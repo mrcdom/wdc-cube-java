@@ -281,6 +281,9 @@ importers:
 
   br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.react:
     dependencies:
+      '@spectrum-web-components/theme':
+        specifier: ^1.12.1
+        version: 1.12.1
       '@swc-react/action-button':
         specifier: ^1.12.1
         version: 1.12.1(@types/react@19.0.3)
