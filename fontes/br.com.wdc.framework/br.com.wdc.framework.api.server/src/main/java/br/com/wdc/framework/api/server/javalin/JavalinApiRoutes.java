@@ -44,7 +44,9 @@ public final class JavalinApiRoutes {
     }
 
     /**
-     * Publishes the actions at {@code <prefix>/api}.
+     * Publishes the actions at {@code <prefix>/api}. A path under it that no action has is answered here, with the API's
+     * failure body, and the web server takes the first route that matches: another route under {@code <prefix>/api}
+     * is registered before this one.
      *
      * @param prefix     {@code ""} or a frontend context ({@code /react})
      * @param registry   a registry that has started ({@link ApiRegistry#requireExactly})

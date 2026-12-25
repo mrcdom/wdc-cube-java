@@ -197,14 +197,15 @@ public class BackendServer {
         ImageController.configure(config);
         WebCacheController.configure(config);
 
+        // Remote host: WebSocket dispatcher + session cookies. Before the API: its session id route is under /api, and
+        // the web server takes the first route that matches, where the API answers every path no action has
+        RemoteHostBootstrap.configure(config, trustedProxies);
+
         // The store's actions over REST (teavm.web, the SWT remote shell, any other client)
         businessContext.configureApi(config, "");
 
         // Landing page: lists available frontend contexts
         LandingPageController.configure(config);
-
-        // Remote host: WebSocket dispatcher + session cookies
-        RemoteHostBootstrap.configure(config, trustedProxies);
 
         // The mesh between instances (cluster.peers): its route, and the remote view sessions it tells
         businessContext.configureCluster(config, cleanUp);
