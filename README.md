@@ -148,7 +148,7 @@ graph TD
 - **Java 25** (LTS)
   - **Temurin 25** or **Microsoft JDK 25** — recommended
 - **Maven 3.9+**
-- **Node.js 20+** and **npm** (for the React frontend)
+- **Node.js 24+** and **pnpm** (the TypeScript projects are one pnpm workspace; `corepack enable` gives the version `fontes/package.json` pins)
 - **Flutter 3.x** (for the Flutter frontend — mobile/desktop/web)
 
 ## Build
@@ -191,7 +191,7 @@ without Flutter on the PATH, the other three are still generated.
 
 | Target | Module | Tool | Destination |
 |------|--------|-----------|---------|
-| `react` | `view.remote/remote.shell.react` | Node 20+ / npm | `work/frontend/remote.shell.react` |
+| `react` | `view.remote/remote.shell.react` | Node 24+ / pnpm | `work/frontend/remote.shell.react` |
 | `flutter` | `view.remote/remote.shell.flutter/flutter.web` | Flutter 3.x | `work/frontend/remote.shell.flutter` |
 | `teavm.shell` | `view.remote/remote.shell.teavm` | Maven + `JAVA25_HOME` | `work/frontend/remote.shell.teavm` |
 | `teavm.web` | `view.teavm/teavm.web` | Maven + `JAVA25_HOME` | `work/frontend/teavm.web` |
@@ -199,7 +199,7 @@ without Flutter on the PATH, the other three are still generated.
 `work/frontend/openapi` is a static page — it has no build. It is the API's interactive documentation (Swagger UI over the `/openapi.json` the backend publishes): the bar at the top signs in with SCRAM, shows the access token, to copy for `curl` or any other client (`Copy as header` gives the whole `Authorization: Bearer …` line), and renews it a minute before it expires; Swagger UI's calls carry it.
 
 For development, each module also has its own watch mode
-(`npm run watch` in React, `watch.sh` in the two TeaVM modules and in `flutter.web`), which
+(`pnpm run watch` in React, `watch.sh` in the two TeaVM modules and in `flutter.web`), which
 recompiles without going through this script.
 
 ### Frontend (Flutter — mobile/desktop)

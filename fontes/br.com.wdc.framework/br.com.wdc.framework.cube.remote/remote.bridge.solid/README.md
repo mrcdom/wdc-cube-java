@@ -59,14 +59,13 @@ The bridge is made on its first use, not on import or `configure`: a module that
 
 ## Consuming it from sources
 
-An application that takes the bridge from its sources aliases the two packages to their entries — `wdc-cube-java-remote-bridge` → `../remote.bridge.typescript/src/index.ts`, `wdc-cube-java-remote-bridge-solid` → `src/index.ts` — and gives this package's imports (`solid-js`, the protocol's `@noble/*`) its own resolution: `solid-js` must be the application's one copy, and the protocol's dependencies come from `remote.bridge.typescript/node_modules` (`npm ci` there first). Its Solid compiler handles the application's JSX; this package has none.
+An application that takes the bridge from its sources aliases the two packages to their entries — `wdc-cube-java-remote-bridge` → `../remote.bridge.typescript/src/index.ts`, `wdc-cube-java-remote-bridge-solid` → `src/index.ts` — and gives this package's imports (`solid-js`, the protocol's `@noble/*`) its own resolution: `solid-js` must be the application's one copy, and the protocol's dependencies come from `remote.bridge.typescript/node_modules` (the workspace's install fills it). Its Solid compiler handles the application's JSX; this package has none.
 
 ## Tests
 
-The package links the protocol's (`file:../remote.bridge.typescript`): install that one first.
+The package links the protocol's (`workspace:*`); the workspace's install fills both.
 
 ```bash
-(cd ../remote.bridge.typescript && npm ci)
-npm ci
-npm test        # Vitest, Solid's reactive core with no DOM (the client build: under Node, solid-js resolves to its server one)
+pnpm install
+pnpm test       # Vitest, Solid's reactive core with no DOM (the client build: under Node, solid-js resolves to its server one)
 ```

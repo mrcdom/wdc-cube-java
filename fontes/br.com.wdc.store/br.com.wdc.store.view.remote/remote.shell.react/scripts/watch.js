@@ -23,7 +23,7 @@ try {
 }
 
 // Start parcel watch
-const parcel = spawn("npx", ["parcel", "watch", "--public-url", "./"], {
+const parcel = spawn("pnpm", ["exec", "parcel", "watch", "--public-url", "./", "--cache-dir", ".parcel-cache"], {
   stdio: "inherit",
   cwd: rootDir,
   shell: true,

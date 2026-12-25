@@ -52,7 +52,7 @@ A navigation's message that says more is coming — `uri` with `"pending": true`
 
 ### Plain HTTP (non-secure context)
 
-`crypto.subtle` exists only over HTTPS or on `localhost`. Elsewhere, `WebCrypto` uses the global `wdcCryptoFallback` — P-256 ECDH, HKDF-SHA256 and AES-256-GCM from @noble, with identical parameters — which the page must load before the app. The WDC Store remote shell ships it as `js/crypto-compat.js` (source and build in `remote.shell.teavm`: `src/main/js/crypto-compat.mjs`, `npm run build:crypto-compat`, checked by `npm run test:crypto-compat`). `EncryptedLocalStorage` has no fallback: without `crypto.subtle` its values live in memory only.
+`crypto.subtle` exists only over HTTPS or on `localhost`. Elsewhere, `WebCrypto` uses the global `wdcCryptoFallback` — P-256 ECDH, HKDF-SHA256 and AES-256-GCM from @noble, with identical parameters — which the page must load before the app. The WDC Store remote shell ships it as `js/crypto-compat.js` (source and build in `remote.shell.teavm`: `src/main/js/crypto-compat.mjs`, `pnpm run build:crypto-compat`, checked by `pnpm run test:crypto-compat`). `EncryptedLocalStorage` has no fallback: without `crypto.subtle` its values live in memory only.
 
 ## Dependencies
 

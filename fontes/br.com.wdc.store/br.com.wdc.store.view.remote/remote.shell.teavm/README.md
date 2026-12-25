@@ -57,7 +57,7 @@ graph TD
     buildsh["build.sh<br/><small>Module build (TeaVM → JS)</small>"]
     watchsh["watch.sh<br/><small>Automatic rebuild on detected changes</small>"]
     pom["pom.xml<br/><small>Maven + TeaVM and Sass plugins</small>"]
-    pkg["package.json<br/><small>Builds js/crypto-compat.js and js/swc-elements.js (npm, esbuild)</small>"]
+    pkg["package.json<br/><small>Builds js/crypto-compat.js and js/swc-elements.js (pnpm, esbuild)</small>"]
     docs["docs/<br/><small>GUIDE_NEW_VIEW.md, screenshots</small>"]
     srcMain["src/main/"]
     java["java/.../shell/teavm/"]
@@ -192,7 +192,7 @@ graph TD
     js["js/"]
     appJs["app.js<br/><small>Java compiled to JavaScript</small>"]
     compatJs["crypto-compat.js<br/><small>Crypto fallback for plain HTTP</small>"]
-    swcJs["swc-elements.js<br/><small>The Spectrum Web Components, one self-contained file (build.sh: npm run build:swc)</small>"]
+    swcJs["swc-elements.js<br/><small>The Spectrum Web Components, one self-contained file (build.sh: pnpm run build:swc)</small>"]
 
     root --> index
     root --> context
@@ -208,9 +208,9 @@ graph TD
 Each connection agrees on its own key with the host (remote protocol version 2: P-256 ECDH, HKDF-SHA256, AES-256-GCM; see the [bridge README](../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.teavm/README.md#protocol-version-2)). Over plain HTTP outside `localhost` the browser has no `crypto.subtle`, so `index.html` loads `js/crypto-compat.js`, which defines `wdcCryptoFallback` with the same primitives from @noble. The bundle is committed; the Maven build only copies it. To rebuild or check it (Node, from this module):
 
 ```bash
-npm install
-npm run build:crypto-compat   # src/main/js/crypto-compat.mjs → src/main/webapp/js/crypto-compat.js
-npm run test:crypto-compat    # RFC 5869 HKDF vector, ECDH agreement and AES-GCM against Web Crypto, tamper refusal
+pnpm install
+pnpm run build:crypto-compat  # src/main/js/crypto-compat.mjs → src/main/webapp/js/crypto-compat.js
+pnpm run test:crypto-compat   # RFC 5869 HKDF vector, ECDH agreement and AES-GCM against Web Crypto, tamper refusal
 ```
 
 If the host refuses the protocol version (`unsupported-protocol`, close `4002`), the page does not reconnect: `BrowserView` shows "This page is out of date. Reload it to continue.", and its OK reloads the page.
