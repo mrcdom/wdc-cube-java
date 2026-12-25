@@ -17,6 +17,7 @@ import br.com.wdc.store.api.product.ProductPriceUpdate;
 import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
+import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.ApiErrorMessages;
 import br.com.wdc.store.presentation.StoreApplication;
@@ -35,8 +36,13 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
 
     // :: Internal Instance Fields
 
-    /** The image being sent: read from the client and saved off the turn of the actions, answered in a turn of its own. */
-    private final Delivery<ProductImageUpdate> imageUpload = delivery(this::imageReplaced, this::imageRefused);
+    /**
+     * The image being sent: read from the client and saved off the turn of the actions, answered in a turn of its own;
+     * it reports each step it reaches.
+     */
+    private final Delivery.Reporting<ProductImageUpdate, Message> imageUpload = delivery(this::imageReplaced,
+            this::imageRefused)
+            .reporting(this::imageProgressed);
 
     // :: Constructor
 
@@ -145,17 +151,29 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         var productId = product.id;
         var read = this.app.clientFile(file, ProductImageUpdate.MAX_IMAGE);
         var actions = this.app.actions();
-        this.imageUpload.start(() -> {
+        this.imageUpload.start(progress -> {
+            progress.report(Messages.productImageReading());
+            var image = read.get();
+            if (!progress.wanted()) {
+                return null;
+            }
+            progress.report(Messages.productImageSaving());
             var update = new ProductImageUpdate()
                     .withProductId(productId)
-                    .withImage(read.get());
+                    .withImage(image);
             actions.run(update);
             return update;
         });
     }
 
+    /** The image being sent reached another step. */
+    private void imageProgressed(Message step) {
+        this.scope.imageProgress.set(step);
+    }
+
     /** The image was saved: says so, if that product is still on screen. */
     private void imageReplaced(ProductImageUpdate update) {
+        this.scope.imageProgress.set(null);
         var shown = this.scope.product.get();
         if (shown == null || shown.id != update.productId()) {
             return;
@@ -165,6 +183,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
     }
 
     private void imageRefused(Exception failure) throws Exception {
+        this.scope.imageProgress.set(null);
         if (failure instanceof ClientFileException) {
             this.errorImageInvalid();
             LOG.warn("imageRefused.errorImageInvalid: {}", failure.getMessage());

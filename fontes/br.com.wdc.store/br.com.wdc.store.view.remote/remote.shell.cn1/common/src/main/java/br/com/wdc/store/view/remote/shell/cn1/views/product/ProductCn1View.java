@@ -61,6 +61,9 @@ public class ProductCn1View extends AbstractCn1View {
     private Container imageBox;
     /** The "Replace image" button, shown when the user may ({@code imageEditable}). */
     private Component imageEdit;
+    /** The step the image being sent is at ({@code imageProgress}), shown in place of the button meanwhile. */
+    private Label imageProgress;
+    private Consumer<String> imageProgressText;
     private Boolean builtExpanded;
     private long currentId = -1;
     private String lastHtml = "";
@@ -148,6 +151,9 @@ public class ProductCn1View extends AbstractCn1View {
                 b.addActionListener(e -> changeImage());
             });
             Guard.visible(imageEdit, false);
+            imageProgress = dom.label(l -> l.setUIID(sel.PRODUCT_IMAGE_PROGRESS));
+            imageProgressText = Guard.text(imageProgress);
+            Guard.visible(imageProgress, false);
         });
     }
 
@@ -236,7 +242,10 @@ public class ProductCn1View extends AbstractCn1View {
         name.accept(p != null ? Json.text(p.name()) : "");
         price.accept(Money.format(p != null ? p.price() : 0.0));
         Guard.visible(priceEdit, Json.isTrue(state.priceEditable()));
-        Guard.visible(imageEdit, Json.isTrue(state.imageEditable()));
+        String step = textOf(state.imageProgress());
+        imageProgressText.accept(step);
+        Guard.visible(imageProgress, !step.isEmpty());
+        Guard.visible(imageEdit, step.isEmpty() && Json.isTrue(state.imageEditable()));
         String html = p != null ? Json.text(p.description()) : "";
         if (!html.equals(lastHtml)) {
             lastHtml = html;

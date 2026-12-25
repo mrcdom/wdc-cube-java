@@ -24,6 +24,9 @@ public class ProductScope extends Scope {
     /** Whether the signed-in user may replace the image: the screen offers it; the server checks it again. */
     public final Prop<Boolean> imageEditable = prop(false);
 
+    /** The step the image being sent is at, while it is sent ("Reading the image..."); {@code null} otherwise. */
+    public final Prop<Message> imageProgress = prop();
+
     public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInt("p.quantity"));
     public final EventOf<String> onChangePrice = eventOf(3, FormParam.asString("p.price"));
     public final Event onOpenProducts = event(1);

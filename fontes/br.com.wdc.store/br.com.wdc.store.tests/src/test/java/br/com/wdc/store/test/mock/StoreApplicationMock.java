@@ -1,6 +1,8 @@
 package br.com.wdc.store.test.mock;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.BiFunction;
@@ -81,10 +83,39 @@ public class StoreApplicationMock extends StoreApplication {
         });
     }
 
-    /** A load off the turn runs at once, on the caller's thread: the tests see its answer when the action returns. */
+    /** The calls off the turn held since {@link #holdOffTurn()}; {@code null} while they run at once. */
+    private List<Runnable> heldOffTurn;
+
+    /**
+     * A load off the turn runs at once, on the caller's thread: the tests see its answer when the action returns. Once
+     * {@link #holdOffTurn()} is called, it is held instead, for the test to run ({@link #runHeld}).
+     */
     @Override
     protected void startOffTurn(Runnable call) {
+        var held = this.heldOffTurn;
+        if (held != null) {
+            held.add(call);
+            return;
+        }
         call.run();
+    }
+
+    /** From now on, the calls off the turn wait for the test, which runs them in the order it chooses. */
+    public void holdOffTurn() {
+        this.heldOffTurn = Collections.synchronizedList(new ArrayList<>());
+    }
+
+    /** Runs the held call at {@code index} on the caller's thread: from inside another held call, or from a test's. */
+    public void runHeld(int index) {
+        this.heldOffTurn.get(index)
+                .run();
+    }
+
+    /** Runs the held call at {@code index} on a thread of its own, off the turn of the actions, and waits for it. */
+    public void runHeldOffTurn(int index) throws InterruptedException {
+        var thread = new Thread(this.heldOffTurn.get(index), "held-off-turn");
+        thread.start();
+        thread.join();
     }
 
     /** The tests start from the root presenter's scope; every other view is asked for from the scope that holds it. */

@@ -46,6 +46,8 @@ public class ProductViewSwt extends AbstractViewSwt {
     private Label qtyLabel;
     private Text newPriceField;
     private ErrorBanner errorBanner;
+    /** The step the image being sent is at; there when the user may replace the image. */
+    private Label imageProgressLabel;
 
     public ProductViewSwt(SwtApp app) {
         super("product", app);
@@ -71,9 +73,20 @@ public class ProductViewSwt extends AbstractViewSwt {
             this.quantity = 1;
             this.newPriceField = null;
             this.errorBanner = null;
+            this.imageProgressLabel = null;
             render();
             if (redraw) {
                 this.element.layout(true, true);
+            }
+        }
+        // The step the image being sent is at
+        if (this.imageProgressLabel != null && !this.imageProgressLabel.isDisposed()) {
+            var step = current != null ? current.imageProgress.get() : null;
+            var text = step != null ? I18n.text(step) : "";
+            if (!text.equals(this.imageProgressLabel.getText())) {
+                this.imageProgressLabel.setText(text);
+                this.imageProgressLabel.getParent()
+                        .layout(true, true);
             }
         }
         // Update error visibility
@@ -303,6 +316,19 @@ public class ProductViewSwt extends AbstractViewSwt {
                         });
                     }
                 });
+
+                // The step the image being sent is at, below the actions
+                if (imageEditable) {
+                    page.label(lbl -> {
+                        lbl.setFont(Theme.FONT_BODY);
+                        lbl.setForeground(Theme.FG_TEXT_SUBTLE);
+                        lbl.setBackground(Theme.BG_PAGE);
+                        var gd = new GridData(SWT.CENTER, SWT.CENTER, true, false);
+                        gd.verticalIndent = 8;
+                        lbl.setLayoutData(gd);
+                        this.imageProgressLabel = lbl;
+                    });
+                }
 
                 // Error banner (hidden by default)
                 this.errorBanner = page.errorBanner(12, false, eb -> {});

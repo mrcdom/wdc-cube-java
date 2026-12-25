@@ -21,4 +21,5 @@ public final class ProductSel extends Sel {
     public final String PRODUCT_PRICE_BADGE = "PrdPriceBadge";
     public final String QTY_LABEL = "PrdQtyLabel";
     public final String PRODUCT_IMAGE_BOX = "PrdImageBox";
+    public final String PRODUCT_IMAGE_PROGRESS = "PrdImageProgress";
 }

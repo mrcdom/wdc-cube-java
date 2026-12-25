@@ -27,6 +27,7 @@ const ProductSel = {
   image: "wdc-product__image",
   imageChange: "wdc-product__image-change",
   imageChangeLabel: "wdc-product__image-change-label",
+  imageProgress: "wdc-product__image-progress",
   actionsRow: "wdc-product__actions-row",
 } as const
 

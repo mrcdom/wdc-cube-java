@@ -583,6 +583,16 @@ public final class Messages {
         return Message.of(StoreMessages.PRODUCT_IMAGE_CHANGED, "product", product);
     }
 
+    /** Reading the image... */
+    public static Message productImageReading() {
+        return Message.of(StoreMessages.PRODUCT_IMAGE_READING);
+    }
+
+    /** Saving the image... */
+    public static Message productImageSaving() {
+        return Message.of(StoreMessages.PRODUCT_IMAGE_SAVING);
+    }
+
     /** New price */
     public static Message productNewPrice() {
         return Message.of(StoreMessages.PRODUCT_NEW_PRICE);

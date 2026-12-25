@@ -41,6 +41,7 @@ public class ProductView extends AbstractRemoteView {
         adaptedScope.product.set(adaptProduct(state.product()));
         adaptedScope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));
         adaptedScope.imageEditable.set(Boolean.TRUE.equals(state.imageEditable()));
+        adaptedScope.imageProgress.set(message(state.imageProgress()));
         return adaptedScope;
     }
 

@@ -2,6 +2,7 @@
 import bridge from "@root/bridge"
 import type { ProductInfo } from "./structs/ProductInfo"
 import type { ScopeError } from "../../../br/com/wdc/framework/cube/ScopeError"
+import type { Message } from "../../../br/com/wdc/store/i18n/Message"
 
 /** What the product page draws (ProductPresenter): the product and the add-to-cart action. */
 export type ProductState = {
@@ -9,6 +10,7 @@ export type ProductState = {
   error?: ScopeError
   priceEditable?: boolean
   imageEditable?: boolean
+  imageProgress?: Message
 }
 
 /** Sends the events of ProductScope for the view it is bound to. */

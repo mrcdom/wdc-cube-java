@@ -124,6 +124,8 @@ abstract final class MessageKeys {
   static const String productChangePrice = 'product.changePrice';
   static const String productChangePriceQuestion = 'product.changePriceQuestion';
   static const String productImageChanged = 'product.imageChanged';
+  static const String productImageReading = 'product.imageReading';
+  static const String productImageSaving = 'product.imageSaving';
   static const String productNewPrice = 'product.newPrice';
   static const String productNoDescription = 'product.noDescription';
   static const String productPriceChanged = 'product.priceChanged';
@@ -264,6 +266,8 @@ const Map<String, Map<String, String>> _texts = {
     'product.changePrice': 'Change price',
     'product.changePriceQuestion': 'Change the price of {product} from {from} to {to}?',
     'product.imageChanged': 'The image of {product} was replaced.',
+    'product.imageReading': 'Reading the image...',
+    'product.imageSaving': 'Saving the image...',
     'product.newPrice': 'New price',
     'product.noDescription': 'No description.',
     'product.priceChanged': 'The price of {product} is now {price}.',
@@ -402,6 +406,8 @@ const Map<String, Map<String, String>> _texts = {
     'product.changePrice': 'Alterar preço',
     'product.changePriceQuestion': 'Mudar o preço de {product} de {from} para {to}?',
     'product.imageChanged': 'A imagem de {product} foi trocada.',
+    'product.imageReading': 'Lendo a imagem...',
+    'product.imageSaving': 'Salvando a imagem...',
     'product.newPrice': 'Novo preço',
     'product.noDescription': 'Sem descrição.',
     'product.priceChanged': 'O preço de {product} agora é {price}.',

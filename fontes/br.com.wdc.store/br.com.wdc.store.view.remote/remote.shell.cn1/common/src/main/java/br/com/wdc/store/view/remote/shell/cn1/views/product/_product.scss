@@ -66,3 +66,12 @@ PrdImageBox {
     padding: 3mm;
     margin: 0 0 0 4mm;
 }
+
+// The step the image being sent is at, below the image.
+PrdImageProgress {
+    background-color: transparent;
+    color: $text-secondary;
+    font-size: 2.6mm;
+    padding: 1mm 0 0 0;
+    text-align: center;
+}

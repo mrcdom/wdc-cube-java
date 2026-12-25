@@ -123,6 +123,8 @@ export type MessageKey =
   | "product.changePrice"
   | "product.changePriceQuestion"
   | "product.imageChanged"
+  | "product.imageReading"
+  | "product.imageSaving"
   | "product.newPrice"
   | "product.noDescription"
   | "product.priceChanged"
@@ -271,6 +273,8 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "product.changePrice": "Change price",
     "product.changePriceQuestion": "Change the price of {product} from {from} to {to}?",
     "product.imageChanged": "The image of {product} was replaced.",
+    "product.imageReading": "Reading the image...",
+    "product.imageSaving": "Saving the image...",
     "product.newPrice": "New price",
     "product.noDescription": "No description.",
     "product.priceChanged": "The price of {product} is now {price}.",
@@ -409,6 +413,8 @@ const TEXTS: Record<Language, Record<MessageKey, string>> = {
     "product.changePrice": "Alterar preço",
     "product.changePriceQuestion": "Mudar o preço de {product} de {from} para {to}?",
     "product.imageChanged": "A imagem de {product} foi trocada.",
+    "product.imageReading": "Lendo a imagem...",
+    "product.imageSaving": "Salvando a imagem...",
     "product.newPrice": "Novo preço",
     "product.noDescription": "Sem descrição.",
     "product.priceChanged": "O preço de {product} agora é {price}.",

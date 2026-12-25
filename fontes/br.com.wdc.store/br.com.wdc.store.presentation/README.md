@@ -326,6 +326,26 @@ private void loadPurchases() {
 
 The call runs off the turn: the Home keeps answering clicks and Back while it runs. Its answer comes in a turn of its own, guarded as an action is; only the last start's answer is shown (the page asked last), none once the presenter is released, and a start inside a navigation waits for the navigation to be accepted. The call reads nothing of the scope: what it needs is read before `start`, in the turn.
 
+A long call tells how far it got (ADR 0104): a delivery made with `.reporting(...)` hands its call a `Progress`, whose reports reach the presenter as the answer does, guarded the same way. The product screen tells the step the image being sent is at:
+
+```java
+private final Delivery.Reporting<ProductImageUpdate, Message> imageUpload = delivery(this::imageReplaced,
+        this::imageRefused)
+        .reporting(this::imageProgressed);
+
+this.imageUpload.start(progress -> {
+    progress.report(Messages.productImageReading());
+    var image = read.get();
+    if (!progress.wanted()) {
+        return null;
+    }
+    progress.report(Messages.productImageSaving());
+    ...
+});
+```
+
+`imageProgressed` puts the step in `ProductScope.imageProgress`, which every shell shows in place of the "Replace image" button; the answer, or the refusal, takes it away.
+
 ### Asking the user: the dialogs
 
 To ask before doing what cannot be taken back, or tell the user something they close, a presenter goes through the application's dialogs (ADR 0055), drawn over the screen from `RootScope.dialog`:
