@@ -108,7 +108,10 @@
     color: var(--app-accent);
   }
 
-  &__back-btn {
+  &__buttons-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     margin-top: 20px;
   }
 }

@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -14,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -440,6 +442,99 @@ public abstract class CubeApplication {
 	/** Every delivery started has had its answer applied: a remote host tells its client nothing more is coming. */
 	protected void deliveriesSettled() {
 		// NOOP
+	}
+
+	// :: The client's files
+
+	/** The files a local view kept for a presenter to read ({@link #keepClientFile}), by their id. */
+	private final Map<String, KeptFile> keptFiles = new ConcurrentHashMap<>();
+
+	private final AtomicLong keptFileIds = new AtomicLong();
+
+	private record KeptFile(ChosenFile file, ThrowingSupplier<byte[]> content) {
+	}
+
+	/**
+	 * Keeps a file the user chose in a local view (Vaadin, SWT, teavm.web), for a presenter to read: the view sends the
+	 * {@link ChosenFile} this answers in its event, as a remote client sends the ones it keeps. A file read whole is
+	 * forgotten; one never read goes with the application.
+	 */
+	public ChosenFile keepClientFile(String name, String type, long size, ThrowingSupplier<byte[]> content) {
+		var file = new ChosenFile("k" + this.keptFileIds.incrementAndGet(), name, size, type == null ? "" : type);
+		this.keptFiles.put(file.id(), new KeptFile(file, Objects.requireNonNull(content, "content")));
+		return file;
+	}
+
+	/**
+	 * Asks for the content of a file the user chose ({@link ChosenFile}), at most {@code limit} bytes, and answers the
+	 * call that waits for it: what a {@link Delivery} starts with, {@code photo.start(app.clientFile(file, max))}. The
+	 * request goes at once — a remote client is asked in the answer to the message whose action asked — and the call,
+	 * off the turn of the actions, waits for the content to come (a remote client sends it in pieces on its
+	 * connection). The client forgets the file once it was read whole.
+	 * <p>
+	 * The call fails with a {@link ClientFileException}: the file is larger than {@code limit} (by the size the client
+	 * told, then by what it sends), the client cannot read it or no longer holds it, or this host takes no files.
+	 * </p>
+	 */
+	public final ThrowingSupplier<byte[]> clientFile(ChosenFile file, long limit) {
+		if (file.size() > limit) {
+			return () -> {
+				throw new ClientFileException(ClientFileException.Reason.TOO_LARGE,
+						file.name() + ": " + file.size() + " bytes, more than " + limit);
+			};
+		}
+		var call = this.requestClientFile(file, limit, false);
+		return () -> {
+			this.requireOffTurn();
+			var content = call.getThrows();
+			if (content.length > limit) {
+				throw new ClientFileException(ClientFileException.Reason.TOO_LARGE,
+						file.name() + ": more than " + limit + " bytes");
+			}
+			return content;
+		};
+	}
+
+	/**
+	 * Asks for the first {@code bytes} bytes of a file the user chose, or all of it when it is shorter — to check what
+	 * it is by its content before reading it whole — as {@link #clientFile} asks for the whole. The client keeps the
+	 * file.
+	 */
+	public final ThrowingSupplier<byte[]> clientFileHead(ChosenFile file, int bytes) {
+		var call = this.requestClientFile(file, bytes, true);
+		return () -> {
+			this.requireOffTurn();
+			var content = call.getThrows();
+			return content.length > bytes ? Arrays.copyOf(content, bytes) : content;
+		};
+	}
+
+	/**
+	 * Asks for the content of a file the user chose — at most {@code limit} bytes, or the first {@code limit} with
+	 * {@code head} — and answers the call that waits for it; a file read whole is forgotten. By default, from the files
+	 * a local view kept ({@link #keepClientFile}); a remote host asks its client.
+	 */
+	protected ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
+		return () -> {
+			var kept = head ? this.keptFiles.get(file.id()) : this.keptFiles.remove(file.id());
+			if (kept == null) {
+				throw new ClientFileException(ClientFileException.Reason.GONE, file.name() + ": not held");
+			}
+			try {
+				return kept.content().getThrows();
+			} catch (Exception e) {
+				throw new ClientFileException(ClientFileException.Reason.UNREADABLE,
+						file.name() + ": " + e.getMessage());
+			}
+		};
+	}
+
+	private void requireOffTurn() {
+		synchronized (this.actionMonitor) {
+			if (this.actionThread == Thread.currentThread()) {
+				throw new IllegalStateException("A client's file is waited for off the turn of the actions, in a Delivery");
+			}
+		}
 	}
 
 	/**

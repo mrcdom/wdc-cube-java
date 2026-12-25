@@ -2,6 +2,9 @@ package br.com.wdc.store.view.swt.impl;
 
 import static br.com.wdc.store.view.swt.util.GridDataUtils.*;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,6 +15,7 @@ import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.FileDialog;
 
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
@@ -26,6 +30,13 @@ public class ReceiptViewSwt extends AbstractViewSwt {
 
     public Supplier<ReceiptScope> scopeSupplier;
     public Runnable onOpenProducts;
+    /** Asks for the receipt as a file. */
+    public Runnable onDownload;
+    /**
+     * Saves a download the scope carries, if any, at each update: the local application reads it from the scope, the
+     * remote one fetches it from its address; either calls {@link #saveAs}.
+     */
+    public Runnable takeDownload;
 
     private final SimpleDateFormat dateFormat = I18n.dateTimeFormat();
     /** What the receipt was drawn from (its fields and the success notice); {@code null} before the first drawing. */
@@ -37,6 +48,9 @@ public class ReceiptViewSwt extends AbstractViewSwt {
 
     @Override
     public void doUpdate() {
+        if (this.takeDownload != null) {
+            this.takeDownload.run();
+        }
         var shown = shownOf(this.scopeSupplier != null ? this.scopeSupplier.get() : null);
         if (!shown.equals(this.drawnReceipt)) {
             var redraw = this.drawnReceipt != null;
@@ -306,5 +320,30 @@ public class ReceiptViewSwt extends AbstractViewSwt {
             btn.setLayoutData(gd);
             btn.addListener(SWT.MouseUp, evt -> safeAction("receipt.onOpenProducts", () -> { if (onOpenProducts != null) onOpenProducts.run(); }));
         });
+        dom.actionButton(Theme.ICON_DOWNLOAD, I18n.text(StoreMessages.RECEIPT_DOWNLOAD), Theme.BG_WHITE, btn -> {
+            var gd = new GridData(SWT.LEFT, SWT.CENTER, false, false);
+            gd.verticalIndent = 4;
+            btn.setLayoutData(gd);
+            btn.addListener(SWT.MouseUp, evt -> safeAction("receipt.onDownload", () -> { if (onDownload != null) onDownload.run(); }));
+        });
+    }
+
+    /** Asks where to save {@code content}, under {@code name}, and writes it there (UI thread). */
+    public void saveAs(String name, byte[] content) {
+        if (this.element.isDisposed()) {
+            return;
+        }
+        var dialog = new FileDialog(this.element.getShell(), SWT.SAVE);
+        dialog.setFileName(name);
+        dialog.setOverwrite(true);
+        var chosen = dialog.open();
+        if (chosen == null) {
+            return;
+        }
+        try {
+            Files.write(Path.of(chosen), content);
+        } catch (IOException e) {
+            throw new IllegalStateException("could not save " + chosen, e);
+        }
     }
 }

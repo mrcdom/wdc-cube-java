@@ -173,7 +173,8 @@ public class RemoteViewImpl {
             child.holders.add(this);
             referred.computeIfAbsent(field.getName(), _ignored -> new LinkedHashSet<>()).add(child);
             return child.instanceId();
-        }).write(this.scope, this.instanceId, whole ? -1 : this.sentAt);
+        }).withDownloads(download -> this.app.getRemote().downloadUrlOf(download))
+                .write(this.scope, this.instanceId, whole ? -1 : this.sentAt);
         this.sentAt = now;
 
         var before = this.allChildren();

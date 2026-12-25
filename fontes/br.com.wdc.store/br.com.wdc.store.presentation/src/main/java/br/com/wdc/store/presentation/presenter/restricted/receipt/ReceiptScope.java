@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt;
 
+import br.com.wdc.framework.cube.DownloadProp;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
@@ -13,6 +14,10 @@ public class ReceiptScope extends Scope {
     public final Prop<Boolean> notifySuccess = prop(false);
     public final Prop<ReceiptForm> receipt = prop();
 
+    /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
+    public final DownloadProp download = downloadProp();
+
     public final Event onOpenProducts = event(1);
+    public final Event onDownload = event(2);
 
 }

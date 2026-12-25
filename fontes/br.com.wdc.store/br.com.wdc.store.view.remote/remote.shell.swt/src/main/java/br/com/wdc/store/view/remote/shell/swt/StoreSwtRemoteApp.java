@@ -361,12 +361,24 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 			public Object secret(String clearText) {
 				return HostClient.secret(clearText);
 			}
+
+			/** Each a path, a file or bytes with a name, kept by the client until the host reads it. */
+			@Override
+			public List<Map<String, Object>> chooseFiles(List<?> files) {
+				return hostClient.chooseFiles(files);
+			}
 		};
 	}
 
 	@Override
 	public ScopeSnapshot scope(String vsid) {
 		return this.hostClient != null ? this.hostClient.scope(vsid) : null;
+	}
+
+	@Override
+	public String downloadUrl(Map<String, Object> download) {
+		var client = this.hostClient;
+		return client != null && download != null ? client.downloadUrl(download) : null;
 	}
 
 	@Override

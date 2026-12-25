@@ -2,6 +2,7 @@ package br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.r
 
 import br.com.wdc.store.view.remote.shell.teavm.contract.ViewContract;
 import br.com.wdc.store.view.remote.shell.teavm.contract.ViewContract.EventSink;
+import br.com.wdc.store.view.remote.shell.teavm.contract.br.com.wdc.framework.cube.DownloadContract;
 import br.com.wdc.store.view.remote.shell.teavm.contract.presenter.restricted.receipt.structs.ReceiptFormContract;
 
 import java.util.Collections;
@@ -27,6 +28,11 @@ public final class ReceiptScopeContract {
             Map<String, Object> form = new HashMap<String, Object>();
             sink.send(1, form);
         }
+
+        public void onDownload() {
+            Map<String, Object> form = new HashMap<String, Object>();
+            sink.send(2, form);
+        }
     }
 
     /** What the receipt draws (ReceiptPresenter): the purchase and whether it was just made. */
@@ -50,6 +56,10 @@ public final class ReceiptScopeContract {
 
         public ReceiptFormContract receipt() {
             return ReceiptFormContract.of(json.get("receipt"));
+        }
+
+        public DownloadContract download() {
+            return DownloadContract.of(json.get("download"));
         }
     }
 

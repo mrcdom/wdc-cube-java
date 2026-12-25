@@ -25,6 +25,8 @@ const ProductSel = {
   qtyValue: "wdc-product__qty-value",
   imageBox: "wdc-product__image-box",
   image: "wdc-product__image",
+  imageChange: "wdc-product__image-change",
+  imageChangeLabel: "wdc-product__image-change-label",
   actionsRow: "wdc-product__actions-row",
 } as const
 

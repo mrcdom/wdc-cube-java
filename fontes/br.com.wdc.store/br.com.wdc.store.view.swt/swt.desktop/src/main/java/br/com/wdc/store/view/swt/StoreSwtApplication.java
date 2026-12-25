@@ -1,5 +1,8 @@
 package br.com.wdc.store.view.swt;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,6 +31,7 @@ import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
+import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.store.api.impl.StoreApiImpls;
@@ -129,10 +133,23 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 			var v = new ProductViewSwt(app); v.scopeSupplier = () -> s;
 			v.onOpenProducts = s.onOpenProducts::run; v.onAddToCart = s.onAddToCart::run;
 			v.onChangePrice = s.onChangePrice::run;
+			v.onChangeImage = path -> s.onChangeImage.run(app.keepClientFile(path));
 			return v; });
 		var receiptView = app.onUiThread((ReceiptScope s) -> {
 			var v = new ReceiptViewSwt(app); v.scopeSupplier = () -> s;
-			v.onOpenProducts = s.onOpenProducts::run; return v; });
+			v.onOpenProducts = s.onOpenProducts::run; v.onDownload = s.onDownload::run;
+			v.takeDownload = () -> {
+				var download = s.download.get();
+				if (download != null) {
+					s.download.setSilently(null); // saved once
+					try {
+						v.saveAs(download.name(), download.content());
+					} catch (Exception e) {
+						throw new IllegalStateException("the receipt could not be read", e);
+					}
+				}
+			};
+			return v; });
 		var cartItemView = app.onUiThread((CartScope.CartItemScope row) -> {
 			var v = new CartItemViewSwt(app); v.scopeSupplier = () -> row;
 			v.onModifyQuantity = row.onModifyQuantity::run; v.onRemove = row.onRemove::run; return v; });
@@ -548,6 +565,17 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		LOG.error(context, caught);
 		if (!this.presenterExecutor.isShutdown()) {
 			this.runPresenterAction(() -> this.alertUnexpectedError(LOG, context, caught));
+		}
+	}
+
+	/** A file of the computer's the user chose, kept for a presenter to read: its bytes are read when it asks. */
+	ChosenFile keepClientFile(Path path) {
+		try {
+			var type = Files.probeContentType(path);
+			return keepClientFile(path.getFileName().toString(), type != null ? type : "", Files.size(path),
+					() -> Files.readAllBytes(path));
+		} catch (IOException e) {
+			throw new IllegalArgumentException("cannot read " + path, e);
 		}
 	}
 }

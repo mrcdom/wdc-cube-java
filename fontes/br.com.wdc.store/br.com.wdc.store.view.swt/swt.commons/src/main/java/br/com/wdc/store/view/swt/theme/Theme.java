@@ -143,6 +143,8 @@ public final class Theme {
     public static final String ICON_X = "\uF62A";
     public static final String ICON_ARROW_LEFT = "\uF12F";
     public static final String ICON_CHECK2_SQUARE = "\uF26E";
+    public static final String ICON_IMAGE = "\uF42A";
+    public static final String ICON_DOWNLOAD = "\uF30A";
     public static final String ICON_GRID_3X3_GAP = "\uF3EE";
 
     // ========== DIMENSIONS ==========

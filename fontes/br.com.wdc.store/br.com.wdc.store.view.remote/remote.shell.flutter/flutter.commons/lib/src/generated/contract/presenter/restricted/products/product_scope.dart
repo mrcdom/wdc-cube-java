@@ -17,6 +17,8 @@ final class ProductState {
   ScopeError? get error => ScopeError.of(json['error']);
 
   bool? get priceEditable => wireBool(json['priceEditable']);
+
+  bool? get imageEditable => wireBool(json['imageEditable']);
 }
 
 /// Sends the events of ProductScope for the view it is bound to.
@@ -40,5 +42,10 @@ final class ProductEmitter {
   void onChangePrice(String price) {
     view.setFormField('p.price', price);
     view.submit(3);
+  }
+
+  void onChangeImage(ClientFile image) {
+    view.setFormField('p.image', view.chooseFiles([image]));
+    view.submit(4);
   }
 }

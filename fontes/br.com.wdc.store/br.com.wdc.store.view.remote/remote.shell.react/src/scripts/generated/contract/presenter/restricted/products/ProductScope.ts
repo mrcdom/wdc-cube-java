@@ -8,6 +8,7 @@ export type ProductState = {
   product?: ProductInfo
   error?: ScopeError
   priceEditable?: boolean
+  imageEditable?: boolean
 }
 
 /** Sends the events of ProductScope for the view it is bound to. */
@@ -34,5 +35,11 @@ export class ProductEmitter {
     const { vsid } = this.view
     bridge.setFormField(vsid, "p.price", price)
     bridge.submit(vsid, 3)
+  }
+
+  readonly onChangeImage = (image: File): void => {
+    const { vsid } = this.view
+    bridge.setFormField(vsid, "p.image", bridge.chooseFiles([image]))
+    bridge.submit(vsid, 4)
   }
 }

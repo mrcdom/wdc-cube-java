@@ -2,6 +2,7 @@ package br.com.wdc.store.view.swt.impl;
 
 import static br.com.wdc.store.view.swt.util.GridDataUtils.*;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -14,6 +15,7 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Canvas;
+import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
@@ -35,6 +37,8 @@ public class ProductViewSwt extends AbstractViewSwt {
     public IntConsumer onAddToCart;
     /** Sends the typed new price; by default, to the scope's own event (the presenter runs in this process). */
     public Consumer<String> onChangePrice;
+    /** Sends the image file the user chose. */
+    public Consumer<Path> onChangeImage;
 
     /** What the page was drawn from (the product's fields); {@code null} before the first drawing. */
     private List<Object> drawnProduct;
@@ -52,8 +56,10 @@ public class ProductViewSwt extends AbstractViewSwt {
         var current = this.scopeSupplier != null ? this.scopeSupplier.get() : null;
         var product = current != null ? current.product.get() : null;
         var priceEditable = current != null && Boolean.TRUE.equals(current.priceEditable.get());
+        var imageEditable = current != null && Boolean.TRUE.equals(current.imageEditable.get());
         var shown = product != null
-                ? Arrays.<Object>asList(product.id, product.name, product.description, product.price, priceEditable)
+                ? Arrays.<Object>asList(product.id, product.name, product.description, product.price, priceEditable,
+                        imageEditable)
                 : List.<Object>of();
         if (!shown.equals(this.drawnProduct)) {
             // Another product (or the same one changed): the page is drawn again, from a quantity of one
@@ -98,6 +104,7 @@ public class ProductViewSwt extends AbstractViewSwt {
         double price = product != null ? product.price : 0;
         long productId = product != null ? product.id : -1;
         boolean priceEditable = scope != null && Boolean.TRUE.equals(scope.priceEditable.get());
+        boolean imageEditable = scope != null && Boolean.TRUE.equals(scope.imageEditable.get());
 
         SwtDom.render(this.element, (dom, _root) -> {
             dom.scrolledPage(page -> {
@@ -267,7 +274,7 @@ public class ProductViewSwt extends AbstractViewSwt {
                 });
 
                 // Actions row
-                page.row(2, actionsRow -> {
+                page.row(imageEditable ? 3 : 2, actionsRow -> {
                     var actionsGd = new GridData();
                     gdCenter(actionsGd);
                     gdGrabH(actionsGd);
@@ -288,12 +295,29 @@ public class ProductViewSwt extends AbstractViewSwt {
                             safeAction("product.onAddToCart", () -> { if (onAddToCart != null) onAddToCart.accept(this.quantity); });
                         });
                     });
+
+                    if (imageEditable) {
+                        page.actionButton(Theme.ICON_IMAGE, I18n.text(StoreMessages.PRODUCT_CHANGE_IMAGE), Theme.BG_PAGE, btn -> {
+                            btn.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
+                            btn.addListener(SWT.MouseUp, evt -> emitChangeImage());
+                        });
+                    }
                 });
 
                 // Error banner (hidden by default)
                 this.errorBanner = page.errorBanner(12, false, eb -> {});
             });
         });
+    }
+
+    /** The user picks a PNG or a JPEG of the computer's. */
+    private void emitChangeImage() {
+        var dialog = new FileDialog(this.element.getShell(), SWT.OPEN);
+        dialog.setFilterExtensions(new String[] { "*.png;*.jpg;*.jpeg" });
+        var chosen = dialog.open();
+        if (chosen != null) {
+            safeAction("product.onChangeImage", () -> { if (onChangeImage != null) onChangeImage.accept(Path.of(chosen)); });
+        }
     }
 
     private void emitChangePrice() {

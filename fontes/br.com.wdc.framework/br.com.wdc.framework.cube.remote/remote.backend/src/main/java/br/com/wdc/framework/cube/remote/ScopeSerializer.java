@@ -10,12 +10,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.cube.Action;
 import br.com.wdc.framework.cube.ActionOf;
 import br.com.wdc.framework.cube.ActionOf2;
 import br.com.wdc.framework.cube.ActionOf3;
+import br.com.wdc.framework.cube.Download;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopesProp;
@@ -65,6 +67,9 @@ public final class ScopeSerializer {
 
     private final ViewIds viewIdOf;
 
+    /** The address of a download a scope offers; none: a download is written without one. */
+    private Function<Download, String> downloadUrlOf = download -> null;
+
     /** Whether the scope being written goes as a patch. */
     private boolean patch;
 
@@ -75,6 +80,12 @@ public final class ScopeSerializer {
     public ScopeSerializer(ExtensibleObjectOutput json, ViewIds viewIdOf) {
         this.json = json;
         this.viewIdOf = viewIdOf;
+    }
+
+    /** Writes a {@link Download} with the address {@code urlOf} gives it. */
+    public ScopeSerializer withDownloads(Function<Download, String> urlOf) {
+        this.downloadUrlOf = urlOf;
+        return this;
     }
 
     /** Writes the whole scope. */
@@ -294,6 +305,22 @@ public final class ScopeSerializer {
     private void writeValue(Object value) {
         if (value == null) {
             json.nullValue();
+            return;
+        }
+
+        if (value instanceof Download download) {
+            // {"name", "type", "url"}: the content goes by its address, never in the message
+            json.beginObject();
+            json.name("name").value(download.name());
+            json.name("type").value(download.type());
+            var url = this.downloadUrlOf.apply(download);
+            if (url != null) {
+                json.name("url").value(url);
+            }
+            if (download.isInline()) {
+                json.name("inline").value(true);
+            }
+            json.endObject();
             return;
         }
 

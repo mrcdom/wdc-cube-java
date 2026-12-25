@@ -122,6 +122,22 @@ public final class RemoteAppSecurity {
         return verifyFor(ADDRESS, address, signature);
     }
 
+    /** What a download address's signature is for. */
+    private static final String DOWNLOAD = "download";
+
+    /**
+     * The signature of a download's address: the session, the download's id in it and when the address expires (epoch
+     * seconds). An address is good only for the session that offered it, and only until then.
+     */
+    public String signDownload(String sessionId, String downloadId, long expiresAt) {
+        return signFor(DOWNLOAD, sessionId + "\n" + downloadId + "\n" + expiresAt);
+    }
+
+    /** Whether {@code signature} is the signature of the download's address, compared in constant time. */
+    public boolean verifyDownload(String sessionId, String downloadId, long expiresAt, String signature) {
+        return verifyFor(DOWNLOAD, sessionId + "\n" + downloadId + "\n" + expiresAt, signature);
+    }
+
     /**
      * The signature of a text for one purpose: HMAC-SHA256 of {@code purpose + "\n" + content}, its first 16 bytes, in
      * Base62. The purpose keeps what is signed for one use from passing for another: an address the host signed is

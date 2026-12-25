@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../bridge/client_files.dart';
 import '../bridge/view_binding.dart';
 import '../bridge/scope_coordinator.dart';
 
@@ -60,6 +61,15 @@ abstract class BaseViewState<T extends BaseView> extends State<T> {
   void setFormField(String fieldName, dynamic value) {
     coordinator.setFormField(widget.vsid, fieldName, value);
   }
+
+  /// Keeps the files the user chose and tells what an event sends of them
+  /// (the generated emitters call it).
+  List<Map<String, Object>> chooseFiles(List<ClientFile> files) =>
+      coordinator.chooseFiles(files);
+
+  /// The address of a download the scope carries (`{name, type, url}`);
+  /// `null` for none.
+  String? downloadUrl(Object? download) => coordinator.downloadUrl(download);
 
   /// Sets a form field that travels ciphered with the connection key (e.g.
   /// `p.password`).

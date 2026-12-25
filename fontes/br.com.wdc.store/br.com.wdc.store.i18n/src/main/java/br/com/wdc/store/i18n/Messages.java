@@ -68,6 +68,11 @@ public final class Messages {
         return Message.of(StoreMessages.API_ERROR_API_UNAVAILABLE);
     }
 
+    /** The image must be a PNG or a JPEG of at most 2 MB. */
+    public static Message apiErrorProductInvalidImage() {
+        return Message.of(StoreMessages.API_ERROR_PRODUCT_INVALID_IMAGE);
+    }
+
     /** The price must be more than zero, at most one million dollars, in whole cents. */
     public static Message apiErrorProductInvalidPrice() {
         return Message.of(StoreMessages.API_ERROR_PRODUCT_INVALID_PRICE);
@@ -358,6 +363,11 @@ public final class Messages {
         return Message.of(StoreMessages.ERROR_NOT_ANUMBER);
     }
 
+    /** Choose a PNG or a JPEG image of at most 2 MB. */
+    public static Message errorProductImageInvalid() {
+        return Message.of(StoreMessages.ERROR_PRODUCT_IMAGE_INVALID);
+    }
+
     /** Enter the price as a number, such as 19.99. */
     public static Message errorProductPriceMalformed() {
         return Message.of(StoreMessages.ERROR_PRODUCT_PRICE_MALFORMED);
@@ -553,6 +563,11 @@ public final class Messages {
         return Message.of(StoreMessages.PRODUCT_BACK);
     }
 
+    /** Replace image */
+    public static Message productChangeImage() {
+        return Message.of(StoreMessages.PRODUCT_CHANGE_IMAGE);
+    }
+
     /** Change price */
     public static Message productChangePrice() {
         return Message.of(StoreMessages.PRODUCT_CHANGE_PRICE);
@@ -561,6 +576,11 @@ public final class Messages {
     /** Change the price of &#123;product&#125; from &#123;from&#125; to &#123;to&#125;? */
     public static Message productChangePriceQuestion(Object product, Object from, Object to) {
         return Message.of(StoreMessages.PRODUCT_CHANGE_PRICE_QUESTION, "product", product, "from", from, "to", to);
+    }
+
+    /** The image of &#123;product&#125; was replaced. */
+    public static Message productImageChanged(Object product) {
+        return Message.of(StoreMessages.PRODUCT_IMAGE_CHANGED, "product", product);
     }
 
     /** New price */
@@ -591,6 +611,16 @@ public final class Messages {
     /** Date: */
     public static Message receiptDate() {
         return Message.of(StoreMessages.RECEIPT_DATE);
+    }
+
+    /** Download receipt */
+    public static Message receiptDownload() {
+        return Message.of(StoreMessages.RECEIPT_DOWNLOAD);
+    }
+
+    /** Receipt of purchase &#123;id,number&#125; */
+    public static Message receiptFileTitle(Number id) {
+        return Message.of(StoreMessages.RECEIPT_FILE_TITLE, "id", Message.number(id));
     }
 
     /** ITEM */

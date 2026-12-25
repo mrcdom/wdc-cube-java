@@ -3,6 +3,7 @@ package br.com.wdc.store.view.remote.shell.teavm.views.receipt;
 import java.util.ArrayList;
 import java.util.List;
 
+import br.com.wdc.framework.cube.remote.bridge.teavm.ScopeCoordinator;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem;
@@ -28,6 +29,7 @@ public class ReceiptView extends AbstractRemoteView {
         this.shared = new ReceiptSharedView();
         this.shared.scopeSupplier = this::adaptScope;
         this.shared.onBack = send::onOpenProducts;
+        this.shared.onDownload = send::onDownload;
     }
 
     @Override
@@ -39,6 +41,10 @@ public class ReceiptView extends AbstractRemoteView {
         var state = new ReceiptScopeContract.ReceiptState(scope().getValues());
         adaptedScope.notifySuccess.set(Boolean.TRUE.equals(state.notifySuccess()));
         adaptedScope.receipt.set(adaptReceipt(state.receipt()));
+        var download = state.download();
+        if (download != null) {
+            ScopeCoordinator.INSTANCE.saveDownload(download.json()); // once per file
+        }
         return adaptedScope;
     }
 

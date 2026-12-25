@@ -2,6 +2,7 @@ package br.com.wdc.store.view.vaadin.impl;
 
 import java.util.Objects;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -12,7 +13,10 @@ import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.component.upload.Upload;
+import com.vaadin.flow.server.streams.UploadHandler;
 
+import br.com.wdc.store.api.product.ProductImageUpdate;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope;
 import br.com.wdc.store.view.vaadin.AbstractViewVaadin;
@@ -33,6 +37,7 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
     private double priceOldValue;
     private IntegerField quantityElm;
     private Div priceEditElm;
+    private Upload imageUploadElm;
     private TextField newPriceElm;
     private Div descriptionElm;
     private String descriptionOldValue;
@@ -85,6 +90,7 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
         }
 
         this.priceEditElm.setVisible(Boolean.TRUE.equals(this.scope.priceEditable.get()));
+        this.imageUploadElm.setVisible(Boolean.TRUE.equals(this.scope.imageEditable.get()));
 
         if (!Objects.equals(this.descriptionOldValue, this.scope.product.get().description)) {
             this.descriptionElm.getElement().setProperty("innerHTML",
@@ -197,6 +203,21 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
                     .set("object-fit", "contain")
                     .set("padding", "var(--lumo-space-s)");
             row.add(this.imageElm);
+
+            // Below the price: the image the user may replace (imageEditable)
+            var ui = UI.getCurrent();
+            this.imageUploadElm = new Upload(UploadHandler.inMemory((metadata, bytes) -> ui.access(() -> safeAction(
+                    "Change image", () -> this.scope.onChangeImage.run(this.app.keepClientFile(metadata.fileName(),
+                            metadata.contentType(), bytes.length, () -> bytes))))));
+            this.imageUploadElm.setId("product-change-image");
+            this.imageUploadElm.setAcceptedFileTypes("image/png", "image/jpeg");
+            this.imageUploadElm.setMaxFiles(1);
+            this.imageUploadElm.setMaxFileSize(ProductImageUpdate.MAX_IMAGE);
+            this.imageUploadElm.setUploadButton(new com.vaadin.flow.component.button.Button(
+                    text(StoreMessages.PRODUCT_CHANGE_IMAGE), VaadinIcon.PICTURE.create()));
+            this.imageUploadElm.setDropAllowed(false);
+            this.imageUploadElm.setVisible(Boolean.TRUE.equals(this.scope.imageEditable.get()));
+            infoPanel.add(this.imageUploadElm);
         });
 
         // Description label

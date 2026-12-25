@@ -2,7 +2,10 @@ package br.com.wdc.framework.cube.remote.bridge.teavm;
 
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -101,6 +104,22 @@ final class FakeBrowser implements Browser {
                 throw new IllegalStateException("send on a socket that is not open: " + text);
             }
             sent.add(text);
+        }
+
+        /** A file's piece, kept as the host reads it: {@code {"binary": {"header", "base64"}}}, no bytes no base64. */
+        @Override
+        public void sendBinary(byte[] frame) {
+            if (readyState != 1) {
+                throw new IllegalStateException("send on a socket that is not open");
+            }
+            int length = (frame[0] & 0xff) << 24 | (frame[1] & 0xff) << 16 | (frame[2] & 0xff) << 8 | frame[3] & 0xff;
+            var binary = new LinkedHashMap<String, Object>();
+            binary.put("header", JsonParser.parseObject(new String(frame, 4, length, StandardCharsets.UTF_8)));
+            if (frame.length > 4 + length) {
+                binary.put("base64", Base64.getEncoder()
+                        .encodeToString(Arrays.copyOfRange(frame, 4 + length, frame.length)));
+            }
+            sent.add(JsonParser.stringify(Map.of("binary", binary)));
         }
 
         @Override
@@ -312,6 +331,53 @@ final class FakeBrowser implements Browser {
     @Override
     public String locationProtocol() {
         return "https:";
+    }
+
+    /** A file of the test's: its bytes come in a task of their own, as a browser reads a {@code File}. */
+    final class FakeFile implements ClientFile {
+
+        final String name;
+        final String type;
+        final byte[] bytes;
+
+        FakeFile(String name, String type, byte[] bytes) {
+            this.name = name;
+            this.type = type;
+            this.bytes = bytes;
+        }
+
+        @Override
+        public String name() {
+            return name;
+        }
+
+        @Override
+        public double size() {
+            return bytes.length;
+        }
+
+        @Override
+        public String type() {
+            return type;
+        }
+
+        @Override
+        public void read(double start, double end, Consumer<byte[]> onBytes, Runnable onError) {
+            setTimeout(() -> onBytes.accept(Arrays.copyOfRange(bytes, (int) start, (int) end)), 0);
+        }
+    }
+
+    /** The downloads the page saved or opened: {@code <url> <name>}, or {@code <url> inline}. */
+    final List<String> downloads = new ArrayList<>();
+
+    @Override
+    public ClientFile clientFile(JSObject file) {
+        throw new UnsupportedOperationException("a test chooses FakeFiles");
+    }
+
+    @Override
+    public void openDownload(String url, String name, boolean inline) {
+        downloads.add(url + " " + (inline ? "inline" : name));
     }
 
     @Override

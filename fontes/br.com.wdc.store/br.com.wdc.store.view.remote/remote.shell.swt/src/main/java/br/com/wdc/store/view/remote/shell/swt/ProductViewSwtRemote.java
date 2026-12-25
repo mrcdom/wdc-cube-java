@@ -26,6 +26,7 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		this.onOpenProducts = this::callOnOpenProducts;
 		this.onAddToCart = this::callOnAddToCart;
 		this.onChangePrice = this::callOnChangePrice;
+		this.onChangeImage = this.send::onChangeImage;
 	}
 
 	private void callOnOpenProducts() {
@@ -49,6 +50,7 @@ class ProductViewSwtRemote extends ProductViewSwt {
 		var scope = new ProductScope();
 		scope.error.set(WireMessages.errorOf(state.error()));
 		scope.priceEditable.set(Boolean.TRUE.equals(state.priceEditable()));
+		scope.imageEditable.set(Boolean.TRUE.equals(state.imageEditable()));
 		// A product is drawn even when the host sent none: one with no fields
 		var raw = state.product();
 		var p = new ProductInfo();

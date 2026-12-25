@@ -1,5 +1,7 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
+import java.util.Map;
+
 import br.com.wdc.framework.cube.Scope;
 
 import br.com.wdc.framework.cube.remote.bridge.java.model.ScopeSnapshot;
@@ -27,5 +29,8 @@ interface RemoteViewContext {
 	 * Where the events of the view of the given vsid go: the generated senders of the view contract write to it.
 	 */
 	ViewContract.EventSink sink(String vsid);
+
+	/** The address of a download a scope carries ({@code {"name", "type", "url"}}); {@code null} for none. */
+	String downloadUrl(Map<String, Object> download);
 
 }

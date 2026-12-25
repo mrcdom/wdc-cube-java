@@ -1,9 +1,12 @@
 package br.com.wdc.store.view.remote.shell.cn1.views.receipt;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
+import com.codename1.ui.CN;
 import com.codename1.ui.Component;
 import com.codename1.ui.Container;
 import com.codename1.ui.FontImage;
@@ -15,6 +18,7 @@ import com.codename1.ui.layouts.FlowLayout;
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.AbstractCn1View;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
+import br.com.wdc.store.view.remote.shell.cn1.contract.br.com.wdc.framework.cube.DownloadContract;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.receipt.ReceiptScopeContract;
 import br.com.wdc.store.view.remote.shell.cn1.contract.presenter.restricted.receipt.structs.ReceiptFormContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
@@ -52,6 +56,8 @@ public class ReceiptCn1View extends AbstractCn1View {
     private Consumer<String> total;
     private Container list;
     private final List<ReceiptItemCn1View> items = new ArrayList<>();
+    /** The downloads already opened: each is opened once. */
+    private final Set<String> opened = new HashSet<>();
 
     public ReceiptCn1View(String vsid, BridgeSession session, StoreCn1RemoteApp app) {
         super(vsid, session, app);
@@ -149,10 +155,15 @@ public class ReceiptCn1View extends AbstractCn1View {
                     });
                 });
 
-                // back
+                // back and download
                 dom.container(new FlowLayout(Component.LEFT, Component.CENTER), null, actions -> {
                     dom.add(new BackButton(Texts.text(StoreMessages.RECEIPT_BACK_TO_PRODUCTS),
                             () -> send.onOpenProducts()), null);
+                    dom.button(b -> {
+                        b.setUIID(sel.PRIMARY_BUTTON);
+                        b.setText(Texts.text(StoreMessages.RECEIPT_DOWNLOAD));
+                        b.addActionListener(e -> send.onDownload());
+                    });
                 });
             });
         });
@@ -168,5 +179,14 @@ public class ReceiptCn1View extends AbstractCn1View {
         total.accept(Money.format(receipt != null ? Json.doubleOf(receipt.total()) : 0.0));
 
         syncList(list, receipt != null ? receipt.items() : null, items, ReceiptItemCn1View::new);
+        openDownload(state.download());
+    }
+
+    /** Opens a download the host offers, once: the device's browser saves or shows it. */
+    private void openDownload(DownloadContract download) {
+        String url = download != null ? session.downloadUrl(download.json()) : null;
+        if (url != null && opened.add(url)) {
+            CN.execute(url);
+        }
     }
 }

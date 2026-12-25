@@ -228,6 +228,21 @@ class _Runner {
         field['name'] as String,
         field['value'],
       );
+    } else if (step.containsKey('chooseFiles')) {
+      final choose = step['chooseFiles'] as Map<String, dynamic>;
+      final files = [
+        for (final file in choose['files'] as List)
+          BytesClientFile(
+            (file as Map<String, dynamic>)['name'] as String,
+            base64Decode(file['base64'] as String),
+            type: (file['type'] as String?) ?? '',
+          ),
+      ];
+      coordinator.setFormField(
+        _substitute(choose['vsid']) as String,
+        choose['name'] as String,
+        coordinator.chooseFiles(files),
+      );
     } else if (step.containsKey('fire')) {
       final fire = step['fire'] as Map<String, dynamic>;
       coordinator.submit(

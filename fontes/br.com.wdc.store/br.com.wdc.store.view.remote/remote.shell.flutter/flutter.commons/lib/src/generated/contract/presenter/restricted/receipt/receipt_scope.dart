@@ -3,6 +3,7 @@ import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';
 
 import '../../../wire.dart';
 import './structs/receipt_form.dart' show ReceiptForm;
+import '../../../br/com/wdc/framework/cube/download.dart' show Download;
 
 /// What the receipt draws (ReceiptPresenter): the purchase and whether it was just made.
 final class ReceiptState {
@@ -14,6 +15,8 @@ final class ReceiptState {
   bool? get notifySuccess => wireBool(json['notifySuccess']);
 
   ReceiptForm? get receipt => ReceiptForm.of(json['receipt']);
+
+  Download? get download => Download.of(json['download']);
 }
 
 /// Sends the events of ReceiptScope for the view it is bound to.
@@ -27,5 +30,9 @@ final class ReceiptEmitter {
 
   void onOpenProducts() {
     view.submit(1);
+  }
+
+  void onDownload() {
+    view.submit(2);
   }
 }

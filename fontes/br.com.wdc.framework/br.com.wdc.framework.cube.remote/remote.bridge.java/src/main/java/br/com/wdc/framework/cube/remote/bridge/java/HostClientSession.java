@@ -125,6 +125,9 @@ final class HostClientSession {
 
     /** The session id; {@code null} until the tab has one. */
     private String id;
+
+    /** The files the user chose, until the host reads them. */
+    private final ClientFiles clientFiles = new ClientFiles();
     private boolean fetchingId;
     /** The page's address, which the handshake says and a Back moves. */
     private String path;
@@ -224,6 +227,24 @@ final class HostClientSession {
             dropSocket();
         }
         timer.shutdownNow();
+        clientFiles.close();
+    }
+
+    /** Keeps the files the user chose, until the host reads them, and tells what an event sends of each. */
+    List<Map<String, Object>> chooseFiles(List<?> files) {
+        return clientFiles.choose(files);
+    }
+
+    /** The address of a download the host offers ({@code {"name", "type", "url"}}), or {@code null} for none. */
+    String downloadUrl(Map<String, Object> download) {
+        synchronized (lock) {
+            if (download == null || !(download.get("url") instanceof String url) || id == null) {
+                return null;
+            }
+            return URI.create(config.serverUrl() + "/dispatcher/" + id + "/")
+                    .resolve(url)
+                    .toString();
+        }
     }
 
     /** Opens a socket, unless one is open or opening; the session id first, when the tab has none. */
@@ -472,6 +493,21 @@ final class HostClientSession {
             requests.headMap(requestId, true)
                     .clear();
             lastProcessedId = requestId;
+        }
+
+        if (message.get("fileRequests") instanceof List<?> requests && !requests.isEmpty()) {
+            // the presenter waits for these, and its answer for it: they go now, also while the message is held
+            var on = socket;
+            int gen = generation;
+            clientFiles.answer(requests, frame -> {
+                synchronized (lock) {
+                    if (gen != generation || socket != on) {
+                        return false;
+                    }
+                    on.sendBinary(frame);
+                    return true;
+                }
+            });
         }
 
         hold(message);

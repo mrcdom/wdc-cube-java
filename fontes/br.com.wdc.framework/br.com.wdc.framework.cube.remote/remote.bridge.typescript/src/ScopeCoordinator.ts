@@ -27,6 +27,8 @@ import {
   SessionStorageClientStorage,
 } from "./ClientStorage"
 import { EncryptedLocalStorage } from "./EncryptedLocalStorage"
+import { ClientFiles } from "./ClientFiles"
+import type { ChosenFile, DownloadValue, FileProgress } from "./ClientFiles"
 
 export type BridgeOptions = {
   /** The alert shown when the host refuses this bridge's protocol version; its OK reloads the page. */
@@ -107,6 +109,9 @@ export class ScopeCoordinator {
   readonly contextExchanger: FlushRequestContext
   readonly reconnectController: ReconnectController
   readonly viewGarbageCollector: ViewGarbageCollector
+  /** The files the user chose, until the host reads them. */
+  readonly clientFiles = new ClientFiles()
+  private readonly saved = new Set<string>()
   private readonly outdatedMessage: string
   private readonly takenOverMessage: string
   private readonly insecureMessage: string
@@ -325,6 +330,52 @@ export class ScopeCoordinator {
       this.formMap[vsid] = formData
     }
     formData[fieldName] = fieldValue
+  }
+
+  /**
+   * Keeps the files the user chose, for the host to read when its presenter asks for them, and tells what an event
+   * sends of them (each one's id, name, size and type); a generated emitter sends them so.
+   */
+  chooseFiles(files: Iterable<Blob & { name?: string }> | ArrayLike<Blob & { name?: string }>): ChosenFile[] {
+    return this.clientFiles.choose(files)
+  }
+
+  /** Tells `listener` how each file the host reads goes out; returns what stops telling it. */
+  onFileProgress(listener: (progress: FileProgress) => void): () => void {
+    return this.clientFiles.onProgress(listener)
+  }
+
+  /** The address a download is fetched at, or `null` for one with none. */
+  downloadUrl(download: DownloadValue | null | undefined): string | null {
+    if (!download?.url) {
+      return null
+    }
+    const base = this.reconnectController.url.replace(/^ws/, "http") + "/"
+    return new URL(download.url, base).href
+  }
+
+  /**
+   * Saves a download, or opens it when it is `inline`, once: a view that draws the same download again saves nothing
+   * more (the host takes it out of its field once it is fetched).
+   */
+  saveDownload(download: DownloadValue | null | undefined) {
+    const url = this.downloadUrl(download)
+    if (!url || !download || this.saved.has(url)) {
+      return
+    }
+    this.saved.add(url)
+    const link = document.createElement("a")
+    link.href = url
+    if (download.inline) {
+      link.target = "_blank"
+      link.rel = "noopener"
+    } else {
+      link.download = download.name ?? ""
+    }
+    link.style.display = "none"
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
   }
 
   readonly assureContextExchangerIsConnected = () => {

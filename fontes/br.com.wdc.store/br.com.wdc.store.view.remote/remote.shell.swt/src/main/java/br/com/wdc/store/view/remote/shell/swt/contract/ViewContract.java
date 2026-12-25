@@ -20,6 +20,12 @@ public final class ViewContract {
 
         /** What goes in the form data for a text the client ciphers with the key of its connection. */
         Object secret(String clearText);
+
+        /**
+         * Keeps the files the user chose, of the client's own kind (a path, a browser's file), until
+         * the host reads them, and tells what an event sends of each: its id, name, size and type.
+         */
+        List<Map<String, Object>> chooseFiles(List<?> files);
     }
 
     /** Conversions from what the wire carries: a value of another kind reads as {@code null}. */

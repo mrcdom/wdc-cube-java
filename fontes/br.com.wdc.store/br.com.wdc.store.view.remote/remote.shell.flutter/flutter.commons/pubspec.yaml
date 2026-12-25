@@ -14,6 +14,8 @@ dependencies:
   remote_bridge_flutter:
     path: ../../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.flutter
   web_socket_channel: ^3.0.2
+  file_picker: ^10.3.3
+  url_launcher: ^6.3.2
   pointycastle: ^3.9.1
 
 dev_dependencies:

@@ -76,6 +76,10 @@ The `exec-maven-plugin` automatically runs:
 1. `flutter pub get` (`initialize` phase)
 2. `flutter.desktop/build.sh` — auto-detects macOS/Linux/Windows (`compile` phase)
 
+## Plugins
+
+`flutter.commons` uses two plugins, for files ([ADR 0103](../../../../docs/adr/0103-files-go-over-the-remote-channel.md)): `file_picker`, to choose the product's new image (read whole, `withData`, and handed to the bridge as a `BytesClientFile`), and `url_launcher`, to open the address of a download (the receipt as a file). The macOS shell's entitlements allow reading a file the user chose (`com.apple.security.files.user-selected.read-only`).
+
 ## Dependency structure
 
 ```yaml

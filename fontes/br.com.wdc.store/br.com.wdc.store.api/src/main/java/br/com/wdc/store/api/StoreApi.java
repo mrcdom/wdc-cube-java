@@ -4,6 +4,7 @@ import java.util.List;
 
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.store.api.product.ProductListQuery;
+import br.com.wdc.store.api.product.ProductImageUpdate;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
 import br.com.wdc.store.api.product.ProductPricesQuery;
 import br.com.wdc.store.api.product.ProductQuery;
@@ -36,6 +37,7 @@ public final class StoreApi {
             ProductPricesQuery.CONTRACT,
             ProductQuery.CONTRACT,
             ProductPriceUpdate.CONTRACT,
+            ProductImageUpdate.CONTRACT,
             PurchasesPageQuery.CONTRACT,
             ReceiptQuery.CONTRACT,
             PurchaseCreate.CONTRACT,

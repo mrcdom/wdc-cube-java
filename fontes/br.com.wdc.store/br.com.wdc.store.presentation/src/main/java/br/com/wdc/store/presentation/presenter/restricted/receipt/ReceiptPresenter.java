@@ -27,9 +27,19 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
     public ReceiptPresenter(StoreApplication app) {
         super(app, new ReceiptScope());
         this.scope.onOpenProducts.bind(this::onOpenProducts);
+        this.scope.onDownload.bind(this::onDownload);
     }
 
     // :: Events
+
+    /** The receipt on screen as a text file, in the user's language. */
+    private void onDownload() {
+        var receipt = this.scope.receipt.get();
+        if (receipt != null) {
+            this.scope.download.set(ReceiptFile.of(receipt, this.app.clientLocale()
+                    .language()));
+        }
+    }
 
     private void onOpenProducts() {
         new HomeKeys(this.app).flip();

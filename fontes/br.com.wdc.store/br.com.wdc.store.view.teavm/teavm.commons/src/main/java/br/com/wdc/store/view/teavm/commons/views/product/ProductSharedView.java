@@ -8,12 +8,15 @@ import static br.com.wdc.store.view.teavm.commons.VNode.clsx;
 import static br.com.wdc.store.view.teavm.commons.VNode.div;
 import static br.com.wdc.store.view.teavm.commons.VNode.h5;
 import static br.com.wdc.store.view.teavm.commons.VNode.img;
+import static br.com.wdc.store.view.teavm.commons.VNode.input;
 import static br.com.wdc.store.view.teavm.commons.VNode.span;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
+import org.teavm.jso.JSBody;
+import org.teavm.jso.JSObject;
 import org.teavm.jso.dom.events.Event;
 import org.teavm.jso.dom.events.EventListener;
 import org.teavm.jso.dom.html.HTMLInputElement;
@@ -55,6 +58,8 @@ public class ProductSharedView extends SharedVDomView {
         String PRICE_FIELD = "product-price-field";
         String IMAGE_BOX = "product-image-box";
         String IMAGE = "product-image";
+        String IMAGE_CHANGE = "product-image-change";
+        String IMAGE_CHANGE_LABEL = "product-image-change-label";
         String ACTIONS_ROW = "product-actions-row";
         String ICON_ADD_CART = clsx(icon.BAG_PLUS, u.MR_6);
         String ERROR_VISIBLE = clsx(c.ALERT_ERROR, u.MT_12);
@@ -69,6 +74,8 @@ public class ProductSharedView extends SharedVDomView {
     public Consumer<Integer> onAddToCart;
     /** Sends the typed new price. */
     public Consumer<String> onChangePrice;
+    /** Sends the image the user chose: the browser's {@code File}. */
+    public Consumer<JSObject> onChangeImage;
     public UnaryOperator<String> imageResolver = path -> "/" + path;
     public Runnable requestUpdate;
 
@@ -97,6 +104,17 @@ public class ProductSharedView extends SharedVDomView {
     private final EventListener<Event> changePriceListener = evt -> onChangePrice
             .accept(this.newPriceField != null ? this.newPriceField.getValue() : "");
 
+    private final EventListener<Event> changeImageListener = evt -> {
+        var file = takeFile(evt.getTarget());
+        if (file != null) {
+            onChangeImage.accept(file);
+        }
+    };
+
+    /** The file an input of type file holds, emptied so that the same file may be chosen again; {@code null} for none. */
+    @JSBody(params = "input", script = "var f = input.files && input.files[0]; input.value = ''; return f || null;")
+    private static native JSObject takeFile(JSObject input);
+
     // -- Render --
 
     @Override
@@ -120,6 +138,7 @@ public class ProductSharedView extends SharedVDomView {
         final String descRef = description;
         final double priceValue = scope.product.get() != null ? scope.product.get().price : 0;
         var priceEditable = Boolean.TRUE.equals(scope.priceEditable.get());
+        var imageEditable = Boolean.TRUE.equals(scope.imageEditable.get());
         if (!priceEditable) {
             this.newPriceField = null;
             this.fieldPrice = Double.NaN;
@@ -171,7 +190,15 @@ public class ProductSharedView extends SharedVDomView {
                     .on("click", changePriceListener))
                   .when(priceEditable)),
               div(Sel.IMAGE_BOX).children(
-                img().attr("alt", name).attr("src", image).cls(Sel.IMAGE))),
+                img().attr("alt", name).attr("src", image).cls(Sel.IMAGE),
+                VNode.el("label").cls(Sel.IMAGE_CHANGE).children(
+                  input("file")
+                    .attr("id", "product-change-image")
+                    .attr("accept", "image/png,image/jpeg")
+                    .attr("hidden", "")
+                    .on("change", changeImageListener),
+                  span(Sel.IMAGE_CHANGE_LABEL).text(I18n.text(StoreMessages.PRODUCT_CHANGE_IMAGE)))
+                  .when(imageEditable))),
             // Action buttons row
             div(Sel.ACTIONS_ROW).children(
               spActionButton()

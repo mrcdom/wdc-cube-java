@@ -586,6 +586,17 @@ public class FlushRequestContext {
             stepEnds.put(response, Collections.min(userRequestIds) <= answered);
         }
         dropAnswered(answered);
+        if (response.get("fileRequests") instanceof List<?> requests && !requests.isEmpty()) {
+            // the presenter waits for these, and its answer for it: they go now, also while the message is held
+            var on = socket;
+            app.clientFiles.answer(requests, frame -> {
+                if (socket != on || phase != Phase.CONNECTED || !on.isOpen()) {
+                    return false;
+                }
+                on.sendBinary(frame);
+                return true;
+            });
+        }
         hold(response);
 
         // what the host changed in the page's storage: kept as it comes, also while the drawing is held

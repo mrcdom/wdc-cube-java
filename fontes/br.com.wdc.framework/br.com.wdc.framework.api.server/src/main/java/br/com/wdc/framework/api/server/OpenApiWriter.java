@@ -294,6 +294,9 @@ public final class OpenApiWriter {
         if (type == String.class) {
             return new StringSchema();
         }
+        if (type == byte[].class) {
+            return new StringSchema().format("byte"); // the bytes in Base64, as Codecs.BYTES writes them in JSON
+        }
         if (type == Long.class || type == long.class) {
             return new IntegerSchema().format("int64");
         }
@@ -343,7 +346,7 @@ public final class OpenApiWriter {
             return new Schema<>().$ref(name);
         }
         throw new IllegalArgumentException("No schema for " + type.getTypeName()
-                + ": an action takes and gives text, numbers, booleans, enums, records and collections of them");
+                + ": an action takes and gives text, bytes, numbers, booleans, enums, records and collections of them");
     }
 
     private static Schema<?> errorBodySchema() {

@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote.bridge.java;
 
 import java.net.URI;
+import java.nio.ByteBuffer;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
@@ -23,6 +24,9 @@ interface Transport {
 
         /** Sends a text, after the ones sent before it. */
         void send(String text);
+
+        /** Sends a binary frame (a file's piece), after what was sent before it. */
+        void sendBinary(ByteBuffer frame);
 
         /** Closes the socket; the listener hears nothing more of it. */
         void close(int code, String reason);
@@ -78,6 +82,13 @@ interface Transport {
         public synchronized void send(String text) {
             last = last.thenCompose(any -> ws.join()
                     .sendText(text, true))
+                    .exceptionally(failed -> null);
+        }
+
+        @Override
+        public synchronized void sendBinary(ByteBuffer frame) {
+            last = last.thenCompose(any -> ws.join()
+                    .sendBinary(frame, true))
                     .exceptionally(failed -> null);
         }
 

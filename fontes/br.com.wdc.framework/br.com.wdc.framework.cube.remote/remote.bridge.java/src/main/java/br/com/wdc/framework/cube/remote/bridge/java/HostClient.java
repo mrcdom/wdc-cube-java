@@ -337,6 +337,23 @@ public final class HostClient implements AutoCloseable {
         session.setFormField(instanceId, name, value);
     }
 
+    /**
+     * Keeps the files the user chose — each a {@link java.nio.file.Path} or a {@link java.io.File} — until the host
+     * reads them, and tells what an event sends of each (its id, name, size and type): a generated emitter's
+     * {@code EventSink.chooseFiles} calls it.
+     */
+    public List<Map<String, Object>> chooseFiles(List<?> files) {
+        return session.chooseFiles(files);
+    }
+
+    /**
+     * The address of a download a scope carries ({@code {"name", "type", "url"}}), from the session's dispatcher
+     * address; {@code null} for none.
+     */
+    public String downloadUrl(Map<String, Object> download) {
+        return session.downloadUrl(download);
+    }
+
     /** A form value that goes ciphered with the key of the socket its request goes on (a password). */
     public static SecretValue secret(String clearText) {
         return new SecretValue(clearText);

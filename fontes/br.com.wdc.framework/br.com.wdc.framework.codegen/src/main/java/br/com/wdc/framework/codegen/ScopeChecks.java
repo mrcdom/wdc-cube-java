@@ -3,10 +3,13 @@ package br.com.wdc.framework.codegen;
 import java.util.ArrayList;
 import java.util.List;
 
+import br.com.wdc.framework.cube.Download;
+
 /**
  * What a test checks of the presentation's scopes, beyond the freshness of their contract: that each structure a scope
  * carries is equal by value, so a prop that compares a new value with the one it holds finds a list of equal items
- * loaded again no change, and a remote client does not get it again.
+ * loaded again no change, and a remote client does not get it again. A {@link Download} is the exception: each is one
+ * offer of a file, equal only to itself.
  *
  * <pre>
  * ScopeChecks.assertStructsEqualByValue(GenerateViewContract.contract(config));
@@ -22,7 +25,8 @@ public final class ScopeChecks {
         var out = new ArrayList<String>();
         for (var struct : contract.structs()) {
             var type = struct.type();
-            if (type.isRecord()) {
+            if (type.isRecord() || type == Download.class) {
+                // a download is one offer of a file: offered again, even with the same bytes, it is saved again
                 continue;
             }
             try {

@@ -18,6 +18,9 @@ public interface Browser {
 
         void send(String text);
 
+        /** Sends a binary frame (a file's piece). */
+        void sendBinary(byte[] frame);
+
         void close();
 
         /** Whether it is open ({@code readyState === 1}). */
@@ -84,6 +87,14 @@ public interface Browser {
     String localItem(String key);
 
     void setLocalItem(String key, String value);
+
+    // :: Files
+
+    /** A file the user chose, a browser's {@code File} (or {@code Blob}), read a piece at a time. */
+    ClientFile clientFile(JSObject file);
+
+    /** Saves the file at {@code url} under {@code name}, or opens it in a tab of its own when {@code inline}. */
+    void openDownload(String url, String name, boolean inline);
 
     // :: The page
 

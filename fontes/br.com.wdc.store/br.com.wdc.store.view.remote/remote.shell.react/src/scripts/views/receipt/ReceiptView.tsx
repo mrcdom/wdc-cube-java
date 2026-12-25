@@ -1,6 +1,6 @@
 import React from "react"
 import clsx from "clsx"
-import { type ViewProps, BaseViewClass } from "@root/bridge"
+import bridge, { type ViewProps, BaseViewClass } from "@root/bridge"
 import { ActionButton } from "@root/swc"
 import * as NumberUtils from "@root/utils/NumberUtils"
 import * as DateUtils from "@root/utils/DateUtils"
@@ -16,6 +16,7 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
   override render({ className }: ViewProps) {
     const { scope } = this
     const receiptItems = scope.receipt?.items ?? []
+    bridge.saveDownload(scope.download) // once per file: a receipt asked for is saved
 
     return (
       <div className={clsx(Sel.pageScrollRoot, className)}>
@@ -76,11 +77,17 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
               </div>
             </div>
 
-            {/* Back button */}
-            <ActionButton quiet className={Sel.backBtn} onClick={this.emitOpenProducts}>
-              <i className={clsx("bi bi-arrow-left", Sel.mr4)}></i>
-              {t("receipt.backToProducts")}
-            </ActionButton>
+            {/* Back and download buttons */}
+            <div className={Sel.buttonsRow}>
+              <ActionButton quiet className={Sel.backBtn} onClick={this.emitOpenProducts}>
+                <i className={clsx("bi bi-arrow-left", Sel.mr4)}></i>
+                {t("receipt.backToProducts")}
+              </ActionButton>
+              <ActionButton id="receipt-download" quiet onClick={this.emitDownload}>
+                <i className={clsx("bi bi-download", Sel.mr4)}></i>
+                {t("receipt.download")}
+              </ActionButton>
+            </div>
           </div>
         </div>
       </div>
@@ -88,6 +95,10 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
   }
 
   // :: Emissors
+
+  readonly emitDownload = () => {
+    this.send.onDownload()
+  }
 
   readonly emitOpenProducts = () => {
     this.send.onOpenProducts()
