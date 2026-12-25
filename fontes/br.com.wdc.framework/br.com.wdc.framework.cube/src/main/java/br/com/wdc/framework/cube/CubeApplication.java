@@ -8,10 +8,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.log.Log;
@@ -24,6 +26,7 @@ public abstract class CubeApplication {
 
 	/** The presenters alive, by place id: replaced whole when a navigation is accepted, never changed in place. */
 	protected volatile Map<Integer, CubePresenter> presenterMap;
+	private final Supplier<Map<Integer, CubePresenter>> presenterMaps;
 
 	protected CubePlace lastPlace;
 
@@ -62,6 +65,17 @@ public abstract class CubeApplication {
 	 *                                  another tree
 	 */
 	protected CubeApplication(List<CubePlace> places) {
+		this(places, ConcurrentHashMap::new);
+	}
+
+	/**
+	 * @param places        as in {@link #CubeApplication(List)}
+	 * @param presenterMaps makes each map of the presenters alive: the first one here, then one at each navigation's
+	 *                      commit and at the release. It is given to the constructor, so no method of a subclass runs
+	 *                      before the subclass is made.
+	 */
+	protected CubeApplication(List<CubePlace> places, Supplier<Map<Integer, CubePresenter>> presenterMaps) {
+		this.presenterMaps = Objects.requireNonNull(presenterMaps, "presenterMaps");
 		var byName = new LinkedHashMap<String, CubePlace>();
 		var roots = new ArrayList<CubePlace>();
 		for (var place : places) {
@@ -271,8 +285,12 @@ public abstract class CubeApplication {
 	 * {@code counted} call is among the {@link #deliveriesPending pending} until then.
 	 */
 	final <T> void deliver(ThrowingSupplier<T> call, DeliveryAnswer<T> answer, boolean counted) {
-		if (counted) {
-			synchronized (this.deliveryMonitor) {
+		synchronized (this.deliveryMonitor) {
+			if (this.deliveriesStopped) {
+				// released: a call started now has no one to answer
+				return;
+			}
+			if (counted) {
 				this.deliveriesPending++;
 			}
 		}
@@ -793,11 +811,11 @@ public abstract class CubeApplication {
 	}
 	
 	/**
-	 * The map of the presenters alive, made anew at each navigation's commit: a concurrent one by default, which a
-	 * host may replace.
+	 * The map of the presenters alive, made anew at each navigation's commit, by what the constructor was given: a
+	 * concurrent one by default.
 	 */
-	protected Map<Integer, CubePresenter> createPresenterMap() {
-		return new ConcurrentHashMap<>();
+	protected final Map<Integer, CubePresenter> createPresenterMap() {
+		return this.presenterMaps.get();
 	}
 
 	/**

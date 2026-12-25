@@ -82,6 +82,26 @@ public class DialogsTest {
     }
 
     @Test
+    public void anAnswerToADialogNoLongerShown_orOfAReleasedOwner_republishesTheAddress() {
+        atHome();
+        dialogs.confirm(home(), "remove?", yes -> answers.add("remove " + yes));
+        var asked = confirmOnScreen();
+        asked.onNo.run();
+
+        var updates = app.historyUpdates;
+        asked.onYes.run();
+        assertTrue("a stale answer republishes the address", app.historyUpdates > updates);
+
+        dialogs.confirm(home(), "keep?", yes -> answers.add("keep " + yes));
+        var kept = confirmOnScreen();
+        app.release();
+        updates = app.historyUpdates;
+        kept.onYes.run();
+        assertTrue("an answer to a released owner republishes the address", app.historyUpdates > updates);
+        assertEquals(List.of("remove false"), answers);
+    }
+
+    @Test
     public void theDialogLeavesBeforeItsAnswer_whichMayAskAgain() {
         atHome();
         dialogs.confirm(home(), "sure?", yes -> {

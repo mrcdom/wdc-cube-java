@@ -23,6 +23,12 @@ public class QueryStringParserTest {
 		return intent;
 	}
 
+	@Test
+	public void aQueryOfNoBreakSpacesOnly_readsNothing() {
+		var intent = parseQuery("\u00A0\u2007\u202F");
+		assertEquals(new CubeIntent().toString(), intent.toString());
+	}
+
 	// ── Single key=value ───────────────────────────────────────────────
 
 	@Test

@@ -31,6 +31,10 @@ public class CubePlaceTest {
             super(places);
         }
 
+        TestApp(List<CubePlace> places, java.util.function.Supplier<java.util.Map<Integer, CubePresenter>> presenterMaps) {
+            super(places, presenterMaps);
+        }
+
         @Override
         public void updateHistory() {
             // NOOP

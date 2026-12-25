@@ -302,6 +302,21 @@ public class DeliveryTest {
     }
 
     @Test
+    public void aDeliveryAfterTheRelease_startsNothing_isNotCounted_andSettlesNothing() {
+        var app = new HeldApp();
+        app.release();
+        var answered = new ArrayList<String>();
+
+        app.deliver(() -> "late", (value, failure) -> answered.add(value), true);
+        app.deliver(() -> "late", (value, failure) -> answered.add(value), false);
+
+        assertEquals("no call is started", List.of(), app.held);
+        assertEquals(0, app.deliveriesPending());
+        assertEquals("no settle runs after the release", 0, app.settled);
+        assertEquals(List.of(), answered);
+    }
+
+    @Test
     public void aPooledThread_takesNoInterruptionOfTheReleaseToItsNextTask() throws Exception {
         var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
         try {

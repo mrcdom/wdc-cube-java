@@ -27,6 +27,13 @@ public class QueryStringBuilderTest {
     }
 
     @Test
+    public void aListOrAnyIterable_givesANameValueForEachValue_inOrder() {
+        assertEquals("p=1&p=2&p=3", write(of("p", List.of(1, 2, 3))));
+        assertEquals("p=a&p=b", write(of("p", new java.util.LinkedHashSet<>(List.of("a", "b")))));
+        assertEquals("p=a&q=1", write(of("p", java.util.Arrays.asList("a", null), "q", 1)));
+    }
+
+    @Test
     public void aSpaceIsPercentTwenty_notAPlus() {
         assertEquals("msg=hello%20world", write(of("msg", "hello world")));
     }

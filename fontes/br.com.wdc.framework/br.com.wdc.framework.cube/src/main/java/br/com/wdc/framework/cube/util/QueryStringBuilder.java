@@ -33,6 +33,10 @@ public class QueryStringBuilder {
         encode(this.query, svalue);
     }
 
+    /**
+     * Appends each parameter: an array or an {@link Iterable} gives a {@code name=value} for each of its values, in
+     * order; a {@code null} value is left out.
+     */
     public QueryStringBuilder append(final Map<String, Object> parameters) {
         for (var entry : parameters.entrySet()) {
             var value = entry.getValue();
@@ -45,6 +49,10 @@ public class QueryStringBuilder {
             if (value.getClass().isArray()) {
                 for (int i = 0, iSize = ReflectArrayCompat.getLength(value); i < iSize; i++) {
                     this.appendValue(name, ReflectArrayCompat.get(value, i));
+                }
+            } else if (value instanceof Iterable<?> values) {
+                for (var each : values) {
+                    this.appendValue(name, each);
                 }
             } else {
                 this.appendValue(name, value);

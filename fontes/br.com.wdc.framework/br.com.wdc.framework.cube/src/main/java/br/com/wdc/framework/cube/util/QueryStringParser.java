@@ -7,9 +7,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-import org.apache.commons.lang3.StringUtils;
-
 import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.lang.Spaces;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.CubeIntent;
 
@@ -36,7 +35,7 @@ public final class QueryStringParser {
      * {@code null}); nothing, when it is blank.
      */
     public static void parse(final CubeIntent url, final String data, final Charset encoding) {
-        if (StringUtils.isNotBlank(data)) {
+        if (data != null && !Spaces.isBlank(data)) {
             var charset = charsetOf(encoding);
             try {
                 read(url, data.getBytes(charset), charset);
