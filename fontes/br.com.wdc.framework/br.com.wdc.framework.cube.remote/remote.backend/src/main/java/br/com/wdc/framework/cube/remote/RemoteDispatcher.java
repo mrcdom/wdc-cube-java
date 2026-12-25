@@ -259,7 +259,13 @@ public final class RemoteDispatcher {
                 if (app != null) {
                     accepted = app.getRemote()
                             .acceptHandshake(from, key, serverKey, request);
-                } else {
+                    if (accepted == null) {
+                        // let go of after the check: the session is forgotten, and made anew with the next message
+                        registry.remove(this.appId, app);
+                        app = null;
+                    }
+                }
+                if (app == null) {
                     // no session yet: it starts with the next message, which brings what the client keeps
                     var answer = new LinkedHashMap<String, Object>();
                     answer.put("requestId", RemoteProtocol.isNewPage(request) ? RemoteProtocol.NEW_PAGE

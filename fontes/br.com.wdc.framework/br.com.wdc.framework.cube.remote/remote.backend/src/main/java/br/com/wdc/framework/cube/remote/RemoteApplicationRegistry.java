@@ -31,7 +31,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
     private static final Duration FLUSH_INTERVAL = Duration.ofMillis(50);
     private static final Duration EXPIRY_CHECK_INTERVAL = Duration.ofSeconds(30);
-    private static final long WAKEUP_MIN_GAP_NANOS = Duration.ofMillis(16).toNanos();
+    static final long WAKEUP_MIN_GAP_NANOS = Duration.ofMillis(16).toNanos();
 
     private final ConcurrentHashMap<String, T> instanceMap = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<T> dirtyAppQueue = new ConcurrentLinkedQueue<>();

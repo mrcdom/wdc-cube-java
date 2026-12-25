@@ -1,7 +1,7 @@
 /**
  * The matching rules of the conformance fixtures (conformance/README.md → Matching), over parsed JSON: partial
  * objects, `$absent`, `$any`, `$string`, `$number`, `$capture:<name>` and `${name}`, `scopes` by id, `releasedViews`
- * as a set.
+ * and `activeViews` as sets.
  */
 export class FixtureMatcher {
   private readonly captured = new Map<string, unknown>()
@@ -58,8 +58,8 @@ export class FixtureMatcher {
         const name = this.substituteText(key)
         if (name === "scopes" && Array.isArray(value)) {
           this.matchScopes(value, actual[name], `${path}.scopes`)
-        } else if (name === "releasedViews" && Array.isArray(value)) {
-          this.matchSet(value, actual[name], `${path}.releasedViews`)
+        } else if ((name === "releasedViews" || name === "activeViews") && Array.isArray(value)) {
+          this.matchSet(value, actual[name], `${path}.${name}`)
         } else {
           this.match(value, actual[name], `${path}.${name}`)
         }

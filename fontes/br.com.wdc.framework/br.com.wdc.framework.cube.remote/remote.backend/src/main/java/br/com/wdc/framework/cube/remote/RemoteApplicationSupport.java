@@ -159,7 +159,8 @@ public class RemoteApplicationSupport {
     /** The last message told the client that more is coming ({@code "pending": true}). */
     private volatile boolean pendingAnnounced;
     private final AtomicBoolean dirtyQueued = new AtomicBoolean(false);
-    private volatile long lastWakeupNanos;
+    /** Starts a gap back, so the first wake-up is never taken for one too close to the last. */
+    private volatile long lastWakeupNanos = System.nanoTime() - RemoteApplicationRegistry.WAKEUP_MIN_GAP_NANOS;
     private volatile boolean processingSubmit;
     /** A request's events are being carried out: what the presenters compute from the navigation may be halfway. */
     private volatile boolean dispatching;
@@ -182,6 +183,7 @@ public class RemoteApplicationSupport {
         this.expireMoment = System.currentTimeMillis() + lifeSpan.toMillis();
         this.dataSecurity = new RemoteDataSecurity();
         this.clientStorage.init(this.dataSecurity);
+        this.clientStorage.onChange(this::storageChanged);
         this.owner = owner;
         this.browserPresenter = new RemoteBrowserPresenter(owner);
         this.putView(this.browserPresenter.getView());
@@ -292,10 +294,19 @@ public class RemoteApplicationSupport {
     }
 
     void setWsSession(WebSocketConnection wsSession) {
+        this.attachIfLive(wsSession);
+    }
+
+    /**
+     * Makes {@code wsSession} the session's connection, in one step with the check that the session was not let go of.
+     *
+     * @return {@code false} when it was: the socket finds it gone, and the session is made anew
+     */
+    private boolean attachIfLive(WebSocketConnection wsSession) {
         boolean attached;
         synchronized (this.wsSessionLock) {
             if (this.released && wsSession != null) {
-                return; // let go of: a socket that comes now finds it gone, and the session is made anew
+                return false;
             }
             attached = wsSession != null && this.wsSession != wsSession;
             this.wsSession = wsSession;
@@ -308,6 +319,7 @@ public class RemoteApplicationSupport {
         if (attached && !this.dirtyViewMap.isEmpty()) {
             host.getRegistry().enqueueDirty(this.getOwnerAsRemoteApp());
         }
+        return true;
     }
 
     /**
@@ -409,6 +421,18 @@ public class RemoteApplicationSupport {
         var removed = this.viewMap.remove(instanceId);
         if (removed != null) {
             this.releasedViews.add(instanceId);
+        }
+    }
+
+    /** A value of the client's storage was set or removed: it goes to the client as a changed view goes. */
+    private void storageChanged() {
+        var registry = host.getRegistry();
+        if (registry == null) {
+            return;
+        }
+        registry.enqueueDirty(this.getOwnerAsRemoteApp());
+        if (this.processingSubmit) {
+            registry.flushSoon(this.getOwnerAsRemoteApp());
         }
     }
 
@@ -655,6 +679,9 @@ public class RemoteApplicationSupport {
      * which counts its requests from the start —, the address and every view, changed or not: what was sent to the
      * socket before may never have arrived. What changed in the client's storage waits for the next message: the
      * client deciphers it with the key this answer gives.
+     *
+     * @return {@code null} when the session was let go of meanwhile: nothing is attached, and the handshake is answered
+     *         as one with no session yet
      */
     public HandshakeAnswer acceptHandshake(WebSocketConnection connection, byte[] key, String serverKey,
             Map<String, Object> request) {
@@ -672,7 +699,13 @@ public class RemoteApplicationSupport {
                 this.lastRequestId.accumulateAndGet(seen, Math::max);
                 answered = this.lastRunRequestId.accumulateAndGet(seen, Math::max);
             }
-            this.attach(connection, key);
+            this.dataSecurity.useKey(key);
+            if (!this.attachIfLive(connection)) {
+                // let go of meanwhile: the handshake is answered as one with no session yet
+                this.writeLock.unlock();
+                this.messageLock.unlock();
+                return null;
+            }
             this.resetForReconnect();
             return new HandshakeAnswer(answered, serverKey);
         } catch (RuntimeException | Error failed) {
@@ -724,8 +757,8 @@ public class RemoteApplicationSupport {
             return true;
         }
 
-        if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue() && !this.computedDue)
-                || this.wsSession == null) {
+        if ((this.dirtyViewMap.isEmpty() && this.releasedViews.isEmpty() && !this.settleDue() && !this.computedDue
+                && !this.clientStorage.hasChanges()) || this.wsSession == null) {
             return true;
         }
 
@@ -887,8 +920,10 @@ public class RemoteApplicationSupport {
         var dirtyViews = screen ? this.drainDirtyViews() : List.<RemoteViewImpl>of();
         var answer = requestId != null || serverKey != null;
         if (!answer && dirtyViews.isEmpty() && (!screen || this.releasedViews.isEmpty() && !this.addressDue())
-                && !this.settleDue()) {
-            return screen; // outside a request, only what changed goes: views, the address, or that nothing more is coming
+                && !this.settleDue() && !this.clientStorage.hasChanges()) {
+            // outside a request, only what changed goes: views, the address, the client's storage, or that nothing
+            // more is coming
+            return screen;
         }
         if (this.writeAndSendResponse(requestId, serverKey, dirtyViews, screen ? navigations : -1L)) {
             return screen;

@@ -111,8 +111,13 @@ export class SessionStorageClientStorage implements ClientStorage {
     sessionStorage.removeItem(this.storageNamespace + key)
   }
 
+  /** Whether `key` is one of the bridge's own, which the session scope neither sends nor writes. */
+  reserves(key: string): boolean {
+    return BRIDGE_SESSION_KEYS.has(this.storageNamespace + key)
+  }
+
   private isBridgeKey(key: string): boolean {
-    if (!BRIDGE_SESSION_KEYS.has(this.storageNamespace + key)) return false
+    if (!this.reserves(key)) return false
     console.warn(`Remote bridge: the session scope may not write the bridge's own key: ${key}`)
     return true
   }

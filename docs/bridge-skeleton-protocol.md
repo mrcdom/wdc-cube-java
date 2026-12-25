@@ -516,7 +516,7 @@ Empty scopes are omitted; if everything is empty, the `storage` field is omitted
   "persistent": { "authToken": "<encrypted value>", "oldKey": null }
 }
 ```
-For each entry: non-empty string value → the client **decrypts** it (`b64Decipher`) and stores it; `null`/empty value → the client **removes** the key. This way the server controls writing and removal in any of the three scopes. A key that moves between `persistent` and `persistent-secure` is removed from the scope it leaves, in the same delta, so no value stays in the clear where a secure one was.
+For each entry: non-empty string value → the client **decrypts** it (`b64Decipher`) and stores it; `null`/empty value → the client **removes** the key. This way the server controls writing and removal in any of the three scopes. A value the server writes or removes goes out as soon as it can, as a changed view does: with the next answer, or, when no message is being answered, with the next flush. The keys a browser client keeps for itself in the session storage (the tab's session id, the mark of a reload) are not the application's: a delta that names one is refused, entry by entry. A key that moves between `persistent` and `persistent-secure` is removed from the scope it leaves, in the same delta, so no value stays in the clear where a secure one was.
 
 **Reserved keys:** a key starting with `sec.` belongs to `persistent-secure` only. The browser clients keep the secure scope's values under that prefix, next to the plain ones, so a `session` or `persistent` key with it would be stored in clear among them: the server refuses to write one, leaves one out of a bootstrap, and a client refuses one in a delta (with a warning in its console).
 

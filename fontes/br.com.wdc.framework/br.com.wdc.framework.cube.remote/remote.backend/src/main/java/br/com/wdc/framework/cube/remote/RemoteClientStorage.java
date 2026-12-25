@@ -67,10 +67,29 @@ public class RemoteClientStorage {
 
     private RemoteDataSecurity security;
 
+    /** Told of each value set or removed, after it is recorded: the session sends it, as it sends a view changed. */
+    private volatile Runnable changed = () -> {
+    };
+
     // :: Initialization
 
     public void init(RemoteDataSecurity security) {
         this.security = security;
+    }
+
+    /** Who is told of each value set or removed through a view, after it is recorded. */
+    public void onChange(Runnable changed) {
+        this.changed = changed != null ? changed : () -> {
+        };
+    }
+
+    private void changed() {
+        this.changed.run();
+    }
+
+    /** Whether a value set or removed waits to go to the client. */
+    public boolean hasChanges() {
+        return !(sessionDeltas.isEmpty() && persistentDeltas.isEmpty() && persistentSecureDeltas.isEmpty());
     }
 
     /**
@@ -246,17 +265,18 @@ public class RemoteClientStorage {
 
     /** SESSION-scoped view (plain backing). */
     public ClientStorage session() {
-        return new ScopedView(sessionData, sessionDeltas, null, null, null);
+        return new ScopedView(this, sessionData, sessionDeltas, null, null, null);
     }
 
     /** PERSISTENT-scoped view (plain backing on the client). */
     public ClientStorage persistent() {
-        return new ScopedView(persistentData, persistentDeltas, secureKeys, persistentSecureDeltas, persistentSecure());
+        return new ScopedView(this, persistentData, persistentDeltas, secureKeys, persistentSecureDeltas,
+                persistentSecure());
     }
 
     /** PERSISTENT + SECURE-scoped view (secure backing on the client). */
     public ClientStorage persistentSecure() {
-        return new ScopedView(persistentData, persistentSecureDeltas, secureKeys, persistentDeltas, null);
+        return new ScopedView(this, persistentData, persistentSecureDeltas, secureKeys, persistentDeltas, null);
     }
 
     // :: Inner implementation
@@ -278,6 +298,7 @@ public class RemoteClientStorage {
 
     private static final class ScopedView implements ClientStorage {
 
+        private final RemoteClientStorage owner;
         private final Map<String, String> data;
         private final Map<String, Change> deltas;
         /** The keys of {@link #data} kept in the secure scope; {@code null} for the session scope. */
@@ -286,8 +307,9 @@ public class RemoteClientStorage {
         private final Map<String, Change> otherDeltas;
         private final ClientStorage secureVariant; // null → this is the secure view (or the session's), secure() returns this
 
-        ScopedView(Map<String, String> data, Map<String, Change> deltas, Set<String> secureKeys,
-                Map<String, Change> otherDeltas, ClientStorage secureVariant) {
+        ScopedView(RemoteClientStorage owner, Map<String, String> data, Map<String, Change> deltas,
+                Set<String> secureKeys, Map<String, Change> otherDeltas, ClientStorage secureVariant) {
+            this.owner         = owner;
             this.data          = data;
             this.deltas        = deltas;
             this.secureKeys    = secureKeys;
@@ -328,6 +350,7 @@ public class RemoteClientStorage {
                 }
             }
             deltas.put(key, new Change(value));
+            owner.changed();
         }
 
         @Override
@@ -338,10 +361,12 @@ public class RemoteClientStorage {
                 if (held && wasSecure != isSecure()) {
                     // held by the other scope of the client: removed there
                     otherDeltas.put(key, Change.REMOVAL);
+                    owner.changed();
                     return;
                 }
             }
             deltas.put(key, Change.REMOVAL);
+            owner.changed();
         }
     }
 }

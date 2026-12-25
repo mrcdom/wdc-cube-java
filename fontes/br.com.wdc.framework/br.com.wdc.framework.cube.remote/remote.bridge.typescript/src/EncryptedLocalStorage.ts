@@ -129,6 +129,11 @@ export class EncryptedLocalStorage implements ClientStorage {
         }
       }),
     )
+    // what was set before the key opened went to the cache only: each value still held is written now
+    for (const short of [...this.touched]) {
+      const value = this.cache.get(short)
+      if (value !== undefined) this.set(short, value)
+    }
     this.touched.clear()
   }
 }

@@ -100,6 +100,21 @@ describe("EncryptedLocalStorage", () => {
     expect(later.get("b")).toBeNull()
   })
 
+  test("a value set before the key opened is written once it opens, and a later page reads it", async () => {
+    const shared = new MemoryStorage()
+    const page = await newPage(shared)
+    const opening = page.initialize()
+    page.set("early", "before the key")
+    page.set("empty", "")
+    await opening
+    await stored(shared, 2)
+
+    const later = await newPage(shared)
+    await later.initialize()
+    expect(later.get("early")).toBe("before the key")
+    expect(later.get("empty")).toBe("")
+  })
+
   test("without IndexedDB, the values are kept in memory only", async () => {
     const shared = new MemoryStorage()
     // a browser without IndexedDB

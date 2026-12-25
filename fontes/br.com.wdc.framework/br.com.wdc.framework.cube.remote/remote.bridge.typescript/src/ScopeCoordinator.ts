@@ -417,6 +417,11 @@ export class ScopeCoordinator {
           console.warn(`Remote bridge: a plain scope's key may not start with ${SECURE_KEY_PREFIX}: ${key}`)
           continue
         }
+        if (store instanceof SessionStorageClientStorage && store.reserves(key)) {
+          // the tab's session id and the mark of a reload are the bridge's: the host cannot change them
+          console.warn(`Remote bridge: the host may not write the bridge's own key: ${key}`)
+          continue
+        }
         entries.push({
           store,
           key,

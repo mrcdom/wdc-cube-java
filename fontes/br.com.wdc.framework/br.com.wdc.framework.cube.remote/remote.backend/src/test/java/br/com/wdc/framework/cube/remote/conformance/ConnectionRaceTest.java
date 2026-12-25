@@ -157,6 +157,83 @@ public class ConnectionRaceTest {
     }
 
     @Test
+    public void aChangeOfTheClientsStorageAlone_goesWithTheNextFlush() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var registry = ConformanceApplication.registry(security);
+        var appId = security.newSessionId();
+        var request = new HashMap<String, Object>();
+        request.put("requestId", 0.0);
+        request.put("storage", new HashMap<String, Object>());
+        var creation = new HashMap<String, Object>(request);
+        creation.put(RemoteDataSecurity.CHANNEL_KEY, new byte[32]);
+        var connection = new HostConformanceTest.FakeConnection();
+        var app = registry.getOrCreate(appId, creation);
+        try {
+            app.getRemote()
+                    .attach(connection, new byte[32]);
+            app.sendCreationResponse(request, false);
+            connection.sent.clear();
+            app.dirtyQueued()
+                    .set(false);
+
+            app.getRemote()
+                    .getClientStorage()
+                    .persistent()
+                    .set("theme", "dark");
+            assertTrue("the change asks for a flush", app.dirtyQueued()
+                    .get());
+
+            app.flushDirtyViews();
+            assertEquals(1, connection.sent.size());
+            assertTrue(connection.sent.get(0), connection.sent.get(0)
+                    .contains("\"storage\""));
+        } finally {
+            app.release();
+        }
+    }
+
+    @Test
+    public void aHandshakeToASessionLetGoOfMeanwhile_attachesNothing_andIsAnsweredAsOneWithNoSession() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var registry = ConformanceApplication.registry(security);
+        var appId = security.newSessionId();
+        var creation = new HashMap<String, Object>();
+        creation.put(RemoteDataSecurity.CHANNEL_KEY, new byte[32]);
+        var app = registry.getOrCreate(appId, creation);
+        var first = new HostConformanceTest.FakeConnection();
+        app.getRemote()
+                .attach(first, new byte[32]);
+        // the release comes after the dispatcher found the session alive, before the handshake attaches it
+        app.release();
+
+        var handshake = new HashMap<String, Object>();
+        handshake.put("requestId", -1.0);
+        handshake.put("protocol", 2.0);
+        var later = new HostConformanceTest.FakeConnection();
+        var answer = app.getRemote()
+                .acceptHandshake(later, new byte[32], "server-key", handshake);
+
+        assertEquals("no answer of a session that is gone", null, answer);
+        assertTrue("the socket is not attached", app.getRemote()
+                .getWsSession() != later);
+        assertEquals(List.of(), later.sent);
+    }
+
+    @Test
+    public void theFirstWakeUp_isNeverTakenForOneTooClose() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var registry = ConformanceApplication.registry(security);
+        var creation = new HashMap<String, Object>();
+        creation.put(RemoteDataSecurity.CHANNEL_KEY, new byte[32]);
+        var app = registry.getOrCreate(security.newSessionId(), creation);
+        try {
+            assertTrue("a gap back from now", System.nanoTime() - app.getLastWakeupNanos() >= 16_000_000L);
+        } finally {
+            app.release();
+        }
+    }
+
+    @Test
     public void aSessionWhoseSocketClosedWithNoNotice_isIdle() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
         var registry = ConformanceApplication.registry(security);

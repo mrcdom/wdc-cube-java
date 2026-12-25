@@ -98,5 +98,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0090](0090-every-answer-varies-by-origin-and-the-api-says-what-it-sends.md) | Every answer varies by origin, and the API says what it sends | Accepted; amends 0086 |
 | [0091](0091-a-refused-delete-leaves-every-row-and-the-store-keeps-one-rule-of-space.md) | A refused delete leaves every row, and the Store keeps one rule of space | Accepted; amends 0069, 0087 |
 | [0092](0092-the-presenter-maps-come-from-the-constructor-and-nothing-starts-after-the-release.md) | The presenter maps come from the constructor, and nothing starts after the release | Accepted; amends 0088 |
+| [0093](0093-a-storage-change-goes-at-once-and-a-handshake-attaches-only-a-live-session.md) | A storage change goes at once, and a handshake attaches only a live session | Accepted; amends 0089 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

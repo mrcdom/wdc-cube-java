@@ -15,7 +15,7 @@ import com.google.gson.JsonPrimitive;
 /**
  * The matching rules of the conformance fixtures ({@code conformance/README.md}): partial objects, {@code $absent},
  * {@code $any}, {@code $string}, {@code $number}, {@code $capture:<name>} and {@code ${name}}, {@code scopes} by id and
- * {@code releasedViews} as a set.
+ * {@code releasedViews} and {@code activeViews} as sets.
  */
 public final class FixtureMatcher {
 

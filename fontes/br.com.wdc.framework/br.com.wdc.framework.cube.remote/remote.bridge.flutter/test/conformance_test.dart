@@ -399,7 +399,7 @@ class _Runner {
           );
           if (entry.key == 'scopes') {
             _matchById(entry.value, actualMap[entry.key], field);
-          } else if (entry.key == 'releasedViews') {
+          } else if (entry.key == 'releasedViews' || entry.key == 'activeViews') {
             expect(
               (actualMap[entry.key] as List).toSet(),
               (entry.value as List).toSet(),

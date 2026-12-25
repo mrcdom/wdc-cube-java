@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * Matches what a fixture expects against what happened (conformance/README.md, "Matching"): an object matches when
  * each of its fields does, {@code "$absent"}, {@code "$any"}, {@code "$string"}, {@code "$number"},
  * {@code "$capture:<name>"} and {@code ${<name>}}; arrays element by element, {@code scopes} by {@code #} and
- * {@code releasedViews} as a set.
+ * {@code releasedViews} and {@code activeViews} as sets.
  */
 final class FixtureMatcher {
 
@@ -67,7 +67,7 @@ final class FixtureMatcher {
                     require(same.isPresent(), path, "a scope " + vsid, list);
                     match(item, same.get(), path + "[" + vsid + "]");
                 }
-            } else if (path.endsWith(".releasedViews")) {
+            } else if (path.endsWith(".releasedViews") || path.endsWith(".activeViews")) {
                 for (var item : items) {
                     require(list.contains(substitute(item)), path, item, list);
                 }

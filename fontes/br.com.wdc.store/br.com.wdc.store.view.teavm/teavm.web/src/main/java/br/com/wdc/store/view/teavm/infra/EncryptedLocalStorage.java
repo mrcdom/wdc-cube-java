@@ -3,6 +3,7 @@ package br.com.wdc.store.view.teavm.infra;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -66,12 +67,36 @@ public class EncryptedLocalStorage implements ClientStorage {
         LS_PREFIX = shellId + ":sec.";
     }
 
+    /** Whether {@link #initialize} was called, and whether it finished; who asks meanwhile waits for it. */
+    private static boolean started;
+    private static boolean ready;
+    private static final List<Runnable> waiting = new ArrayList<>();
+
     private EncryptedLocalStorage() {
     }
 
-    private void loaded(Runnable onReady) {
+    /**
+     * The stored values were read: what was set before the key opened went to the cache only, so each value still
+     * held is written now, ciphered; then whoever waits is called back.
+     */
+    private void loaded() {
+        for (var key : new ArrayList<>(touched)) {
+            var value = cache.get(key);
+            if (value != null) {
+                set(key, value);
+            }
+        }
         touched.clear();
-        onReady.run();
+        ready();
+    }
+
+    private static void ready() {
+        ready = true;
+        var callbacks = new ArrayList<>(waiting);
+        waiting.clear();
+        for (var callback : callbacks) {
+            callback.run();
+        }
     }
 
     /**
@@ -81,11 +106,22 @@ public class EncryptedLocalStorage implements ClientStorage {
      * @param onReady callback called when the storage is ready for use
      */
     public static void initialize(Runnable onReady) {
+        if (ready) {
+            onReady.run();
+            return;
+        }
+        waiting.add(onReady);
+        if (started) {
+            // called again while it loads: the second caller is called back with the first
+            return;
+        }
+        started = true;
         openOrCreateKey(key -> {
             cryptoKey = key;
             if (key == null) {
                 // IndexedDB unavailable — works in memory only
-                onReady.run();
+                INSTANCE.touched.clear();
+                ready();
                 return;
             }
 
@@ -100,8 +136,7 @@ public class EncryptedLocalStorage implements ClientStorage {
             }
 
             if (secEntries.isEmpty()) {
-                INSTANCE.touched.clear();
-                onReady.run();
+                INSTANCE.loaded();
                 return;
             }
 
@@ -111,19 +146,20 @@ public class EncryptedLocalStorage implements ClientStorage {
                 String shortKey = rawKey.substring(LS_PREFIX.length());
                 String b64 = lsGetItem(rawKey);
                 if (b64 == null || b64.isEmpty()) {
-                    if (--remaining[0] == 0) INSTANCE.loaded(onReady);
+                    if (--remaining[0] == 0) INSTANCE.loaded();
                     continue;
                 }
                 decryptValue(key, b64, plaintext -> {
                     if (!INSTANCE.touched.contains(shortKey)) {
-                        if (plaintext != null && !plaintext.isEmpty()) {
+                        if (plaintext != null) {
+                            // an empty text is a value too
                             INSTANCE.cache.put(shortKey, plaintext);
                         } else if (b64.equals(lsGetItem(rawKey))) {
                             // unreadable (another key's, or damaged): taken away, unless it was written again meanwhile
                             lsRemoveItem(rawKey);
                         }
                     }
-                    if (--remaining[0] == 0) INSTANCE.loaded(onReady);
+                    if (--remaining[0] == 0) INSTANCE.loaded();
                 });
             }
         });
@@ -151,7 +187,7 @@ public class EncryptedLocalStorage implements ClientStorage {
             // Persists asynchronously to the encrypted localStorage. A value set or removed after this one was asked
             // for wins, so the writes reach the storage in the order they were asked
             encryptValue(cryptoKey, value, b64 -> {
-                if (b64 != null && !b64.isEmpty() && value.equals(cache.get(key))) {
+                if (b64 != null && value.equals(cache.get(key))) {
                     lsSetItem(LS_PREFIX + key, b64);
                 }
             });
@@ -246,7 +282,7 @@ public class EncryptedLocalStorage implements ClientStorage {
 
     /**
      * Encrypts {@code text} with AES-GCM using the given key.
-     * Returns {@code base64(iv[12] + ciphertext)} through callback, or an empty string on error.
+     * Returns {@code base64(iv[12] + ciphertext)} through callback, or {@code null} on error.
      */
     @JSBody(params = { "key", "text", "callback" }, script = """
             var iv = crypto.getRandomValues(new Uint8Array(12));
@@ -261,14 +297,14 @@ public class EncryptedLocalStorage implements ClientStorage {
                 callback(btoa(s));
             }).catch(function(err) {
                 console.error('[EncryptedStorage] encrypt failed:', err);
-                callback('');
+                callback(null);
             });
             """)
     private static native void encryptValue(JSObject key, String text, JsStringConsumer callback);
 
     /**
      * Decrypts a {@code base64(iv[12] + ciphertext)} value produced by {@link #encryptValue}.
-     * Returns the plain text through callback, or an empty string if it fails
+     * Returns the plain text through callback, which may be empty, or {@code null} if it fails
      * (different key, corrupted data, etc.).
      */
     @JSBody(params = { "key", "b64", "callback" }, script = """
@@ -282,10 +318,10 @@ public class EncryptedLocalStorage implements ClientStorage {
                     callback(new TextDecoder().decode(new Uint8Array(pt)));
                 }).catch(function(err) {
                     console.warn('[EncryptedStorage] decrypt failed (stale key or corrupted data):', err);
-                    callback('');
+                    callback(null);
                 });
             } catch(e) {
-                callback('');
+                callback(null);
             }
             """)
     private static native void decryptValue(JSObject key, String b64, JsStringConsumer callback);

@@ -41,6 +41,25 @@ public class RemoteClientStorageTest {
     }
 
     @Test
+    public void eachValueSetOrRemoved_isTold_afterItIsRecorded() {
+        var told = new java.util.ArrayList<Boolean>();
+        storage.onChange(() -> told.add(storage.hasChanges()));
+        assertFalse(storage.hasChanges());
+
+        storage.session()
+                .set("a", "1");
+        storage.persistent()
+                .secure()
+                .set("b", "2");
+        storage.persistent()
+                .remove("b");
+
+        assertEquals("told each time, with the change already recorded", java.util.List.of(true, true, true), told);
+        storage.takeChanges();
+        assertFalse(storage.hasChanges());
+    }
+
+    @Test
     public void theReconciliation_sendsWhatTheClientLacks_andRemovesWhatItHoldsOver_scopeByScope() {
         storage.persistent()
                 .secure()
