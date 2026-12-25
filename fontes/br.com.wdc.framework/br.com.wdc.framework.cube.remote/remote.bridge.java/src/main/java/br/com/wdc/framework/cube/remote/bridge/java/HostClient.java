@@ -7,9 +7,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.KeyPair;
 import java.time.Duration;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
@@ -23,6 +25,7 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
 import br.com.wdc.framework.commons.security.ChannelCrypto;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ChannelKey;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
@@ -111,6 +114,7 @@ public final class HostClient implements AutoCloseable {
         private Transport transport = Transport.JDK;
         private Supplier<KeyPair> keyPairs = ChannelCrypto::newKeyPair;
         private Supplier<String> sessionIds;
+        private Supplier<ClientLocale> locale = HostClient::systemLocale;
 
         /** @param serverUrl base URL of the Host server (e.g., {@code http://localhost:8080}) */
         public Options(String serverUrl) {
@@ -162,6 +166,15 @@ public final class HostClient implements AutoCloseable {
             return this;
         }
 
+        /**
+         * The language and time zone the page tells the host, read before each message; by default the JVM's
+         * ({@link Locale#getDefault()}, {@link ZoneId#systemDefault()}).
+         */
+        public Options withLocale(Supplier<ClientLocale> locale) {
+            this.locale = locale != null ? locale : () -> ClientLocale.UNKNOWN;
+            return this;
+        }
+
         Options withTransport(Transport transport) {
             this.transport = transport;
             return this;
@@ -188,6 +201,13 @@ public final class HostClient implements AutoCloseable {
         this.scopes = session.scopes();
     }
 
+    /** The JVM's language and time zone. */
+    public static ClientLocale systemLocale() {
+        var language = Locale.getDefault().toLanguageTag();
+        var timeZone = ZoneId.systemDefault().getId();
+        return new ClientLocale(language, timeZone);
+    }
+
     // :: Factory
 
     /**
@@ -201,7 +221,8 @@ public final class HostClient implements AutoCloseable {
                 options.sessionStorage != null ? options.sessionStorage : new MapClientStorage(),
                 options.persistentStorage != null ? options.persistentStorage : new MapClientStorage(),
                 options.onReload, options.transport, options.keyPairs, sessionIds, options.reconnectStep,
-                options.reconnectMax, options.outdatedMessage, options.insecureMessage, options.takenOverMessage);
+                options.reconnectMax, options.outdatedMessage, options.insecureMessage, options.takenOverMessage,
+                options.locale);
         var session = new HostClientSession(config);
         var client = new HostClient(options.serverUrl, session);
         LOG.info("Connecting to {}", options.serverUrl);

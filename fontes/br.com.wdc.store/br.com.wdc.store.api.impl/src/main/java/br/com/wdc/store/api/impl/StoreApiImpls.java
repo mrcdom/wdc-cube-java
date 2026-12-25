@@ -8,8 +8,10 @@ import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.api.server.ApiAuthenticator;
+import br.com.wdc.framework.api.server.ApiLocales;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.LocalActionRunner;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.api.StoreApi;
@@ -17,6 +19,7 @@ import br.com.wdc.store.api.impl.product.ProductApiImpls;
 import br.com.wdc.store.api.impl.purchase.PurchaseApiImpls;
 import br.com.wdc.store.api.impl.session.SessionApiImpls;
 import br.com.wdc.store.domain.StoreTransactions;
+import br.com.wdc.store.i18n.StoreMessages;
 
 /**
  * The implementation of each action of the store's API, registered subject by subject ({@code XxxApiImpls} in each
@@ -55,7 +58,11 @@ public final class StoreApiImpls {
         ProductApiImpls.register(registry);
         PurchaseApiImpls.register(registry);
         SessionApiImpls.register(registry);
-        return registry.requireExactly(StoreApi.ALL);
+        registry.requireExactly(StoreApi.ALL);
+        // an action reads the client's language among the catalog's, and its time zone, or the server's defaults
+        registry.invoker()
+                .setLocales(ApiLocales.of(StoreMessages.DEFAULT_LANGUAGE, StoreMessages.LANGUAGES));
+        return registry;
     }
 
     /**
@@ -72,11 +79,20 @@ public final class StoreApiImpls {
      * per address (the sign-in's limit) counts {@code clientAddress}, asked at each call; {@code null} counts nothing.
      */
     public static ActionRunner actions(ApiSession session, Supplier<String> clientAddress) {
+        return actions(session, clientAddress, () -> ClientLocale.UNKNOWN);
+    }
+
+    /**
+     * {@link #actions(ApiSession, Supplier)}, with the client's language and time zone, asked at each call: what an
+     * action reads in its context ({@code ApiContext.language()}, {@code zone()}).
+     */
+    public static ActionRunner actions(ApiSession session, Supplier<String> clientAddress,
+            Supplier<ClientLocale> locale) {
         return new ActionRunner() {
             @Override
             public <O> O run(ApiAction<O> action) {
                 var registry = Objects.requireNonNull(REGISTRY.get(), "The store's actions have not started");
-                return new LocalActionRunner(registry.invoker(), session, false, clientAddress).run(action);
+                return new LocalActionRunner(registry.invoker(), session, false, clientAddress, locale).run(action);
             }
         };
     }

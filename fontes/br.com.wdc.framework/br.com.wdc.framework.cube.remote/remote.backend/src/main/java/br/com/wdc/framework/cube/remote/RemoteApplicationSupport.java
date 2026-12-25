@@ -20,6 +20,7 @@ import org.apache.commons.lang3.mutable.MutableBoolean;
 import com.google.gson.stream.JsonWriter;
 
 import br.com.wdc.framework.commons.gson.JsonExtensibleObjectOutput;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
@@ -661,6 +662,7 @@ public class RemoteApplicationSupport {
         this.creationAnswerDue = true;
         this.dataSecurity.useKey((byte[]) request.get(RemoteDataSecurity.CHANNEL_KEY));
         this.clientStorage.loadFromBootstrap(request.get("storage"));
+        this.takeLocale(request);
 
         var path = this.address;
         if (request.get(HANDSHAKE_PATH) instanceof String handshakePath && !handshakePath.isBlank()) {
@@ -990,6 +992,7 @@ public class RemoteApplicationSupport {
     // :: Dispatch Phase
 
     private void runDispatchPhase(Map<String, Object> request) throws Exception {
+        this.takeLocale(request);
         this.syncScopes(request);
 
         @SuppressWarnings("unchecked")
@@ -1005,6 +1008,21 @@ public class RemoteApplicationSupport {
 
         if (viewNotFound.isTrue()) {
             this.updateAllViews();
+        }
+    }
+
+    /**
+     * The language and time zone the message tells ({@code "locale": {"language", "timeZone"}}), given to the
+     * application before anything else in it runs; a value that is no text is not told.
+     */
+    private void takeLocale(Map<String, Object> request) {
+        if (request.get("locale") instanceof Map<?, ?> locale) {
+            var language = locale.get("language") instanceof String text ? text : null;
+            var timeZone = locale.get("timeZone") instanceof String text ? text : null;
+            if (language != null || timeZone != null) {
+                host.getCubeApp()
+                        .setClientLocale(new ClientLocale(language, timeZone));
+            }
         }
     }
 

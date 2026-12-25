@@ -34,9 +34,11 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
         public final Prop<Integer> count = prop(0);
         public final ScopesProp<RowScope> rows = scopes();
+        public final Prop<String> locale = prop();
 
         public final Event onIncrement = event(1);
         public final EventOf<String> onAddRow = eventOf(2, FormParam.asString("p.label"));
+        public final Event onShowLocale = event(3);
     }
 
     public static final class RowScope extends Scope {
@@ -54,6 +56,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             super(app, new CounterScope());
             this.scope.onIncrement.bind(this::onIncrement);
             this.scope.onAddRow.bind(this::onAddRow);
+            this.scope.onShowLocale.bind(this::onShowLocale);
         }
 
         /** What a navigation does to the counter before it is accepted: nothing, unless a test needs it slow or failing. */
@@ -73,6 +76,11 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
         private void onIncrement() {
             this.scope.count.set(this.scope.count.get() + 1);
+        }
+
+        private void onShowLocale() {
+            var told = this.app.clientLocale();
+            this.scope.locale.set(told.language() + " " + told.timeZone());
         }
 
         private void onAddRow(String label) {

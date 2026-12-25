@@ -12,6 +12,7 @@ import org.teavm.jso.browser.Window;
 
 import br.com.wdc.framework.api.HttpActionRunner;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.AlertScope;
@@ -86,8 +87,11 @@ public class StoreTeaVMApplication extends StoreApplication {
      * reload resumes the session with the token the sign-in left in the secure storage.
      */
     public StoreTeaVMApplication(String apiBaseUrl, String shellId) {
-        super((session, clientAddress) -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"), session));
+        super((session, clientAddress, locale) -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"),
+                session, locale));
         this.apiBaseUrl = apiBaseUrl;
+        // the browser's language and time zone, which every action is told
+        this.setClientLocale(new ClientLocale(browserLanguage(), browserTimeZone()));
         this.persistentStore = new BrowserLocalStorage(shellId);
 
         // Sets up the browser CryptoProvider (before any auth)
@@ -344,4 +348,11 @@ public class StoreTeaVMApplication extends StoreApplication {
         return bytes;
     }
 
+    @JSBody(params = {}, script = "return (typeof navigator !== 'undefined' && navigator.language) || null;")
+    private static native String browserLanguage();
+
+    @JSBody(params = {}, script = ""
+            + "try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }"
+            + " catch (e) { return null; }")
+    private static native String browserTimeZone();
 }

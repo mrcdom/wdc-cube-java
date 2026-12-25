@@ -5,7 +5,7 @@
  */
 import { expect } from "vitest"
 
-import { ScopeCoordinator } from "../src/ScopeCoordinator"
+import { ScopeCoordinator, type ClientLocale } from "../src/ScopeCoordinator"
 import type { ChannelCrypto } from "../src/ChannelCrypto"
 import type { ClientStorage } from "../src/ClientStorage"
 import type { FakeHistory } from "./browserGlobals"
@@ -51,6 +51,8 @@ export class ClientRunner {
   /** The key of the socket's connection, once its handshake was answered. */
   private key: Buffer | null = null
   private reloaded = false
+  /** The browser's language and time zone, as the fixture gives them. */
+  private localeNow: ClientLocale = {}
   /** The history's length when the page started. */
   private historyBase = 0
 
@@ -156,12 +158,15 @@ export class ClientRunner {
 
   async run(step: Step) {
     if ("start" in step) {
-      const { hash, noWebCrypto, keyPairFails, kept } = step.start as {
+      const { hash, noWebCrypto, keyPairFails, kept, locale } = step.start as {
         hash: string
         noWebCrypto?: boolean
         keyPairFails?: boolean
         kept?: Record<string, Record<string, string>>
+        locale?: ClientLocale
       }
+      // the browser's language and time zone: none, unless the fixture gives them
+      this.localeNow = locale ?? {}
       this.leavePage()
       history().reset(hash)
       const made = this.makeCrypto(noWebCrypto === true)
@@ -173,7 +178,7 @@ export class ClientRunner {
               newKeyAgreement: () => Promise.reject(new Error("no key pair")),
             }
           : made
-      const app = (this.app = new ScopeCoordinator("~cf:", { channelCrypto }))
+      const app = (this.app = new ScopeCoordinator("~cf:", { channelCrypto, locale: () => this.localeNow }))
       started.push(app)
       for (const [scope, entries] of Object.entries(kept ?? {})) {
         for (const [key, value] of Object.entries(entries)) {
@@ -244,6 +249,8 @@ export class ClientRunner {
         // a page that stopped does not reconnect
         expect(app.reconnectController.reconnectHandler).toBe(0)
       }
+    } else if ("setLocale" in step) {
+      this.localeNow = step.setLocale as ClientLocale
     } else if ("closeSocket" in step) {
       this.current().hostClose(step.closeSocket as number)
       await delay(20)

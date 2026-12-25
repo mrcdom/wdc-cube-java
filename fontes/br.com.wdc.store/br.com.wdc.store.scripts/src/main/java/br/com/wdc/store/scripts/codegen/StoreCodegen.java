@@ -263,6 +263,12 @@ public final class StoreCodegen {
                     counter is someone else's id too. The sign-in, the resume and the renewal keep no answer, since \
                     theirs are tokens: a copy runs again.
 
+                    **Language and time zone.** Send `Accept-Language` and `X-Time-Zone` (an IANA zone, such as \
+                    `America/Sao_Paulo`, or an offset, `-03:00`): an answer that holds a text or a day is in the \
+                    first of your languages the Store speaks (`en-US`, `pt-BR`), else the first of the same base \
+                    language, else `en-US`, and in your zone, else the server's. They decide only what you are \
+                    shown, never what you may do.
+
                     **Security.** The server always runs with a JWT secret: every action requires \
                     `Authorization: Bearer <accessToken>`, except the session's, which give the token \
                     (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it), \

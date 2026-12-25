@@ -96,6 +96,12 @@ public interface Browser {
     /** {@code location.hash}, with its {@code #}; empty when there is none. */
     String locationHash();
 
+    /** The browser's language ({@code navigator.language}); {@code null} when it has none. */
+    String language();
+
+    /** The browser's time zone ({@code Intl.DateTimeFormat().resolvedOptions().timeZone}); {@code null} when it has none. */
+    String timeZone();
+
     /** A new entry of the history at {@code hash} ({@code history.pushState}). */
     void pushHash(String hash);
 

@@ -11,6 +11,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubePlace;
@@ -70,13 +71,14 @@ public abstract class StoreApplication extends CubeApplication {
 	private final Dialogs<Message> dialogs = new Dialogs<>(this, this.rootScope.dialog::set);
 
 	/**
-	 * What makes the runner of the application's actions: for its session, and the address of its client, asked at
-	 * each call ({@link #getClientAddress}), for what an action counts per address.
+	 * What makes the runner of the application's actions: for its session, the address of its client, asked at each
+	 * call ({@link #getClientAddress}), for what an action counts per address, and the client's language and time zone,
+	 * asked at each call too ({@link #clientLocale}), for what an action shows.
 	 */
 	@FunctionalInterface
 	public interface ActionsOf {
 
-		ActionRunner of(ApiSession session, Supplier<String> clientAddress);
+		ActionRunner of(ApiSession session, Supplier<String> clientAddress, Supplier<ClientLocale> locale);
 	}
 
 	/**
@@ -86,7 +88,7 @@ public abstract class StoreApplication extends CubeApplication {
 	protected StoreApplication(ActionsOf actionsOf) {
 		super(PLACES);
 		Objects.requireNonNull(actionsOf, "actionsOf");
-		this.session = new StoreSession(api -> actionsOf.of(api, this::getClientAddress));
+		this.session = new StoreSession(api -> actionsOf.of(api, this::getClientAddress, this::clientLocale));
 		this.session.onRenewed(this::userRenewed);
 	}
 

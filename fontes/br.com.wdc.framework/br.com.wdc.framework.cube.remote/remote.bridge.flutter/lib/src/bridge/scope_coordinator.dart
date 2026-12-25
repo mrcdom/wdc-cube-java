@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/widgets.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -90,6 +91,25 @@ class ScopeCoordinator {
   /// in the user's language.
   String insecureText = insecureMessage;
 
+  /// The language and time zone the client tells the host, read before each
+  /// message ([CoordinatorConfig.locale]).
+  final LocaleReader locale;
+
+  /// The platform's language, and its time zone as the offset from UTC now
+  /// (Dart knows no IANA zone).
+  static ClientLocale platformLocale() {
+    final tag = PlatformDispatcher.instance.locale.toLanguageTag();
+    final offset = DateTime.now().timeZoneOffset;
+    final minutes = offset.inMinutes.abs();
+    final sign = offset.isNegative ? '-' : '+';
+    final hh = (minutes ~/ 60).toString().padLeft(2, '0');
+    final mm = (minutes % 60).toString().padLeft(2, '0');
+    return ClientLocale(
+      language: tag == 'und' ? null : tag,
+      timeZone: '$sign$hh:$mm',
+    );
+  }
+
   /// Session-scoped storage: lives while the app is running.
   late final ClientStorage sessionStorage;
 
@@ -112,6 +132,7 @@ class ScopeCoordinator {
       baseWebSocketUrl = config.baseWebSocketUrl,
       history = config.history,
       connectChannel = config.connectChannel ?? _connectWebSocket,
+      locale = config.locale ?? platformLocale,
       dataSecurity = DataSecurity(config.newKeyPair) {
     instance = this;
     viewMap[browserVsid] = ViewBinding(browserVsid);

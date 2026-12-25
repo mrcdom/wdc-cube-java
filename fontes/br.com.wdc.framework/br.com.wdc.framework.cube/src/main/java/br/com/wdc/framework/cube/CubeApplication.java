@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube;
 
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -16,6 +18,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
@@ -814,6 +817,54 @@ public abstract class CubeApplication {
 	 */
 	public ClientStorage clientPersistentStore() {
 		return this.inMemoryPersistent;
+	}
+
+	private volatile ClientLocale clientLocale = ClientLocale.UNKNOWN;
+
+	private volatile Clock fixedClock;
+
+	/**
+	 * The language and the time zone the client told: a remote view's browser, the device of a local view.
+	 * {@link ClientLocale#UNKNOWN} until it tells them. They are the client's input, for what it is shown.
+	 */
+	public ClientLocale clientLocale() {
+		return this.clientLocale;
+	}
+
+	/**
+	 * What the client tells of its language and time zone (each value it leaves out is kept): when it changes,
+	 * {@link #clientLocaleChanged} runs, as an action of the application.
+	 */
+	public void setClientLocale(ClientLocale told) {
+		var previous = this.clientLocale;
+		var next = Objects.requireNonNull(told, "told").or(previous);
+		if (next.equals(previous)) {
+			return;
+		}
+		this.clientLocale = next;
+		this.runAction(() -> this.clientLocaleChanged(previous));
+	}
+
+	/** The client's language or time zone changed from {@code previous}: by default nothing happens. */
+	protected void clientLocaleChanged(ClientLocale previous) {
+		// nothing by default
+	}
+
+	/**
+	 * The clock of "now" and "today" for the presentation: the one {@link #setClock} fixed, else the system's in the
+	 * client's time zone, or in the system's when the client told none.
+	 */
+	public Clock clock() {
+		var fixed = this.fixedClock;
+		if (fixed != null) {
+			return fixed;
+		}
+		return Clock.system(this.clientLocale.zoneOr(ZoneId.systemDefault()));
+	}
+
+	/** Fixes the clock (a test's {@code Clock.fixed(...)}); {@code null} gives back the system's. */
+	public void setClock(Clock clock) {
+		this.fixedClock = clock;
 	}
 	
 	/**

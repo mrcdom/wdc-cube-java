@@ -26,6 +26,7 @@ import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 
 import br.com.wdc.framework.commons.security.ChannelCrypto;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.remote.bridge.java.model.ChannelKey;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
@@ -106,7 +107,7 @@ final class HostClientSession {
     record Config(String serverUrl, String path, ClientStorage sessionStore, ClientStorage persistentStore,
             Runnable onReload, Transport transport, Supplier<KeyPair> keyPairs, Supplier<String> sessionIds,
             Duration reconnectStep, Duration reconnectMax, String outdatedMessage, String insecureMessage,
-            String takenOverMessage) {
+            String takenOverMessage, Supplier<ClientLocale> locale) {
     }
 
     private final Config config;
@@ -155,6 +156,8 @@ final class HostClientSession {
     private boolean helloAnswered;
     /** Whether the next message goes with what the page keeps: the first after an answered handshake. */
     private boolean storageDue;
+    /** The language and time zone the last message told on this socket; {@code null} before the first. */
+    private ClientLocale localeSent;
     private KeyPair keyPair;
     private volatile ChannelKey key;
     private ScheduledFuture<?> keepAlive;
@@ -574,12 +577,46 @@ final class HostClientSession {
         }
         if (storageDue) {
             storageDue = false;
+            localeSent = null;
             var storage = storageForTheHost();
             if (!storage.isEmpty()) {
                 message.put("storage", storage);
             }
         }
+        addLocale(message);
         send(message);
+    }
+
+    /**
+     * Tells the host the page's language and time zone in the first message after the handshake, and again when either
+     * changed since; values the page does not know are left out, and so is the field.
+     */
+    private void addLocale(Map<String, Object> message) {
+        ClientLocale told;
+        try {
+            told = config.locale()
+                    .get();
+        } catch (RuntimeException e) {
+            LOG.warn("The page's language and time zone could not be read", e);
+            told = null;
+        }
+        if (told == null) {
+            told = ClientLocale.UNKNOWN;
+        }
+        if (told.equals(localeSent)) {
+            return;
+        }
+        localeSent = told;
+        var locale = new LinkedHashMap<String, Object>();
+        if (told.language() != null) {
+            locale.put("language", told.language());
+        }
+        if (told.timeZone() != null) {
+            locale.put("timeZone", told.timeZone());
+        }
+        if (!locale.isEmpty()) {
+            message.put("locale", locale);
+        }
     }
 
     private void send(Map<String, Object> message) {

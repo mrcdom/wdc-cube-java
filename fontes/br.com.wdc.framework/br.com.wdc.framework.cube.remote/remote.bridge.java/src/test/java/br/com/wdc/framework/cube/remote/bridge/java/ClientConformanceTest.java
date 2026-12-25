@@ -42,6 +42,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 
@@ -101,6 +102,8 @@ public class ClientConformanceTest {
     /** The sockets the client opened up to the one the steps are about. */
     private int socketsSeen;
     private volatile boolean reloaded;
+    /** The page's language and time zone, as the fixture gives them; none unless it does. */
+    private volatile ClientLocale locale = ClientLocale.UNKNOWN;
 
     public ClientConformanceTest(String name, Path fixture) {
         this.name = name;
@@ -168,6 +171,8 @@ public class ClientConformanceTest {
         } else if (step.has("expectNoView")) {
             var vsid = text(step.get("expectNoView"));
             assertTrue("the view " + vsid + " is still there", client.scope(vsid) == null);
+        } else if (step.has("setLocale")) {
+            locale = localeOf(step.getAsJsonObject("setLocale"));
         } else if (step.has("closeSocket")) {
             transport.current()
                     .closedByHost(step.get("closeSocket")
@@ -198,12 +203,19 @@ public class ClientConformanceTest {
         }
     }
 
+    private static ClientLocale localeOf(JsonObject told) {
+        var language = told.has("language") ? told.get("language").getAsString() : null;
+        var timeZone = told.has("timeZone") ? told.get("timeZone").getAsString() : null;
+        return new ClientLocale(language, timeZone);
+    }
+
     /** A new page on the same tab: what the tab keeps stays, and the page before goes away. */
     private void start(JsonObject start) throws InterruptedException {
         if (client != null) {
             client.close();
         }
         reloaded = false;
+        locale = start.has("locale") ? localeOf(start.getAsJsonObject("locale")) : ClientLocale.UNKNOWN;
         var kept = start.getAsJsonObject("kept");
         if (kept != null) {
             for (var scope : kept.entrySet()) {
@@ -222,7 +234,8 @@ public class ClientConformanceTest {
                 .withOnReload(() -> reloaded = true)
                 .withReconnectDelay(Duration.ofMillis(100), Duration.ofSeconds(1))
                 .withTransport(transport)
-                .withSessionIds(() -> "session-" + sessionIds.incrementAndGet());
+                .withSessionIds(() -> "session-" + sessionIds.incrementAndGet())
+                .withLocale(() -> locale);
         // a page without Web Crypto (noWebCrypto) is a browser's case: a Java client always has its cryptography
         if (start.has("keyPairFails") && start.get("keyPairFails")
                 .getAsBoolean()) {

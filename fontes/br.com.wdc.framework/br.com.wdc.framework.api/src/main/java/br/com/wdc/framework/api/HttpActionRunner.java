@@ -6,7 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 
 /**
@@ -34,6 +36,11 @@ public final class HttpActionRunner implements ActionRunner {
      */
     public HttpActionRunner(ApiTransport http, ApiSession session) {
         this(new SessionTransport(http, session, http.newId()));
+    }
+
+    /** {@link #HttpActionRunner(ApiTransport, ApiSession)}, each call with the language and time zone {@code locale} gives. */
+    public HttpActionRunner(ApiTransport http, ApiSession session, Supplier<ClientLocale> locale) {
+        this(new SessionTransport(http, session, http.newId(), locale));
     }
 
     @Override

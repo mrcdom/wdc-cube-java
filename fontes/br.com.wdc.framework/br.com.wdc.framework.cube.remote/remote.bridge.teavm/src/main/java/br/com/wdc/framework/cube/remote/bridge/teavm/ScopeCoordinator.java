@@ -6,8 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.teavm.jso.dom.html.HTMLElement;
+
+import br.com.wdc.framework.commons.locale.ClientLocale;
 
 /**
  * Core coordinator that manages:
@@ -78,6 +81,8 @@ public class ScopeCoordinator {
     public String insecureMessage = INSECURE_MESSAGE;
     /** What the user is told when another connection took the session over; the OK reloads the page. */
     public String takenOverMessage = TAKEN_OVER_MESSAGE;
+    /** The language and time zone the page tells the host, read before each message; by default the browser's. */
+    public Supplier<ClientLocale> locale;
 
     /** Session-scoped storage: the tab's ({@code sessionStorage}), survives a reload. */
     public final ClientStorage sessionStorage;
@@ -105,6 +110,7 @@ public class ScopeCoordinator {
     ScopeCoordinator(Browser browser, String syncNamespace, ClientStorage sessionStorage,
             ClientStorage persistentStorage) {
         this.browser = browser;
+        this.locale = () -> new ClientLocale(browser.language(), browser.timeZone());
         this.dataSecurity = new DataSecurity(browser);
         this.intentKey = ClientStorage.BRIDGE_LOCAL_PREFIX + syncNamespace + "intent";
         viewMap.put(BROWSER_VSID, new ViewBinding(BROWSER_VSID));

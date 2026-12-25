@@ -43,6 +43,26 @@ export type BridgeOptions = {
   insecureMessage?: string
   /** The channel cryptography; by default Web Crypto when the context has it, otherwise a pure JS one. */
   channelCrypto?: ChannelCrypto
+  /**
+   * The language and time zone the page tells the host, read before each message; by default the browser's
+   * (`navigator.language`, `Intl.DateTimeFormat().resolvedOptions().timeZone`).
+   */
+  locale?: () => ClientLocale
+}
+
+/** The client's language (a BCP 47 tag) and time zone (an IANA zone); a value the page does not know is left out. */
+export type ClientLocale = { language?: string; timeZone?: string }
+
+/** The browser's language and time zone. */
+export function browserLocale(): ClientLocale {
+  const language = typeof navigator !== "undefined" ? navigator.language : undefined
+  let timeZone: string | undefined
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  } catch {
+    timeZone = undefined
+  }
+  return { language: language || undefined, timeZone: timeZone || undefined }
 }
 
 /** How long a tab waits, at most, before asking the host for a session id again. */
@@ -90,6 +110,8 @@ export class ScopeCoordinator {
   private readonly outdatedMessage: string
   private readonly takenOverMessage: string
   private readonly insecureMessage: string
+  /** The language and time zone the page tells the host ({@link BridgeOptions.locale}). */
+  readonly locale: () => ClientLocale
   private readonly storagesReady: Promise<void>
   private readonly idReady: Promise<void>
   /** Counts each start and stop: a start that resumes after a stop (or a later start) does nothing. */
@@ -105,6 +127,7 @@ export class ScopeCoordinator {
     this.outdatedMessage = options.outdatedMessage ?? OUTDATED_MESSAGE
     this.takenOverMessage = options.takenOverMessage ?? TAKEN_OVER_MESSAGE
     this.insecureMessage = options.insecureMessage ?? INSECURE_MESSAGE
+    this.locale = options.locale ?? browserLocale
 
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 

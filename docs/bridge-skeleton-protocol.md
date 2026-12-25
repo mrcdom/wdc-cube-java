@@ -259,6 +259,7 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
 | `event` | `string[]` | List of events, each item `"<vsid>:<eventCode>"`. Repeated items are counted. |
 | `"<vsid>"` | `object` | For each vsid present as a top-level key, the value is that view's **formData** (client→server synchronization). |
 | `storage` | `object` | Client storage bootstrap (§14), with `session` / `persistent` / `persistent-secure` sub-objects. |
+| `locale` | `object` | The client's language and time zone, `{"language": "pt-BR", "timeZone": "America/Sao_Paulo"}`: a BCP 47 tag, and an IANA zone or an offset (`-03:00`). In the first message after each handshake, and again in the next message after either one changes; never in the handshake. A value the client does not know is left out, and so is the field when it knows neither. The host gives them to the application before anything else in the message runs; a value told alone changes that one. They are the client's input, used for what it is shown, never for what it may do (ADR 0101). |
 
 **formData convention:** presenter method parameter fields are prefixed with `p.` (e.g. `p.path`, `p.productId`, `p.password`); direct fields carry no prefix. Sensitive parameters (e.g. `p.password`) are ciphered with the connection key (§6.3) when their request is sent — with the key of the connection it goes on, so a value typed while the connection was down is ciphered with the next one's key; the server deciphers them where the scope declares the value ciphered (`FormParam.ciphered("p.password")`, through the application's `decipherClientValue`).
 
@@ -270,7 +271,7 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
   "clientKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...", "path": "product?pr-id=42&sign=AbC123" }
 ```
 
-**The first message after the handshake answer** — the requests that waited, or a keep-alive when none did — carries the bootstrap `storage`, ciphered with the connection key. A host that no longer has the session — released when the connection dropped, expired, or held by another instance — makes it again from that message: at the Browser View's `p.path` in it (the page's start), or else at the handshake's `path` (followed only when signed), instead of at the root. A host that still has the session compares the `storage` with its own copy (§14).
+**The first message after the handshake answer** — the requests that waited, or a keep-alive when none did — carries the bootstrap `storage`, ciphered with the connection key, and the client's `locale`. A host that no longer has the session — released when the connection dropped, expired, or held by another instance — makes it again from that message: at the Browser View's `p.path` in it (the page's start), or else at the handshake's `path` (followed only when signed), instead of at the root. A host that still has the session compares the `storage` with its own copy (§14).
 
 **Start / initial route (event `-1` on the Browser View):**
 ```json

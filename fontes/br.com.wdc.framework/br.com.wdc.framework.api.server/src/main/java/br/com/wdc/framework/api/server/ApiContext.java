@@ -1,11 +1,15 @@
 package br.com.wdc.framework.api.server;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.domain.security.SecurityContext;
 
 /**
@@ -16,13 +20,39 @@ import br.com.wdc.framework.domain.security.SecurityContext;
  * @param clientAddress the address of whoever called: over REST, the client's (behind a trusted proxy, the one it
  *                      tells); in the same process, the one the application gives its runner, {@code null}
  *                      for none
+ * @param locale        the language and time zone of the call, both always there: the client's, as {@link ApiLocales}
+ *                      resolves them, or the server's defaults. They are the client's input, for what the action
+ *                      shows — texts in the language, the day "today" is — and never for what it may do
+ * @param clock         the clock of "now" in the call's time zone
  * @param answerHeaders the headers the implementation puts in the answer ({@link #header})
  */
-public record ApiContext(SecurityContext user, String clientAddress, Map<String, String> answerHeaders) {
+public record ApiContext(SecurityContext user, String clientAddress, ClientLocale locale, Clock clock,
+        Map<String, String> answerHeaders) {
 
-    /** A context whose answer has no headers yet. */
+    /** A context whose answer has no headers yet, in the server's default language and time zone. */
     public ApiContext(SecurityContext user, String clientAddress) {
-        this(user, clientAddress, new LinkedHashMap<>());
+        this(user, clientAddress, ApiLocales.DEFAULT, ClientLocale.UNKNOWN);
+    }
+
+    /** A context whose answer has no headers yet, in what {@code locales} makes of what the client told. */
+    public ApiContext(SecurityContext user, String clientAddress, ApiLocales locales, ClientLocale told) {
+        this(user, clientAddress, locales.resolve(told), locales.clockOf(locales.resolve(told)),
+                new LinkedHashMap<>());
+    }
+
+    /** The call's language: one tag. */
+    public String language() {
+        return locale.language();
+    }
+
+    /** The call's time zone. */
+    public ZoneId zone() {
+        return clock.getZone();
+    }
+
+    /** The day it is in the call's time zone. */
+    public LocalDate today() {
+        return LocalDate.now(clock);
     }
 
     /**

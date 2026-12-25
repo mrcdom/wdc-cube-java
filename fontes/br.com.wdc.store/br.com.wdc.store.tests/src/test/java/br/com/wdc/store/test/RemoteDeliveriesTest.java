@@ -60,7 +60,7 @@ public class RemoteDeliveriesTest {
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
         var registry = new RemoteApplicationRegistry<>(security, StoreApplicationImpl::createApp);
-        StoreApplicationImpl.initialize(registry, (session, clientAddress) -> INTERCEPTS.overTheEnvironment()
+        StoreApplicationImpl.initialize(registry, (session, clientAddress, locale) -> INTERCEPTS.overTheEnvironment()
                 .apply(session));
         var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(CLEAN_UP);
