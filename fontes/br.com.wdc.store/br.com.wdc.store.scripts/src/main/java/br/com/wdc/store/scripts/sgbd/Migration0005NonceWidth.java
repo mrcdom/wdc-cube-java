@@ -1,12 +1,14 @@
 package br.com.wdc.store.scripts.sgbd;
 
+import static br.com.wdc.framework.migration.Migration.step;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnAuthNonce.EN_AUTH_NONCE;
-import static br.com.wdc.store.scripts.sgbd.Migration.step;
 
 import java.util.List;
 
 import org.jooq.DSLContext;
 import org.jooq.impl.SQLDataType;
+
+import br.com.wdc.framework.migration.Migration;
 
 /**
  * A sign-in challenge's nonce is 64 wide ({@code EN_AUTH_NONCE.NONCE}): it is 24 random bytes in Base64 URL, 32

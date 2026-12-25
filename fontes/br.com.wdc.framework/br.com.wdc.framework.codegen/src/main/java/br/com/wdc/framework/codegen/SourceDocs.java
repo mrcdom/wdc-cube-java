@@ -1,4 +1,4 @@
-package br.com.wdc.store.scripts.codegen;
+package br.com.wdc.framework.codegen;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

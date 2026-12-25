@@ -426,21 +426,103 @@ export function languageOf(tag: string | null | undefined): Language {
   return LANGUAGES.find((l) => l.toLowerCase().startsWith(base + "-")) ?? DEFAULT_LANGUAGE
 }
 
-const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\}/g
-
 /**
  * The text of a key in a language, each placeholder replaced by its argument, formatted by the type it declares:
  * `{name}` as it is, `{name,number}` a plain decimal with the language's separators, `{name,date}` an ISO local
  * date with `format.date`, `{name,datetime}` an ISO instant with `format.dateTime` in the browser's time zone,
- * `{name,message}` a message of its own in the same language. A value that does not read as its type shows as it
- * is; a placeholder without an argument stays as it is.
+ * `{name,message}` a message of its own in the same language. `{n, plural, =0 {…} one {…} other {…}}` shows the
+ * branch of the exact match, else of the number's plural category in the language (`Intl.PluralRules`), else
+ * `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of the value, else `other`. A value that
+ * does not read as its type shows as it is; a placeholder without an argument stays as it is.
  */
 export function text(language: Language, key: MessageKey | string, args?: Record<string, MessageArg>): string {
   const raw = rawText(language, key)
   if (!args) return raw
-  return raw.replace(PLACEHOLDER, (whole, name: string, type: string | undefined) =>
-    name in args ? argument(language, type, args[name]) : whole,
-  )
+  return render(language, raw, args, undefined)
+}
+
+function render(language: Language, text: string, args: Record<string, MessageArg>, pound: string | undefined): string {
+  let out = ""
+  let i = 0
+  while (i < text.length) {
+    const c = text[i]
+    if (c === "#" && pound !== undefined) {
+      out += pound
+      i++
+      continue
+    }
+    const close = c === "{" ? closing(text, i) : -1
+    if (close > i) {
+      out += placeholder(language, text.substring(i + 1, close), args, pound) ?? text.substring(i, close + 1)
+      i = close + 1
+      continue
+    }
+    out += c
+    i++
+  }
+  return out
+}
+
+function closing(text: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === "{") depth++
+    else if (text[i] === "}" && --depth === 0) return i
+  }
+  return -1
+}
+
+function placeholder(
+  language: Language,
+  inner: string,
+  args: Record<string, MessageArg>,
+  pound: string | undefined,
+): string | undefined {
+  const comma = inner.indexOf(",")
+  const name = (comma < 0 ? inner : inner.substring(0, comma)).trim()
+  if (!(name in args)) return undefined
+  const value = args[name]
+  if (comma < 0) return argument(language, undefined, value)
+  const rest = inner.substring(comma + 1)
+  const second = rest.indexOf(",")
+  const type = (second < 0 ? rest : rest.substring(0, second)).trim()
+  if (second < 0 || (type !== "plural" && type !== "select")) return argument(language, type, value)
+  const branches = branchesOf(rest.substring(second + 1))
+  const plain = value === null || value === undefined ? "" : String(value)
+  if (type === "select") return render(language, branches[plain] ?? branches["other"] ?? "", args, pound)
+  const branch = branches["=" + plainNumber(plain)] ?? branches[pluralCategory(language, plain)] ?? branches["other"]
+  return render(language, branch ?? "", args, numberText(language, plain))
+}
+
+function branchesOf(spec: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  let i = 0
+  while (i < spec.length) {
+    while (i < spec.length && /\s/.test(spec[i])) i++
+    const start = i
+    while (i < spec.length && spec[i] !== "{" && !/\s/.test(spec[i])) i++
+    const selector = spec.substring(start, i)
+    while (i < spec.length && /\s/.test(spec[i])) i++
+    const close = spec[i] === "{" ? closing(spec, i) : -1
+    if (close < 0) break
+    out[selector] = spec.substring(i + 1, close)
+    i = close + 1
+  }
+  return out
+}
+
+/** A plain decimal without the zeros that end its fraction (`1.50` → `1.5`, `2.0` → `2`). */
+function plainNumber(value: string): string {
+  return value.includes(".") ? value.replace(/\.?0+$/, "") : value
+}
+
+const PLURAL_RULES: Partial<Record<Language, Intl.PluralRules>> = {}
+
+/** The CLDR plural category (`one`, `many`, `other`…) of a plain decimal in a language; `other` for anything else. */
+export function pluralCategory(language: Language, value: string): string {
+  if (!/^-?\d+(?:\.\d+)?$/.test(value)) return "other"
+  const rules = (PLURAL_RULES[language] ??= new Intl.PluralRules(language))
+  return rules.select(Math.abs(Number(value)))
 }
 
 /** The text of a message from the presentation, in a language. */

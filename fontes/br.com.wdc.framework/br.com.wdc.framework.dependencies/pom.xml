@@ -195,6 +195,16 @@
 			</dependency>
 			<dependency>
 				<groupId>io.github.mrcdom.wdc.java</groupId>
+				<artifactId>framework-migration</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.mrcdom.wdc.java</groupId>
+				<artifactId>framework-codegen</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.mrcdom.wdc.java</groupId>
 				<artifactId>framework-api</artifactId>
 				<version>${project.version}</version>
 			</dependency>

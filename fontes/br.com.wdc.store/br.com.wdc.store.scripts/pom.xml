@@ -35,16 +35,20 @@
             <artifactId>framework-jooq</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.github.mrcdom.wdc.java</groupId>
+            <artifactId>framework-migration</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.mrcdom.wdc.java</groupId>
+            <artifactId>framework-codegen</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
         </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.jooq</groupId>
-            <artifactId>jooq-codegen</artifactId>
         </dependency>
     </dependencies>
 </project>

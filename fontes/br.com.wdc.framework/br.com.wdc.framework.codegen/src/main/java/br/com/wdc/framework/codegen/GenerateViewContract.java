@@ -1,15 +1,18 @@
-package br.com.wdc.store.scripts.codegen;
+package br.com.wdc.framework.codegen;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -26,16 +29,14 @@ import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.DeclaredEvents;
 import br.com.wdc.framework.cube.Scope;
-import br.com.wdc.store.i18n.Message;
-import br.com.wdc.store.presentation.StoreApplication;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.ListOf;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.MapOf;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.Scalar;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.Struct;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.StructRef;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.WireField;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.WireParam;
-import br.com.wdc.store.scripts.codegen.ViewContractModel.WireType;
+import br.com.wdc.framework.codegen.ViewContractModel.ListOf;
+import br.com.wdc.framework.codegen.ViewContractModel.MapOf;
+import br.com.wdc.framework.codegen.ViewContractModel.Scalar;
+import br.com.wdc.framework.codegen.ViewContractModel.Struct;
+import br.com.wdc.framework.codegen.ViewContractModel.StructRef;
+import br.com.wdc.framework.codegen.ViewContractModel.WireField;
+import br.com.wdc.framework.codegen.ViewContractModel.WireParam;
+import br.com.wdc.framework.codegen.ViewContractModel.WireType;
 
 /**
  * Generates the remote views' contract for every client from the presentation's scopes: what each scope sends to the
@@ -59,57 +60,174 @@ import br.com.wdc.store.scripts.codegen.ViewContractModel.WireType;
  * <p>
  * <b>One file per unit.</b> Each top-level scope class is a file, with the scopes nested in it ({@code CartScope}
  * holds {@code CartItemScope}); each structure is a file. A file sits at the path of its Java package, taken from the
- * application's package ({@code br.com.wdc.store.presentation.presenter.restricted.cart} →
- * {@code presenter/restricted/cart}; a class outside it, at its whole package), so two scopes of different screens may
- * share a simple name, and a view imports only what it draws:
+ * presentation's root package ({@code <root>.presenter.restricted.cart} → {@code presenter/restricted/cart}; a class
+ * outside it, at its whole package), so two scopes of different screens may share a simple name, and a view imports
+ * only what it draws:
  * </p>
  * <ul>
- * <li>React: {@code generated/contract/presenter/restricted/cart/CartScope.ts}, exporting {@code CartScope},
- * {@code CartScopeState} and the same for each nested scope;</li>
- * <li>Flutter: {@code lib/src/generated/contract/presenter/restricted/cart/cart_scope.dart}, with {@code wire.dart}
- * at the root;</li>
- * <li>TeaVM, SWT, Codename One, probe (Java 8 syntax):
- * {@code <client>.contract.presenter.restricted.cart.CartScopeContract}, a structure {@code ...ProductInfoContract},
- * and {@code <client>.contract.ViewContract} with the {@code EventSink} each client implements once over its
- * bridge.</li>
+ * <li>TypeScript: {@code <root>/presenter/restricted/cart/CartScope.ts}, exporting {@code CartState},
+ * {@code CartEmitter} and the same for each nested scope; the emitters import the bridge from the path the
+ * configuration names ({@code @root/bridge} by default);</li>
+ * <li>Dart: {@code <root>/presenter/restricted/cart/cart_scope.dart}, with {@code wire.dart} at the root;</li>
+ * <li>Java clients (Java 8 syntax): {@code <client>.contract.presenter.restricted.cart.CartScopeContract}, a structure
+ * {@code ...ProductInfoContract}, and {@code <client>.contract.ViewContract} with the {@code EventSink} each client
+ * implements once over its bridge.</li>
  * </ul>
  * <p>
- * The generated files are committed. The generator writes the files that changed and deletes, under each client's
- * contract folder, those no scope makes any more; {@code ViewContractTest} fails while a file is stale, missing or
- * left over.
- * </p>
- *
- * <p>
- * Run from the {@code fontes/} directory:
+ * Each target is optional, and the generator owns its folder: {@link GeneratedFiles#write()} writes the files that
+ * changed and deletes those no scope makes any more, and a guard test fails, with
+ * {@link GeneratedFiles#assertFresh()}, while a file is stale, missing or left over.
  * </p>
  *
  * <pre>
- * mvn exec:java -pl br.com.wdc.store/br.com.wdc.store.scripts \
- *     -Dexec.mainClass="br.com.wdc.store.scripts.codegen.GenerateViewContract"
+ * var config = new GenerateViewContract.Config(base)
+ *         .withPresentation("br.com.wdc.petshop.presentation")
+ *         .withDialogMessage(Message.class)
+ *         .withSources(Path.of("petshop.presentation/src/main/java"))
+ *         .withTypeScript(Path.of("petshop.shell.solid/src/generated/contract"))
+ *         .withBridgeImport("@root/bridge");
+ * GenerateViewContract.render(config).write();
  * </pre>
  */
 public final class GenerateViewContract {
 
-    static final String REMOTE = "br.com.wdc.store/br.com.wdc.store.view.remote/";
-
-    /** Where the React contract goes, from {@code fontes/}: the generator owns the folder. */
-    static final Path TS_ROOT = Path.of(REMOTE + "remote.shell.react/src/scripts/generated/contract");
-
-    /** Where the Flutter contract goes, from {@code fontes/}: the generator owns the folder. */
-    static final Path DART_ROOT = Path.of(REMOTE + "remote.shell.flutter/flutter.commons/lib/src/generated/contract");
-
-    /** Each Java client: the package under which its contract goes, and its source folder. */
-    static final Map<String, Path> JAVA = javaClients();
-
-    /** Where the javadoc of the scopes and of what they carry is read, from {@code fontes/}. */
-    static final List<Path> SOURCES = List.of(
-            Path.of("br.com.wdc.store/br.com.wdc.store.presentation/src/main/java"),
-            Path.of("br.com.wdc.store/br.com.wdc.store.i18n/src/main/java"),
-            Path.of("br.com.wdc.framework/br.com.wdc.framework.cube/src/main/java"));
-
     private static final String GENERATED = "Generated by GenerateViewContract from the presentation's scopes: do not edit.";
 
-    private static final String APP_PACKAGE = StoreApplication.class.getPackageName();
+    /**
+     * What the generator reads and where it writes, each path from {@code base}: the presentation's root package, the
+     * sources the javadoc is read from, and each target, all optional.
+     */
+    public static final class Config {
+
+        private final Path base;
+        private String presentation;
+        private ClassLoader loader;
+        private Class<?> dialogMessage;
+        private List<Class<? extends Scope>> frameworkScopes = List.of(ConfirmScope.class, AlertScope.class);
+        private List<Path> sources = List.of();
+        private Path typeScript;
+        private String bridgeImport = "@root/bridge";
+        private Path dart;
+        private String dartBridgeImport = "package:remote_bridge_flutter/remote_bridge_flutter.dart";
+        private final Map<String, Path> java = new LinkedHashMap<>();
+
+        /** A configuration whose paths are taken from {@code base}. */
+        public Config(Path base) {
+            this.base = base.toAbsolutePath().normalize();
+        }
+
+        public Path base() {
+            return base;
+        }
+
+        /** The presentation's root package: its scopes, nested ones included, are read from it. */
+        public Config withPresentation(String rootPackage) {
+            this.presentation = rootPackage;
+            return this;
+        }
+
+        public String presentation() {
+            return presentation;
+        }
+
+        /** The loader the scopes are read with; without one, the thread's. */
+        public Config withClassLoader(ClassLoader loader) {
+            this.loader = loader;
+            return this;
+        }
+
+        public ClassLoader classLoader() {
+            if (loader != null) {
+                return loader;
+            }
+            var context = Thread.currentThread().getContextClassLoader();
+            return context != null ? context : GenerateViewContract.class.getClassLoader();
+        }
+
+        /** The application's message type, which the framework's dialogs ({@code ConfirmScope}, {@code AlertScope}) carry. */
+        public Config withDialogMessage(Class<?> message) {
+            this.dialogMessage = message;
+            return this;
+        }
+
+        public Class<?> dialogMessage() {
+            return dialogMessage;
+        }
+
+        /** The framework's scopes drawn too, besides the presentation's: by default its dialogs. */
+        public Config withFrameworkScopes(List<Class<? extends Scope>> scopes) {
+            this.frameworkScopes = List.copyOf(scopes);
+            return this;
+        }
+
+        public List<Class<? extends Scope>> frameworkScopes() {
+            return frameworkScopes;
+        }
+
+        /** The source folders the javadoc of the scopes and of what they carry is read from. */
+        public Config withSources(Path... sources) {
+            this.sources = List.of(sources);
+            return this;
+        }
+
+        public List<Path> sources() {
+            return sources;
+        }
+
+        /** The folder of the TypeScript contract, which the generator owns. */
+        public Config withTypeScript(Path root) {
+            this.typeScript = root;
+            return this;
+        }
+
+        public Path typeScript() {
+            return typeScript;
+        }
+
+        /** The path the TypeScript emitters import the bridge from ({@code import bridge from "<path>"}). */
+        public Config withBridgeImport(String path) {
+            this.bridgeImport = path;
+            return this;
+        }
+
+        public String bridgeImport() {
+            return bridgeImport;
+        }
+
+        /** The folder of the Dart contract, which the generator owns. */
+        public Config withDart(Path root) {
+            this.dart = root;
+            return this;
+        }
+
+        public Path dart() {
+            return dart;
+        }
+
+        /** The library the Dart contract imports the bridge from. */
+        public Config withDartBridgeImport(String uri) {
+            this.dartBridgeImport = uri;
+            return this;
+        }
+
+        public String dartBridgeImport() {
+            return dartBridgeImport;
+        }
+
+        /** A Java client: the package its contract goes under ({@code <package>.contract}) and its source folder. */
+        public Config withJava(String clientPackage, Path sources) {
+            this.java.put(clientPackage, sources);
+            return this;
+        }
+
+        public Map<String, Path> java() {
+            return Collections.unmodifiableMap(java);
+        }
+    }
+
+    private final Config config;
+
+    private final String appPackage;
 
     /** What a client needs to know of one scope. */
     public record ScopeContract(Class<?> type, String classId, String doc, List<EventContract> events,
@@ -168,66 +286,63 @@ public final class GenerateViewContract {
         }
     }
 
-    /** Every generated file by its path from {@code fontes/}, and the folders the generator owns. */
-    public record Output(Map<Path, String> files, List<Path> roots) {
+    private GenerateViewContract(Config config) {
+        if (config.presentation() == null) {
+            throw new IllegalStateException("The view contract needs the presentation's root package");
+        }
+        this.config = config;
+        this.appPackage = config.presentation();
     }
 
-    private GenerateViewContract() {
+    /** Every file of the configured targets, by its path from the configuration's base, and the folders it owns. */
+    public static GeneratedFiles render(Config config) {
+        return new GenerateViewContract(config).render();
     }
 
-    public static void main(String[] args) {
-        var fontes = Path.of(args.length > 0 ? args[0] : ".").toAbsolutePath().normalize();
-        var output = render(fontes);
-        int written = 0;
-        int deleted = 0;
-        for (var file : output.files().entrySet()) {
-            var path = fontes.resolve(file.getKey());
-            if (!file.getValue().equals(readOrNull(path))) {
-                GenerateMessages.write(path, file.getValue());
-                written++;
-            }
-        }
-        for (var leftOver : leftOvers(fontes, output)) {
-            try {
-                Files.delete(fontes.resolve(leftOver));
-                deleted++;
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-        for (var root : output.roots()) {
-            deleteEmptyFolders(fontes.resolve(root));
-        }
-        System.out.println("View contract: " + output.files().size() + " files, " + written + " written, " + deleted
-                + " deleted");
+    /** The presentation's scopes with a {@code CLASS_ID}, by class name, and the structures they carry. */
+    public static Contract contract(Config config) {
+        return new GenerateViewContract(config).contract();
     }
 
-    /** Every generated file, by its path from {@code fontes/}; the javadoc is read from the sources under it. */
-    public static Output render(Path fontes) {
-        var contract = contract(fontes);
+    /**
+     * The scope classes of the presentation that declare no {@code CLASS_ID}: none is drawn by any client, and the
+     * generator skips them. An abstract one is a base, not a scope of its own, and is not listed.
+     */
+    public static List<String> scopesWithoutClassId(Config config) {
+        return new GenerateViewContract(config).scopesWithoutClassId();
+    }
+
+    private GeneratedFiles render() {
+        var contract = contract();
         checkFileNames(contract);
         var units = contract.units();
         var files = new TreeMap<Path, String>();
         var roots = new ArrayList<Path>();
 
-        roots.add(TS_ROOT);
-        for (var unit : units.entrySet()) {
-            put(files, TS_ROOT.resolve(tsFile(unit.getKey())), typeScriptUnit(unit.getKey(), unit.getValue()));
-        }
-        for (var struct : contract.structs()) {
-            put(files, TS_ROOT.resolve(tsFile(struct.type())), typeScriptStruct(struct));
-        }
-
-        roots.add(DART_ROOT);
-        put(files, DART_ROOT.resolve("wire.dart"), dartWire());
-        for (var unit : units.entrySet()) {
-            put(files, DART_ROOT.resolve(dartFile(unit.getKey())), dartUnit(unit.getKey(), unit.getValue()));
-        }
-        for (var struct : contract.structs()) {
-            put(files, DART_ROOT.resolve(dartFile(struct.type())), dartStruct(struct));
+        var tsRoot = config.typeScript();
+        if (tsRoot != null) {
+            roots.add(tsRoot);
+            for (var unit : units.entrySet()) {
+                put(files, tsRoot.resolve(tsFile(unit.getKey())), typeScriptUnit(unit.getKey(), unit.getValue()));
+            }
+            for (var struct : contract.structs()) {
+                put(files, tsRoot.resolve(tsFile(struct.type())), typeScriptStruct(struct));
+            }
         }
 
-        for (var client : JAVA.entrySet()) {
+        var dartRoot = config.dart();
+        if (dartRoot != null) {
+            roots.add(dartRoot);
+            put(files, dartRoot.resolve("wire.dart"), dartWire());
+            for (var unit : units.entrySet()) {
+                put(files, dartRoot.resolve(dartFile(unit.getKey())), dartUnit(unit.getKey(), unit.getValue()));
+            }
+            for (var struct : contract.structs()) {
+                put(files, dartRoot.resolve(dartFile(struct.type())), dartStruct(struct));
+            }
+        }
+
+        for (var client : config.java().entrySet()) {
             var base = client.getKey() + ".contract";
             var sources = client.getValue();
             roots.add(sources.resolve(base.replace('.', '/')));
@@ -240,58 +355,12 @@ public final class GenerateViewContract {
                 put(files, sources.resolve(javaFile(base, struct.type())), javaStruct(base, struct));
             }
         }
-        return new Output(files, List.copyOf(roots));
-    }
-
-    /** The files under the generator's folders that it does not make, by their path from {@code fontes/}. */
-    public static List<Path> leftOvers(Path fontes, Output output) {
-        var out = new ArrayList<Path>();
-        for (var root : output.roots()) {
-            var folder = fontes.resolve(root);
-            if (!Files.isDirectory(folder)) {
-                continue;
-            }
-            try (Stream<Path> files = Files.walk(folder)) {
-                files.filter(Files::isRegularFile)
-                        .map(fontes::relativize)
-                        .filter(file -> !output.files().containsKey(file))
-                        .sorted()
-                        .forEach(out::add);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-        return out;
+        return new GeneratedFiles("GenerateViewContract", config.base(), files, roots);
     }
 
     private static void put(Map<Path, String> files, Path path, String content) {
         if (files.put(path, content) != null) {
             throw new IllegalStateException("Two units write " + path);
-        }
-    }
-
-    private static String readOrNull(Path path) {
-        try {
-            return Files.isRegularFile(path) ? Files.readString(path, StandardCharsets.UTF_8) : null;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private static void deleteEmptyFolders(Path root) {
-        if (!Files.isDirectory(root)) {
-            return;
-        }
-        try (Stream<Path> folders = Files.walk(root)) {
-            for (var folder : folders.filter(Files::isDirectory).sorted(Comparator.reverseOrder()).toList()) {
-                try (Stream<Path> entries = Files.list(folder)) {
-                    if (entries.findAny().isEmpty() && !folder.equals(root)) {
-                        Files.delete(folder);
-                    }
-                }
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 
@@ -312,12 +381,13 @@ public final class GenerateViewContract {
         }
     }
 
-    /** The presentation's scopes with a {@code CLASS_ID}, by class name, and the structures they carry. */
-    public static Contract contract(Path fontes) {
-        var model = new ViewContractModel(new SourceDocs(SOURCES.stream().map(fontes::resolve).toList()));
+    private Contract contract() {
+        var model = new ViewContractModel(new SourceDocs(config.sources().stream().map(config.base()::resolve).toList()));
         // the framework's dialogs carry the application's messages
-        model.bind(ConfirmScope.class.getTypeParameters()[0], Message.class);
-        model.bind(AlertScope.class.getTypeParameters()[0], Message.class);
+        if (config.dialogMessage() != null) {
+            model.bind(ConfirmScope.class.getTypeParameters()[0], config.dialogMessage());
+            model.bind(AlertScope.class.getTypeParameters()[0], config.dialogMessage());
+        }
         var out = new ArrayList<ScopeContract>();
         for (var type : scopeClasses()) {
             var classId = classIdOf(type);
@@ -345,7 +415,7 @@ public final class GenerateViewContract {
      * Two classes that would write one file, or two scopes of one file with one name, fail here: a structure goes to a
      * file of its own, by its simple name, in its package, nested in a class or not.
      */
-    private static void checkFileNames(Contract contract) {
+    private void checkFileNames(Contract contract) {
         var files = new HashMap<String, String>();
         for (var top : contract.units().keySet()) {
             claim(files, top.getPackageName() + "/" + top.getSimpleName(), top.getName());
@@ -378,13 +448,13 @@ public final class GenerateViewContract {
     }
 
     /** The folders of a class's file: its package, from the application's package when inside it. */
-    static List<String> folders(Class<?> type) {
+    List<String> folders(Class<?> type) {
         var pkg = type.getPackageName();
         String rel;
-        if (pkg.equals(APP_PACKAGE)) {
+        if (pkg.equals(appPackage)) {
             rel = "";
-        } else if (pkg.startsWith(APP_PACKAGE + ".")) {
-            rel = pkg.substring(APP_PACKAGE.length() + 1);
+        } else if (pkg.startsWith(appPackage + ".")) {
+            rel = pkg.substring(appPackage.length() + 1);
         } else {
             rel = pkg;
         }
@@ -417,11 +487,7 @@ public final class GenerateViewContract {
         }
     }
 
-    /**
-     * The scope classes that declare no {@code CLASS_ID}: none is drawn by any client, and the generator skips them. An
-     * abstract one is a base, not a scope of its own, and is not listed.
-     */
-    public static List<String> scopesWithoutClassId() {
+    private List<String> scopesWithoutClassId() {
         var out = new ArrayList<String>();
         for (var type : scopeClasses()) {
             if (!Modifier.isAbstract(type.getModifiers()) && classIdOf(type) == null) {
@@ -431,13 +497,11 @@ public final class GenerateViewContract {
         return out;
     }
 
-    /** Every scope class compiled with the presentation, nested ones included, and the framework's dialogs. */
+    /** Every scope class compiled with the presentation, nested ones included, and the framework's scopes. */
     @SuppressWarnings("unchecked")
-    private static List<Class<? extends Scope>> scopeClasses() {
-        var out = new ArrayList<Class<? extends Scope>>();
-        out.add(ConfirmScope.class);
-        out.add(AlertScope.class);
-        var loader = StoreApplication.class.getClassLoader();
+    private List<Class<? extends Scope>> scopeClasses() {
+        var out = new ArrayList<Class<? extends Scope>>(config.frameworkScopes());
+        var loader = config.classLoader();
         for (var name : classNames()) {
             try {
                 var type = Class.forName(name, false, loader);
@@ -451,24 +515,38 @@ public final class GenerateViewContract {
         return out;
     }
 
-    private static List<String> classNames() {
+    /** The classes under the presentation's root package, in every folder or jar of the loader that holds it. */
+    private List<String> classNames() {
+        var prefix = appPackage.replace('.', '/');
+        var out = new TreeSet<String>();
         try {
-            var location = Path.of(StoreApplication.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            if (Files.isDirectory(location)) {
-                return classNamesIn(location);
-            }
-            try (var jar = FileSystems.newFileSystem(location)) {
-                return classNamesIn(jar.getPath("/"));
+            for (URL url : Collections.list(config.classLoader().getResources(prefix))) {
+                if (url.getProtocol().equals("jar")) {
+                    var jar = url.toString();
+                    try (var fs = FileSystems.newFileSystem(URI.create(jar.substring(0, jar.indexOf("!/"))), Map.of())) {
+                        out.addAll(classNamesIn(fs.getPath("/"), prefix));
+                    }
+                } else {
+                    var folder = Path.of(url.toURI());
+                    var root = folder;
+                    for (int i = 0; i < prefix.split("/").length; i++) {
+                        root = root.getParent();
+                    }
+                    out.addAll(classNamesIn(root, prefix));
+                }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }
+        if (out.isEmpty()) {
+            throw new IllegalStateException("No class of the presentation under " + appPackage + " on the classpath");
+        }
+        return List.copyOf(out);
     }
 
-    private static List<String> classNamesIn(Path root) throws IOException {
-        var prefix = APP_PACKAGE.replace('.', '/');
+    private static List<String> classNamesIn(Path root, String prefix) throws IOException {
         try (Stream<Path> files = Files.walk(root.resolve(prefix))) {
             return files.map(file -> root.relativize(file).toString().replace('\\', '/'))
                     .filter(name -> name.endsWith(".class") && !name.contains("$$"))
@@ -484,7 +562,7 @@ public final class GenerateViewContract {
      * The names a file gives the structures it refers to: the simple name, or, when the file already uses it for
      * something else, the simple name with a number.
      */
-    private static final class LocalNames {
+    private final class LocalNames {
 
         private final Map<String, String> byJavaName = new LinkedHashMap<>();
 
@@ -548,9 +626,9 @@ public final class GenerateViewContract {
         return out;
     }
 
-    private static Class<?> classOf(String javaName) {
+    private Class<?> classOf(String javaName) {
         try {
-            return Class.forName(javaName, false, StoreApplication.class.getClassLoader());
+            return Class.forName(javaName, false, config.classLoader());
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException(e);
         }
@@ -581,17 +659,17 @@ public final class GenerateViewContract {
 
     // :: TypeScript
 
-    static Path tsFile(Class<?> type) {
+    Path tsFile(Class<?> type) {
         return join(folders(type), type.getSimpleName() + ".ts");
     }
 
-    static String typeScriptUnit(Class<?> top, List<ScopeContract> scopes) {
+    String typeScriptUnit(Class<?> top, List<ScopeContract> scopes) {
         var names = new LocalNames(declaredNames(scopes, "bridge"));
         refsOfUnit(scopes).forEach(names::of);
         var out = new StringBuilder();
         out.append("// ").append(GENERATED).append("\n");
         if (scopes.stream().anyMatch(scope -> !scope.events().isEmpty())) {
-            out.append("import bridge from \"@root/bridge\"\n");
+            out.append("import bridge from \"").append(config.bridgeImport()).append("\"\n");
         }
         tsImports(out, folders(top), names.imports(null));
         for (var scope : scopes) {
@@ -633,7 +711,7 @@ public final class GenerateViewContract {
         return out.toString();
     }
 
-    static String typeScriptStruct(Struct struct) {
+    String typeScriptStruct(Struct struct) {
         var names = new LocalNames(List.of(struct.name())).self(struct);
         refsOf(struct.fields()).forEach(names::of);
         var out = new StringBuilder();
@@ -647,7 +725,7 @@ public final class GenerateViewContract {
         return out.toString();
     }
 
-    private static void tsImports(StringBuilder out, List<String> from, Map<String, String> imports) {
+    private void tsImports(StringBuilder out, List<String> from, Map<String, String> imports) {
         for (var ref : imports.entrySet()) {
             var type = classOf(ref.getKey());
             var simple = type.getSimpleName();
@@ -657,7 +735,7 @@ public final class GenerateViewContract {
         }
     }
 
-    private static void tsFields(StringBuilder out, List<WireField> fields, LocalNames names) {
+    private void tsFields(StringBuilder out, List<WireField> fields, LocalNames names) {
         for (var field : fields) {
             tsDoc(out, "  ", field.doc());
             out.append("  ").append(field.name()).append(field.always() ? ": " : "?: ")
@@ -665,7 +743,7 @@ public final class GenerateViewContract {
         }
     }
 
-    private static String tsType(WireType type, LocalNames names) {
+    private String tsType(WireType type, LocalNames names) {
         return switch (type) {
             case Scalar scalar -> switch (scalar.kind()) {
                 case BOOLEAN -> "boolean";
@@ -682,7 +760,7 @@ public final class GenerateViewContract {
         };
     }
 
-    private static void tsDoc(StringBuilder out, String indent, String doc) {
+    private void tsDoc(StringBuilder out, String indent, String doc) {
         if (doc != null) {
             out.append(indent).append("/** ").append(doc).append(" */\n");
         }
@@ -690,11 +768,11 @@ public final class GenerateViewContract {
 
     // :: Dart
 
-    static Path dartFile(Class<?> type) {
+    Path dartFile(Class<?> type) {
         return join(folders(type), snake(type.getSimpleName()) + ".dart");
     }
 
-    static String dartWire() {
+    String dartWire() {
         return "// " + GENERATED + "\n" + """
                 // Conversions from what the wire carries: a value of another kind reads as null.
 
@@ -715,12 +793,12 @@ public final class GenerateViewContract {
                 """;
     }
 
-    static String dartUnit(Class<?> top, List<ScopeContract> scopes) {
+    String dartUnit(Class<?> top, List<ScopeContract> scopes) {
         var names = new LocalNames(declaredNames(scopes));
         refsOfUnit(scopes).forEach(names::of);
         var out = new StringBuilder();
         out.append("// ").append(GENERATED).append("\n");
-        out.append("import 'package:remote_bridge_flutter/remote_bridge_flutter.dart';\n\n");
+        out.append("import '").append(config.dartBridgeImport()).append("';\n\n");
         dartImports(out, folders(top), names.imports(null));
         for (var scope : scopes) {
             out.append("\n");
@@ -761,7 +839,7 @@ public final class GenerateViewContract {
         return withoutUnusedWire(out.toString());
     }
 
-    static String dartStruct(Struct struct) {
+    String dartStruct(Struct struct) {
         var names = new LocalNames(List.of(struct.name())).self(struct);
         refsOf(struct.fields()).forEach(names::of);
         var out = new StringBuilder();
@@ -781,7 +859,7 @@ public final class GenerateViewContract {
     }
 
     /** Leaves out the import of {@code wire.dart} from a Dart file that reads nothing through it. */
-    private static String withoutUnusedWire(String dart) {
+    private String withoutUnusedWire(String dart) {
         var lines = dart.split("\n", -1);
         var body = new StringBuilder();
         for (var line : lines) {
@@ -795,7 +873,7 @@ public final class GenerateViewContract {
         return Pattern.compile("(?m)^import '[^']*wire\\.dart';\n").matcher(dart).replaceFirst("");
     }
 
-    private static void dartImports(StringBuilder out, List<String> from, Map<String, String> imports) {
+    private void dartImports(StringBuilder out, List<String> from, Map<String, String> imports) {
         out.append("import '").append(relative(from, List.of(), "wire.dart")).append("';\n");
         for (var ref : imports.entrySet()) {
             var type = classOf(ref.getKey());
@@ -808,17 +886,17 @@ public final class GenerateViewContract {
     }
 
     /** What a Dart file writes for a structure it refers to: its name, or its name behind the file's prefix. */
-    private static String dartRef(String javaName, LocalNames names) {
+    private String dartRef(String javaName, LocalNames names) {
         var local = names.of(javaName);
         var simple = classOf(javaName).getSimpleName();
         return local.equals(simple) ? simple : dartPrefix(local) + "." + simple;
     }
 
-    private static String dartPrefix(String local) {
+    private String dartPrefix(String local) {
         return "p" + local;
     }
 
-    private static void dartGetters(StringBuilder out, List<WireField> fields, LocalNames names) {
+    private void dartGetters(StringBuilder out, List<WireField> fields, LocalNames names) {
         for (var field : fields) {
             out.append("\n");
             dartDoc(out, "  ", field.doc());
@@ -842,14 +920,14 @@ public final class GenerateViewContract {
     }
 
     /** A Dart getter's name: the field's, unless Dart keeps it ({@code hashCode}...). */
-    private static String dartName(String name) {
+    private String dartName(String name) {
         return switch (name) {
             case "hashCode", "runtimeType", "toString", "json", "noSuchMethod" -> name + "_";
             default -> name;
         };
     }
 
-    private static String dartRead(WireType type, String expr, LocalNames names) {
+    private String dartRead(WireType type, String expr, LocalNames names) {
         return switch (type) {
             case Scalar scalar -> switch (scalar.kind()) {
                 case BOOLEAN -> "wireBool(" + expr + ")";
@@ -864,7 +942,7 @@ public final class GenerateViewContract {
         };
     }
 
-    private static String dartType(WireType type, LocalNames names) {
+    private String dartType(WireType type, LocalNames names) {
         return switch (type) {
             case Scalar scalar -> switch (scalar.kind()) {
                 case BOOLEAN -> "bool";
@@ -879,12 +957,12 @@ public final class GenerateViewContract {
         };
     }
 
-    private static String dartParamType(WireType type, LocalNames names) {
+    private String dartParamType(WireType type, LocalNames names) {
         var base = dartType(type, names);
         return base.equals("Object") ? "Object?" : base;
     }
 
-    private static void dartDoc(StringBuilder out, String indent, String doc) {
+    private void dartDoc(StringBuilder out, String indent, String doc) {
         if (doc != null) {
             out.append(indent).append("/// ").append(doc).append("\n");
         }
@@ -892,20 +970,20 @@ public final class GenerateViewContract {
 
     // :: Java
 
-    static String javaPackage(String base, Class<?> type) {
+    String javaPackage(String base, Class<?> type) {
         var folders = folders(type);
         return folders.isEmpty() ? base : base + "." + String.join(".", folders);
     }
 
-    static String javaClass(Class<?> type) {
+    String javaClass(Class<?> type) {
         return type.getSimpleName() + "Contract";
     }
 
-    static Path javaFile(String base, Class<?> type) {
+    Path javaFile(String base, Class<?> type) {
         return Path.of(javaPackage(base, type).replace('.', '/'), javaClass(type) + ".java");
     }
 
-    static String javaRuntime(String base) {
+    String javaRuntime(String base) {
         return "package " + base + ";\n\n" + """
                 import java.util.List;
                 import java.util.Map;
@@ -975,7 +1053,7 @@ public final class GenerateViewContract {
      * The names a Java file gives the structures it refers to: the contract class's simple name, imported, or its
      * whole name when the file takes the simple one.
      */
-    private static Map<String, String> javaNames(String base, String pkg, Set<String> refs, Set<String> declared,
+    private Map<String, String> javaNames(String base, String pkg, Set<String> refs, Set<String> declared,
             Set<String> imports) {
         var out = new LinkedHashMap<String, String>();
         var taken = new LinkedHashSet<>(declared);
@@ -995,7 +1073,7 @@ public final class GenerateViewContract {
         return out;
     }
 
-    static String javaUnit(String base, Class<?> top, List<ScopeContract> scopes) {
+    String javaUnit(String base, Class<?> top, List<ScopeContract> scopes) {
         var pkg = javaPackage(base, top);
         var declared = new LinkedHashSet<String>(List.of(javaClass(top), "ViewContract", "EventSink"));
         declared.addAll(declaredNames(scopes));
@@ -1028,7 +1106,7 @@ public final class GenerateViewContract {
         return out.toString();
     }
 
-    private static void javaScopeMembers(StringBuilder out, ScopeContract scope, Map<String, String> names) {
+    private void javaScopeMembers(StringBuilder out, ScopeContract scope, Map<String, String> names) {
         var indent = "        ";
         out.append("\n");
         javaDoc(out, "    ", "Sends the events of " + scope.name() + " for the view it is bound to; "
@@ -1080,7 +1158,7 @@ public final class GenerateViewContract {
         out.append(indent).append("}\n");
     }
 
-    static String javaStruct(String base, Struct struct) {
+    String javaStruct(String base, Struct struct) {
         var pkg = javaPackage(base, struct.type());
         var self = javaClass(struct.type());
         var imports = new TreeSet<String>(List.of("java.util.Map"));
@@ -1121,7 +1199,7 @@ public final class GenerateViewContract {
         return out.toString();
     }
 
-    private static void javaImports(StringBuilder out, Set<String> imports) {
+    private void javaImports(StringBuilder out, Set<String> imports) {
         String group = null;
         for (var name : imports) {
             var head = name.startsWith("java.") ? "java" : "other";
@@ -1134,7 +1212,7 @@ public final class GenerateViewContract {
         out.append("\n");
     }
 
-    private static void javaGetters(StringBuilder out, String indent, List<WireField> fields,
+    private void javaGetters(StringBuilder out, String indent, List<WireField> fields,
             Map<String, String> names) {
         for (var field : fields) {
             out.append("\n");
@@ -1206,7 +1284,7 @@ public final class GenerateViewContract {
         }
     }
 
-    private static String javaRead(WireType type, String expr, Map<String, String> names) {
+    private String javaRead(WireType type, String expr, Map<String, String> names) {
         return switch (type) {
             case Scalar scalar -> switch (scalar.kind()) {
                 case BOOLEAN -> "ViewContract.Wire.bool(" + expr + ")";
@@ -1223,7 +1301,7 @@ public final class GenerateViewContract {
         };
     }
 
-    private static String javaType(WireType type, Map<String, String> names) {
+    private String javaType(WireType type, Map<String, String> names) {
         return switch (type) {
             case Scalar scalar -> switch (scalar.kind()) {
                 case BOOLEAN -> "Boolean";
@@ -1241,7 +1319,7 @@ public final class GenerateViewContract {
         };
     }
 
-    private static void javaDoc(StringBuilder out, String indent, String doc) {
+    private void javaDoc(StringBuilder out, String indent, String doc) {
         if (doc != null) {
             out.append(indent).append("/** ").append(doc.replace("@", "&#64;")).append(" */\n");
         }
@@ -1268,14 +1346,5 @@ public final class GenerateViewContract {
             out.append(Character.toLowerCase(c));
         }
         return out.toString();
-    }
-
-    private static Map<String, Path> javaClients() {
-        var out = new LinkedHashMap<String, Path>();
-        out.put("br.com.wdc.store.view.remote.shell.teavm", Path.of(REMOTE + "remote.shell.teavm/src/main/java"));
-        out.put("br.com.wdc.store.view.remote.shell.swt", Path.of(REMOTE + "remote.shell.swt/src/main/java"));
-        out.put("br.com.wdc.store.view.remote.shell.cn1", Path.of(REMOTE + "remote.shell.cn1/common/src/main/java"));
-        out.put("br.com.wdc.store.view.remote.shell.probe.store", Path.of(REMOTE + "remote.shell.probe/src/main/java"));
-        return out;
     }
 }

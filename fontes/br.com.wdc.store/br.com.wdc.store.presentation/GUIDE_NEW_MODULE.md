@@ -173,7 +173,7 @@ public final class WishlistQuery implements ApiAction<WishlistQuery.Outcome> {
 
 An action with request values keeps them in private final fields, each `withXxx(...)` answering a copy, and its contract declares each one as a typed parameter (`path("itemId", ParamType.LONG, "The item")`, `query(...)`, `queryList(...)`) or the body (`body(codec, type, doc)`), set in `write` and read back in `read`. List the contract in `StoreApi.ALL`.
 
-The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it with its contract (`registry.register(WishlistQuery.CONTRACT, new WishlistQueryImpl())`) in a `WishlistApiImpls.register(...)` of the subject's package, called from `StoreApiImpls.registry(...)`, and run `GenerateOpenApi` to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
+The answer is a record of the contract with its hand-written `JsonCodec` (`WishlistEntry.CODEC`); a failure of its own is an item of a `WishlistError` enum, with its text in the catalog (`apiError.wishlist.<name>`). On the server, `WishlistQueryImpl implements ApiImpl<WishlistQuery, List<WishlistEntry>>` in `br.com.wdc.store.api.impl.wishlist` takes the user from `ApiContext` (`context.requireUser()`, never from the request) and reaches `WishlistRepository.BEAN.get()`; register it with its contract (`registry.register(WishlistQuery.CONTRACT, new WishlistQueryImpl())`) in a `WishlistApiImpls.register(...)` of the subject's package, called from `StoreApiImpls.registry(...)`, and run `StoreCodegen openapi` (`GenerateOpenApi`) to write `docs/openapi.json` again. The steps, one by one: [presentation README → Adding an action](README.md#adding-an-action).
 
 The presenter turns the answer into its structs (`WishlistItem.of(entry)`), in `structs/`.
 
@@ -309,7 +309,7 @@ export default class WishlistView extends BaseViewClass<WishlistEmitter> {
 ```
 
 **Important rules:**
-- Run `GenerateViewContract` after declaring the scope (Step 1.2): it writes `WishlistState` (the fields the `ScopeSerializer` writes, typed, with their javadoc; `items` typed by its structure) and `WishlistEmitter`, with the class id and a sender per event.
+- Run `StoreCodegen contract` (`GenerateViewContract`) after declaring the scope (Step 1.2): it writes `WishlistState` (the fields the `ScopeSerializer` writes, typed, with their javadoc; `items` typed by its structure) and `WishlistEmitter`, with the class id and a sender per event.
 - The view is a `BaseViewClass` of its scope's emitter: `scope` is the emitter's state (`WishlistState`), and `send` the emitter, made once and bound to the view. An event goes with its sender, `send.onRemoveItem(itemId)`: it sets the form data of the view's scope under the names the `FormParam`s read (`"p.itemId"`), ciphered where the scope says so, and submits the code. A view never names a code or a form data name.
 - The view registers under its emitter (`bridge.register(WishlistEmitter, WishlistView)`), never a class id literal; a view class registered under another scope's emitter does not compile.
 - Texts come from the catalog (`t(key)`, `tm(message)`), with each key in every language of [`br.com.wdc.store.i18n`](../br.com.wdc.store.i18n/README.md), and colors from the design tokens of [`br.com.wdc.store.design`](../br.com.wdc.store.design/README.md) (the generated `_tokens.scss`), never literals
@@ -350,7 +350,7 @@ And in the frontend, add a button or link that emits the corresponding event.
 - [ ] **API** (if the module needs data)
   - [ ] The action in `br.com.wdc.store.api.<subject>` (immutable, `ApiAction<Outcome>`, its `CONTRACT` listed in `StoreApi.ALL`), its records with their codecs, and an error item with its catalog text if it has a failure of its own
   - [ ] The implementation in `br.com.wdc.store.api.impl.<subject>`, registered in its subject's `XxxApiImpls` (a new subject: its own, called from `StoreApiImpls.registry(...)`)
-  - [ ] `GenerateOpenApi`, to write `docs/openapi.json` again
+  - [ ] `StoreCodegen openapi`, to write `docs/openapi.json` again
 
 - [ ] **Presentation**
   - [ ] Create `WishlistScope extends Scope` (`Prop` fields, created with `prop(...)`)
@@ -369,7 +369,7 @@ And in the frontend, add a button or link that emits the corresponding event.
   - [ ] Create `views/wishlist/WishlistView.tsx`: `export default class WishlistView extends BaseViewClass<WishlistEmitter>`
   - [ ] Define event codes (must match the codes the scope declares)
   - [ ] Define the scope type (must match the Java scope's fields; `error?: ScopeError`)
-  - [ ] Add the view's texts (`wishlist.*`, the `error.wishlist.*` of the presenter) to the catalog of every language and run `GenerateMessages`; colors from the design tokens
+  - [ ] Add the view's texts (`wishlist.*`, the `error.wishlist.*` of the presenter) to the catalog of every language and run `StoreCodegen messages`; colors from the design tokens
   - [ ] Register in `index.tsx`: `bridge.register(WishlistEmitter, WishlistView)`
 
 ---

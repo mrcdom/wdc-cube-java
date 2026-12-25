@@ -684,7 +684,7 @@ Either way the implementation runs through `ApiInvoker`: it resolves the user of
 
 The HTTP method says what the action guarantees: a `GET` reads, with no transaction of its own; a `POST`, `PUT`, `PATCH` or `DELETE` runs inside one transaction of the module ([Transactions](#where-the-transaction-is-opened)), and the same call sent again with its `X-Request-Id` is carried out once: matched by its user, whatever session carries it, or, for a public write such as a sign-in, by the client's `X-Client-Id`. An action shaped for a screen answers what the screen shows, in one call: a purchase and its items are recorded by one `PurchaseCreate`.
 
-The contract of the API is `docs/openapi.json`, written from the same contracts (`OpenApiWriter` over `StoreApi.ALL`, through `GenerateOpenApi` in `store.scripts`) and served by the backend next to the API. `OpenApiSpecTest` checks that the committed document matches the actions — any change to the API shows there as a diff, accepted by generating it again — and that each action is there with its route, its session and every failure it declares.
+The contract of the API is `docs/openapi.json`, written from the same contracts (`OpenApiWriter` over `StoreApi.ALL`, through `GenerateOpenApi` of `framework-codegen`, run by `StoreCodegen` in `store.scripts`) and served by the backend next to the API. `OpenApiSpecTest` checks that the committed document matches the actions — any change to the API shows there as a diff, accepted by generating it again — and that each action is there with its route, its session and every failure it declares.
 
 ### Errors
 

@@ -457,38 +457,133 @@ public final class StoreMessages {
      * by the type the placeholder declares: {@code {name}} as it is, {@code {name,number}} a plain decimal with the
      * language's separators, {@code {name,date}} an ISO local date with {@code format.date},
      * {@code {name,datetime}} an ISO instant with {@code format.dateTime} in the default time zone,
-     * {@code {name,message}} a message of its own in the same language. An argument is a string, or a nested
-     * message as it travels ({@code {"key": ..., "args": {...}}}); a {@code null} shows as nothing, and a value that
-     * does not read as its type shows as it is. A placeholder without an argument stays as it is.
+     * {@code {name,message}} a message of its own in the same language. {@code {n, plural, =0 {...} one {...}
+     * other {...}}} shows the branch of the exact match, else of the number's plural category in the language,
+     * else {@code other}, its {@code #} the number; {@code {x, select, a {...} other {...}}} the branch of the
+     * value, else {@code other}. An argument is a string, or a nested message as it travels
+     * ({@code {"key": ..., "args": {...}}}); a {@code null} shows as nothing, and a value that does not read as
+     * its type shows as it is. A placeholder without an argument stays as it is.
      */
     public static String format(String tag, String key, Map<String, ?> args) {
         String text = text(tag, key);
         if (args == null || args.isEmpty() || text.indexOf('{') < 0) {
             return text;
         }
+        return render(tag, text, args, null);
+    }
+
+    /** {@code text} with its placeholders replaced; {@code pound}, inside a plural, is what {@code #} shows. */
+    private static String render(String tag, String text, Map<String, ?> args, String pound) {
         StringBuilder out = new StringBuilder(text.length() + 16);
         int i = 0;
         while (i < text.length()) {
             char c = text.charAt(i);
-            int close = c == '{' ? text.indexOf('}', i) : -1;
+            if (c == '#' && pound != null) {
+                out.append(pound);
+                i++;
+                continue;
+            }
+            int close = c == '{' ? closing(text, i) : -1;
             if (close > i) {
-                String name = text.substring(i + 1, close);
-                String type = "";
-                int comma = name.indexOf(',');
-                if (comma >= 0) {
-                    type = name.substring(comma + 1);
-                    name = name.substring(0, comma);
-                }
-                if (args.containsKey(name)) {
-                    out.append(argument(tag, type, args.get(name)));
-                    i = close + 1;
-                    continue;
-                }
+                String piece = placeholder(tag, text.substring(i + 1, close), args, pound);
+                out.append(piece != null ? piece : text.substring(i, close + 1));
+                i = close + 1;
+                continue;
             }
             out.append(c);
             i++;
         }
         return out.toString();
+    }
+
+    /** The index of the brace that closes the one at {@code open}; -1 when none does. */
+    private static int closing(String text, int open) {
+        int depth = 0;
+        for (int i = open; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '{') {
+                depth++;
+            } else if (c == '}' && --depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** A placeholder's text, from what is inside its braces; {@code null} when it has no argument. */
+    private static String placeholder(String tag, String inner, Map<String, ?> args, String pound) {
+        int comma = inner.indexOf(',');
+        String name = (comma < 0 ? inner : inner.substring(0, comma)).trim();
+        if (!args.containsKey(name)) {
+            return null;
+        }
+        Object value = args.get(name);
+        if (comma < 0) {
+            return argument(tag, "", value);
+        }
+        String rest = inner.substring(comma + 1);
+        int second = rest.indexOf(',');
+        String type = (second < 0 ? rest : rest.substring(0, second)).trim();
+        if (second < 0 || !"plural".equals(type) && !"select".equals(type)) {
+            return argument(tag, type, value);
+        }
+        Map<String, String> branches = branches(rest.substring(second + 1));
+        String plain = value == null ? "" : String.valueOf(value);
+        if ("select".equals(type)) {
+            String branch = branches.get(plain);
+            return render(tag, branch != null ? branch : orEmpty(branches.get("other")), args, pound);
+        }
+        String branch = branches.get("=" + plainNumber(plain));
+        if (branch == null) {
+            branch = branches.get(pluralCategory(tag, plain));
+        }
+        if (branch == null) {
+            branch = branches.get("other");
+        }
+        return render(tag, orEmpty(branch), args, numberText(tag, plain));
+    }
+
+    /** The branches of a plural or a select: selector → text. */
+    private static Map<String, String> branches(String spec) {
+        Map<String, String> out = new HashMap<String, String>();
+        int i = 0;
+        while (i < spec.length()) {
+            while (i < spec.length() && Character.isWhitespace(spec.charAt(i))) {
+                i++;
+            }
+            int start = i;
+            while (i < spec.length() && spec.charAt(i) != '{' && !Character.isWhitespace(spec.charAt(i))) {
+                i++;
+            }
+            String selector = spec.substring(start, i);
+            while (i < spec.length() && Character.isWhitespace(spec.charAt(i))) {
+                i++;
+            }
+            int close = i < spec.length() && spec.charAt(i) == '{' ? closing(spec, i) : -1;
+            if (close < 0) {
+                break;
+            }
+            out.put(selector, spec.substring(i + 1, close));
+            i = close + 1;
+        }
+        return out;
+    }
+
+    private static String orEmpty(String text) {
+        return text != null ? text : "";
+    }
+
+    /** A plain decimal without the zeros that end its fraction ({@code 1.50} → {@code 1.5}, {@code 2.0} → {@code 2}). */
+    private static String plainNumber(String value) {
+        int dot = value.indexOf('.');
+        if (dot < 0) {
+            return value;
+        }
+        int end = value.length();
+        while (end > dot + 1 && value.charAt(end - 1) == '0') {
+            end--;
+        }
+        return value.substring(0, end == dot + 1 ? dot : end);
     }
 
     /**
@@ -532,6 +627,25 @@ public final class StoreMessages {
             return dateTimeText(tag, text);
         }
         return text;
+    }
+
+    /**
+     * The CLDR plural category ({@code one}, {@code many}, {@code other}...) of a plain decimal in the language of
+     * {@code tag}; {@code other} for anything else.
+     */
+    public static String pluralCategory(String tag, String value) {
+        String plain = plainNumber(value.startsWith("-") ? value.substring(1) : value);
+        int dot = plain.indexOf('.');
+        String whole = dot < 0 ? plain : plain.substring(0, dot);
+        String fraction = dot < 0 ? "" : plain.substring(dot + 1);
+        if (!digits(whole, 0, whole.length()) || dot >= 0 && !digits(fraction, 0, fraction.length())
+                || whole.length() > 18) {
+            return "other";
+        }
+        long i = Long.parseLong(whole);
+        int v = fraction.length();
+        double n = Double.parseDouble(plain);
+        return category(language(tag), i, v, n);
     }
 
     /**
@@ -742,5 +856,24 @@ public final class StoreMessages {
         int dayOfYear = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
         int dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
         return era * 146097L + dayOfEra - 719468;
+    }
+
+    private static String category(String language, long i, int v, double n) {
+        if ("en-US".equals(language)) {
+            if (i == 1 && v == 0) {
+                return "one";
+            }
+            return "other";
+        }
+        if ("pt-BR".equals(language)) {
+            if (i == 0 || i == 1) {
+                return "one";
+            }
+            if (i != 0 && i % 1000000 == 0 && v == 0) {
+                return "many";
+            }
+            return "other";
+        }
+        return "other";
     }
 }

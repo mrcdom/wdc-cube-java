@@ -13,17 +13,34 @@ Every text the WDC Store shows, in each language: [`src/main/catalog/<language>/
 | `{name,date}` | an ISO local date: `2026-12-18` | `12/18/2026` / `18/12/2026` (`format.date`) | `java.time.LocalDate` |
 | `{name,datetime}` | an ISO instant: `2026-12-18T13:40:00Z` | `format.dateTime`, in the local time zone | `java.time.Instant` |
 | `{name,message}` | a nested `{"key", "args"}` | its own text, in the same language | `Message` |
+| `{name, plural, …}` | a plain decimal, like `{name,number}` | the branch of the number (below) | `Number` |
+| `{name, select, …}` | the text | the branch of the value (below) | `String` |
+
+**Plural and select** ([ADR 0100](../../../docs/adr/0100-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-message-has-plural-and-select.md)) choose a branch, in the ICU form:
+
+```json
+"pets.count": "{n, plural, =0 {No pets} one {# pet} other {# pets}}",
+"pets.owner": "{g, select, female {Her pets} male {His pets} other {Their pets}}",
+"pets.summary": "{g, select, female {She has} other {They have}} {n, plural, one {# pet} other {# pets}}"
+```
+
+- A plural shows the branch of the exact number (`=0`, `=1`, `=2`, ...), else the branch of the number's plural category in the language — `zero`, `one`, `two`, `few`, `many`, from CLDR —, else `other`. Inside it, `#` is the number, formatted like `{n,number}`. Categories differ by language: in pt-BR 0 is `one` and 1,000,000 is `many`; in en-US only 1 is `one`; in it-IT 1 is `one`, 0 is `other` and 1,000,000 is `many`.
+- A select shows the branch the value names, else `other`.
+- A branch is text with placeholders, plurals and selects of its own.
+- `other` is required in both. Each language gives the same placeholders with the same types, branches included, but its own branches: pt-BR may need a `many` that en-US does not.
+
+The categories come from `Intl.PluralRules` in TypeScript, and, in Java and Dart, from rules the generator writes for each language of the catalog (`PluralRules` of `framework-codegen`: en, de, it, es, fr, pt, pt-PT); a language without rules is refused when the catalog is read.
 
 A `null` argument shows as nothing; a value that does not read as its type shows as it is (a formatter never throws). The local time zone is the device's (Flutter, Codename One), the browser's (React, TeaVM) or the server's (Vaadin, SWT).
 
-`GenerateMessages` (`br.com.wdc.store.scripts`) writes, from the catalog:
+`GenerateMessages` (`framework-codegen`, configured by `StoreCodegen` in `br.com.wdc.store.scripts`) writes, from the catalog:
 
 | File | For |
 |------|-----|
-| `src/main/java/br/com/wdc/store/i18n/StoreMessages.java` | Java: a constant per key, `language(tag)`, `text(tag, key)`, `format(tag, key, args)`, `message(tag, wire)`, `numberText`/`dateText`/`dateTimeText` (Java 8 syntax, no `java.time`) |
+| `src/main/java/br/com/wdc/store/i18n/StoreMessages.java` | Java: a constant per key, `language(tag)`, `text(tag, key)`, `format(tag, key, args)`, `message(tag, wire)`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory(tag, value)` (Java 8 syntax, no `java.time`) |
 | `src/main/java/br/com/wdc/store/i18n/Messages.java` | Java: one factory per key with a parameter per placeholder, typed by it (`Messages.errorSigninTooManySeconds(30)`) |
 | `remote.shell.cn1/common/.../cn1/i18n/StoreMessages.java` | Codename One (the same class) |
-| `remote.shell.react/src/scripts/generated/messages.ts` | React: `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `MessageKey` |
-| `remote.shell.flutter/flutter.commons/lib/src/generated/messages.dart` | Flutter: `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `MessageKeys` |
+| `remote.shell.react/src/scripts/generated/messages.ts` | React: `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKey` |
+| `remote.shell.flutter/flutter.commons/lib/src/generated/messages.dart` | Flutter: `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKeys` |
 
-To add or change a text: edit the JSON of **every** language, run the generator (see the scripts README), rebuild the clients. `MessagesCatalogTest` fails while a language misses a key, a key's placeholders or their types differ between languages, or the generated files are stale.
+To add or change a text: edit the JSON of **every** language, run the generator (see the scripts README), rebuild the clients. `MessagesCatalogTest` fails while a language misses a key, a key's placeholders or their types differ between languages, a plural or a select lacks `other`, a text does not parse, or the generated files are stale.

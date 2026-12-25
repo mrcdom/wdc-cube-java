@@ -4,10 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -23,7 +19,8 @@ import com.google.gson.JsonParser;
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.store.api.StoreApi;
 import br.com.wdc.store.api.impl.StoreApiImpls;
-import br.com.wdc.store.scripts.codegen.GenerateOpenApi;
+import br.com.wdc.framework.codegen.GenerateOpenApi;
+import br.com.wdc.store.scripts.codegen.StoreCodegen;
 
 /**
  * Guardrail for the OpenAPI document.
@@ -44,9 +41,6 @@ public class OpenApiSpecTest {
 
     private static final Pattern REF = Pattern.compile("\"\\$ref\"\\s*:\\s*\"#/components/schemas/([^\"]+)\"");
 
-    /** {@code fontes/}, from this module's folder. */
-    private static final Path FONTES = Path.of("../..").toAbsolutePath().normalize();
-
     private static List<ActionContract<?, ?, ?>> models;
     private static String json;
     private static JsonObject spec;
@@ -54,17 +48,15 @@ public class OpenApiSpecTest {
     @BeforeClass
     public static void describe() {
         models = StoreApi.ALL;
-        json = GenerateOpenApi.toJson(models, "/api");
+        json = StoreCodegen.openApiJson(models, "/api");
         spec = JsonParser.parseString(json).getAsJsonObject();
     }
 
     @Test
-    public void theCommittedContractMatchesTheCode() throws IOException {
-        for (var file : GenerateOpenApi.render(FONTES).entrySet()) {
-            var onDisk = Files.readString(FONTES.resolve(file.getKey()).normalize(), StandardCharsets.UTF_8);
-            assertEquals(file.getKey() + " differs from what the code describes: the API changed. Review the change and"
-                    + " run GenerateOpenApi to accept it", file.getValue(), onDisk);
-        }
+    public void theCommittedContractMatchesTheCode() {
+        assertEquals("docs/openapi.json differs from what the code describes: the API changed. Review the change and run"
+                + " StoreCodegen openapi to accept it", List.of(), GenerateOpenApi.render(StoreCodegen.openApi())
+                        .problems());
     }
 
     @Test

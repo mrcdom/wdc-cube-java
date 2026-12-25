@@ -26,7 +26,7 @@ import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.persistence.impl.concurrent.ScheduledExecutorAdapter;
 import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
 import br.com.wdc.store.persistence.impl.security.SessionEvents;
-import br.com.wdc.store.scripts.codegen.GenerateOpenApi;
+import br.com.wdc.store.scripts.codegen.StoreCodegen;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
 
@@ -58,7 +58,7 @@ public class BusinessContext {
      */
     public void configureApi(JavalinConfig config, String prefix) {
         JavalinApiRoutes.configure(config, prefix, apiRegistry, apiDispatcher);
-        var document = GenerateOpenApi.toJson(apiRegistry.contracts(), prefix + "/api");
+        var document = StoreCodegen.openApiJson(apiRegistry.contracts(), prefix + "/api");
         JavalinApiRoutes.document(config, prefix + "/openapi.json", document);
     }
 

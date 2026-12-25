@@ -1,7 +1,6 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
@@ -12,7 +11,8 @@ import org.junit.Test;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope;
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo;
-import br.com.wdc.store.scripts.codegen.GenerateViewContract;
+import br.com.wdc.framework.codegen.GenerateViewContract;
+import br.com.wdc.framework.codegen.ScopeChecks;
 
 /**
  * The structures the scopes carry are equal by value: a prop compares a new value with the one it holds, so a list of
@@ -21,19 +21,8 @@ import br.com.wdc.store.scripts.codegen.GenerateViewContract;
 public class ScopeStructEqualityTest {
 
     @Test
-    public void everyStructureAScopeCarries_isEqualByValue() throws NoSuchMethodException {
-        var structs = GenerateViewContract.contract(ViewContractTest.FONTES).structs();
-        assertTrue("the scopes carry structures", !structs.isEmpty());
-        for (var struct : structs) {
-            var type = struct.type();
-            if (type.isRecord()) {
-                continue;
-            }
-            assertNotEquals(type.getName() + " needs equals: an equal value set again would go to the client again",
-                    Object.class, type.getMethod("equals", Object.class).getDeclaringClass());
-            assertNotEquals(type.getName() + " needs hashCode, with its equals", Object.class,
-                    type.getMethod("hashCode").getDeclaringClass());
-        }
+    public void everyStructureAScopeCarries_isEqualByValue() {
+        ScopeChecks.assertStructsEqualByValue(GenerateViewContract.contract(ViewContractTest.CONFIG));
     }
 
     @Test

@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -26,7 +25,8 @@ import br.com.wdc.framework.cube.remote.ScopeSerializer;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.i18n.StoreMessages;
-import br.com.wdc.store.scripts.codegen.GenerateMessages;
+import br.com.wdc.framework.codegen.GenerateMessages;
+import br.com.wdc.store.scripts.codegen.StoreCodegen;
 
 /**
  * The UI text catalog: every language has every key with the same placeholders and types ({@link GenerateMessages#read}
@@ -38,20 +38,14 @@ public class MessagesCatalogTest {
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
 
-    /** {@code fontes/}, from this module's folder. */
-    static final Path FONTES = Path.of("../..").toAbsolutePath().normalize();
-
     @Test
-    public void theGeneratedCodeMatchesTheCatalog() throws IOException {
-        for (var file : GenerateMessages.render(FONTES).entrySet()) {
-            var onDisk = Files.readString(FONTES.resolve(file.getKey()), StandardCharsets.UTF_8);
-            assertEquals(file.getKey() + " is stale: run GenerateMessages", file.getValue(), onDisk);
-        }
+    public void theGeneratedCodeMatchesTheCatalog() {
+        GenerateMessages.render(StoreCodegen.messages()).assertFresh();
     }
 
     @Test
     public void everyLanguageHasEveryKey() {
-        var catalog = GenerateMessages.read(FONTES.resolve(GenerateMessages.CATALOG));
+        var catalog = GenerateMessages.read(StoreCodegen.messages());
         var keys = catalog.get("en-US").keySet();
         assertTrue(keys.size() > 50);
         assertEquals(keys, catalog.get("pt-BR").keySet());

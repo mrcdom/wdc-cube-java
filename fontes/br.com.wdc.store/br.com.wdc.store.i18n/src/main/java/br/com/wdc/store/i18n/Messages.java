@@ -5,8 +5,8 @@ package br.com.wdc.store.i18n;
 /**
  * One {@link Message} per key of the catalog ({@link StoreMessages}), with a parameter per placeholder, typed by
  * it: a text is any {@code Object}, a number a {@link Number}, a date a {@link java.time.LocalDate}, a
- * date-time a {@link java.time.Instant}, a message a {@link Message}. A message that lacks an argument, or gives
- * one of another type, does not compile.
+ * date-time a {@link java.time.Instant}, a message a {@link Message}, a plural a {@link Number}, a select a
+ * {@code String}. A message that lacks an argument, or gives one of another type, does not compile.
  */
 public final class Messages {
 

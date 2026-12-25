@@ -1,15 +1,9 @@
 package br.com.wdc.store.test;
 
 import java.io.IOException;
-import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.regex.Pattern;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -17,6 +11,7 @@ import org.junit.Test;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubeKeys;
 import br.com.wdc.framework.cube.CubePlace;
+import br.com.wdc.framework.codegen.PlaceKeysCheck;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
@@ -65,104 +60,20 @@ public class PlaceKeysTest extends BasePresentationTest {
         }
     }
 
-    // ── Prefixes ───────────────────────────────────────────────────────
+    // ── Prefixes, names and tree ───────────────────────────────────────
 
     @Test
-    public void prefixesAreTwoLettersUniqueAndEveryNameStartsWithItsOwn() throws Exception {
-        var keysClasses = keysClasses();
-        Assert.assertTrue("keys classes not found under " + PRESENTATION_SOURCES.toAbsolutePath(),
-                keysClasses.size() >= 4);
-
-        var prefixes = new LinkedHashMap<Class<?>, String>();
-        for (var cls : keysClasses) {
-            var prefix = (String) staticField(cls, "PREFIX");
-            Assert.assertTrue(cls.getSimpleName() + ": the prefix must be two lowercase letters, was '" + prefix + "'",
-                    Pattern.matches("[a-z]{2}", prefix));
-            prefixes.put(cls, prefix);
-        }
-        Assert.assertEquals("prefixes used by more than one keys class: " + prefixes,
-                prefixes.size(), new HashSet<>(prefixes.values()).size());
-
-        // every name a keys class declares, in its P and A tables, starts with its own prefix
-        for (var cls : keysClasses) {
-            for (var table : cls.getDeclaredClasses()) {
-                for (var field : table.getDeclaredFields()) {
-                    if (field.getType() == String.class && Modifier.isStatic(field.getModifiers())) {
-                        field.setAccessible(true);
-                        var name = (String) field.get(null);
-                        Assert.assertTrue(cls.getSimpleName() + ": '" + name + "' does not start with its prefix",
-                                name.startsWith(prefixes.get(cls) + "-"));
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    public void aNameIsOnceInItsTable() throws Exception {
-        // two names alike in P (or in A) would read and write the same entry of the intent
-        for (var cls : keysClasses()) {
-            for (var table : cls.getDeclaredClasses()) {
-                var seen = new HashMap<String, String>();
-                for (var field : table.getDeclaredFields()) {
-                    if (field.getType() == String.class && Modifier.isStatic(field.getModifiers())) {
-                        field.setAccessible(true);
-                        var name = (String) field.get(null);
-                        var other = seen.put(name, field.getName());
-                        Assert.assertNull(cls.getSimpleName() + "." + table.getSimpleName() + ": " + field.getName()
-                                + " and " + other + " are both '" + name + "'", other);
-                    }
-                }
-            }
-        }
-    }
-
-    /** A read or a write of the intent by name, and the name it gives. */
-    private static final Pattern INTENT_BY_NAME = Pattern.compile(
-            "\\.(?:get|set|remove)(Parameter|Attribute|Slot)\\w*\\(\\s*([^,)]*)");
-
-    @Test
-    public void onlyTheKeysClassesUseTheIntentByName_andOnlyWithTheirTables() throws IOException {
-        try (var files = Files.walk(PRESENTATION_SOURCES)) {
-            for (var file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                var source = Files.readString(file);
-                var keys = file.getFileName().toString().endsWith("Keys.java") && file.toString().contains("/presenter/");
-                var found = INTENT_BY_NAME.matcher(source);
-                while (found.find()) {
-                    var where = PRESENTATION_SOURCES.relativize(file) + ": ." + found.group(0).trim().substring(1);
-                    Assert.assertTrue(where + " — only a keys class reads or writes the intent by name", keys);
-                    var table = found.group(1).equals("Parameter") ? "P." : "A.";
-                    Assert.assertTrue(where + " — the name comes from its " + table.charAt(0) + " table",
-                            found.group(2).trim().matches(Pattern.quote(table) + "[A-Z][A-Z0-9_]*"));
-                }
-            }
-        }
+    public void theKeysClassesAreSound() {
+        // prefixes of their own, each name once and with its prefix, the intent read by name only by them, and the tree
+        PlaceKeysCheck.assertSound(PRESENTATION_SOURCES, StoreApplication.PLACES);
     }
 
     // ── Tree ───────────────────────────────────────────────────────────
 
     @Test
-    public void eachPlaceIsDeclaredByOneKeysClassChildOfTheKeysOfItsParent() throws Exception {
-        var placeOf = new HashMap<Class<?>, CubePlace>();
-        for (var cls : keysClasses()) {
-            Assert.assertTrue(cls.getSimpleName() + " does not extend CubeKeys", CubeKeys.class.isAssignableFrom(cls));
-            placeOf.put(cls, (CubePlace) staticField(cls, "PLACE"));
-        }
-
-        Assert.assertEquals("a place declared by more than one keys class",
-                placeOf.size(), new HashSet<>(placeOf.values()).size());
-        Assert.assertEquals("every keys class is in StoreApplication.PLACES, which loads them",
-                new HashSet<>(StoreApplication.PLACES), new HashSet<>(placeOf.values()));
-
-        for (Map.Entry<Class<?>, CubePlace> e : placeOf.entrySet()) {
-            var keys = e.getKey();
-            var place = e.getValue();
-            if (keys == RootKeys.class) {
-                Assert.assertNull("the root keys declare the root", place.getParent());
-            } else {
-                Assert.assertSame(keys.getSimpleName() + ": its place must be a child of the place of the keys it extends",
-                        placeOf.get(keys.getSuperclass()), place.getParent());
-            }
+    public void eachKeysClass_goesToThePlaceItDeclares() throws Exception {
+        for (var keys : keysClasses()) {
+            var place = (CubePlace) staticField(keys, "PLACE");
             var instance = (CubeKeys<?>) keys.getConstructor(StoreApplication.class, CubeIntent.class)
                     .newInstance(this.app, new CubeIntent());
             Assert.assertSame(keys.getSimpleName() + ": its instances go to the place it declares", place,

@@ -6,9 +6,6 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -17,7 +14,9 @@ import java.util.List;
 import org.junit.Test;
 
 import br.com.wdc.framework.cube.remote.RemoteBrowserPresenter;
-import br.com.wdc.store.scripts.codegen.GenerateViewContract;
+import br.com.wdc.framework.codegen.GenerateViewContract;
+import br.com.wdc.framework.codegen.ViewContractModel;
+import br.com.wdc.store.scripts.codegen.StoreCodegen;
 
 /**
  * The remote views' contract each client compiles against is the one the presentation's scopes declare: one file per
@@ -27,24 +26,16 @@ import br.com.wdc.store.scripts.codegen.GenerateViewContract;
  */
 public class ViewContractTest {
 
-    static final Path FONTES = Path.of("../..").toAbsolutePath().normalize();
+    static final GenerateViewContract.Config CONFIG = StoreCodegen.viewContract();
 
     @Test
-    public void theCommittedContractMatchesTheScopes() throws IOException {
-        var output = GenerateViewContract.render(FONTES);
-        for (var file : output.files().entrySet()) {
-            var path = FONTES.resolve(file.getKey());
-            assertTrue(file.getKey() + " is missing: run GenerateViewContract", Files.isRegularFile(path));
-            var onDisk = Files.readString(path, StandardCharsets.UTF_8);
-            assertEquals(file.getKey() + " is stale: run GenerateViewContract", file.getValue(), onDisk);
-        }
-        assertEquals("No scope makes these files any more: run GenerateViewContract, which deletes them",
-                java.util.List.of(), GenerateViewContract.leftOvers(FONTES, output));
+    public void theCommittedContractMatchesTheScopes() {
+        GenerateViewContract.render(CONFIG).assertFresh();
     }
 
     @Test
     public void eachTopLevelScope_isAFileOfItsOwn_withTheScopesNestedInIt() {
-        var files = GenerateViewContract.render(FONTES).files().keySet().stream().map(Path::toString).toList();
+        var files = GenerateViewContract.render(CONFIG).files().keySet().stream().map(Path::toString).toList();
         var cart = "presenter/restricted/cart/";
         assertTrue(files.stream().anyMatch(f -> f.endsWith("generated/contract/" + cart + "CartScope.ts")));
         assertTrue(files.stream().anyMatch(f -> f.endsWith("generated/contract/" + cart + "cart_scope.dart")));
@@ -54,7 +45,7 @@ public class ViewContractTest {
 
     @Test
     public void everyScopeHasItsOwnClassId_andEveryCodeIsOnce() {
-        var scopes = GenerateViewContract.contract(FONTES).scopes();
+        var scopes = GenerateViewContract.contract(CONFIG).scopes();
         assertFalse(scopes.isEmpty());
         var classIds = new HashSet<String>();
         for (var scope : scopes) {
@@ -69,12 +60,12 @@ public class ViewContractTest {
     @Test
     public void everyScopeOfThePresentation_declaresItsClassId() {
         assertEquals("a scope a client draws declares the id of its view", java.util.List.of(),
-                GenerateViewContract.scopesWithoutClassId());
+                GenerateViewContract.scopesWithoutClassId(CONFIG));
     }
 
     @Test
     public void twoScopesWithOneClassId_areRefused_andNoneTakesTheBrowsers() {
-        var scopes = GenerateViewContract.contract(FONTES).scopes();
+        var scopes = GenerateViewContract.contract(CONFIG).scopes();
         var copy = new GenerateViewContract.ScopeContract(ViewContractTest.class, scopes.get(0).classId(), null,
                 List.of(), null);
         var withCopy = new ArrayList<>(scopes);
@@ -90,7 +81,7 @@ public class ViewContractTest {
 
     @Test
     public void aCartRow_declaresWhatItsViewsSend() {
-        var row = GenerateViewContract.contract(FONTES).scopes().stream()
+        var row = GenerateViewContract.contract(CONFIG).scopes().stream()
                 .filter(scope -> scope.name().equals("CartItemScope"))
                 .findFirst()
                 .orElseThrow();
@@ -104,24 +95,24 @@ public class ViewContractTest {
 
     @Test
     public void everyValueAndEveryField_hasATypeTheClientsRead() {
-        var contract = GenerateViewContract.contract(FONTES);
+        var contract = GenerateViewContract.contract(CONFIG);
         for (var scope : contract.scopes()) {
             for (var event : scope.events()) {
                 for (var value : event.values()) {
                     assertFalse(scope.name() + "." + event.field() + " sends " + value.name() + " of no known type",
-                            value.type() instanceof br.com.wdc.store.scripts.codegen.ViewContractModel.Unknown);
+                            value.type() instanceof ViewContractModel.Unknown);
                 }
             }
             for (var field : scope.state()) {
                 assertFalse(scope.name() + "." + field.name() + " is of no known type",
-                        field.type() instanceof br.com.wdc.store.scripts.codegen.ViewContractModel.Unknown);
+                        field.type() instanceof ViewContractModel.Unknown);
             }
         }
     }
 
     @Test
     public void thePassword_goesCiphered() {
-        var login = GenerateViewContract.contract(FONTES).scopes().stream()
+        var login = GenerateViewContract.contract(CONFIG).scopes().stream()
                 .filter(scope -> scope.name().equals("LoginScope"))
                 .findFirst()
                 .orElseThrow();
@@ -132,7 +123,7 @@ public class ViewContractTest {
 
     @Test
     public void whatTheViewMeasures_goesSilent_andWhatTheUserDoesDoesNot() {
-        var output = GenerateViewContract.render(FONTES).files();
+        var output = GenerateViewContract.render(CONFIG).files();
         var react = output.entrySet().stream()
                 .filter(e -> e.getKey().toString().endsWith("generated/contract/presenter/restricted/home/HomeScope.ts"))
                 .map(java.util.Map.Entry::getValue)
