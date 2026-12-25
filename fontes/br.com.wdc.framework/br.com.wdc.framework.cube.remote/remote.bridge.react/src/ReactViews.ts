@@ -1,5 +1,5 @@
 import React from "react"
-import type { ScopeCoordinator } from "wdc-cube-remote-bridge"
+import type { ScopeCoordinator } from "wdc-cube-java-remote-bridge"
 
 /** Draws the view of a vsid, of the component registered for its vid. */
 export type IViewFactory = (vsid: string, props: Record<string, unknown>) => React.ReactNode

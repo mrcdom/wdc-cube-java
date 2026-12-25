@@ -1,5 +1,5 @@
 import React from "react"
-import { type BridgeOptions, BROWSER_VSID, ScopeCoordinator } from "wdc-cube-remote-bridge"
+import { type BridgeOptions, BROWSER_VSID, ScopeCoordinator } from "wdc-cube-java-remote-bridge"
 import { type IViewFactory, ReactViews, type ViewComponent } from "./ReactViews"
 
 let instance: { coordinator: ScopeCoordinator; views: ReactViews } | null = null

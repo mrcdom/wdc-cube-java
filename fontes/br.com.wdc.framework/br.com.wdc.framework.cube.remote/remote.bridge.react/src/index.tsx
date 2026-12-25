@@ -1,4 +1,4 @@
-// Public entry of wdc-cube-remote-bridge-react: the React side of wdc-cube-remote-bridge.
+// Public entry of wdc-cube-java-remote-bridge-react: the React side of wdc-cube-java-remote-bridge.
 export { default } from "./Bridge"
 export type { IViewFactory, ViewComponent, ViewProps } from "./ReactViews"
 export { BaseViewClass, BasePanelClass } from "./ViewClasses"
@@ -11,5 +11,5 @@ export {
   ON_ALERT_OK,
   OUTDATED_MESSAGE,
   ViewBinding,
-} from "wdc-cube-remote-bridge"
-export type { BridgeOptions, BrowserAlert, BrowserScope } from "wdc-cube-remote-bridge"
+} from "wdc-cube-java-remote-bridge"
+export type { BridgeOptions, BrowserAlert, BrowserScope } from "wdc-cube-java-remote-bridge"

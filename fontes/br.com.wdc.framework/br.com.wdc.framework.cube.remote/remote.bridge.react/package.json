@@ -1,5 +1,5 @@
 {
-  "name": "wdc-cube-remote-bridge-react",
+  "name": "wdc-cube-java-remote-bridge-react",
   "version": "1.0.0",
   "license": "MIT",
   "author": "Marcelo Domingos <WeDoCode Consultoria LTDA>",
@@ -11,7 +11,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "wdc-cube-remote-bridge": "file:../remote.bridge.typescript"
+    "wdc-cube-java-remote-bridge": "file:../remote.bridge.typescript"
   },
   "devDependencies": {
     "@types/react": "19.0.3",

@@ -1,6 +1,6 @@
 # remote.bridge.react
 
-The React side of the **Remote Cube MVP** bridge (npm package `wdc-cube-remote-bridge-react`): the components registered for each view id, the hook that binds a function component to its view's scope, and a small API (`bridge`, the default export) for UI components to draw scopes and send events. The protocol itself — the session, the handshake, the WebSocket, the scopes, the storage — is [`remote.bridge.typescript`](../remote.bridge.typescript/README.md) (`wdc-cube-remote-bridge`), which knows no React; this package depends on it (`file:../remote.bridge.typescript`) and re-exports what a React shell needs from it, so that the shell imports a single package.
+The React side of the **Remote Cube MVP** bridge (npm package `wdc-cube-java-remote-bridge-react`): the components registered for each view id, the hook that binds a function component to its view's scope, and a small API (`bridge`, the default export) for UI components to draw scopes and send events. The protocol itself — the session, the handshake, the WebSocket, the scopes, the storage — is [`remote.bridge.typescript`](../remote.bridge.typescript/README.md) (`wdc-cube-java-remote-bridge`), which knows no React; this package depends on it (`file:../remote.bridge.typescript`) and re-exports what a React shell needs from it, so that the shell imports a single package.
 
 Consumed by `remote.shell.react` (WDC Store application) and any other React shell on the same protocol.
 
@@ -23,7 +23,7 @@ test/
 ## Integration with a React Shell
 
 ```tsx
-import bridge, { BaseViewClass, type ViewProps } from "wdc-cube-remote-bridge-react"
+import bridge, { BaseViewClass, type ViewProps } from "wdc-cube-java-remote-bridge-react"
 
 // How the bridge is made, before its first use: the namespace isolates this shell's client storage keys ('' by default)
 bridge.configure("~rr:") // optional 2nd argument: { outdatedMessage, takenOverMessage, insecureMessage } — the alerts
@@ -49,4 +49,4 @@ npm ci
 npm test        # Vitest, with React's hooks stood in for
 ```
 
-An application that takes the bridge from its sources (aliases to `src/index.tsx` and to the protocol's `src/index.ts`, as the WDC Store's React shell does) gives this package's imports (`react`, `wdc-cube-remote-bridge`) its own aliases.
+An application that takes the bridge from its sources (aliases to `src/index.tsx` and to the protocol's `src/index.ts`, as the WDC Store's React shell does) gives this package's imports (`react`, `wdc-cube-java-remote-bridge`) its own aliases.

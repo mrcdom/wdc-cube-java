@@ -14,7 +14,7 @@ SPA frontend for the WDC Store system, built with **React 19**, **TypeScript** a
 | Parcel                               | 2.13.3  | Bundler                   |
 | Prettier                             | 3.8.2   | Code formatting           |
 
-The protocol client (coordinator, WebSocket, crypto, storage) is the framework module `remote.bridge.typescript` (`wdc-cube-remote-bridge`), and its React side (the `bridge` API, `BaseViewClass`, `BasePanelClass`) is `remote.bridge.react` (`wdc-cube-remote-bridge-react`); both are taken from their sources, through aliases of the same names.
+The protocol client (coordinator, WebSocket, crypto, storage) is the framework module `remote.bridge.typescript` (`wdc-cube-java-remote-bridge`), and its React side (the `bridge` API, `BaseViewClass`, `BasePanelClass`) is `remote.bridge.react` (`wdc-cube-java-remote-bridge-react`); both are taken from their sources, through aliases of the same names.
 
 ## Project Structure
 
@@ -29,7 +29,7 @@ graph TD
     scripts --> swcTs["swc.ts<br/><small>Re-exports of the @swc-react components</small>"]
     scripts --> globalSel["global-sel.ts<br/><small>Global class names</small>"]
 
-    scripts --> bridge["bridge/index.tsx<br/><small>Re-exports wdc-cube-remote-bridge-react<br/>(bridge, BaseViewClass, BasePanelClass)</small>"]
+    scripts --> bridge["bridge/index.tsx<br/><small>Re-exports wdc-cube-java-remote-bridge-react<br/>(bridge, BaseViewClass, BasePanelClass)</small>"]
 
     scripts --> utils["utils/ — Utilities"]
     utils --> OtherUtils["DateUtils.ts, NumberUtils.ts, EndpointUtils.ts"]

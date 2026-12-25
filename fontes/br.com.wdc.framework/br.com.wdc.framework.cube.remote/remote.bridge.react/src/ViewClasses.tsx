@@ -1,5 +1,5 @@
 import React from "react"
-import type { ViewBinding } from "wdc-cube-remote-bridge"
+import type { ViewBinding } from "wdc-cube-java-remote-bridge"
 import app from "./Bridge"
 import type { ViewProps } from "./ReactViews"
 

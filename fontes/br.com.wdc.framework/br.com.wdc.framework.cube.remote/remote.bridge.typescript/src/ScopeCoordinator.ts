@@ -56,7 +56,7 @@ export type StopReason = "outdated" | "takenOver" | "insecure"
 /**
  * The client side of one remote application: the session id, the WebSocket exchange (through its
  * `FlushRequestContext`), the history and the scopes the host publishes, by vsid. It knows no UI technology: a
- * technology binding (such as `wdc-cube-remote-bridge-react`) draws each view from its binding (`viewBinding`,
+ * technology binding (such as `wdc-cube-java-remote-bridge-react`) draws each view from its binding (`viewBinding`,
  * `findView`), sets the binding's `forceUpdate` to draw it again, and tells the collector when a view enters and
  * leaves the screen (`viewGarbageCollector.mount`/`unmount`).
  */
