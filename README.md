@@ -47,7 +47,7 @@ graph TD
 | **Web (SPA)** | React 19 + TypeScript + Spectrum Web Components | WebSocket (JSON delta) | `view.remote` |
 | **Mobile/Desktop/Web** | Flutter 3 + Material Design | WebSocket (JSON delta) | `view.remote` |
 | **Web (SSR)** | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
-| **Native Desktop** | Eclipse SWT 3.135.0 | Direct, in memory | `view.swt` |
+| **Native Desktop** | Eclipse SWT 3.136.0 | Direct, in memory | `view.swt` |
 | **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (the actions, `HttpActionRunner`) | `view.teavm` |
 
 **Key features:**
@@ -140,7 +140,7 @@ graph TD
 | **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~41 MB) |
 | **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which signs the remote session ids with a key derived from the JWT secret (`RemoteSigningKey`). The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
 | **view.vaadin** | Server-side web view with Vaadin 25 + Lumo theme + embedded Jetty 12 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin/README.md) |
-| **view.swt** | Native desktop view with Eclipse SWT 3.135.0 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.swt/README.md) |
+| **view.swt** | Native desktop view with Eclipse SWT 3.136.0 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.swt/README.md) |
 | **view.teavm** | Multiplatform (Web + Desktop + Android + iOS) with TeaVM 0.16 + Tauri 2 + Bootstrap 5 — Java compiled to JS — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.teavm/README.md) |
 
 ## Prerequisites
@@ -411,15 +411,15 @@ Each presenter has a serializable **Scope** that is sent to the frontend over We
 |-----------|-----------|--------|
 | Language | Java (Temurin/Microsoft) | 25 (framework modules: release 21) |
 | Build | Maven | 3.9+ |
-| HTTP server | Javalin | 7.2.4 |
-| Web UI (server-side) | Vaadin | 25.3.5 |
+| HTTP server | Javalin | 7.3.0 |
+| Web UI (server-side) | Vaadin | 25.4.1 |
 | Servlet Container | Jetty | 12 |
-| Desktop UI (native) | Eclipse SWT (Cocoa macOS aarch64) | 3.135.0 |
+| Desktop UI (native) | Eclipse SWT (Cocoa macOS aarch64) | 3.136.0 |
 | Mobile/Desktop/Web | Flutter + Dart | 3.x |
-| Database | H2 | 2.5.252 |
-| Data access | jOOQ | 3.21.9 |
+| Database | H2 | 2.6.260 |
+| Data access | jOOQ | 3.21.10 |
 | Serialization | Gson | 2.15.0 |
-| Logging | SLF4J + Logback | 2.0.20 / 1.6.7 |
+| Logging | SLF4J + Logback | 2.0.20 / 1.6.10 |
 | Tests | JUnit | 4.13.2 |
 | Frontend | React | 19 |
 | UI Components | Spectrum Web Components (`@swc-react`) | 1.12 |

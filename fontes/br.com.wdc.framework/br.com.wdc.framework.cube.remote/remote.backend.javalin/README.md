@@ -19,7 +19,7 @@ The remote host's HTTP and WebSocket routes for **Javalin 7.2**. The protocol it
 ## Dependencies
 
 - `framework-cube-remote-backend`
-- `io.javalin:javalin` 7.2.4
+- `io.javalin:javalin` 7.3.0
 - `org.apache.commons:commons-lang3`
 
 ## Build

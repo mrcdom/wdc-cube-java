@@ -14,8 +14,8 @@
     <artifactId>br.com.wdc.store.view.vaadin</artifactId>
 
     <properties>
-        <vaadin.version>25.3.5</vaadin.version>
-        <jetty.version>12.1.15</jetty.version>
+        <vaadin.version>25.4.1</vaadin.version>
+        <jetty.version>12.1.16</jetty.version>
     </properties>
 
     <dependencyManagement>

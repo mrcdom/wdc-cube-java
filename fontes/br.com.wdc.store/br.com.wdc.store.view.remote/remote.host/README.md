@@ -18,7 +18,7 @@ Wire the WDC Store application into the framework's `remote.backend` infrastruct
 - `br.com.wdc.store.presentation` — the application's Presenters and Scopes
 - `persistence.impl` — Repositories (jOOQ) and data access
 - `remote.backend` — Remote protocol infrastructure (framework)
-- `io.javalin:javalin` 7.2.4 — HTTP/WebSocket
+- `io.javalin:javalin` 7.3.0 — HTTP/WebSocket
 
 ## Running
 

@@ -133,8 +133,8 @@ graph TD
 
 | Dependency | Version | Use |
 |-------------|--------|-----|
-| Vaadin (vaadin-core) | 25.3.5 | Server-side UI framework |
-| Jetty (jetty-ee10-webapp) | 12.1.15 | Embedded server |
+| Vaadin (vaadin-core) | 25.4.1 | Server-side UI framework |
+| Jetty (jetty-ee10-webapp) | 12.1.16 | Embedded server |
 | H2 Database | (managed) | Embedded database |
 | SLF4J + Logback | (managed) | Logging |
 

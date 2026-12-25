@@ -39,7 +39,7 @@ remote.host  <──WebSocket──>  remote.shell.swt
 - `swt.commons` — Shared SWT widgets and components
 - `remote.bridge.java` — `HostClient`, `ScopeSnapshot`, WebSocket protocol
 - `br.com.wdc.store.presentation` — scope classes
-- `org.eclipse.platform:org.eclipse.swt.*` 3.135.0 (platform-specific via Maven profile)
+- `org.eclipse.platform:org.eclipse.swt.*` 3.136.0 (platform-specific via Maven profile)
 
 ## Prerequisites
 

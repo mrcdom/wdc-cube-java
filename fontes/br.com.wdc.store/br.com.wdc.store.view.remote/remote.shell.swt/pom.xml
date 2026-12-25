@@ -19,7 +19,7 @@
 
     <properties>
         <store.serverCodeAllowed>false</store.serverCodeAllowed>
-        <swt.version>3.135.0</swt.version>
+        <swt.version>3.136.0</swt.version>
     </properties>
 
     <dependencies>

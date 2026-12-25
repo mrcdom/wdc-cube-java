@@ -22,7 +22,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
-                <version>3.7.0</version>
+                <version>3.8.0</version>
                 <executions>
                     <!-- the bridge is taken from its sources (aliases wdc-cube-java-remote-bridge and
                          wdc-cube-java-remote-bridge-react): the protocol's own dependencies (@noble/*) resolve from its
@@ -89,7 +89,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <version>3.7.0</version>
+                        <version>3.8.0</version>
                         <executions>
                             <execution>
                                 <id>npm-build</id>

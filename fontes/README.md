@@ -81,7 +81,7 @@ graph TD
 | **tests** | Test | JUnit 4 suite: repository tests, the actions (in the process and over REST), presentation workflows, transactions. |
 | **view.remote** | UI (Web) | React 19 + Spectrum Web Components frontend (plus Flutter and TeaVM remote shells), bidirectional WebSocket communication; a key agreed per connection (ECDH P-256 + HKDF) with AES-256-GCM, HMAC-SHA256 signatures. |
 | **view.vaadin** | UI (Web) | Vaadin 25 + Lumo theme frontend, embedded Jetty 12 server, purely server-side UI with automatic push. |
-| **view.swt** | UI (Desktop) | Native desktop frontend with Eclipse SWT 3.135.0 that reuses the same presenters. |
+| **view.swt** | UI (Desktop) | Native desktop frontend with Eclipse SWT 3.136.0 that reuses the same presenters. |
 | **view.teavm** | UI (Multiplatform) | Java frontend compiled to JavaScript via TeaVM 0.16, packaged as a native app (Desktop, Android, iOS) via Tauri 2. |
 
 ---

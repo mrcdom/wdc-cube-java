@@ -87,11 +87,11 @@ The server-side technology stack — where the logic lives — is deliberately m
 |---|---|---|
 | Language | Java (Temurin/Microsoft) | 25 (the framework modules compile with release 21) |
 | Build | Maven | 3.9+ |
-| HTTP server | Javalin | 7.2.4 |
-| Database | H2 | 2.5.252 |
-| Data access | jOOQ | 3.21.9 |
+| HTTP server | Javalin | 7.3.0 |
+| Database | H2 | 2.6.260 |
+| Data access | jOOQ | 3.21.10 |
 | Serialization | Gson | 2.15.0 |
-| Logging | SLF4J + Logback | 2.0.20 / 1.6.7 |
+| Logging | SLF4J + Logback | 2.0.20 / 1.6.10 |
 | Tests | JUnit | 4.13.2 |
 
 Notably absent from this list is any dependency injection framework (Spring, CDI, Guice). Injection is done through a static `AtomicReference<T>` — a simple, transparent service locator. This choice removes a layer of magic that, in Spring-ecosystem applications, usually obscures the execution flow and makes instrumenting view factories harder.
