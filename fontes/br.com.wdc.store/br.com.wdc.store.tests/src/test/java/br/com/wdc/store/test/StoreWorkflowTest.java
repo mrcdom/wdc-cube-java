@@ -5,6 +5,7 @@ import java.util.List;
 import org.junit.Assert;
 import org.junit.Test;
 
+import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.CubePlace;
@@ -321,6 +322,18 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
         Assert.assertEquals(before, PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria()));
+    }
+
+    @Test
+    public void aLineWithoutItsProduct_isARequestMalformed_inTheProcessToo() {
+        var admin = new StoreSession(TestEnvironment::actions);
+        admin.signIn("admin", "admin");
+
+        var failure = Assert.assertThrows(ApiException.class, () -> admin.actions().run(new PurchaseCreate()
+                .withCheckoutId("no-product")
+                .withLines(List.of(new PurchaseLine(null, 1))))
+                .purchaseId());
+        Assert.assertTrue(failure.is(Api.Error.INVALID_INPUT));
     }
 
     @Test

@@ -41,7 +41,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -115,7 +115,7 @@
         "description" : "The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the answer carries the server's signature, for the client to check, and a persistent token, to resume after a restart. A wrong password, an unknown user, or a nonce that is not this user's, was used or expired: `session.INVALID_CREDENTIALS`. After five failures in a row on a user, each attempt waits, from 30 seconds up to 15 minutes, whatever the password (429).",
         "operationId" : "SignIn",
         "requestBody" : {
-          "description" : "The answer to the challenge",
+          "description" : "The answer to the challenge: the proof that the client knows the password",
           "content" : {
             "application/json" : {
               "schema" : {
@@ -130,7 +130,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -204,6 +204,7 @@
         "description" : "Answers the same whether or not the tokens named anything. A persistent token signed out no longer resumes a session, even if a copy of it was kept.",
         "operationId" : "SignOut",
         "requestBody" : {
+          "description" : "The tokens to end",
           "content" : {
             "application/json" : {
               "schema" : {
@@ -218,7 +219,7 @@
             "description" : "Done; no answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -290,7 +291,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -379,7 +380,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -467,7 +468,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -552,7 +553,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -635,7 +636,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -736,7 +737,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -856,7 +857,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -935,7 +936,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -1036,7 +1037,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -1116,7 +1117,7 @@
             "description" : "The answer",
             "headers" : {
               "Server-Timing" : {
-                "description" : "The time the server took to carry the action out, in milliseconds: action;dur=12.5",
+                "description" : "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema" : {
                   "type" : "string"
                 }
@@ -1270,7 +1271,7 @@
         "properties" : {
           "code" : {
             "type" : "string",
-            "description" : "The failure, as `subject.NAME`"
+            "description" : "The failure: its subject and its name, `subject.NAME` (`purchase.INVALID_ITEM`)"
           },
           "message" : {
             "type" : "string",
@@ -1281,7 +1282,7 @@
             "additionalProperties" : {
               "type" : "string"
             },
-            "description" : "The values the message speaks of, by name"
+            "description" : "The values the message speaks of, by name (`seconds` to wait, on a 429)"
           }
         },
         "description" : "A failure: its code (`subject.NAME`), a message, and the values the message speaks of"
@@ -1291,15 +1292,15 @@
         "properties" : {
           "nonce" : {
             "type" : "string",
-            "description" : "The single-use nonce"
+            "description" : "The nonce of this attempt, good once and for a minute"
           },
           "salt" : {
             "type" : "string",
-            "description" : "The salt of the verifier, in Base64"
+            "description" : "The salt of the user's verifier, in Base64"
           },
           "iterations" : {
             "type" : "integer",
-            "description" : "The iterations of the verifier",
+            "description" : "The PBKDF2 iterations of the user's verifier",
             "format" : "int32"
           },
           "expiresAt" : {
@@ -1332,7 +1333,7 @@
         "properties" : {
           "userName" : {
             "type" : "string",
-            "description" : "Who signs in"
+            "description" : "Who signs in: the login, as sent to the challenge"
           },
           "proof" : {
             "type" : "string",
@@ -1363,21 +1364,21 @@
         "properties" : {
           "id" : {
             "type" : "integer",
-            "description" : "The product",
+            "description" : "The product's id",
             "format" : "int64"
           },
           "name" : {
             "type" : "string",
-            "description" : "Its name"
+            "description" : "The product's name"
           },
           "price" : {
             "type" : "number",
-            "description" : "Its price, in US dollars",
+            "description" : "What one unit costs now, in US dollars",
             "format" : "double"
           },
           "description" : {
             "type" : "string",
-            "description" : "Its description; `null` where the screen does not show it (the list)"
+            "description" : "The product's description; absent in a list, and when it has none"
           }
         },
         "description" : "A product as the screens show it."
@@ -1392,7 +1393,7 @@
           },
           "price" : {
             "type" : "number",
-            "description" : "Its price, in US dollars",
+            "description" : "What one unit costs now, in US dollars",
             "format" : "double"
           }
         },
@@ -1493,7 +1494,7 @@
           },
           "total" : {
             "type" : "number",
-            "description" : "Its total, in US dollars",
+            "description" : "Its total, in US dollars: the sum over its lines of price times quantity",
             "format" : "double"
           }
         },
@@ -1509,20 +1510,20 @@
           },
           "productName" : {
             "type" : "string",
-            "description" : "The name of the product"
+            "description" : "The product's name; absent when it has none"
           },
           "price" : {
             "type" : "number",
-            "description" : "What one cost, in US dollars",
+            "description" : "What one unit cost, in US dollars",
             "format" : "double"
           },
           "quantity" : {
             "type" : "integer",
-            "description" : "How many",
+            "description" : "How many units",
             "format" : "int32"
           }
         },
-        "description" : "A line of a receipt."
+        "description" : "A line of a receipt: what was bought, at what it cost then."
       },
       "SessionToken" : {
         "type" : "object",
@@ -1548,7 +1549,7 @@
           },
           "roles" : {
             "type" : "array",
-            "description" : "The names of the user's roles, in order: what the screens offer depends on them; each action still checks them on the server",
+            "description" : "The names of the user's roles, in alphabetical order: what the screens offer depends on them; each action still checks them on the server",
             "items" : {
               "type" : "string"
             }
@@ -1567,11 +1568,11 @@
           },
           "accessToken" : {
             "type" : "string",
-            "description" : "What each action carries, until it expires"
+            "description" : "What each action carries, as `Authorization: Bearer`, until it expires"
           },
           "refreshToken" : {
             "type" : "string",
-            "description" : "What renews the access token"
+            "description" : "What renews the access token; replaced at each renewal"
           },
           "expiresAt" : {
             "type" : "string",

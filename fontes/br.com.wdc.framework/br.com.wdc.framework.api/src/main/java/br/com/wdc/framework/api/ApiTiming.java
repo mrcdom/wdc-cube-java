@@ -12,7 +12,7 @@ import java.time.Duration;
  */
 public record ApiTiming(Duration server, Duration total) {
 
-    /** The header the server tells its time in ({@code Server-Timing: action;dur=12.5}, in milliseconds). */
+    /** The header the server tells its time in ({@code Server-Timing: action;dur=12.345}, in milliseconds). */
     public static final String SERVER_TIMING_HEADER = "Server-Timing";
 
     /** The metric of {@value #SERVER_TIMING_HEADER} that holds the action's time. */
@@ -29,7 +29,7 @@ public record ApiTiming(Duration server, Duration total) {
     }
 
     /**
-     * The action's time in a {@value #SERVER_TIMING_HEADER} value ({@code action;dur=12.5}, among other metrics);
+     * The action's time in a {@value #SERVER_TIMING_HEADER} value ({@code action;dur=12.345}, among other metrics);
      * {@link Duration#ZERO} when it is not there.
      */
     public static Duration serverOf(String serverTiming) {

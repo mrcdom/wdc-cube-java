@@ -86,6 +86,16 @@ public class ImageControllerTest {
     }
 
     @Test
+    public void everyAnswer_carriesTheHeadersOfTheApi_aRefusalToo() throws Exception {
+        for (var path : new String[] { "/image/product/1.png", "/image/product/x.png" }) {
+            var response = get(path, null);
+            assertEquals(path, "nosniff", header(response, "X-Content-Type-Options"));
+            assertEquals(path, "DENY", header(response, "X-Frame-Options"));
+            assertEquals(path, "no-referrer", header(response, "Referrer-Policy"));
+        }
+    }
+
+    @Test
     public void underAFrontendsContext_too() throws Exception {
         var response = get("/react/image/product/1.png", null);
 

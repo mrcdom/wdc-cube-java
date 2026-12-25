@@ -61,7 +61,7 @@ public final class SignIn implements ApiAction<SignIn.Outcome> {
     public static final class Contract extends ActionContract<SignIn, SignedIn, Outcome> {
 
         private final ActionBody<Credentials> credentials = body(Credentials.CODEC, Credentials.class,
-                "The answer to the challenge");
+                "The answer to the challenge: the proof that the client knows the password");
 
         private Contract() {
             super(HttpMethod.POST, "/auth/login", "session",
@@ -106,7 +106,7 @@ public final class SignIn implements ApiAction<SignIn.Outcome> {
     @Schema(description = "A user's answer to the challenge: the proof that they know the password, which itself never "
             + "leaves the client.")
     public record Credentials(
-            @Schema(description = "Who signs in") String userName,
+            @Schema(description = "Who signs in: the login, as sent to the challenge") String userName,
             @Schema(description = "The client's SCRAM proof, in Base64") String proof,
             @Schema(description = "The nonce of the challenge made for `userName`") String nonce) {
 

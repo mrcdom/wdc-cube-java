@@ -63,15 +63,15 @@ public final class SessionStructs {
      *
      * @param id the user
      * @param name the name the user goes by
-     * @param roles the names of the user's roles, in order: what the screens offer depends on them; each action
-     *              still checks them on the server
+     * @param roles the names of the user's roles, in alphabetical order: what the screens offer depends on them;
+     *              each action still checks them on the server
      */
     @Schema(description = "The signed-in user, as the screens greet them.")
     public record SessionUser(
             @Schema(description = "The user") Long id,
             @Schema(description = "The name the user goes by") String name,
-            @Schema(description = "The names of the user's roles, in order: what the screens offer depends on them; "
-                    + "each action still checks them on the server") List<String> roles) {
+            @Schema(description = "The names of the user's roles, in alphabetical order: what the screens offer "
+                    + "depends on them; each action still checks them on the server") List<String> roles) {
 
         public SessionUser {
             roles = roles == null ? List.of() : List.copyOf(roles);
@@ -140,8 +140,9 @@ public final class SessionStructs {
     @Schema(description = "A session that started: who signed in and the session's tokens.")
     public record SignedIn(
             @Schema(description = "Who signed in") SessionUser user,
-            @Schema(description = "What each action carries, until it expires") String accessToken,
-            @Schema(description = "What renews the access token") String refreshToken,
+            @Schema(description = "What each action carries, as `Authorization: Bearer`, until it expires")
+            String accessToken,
+            @Schema(description = "What renews the access token; replaced at each renewal") String refreshToken,
             @Schema(description = "When the access token expires, ISO-8601 (UTC)") String expiresAt,
             @Schema(description = "The server's SCRAM signature, in Base64, that the client checks; only on a sign-in by "
                     + "password") String serverSignature,

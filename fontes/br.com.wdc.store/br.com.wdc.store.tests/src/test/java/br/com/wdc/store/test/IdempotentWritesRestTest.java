@@ -105,6 +105,35 @@ public class IdempotentWritesRestTest {
     }
 
     @Test
+    public void aRequestIdTooLong_isRefused_beforeWhoIsAsking() throws Exception {
+        var tooLong = "x".repeat(65);
+        var withoutToken = post("/purchases", oneCoffeeMaker(), null, tooLong);
+        assertEquals("read before the token", 400, withoutToken.status());
+        assertTrue(withoutToken.body(), withoutToken.body()
+                .contains("api.INVALID_INPUT"));
+        assertTrue(withoutToken.body(), withoutToken.body()
+                .contains("X-Request-Id is longer than 64"));
+    }
+
+    @Test
+    public void aLineWithoutItsProductOrItsQuantity_isARequestMalformed() throws Exception {
+        var jdoe = RestSession.signIn("jdoe");
+        var noProduct = post("/purchases", "{\"checkoutId\":\"" + newId() + "\",\"lines\":[{\"quantity\":1}]}", jdoe,
+                newId());
+        assertEquals(400, noProduct.status());
+        assertTrue(noProduct.body(), noProduct.body()
+                .contains("api.INVALID_INPUT"));
+        var noQuantity = post("/purchases", "{\"checkoutId\":\"" + newId() + "\",\"lines\":[{\"productId\":"
+                + DBReset.COFFEE_MAKER_ID + "}]}", jdoe, newId());
+        assertEquals(400, noQuantity.status());
+        assertTrue(noQuantity.body(), noQuantity.body()
+                .contains("api.INVALID_INPUT"));
+        var zero = post("/purchases", checkout(newId(), 0), jdoe, newId());
+        assertTrue("a quantity below 1 is still the purchase's own refusal: " + zero.body(), zero.body()
+                .contains("purchase.INVALID_ITEM"));
+    }
+
+    @Test
     public void theSameRequestTwice_writesOnce_andAnswersTheSame() throws Exception {
         var jdoe = RestSession.signIn("jdoe");
         var before = purchasesOf(jdoe);

@@ -18,6 +18,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiErrorBody;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.DatabaseOutage;
+import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.domain.exception.NotFoundException;
@@ -93,6 +94,8 @@ public class ImageController {
     }
 
     protected void handle(Context ctx) {
+        // the API's own headers, on every answer of the route, a refusal included
+        JavalinApiRoutes.securityHeaders(ctx);
         long productId;
         try {
             productId = Long.parseLong(ctx.pathParam("productId"));

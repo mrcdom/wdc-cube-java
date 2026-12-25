@@ -97,6 +97,12 @@ public final class ApiDispatcher {
             }
             var contract = found.contract();
 
+            // the request's id is read before anything else: one too long is refused before who is asking
+            var requestId = request.header().apply(Api.REQUEST_ID_HEADER);
+            if (contract.keepsAnswer() && requestId != null && requestId.length() > Api.CLIENT_ID_MAX_LENGTH) {
+                throw invalid(Api.REQUEST_ID_HEADER + " is longer than " + Api.CLIENT_ID_MAX_LENGTH);
+            }
+
             // who is asking comes before what is asked; a public action has no user, whatever token comes with it
             var token = contract.isPublic() ? null : tokenOf(request);
             if (token == null && !contract.isPublic()) {
@@ -108,11 +114,7 @@ public final class ApiDispatcher {
             }
             var action = actionOf(contract, requestOf(variables, request));
 
-            var requestId = request.header().apply(Api.REQUEST_ID_HEADER);
             if (contract.keepsAnswer() && requestId != null && !requestId.isBlank()) {
-                if (requestId.length() > Api.CLIENT_ID_MAX_LENGTH) {
-                    throw invalid(Api.REQUEST_ID_HEADER + " is longer than " + Api.CLIENT_ID_MAX_LENGTH);
-                }
                 var owner = ownerOf(caller, request);
                 if (owner != null) {
                     var call = request.method() + " " + path + queryText(request.query());

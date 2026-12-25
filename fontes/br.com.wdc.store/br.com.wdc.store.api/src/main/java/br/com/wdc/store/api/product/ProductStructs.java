@@ -19,14 +19,14 @@ public final class ProductStructs {
      * @param id the product
      * @param name its name
      * @param price its price, in US dollars
-     * @param description its description; {@code null} where the screen does not show it (the list)
+     * @param description its description; {@code null}, and absent from the message, in a list and when it has none
      */
     @Schema(description = "A product as the screens show it.")
     public record ProductItem(
-            @Schema(description = "The product") Long id,
-            @Schema(description = "Its name") String name,
-            @Schema(description = "Its price, in US dollars") Double price,
-            @Schema(description = "Its description; `null` where the screen does not show it (the list)")
+            @Schema(description = "The product's id") Long id,
+            @Schema(description = "The product's name") String name,
+            @Schema(description = "What one unit costs now, in US dollars") Double price,
+            @Schema(description = "The product's description; absent in a list, and when it has none")
             String description) {
 
         public static final JsonCodec<ProductItem> CODEC = new JsonCodec<>() {
@@ -43,8 +43,10 @@ public final class ProductStructs {
                 Codecs.STRING.write(out, value.name);
                 out.name("price");
                 Codecs.DOUBLE.write(out, value.price);
-                out.name("description");
-                Codecs.STRING.write(out, value.description);
+                if (value.description != null) {
+                    out.name("description");
+                    Codecs.STRING.write(out, value.description);
+                }
                 out.endObject();
             }
 

@@ -210,7 +210,11 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 		persistentLogins.removeAllOf(userId);
 		var transaction = TransactionScope.current();
 		if (transaction != null) {
-			transaction.afterCommit(() -> tellUserSessionsEnded(userId));
+			transaction.afterCommit(() -> {
+				// a persistent sign-in made after the first removal and before the commit read the user as it was
+				persistentLogins.removeAllOf(userId);
+				tellUserSessionsEnded(userId);
+			});
 		} else {
 			tellUserSessionsEnded(userId);
 		}

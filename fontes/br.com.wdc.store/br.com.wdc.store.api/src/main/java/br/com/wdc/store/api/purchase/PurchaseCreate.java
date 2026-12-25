@@ -178,6 +178,9 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
             @Schema(description = "The product") Long productId,
             @Schema(description = "How many, at least 1", minimum = "1") Integer quantity) {
 
+        /** How a refusal names a line. */
+        public static final String WHAT = "a line of the checkout";
+
         public static final JsonCodec<PurchaseLine> CODEC = new JsonCodec<>() {
             @Override
             public void write(ExtensibleObjectOutput out, PurchaseLine value) {
@@ -196,7 +199,8 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
             @Override
             public PurchaseLine read(ExtensibleObjectInput in) {
                 if (Codecs.isNull(in)) {
-                    return null;
+                    // a line that is no line is a request malformed, as a line without its fields
+                    return Codecs.required(null, "lines", "the checkout");
                 }
                 Long productId = null;
                 Integer quantity = null;
@@ -209,7 +213,8 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
                     }
                 }
                 in.endObject();
-                return new PurchaseLine(productId, quantity);
+                return new PurchaseLine(Codecs.required(productId, "productId", WHAT),
+                        Codecs.required(quantity, "quantity", WHAT));
             }
         };
 

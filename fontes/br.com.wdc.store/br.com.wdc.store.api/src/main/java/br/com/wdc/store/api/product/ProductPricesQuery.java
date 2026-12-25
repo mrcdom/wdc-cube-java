@@ -95,7 +95,7 @@ public final class ProductPricesQuery implements ApiAction<ProductPricesQuery.Ou
     @Schema(description = "What a product costs now.")
     public record ProductPrice(
             @Schema(description = "The product") Long productId,
-            @Schema(description = "Its price, in US dollars") Double price) {
+            @Schema(description = "What one unit costs now, in US dollars") Double price) {
 
         public static final JsonCodec<ProductPrice> CODEC = new JsonCodec<>() {
             @Override

@@ -102,9 +102,9 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
             + "parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up "
             + "parameters, the same every time.")
     public record Challenge(
-            @Schema(description = "The single-use nonce") String nonce,
-            @Schema(description = "The salt of the verifier, in Base64") String salt,
-            @Schema(description = "The iterations of the verifier") Integer iterations,
+            @Schema(description = "The nonce of this attempt, good once and for a minute") String nonce,
+            @Schema(description = "The salt of the user's verifier, in Base64") String salt,
+            @Schema(description = "The PBKDF2 iterations of the user's verifier") Integer iterations,
             @Schema(description = "When the nonce expires, ISO-8601 (UTC)") String expiresAt) {
 
         public static final JsonCodec<Challenge> CODEC = new JsonCodec<>() {

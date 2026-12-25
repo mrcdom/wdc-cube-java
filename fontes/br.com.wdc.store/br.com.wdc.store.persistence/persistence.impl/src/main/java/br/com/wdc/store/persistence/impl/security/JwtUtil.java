@@ -80,7 +80,8 @@ public final class JwtUtil {
 			return null;
 		}
 
-		var parts = token.split("\\.");
+		// every part counts, an empty one at the end too: "h.p.s." is four parts, and no token
+		var parts = token.split("\\.", -1);
 		if (parts.length != 3) {
 			return null;
 		}

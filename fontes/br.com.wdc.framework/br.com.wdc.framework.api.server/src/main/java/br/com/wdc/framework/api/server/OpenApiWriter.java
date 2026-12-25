@@ -118,7 +118,7 @@ public final class OpenApiWriter {
 
     private static final Header SERVER_TIMING = new Header()
             .description("The time the server took to carry the action out, in milliseconds: "
-                    + ApiTiming.SERVER_TIMING_METRIC + ";dur=12.5")
+                    + "`" + ApiTiming.SERVER_TIMING_METRIC + ";dur=12.345`")
             .schema(new StringSchema());
 
     private static Operation operationOf(ActionContract<?, ?, ?> contract, String subject,
@@ -346,11 +346,12 @@ public final class OpenApiWriter {
         return new ObjectSchema()
                 .description("A failure: its code (`subject.NAME`), a message, and the values the message speaks of")
                 .addRequiredItem("code")
-                .addProperty("code", new StringSchema().description("The failure, as `subject.NAME`"))
+                .addProperty("code", new StringSchema()
+                        .description("The failure: its subject and its name, `subject.NAME` (`purchase.INVALID_ITEM`)"))
                 .addProperty("message", new StringSchema().description("What went wrong: the failure's own text, or the detail of a refused request"))
                 .addProperty("params", new MapSchema()
                         .additionalProperties(new StringSchema())
-                        .description("The values the message speaks of, by name"));
+                        .description("The values the message speaks of, by name (`seconds` to wait, on a 429)"));
     }
 
     private static String blankToNull(String text) {

@@ -69,7 +69,7 @@ public final class SignOut implements ApiAction<SignOut.Outcome> {
     /** {@code POST /auth/logout}, public. */
     public static final class Contract extends ActionContract<SignOut, Void, Outcome> {
 
-        private final ActionBody<Tokens> tokens = body(Tokens.CODEC, Tokens.class, null);
+        private final ActionBody<Tokens> tokens = body(Tokens.CODEC, Tokens.class, "The tokens to end");
 
         private Contract() {
             super(HttpMethod.POST, "/auth/logout", "session",
