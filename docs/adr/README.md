@@ -100,5 +100,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0092](0092-the-presenter-maps-come-from-the-constructor-and-nothing-starts-after-the-release.md) | The presenter maps come from the constructor, and nothing starts after the release | Accepted; amends 0088 |
 | [0093](0093-a-storage-change-goes-at-once-and-a-handshake-attaches-only-a-live-session.md) | A storage change goes at once, and a handshake attaches only a live session | Accepted; amends 0089 |
 | [0094](0094-a-request-is-read-before-who-asks-and-an-answer-leaves-out-what-it-lacks.md) | A request is read before who asks, and an answer leaves out what it lacks | Accepted; amends 0090 |
+| [0095](0095-a-repository-refuses-only-a-delete-that-names-no-row.md) | A repository refuses only a delete that names no row | Accepted; amends 0091 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

@@ -88,7 +88,7 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
         var purchase = projection.purchase();
         if (purchase != null && purchase.items() != null && !purchase.items()
                 .isEmpty()) {
-            throw new InvalidRequestException("An item's purchase does not bring the purchase's items");
+            throw new InvalidRequestException("An item's purchase does not bring its items: ask the purchase for them");
         }
     }
 
@@ -246,13 +246,8 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
 
     @Override
     public int delete(PurchaseItemCriteria criteria) {
-        // Items go by any of their own fields (a purchase's, say), but not by none: empty criteria translate to
-        // noCondition(), and the DELETE would wipe every item. Alternative groups alone do not count: a group that
-        // filters nothing translates to no condition too
-        if (criteria == null || !(criteria.hasPurchaseItemId() || criteria.hasPurchaseId() || criteria.hasProductId()
-                || criteria.hasAmount() || criteria.hasPrice() || criteria.hasUserId())) {
-            throw new InvalidRequestException("delete of PurchaseItem without any criterion");
-        }
+        requireFilter("PurchaseItem", criteria != null && (criteria.hasPurchaseItemId() || criteria.hasPurchaseId()
+                || criteria.hasProductId() || criteria.hasAmount() || criteria.hasPrice() || criteria.hasUserId()));
         return dsl().deleteFrom(EN_PURCHASEITEM)
                 .where(applyConditions(EN_PURCHASEITEM, criteria))
                 .execute();

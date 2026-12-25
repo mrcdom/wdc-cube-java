@@ -208,11 +208,11 @@ public class DBCreate {
 	private void createTableLoginFailure() {
 		dsl.execute("""
 				CREATE TABLE EN_LOGIN_FAILURE (
-				    USERNAME VARCHAR(100) NOT NULL,
+				    USERNAME VARCHAR(%d) NOT NULL,
 				    FAILURES INT NOT NULL,
 				    LAST_FAILURE TIMESTAMP NOT NULL,
 				    CONSTRAINT PK_LOGIN_FAILURE PRIMARY KEY (USERNAME)
-				)""");
+				)""".formatted(LoginKey.MAX_LENGTH));
 		dsl.execute("CREATE INDEX IX_LOGIN_FAILURE_LAST ON EN_LOGIN_FAILURE (LAST_FAILURE)");
 	}
 
@@ -244,10 +244,10 @@ public class DBCreate {
 		dsl.execute("""
 				CREATE TABLE EN_AUTH_NONCE (
 				    NONCE VARCHAR(64) NOT NULL,
-				    USERNAME VARCHAR(100) NOT NULL,
+				    USERNAME VARCHAR(%d) NOT NULL,
 				    EXPIRES_AT TIMESTAMP NOT NULL,
 				    CONSTRAINT PK_AUTH_NONCE PRIMARY KEY (NONCE)
-				)""");
+				)""".formatted(LoginKey.MAX_LENGTH));
 		dsl.execute("CREATE INDEX IX_AUTH_NONCE_EXPIRES ON EN_AUTH_NONCE (EXPIRES_AT)");
 	}
 

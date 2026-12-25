@@ -23,9 +23,20 @@ public class BaseRepositoryImpl {
             return null;
         }
         if (!Double.isFinite(value)) {
-            throw new InvalidRequestException("a number must be finite: " + value);
+            throw new InvalidRequestException("A number must be finite: " + value);
         }
         return BigDecimal.valueOf(value);
+    }
+
+    /**
+     * Refuses a delete whose criteria set none of the entity's own fields: they would translate to no condition, and
+     * the DELETE would take every row. Alternative groups alone do not count, as a group that filters nothing
+     * translates to no condition too. Which rows a delete may take, and for whom, is the rule of the action that asks.
+     */
+    protected static void requireFilter(String entity, boolean filters) {
+        if (!filters) {
+            throw new InvalidRequestException("delete of " + entity + " without any criterion");
+        }
     }
 
     /** The key of a lookup that needs one: {@code null} is the caller's mistake, the same in-process and remotely. */

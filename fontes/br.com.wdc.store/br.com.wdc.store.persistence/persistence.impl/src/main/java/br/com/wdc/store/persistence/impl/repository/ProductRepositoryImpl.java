@@ -181,11 +181,8 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
 
     @Override
     public int delete(ProductCriteria criteria) {
-        // The field always exists; what matters is whether it is set. Without this guard, empty criteria would
-        // translate to noCondition() and the DELETE would wipe the whole table.
-        if (criteria == null || !criteria.hasProductId()) {
-            throw new InvalidRequestException("a product is deleted by its key (productId)");
-        }
+        requireFilter("Product", criteria != null && (criteria.hasProductId() || criteria.hasName()
+                || criteria.hasPrice() || criteria.hasDescription()));
 
         // the deleted products' images go from the cache with them, by id: the route that serves them is public
         var dsl = dsl();

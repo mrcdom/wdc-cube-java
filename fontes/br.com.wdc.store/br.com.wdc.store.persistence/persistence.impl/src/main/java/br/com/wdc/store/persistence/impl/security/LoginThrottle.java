@@ -35,7 +35,7 @@ import br.com.wdc.store.persistence.impl.repository.UserRepositoryImpl;
 public final class LoginThrottle {
 
 	/** The width of {@code USERNAME}: a longer name is kept by its hash. */
-	private static final int MAX_KEY = 100;
+	private static final int MAX_KEY = LoginKey.MAX_LENGTH;
 
 	/** Reads of the count an attempt makes at most, when other attempts keep counting before it. */
 	private static final int MAX_ROUNDS = 8;

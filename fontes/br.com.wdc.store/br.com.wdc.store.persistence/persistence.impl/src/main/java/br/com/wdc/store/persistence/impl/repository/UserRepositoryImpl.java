@@ -167,7 +167,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
      */
     private static void requireVerifier(String password) {
         if (password != null && ScramVerifier.parse(password) == null) {
-            throw new InvalidRequestException("the password must be stored as its verifier");
+            throw new InvalidRequestException("The password is stored as its SCRAM verifier, never as it is typed");
         }
     }
 
@@ -245,11 +245,8 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
 
     @Override
     public int delete(UserCriteria criteria) {
-        // The field always exists; what matters is whether it is set. Without this guard, empty criteria would
-        // translate to noCondition() and the DELETE would wipe the whole table.
-        if (criteria == null || !criteria.hasUserId()) {
-            throw new InvalidRequestException("a user is deleted by its key (userId)");
-        }
+        requireFilter("User", criteria != null && (criteria.hasUserId() || criteria.hasUserName() || criteria.hasName()
+                || criteria.hasRoles()));
 
         var dsl = dsl();
         var condition = applyConditions(EN_USER, criteria);

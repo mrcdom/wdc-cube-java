@@ -49,10 +49,10 @@ public class DataGuardListener implements ExecuteListener {
     static void check(List<Object> values) {
         for (var value : values) {
             if (value instanceof String text && !wellFormed(text)) {
-                throw new InvalidRequestException("text with an unpaired surrogate: not Unicode");
+                throw new InvalidRequestException("Text with half of a surrogate pair is no Unicode text");
             }
             if (value instanceof Double d && !Double.isFinite(d) || value instanceof Float f && !Float.isFinite(f)) {
-                throw new InvalidRequestException("a number must be finite: " + value);
+                throw new InvalidRequestException("A number must be finite: " + value);
             }
         }
     }
@@ -77,9 +77,10 @@ public class DataGuardListener implements ExecuteListener {
             return;
         }
         var unfit = switch (state) {
-            case "22001" -> "a text longer than its field holds";
-            case "22003" -> "a number out of its field's range";
-            case "22021" -> "a character a text field cannot hold";
+            case "22001" -> "A text is longer than its field holds";
+            case "22003" -> "A number is out of the range its field holds";
+            case "22021" -> "A text has a character the database does not store";
+            case "22025" -> "A search pattern ends with an escape that escapes nothing";
             default -> null;
         };
         if (unfit != null) {
@@ -90,10 +91,10 @@ public class DataGuardListener implements ExecuteListener {
             return;
         }
         ctx.exception(new ConstraintViolationException(switch (state) {
-            case "23502" -> "a required field has no value";
-            case "23503", "23506" -> "a reference to a row that does not exist, or a row that is still referenced";
-            case "23505" -> "a value that is already taken";
-            default -> "the data refuses the change";
+            case "23502" -> "A required field has no value";
+            case "23503", "23506" -> "A reference to a row that does not exist, or a row that is still referenced";
+            case "23505" -> "A value that is already taken";
+            default -> "The data refuses the change";
         }));
     }
 }

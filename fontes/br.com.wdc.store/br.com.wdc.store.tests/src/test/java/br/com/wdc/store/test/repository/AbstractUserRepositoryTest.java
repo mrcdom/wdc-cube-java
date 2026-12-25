@@ -255,7 +255,22 @@ public abstract class AbstractUserRepositoryTest {
 		// empty criteria translate to noCondition(): the DELETE would wipe the whole table. The guard refuses it — not
 		// a foreign key that happens to stop it
 		var refused = assertThrows(InvalidRequestException.class, () -> repo().delete(new UserCriteria()));
-		assertTrue(refused.getMessage(), refused.getMessage().contains("is deleted by its key"));
+		assertEquals("delete of User without any criterion", refused.getMessage());
+		assertEquals(3, repo().count(new UserCriteria()));
+	}
+
+	/** Which users a delete takes is the asking action's rule: the repository takes any field that names some. */
+	@Test
+	public void delete_byAFieldThatIsNotTheKey_takesTheUsersItNames() {
+		assertTrue(repo().insert(new User()
+				.withUserName("throwaway")
+				.withPassword(passwordToStore("secret"))
+				.withName("Throwaway")));
+		assertEquals(4, repo().count(new UserCriteria()));
+
+		var criteria = new UserCriteria();
+		criteria.userName().eq("throwaway");
+		assertEquals(1, repo().delete(criteria));
 		assertEquals(3, repo().count(new UserCriteria()));
 	}
 

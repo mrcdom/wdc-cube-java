@@ -217,7 +217,7 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
         var made = idOfCheckout(purchase.user()
                 .id(), checkoutId);
         if (made == null) {
-            throw new IllegalStateException("The checkout " + checkoutId + " neither recorded nor found");
+            throw new IllegalStateException("The checkout " + checkoutId + " conflicted, and no purchase of the user has it");
         }
         return made;
     }
@@ -263,13 +263,8 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
 
     @Override
     public int delete(PurchaseCriteria criteria) {
-        // Purchases go by any of their own fields (a user's, say), but not by none: empty criteria translate to
-        // noCondition(), and the DELETE would wipe every purchase and its items. Alternative groups alone do not count:
-        // a group that filters nothing translates to no condition too
-        if (criteria == null || !(criteria.hasPurchaseId() || criteria.hasUserId() || criteria.hasBuyDate()
-                || criteria.hasProductId())) {
-            throw new InvalidRequestException("delete of Purchase without any criterion");
-        }
+        requireFilter("Purchase", criteria != null && (criteria.hasPurchaseId() || criteria.hasUserId()
+                || criteria.hasBuyDate() || criteria.hasProductId()));
         var dsl = dsl();
         // the keys first: the criteria may depend on the items (productId), which go before their purchases
         var ids = dsl.select(EN_PURCHASE.ID)

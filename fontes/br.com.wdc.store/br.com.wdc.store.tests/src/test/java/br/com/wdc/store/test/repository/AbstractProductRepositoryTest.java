@@ -461,13 +461,30 @@ public abstract class AbstractProductRepositoryTest {
 		// Without this guard, an empty criteria would translate to noCondition() and the DELETE would wipe the whole table.
 		try {
 			repo().delete(new ProductCriteria());
-			fail("delete without a key should be refused");
+			fail("delete without any criterion should be refused");
 		} catch (InvalidRequestException expected) {
 			// Local or through the API (400): the same request refused by the guard — not by a foreign key that
 			// happens to stop the DELETE — and nothing deleted
-			assertTrue(expected.getMessage(), expected.getMessage().contains("is deleted by its key"));
+			assertEquals("delete of Product without any criterion", expected.getMessage());
 			assertEquals(4, repo().count(new ProductCriteria()));
 		}
+	}
+
+	/** Which rows a delete takes is the asking action's rule: the repository takes any field that names some. */
+	@Test
+	public void delete_byAFieldThatIsNotTheKey_takesTheRowsItNames() {
+		var product = new Product()
+				.withName("Throwaway")
+				.withPrice(1.0)
+				.withDescription("To be deleted");
+		assertTrue(repo().insert(product));
+		assertEquals(5, repo().count(new ProductCriteria()));
+
+		var criteria = new ProductCriteria();
+		criteria.name().eq("Throwaway");
+		assertEquals(1, repo().delete(criteria));
+		assertEquals(4, repo().count(new ProductCriteria()));
+		assertEquals(0, repo().count(criteria));
 	}
 
 	// :: Fields that are not the key — the filter surface covers every field of the entity

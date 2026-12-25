@@ -42,6 +42,8 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **The handshake takes the write lock.** The flush never takes the message lock, so the handshake's answer is written under the connection's write lock, which keeps a flush from writing between its parts.
 - **History of the schema.** The Store's migrations are few, over a baseline, rather than every step the schema went through.
 - **The framework's public API stays when this repository does not call it** ([0088](0088-a-release-settles-every-delivery-and-the-core-keeps-its-public-api.md)): it is published, and its users are outside.
+- **The work directory.** Its folders are `config`, `data`, `log`, `temp` and `frontend`, always reached through `StoreConfig`.
+- **`Origin: null` under the policy `*`** is answered with `Access-Control-Allow-Origin: *`, as any other origin is: the policy allows every origin.
 - **The texts.** The catalog's `common.json` holds the texts every view shows; the files beside it hold what only some views show.
 
 ## Consequences

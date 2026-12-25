@@ -501,7 +501,7 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                 .toLocalDateTime()
                 .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         if (utc.getYear() < 1 || utc.getYear() > 9999) {
-            throw new InvalidRequestException("a date out of the years 1 to 9999: " + value);
+            throw new InvalidRequestException("A date is out of the years 1 to 9999: " + value);
         }
         return utc;
     }

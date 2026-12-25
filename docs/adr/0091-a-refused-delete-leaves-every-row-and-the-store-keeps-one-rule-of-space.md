@@ -1,7 +1,7 @@
 # 0091. A refused delete leaves every row, and the Store keeps one rule of space
 
 - **Date:** 2026-12-24
-- **Status:** Accepted; amends [0087](0087-the-store-refuses-early-and-names-what-it-keeps.md)
+- **Status:** Accepted; amends [0087](0087-the-store-refuses-early-and-names-what-it-keeps.md); amended by [0095](0095-a-repository-refuses-only-a-delete-that-names-no-row.md), where a product or a user is deleted by any of its own fields
 
 ## Context
 

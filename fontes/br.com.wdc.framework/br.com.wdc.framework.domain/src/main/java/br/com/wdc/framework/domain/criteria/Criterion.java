@@ -228,10 +228,10 @@ public class Criterion<C, T> {
         var list = values == null ? new ArrayList<T>() : new ArrayList<T>(values);
         if (!operator.accepts(list.size())) {
             throw new InvalidRequestException(
-                    "criterion '" + name + "': " + operator + " doesn't accept " + list.size() + " value(s)");
+                    "criterion '" + name + "': " + operator + " does not accept " + list.size() + " value(s)");
         }
         if (!operator.comparesWithNull() && list.contains(null)) {
-            throw new InvalidRequestException("criterion '" + name + "': " + operator + " doesn't accept a null value");
+            throw new InvalidRequestException("criterion '" + name + "': " + operator + " does not accept a null value");
         }
         if ((operator == Operator.LIKE || operator == Operator.ILIKE) && !(this instanceof TextCriterion)) {
             throw new InvalidRequestException("criterion '" + name + "': " + operator + " only applies to text");
