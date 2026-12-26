@@ -66,6 +66,7 @@ public class ProductCn1View extends AbstractCn1View {
     private Consumer<String> imageProgressText;
     private Boolean builtExpanded;
     private long currentId = -1;
+    private int currentVersion;
     private String lastHtml = "";
     private int quantity = 1;
 
@@ -235,9 +236,12 @@ public class ProductCn1View extends AbstractCn1View {
 
         ProductInfoContract p = state.product();
         long id = p != null ? p.id() : 0L;
-        if (id != currentId) {
+        Integer replaced = state.imageVersion();
+        int version = replaced != null ? replaced.intValue() : 0;
+        if (id != currentId || version != currentVersion) {
             currentId = id;
-            image.setIcon(Images.product(id, Px.mm(DETAIL_MM)));
+            currentVersion = version;
+            image.setIcon(Images.product(id, version, Px.mm(DETAIL_MM)));
         }
         name.accept(p != null ? Json.text(p.name()) : "");
         price.accept(Money.format(p != null ? p.price() : 0.0));

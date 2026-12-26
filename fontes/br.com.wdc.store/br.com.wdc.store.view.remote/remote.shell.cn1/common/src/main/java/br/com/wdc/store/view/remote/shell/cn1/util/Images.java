@@ -50,9 +50,18 @@ public final class Images {
     }
 
     public static Image product(long id, int size) {
+        return product(id, 0, size);
+    }
+
+    /**
+     * The image as replaced {@code version} times on this screen (the product scope's {@code imageVersion}): its
+     * address stays the same, so a version above 0 is another address ({@code ?v=}, which the route ignores) and
+     * another entry of the storage, fetched again.
+     */
+    public static Image product(long id, int version, int size) {
         EncodedImage placeholder = EncodedImage.createFromImage(Image.createImage(size, size, Colors.IMAGE_PLACEHOLDER), false);
-        String url = baseUrl + "/image/product/" + id + ".png";
-        String storage = ENTRY_PREFIX + id + "_" + size + ".png";
+        String url = baseUrl + "/image/product/" + id + ".png" + (version > 0 ? "?v=" + version : "");
+        String storage = ENTRY_PREFIX + id + "_" + size + (version > 0 ? "_v" + version : "") + ".png";
         return URLImage.createToStorage(placeholder, storage, url, URLImage.RESIZE_SCALE_TO_FILL);
     }
 }

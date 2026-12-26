@@ -175,9 +175,10 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
     private void imageReplaced(ProductImageUpdate update) {
         this.scope.imageProgress.set(null);
         var shown = this.scope.product.get();
-        if (shown == null || shown.id != update.productId()) {
+        if (update == null || shown == null || shown.id != update.productId()) {
             return;
         }
+        this.scope.imageVersion.set(this.scope.imageVersion.get() + 1);
         this.app.getDialogs()
                 .alert(this, AlertSeverity.SUCCESS, Messages.productImageChanged(shown.name));
     }

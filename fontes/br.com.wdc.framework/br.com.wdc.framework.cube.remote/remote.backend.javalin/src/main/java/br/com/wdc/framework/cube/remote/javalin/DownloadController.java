@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.javalin;
 
+import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -18,8 +19,9 @@ import io.javalin.http.Context;
  *
  * <p>
  * The answer is never cached, never sniffed for another type, and runs nothing: a file a user sent, served back, cannot
- * act as the page ({@code Content-Security-Policy: sandbox}). Once it is written, the download is fetched
- * ({@link Download#fetched}): a {@link br.com.wdc.framework.cube.DownloadProp} that held it empties.
+ * act as the page ({@code Content-Security-Policy: sandbox}). Once its body is written whole, the download is
+ * fetched ({@link Download#fetched}): a {@link br.com.wdc.framework.cube.DownloadProp} that held it empties. A write
+ * cut short leaves it offered, for the client to fetch again.
  * </p>
  */
 public final class DownloadController {
@@ -64,7 +66,18 @@ public final class DownloadController {
         ctx.header("Content-Security-Policy", "sandbox; default-src 'none'");
         ctx.header("Content-Disposition", disposition(download));
         ctx.contentType(download.type().isBlank() ? "application/octet-stream" : download.type());
-        ctx.result(content);
+        // the body is written here, not left to Javalin after the handler: the download is fetched only once the
+        // client took it whole, and one cut short stays offered
+        var res = ctx.res();
+        res.setContentLengthLong(content.length);
+        try {
+            var out = res.getOutputStream();
+            out.write(content);
+            out.flush();
+        } catch (IOException e) {
+            LOG.debug("The download " + download.name() + " was cut short: " + e.getMessage());
+            return;
+        }
         app.getRemote()
                 .downloadFetched(download);
     }

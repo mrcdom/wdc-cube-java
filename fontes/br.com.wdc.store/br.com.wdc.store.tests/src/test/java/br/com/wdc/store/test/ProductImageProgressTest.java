@@ -55,6 +55,7 @@ public class ProductImageProgressTest extends BasePresentationTest {
         var done = (AlertScope<?>) this.app.getDialogs().current();
         assertEquals(AlertSeverity.SUCCESS, done.severity.get());
         assertEquals(Messages.productImageChanged("2GB Flash Drive"), done.message.get());
+        assertEquals("the views fetch the image again", Integer.valueOf(1), productView.scope.imageVersion.get());
     }
 
     @Test
@@ -70,6 +71,8 @@ public class ProductImageProgressTest extends BasePresentationTest {
         this.app.runHeldOffTurn(0);
 
         assertNull(productView.scope.imageProgress.get());
+        assertEquals("an image refused leaves the image as it was", Integer.valueOf(0),
+                productView.scope.imageVersion.get());
         assertEquals("error.product.imageInvalid", productView.scope.error.message()
                 .key());
     }

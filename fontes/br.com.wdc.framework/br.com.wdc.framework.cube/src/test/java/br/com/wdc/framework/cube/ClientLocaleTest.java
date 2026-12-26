@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -9,6 +10,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.Test;
 
@@ -52,6 +55,39 @@ public class ClientLocaleTest {
                 app.changes);
         assertEquals(ZoneId.of("America/Sao_Paulo"), app.clock()
                 .getZone());
+    }
+
+    @Test
+    public void anActionInProgress_seesTheLanguageItStartedWith() throws Exception {
+        var app = new LocaleApp();
+        var started = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var seen = new ArrayList<ClientLocale>();
+        var action = new Thread(() -> app.runAction(() -> {
+            seen.add(app.clientLocale());
+            started.countDown();
+            try {
+                finish.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread()
+                        .interrupt();
+            }
+            seen.add(app.clientLocale());
+        }));
+        action.start();
+        assertTrue(started.await(5, TimeUnit.SECONDS));
+
+        var told = new Thread(() -> app.setClientLocale(new ClientLocale("pt-BR", null)));
+        told.start();
+        Thread.sleep(100);
+        assertEquals("the change waits for the action's turn", ClientLocale.UNKNOWN, app.clientLocale());
+
+        finish.countDown();
+        action.join(5000);
+        told.join(5000);
+        assertEquals(List.of(ClientLocale.UNKNOWN, ClientLocale.UNKNOWN), seen);
+        assertEquals(new ClientLocale("pt-BR", null), app.clientLocale());
+        assertEquals(1, app.changes.size());
     }
 
     @Test

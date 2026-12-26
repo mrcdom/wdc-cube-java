@@ -22,15 +22,16 @@ Two things decide the design:
 - **On the wire:**
   - the host's message carries `"fileRequests": [{"request", "id", "limit", "head"?}]`;
   - the client answers in binary WebSocket frames on the same connection: four bytes (big-endian) with the length of a JSON header, the header, then the bytes;
-  - the header is `{"request", "last"}` for a piece and `{"request", "failed"}` for a refusal;
+  - the header is `{"request", "last"}` for a piece and `{"request", "failed"}` for a refusal; a `"last"` that is there and is no JSON boolean drops the frame;
   - pieces are 32 KiB, under the server's limit for a binary message;
-  - the client answers at once, also while it holds a pending message.
+  - the client answers at once, also while it holds a pending message;
+  - a read waits 30 s at most without a piece of any file of the session: the client sends the files one after another, so a piece of one keeps alive the reads waiting behind it.
 - A client forgets a file once it sends it whole. A local host (Vaadin, SWT, teavm.web) keeps the file itself, with `app.keepClientFile(name, type, size, content)`.
 
 **Download: the presenter offers a file, and the host gives it a short-lived signed address.**
 
 - `Download.of(name, type, bytes)` holds a file the presenter builds. `Download.of(name, type, supplier)` holds a stored file, read only when it is fetched. `.inline()` makes it open instead of being saved.
-- A plain `Prop<Download>` (or a list of them) is a link the user follows. A `downloadProp()` is a file to save at once: it empties itself when its file is fetched, so it never saves twice, also after a reconnection.
+- A plain `Prop<Download>` (or a list of them) is a link the user follows. A `downloadProp()` is a file to save at once: it empties itself when its file is fetched, so it never saves twice, also after a reconnection. The remote host marks it fetched once the body of its address is written whole, as an action; a local view takes its file while drawing, with `setSilently(null)`, like any one-time notice.
 - **The remote host:**
   - sends a download as `{"name", "type", "url", "inline"?}`;
   - the url is relative to the session's dispatcher address: `download/<id>?exp=<s>&sig=<hmac>`;
@@ -44,7 +45,7 @@ Two things decide the design:
 
 **The Store:**
 
-- an administrator or a manager replaces a product's image: `ProductImageUpdate` (`PUT /products/{productId}/image`, roles ADMIN or MANAGER), judged by its bytes (PNG or JPEG, at most 2 MB);
+- an administrator or a manager replaces a product's image: `ProductImageUpdate` (`PUT /products/{productId}/image`, roles ADMIN or MANAGER), judged by its bytes (PNG or JPEG, at most 2 MB). The backend takes a request body as large as that image in Base64 (`BackendServer.MAX_REQUEST_SIZE`), and so does the compose setup's nginx. The image's address stays the same, so the product scope counts the replacements (`imageVersion`) and the views fetch it again with `?v=<n>`, which the route ignores;
 - a receipt can be downloaded as a text file in the user's language.
 
 ## Consequences

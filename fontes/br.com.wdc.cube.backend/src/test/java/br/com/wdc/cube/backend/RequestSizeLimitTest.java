@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.util.Base64;
 
 import org.junit.After;
 import org.junit.Before;
@@ -15,11 +16,13 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import br.com.wdc.store.api.product.ProductImageUpdate;
 import br.com.wdc.store.domain.StoreConfig;
 
 /**
  * The whole backend, whose last handler answers every other failure with a 500: a request larger than the web server
- * takes is still refused as too large (413), not as the server's mistake.
+ * takes is still refused as too large (413), not as the server's mistake; and the largest product image, in Base64,
+ * fits.
  */
 public class RequestSizeLimitTest {
 
@@ -57,7 +60,7 @@ public class RequestSizeLimitTest {
 
     @Test
     public void aRequestTooLarge_isA413() throws Exception {
-        var tooLarge = "{\"userName\":\"" + "y".repeat(2 * 1024 * 1024) + "\"}";
+        var tooLarge = "{\"userName\":\"" + "y".repeat((int) BackendServer.MAX_REQUEST_SIZE) + "\"}";
         try (var http = HttpClient.newHttpClient()) {
             var answer = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/auth/challenge"))
                     .header("Content-Type", "application/json")
@@ -71,6 +74,19 @@ public class RequestSizeLimitTest {
                     .POST(HttpRequest.BodyPublishers.ofString("{\"userName\":\"jdoe\"}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(fits.body(), 200, fits.statusCode());
+        }
+    }
+
+    @Test
+    public void theLargestImage_inBase64_fits() throws Exception {
+        var image = Base64.getEncoder().encodeToString(new byte[ProductImageUpdate.MAX_IMAGE]);
+        try (var http = HttpClient.newHttpClient()) {
+            var answer = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/products/1/image"))
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("{\"image\":\"" + image + "\"}"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            // read whole, and refused only for its missing token
+            assertEquals(answer.body(), 401, answer.statusCode());
         }
     }
 }
