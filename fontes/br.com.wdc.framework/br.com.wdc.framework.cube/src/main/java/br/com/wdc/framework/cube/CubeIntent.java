@@ -813,7 +813,19 @@ public class CubeIntent {
         return builder.toString();
     }
 
-    /** The address of this intent: the place's name ({@code unknown} with none), then its parameters. */
+    /**
+     * Whether this intent goes through {@code place}: it is the intent's place or one of the places above it, from the
+     * root down. A place appears in a path once, so a guard over several places asks for the one it guards, and a shell
+     * for the section a screen belongs to.
+     */
+    public boolean goesThrough(CubePlace place) {
+        return place != null && this.place != null && this.place.getPath().contains(place);
+    }
+
+    /**
+     * The address of this intent: the place's name ({@code unknown} with none), then its parameters, as
+     * {@link CubeApplication#flip(String)} takes it.
+     */
     @Override
     public String toString() {
         var placeName = this.place != null ? this.place.getName() : "unknown";
