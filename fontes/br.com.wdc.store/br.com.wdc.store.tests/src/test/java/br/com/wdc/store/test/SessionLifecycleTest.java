@@ -11,7 +11,7 @@ import org.junit.Test;
 
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.i18n.Messages;
-import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
+import br.com.wdc.framework.auth.AuthenticationServiceImpl;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.scripts.sgbd.DBReset;

@@ -34,5 +34,9 @@
             <groupId>io.github.mrcdom.wdc.java</groupId>
             <artifactId>framework-api-server</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.github.mrcdom.wdc.java</groupId>
+            <artifactId>framework-auth</artifactId>
+        </dependency>
     </dependencies>
 </project>

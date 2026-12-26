@@ -65,7 +65,9 @@
 		<module>br.com.wdc.framework.migration</module>
 		<module>br.com.wdc.framework.persistence</module>
 		<module>br.com.wdc.framework.api.server</module>
+		<module>br.com.wdc.framework.auth</module>
 		<module>br.com.wdc.framework.cube</module>
+		<module>br.com.wdc.framework.cube.session</module>
 		<module>br.com.wdc.framework.cube.remote</module>
 		<module>br.com.wdc.framework.codegen</module>
 	</modules>

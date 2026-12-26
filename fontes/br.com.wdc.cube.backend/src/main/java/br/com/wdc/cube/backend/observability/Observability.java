@@ -16,7 +16,7 @@ import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
+import br.com.wdc.framework.auth.AuthenticationServiceImpl;
 import io.agroal.api.AgroalDataSource;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;

@@ -17,7 +17,8 @@ import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.api.StoreApi;
 import br.com.wdc.store.api.impl.product.ProductApiImpls;
 import br.com.wdc.store.api.impl.purchase.PurchaseApiImpls;
-import br.com.wdc.store.api.impl.session.SessionApiImpls;
+import br.com.wdc.framework.auth.api.SessionApiImpls;
+import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.i18n.StoreMessages;
 
@@ -57,7 +58,7 @@ public final class StoreApiImpls {
         var registry = new ApiRegistry(StoreTransactions.BEAN::get, authenticator);
         ProductApiImpls.register(registry);
         PurchaseApiImpls.register(registry);
-        SessionApiImpls.register(registry);
+        SessionApiImpls.register(registry, StoreConfig::getAuthRequestsPerMinute);
         registry.requireExactly(StoreApi.ALL);
         // an action reads the client's language among the catalog's, and its time zone, or the server's defaults
         registry.invoker()

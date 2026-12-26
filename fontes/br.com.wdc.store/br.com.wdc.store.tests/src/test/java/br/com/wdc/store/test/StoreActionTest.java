@@ -40,7 +40,7 @@ import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchaseSummary;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
-import br.com.wdc.store.api.session.SessionStructs;
+import br.com.wdc.framework.api.session.SessionStructs;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
@@ -50,7 +50,7 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository;
 import br.com.wdc.store.domain.user.User;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.BaseBusinessTest;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -61,8 +61,8 @@ import br.com.wdc.store.test.util.TestEnvironment;
 @SuppressWarnings("java:S5961") // integration test — many assertions validate end-to-end flow
 public class StoreActionTest extends BaseBusinessTest {
 
-    private static StoreSession signIn(String userName) {
-        var session = new StoreSession(TestEnvironment::actions);
+    private static UserSession signIn(String userName) {
+        var session = new UserSession(TestEnvironment::actions);
         session.signIn(userName, userName);
         return session;
     }
@@ -133,7 +133,7 @@ public class StoreActionTest extends BaseBusinessTest {
 
     @Test
     public void signIn_wrongPassword_isRejected() {
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         var failure = assertThrows(ApiException.class, () -> session.signIn("admin", "wrong-password"));
         assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse("a wrong password must not open the session", session.isOpen());
@@ -141,7 +141,7 @@ public class StoreActionTest extends BaseBusinessTest {
 
     @Test
     public void signIn_unknownUser_isRejected() {
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         var failure = assertThrows(ApiException.class, () -> session.signIn("nobody", "admin"));
         assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse("a nonexistent user must not open the session", session.isOpen());
@@ -149,7 +149,7 @@ public class StoreActionTest extends BaseBusinessTest {
 
     @Test
     public void aCustomerShopsAndReadsTheReceipt() {
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         var signedIn = session.signIn("admin", "admin");
         assertEquals("the user must be the administrator", DBReset.ADMIN_ID, signedIn.user().id());
         assertEquals("the user's name did not match", "John Smith", signedIn.user().name());
@@ -296,7 +296,7 @@ public class StoreActionTest extends BaseBusinessTest {
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
     }
 
-    private static Long buy(StoreSession session, String checkoutId, long productId) {
+    private static Long buy(UserSession session, String checkoutId, long productId) {
         return session.actions().run(new PurchaseCreate()
                 .withCheckoutId(checkoutId)
                 .withLines(List.of(new PurchaseLine(productId, 1))))
@@ -368,7 +368,7 @@ public class StoreActionTest extends BaseBusinessTest {
     }
 
     /** All of the user's purchases, most recent first: one page large enough to hold them. */
-    private static List<PurchaseSummary> purchasesOf(StoreSession session) {
+    private static List<PurchaseSummary> purchasesOf(UserSession session) {
         return session.actions().run(new PurchasesPageQuery()
                 .withPage(0)
                 .withPageSize(100))

@@ -34,6 +34,10 @@
             <artifactId>framework-cube</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.github.mrcdom.wdc.java</groupId>
+            <artifactId>framework-cube-session</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.google.code.findbugs</groupId>
             <artifactId>jsr305</artifactId>
             <version>3.0.2</version>

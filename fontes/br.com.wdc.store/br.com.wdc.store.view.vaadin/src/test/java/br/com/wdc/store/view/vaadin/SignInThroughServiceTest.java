@@ -22,10 +22,10 @@ import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
-import br.com.wdc.store.api.session.SessionStructs;
+import br.com.wdc.framework.api.session.SessionStructs;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 
 /**
@@ -72,12 +72,12 @@ public class SignInThroughServiceTest {
 
     @Test
     public void signInRememberMeAndSignOut() {
-        var session = new StoreSession(StoreApiImpls::actions);
+        var session = new UserSession(StoreApiImpls::actions);
         var signedIn = session.signIn("admin", "admin");
         assertTrue(session.isOpen());
         assertNotNull(signedIn.persistentToken());
 
-        var again = new StoreSession(StoreApiImpls::actions);
+        var again = new UserSession(StoreApiImpls::actions);
         var user = again.resume(signedIn.persistentToken());
         assertNotNull(user);
         assertEquals(signedIn.user().id(), user.id());
@@ -89,7 +89,7 @@ public class SignInThroughServiceTest {
 
     @Test
     public void aWrongPasswordIsRefused() {
-        var session = new StoreSession(StoreApiImpls::actions);
+        var session = new UserSession(StoreApiImpls::actions);
         var failure = assertThrows(ApiException.class, () -> session.signIn("admin", "wrong"));
         assertTrue(failure.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse(session.isOpen());

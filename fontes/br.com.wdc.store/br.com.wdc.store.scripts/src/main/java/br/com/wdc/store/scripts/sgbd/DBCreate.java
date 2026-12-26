@@ -1,6 +1,5 @@
 package br.com.wdc.store.scripts.sgbd;
 
-import br.com.wdc.store.domain.user.LoginKey;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -16,6 +15,8 @@ import org.jooq.impl.DSL;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import br.com.wdc.framework.auth.AuthTables;
+import br.com.wdc.framework.domain.security.LoginKey;
 import br.com.wdc.framework.jooq.JsonDialect;
 import br.com.wdc.framework.migration.Migration;
 import br.com.wdc.framework.migration.MigrationLog;
@@ -87,9 +88,13 @@ public class DBCreate {
 		return this;
 	}
 
-	/** The migrations, in the order they run. */
+	/**
+	 * The migrations, in the order they run: first the sign-in and session tables of the framework ({@link AuthTables}),
+	 * which the baseline already finds.
+	 */
 	public List<Migration> migrations() {
 		return List.of(
+				AuthTables.DEFAULT.migration(dsl),
 				new Migration0001Baseline(dsl, connection),
 				new Migration0002SessionWithoutKeyPair(dsl),
 				new Migration0003UserForeignKeys(dsl, connection),
@@ -127,22 +132,6 @@ public class DBCreate {
 		if (!existingTables.contains("EN_PURCHASEITEM")) {
 			createTablePurchaseItem();
 			this.mustResetDb = true;
-		}
-
-		if (!existingTables.contains("EN_LOGIN_FAILURE")) {
-			createTableLoginFailure();
-		}
-
-		if (!existingTables.contains("EN_USER_SESSION")) {
-			createTableUserSession();
-		}
-
-		if (!existingTables.contains("EN_AUTH_NONCE")) {
-			createTableAuthNonce();
-		}
-
-		if (!existingTables.contains("EN_PERSISTENT_LOGIN")) {
-			createTablePersistentLogin();
 		}
 
 		new MigrationRunner(connection, dsl).run(migrations());
@@ -196,74 +185,6 @@ public class DBCreate {
 		// Support the NAME_A_TO_Z and LOGIN_A_TO_Z orderings of UserCriteria.
 		dsl.execute("CREATE INDEX IX_USER_NAME ON EN_USER (NAME)");
 		dsl.execute("CREATE INDEX IX_USER_USERNAME ON EN_USER (USERNAME)");
-	}
-
-	/** The failed sign-ins of each login ({@code LoginThrottle}): the count in a row and the last one, in UTC. */
-	private void createTableLoginFailure() {
-		dsl.execute("""
-				CREATE TABLE EN_LOGIN_FAILURE (
-				    USERNAME VARCHAR(%d) NOT NULL,
-				    FAILURES INT NOT NULL,
-				    LAST_FAILURE TIMESTAMP NOT NULL,
-				    CONSTRAINT PK_LOGIN_FAILURE PRIMARY KEY (USERNAME)
-				)""".formatted(LoginKey.MAX_LENGTH));
-		dsl.execute("CREATE INDEX IX_LOGIN_FAILURE_LAST ON EN_LOGIN_FAILURE (LAST_FAILURE)");
-	}
-
-	/**
-	 * The users' sessions ({@code AccessContextCache}): who, with which roles, the refresh token, and when the access
-	 * token expires (UTC). A session refers to its user, with no action on delete: the user repository ends a user's
-	 * sessions before it deletes the user.
-	 */
-	private void createTableUserSession() {
-		dsl.execute("""
-				CREATE TABLE EN_USER_SESSION (
-				    SESSION_ID VARCHAR(36) NOT NULL,
-				    USERID BIGINT NOT NULL,
-				    USERNAME VARCHAR(255) NOT NULL,
-				    ROLES VARCHAR(255),
-				    REFRESH_TOKEN VARCHAR(36) NOT NULL,
-				    EXPIRES_AT TIMESTAMP NOT NULL,
-				    CONSTRAINT PK_USER_SESSION PRIMARY KEY (SESSION_ID),
-				    CONSTRAINT UK_USER_SESSION_REFRESH UNIQUE (REFRESH_TOKEN),
-				    CONSTRAINT FK_USER_SESSION_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
-				)""");
-		dsl.execute("CREATE INDEX IX_USER_SESSION_EXPIRES ON EN_USER_SESSION (EXPIRES_AT)");
-		// a user's sessions are ended by it
-		dsl.execute("CREATE INDEX IX_USER_SESSION_USER ON EN_USER_SESSION (USERID)");
-	}
-
-	/** The nonces of the sign-in challenges in flight ({@code NonceStore}): for whom, and until when (UTC). */
-	private void createTableAuthNonce() {
-		dsl.execute("""
-				CREATE TABLE EN_AUTH_NONCE (
-				    NONCE VARCHAR(64) NOT NULL,
-				    USERNAME VARCHAR(%d) NOT NULL,
-				    EXPIRES_AT TIMESTAMP NOT NULL,
-				    CONSTRAINT PK_AUTH_NONCE PRIMARY KEY (NONCE)
-				)""".formatted(LoginKey.MAX_LENGTH));
-		dsl.execute("CREATE INDEX IX_AUTH_NONCE_EXPIRES ON EN_AUTH_NONCE (EXPIRES_AT)");
-	}
-
-	/**
-	 * The persistent sign-ins ({@code PersistentLogins}): what lets a client sign the user in again on its next run. Each
-	 * is a random token the server knows only by its SHA-256 ({@code TOKEN_HASH}, Base64); the row says whose it is,
-	 * what the user was when it was given ({@code STAMP}, which never leaves the server) and until when it is good
-	 * (UTC). It refers to its user, as a session does: a user's rows go when the user changes, and before the user is
-	 * deleted.
-	 */
-	private void createTablePersistentLogin() {
-		dsl.execute("""
-				CREATE TABLE EN_PERSISTENT_LOGIN (
-				    TOKEN_HASH VARCHAR(64) NOT NULL,
-				    USERID BIGINT NOT NULL,
-				    STAMP VARCHAR(64) NOT NULL,
-				    EXPIRES_AT TIMESTAMP NOT NULL,
-				    CONSTRAINT PK_PERSISTENT_LOGIN PRIMARY KEY (TOKEN_HASH),
-				    CONSTRAINT FK_PERSISTENT_LOGIN_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
-				)""");
-		dsl.execute("CREATE INDEX IX_PERSISTENT_LOGIN_USER ON EN_PERSISTENT_LOGIN (USERID)");
-		dsl.execute("CREATE INDEX IX_PERSISTENT_LOGIN_EXPIRES ON EN_PERSISTENT_LOGIN (EXPIRES_AT)");
 	}
 
 	private void createTableProduct() {

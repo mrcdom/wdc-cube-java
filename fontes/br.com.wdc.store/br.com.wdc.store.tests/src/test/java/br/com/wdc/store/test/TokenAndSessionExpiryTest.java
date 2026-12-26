@@ -8,8 +8,8 @@ import java.util.Set;
 
 import org.junit.Test;
 
-import br.com.wdc.store.persistence.impl.security.AccessContext;
-import br.com.wdc.store.persistence.impl.security.JwtUtil;
+import br.com.wdc.framework.auth.AccessContext;
+import br.com.wdc.framework.auth.JwtUtil;
 
 /**
  * A session's access token expires when the session does, at the same instant: within the second of the expiry, a

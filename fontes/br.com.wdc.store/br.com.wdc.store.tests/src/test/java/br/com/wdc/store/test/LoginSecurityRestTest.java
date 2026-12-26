@@ -32,15 +32,15 @@ import br.com.wdc.framework.domain.security.ChallengeResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.framework.api.security.Scram;
 import br.com.wdc.framework.api.security.ScramVerifier;
-import br.com.wdc.store.api.session.SessionStructs;
-import br.com.wdc.store.api.session.SessionQuery;
-import br.com.wdc.store.api.session.SignInChallenge;
-import br.com.wdc.store.api.session.SignInChallenge.UserName;
+import br.com.wdc.framework.api.session.SessionStructs;
+import br.com.wdc.framework.api.session.SessionQuery;
+import br.com.wdc.framework.api.session.SignInChallenge;
+import br.com.wdc.framework.api.session.SignInChallenge.UserName;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
 import br.com.wdc.store.persistence.impl.scheme.Tables;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.RestSession;
@@ -69,7 +69,7 @@ public class LoginSecurityRestTest {
         assertNotNull(stored, verifier);
         assertEquals(ScramVerifier.DEFAULT_ITERATIONS, verifier.iterations());
 
-        // StoreSession.signIn refuses a server whose signature does not match
+        // UserSession.signIn refuses a server whose signature does not match
         var session = RestSession.signIn("jdoe");
         assertNotNull(session.session().accessToken());
     }
@@ -137,7 +137,7 @@ public class LoginSecurityRestTest {
 
     @Test
     public void aWrongPassword_isRefused_andTheServerSeesNoPassword() {
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         var e = assertThrows(ApiException.class, () -> session.signIn("jdoe", "not-jdoe"));
         assertTrue(e.code(), e.is(SessionStructs.Error.INVALID_CREDENTIALS));
         assertFalse(session.isOpen());
@@ -172,7 +172,7 @@ public class LoginSecurityRestTest {
                 .contains("\"" + Api.Error.TOO_MANY_REQUESTS.message() + "\""));
 
         // a client gets it as the failure, with the wait
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         var e = assertThrows(ApiException.class, () -> session.signIn("jroe", "jroe"));
         assertTrue(e.code(), e.is(Api.Error.TOO_MANY_REQUESTS));
         var seconds = Long.parseLong(e.params().get("seconds"));

@@ -74,6 +74,14 @@ Hence one authorization mechanism everywhere: **the action's implementation**, w
 
 ## Authentication
 
+Sign-in and sessions are the framework's ([ADR 0105](adr/0105-sign-in-and-sessions-are-modules-of-the-framework.md)):
+
+- `framework-auth` has the service, its stores and the implementations of the session actions;
+- `framework-api` (`api.session`) has the actions and the client session, `UserSession`;
+- `framework-cube-session` has the cycle of a session in the presentation.
+
+The Store gives its users (`StoreAuthUsers`, over `EN_USER`) and its limits.
+
 ### Sign-in with SCRAM-SHA-256
 
 The password never travels, and the database holds nothing that signs anyone in. The sign-in is **SCRAM-SHA-256** (RFC 5802 and 7677), the scheme PostgreSQL uses ([ADR 0024](adr/0024-scram-sign-in.md)):
@@ -91,7 +99,7 @@ The password never travels, and the database holds nothing that signs anyone in.
 5. Authorization: Bearer <accessToken>     on every other action
 ```
 
-`Scram` and `ScramVerifier` (`framework.api.security`, part of the actions' contract) compute both sides through the `CryptoProvider`, so the server, the presentation (`StoreSession`) and the browser run the same code; they are tested against the RFC 7677 vector.
+`Scram` and `ScramVerifier` (`framework.api.security`, part of the actions' contract) compute both sides through the `CryptoProvider`, so the server, the presentation (`UserSession`) and the browser run the same code; they are tested against the RFC 7677 vector.
 
 - **What the server stores** is a verifier, `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>` in `EN_USER.PASSWORD`, with a random 16-byte salt and 4096 iterations kept per verifier. `PasswordVerifiers` is the only place that makes one. A client works a proof only for a challenge within bounds — 4096 to 1,000,000 iterations, a salt of at least 16 bytes (`Scram.respond`): whoever answers in the server's place cannot ask for a proof cheap to attack offline, nor freeze the client with a huge count. The StoredKey checks a proof and the ServerKey signs the answer; neither signs anyone in, and guessing a password from them costs one PBKDF2 run per guess.
 - **The server checks** that the proof, XORed with `HMAC(StoredKey, AuthMessage)`, hashes to the StoredKey, in constant time. The nonce is consumed on use, expires in 60 seconds and is good only for the user it was made for, so a captured proof cannot be replayed.
@@ -239,3 +247,4 @@ The reference implementation favors clarity over a hardened deployment. Before p
 | Purchases | Recorded for the user of the session; read only by their buyer |
 | Price of an item | Decided by the server, from the product, in the `INSERT` |
 | JWT secret | Required wherever the actions run; no unsecured mode |
+| Where sign-in lives | In the framework (`framework-auth`, `api.session`, `framework-cube-session`); the application gives its users (`AuthUsers`), its table names and its limits |

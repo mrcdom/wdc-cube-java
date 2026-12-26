@@ -14,7 +14,7 @@ graph TD
     views["views/<br/><small>AbstractViewTeaVM · AbstractVDomView<br/>RootView · LoginView · HomeView · ProductsPanelView · PurchasesPanelView<br/>ProductView · CartView · CartItemView · ReceiptView</small>"]
     infra["infra/<br/><small>FetchApiTransport · BrowserCryptoProvider · IntentSigner<br/>BrowserLocalStorage · BrowserSessionStorage · EncryptedLocalStorage<br/>ScheduledExecutorBrowser</small>"]
     commons["teavm.commons<br/><small>VNode/VDom, Swc, Sel*, interop, XxxSharedView</small>"]
-    presentation["presentation + store.api<br/><small>presenters, StoreSession, the actions (HttpActionRunner)</small>"]
+    presentation["presentation + store.api<br/><small>presenters, UserSession, the actions (HttpActionRunner)</small>"]
 
     browser --> indexHtml
     browser --> appJs
@@ -84,7 +84,7 @@ This lets you write `Sel.ROOT` instead of `SelUtility.PAGE_SCROLL_ROOT`, keeping
 
 ## Communication with the Server
 
-The presenters reach the server through the store's actions (`br.com.wdc.store.api`), each one a REST call written from its contract: `StoreTeaVMApplication` runs them through an `HttpActionRunner` over `FetchApiTransport` (asynchronous `XMLHttpRequest` through TeaVM coroutines), at `<apiBaseUrl>/api`, which sends the session's token, the application's `X-Client-Id` and, on a write, its `X-Request-Id`. The browser holds no repository and no transaction: a write is one action, recorded in one transaction on the server, which also decides what the user may do ([ADR 0041](../../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). The sign-in is SCRAM-SHA-256 (`Scram`, run by the presentation's `StoreSession`), with `BrowserCryptoProvider` (MD5 in JavaScript; SHA-256 and HMAC-SHA256 in Java compiled by TeaVM); the session renews its access token once when the server refuses it as expired.
+The presenters reach the server through the store's actions (`br.com.wdc.store.api`), each one a REST call written from its contract: `StoreTeaVMApplication` runs them through an `HttpActionRunner` over `FetchApiTransport` (asynchronous `XMLHttpRequest` through TeaVM coroutines), at `<apiBaseUrl>/api`, which sends the session's token, the application's `X-Client-Id` and, on a write, its `X-Request-Id`. The browser holds no repository and no transaction: a write is one action, recorded in one transaction on the server, which also decides what the user may do ([ADR 0041](../../../../docs/adr/0041-presenters-reach-the-server-through-actions.md)). The sign-in is SCRAM-SHA-256 (`Scram`, run by the presentation's `UserSession`), with `BrowserCryptoProvider` (MD5 in JavaScript; SHA-256 and HMAC-SHA256 in Java compiled by TeaVM); the session renews its access token once when the server refuses it as expired.
 
 Client storage: `BrowserSessionStorage` (session scope), `BrowserLocalStorage` (persistent scope) and `EncryptedLocalStorage` (the persistent scope's `secure()` view: AES-GCM with a non-extractable key kept in IndexedDB, entries under the `<shellId>:sec.` prefix and kept out of the plain scope).
 

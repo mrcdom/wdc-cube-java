@@ -2,8 +2,8 @@ package br.com.wdc.store.test.util;
 
 import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.session.SessionStructs.SignedIn;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
+import br.com.wdc.framework.api.session.UserSession;
 
 /**
  * A signed-in client of the store's actions: in a {@link TestEnvironment} in REST mode, each action it calls goes over
@@ -12,7 +12,7 @@ import br.com.wdc.store.presentation.StoreSession;
  * @param session  the session, to call the actions with
  * @param signedIn what the sign-in answered
  */
-public record RestSession(StoreSession session, SignedIn signedIn) {
+public record RestSession(UserSession session, SignedIn signedIn) {
 
     /** Signs in — the seed's passwords are the logins. */
     public static RestSession signIn(String userName) {
@@ -21,7 +21,7 @@ public record RestSession(StoreSession session, SignedIn signedIn) {
 
     /** Signs in with SCRAM-SHA-256: the password does not leave the client. */
     public static RestSession signIn(String userName, String password) {
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         var signedIn = session.signIn(userName, password);
         return new RestSession(session, signedIn);
     }

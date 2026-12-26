@@ -15,6 +15,9 @@ import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultConfiguration;
 import org.jooq.impl.DefaultConnectionProvider;
 
+import br.com.wdc.framework.auth.AuthSettings;
+import br.com.wdc.framework.auth.AuthenticationServiceImpl;
+import br.com.wdc.framework.auth.SessionEvents;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.jooq.DataGuardListener;
@@ -30,9 +33,8 @@ import br.com.wdc.store.persistence.impl.repository.ProductRepositoryImpl;
 import br.com.wdc.store.persistence.impl.repository.PurchaseItemRepositoryImpl;
 import br.com.wdc.store.persistence.impl.repository.PurchaseRepositoryImpl;
 import br.com.wdc.store.persistence.impl.repository.UserRepositoryImpl;
-import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
-import br.com.wdc.store.persistence.impl.security.LoginThrottle;
-import br.com.wdc.store.persistence.impl.security.SessionEvents;
+import br.com.wdc.store.persistence.impl.security.StoreAuthUsers;
+import br.com.wdc.store.persistence.impl.security.StoreSecurityMeters;
 
 public class StoreRepositoryBootstrap {
 
@@ -141,6 +143,16 @@ public class StoreRepositoryBootstrap {
      *
      * @param jwtSecret secret for JWT signing
      */
+    /**
+     * What sign-in and sessions run on: the store's users and module, its meters, and how long a refresh token renews
+     * ({@code [security] refreshTokenTtlDays}).
+     */
+    public static AuthSettings authSettings(String jwtSecret) {
+        return new AuthSettings(new StoreAuthUsers(), jwtSecret, StoreDSLContext::current)
+                .withRefreshTokenTtl(Duration.ofDays(StoreConfig.getRefreshTokenTtlDays()))
+                .withMeters(new StoreSecurityMeters());
+    }
+
     public static void initializeSecurity(String jwtSecret, Defer cleanUp) {
         initializeSecurity(jwtSecret, SessionEvents.NONE, cleanUp);
     }
@@ -150,9 +162,8 @@ public class StoreRepositoryBootstrap {
      * here, and this one of theirs.
      */
     public static void initializeSecurity(String jwtSecret, SessionEvents events, Defer cleanUp) {
-        var rawUserRepo = UserRepository.BEAN.get();
-        AuthenticationService.BEAN.set(new AuthenticationServiceImpl(rawUserRepo, jwtSecret,
-                Duration.ofDays(StoreConfig.getRefreshTokenTtlDays()), events, new LoginThrottle()));
+        AuthenticationService.BEAN.set(new AuthenticationServiceImpl(authSettings(jwtSecret)
+                .withEvents(events)));
         cleanUp.push(() -> AuthenticationService.BEAN.set(null));
     }
 

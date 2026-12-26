@@ -21,7 +21,7 @@ import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.i18n.StoreMessages;
 import br.com.wdc.store.presentation.StorageKeys;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.presentation.presenter.RootKeys;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
@@ -291,7 +291,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
     @Test
     public void aReceipt_keepsTheIdsOfItsItems_inOrder() {
-        var admin = new StoreSession(TestEnvironment::actions);
+        var admin = new UserSession(TestEnvironment::actions);
         admin.signIn("admin", "admin");
         var receipt = admin.actions().run(new ReceiptQuery()
                 .withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
@@ -311,7 +311,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
     public void aZeroQuantityAtCheckout_isRefused_andWritesNothing() {
         var before = PurchaseRepository.BEAN.get()
                 .count(new PurchaseCriteria());
-        var admin = new StoreSession(TestEnvironment::actions);
+        var admin = new UserSession(TestEnvironment::actions);
         admin.signIn("admin", "admin");
 
         var failure = Assert.assertThrows(ApiException.class, () -> admin.actions().run(new PurchaseCreate()
@@ -326,7 +326,7 @@ public class StoreWorkflowTest extends BasePresentationTest {
 
     @Test
     public void aLineWithoutItsProduct_isARequestMalformed_inTheProcessToo() {
-        var admin = new StoreSession(TestEnvironment::actions);
+        var admin = new UserSession(TestEnvironment::actions);
         admin.signIn("admin", "admin");
 
         var failure = Assert.assertThrows(ApiException.class, () -> admin.actions().run(new PurchaseCreate()

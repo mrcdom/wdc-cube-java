@@ -17,7 +17,9 @@ graph TD
     jooq["jooq<br/><small>JOOQ query builder + JSON projection</small>"]
     api["api<br/><small>The actions' contract, SCRAM (compiles to TeaVM)</small>"]
     apiServer["api.server<br/><small>Runs the actions on the server</small>"]
+    auth["auth<br/><small>Sign-in and sessions on the server</small>"]
     cube["cube<br/><small>Cube MVP engine (presenters, scopes, navigation)</small>"]
+    cubeSession["cube.session<br/><small>An application with a signed-in user</small>"]
     cubeRemote["cube.remote<br/><small>Remote protocol (backend + bridges)</small>"]
 
     fw --> deps
@@ -27,7 +29,9 @@ graph TD
     fw --> jooq
     fw --> api
     fw --> apiServer
+    fw --> auth
     fw --> cube
+    fw --> cubeSession
     fw --> cubeRemote
     domain --> commons
     domain --> api
@@ -36,7 +40,11 @@ graph TD
     api --> commons
     apiServer --> api
     apiServer --> domain
+    auth --> apiServer
+    auth --> persistence
     cube --> commons
+    cubeSession --> cube
+    cubeSession --> api
     cubeRemote --> cube
 ```
 
@@ -48,9 +56,11 @@ graph TD
 | [`persistence`](br.com.wdc.framework.persistence/) | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`/`TransactionScope` (JTA or plain JDBC) |
 | [`jooq`](br.com.wdc.framework.jooq/) | Declarative query builder over JOOQ with JSON projection and multi-database dialects |
 | [`migration`](br.com.wdc.framework.migration/) | Schema migrations: `Migration` (a name and its steps), `MigrationRunner` (each step once, recorded with it in one transaction; on PostgreSQL one instance at a time), `MigrationLog` (`EN_MIGRATION_LOG` unless named) |
-| [`api`](br.com.wdc.framework.api/) | The contract of an application's actions — what its presenters ask of the server: `ApiAction` and its `ActionContract` (method, route, typed parameters, body, answer, errors: what the route table, the checks at start and the OpenAPI document read), `ActionRunner` and its REST implementation `HttpActionRunner` (over a `SessionTransport` that sends the token, renews it once, names the client and each write, and tells the client's language and time zone: `Accept-Language`, `X-Time-Zone`), `ApiSession`, `ApiError`/`ApiException`, `Api.Error`, `ApiReply`/`ApiTiming` (what a call got back, which each contract makes into its `Outcome`), `JsonCodec`/`Codecs`; the SCRAM sign-in both sides run (`Scram`, `ScramVerifier`, `CryptoProvider`); no reflection, so it compiles to TeaVM |
+| [`api`](br.com.wdc.framework.api/) | The contract of an application's actions — what its presenters ask of the server: `ApiAction` and its `ActionContract` (method, route, typed parameters, body, answer, errors: what the route table, the checks at start and the OpenAPI document read), `ActionRunner` and its REST implementation `HttpActionRunner` (over a `SessionTransport` that sends the token, renews it once, names the client and each write, and tells the client's language and time zone: `Accept-Language`, `X-Time-Zone`), `ApiSession`, the session actions and the client session that signs in, renews and resumes (`api.session`: `SessionApi.ALL`, `UserSession`), `ApiError`/`ApiException`, `Api.Error`, `ApiReply`/`ApiTiming` (what a call got back, which each contract makes into its `Outcome`), `JsonCodec`/`Codecs`; the SCRAM sign-in both sides run (`Scram`, `ScramVerifier`, `CryptoProvider`); no reflection, so it compiles to TeaVM |
 | [`api.server`](br.com.wdc.framework.api.server/) | Runs the actions on the server: `ApiRegistry` (one implementation per contract, `requireExactly` at start), `LocalActionRunner` (runs an action in the process, through the `ApiInvoker`, with the address its application gives), `ApiInvoker` (the user, the transaction of a write, the errors, and `ApiLocales`, the languages and the default zone the server reads the client's against: `ApiContext.language()`, `zone()`, `clock()`), `ApiDispatcher` (neutral HTTP, a write carried out once per `X-Request-Id` and requester), `JavalinApiRoutes` and `ClientAddress` (`ctx.ip()` the client's, behind a trusted proxy; Javalin optional), `OpenApiWriter` |
+| [`auth`](br.com.wdc.framework.auth/) | Sign-in and sessions on the server: `AuthenticationServiceImpl` over an `AuthSettings` (the application's `AuthUsers`, the JWT secret, its `DSLContext`; the table names, `AuthTables`; the refresh window; the notices between instances, `SessionEvents`; the meters, `AuthMeters`; the waits after failed sign-ins, `LoginThrottle.Policy`), the session actions' implementations (`SessionApiImpls.register`, with the per-address limit), and the migration of the four tables (`AuthTables.migration`, PostgreSQL and H2) |
 | [`cube`](br.com.wdc.framework.cube/) | Cube MVP pattern engine — hierarchical presenters, scopes, slots, intent-based navigation, the client's language and time zone and a clock tests can fix (`clientLocale()`, `clock()`); no view concept (drawing a scope is up to each rendering technology) |
+| [`cube.session`](br.com.wdc.framework.cube.session/) | `SessionApplication`: a cube application with a signed-in user, its `UserSession`, the persistent token in the client's secure storage, and the cycle of a session (`startSession`, `resumeSession`, `undoSignIn`, `endSession`, `sessionLost`) with its hooks (`sessionStarted`, `sessionEnded`, `userRenewed`); compiles to TeaVM |
 | [`cube.remote`](br.com.wdc.framework.cube.remote/) | Remote communication protocol — server (Javalin/WebSocket) and bridges for the clients (Java, React, TeaVM, Flutter) |
 | [`codegen`](br.com.wdc.framework.codegen/) | The generators an application runs from its scripts: `GenerateViewContract`, `GenerateMessages` (plural and select included), `GenerateDesignTokens` (modes included), `GenerateOpenApi`, `GenerateJooqSchema` (PostgreSQL or H2), each over a `Config`, answering `GeneratedFiles` (`write()`, `assertFresh()` for the guard tests); `ScopeChecks`, `PlaceKeysCheck`; JVM only |
 
@@ -102,7 +112,9 @@ The modules are published as `io.github.mrcdom.wdc.java:framework-*` (namespace 
 | `br.com.wdc.framework.migration` | `framework-migration` |
 | `br.com.wdc.framework.api` | `framework-api` |
 | `br.com.wdc.framework.api.server` | `framework-api-server` |
+| `br.com.wdc.framework.auth` | `framework-auth` |
 | `br.com.wdc.framework.cube` | `framework-cube` |
+| `br.com.wdc.framework.cube.session` | `framework-cube-session` |
 | `br.com.wdc.framework.cube.remote/remote.backend` | `framework-cube-remote-backend` |
 | `br.com.wdc.framework.cube.remote/remote.backend.javalin` | `framework-cube-remote-backend-javalin` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.java` | `framework-cube-remote-bridge-java` |

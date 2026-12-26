@@ -9,7 +9,7 @@ import org.jooq.DSLContext;
 import org.jooq.impl.SQLDataType;
 
 import br.com.wdc.framework.migration.Migration;
-import br.com.wdc.store.domain.user.LoginKey;
+import br.com.wdc.framework.domain.security.LoginKey;
 
 /**
  * The login's key is twice as wide as the login ({@code EN_USER.USERNAME_KEY}, 510): lower case can be longer than
