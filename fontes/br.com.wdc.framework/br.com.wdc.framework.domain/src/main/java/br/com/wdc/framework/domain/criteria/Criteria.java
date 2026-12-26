@@ -45,9 +45,9 @@ public interface Criteria {
      *
      * <p>
      * <b>The groups are for code on the server</b> — the data policy uses them to restrict the rows a role reaches —
-     * and do not travel: the codecs refuse them on both sides of the wire ({@code CriterionCodec.refuseAnyOf}). A
-     * disjunction chosen by the client would be any tree of {@code OR}s over any columns; what a client needs, a term
-     * searched in several columns, is a criteria field of its own, translated by the repository.
+     * and criteria do not travel: a client asks through an action, whose request carries the values the server makes
+     * the criteria from. A disjunction chosen by the client would be any tree of {@code OR}s over any columns; what a
+     * client needs, a term searched in several columns, is a criteria field of its own, translated by the repository.
      * </p>
      */
     List<? extends Criteria> anyOf();

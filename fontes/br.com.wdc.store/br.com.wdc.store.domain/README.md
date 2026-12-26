@@ -1,8 +1,8 @@
 # br.com.wdc.store.domain
 
-The **pure domain** module of the WDC Store application. It defines the entities, repository contracts, query criteria, codecs, the roles and the configuration holders — with no dependency on persistence or presentation frameworks. It is a server-only module: the presenters reach it through the actions (`br.com.wdc.store.api`), whose implementations (`br.com.wdc.store.api.impl`) are its consumers.
+The **pure domain** module of the WDC Store application. It defines the entities, repository contracts, query criteria, the roles and the configuration holders — with no dependency on persistence or presentation frameworks. It is a server-only module: the presenters reach it through the actions (`br.com.wdc.store.api`), whose implementations (`br.com.wdc.store.api.impl`) are its consumers.
 
-The generic abstractions it builds on live in `br.com.wdc.framework.domain` (`framework-domain`): `Repository`, `Page`, `ModelCodec`, `Criteria`/`Criterion`, `Projection*`, the base exceptions (`BusinessException`, `AccessDeniedException`, `OfflineException`, ...), `AppConfig`, `TransactionService` and the security contracts (`SecurityContext`, `AuthenticationService`, `PasswordUtil`).
+The generic abstractions it builds on live in `br.com.wdc.framework.domain` (`framework-domain`): `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, the base exceptions (`BusinessException`, `AccessDeniedException`, `OfflineException`, ...), `AppConfig`, `TransactionService` and the security contracts (`SecurityContext`, `AuthenticationService`, `PasswordUtil`).
 
 ## Structure
 
@@ -17,32 +17,28 @@ graph TD
     root --> product["product/"]
     product --> Product["Product"]
     product --> ProductCrit["ProductCriteria"]
-    product --> ProductCodec["ProductCodec"]
     product --> ProductRepo["ProductRepository"]
 
     root --> user["user/"]
     user --> User["User"]
     user --> UserCrit["UserCriteria"]
-    user --> UserCodec["UserCodec"]
     user --> UserRepo["UserRepository"]
 
     root --> purchase["purchase/"]
     purchase --> Purchase["Purchase"]
     purchase --> PurchaseCrit["PurchaseCriteria"]
-    purchase --> PurchaseCodec["PurchaseCodec"]
     purchase --> PurchaseRepo["PurchaseRepository"]
 
     root --> purchaseitem["purchaseitem/"]
     purchaseitem --> PurchaseItem["PurchaseItem"]
     purchaseitem --> PurchaseItemCrit["PurchaseItemCriteria"]
-    purchaseitem --> PurchaseItemCodec["PurchaseItemCodec"]
     purchaseitem --> PurchaseItemRepo["PurchaseItemRepository"]
 
     root --> security["security/"]
     security --> Role["Role (ADMIN, CUSTOMER, MANAGER)"]
 ```
 
-A new entity gets its own package with the complete set (`Xxx`, `XxxCriteria`, `XxxCodec`, `XxxRepository`).
+A new entity gets its own package with the complete set (`Xxx`, `XxxCriteria`, `XxxRepository`). Entities and criteria stay on the server, so they have no codec: an action's request and answer are records with their own `JsonCodec` ([ADR 0109](../../../docs/adr/0109-entities-and-criteria-have-no-codec.md)).
 
 ## Principles
 
@@ -124,10 +120,6 @@ var page = ProductRepository.BEAN.get().fetch(criteria, 0, 20);
 ## Projection
 
 A projection is an entity instance whose non-null fields mark the columns to load. `ProjectionValues` (framework) provides sentinel values for each type; each repository's `newProjection()` returns the projection of all shallow fields.
-
-## Codecs
-
-`XxxCodec` implements `ModelCodec<Xxx, XxxCriteria>`: streaming serialization of entities (full, projected, graph-tracked) and criteria over `ExtensibleObjectOutput`/`ExtensibleObjectInput`, with no reflection — the same code runs on the JVM and under TeaVM.
 
 ## Configuration and transactions
 
