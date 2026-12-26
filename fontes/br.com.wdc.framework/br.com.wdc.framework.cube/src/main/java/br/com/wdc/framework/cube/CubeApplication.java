@@ -539,11 +539,13 @@ public abstract class CubeApplication {
 	/**
 	 * Asks for the content of a file the user chose — at most {@code limit} bytes, or the first {@code limit} with
 	 * {@code head} — and answers the call that waits for it; a file read whole is forgotten. By default, from the files
-	 * a local view kept ({@link #keepClientFile}); a remote host asks its client.
+	 * a local view kept ({@link #keepClientFile}); a remote host asks its client. A file kept here is read here, with a
+	 * host or without one.
 	 */
 	protected ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
 		var installed = this.host;
-		if (installed != null) {
+		if (installed != null && !this.keptFiles.containsKey(file.id())) {
+			// a file kept here is read here, host or not
 			return installed.requestClientFile(file, limit, head);
 		}
 		return () -> {

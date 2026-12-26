@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Framework cube test — what a test of presenters needs, with no view and no server: a host that holds the calls off
+	the turn of the actions and records the history, the views by scope, and the dialogs answered as a user would.
+	For the test scope of an application.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>io.github.mrcdom.wdc.java</groupId>
+		<artifactId>framework-parent</artifactId>
+		<version>2.0.0</version>
+		<relativePath>../pom.xml</relativePath>
+	</parent>
+
+	<artifactId>framework-cube-test</artifactId>
+	<name>framework-cube-test</name>
+	<description>Test support for presenters: a host that holds the calls off the turn and records the history, views by scope, dialogs</description>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>io.github.mrcdom.wdc.java</groupId>
+				<artifactId>framework-dependencies</artifactId>
+				<version>${project.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<dependencies>
+		<dependency>
+			<groupId>io.github.mrcdom.wdc.java</groupId>
+			<artifactId>framework-cube</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+</project>
