@@ -27,7 +27,9 @@ import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
+import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.ChosenFile;
+import br.com.wdc.framework.cube.ClientHost;
 import br.com.wdc.framework.cube.ClientInputException;
 import br.com.wdc.framework.cube.Download;
 import br.com.wdc.framework.cube.CubeApplication;
@@ -207,6 +209,57 @@ public class RemoteApplicationSupport {
         this.browserPresenter = new RemoteBrowserPresenter(owner);
         this.putView(this.browserPresenter.getView());
         this.browserPresenter.scope().changed();
+    }
+
+    /**
+     * The client as its application's hooks see it ({@link CubeApplication#useHost}): the loads on virtual threads, the
+     * files and the ciphered values from this connection, what the browser keeps, the address and the client's network
+     * address.
+     */
+    public ClientHost clientHost() {
+        return new ClientHost() {
+            @Override
+            public void startOffTurn(Runnable call) {
+                Thread.ofVirtual()
+                        .name("remote-delivery")
+                        .start(call);
+            }
+
+            @Override
+            public ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
+                return RemoteApplicationSupport.this.requestClientFile(file, limit, head);
+            }
+
+            @Override
+            public void deliveriesSettled() {
+                RemoteApplicationSupport.this.deliveriesSettled();
+            }
+
+            @Override
+            public String decipherClientValue(String b64Text) {
+                return getDataSecurity().b64Decipher(b64Text);
+            }
+
+            @Override
+            public ClientStorage sessionStore() {
+                return getClientStorage().session();
+            }
+
+            @Override
+            public ClientStorage persistentStore() {
+                return getClientStorage().persistent();
+            }
+
+            @Override
+            public void updateHistory() {
+                RemoteApplicationSupport.this.updateHistory();
+            }
+
+            @Override
+            public String clientAddress() {
+                return getClientAddress();
+            }
+        };
     }
 
     // :: Identity

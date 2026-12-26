@@ -24,7 +24,6 @@ import com.google.gson.JsonParser;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.test.util.ActionIntercepts;
@@ -59,9 +58,9 @@ public class RemoteDeliveriesTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        var registry = new RemoteApplicationRegistry<>(security, StoreApplicationImpl::createApp);
-        StoreApplicationImpl.initialize(registry, (session, clientAddress, locale) -> INTERCEPTS.overTheEnvironment()
-                .apply(session));
+        var registry = StoreApplicationImpl.initialize(security, (session, clientAddress, locale) -> INTERCEPTS.overTheEnvironment()
+                .apply(session))
+                .registry();
         var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(CLEAN_UP);
         javalin = Javalin.create(module::configure)

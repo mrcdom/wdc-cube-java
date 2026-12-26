@@ -1,17 +1,8 @@
 package br.com.wdc.store.view.remote.host;
 
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-
 /**
- * The key that signs the remote view's session ids and addresses (the key of the remote host's
- * {@code RemoteAppSecurity}), derived from the JWT secret: every instance with the same configuration signs with the
- * same key, so a page served by one instance and its socket on another accept each other's session id. HMAC-SHA256 of
- * a label of its own under the secret, so this key reveals nothing about the secret, and no other key derived from it
- * is this one. Changing the secret changes it too.
+ * The key that signs the store's remote view session ids and addresses: the framework's
+ * ({@link br.com.wdc.framework.cube.remote.RemoteSigningKey}) under the store's label, derived from the JWT secret.
  */
 public final class RemoteSigningKey {
 
@@ -21,14 +12,16 @@ public final class RemoteSigningKey {
         super();
     }
 
-    /** 32 bytes, the same for the same {@code jwtSecret}. */
+    /**
+     * 32 bytes, the same for the same {@code jwtSecret}.
+     *
+     * @throws IllegalStateException without a secret: the remote host's signing key derives from it
+     */
     public static byte[] from(String jwtSecret) {
         try {
-            var mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return mac.doFinal(LABEL.getBytes(StandardCharsets.UTF_8));
-        } catch (GeneralSecurityException e) {
-            throw new AssertionError("HmacSHA256 not available", e);
+            return br.com.wdc.framework.cube.remote.RemoteSigningKey.from(jwtSecret, LABEL);
+        } catch (IllegalStateException missing) {
+            throw new IllegalStateException("The remote host needs security.jwt.secret: its signing key derives from it");
         }
     }
 }
