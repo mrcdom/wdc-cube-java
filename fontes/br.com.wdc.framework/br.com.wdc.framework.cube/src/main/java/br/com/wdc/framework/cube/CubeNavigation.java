@@ -83,6 +83,8 @@ final class CubeNavigation<T extends CubeApplication> {
             }
 
             this.targetPlace = target;
+            // the intent names where the navigation goes, for every step: each presenter knows its own place
+            targetIntent.setPlace(target);
             var steps = target.getPath();
 
             var result = true;
@@ -91,8 +93,6 @@ final class CubeNavigation<T extends CubeApplication> {
             for (int i = 0, iLast = steps.size() - 1; i <= iLast; i++) {
                 var place = steps.get(i);
                 var deepest = i == iLast;
-
-                targetIntent.setPlace(place);
 
                 var holder = new PresenterHolder();
                 holder.id = place.getId();
