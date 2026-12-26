@@ -967,16 +967,20 @@ public abstract class CubeApplication {
 
 	/**
 	 * What the client tells of its language and time zone (each value it leaves out is kept): when it changes,
-	 * {@link #clientLocaleChanged} runs, as an action of the application.
+	 * {@link #clientLocaleChanged} runs. The comparison, the change and the notice are one action of the application:
+	 * an action in progress sees the language it started with, and two callers at once each see the other's value.
 	 */
 	public void setClientLocale(ClientLocale told) {
-		var previous = this.clientLocale;
-		var next = Objects.requireNonNull(told, "told").or(previous);
-		if (next.equals(previous)) {
-			return;
-		}
-		this.clientLocale = next;
-		this.runAction(() -> this.clientLocaleChanged(previous));
+		Objects.requireNonNull(told, "told");
+		this.runAction(() -> {
+			var previous = this.clientLocale;
+			var next = told.or(previous);
+			if (next.equals(previous)) {
+				return;
+			}
+			this.clientLocale = next;
+			this.clientLocaleChanged(previous);
+		});
 	}
 
 	/** The client's language or time zone changed from {@code previous}: by default nothing happens. */
