@@ -18,9 +18,8 @@ A navigation walks the path from the root down to its target, and hands each pre
 ```java
 // the guard's applyParameters
 if (!signedIn) {
-    var next = intent.getPlace() == StoreKeys.PLACE ? null : intent.toString();
     new SignInKeys(this.app)
-            .withNext(next)
+            .withNext(intent.toString())
             .flipReplacing();
     return false;
 }

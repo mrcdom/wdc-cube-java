@@ -2,7 +2,6 @@ package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -67,9 +66,8 @@ public class NavigationTargetTest {
             if (app.signedIn) {
                 return true;
             }
-            var next = intent.getPlace() == Tree.STORE ? null : intent.toString();
             var signIn = new CubeIntent();
-            signIn.setParameter("next", next);
+            signIn.setParameter("next", intent.toString());
             app.flip(Tree.SIGN_IN, signIn);
             return false;
         }
@@ -131,12 +129,16 @@ public class NavigationTargetTest {
     }
 
     @Test
-    public void theGuardsOwnPlaceIsNoAddressToComeBackTo() {
+    public void theGuardsOwnPlace_isAnAddressLikeAnyOther() {
         var app = new App();
 
         app.flip("store");
 
-        assertNull(signIn(app).next);
+        assertEquals("store", signIn(app).next);
+
+        app.signedIn = true;
+        assertTrue(app.flip(signIn(app).next));
+        assertSame(Tree.STORE, app.getLastPlace());
     }
 
     @Test
