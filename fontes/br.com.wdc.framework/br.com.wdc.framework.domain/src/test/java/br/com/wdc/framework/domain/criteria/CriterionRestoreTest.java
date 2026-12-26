@@ -1,7 +1,6 @@
 package br.com.wdc.framework.domain.criteria;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -10,11 +9,10 @@ import java.util.List;
 
 import org.junit.Test;
 
-import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 
-/** A criterion as it arrives from the wire: what does not hold together is refused, never dropped. */
-public class CriterionWireTest {
+/** A criterion restored from its operator and values: what does not hold together is refused, never dropped. */
+public class CriterionRestoreTest {
 
     private static ComparableCriterion<Object, Long> id() {
         return new ComparableCriterion<>(null, "id");
@@ -22,10 +20,6 @@ public class CriterionWireTest {
 
     private static TextCriterion<Object> name() {
         return new TextCriterion<>(null, "name");
-    }
-
-    private static <T> void read(String json, Criterion<?, T> criterion, CriterionCodec.ValueReader<T> reader) {
-        CriterionCodec.read(new JsonStreamReader(json), criterion, reader);
     }
 
     // :: restore
@@ -64,64 +58,6 @@ public class CriterionWireTest {
         var text = name();
         text.restore(Operator.LIKE, List.of("a%"));
         assertTrue(text.isSet());
-    }
-
-    // :: read
-
-    @Test
-    public void read_refusesAValueThatDoesNotRead() {
-        assertThrows(InvalidRequestException.class,
-                () -> read("{\"p\":[{\"o\":\"NE\",\"v\":[\"\"]}]}", id(), CriterionCodec.LONG_IN));
-        assertThrows(InvalidRequestException.class, () -> read("\"\"", id(), CriterionCodec.LONG_IN));
-        assertThrows(InvalidRequestException.class,
-                () -> read("{\"p\":[{\"o\":\"EQ\",\"v\":[\"one\"]}]}", id(), CriterionCodec.LONG_IN));
-        assertThrows(InvalidRequestException.class,
-                () -> read("{\"p\":[{\"o\":\"GE\",\"v\":[\"yesterday\"]}]}",
-                        new ComparableCriterion<Object, java.time.OffsetDateTime>(null, "when"), CriterionCodec.ODT_IN));
-    }
-
-    @Test
-    public void read_takesTheJsonNullAsANullOperand() {
-        var criterion = id();
-        read("{\"p\":[{\"o\":\"EQ\",\"v\":[null]}]}", criterion, CriterionCodec.LONG_IN);
-
-        assertEquals(1, criterion.predicates().size());
-        assertEquals(null, criterion.predicates().get(0).value());
-    }
-
-    @Test
-    public void read_aBareNull_addsNoRequest() {
-        var criterion = id();
-        read("null", criterion, CriterionCodec.LONG_IN);
-
-        assertFalse(criterion.isSet());
-    }
-
-    @Test
-    public void read_refusesARequestThatDoesNotHoldTogether() {
-        assertThrows(InvalidRequestException.class,
-                () -> read("{\"p\":[{\"o\":\"EQ\"}]}", id(), CriterionCodec.LONG_IN));
-        assertThrows(InvalidRequestException.class,
-                () -> read("{\"p\":[{\"o\":\"LIKE\",\"v\":[1]}]}", id(), CriterionCodec.LONG_IN));
-    }
-
-    // :: slice numbers
-
-    private static int slice(String json) {
-        return CriterionCodec.readSliceNumber(new JsonStreamReader(json), "limit");
-    }
-
-    @Test
-    public void readSliceNumber_takesANonNegativeJsonInteger() {
-        assertEquals(0, slice("0"));
-        assertEquals(25, slice("25"));
-    }
-
-    @Test
-    public void readSliceNumber_refusesWhatIsNotOne() {
-        for (var json : List.of("null", "\"10\"", "true", "2.5", "-1", "{}")) {
-            assertThrows(json, InvalidRequestException.class, () -> slice(json));
-        }
     }
 
     // :: literal text searches

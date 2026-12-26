@@ -22,7 +22,7 @@ A practical guide for developers who build on the framework: how to authenticate
 | Who the requester is | `SecurityContext` (user id, name, **role names**), resolved by `ApiInvoker` for each call of an action | The `ApiAuthenticator` that resolves an access token to its user (WDC Store's calls `AuthenticationService.resolveToken`) |
 | Logging in | `Scram`/`ScramVerifier` (SCRAM-SHA-256), `PasswordUtil`, `CryptoProvider` (`framework-api`, both sides); `PasswordVerifiers` (`framework-api`, the server); the `AuthenticationService` contract (`framework-domain`) | The implementation: users, sessions, tokens, limits on guessing; the sign-in actions |
 | Who may take each action | `markPublic()` in the action's contract, `ApiContext.requireUser()`, `ApiException` with your `ApiError` items; a session required before the request is read | The rule of each action, in its implementation |
-| Disjunctions in queries | `Criteria.anyOf`, `CriterionTranslator.anyOf` / `translateAny`, `CriterionCodec.refuseAnyOf` | One line in each repository and each codec |
+| Disjunctions in queries | `Criteria.anyOf`, `CriterionTranslator.anyOf` / `translateAny` | One line in each repository |
 | Remote presentation channel | Signed session ids, handshake, encryption of sensitive values, signed navigation | Production keys, TLS, and scoping the ids your presenters receive |
 
 ---
@@ -222,29 +222,16 @@ Run the action in the process and over REST, with a real sign-in per test user �
 
 ## 4. Criteria: alternative groups and searches
 
-Every `Criteria` has **alternative groups**, `anyOf()`: the criteria matches when its own fields match **and** at least one group does — what server code uses to restrict rows by several scopes ("my rows, or my store's"). Your code supports them in two places:
+Every `Criteria` has **alternative groups**, `anyOf()`: the criteria matches when its own fields match **and** at least one group does — what server code uses to restrict rows by several scopes ("my rows, or my store's"). Translate them in each repository's `ApplyConditions`, with the same `apply`:
 
 ```java
-// In each repository's ApplyConditions — translate the groups with the same apply
 return CriterionTranslator.and(Arrays.asList(
         CriterionTranslator.translate(enProduct.ID, criteria.productId()),
         CriterionTranslator.translate(enProduct.NAME, criteria.name()),
         CriterionTranslator.anyOf(criteria.anyOf(), this::apply)));
-
-// In each codec — the groups are server-side only, and refused on the wire
-public void writeCriteriaFields(ExtensibleObjectOutput out, ProductCriteria criteria) {
-    CriterionCodec.refuseAnyOf(criteria);
-    ...
-}
-public boolean readCriteriaField(ExtensibleObjectInput in, String fieldName, ProductCriteria criteria) {
-    switch (fieldName) {
-        case CriterionCodec.ANY_OF -> throw CriterionCodec.anyOfDoesNotTravel();
-        ...
-    }
-}
 ```
 
-Groups do not travel because a client free to send any tree of `OR`s over any columns eventually sends the query no index supports. When a client needs a **search** — a term in the name, the code or the document — add a criteria field for it, and let the repository choose the columns:
+Criteria do not travel: an action's implementation makes them on the server from its request. A client free to send any tree of `OR`s over any columns eventually sends the query no index supports. When a client needs a **search** — a term in the name, the code or the document — add a criteria field for it, and let the repository choose the columns:
 
 ```java
 // a "term" criteria field, searched in the name and the description

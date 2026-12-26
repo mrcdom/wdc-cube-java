@@ -19,7 +19,7 @@ graph TD
     root --> PlaceKeys["PlaceKeysTest.java<br/><small>Place keys and intents</small>"]
     root --> CartRestore["CartRestoreTest.java (7)<br/><small>Cart kept in the session scope and restored on reload</small>"]
     root --> RoleTestN["RoleTest.java (3)<br/><small>Parsing the roles</small>"]
-    root --> Wire["EntityGraphRecursionTest, RelationKeyProjectionTest,<br/>OpenApiSpecTest, OpenApiPathsServedTest,<br/>ApiErrorTextsTest, UnreadRequestBodyTest<br/><small>Codecs, projections, the API's contract and its error texts</small>"]
+    root --> Wire["RelationKeyProjectionTest,<br/>OpenApiSpecTest, OpenApiPathsServedTest,<br/>ApiErrorTextsTest, UnreadRequestBodyTest<br/><small>Projections, the API's contract and its error texts</small>"]
     root --> Tx["TransactionServiceJtaTest,<br/>AfterCommitTest, IdempotentWritesRestTest<br/><small>Transactions (JTA, after the commit); a write once per call</small>"]
     root --> SignIn["LoginSecurityRestTest, LoginThrottleTest,<br/>PasswordMigrationTest, SessionsAcrossInstancesTest,<br/>SessionRenewalRestTest, AuthAddressLimitRestTest,<br/>RemoteViewFollowsTheUserTest, api.impl.session.AddressRateLimitTest<br/><small>SCRAM sign-in, limits, sessions in the database across instances, a remote view following its user</small>"]
     root --> Images["ProductImageRestTest, ProductImageChangesTest<br/><small>Product images over REST; changes told after the commit</small>"]

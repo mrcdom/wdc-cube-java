@@ -6,7 +6,8 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.commons.util.HasCriteria;
 import br.com.wdc.framework.commons.util.HasSlice;
-import br.com.wdc.framework.domain.criteria.CriterionCodec;
+import br.com.wdc.framework.commons.serialization.SerializationToken;
+import br.com.wdc.framework.domain.exception.InvalidRequestException;
 
 /**
  * How a <b>projected collection</b> of a 1:N relation travels.
@@ -107,13 +108,13 @@ public final class ProjectionCollectionCodec {
 
     /** Whether the field's current value is a projected collection (object) rather than a list of results (array). */
     public static boolean isProjectionEnvelope(ExtensibleObjectInput in) {
-        return in.peek() == br.com.wdc.framework.commons.serialization.SerializationToken.BEGIN_OBJECT;
+        return in.peek() == SerializationToken.BEGIN_OBJECT;
     }
 
     /**
      * Reads the envelope and returns the ready projection collection — shape, criteria and slice rehydrated.
      *
-     * @throws br.com.wdc.framework.domain.exception.InvalidRequestException if {@code limit} or {@code offset} is not a
+     * @throws InvalidRequestException if {@code limit} or {@code offset} is not a
      *         non-negative JSON integer — negative, it reached the database as a {@code FETCH -1}
      */
     public static <E> ProjectionList<E> read(ExtensibleObjectInput in, ShapeReader<E> shapeReader,
@@ -129,8 +130,8 @@ public final class ProjectionCollectionCodec {
             switch (in.nextName()) {
             case "shape" -> shape = shapeReader.read(in);
             case "where" -> criteria = criteriaReader.read(in);
-            case "limit" -> limit = CriterionCodec.readSliceNumber(in, "limit");
-            case "offset" -> offset = CriterionCodec.readSliceNumber(in, "offset");
+            case "limit" -> limit = readSliceNumber(in, "limit");
+            case "offset" -> offset = readSliceNumber(in, "offset");
             default -> in.skipValue();
             }
         }
@@ -144,5 +145,33 @@ public final class ProjectionCollectionCodec {
             list.withOffset(offset);
         }
         return list;
+    }
+
+    /**
+     * Reads a slice number of a request ({@code limit}, {@code offset}, {@code page}, {@code pageSize}): a JSON
+     * integer, not negative.
+     *
+     * <p>
+     * Anything else — {@code null}, text ({@code "10"}), a boolean, a fraction, a negative number — is refused instead
+     * of interpreted: read leniently, {@code null} became 0 (no limit) and a negative number reached the database as a
+     * {@code FETCH -1}. A number that is not given is simply not read.
+     * </p>
+     *
+     * @throws InvalidRequestException if the value is not a non-negative JSON integer
+     */
+    public static int readSliceNumber(ExtensibleObjectInput in, String name) {
+        if (in.peek() != SerializationToken.NUMBER) {
+            throw new InvalidRequestException("'" + name + "' must be an integer");
+        }
+        int value;
+        try {
+            value = in.nextInt();
+        } catch (NumberFormatException e) {
+            throw new InvalidRequestException("'" + name + "' must be an integer");
+        }
+        if (value < 0) {
+            throw new InvalidRequestException("'" + name + "' must not be negative");
+        }
+        return value;
     }
 }
