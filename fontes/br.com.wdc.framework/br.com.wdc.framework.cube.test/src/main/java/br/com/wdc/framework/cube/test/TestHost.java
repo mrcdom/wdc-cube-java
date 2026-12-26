@@ -1,0 +1,206 @@
+package br.com.wdc.framework.cube.test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+import br.com.wdc.framework.commons.function.ThrowingSupplier;
+import br.com.wdc.framework.commons.locale.ClientLocale;
+import br.com.wdc.framework.commons.storage.ClientStorage;
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
+import br.com.wdc.framework.cube.ChosenFile;
+import br.com.wdc.framework.cube.ClientFileException;
+import br.com.wdc.framework.cube.ClientHost;
+import br.com.wdc.framework.cube.CubeApplication;
+
+/**
+ * The client of an application under test: no view, no server. The test application installs it in its constructor:
+ *
+ * <pre>
+ * public class PetShopTestApplication extends PetShopApplication {
+ *     public final TestHost host = new TestHost(this);
+ *
+ *     public PetShopTestApplication(ActionsOf actions) {
+ *         super(actions);
+ *         this.useHost(this.host);
+ *     }
+ * }
+ * </pre>
+ * <ul>
+ * <li>The calls off the turn of the actions — a {@code Delivery}'s call and each of its reports — run at once, on the
+ * caller's thread, so a test sees an answer when the action that asked returns. After {@link #hold()} they wait, in
+ * the order they came, for the test to run them: {@link #runHeld}, {@link #runHeldOffTurn}, {@link #runAllHeld}.</li>
+ * <li>The history records each address the application publishes ({@link #history()}).</li>
+ * <li>The client's storages are in memory; the client's address is {@code null} unless the test sets it.</li>
+ * <li>The clock is fixed at {@link #NOW} and the client is {@link #LOCALE}, for the application's {@code clock()} and
+ * its actions; a test sets others on the application.</li>
+ * </ul>
+ * A file the user chose is one the test keeps on the application ({@code app.keepClientFile(...)}).
+ */
+public final class TestHost implements ClientHost {
+
+    /** The moment the clock of an application under test stands at. */
+    public static final Instant NOW = Instant.parse("2026-01-15T12:00:00Z");
+
+    /** The language and time zone of the client of an application under test. */
+    public static final ClientLocale LOCALE = new ClientLocale("en-US", "UTC");
+
+    private final CubeApplication app;
+    private final TestHistory history = new TestHistory();
+    private final ClientStorage sessionStore = new InMemoryClientStorage();
+    private final ClientStorage persistentStore = new InMemoryClientStorage();
+    private volatile String clientAddress;
+    private volatile List<Runnable> held;
+
+    /** The host of {@code app}, which installs it ({@code useHost}); fixes its clock and its client's locale. */
+    public TestHost(CubeApplication app) {
+        this.app = Objects.requireNonNull(app, "app");
+        app.setClock(Clock.fixed(NOW, ZoneOffset.UTC));
+        app.setClientLocale(LOCALE);
+    }
+
+    /** The addresses the application published. */
+    public TestHistory history() {
+        return this.history;
+    }
+
+    /**
+     * Starts the application at {@code address}, as a page opened there: it is the history's first entry, and the
+     * application goes there.
+     */
+    public void startAt(String address) {
+        this.history.start(address);
+        this.app.flip(address);
+    }
+
+    /**
+     * Goes back one entry of the history, as the browser's Back: the application goes to that address.
+     *
+     * @throws AssertionError when the history is at its first entry
+     */
+    public void back() {
+        this.app.flip(this.history.stepBack());
+    }
+
+    /** The client's address the application's actions count, from now on. */
+    public TestHost withClientAddress(String address) {
+        this.clientAddress = address;
+        return this;
+    }
+
+    // :: The calls off the turn
+
+    /** From now on, the calls off the turn wait for the test, which runs them in the order it chooses. */
+    public void hold() {
+        if (this.held == null) {
+            this.held = Collections.synchronizedList(new ArrayList<>());
+        }
+    }
+
+    /** How many calls were held since {@link #hold()}, run or not. */
+    public int heldCount() {
+        var calls = this.held;
+        return calls == null ? 0 : calls.size();
+    }
+
+    /**
+     * Runs the held call at {@code index} on the caller's thread: from inside another held call, or from the test's.
+     * An answer or a report then waits for its turn of the actions, as it would.
+     */
+    public void runHeld(int index) {
+        this.heldCall(index)
+                .run();
+    }
+
+    /** Runs the held call at {@code index} on a thread of its own, off the turn of the actions, and waits for it. */
+    public void runHeldOffTurn(int index) throws InterruptedException {
+        var thread = new Thread(this.heldCall(index), "held-off-turn");
+        thread.start();
+        thread.join();
+    }
+
+    /**
+     * Runs the calls held and not run yet, in the order they came, each on a thread of its own, and those they hold in
+     * turn, until none is left; the calls go on being held afterwards.
+     */
+    public void runAllHeld() throws InterruptedException {
+        for (int index = this.ran; index < this.heldCount(); index = this.ran) {
+            this.runHeldOffTurn(index);
+        }
+    }
+
+    /** The index after the last call {@link #runAllHeld} ran. */
+    private int ran;
+
+    private Runnable heldCall(int index) {
+        var calls = this.held;
+        if (calls == null) {
+            throw new AssertionError("No call is held: hold() first");
+        }
+        if (index < 0 || index >= calls.size()) {
+            throw new AssertionError("No held call " + index + ": " + calls.size() + " held");
+        }
+        var call = calls.get(index);
+        return () -> {
+            this.ran = Math.max(this.ran, index + 1);
+            call.run();
+        };
+    }
+
+    // :: ClientHost
+
+    @Override
+    public void startOffTurn(Runnable call) {
+        var calls = this.held;
+        if (calls != null) {
+            calls.add(call);
+            return;
+        }
+        call.run();
+    }
+
+    /** The test keeps the files the user chose on the application; a file not kept there is gone. */
+    @Override
+    public ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
+        return () -> {
+            throw new ClientFileException(ClientFileException.Reason.GONE, file.name() + ": not held");
+        };
+    }
+
+    @Override
+    public void deliveriesSettled() {
+        // NOOP: nothing waits for the deliveries
+    }
+
+    /** A test sends values as they are: nothing is ciphered. */
+    @Override
+    public String decipherClientValue(String b64Text) {
+        return b64Text;
+    }
+
+    @Override
+    public ClientStorage sessionStore() {
+        return this.sessionStore;
+    }
+
+    @Override
+    public ClientStorage persistentStore() {
+        return this.persistentStore;
+    }
+
+    @Override
+    public void updateHistory() {
+        var replace = this.app.takeHistoryReplace();
+        this.history.publish(this.app.newIntent()
+                .toString(), replace);
+    }
+
+    @Override
+    public String clientAddress() {
+        return this.clientAddress;
+    }
+}

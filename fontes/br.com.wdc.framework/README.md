@@ -20,6 +20,7 @@ graph TD
     auth["auth<br/><small>Sign-in and sessions on the server</small>"]
     cube["cube<br/><small>Cube MVP engine (presenters, scopes, navigation)</small>"]
     cubeSession["cube.session<br/><small>An application with a signed-in user</small>"]
+    cubeTest["cube.test<br/><small>Test support for presenters</small>"]
     cubeRemote["cube.remote<br/><small>Remote protocol (backend + bridges)</small>"]
 
     fw --> deps
@@ -32,6 +33,7 @@ graph TD
     fw --> auth
     fw --> cube
     fw --> cubeSession
+    fw --> cubeTest
     fw --> cubeRemote
     domain --> commons
     domain --> api
@@ -45,6 +47,7 @@ graph TD
     cube --> commons
     cubeSession --> cube
     cubeSession --> api
+    cubeTest --> cube
     cubeRemote --> cube
 ```
 
@@ -61,6 +64,7 @@ graph TD
 | [`auth`](br.com.wdc.framework.auth/) | Sign-in and sessions on the server: `AuthenticationServiceImpl` over an `AuthSettings` (the application's `AuthUsers`, the JWT secret, its `DSLContext`; the table names, `AuthTables`; the refresh window; the notices between instances, `SessionEvents`; the meters, `AuthMeters`; the waits after failed sign-ins, `LoginThrottle.Policy`), the session actions' implementations (`SessionApiImpls.register`, with the per-address limit), and the migration of the four tables (`AuthTables.migration`, PostgreSQL and H2) |
 | [`cube`](br.com.wdc.framework.cube/) | Cube MVP pattern engine — hierarchical presenters, scopes, slots, intent-based navigation, the client's language and time zone and a clock tests can fix (`clientLocale()`, `clock()`); no view concept (drawing a scope is up to each rendering technology) |
 | [`cube.session`](br.com.wdc.framework.cube.session/) | `SessionApplication`: a cube application with a signed-in user, its `UserSession`, the persistent token in the client's secure storage, and the cycle of a session (`startSession`, `resumeSession`, `undoSignIn`, `endSession`, `sessionLost`) with its hooks (`sessionStarted`, `sessionEnded`, `userRenewed`); compiles to TeaVM |
+| [`cube.test`](br.com.wdc.framework.cube.test/) | Test support for presenters, for an application's test scope: `TestHost`, the client an application under test installs (the calls off the turn held and run by the test, answers and reports alike; the history it publishes, `TestHistory`, started at an address and stepped back; storages in memory; a fixed clock and locale), `TestViews` (the view of each scope, by its class) and `TestDialogs` (the dialog on screen answered or closed as the user would) |
 | [`cube.remote`](br.com.wdc.framework.cube.remote/) | Remote communication protocol — server (Javalin/WebSocket) and bridges for the clients (Java, React, TeaVM, Flutter) |
 | [`codegen`](br.com.wdc.framework.codegen/) | The generators an application runs from its scripts: `GenerateViewContract`, `GenerateMessages` (plural and select included), `GenerateDesignTokens` (modes included), `GenerateOpenApi`, `GenerateJooqSchema` (PostgreSQL or H2), each over a `Config`, answering `GeneratedFiles` (`write()`, `assertFresh()` for the guard tests); `ScopeChecks`, `PlaceKeysCheck`; JVM only |
 
@@ -115,6 +119,7 @@ The modules are published as `io.github.mrcdom.wdc.java:framework-*` (namespace 
 | `br.com.wdc.framework.auth` | `framework-auth` |
 | `br.com.wdc.framework.cube` | `framework-cube` |
 | `br.com.wdc.framework.cube.session` | `framework-cube-session` |
+| `br.com.wdc.framework.cube.test` | `framework-cube-test` |
 | `br.com.wdc.framework.cube.remote/remote.backend` | `framework-cube-remote-backend` |
 | `br.com.wdc.framework.cube.remote/remote.backend.javalin` | `framework-cube-remote-backend-javalin` |
 | `br.com.wdc.framework.cube.remote/remote.bridge.java` | `framework-cube-remote-bridge-java` |
