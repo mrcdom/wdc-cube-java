@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
-import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.ClientFileException;
@@ -28,6 +27,7 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
+import br.com.wdc.framework.cube.remote.RemoteHosting;
 
 /**
  * The conformance application of {@code conformance/README.md}: a counter, and rows that can be added and removed. Its
@@ -223,48 +223,23 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
     static final CubePlace PLACE = CubePlace.root("counter", CounterPresenter::new);
 
+    private final RemoteHosting<ConformanceApplication> hosting;
     private final RemoteApplicationSupport support;
-    private final RemoteApplicationRegistry<ConformanceApplication> registry;
 
-    private ConformanceApplication(String id, RemoteAppSecurity security,
-            RemoteApplicationRegistry<ConformanceApplication> registry) {
+    private ConformanceApplication(String id, RemoteHosting<ConformanceApplication> hosting) {
         super(List.of(PLACE));
-        this.registry = registry;
-        this.support = new RemoteApplicationSupport(id, new RemoteApplicationSupport.Host() {
-            @Override
-            public CubeApplication getCubeApp() {
-                return ConformanceApplication.this;
-            }
-
-            @Override
-            public RemoteApplicationRegistry<?> getRegistry() {
-                return ConformanceApplication.this.registry;
-            }
-
-            @Override
-            public void performGo(CubeIntent intent) {
-                ConformanceApplication.this.flip(intent);
-            }
-
-            @Override
-            public boolean isAuthenticated() {
-                return false;
-            }
-        }, security);
-        this.support.postConstruct(this);
+        this.hosting = hosting;
+        this.support = hosting.attach(this, id);
+        this.useHost(this.support.clientHost());
     }
 
     /** The registry's factory: the session made from its first message, as the protocol says. */
     public static RemoteApplicationRegistry<ConformanceApplication> registry(RemoteAppSecurity security) {
         var holder = new Object() {
-            RemoteApplicationRegistry<ConformanceApplication> registry;
+            RemoteHosting<ConformanceApplication> hosting;
         };
-        holder.registry = new RemoteApplicationRegistry<>(security, (id, request) -> {
-            var app = new ConformanceApplication(id, security, holder.registry);
-            app.support.start(request);
-            return app;
-        });
-        return holder.registry;
+        holder.hosting = new RemoteHosting<>(security, id -> new ConformanceApplication(id, holder.hosting));
+        return holder.hosting.registry();
     }
 
     /** Runs each time the presenters' computed state is committed, before it: for the tests. */
@@ -293,11 +268,6 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     }
 
     @Override
-    protected ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
-        return this.support.requestClientFile(file, limit, head);
-    }
-
-    @Override
     public PresenterBase getRootPresenter() {
         return this.presenterMap.get(PLACE.getId());
     }
@@ -308,27 +278,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     }
 
     @Override
-    public void updateHistory() {
-        this.support.updateHistory();
-    }
-
-    @Override
-    public ClientStorage clientSessionStore() {
-        return this.support.getClientStorage()
-                .session();
-    }
-
-    @Override
-    public ClientStorage clientPersistentStore() {
-        return this.support.getClientStorage()
-                .persistent();
-    }
-
-    @Override
     public void release() {
-        if (this.support.release()) {
-            super.release();
-            this.registry.remove(this.getId(), this);
-        }
+        this.hosting.release(this, super::release);
     }
 }

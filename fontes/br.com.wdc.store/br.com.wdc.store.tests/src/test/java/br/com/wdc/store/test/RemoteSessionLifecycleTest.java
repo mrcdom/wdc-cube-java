@@ -71,12 +71,9 @@ public class RemoteSessionLifecycleTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        registry = new RemoteApplicationRegistry<>(security, (id, request) -> {
-            var app = StoreApplicationImpl.createApp(id, request);
-            whenMade.accept(app);
-            return app;
-        });
-        StoreApplicationImpl.initialize(registry);
+        registry = StoreApplicationImpl.initialize(security)
+                .whenMade(app -> whenMade.accept(app))
+                .registry();
         // the tabs connect from 127.0.0.1, listed as the proxy in front: its X-Real-IP names the client
         var module = new RemoteHostModule<>(registry, new TrustedProxies(List.of("127.0.0.1")), new String[0]);
         module.start(CLEAN_UP);

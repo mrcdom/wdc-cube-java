@@ -75,13 +75,6 @@ public abstract class SessionApplication extends CubeApplication {
 		this.session.onRenewed(this::renewed);
 	}
 
-	/**
-	 * The address of the application's client, for what an action counts per address (the sign-in's limit): a remote
-	 * view's socket's; {@code null} for an application with no client elsewhere, or one whose actions go over the
-	 * network, where the server reads it.
-	 */
-	public abstract String getClientAddress();
-
 	/** The session of the application's API. */
 	public UserSession getSession() {
 		return this.session;

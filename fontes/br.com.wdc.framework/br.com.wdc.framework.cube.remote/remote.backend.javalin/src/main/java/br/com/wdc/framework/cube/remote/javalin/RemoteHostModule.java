@@ -1,5 +1,11 @@
 package br.com.wdc.framework.cube.remote.javalin;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+
+import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
@@ -30,6 +36,8 @@ import io.javalin.config.JavalinConfig;
  * </pre>
  */
 public final class RemoteHostModule<T extends RemoteApplication> {
+
+    private static final Log LOG = Log.getLogger(RemoteHostModule.class);
 
     private final RemoteAppSecurity security;
     private final RemoteApplicationRegistry<T> registry;
@@ -82,5 +90,29 @@ public final class RemoteHostModule<T extends RemoteApplication> {
 
     public RemoteApplicationRegistry<T> getRegistry() {
         return registry;
+    }
+
+    /**
+     * The context paths of the frontends built under {@code frontendDir}: the names of its folders that start with
+     * {@code prefix} ({@code "remote."} for the remote shells), in no given order. None when the folder is missing or
+     * cannot be read, which is logged.
+     */
+    public static String[] contextPathsUnder(Path frontendDir, String prefix) {
+        if (!Files.isDirectory(frontendDir)) {
+            LOG.warn("Frontend directory not found: {} — no context paths registered", frontendDir);
+            return new String[0];
+        }
+        try (Stream<Path> folders = Files.list(frontendDir)) {
+            String[] paths = folders.filter(Files::isDirectory)
+                    .map(folder -> folder.getFileName()
+                            .toString())
+                    .filter(name -> name.startsWith(prefix))
+                    .toArray(String[]::new);
+            LOG.info("Discovered frontend context paths: {}", (Object) paths);
+            return paths;
+        } catch (IOException e) {
+            LOG.warn("Failed to scan frontend directory: {}", frontendDir, e);
+            return new String[0];
+        }
     }
 }

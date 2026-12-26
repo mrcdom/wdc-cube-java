@@ -38,6 +38,9 @@ public abstract class CubeApplication {
 	/** The address the application last published: read off the turn by a host that writes it to its client. */
 	private volatile String fragment;
 
+	/** Where the client is, when one object stands for it ({@link #useHost}); {@code null}: each hook's default. */
+	private volatile ClientHost host;
+
 	/**
 	 * The turn of the actions of this application ({@link #runAction}). A monitor and its {@code wait}, not a
 	 * {@code java.util.concurrent} lock, because the same presenters run in the browser under TeaVM, whose threads
@@ -444,6 +447,11 @@ public abstract class CubeApplication {
 	 * thread, a test may run it at once.
 	 */
 	protected void startOffTurn(Runnable call) {
+		var installed = this.host;
+		if (installed != null) {
+			installed.startOffTurn(call);
+			return;
+		}
 		new Thread(call, "cube-delivery").start();
 	}
 
@@ -457,7 +465,10 @@ public abstract class CubeApplication {
 
 	/** Every delivery started has had its answer applied: a remote host tells its client nothing more is coming. */
 	protected void deliveriesSettled() {
-		// NOOP
+		var installed = this.host;
+		if (installed != null) {
+			installed.deliveriesSettled();
+		}
 	}
 
 	// :: The client's files
@@ -531,6 +542,10 @@ public abstract class CubeApplication {
 	 * a local view kept ({@link #keepClientFile}); a remote host asks its client.
 	 */
 	protected ThrowingSupplier<byte[]> requestClientFile(ChosenFile file, long limit, boolean head) {
+		var installed = this.host;
+		if (installed != null) {
+			return installed.requestClientFile(file, limit, head);
+		}
 		return () -> {
 			var kept = head ? this.keptFiles.get(file.id()) : this.keptFiles.remove(file.id());
 			if (kept == null) {
@@ -560,6 +575,10 @@ public abstract class CubeApplication {
 	 * @throws UnsupportedOperationException in an application with no remote client
 	 */
 	public String decipherClientValue(String b64Text) {
+		var installed = this.host;
+		if (installed != null) {
+			return installed.decipherClientValue(b64Text);
+		}
 		// an application with no remote client never gets a ciphered value: one that does is the server's mistake
 		throw new UnsupportedOperationException("This application takes no ciphered values");
 	}
@@ -907,7 +926,30 @@ public abstract class CubeApplication {
 
 	/** Publishes the address of what the application shows, where its host keeps one; nothing by default. */
 	public void updateHistory() {
-		// no address to publish
+		var installed = this.host;
+		if (installed != null) {
+			installed.updateHistory();
+		}
+	}
+
+	/**
+	 * The client's network address, for what an action counts per address: a remote view's socket's; {@code null} for
+	 * an application with no client elsewhere, or one whose actions go over the network, where the server reads it.
+	 */
+	public String getClientAddress() {
+		var installed = this.host;
+		return installed == null ? null : installed.clientAddress();
+	}
+
+	/**
+	 * Installs the object that stands for the client ({@link ClientHost}): from then on the hooks it holds go to it.
+	 * Once, in the constructor of the host's application.
+	 */
+	protected final void useHost(ClientHost host) {
+		if (this.host != null) {
+			throw new IllegalStateException("The application's host is installed already");
+		}
+		this.host = Objects.requireNonNull(host, "host");
 	}
 
 	/** The next address published takes the place of the history's current entry; see {@link #replaceHistoryEntry}. */
@@ -942,7 +984,8 @@ public abstract class CubeApplication {
 	 * app's process). In memory unless the application gives another; a remote view's is kept in the user's browser.
 	 */
 	public ClientStorage clientSessionStore() {
-		return this.inMemorySession;
+		var installed = this.host;
+		return installed == null ? this.inMemorySession : installed.sessionStore();
 	}
 
 	/**
@@ -950,7 +993,8 @@ public abstract class CubeApplication {
 	 * ciphered at rest. In memory unless the application gives another: then it lasts as long as the application.
 	 */
 	public ClientStorage clientPersistentStore() {
-		return this.inMemoryPersistent;
+		var installed = this.host;
+		return installed == null ? this.inMemoryPersistent : installed.persistentStore();
 	}
 
 	private volatile ClientLocale clientLocale = ClientLocale.UNKNOWN;
