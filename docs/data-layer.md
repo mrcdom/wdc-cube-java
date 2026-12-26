@@ -123,7 +123,7 @@ new UserCriteria()
                 new UserCriteria().name().containing("Roe"));   // userName = 'admin' OR name LIKE '%Roe%'
 ```
 
-Each entity's `ApplyConditions` translates the groups with the same `apply`, through `CriterionTranslator.anyOf`; server code uses them to restrict rows by several scopes. **They do not travel**: the codecs refuse them, so no client can send any tree of `OR`s over any columns. A search of one term in several columns is a criteria field of its own, which the repository translates with `CriterionTranslator.translateAny(columns, criterion)` — a provisioned disjunction, like the orderings ([Securing an Application → Criteria](../fontes/br.com.wdc.framework/docs/security-guide.md#4-criteria-alternative-groups-and-searches)).
+Each entity's `ApplyConditions` translates the groups with the same `apply`, through `CriterionTranslator.anyOf`; server code uses them to restrict rows by several scopes. **They are for server code**: criteria do not travel, so no client can send any tree of `OR`s over any columns. A search of one term in several columns is a criteria field of its own, which the repository translates with `CriterionTranslator.translateAny(columns, criterion)` — a provisioned disjunction, like the orderings ([Securing an Application → Criteria](../fontes/br.com.wdc.framework/docs/security-guide.md#4-criteria-alternative-groups-and-searches)).
 
 **A null value adds no request**, instead of erasing the previous ones — this preserves the habit of building a filter from a screen, where empty means "do not filter by this". To erase, `clear()`; to compare against null, `isNull()`. The `withXxx(value)` shortcuts exist too, and are `xxx().eq(value)`.
 
@@ -144,15 +144,9 @@ A field that is not a column of the table — `PurchaseCriteria.productId`, whic
 
 > **Careful when migrating:** `criteria.productId()` is never `null` — the field always exists, whether set or not. Testing `criteria.productId() == null` compiles and is always false. What decides is `hasProductId()`. That is how two `delete` guards — the ones that prevent wiping the whole table — silently stopped working during the migration, without the compiler saying a thing.
 
-**On the wire**, the field becomes an object carrying the requests, not a bare value:
+**Criteria do not travel**: a client asks through an action, and the action's implementation makes the criteria on the server from its request ([ADR 0109](adr/0109-entities-and-criteria-have-no-codec.md)).
 
-```json
-"price": { "or": true, "p": [ { "o": "GE", "v": [10.0] }, { "o": "IS_NULL" } ] }
-```
-
-A bare value would not be enough: a field carries several requests, each with its own operator and arity, and the disjunction belongs to the field. Reducing that to `"price": 10.0` would discard everything but equality, and silently. A bare value is still accepted on read, as equality.
-
-**What arrives is checked, never dropped** (`Criterion.restore`, `CriterionCodec.read`): an operator with the wrong number of values, a `null` where null never compares (`GT`, `LIKE`, `BETWEEN`…), a pattern search on a field that is not text, a value that does not read as the field's type (`""` for a number) — each is refused (`InvalidRequestException`). Only the JSON `null` is a null operand, and `EQ`/`NE` with it are `IS NULL`/`IS NOT NULL`; an `IN` holding it matches its other values or nothing (`IN (...) OR IS NULL`). Dropped, such a request would leave the field set with no condition behind it, and a `delete` guarded by "the key is set" would go out without a `WHERE`. The translator refuses it too, for a criterion built on the server.
+**A request restored from its operator and values is checked, never dropped** (`Criterion.restore`): an operator with the wrong number of values, a `null` where null never compares (`GT`, `LIKE`, `BETWEEN`…), a pattern search on a field that is not text, a value that does not read as the field's type (`""` for a number) — each is refused (`InvalidRequestException`). A `null` operand of `EQ`/`NE` is `IS NULL`/`IS NOT NULL`; an `IN` holding it matches its other values or nothing (`IN (...) OR IS NULL`). Dropped, such a request would leave the field set with no condition behind it, and a `delete` guarded by "the key is set" would go out without a `WHERE`. The translator refuses it too, for a criterion built on the server.
 
 ### Ordering: provisioned concepts, not fields
 
@@ -176,27 +170,6 @@ Two practical consequences of the design:
 
 - **The choice of columns lives in the repository**, not in the criterion. `MOST_RECENT_PURCHASE_FIRST` orders by `BUYDATE desc, ID desc`; the caller does not need to know that.
 - **Every ordering by a non-unique field breaks ties by the key.** Without that, two runs of the same query may return the rows in different orders — and, with slicing, bring different sets.
-
-### The projected collection in JSON
-
-The subtle point of writing a projection as JSON is the **projected collection**: a `ProjectionList` is not a list of results, it is *one* item shape plus the criterion that filters it and the slice to apply. The domain codecs (`ProjectionCollectionCodec`) write it as an envelope, distinct from the result array by its very format:
-
-```json
-// projection
-"items": {
-  "shape":  { "id": 1, "amount": 1, "product": { "id": 1 } },
-  "where":  { "productId": { "p": [ { "o": "EQ", "v": [7] } ] }, "orderBy": "MOST_EXPENSIVE_FIRST" },
-  "limit":  5,
-  "offset": 1
-}
-
-// result — the usual array
-"items": [ { "id": 10, ... }, { "id": 11, ... } ]
-```
-
-The reader decides by the token: an object is a projection, an array is a result — the same `items` field serves both, and the result format is unchanged. The `where` reuses the item's codec (`CriterionCodec`), so `in`, `between` and the disjunction work in the sub-criterion as they do at the top level. `ProjectionCollectionCodec` handles the envelope; the child entity's codec handles the criterion contents — the two collaborate.
-
-Without the envelope, `writeEntity` would carry only the shape of the items, and a reader would get all of them, unfiltered and unordered. The collection tests live in the `Abstract*RepositoryTest` classes.
 
 ### Ordered and sliced child collection
 
@@ -280,20 +253,20 @@ KEY 'product' VALUE JSON_OBJECT(KEY 'id' VALUE "pi1"."PRODUCTID")
 
 ### Organization: one package per entity
 
-Packages follow the **entities**, not the class types. Each entity gathers in a single package everything that concerns it — model, query criterion, serialization codec and repository contract:
+Packages follow the **entities**, not the class types. Each entity gathers in a single package everything that concerns it — model, query criterion and repository contract:
 
 ```
 domain/
-  product/      Product, ProductCriteria, ProductCodec, ProductRepository
-  user/         User, UserCriteria, UserCodec, UserRepository
-  purchase/     Purchase, PurchaseCriteria, PurchaseCodec, PurchaseRepository
-  purchaseitem/ PurchaseItem, PurchaseItemCriteria, PurchaseItemCodec, PurchaseItemRepository
+  product/      Product, ProductCriteria, ProductRepository
+  user/         User, UserCriteria, UserRepository
+  purchase/     Purchase, PurchaseCriteria, PurchaseRepository
+  purchaseitem/ PurchaseItem, PurchaseItemCriteria, PurchaseItemRepository
 
   security/     Role
   StoreConfig, StoreTransactions
 ```
 
-This way, touching an entity means touching a single folder, and a new entity is born as a complete package — instead of four files scattered across four technical packages.
+This way, touching an entity means touching a single folder, and a new entity is born as a complete package — instead of three files scattered across three technical packages. Entities and criteria stay on the server, so they have no codec: what crosses the network is an action's request and answer, records with their own `JsonCodec`.
 
 ### Models
 
@@ -332,7 +305,7 @@ var prj = new PurchaseItem()
                 .withId(pv.i64));
 ```
 
-No `@Entity`, `@Column`, `@JsonProperty`. The model is pure Java. The one that knows how to map it to the database is the `persistence` module. The one that knows how to write and read it as JSON is its codec (`ProductCodec`, next to it).
+No `@Entity`, `@Column`, `@JsonProperty`. The model is pure Java. The one that knows how to map it to the database is the `persistence` module.
 
 ### Repositories as Injectable Interfaces
 
@@ -402,8 +375,7 @@ var firstPage = ProductRepository.BEAN.get().fetch(criteria, 0, 20);   // offset
 **Why is this good?**
 
 1. **Type-safe** — there is no `fetch("name like ?", "%java%")`. If the field does not exist, it does not compile.
-2. **Serializable** — the entity's codec writes and reads the whole criterion as JSON (`CriterionCodec`), with no manual parameter mapping.
-3. **Composable** — the `persistence` layer implements `ApplyConditions`, which translates the criterion into a jOOQ `Condition`. This lets one repository's filter be reused inside another's subqueries.
+2. **Composable** — the `persistence` layer implements `ApplyConditions`, which translates the criterion into a jOOQ `Condition`. This lets one repository's filter be reused inside another's subqueries.
 
 ---
 

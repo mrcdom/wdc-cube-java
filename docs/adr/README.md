@@ -113,5 +113,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0105](0105-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted |
 | [0106](0106-a-remote-application-installs-its-host.md) | A remote application installs its host | Accepted |
 | [0107](0107-presenters-are-tested-on-a-test-host.md) | Presenters are tested on a test host | Accepted |
+| [0109](0109-entities-and-criteria-have-no-codec.md) | Entities and criteria have no codec | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
