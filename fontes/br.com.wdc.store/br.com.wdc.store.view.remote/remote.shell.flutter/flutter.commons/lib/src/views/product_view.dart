@@ -46,6 +46,8 @@ class _ProductViewState extends BaseViewState<ProductView> {
     final priceEditable = state.priceEditable ?? false;
     final imageEditable = state.imageEditable ?? false;
     final imageProgress = state.imageProgress;
+    // the image's address stays the same when it is replaced: ?v= makes it another, fetched again
+    final imageVersion = state.imageVersion ?? 0;
     final message = StoreI18n.error(state.error?.json);
     final errorMessage = message.isEmpty ? null : message;
 
@@ -182,7 +184,9 @@ class _ProductViewState extends BaseViewState<ProductView> {
                     aspectRatio: 1,
                     child: productId != null
                         ? Image.network(
-                            resolveAssetUrl('./image/product/$productId.png'),
+                            resolveAssetUrl(imageVersion > 0
+                                ? './image/product/$productId.png?v=$imageVersion'
+                                : './image/product/$productId.png'),
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) =>
                                 imageErrorPlaceholder(),

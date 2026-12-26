@@ -27,6 +27,12 @@ public class ProductScope extends Scope {
     /** The step the image being sent is at, while it is sent ("Reading the image..."); {@code null} otherwise. */
     public final Prop<Message> imageProgress = prop();
 
+    /**
+     * How many times the image was replaced here: its address stays the same, so a view fetches it again when this
+     * changes ({@code ?v=<n>}, which the image route ignores, once it is above 0).
+     */
+    public final Prop<Integer> imageVersion = prop(0);
+
     public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInt("p.quantity"));
     public final EventOf<String> onChangePrice = eventOf(3, FormParam.asString("p.price"));
     public final Event onOpenProducts = event(1);

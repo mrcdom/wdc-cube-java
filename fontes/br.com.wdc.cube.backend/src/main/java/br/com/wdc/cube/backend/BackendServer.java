@@ -26,6 +26,7 @@ import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.config.AppConfig;
+import br.com.wdc.store.api.product.ProductImageUpdate;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
 import io.javalin.Javalin;
@@ -48,6 +49,13 @@ public class BackendServer {
     }
 
     private static Log LOG = Log.getLogger(BackendServer.class);
+
+    /**
+     * The largest request body: the largest image in Base64 (four bytes for every three), with room for the rest of
+     * the JSON. A larger one is a 413. The proxy in front takes as much ({@code client_max_body_size} in the compose
+     * setup's nginx.conf).
+     */
+    static final long MAX_REQUEST_SIZE = ProductImageUpdate.MAX_IMAGE * 4L / 3 + 64 * 1024;
 
     private static final String STATIC_FILES_DIR = "/META-INF/resources";
     private static final String STATIC_IMAGES_FILES_DIR = STATIC_FILES_DIR + "/images";
@@ -176,6 +184,7 @@ public class BackendServer {
 
             // Configure default content type
             config.http.defaultContentType = "application/json";
+            config.http.maxRequestSize = MAX_REQUEST_SIZE;
 
             configureRoutes(config);
         });
@@ -190,7 +199,12 @@ public class BackendServer {
             JavalinApiRoutes.answerFailure(ctx, new ApiException(Api.Error.INTERNAL));
         });
 
-        config.routes.before(ctx -> LOG.debug("HTTP {} {}", ctx.method(), ctx.path()));
+        config.routes.before(ctx -> {
+            // a path under /dispatcher/ carries a session id, which takes the session: it never goes to the log
+            if (LOG.isDebugEnabled() && !ctx.path().contains("/dispatcher/")) {
+                LOG.debug("HTTP {} {}", ctx.method(), ctx.path());
+            }
+        });
 
         // Request timing, /metrics (with management.token) and the health checks
         observability.configure(config);

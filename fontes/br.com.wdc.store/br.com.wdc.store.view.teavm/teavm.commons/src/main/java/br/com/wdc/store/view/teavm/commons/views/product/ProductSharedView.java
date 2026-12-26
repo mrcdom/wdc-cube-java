@@ -132,6 +132,11 @@ public class ProductSharedView extends SharedVDomView {
             var p = scope.product.get();
             name = p.name != null ? p.name : "";
             image = p.image != null ? imageResolver.apply(p.image) : "";
+            // the image's address stays the same when it is replaced: ?v= makes it another, fetched again
+            var version = scope.imageVersion.get();
+            if (!image.isEmpty() && version != null && version > 0) {
+                image += "?v=" + version;
+            }
             price = p.price > 0 ? I18n.price(p.price) : "";
             description = p.description != null ? p.description : "";
         }

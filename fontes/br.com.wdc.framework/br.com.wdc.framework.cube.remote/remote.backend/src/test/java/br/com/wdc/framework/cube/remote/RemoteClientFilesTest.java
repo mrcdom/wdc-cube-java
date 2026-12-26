@@ -21,8 +21,8 @@ import br.com.wdc.framework.cube.ClientFileException;
 import br.com.wdc.framework.cube.ClientFileException.Reason;
 
 /**
- * The reads of the client's files: a read waits for its pieces, and fails when the connection that had to send them
- * ends.
+ * The reads of the client's files: a read waits for its pieces, kept alive by a piece of any file of the session, and
+ * fails when the connection that had to send them ends.
  */
 public class RemoteClientFilesTest {
 
@@ -58,6 +58,54 @@ public class RemoteClientFilesTest {
         files.receive(frame(1, false, "hel"));
         files.receive(frame(1, true, "lo"));
         assertEquals("hello", new String(read.getThrows(), StandardCharsets.UTF_8));
+    }
+
+    private static ByteBuffer frame(String header, String piece) {
+        var head = header.getBytes(StandardCharsets.UTF_8);
+        var bytes = piece.getBytes(StandardCharsets.UTF_8);
+        return ByteBuffer.allocate(4 + head.length + bytes.length)
+                .putInt(head.length)
+                .put(head)
+                .put(bytes)
+                .flip();
+    }
+
+    @Test
+    public void aPieceOfOneFile_keepsTheReadsWaitingBehindItAlive() throws Exception {
+        var files = new RemoteClientFiles(() -> {
+        }, 300);
+        var first = files.request(FILE, 64, false);
+        var second = files.request(new ChosenFile("f2", "b.txt", 2, "text/plain"), 64, false);
+        var waited = CompletableFuture.supplyAsync(() -> {
+            try {
+                return new String(second.getThrows(), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                return e.toString();
+            }
+        });
+        // the first file comes slowly, for longer than a read waits; the second waits behind it all along
+        for (int i = 0; i < 8; i++) {
+            files.receive(frame(1, false, "x"));
+            Thread.sleep(100);
+        }
+        files.receive(frame(1, true, "x"));
+        assertEquals("xxxxxxxxx", new String(first.getThrows(), StandardCharsets.UTF_8));
+        files.receive(frame(2, true, "ok"));
+        assertEquals("ok", waited.get(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    public void aFrameWhoseLastIsNoBoolean_isDropped_beforeItsBytesCount() throws Exception {
+        var files = new RemoteClientFiles(() -> {
+        });
+        var read = files.request(FILE, 8, false);
+        files.receive(frame("{\"request\":1,\"last\":null}", "bad"));
+        files.receive(frame("{\"request\":1,\"last\":[true]}", "bad"));
+        files.receive(frame("{\"request\":1,\"last\":\"true\"}", "bad"));
+        files.receive(frame("{\"request\":1,\"last\":1}", "bad"));
+        files.receive(frame(1, true, "hello"));
+        assertEquals("only the frames with a boolean last count", "hello",
+                new String(read.getThrows(), StandardCharsets.UTF_8));
     }
 
     @Test

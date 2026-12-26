@@ -11,6 +11,7 @@ export type ProductState = {
   priceEditable?: boolean
   imageEditable?: boolean
   imageProgress?: Message
+  imageVersion?: number
 }
 
 /** Sends the events of ProductScope for the view it is bound to. */

@@ -76,8 +76,10 @@ public final class Download {
     }
 
     /**
-     * The file was fetched: what waits for it runs ({@link DownloadProp} empties). Called by the host that served it,
-     * in a turn of the actions of the application whose scope holds it.
+     * The file was fetched: what waits for it runs ({@link DownloadProp} empties). Called by a host that serves the file
+     * at an address, once its body was written whole, in a turn of the actions of the application whose scope holds
+     * it. A local view calls it never: it takes a {@link DownloadProp}'s file while drawing, with
+     * {@code setSilently(null)}, like any one-time notice.
      */
     public void fetched() {
         List<Runnable> listeners;

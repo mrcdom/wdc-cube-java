@@ -34,8 +34,9 @@ import br.com.wdc.framework.cube.ClientFileException.Reason;
  * <p>
  * A frame is four bytes (big-endian) with the length of its header, the header in JSON — {@code {"request": n}}, with
  * {@code "last": true} on the last piece, or {@code {"request": n, "failed": "tooLarge" | "unreadable" | "gone"}} — and
- * the piece. A read waits {@link #IDLE_MILLIS} at most between two pieces; a connection that ends fails the reads it
- * carried.
+ * the piece. A frame whose {@code "last"} is there and is no JSON boolean is dropped. A read waits
+ * {@link #IDLE_MILLIS} at most without a piece of any file of the session — the client sends them one after another,
+ * so a piece of one keeps alive the reads waiting behind it —; a connection that ends fails the reads it carried.
  * </p>
  */
 final class RemoteClientFiles {
@@ -74,10 +75,17 @@ final class RemoteClientFiles {
     private final Map<Long, Read> reads = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<Read> due = new ConcurrentLinkedQueue<>();
     private final Runnable flush;
+    private final long idleMillis;
 
     /** @param flush asks for a message, which carries the requests due */
     RemoteClientFiles(Runnable flush) {
+        this(flush, IDLE_MILLIS);
+    }
+
+    /** With another wait than {@link #IDLE_MILLIS}, for a test. */
+    RemoteClientFiles(Runnable flush, long idleMillis) {
         this.flush = flush;
+        this.idleMillis = idleMillis;
     }
 
     /**
@@ -96,10 +104,10 @@ final class RemoteClientFiles {
         try {
             while (true) {
                 try {
-                    return read.done.get(IDLE_MILLIS, TimeUnit.MILLISECONDS);
+                    return read.done.get(this.idleMillis, TimeUnit.MILLISECONDS);
                 } catch (TimeoutException e) {
-                    if (System.currentTimeMillis() - read.lastHeard >= IDLE_MILLIS) {
-                        read.fail(Reason.GONE, "the client sent nothing for " + IDLE_MILLIS + " ms");
+                    if (System.currentTimeMillis() - read.lastHeard >= this.idleMillis) {
+                        read.fail(Reason.GONE, "the client sent nothing for " + this.idleMillis + " ms");
                     }
                 }
             }
@@ -179,7 +187,16 @@ final class RemoteClientFiles {
             // a read that failed already, or a request never made: what the client still sends of it is dropped
             return;
         }
-        read.lastHeard = System.currentTimeMillis();
+        var lastValue = header.get("last");
+        if (lastValue != null && !(lastValue.isJsonPrimitive() && lastValue.getAsJsonPrimitive().isBoolean())) {
+            LOG.warn("A file frame whose last is no boolean: {}", header);
+            return;
+        }
+        // the client sends the files one after another: a piece of one keeps alive the reads waiting behind it
+        var now = System.currentTimeMillis();
+        for (var waiting : this.reads.values()) {
+            waiting.lastHeard = now;
+        }
         if (header.has("failed")) {
             var failed = header.get("failed").isJsonPrimitive() ? header.get("failed").getAsString() : "";
             read.fail(switch (failed) {
@@ -199,7 +216,7 @@ final class RemoteClientFiles {
                 piece = (int) (read.limit - read.bytes.size());
             }
             read.bytes.write(frame.array(), frame.arrayOffset() + frame.position(), piece);
-            var last = header.has("last") && header.get("last").getAsBoolean();
+            var last = lastValue != null && lastValue.getAsBoolean();
             if (last || read.head && read.bytes.size() >= read.limit) {
                 this.reads.remove(read.request);
                 read.done.complete(read.bytes.toByteArray());

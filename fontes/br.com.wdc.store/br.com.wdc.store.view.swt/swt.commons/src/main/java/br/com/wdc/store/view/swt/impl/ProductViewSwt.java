@@ -5,6 +5,7 @@ import static br.com.wdc.store.view.swt.util.GridDataUtils.*;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -59,11 +60,18 @@ public class ProductViewSwt extends AbstractViewSwt {
         var product = current != null ? current.product.get() : null;
         var priceEditable = current != null && Boolean.TRUE.equals(current.priceEditable.get());
         var imageEditable = current != null && Boolean.TRUE.equals(current.imageEditable.get());
+        var imageVersion = current != null ? current.imageVersion.get() : null;
         var shown = product != null
                 ? Arrays.<Object>asList(product.id, product.name, product.description, product.price, priceEditable,
-                        imageEditable)
+                        imageEditable, imageVersion)
                 : List.<Object>of();
         if (!shown.equals(this.drawnProduct)) {
+            // the image was replaced (a new version): the one kept is read again
+            if (product != null && this.drawnProduct != null && this.drawnProduct.size() == shown.size()
+                    && !Objects.equals(this.drawnProduct.get(6), imageVersion)) {
+                ProductImageCache.getInstance()
+                        .evict(product.id);
+            }
             // Another product (or the same one changed): the page is drawn again, from a quantity of one
             var redraw = this.drawnProduct != null;
             this.drawnProduct = shown;

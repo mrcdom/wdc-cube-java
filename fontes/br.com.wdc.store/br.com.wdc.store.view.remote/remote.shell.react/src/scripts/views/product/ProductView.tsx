@@ -73,7 +73,11 @@ export default class ProductView extends BaseViewClass<ProductEmitter, ProductVi
               )}
             </div>
             <div className={Sel.imageBox}>
-              <img className={Sel.image} src={EndpointUtils.productImagePath(product.id)} alt={product.name} />
+              <img
+                className={Sel.image}
+                src={EndpointUtils.productImagePath(product.id, scope.imageVersion)}
+                alt={product.name}
+              />
               {scope.imageProgress ? (
                 <span id="product-image-progress" className={Sel.imageProgress}>
                   {tm(scope.imageProgress)}

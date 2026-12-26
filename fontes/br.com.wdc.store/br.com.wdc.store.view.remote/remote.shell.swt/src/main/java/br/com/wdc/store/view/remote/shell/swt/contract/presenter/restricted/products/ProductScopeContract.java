@@ -83,6 +83,10 @@ public final class ProductScopeContract {
         public MessageContract imageProgress() {
             return MessageContract.of(json.get("imageProgress"));
         }
+
+        public Integer imageVersion() {
+            return ViewContract.Wire.integer(json.get("imageVersion"));
+        }
     }
 
     private ProductScopeContract() {

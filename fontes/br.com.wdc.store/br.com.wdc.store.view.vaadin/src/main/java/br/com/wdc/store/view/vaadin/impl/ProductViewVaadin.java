@@ -33,6 +33,7 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
     private String nameOldValue;
     private com.vaadin.flow.component.html.Image imageElm;
     private String imageOldValue;
+    private Integer imageVersionOldValue;
     private Span priceElm;
     private double priceOldValue;
     private IntegerField quantityElm;
@@ -57,6 +58,7 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
         this.nameOldValue = null;
         this.imageElm = null;
         this.imageOldValue = null;
+        this.imageVersionOldValue = null;
         this.priceElm = null;
         this.priceOldValue = 0;
         this.quantityElm = null;
@@ -81,9 +83,12 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
             this.nameOldValue = this.scope.product.get().name;
         }
 
-        if (!Objects.equals(this.imageOldValue, this.scope.product.get().image)) {
+        // the image's path stays the same when it is replaced: a new version sets a new resource, fetched again
+        if (!Objects.equals(this.imageOldValue, this.scope.product.get().image)
+                || !Objects.equals(this.imageVersionOldValue, this.scope.imageVersion.get())) {
             this.imageElm.setSrc(ResourceCatalog.getImageResource(this.scope.product.get().image));
             this.imageOldValue = this.scope.product.get().image;
+            this.imageVersionOldValue = this.scope.imageVersion.get();
         }
 
         if (this.priceOldValue != this.scope.product.get().price) {
@@ -203,6 +208,7 @@ public class ProductViewVaadin extends AbstractViewVaadin<ProductScope> {
             this.imageElm = new com.vaadin.flow.component.html.Image();
             this.imageElm.setSrc(ResourceCatalog.getImageResource(this.scope.product.get().image));
             this.imageOldValue = this.scope.product.get().image;
+            this.imageVersionOldValue = this.scope.imageVersion.get();
             this.imageElm.getStyle()
                     .set("flex", "0 0 auto")
                     .set("width", "240px")

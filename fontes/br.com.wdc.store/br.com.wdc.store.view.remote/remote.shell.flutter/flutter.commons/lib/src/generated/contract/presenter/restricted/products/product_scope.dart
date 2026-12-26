@@ -22,6 +22,8 @@ final class ProductState {
   bool? get imageEditable => wireBool(json['imageEditable']);
 
   Message? get imageProgress => Message.of(json['imageProgress']);
+
+  int? get imageVersion => wireInt(json['imageVersion']);
 }
 
 /// Sends the events of ProductScope for the view it is bound to.
