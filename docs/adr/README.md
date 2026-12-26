@@ -110,5 +110,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0102](0102-an-address-may-take-the-place-of-the-current-history-entry.md) | An address may take the place of the current history entry | Accepted |
 | [0103](0103-files-go-over-the-remote-channel.md) | Files go over the remote channel | Accepted |
 | [0104](0104-a-load-reports-its-progress-while-it-runs.md) | A load reports its progress while it runs | Accepted; amends 0044 |
+| [0105](0105-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

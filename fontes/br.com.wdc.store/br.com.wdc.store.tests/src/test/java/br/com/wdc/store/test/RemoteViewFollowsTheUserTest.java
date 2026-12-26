@@ -26,14 +26,14 @@ import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
 import br.com.wdc.store.persistence.impl.scheme.Tables;
-import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
+import br.com.wdc.framework.auth.AuthenticationServiceImpl;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.mock.StoreApplicationMock;
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
 import br.com.wdc.store.presentation.StorageKeys;
 import br.com.wdc.store.presentation.presenter.RootPresenter;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
 
@@ -115,7 +115,7 @@ public class RemoteViewFollowsTheUserTest {
         app.release();
 
         assertEquals("its session ended", 0, apiSessionsOf(DBReset.JOHN_DOE_ID));
-        var comeBack = new StoreSession(TestEnvironment::actions);
+        var comeBack = new UserSession(TestEnvironment::actions);
         assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
         comeBack.close();
         assertEquals(0, apiSessionsOf(DBReset.JOHN_DOE_ID));
@@ -128,7 +128,7 @@ public class RemoteViewFollowsTheUserTest {
     @Test
     public void aSignInThatComesAfterTheRelease_isEnded_withThePersistentSignInItMade() {
         var before = persistentSignInsOf(DBReset.JOHN_DOE_ID);
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         session.close();
 
         assertThrows(IllegalStateException.class, () -> session.signIn("jdoe", "jdoe"));
@@ -155,7 +155,7 @@ public class RemoteViewFollowsTheUserTest {
         assertEquals("the client still keeps it", token, app.clientPersistentStore()
                 .secure()
                 .get(StorageKeys.AUTH_TOKEN));
-        var comeBack = new StoreSession(TestEnvironment::actions);
+        var comeBack = new UserSession(TestEnvironment::actions);
         assertNotNull("the persistent sign-in signs in again", comeBack.resume(token));
         comeBack.close();
     }

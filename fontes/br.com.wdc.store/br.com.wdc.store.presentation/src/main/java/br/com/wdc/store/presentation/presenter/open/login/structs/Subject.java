@@ -4,7 +4,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 
-import br.com.wdc.store.api.session.SessionStructs.SessionUser;
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
 
 /** Who is signed in, as the screens greet them. */
 public class Subject implements Serializable {

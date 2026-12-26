@@ -125,7 +125,7 @@ graph TD
 | **api.impl** | One implementation per action (`XxxImpl`), registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: it decides who may do what for its use and reaches the repositories directly; the per-address limit of the sign-in actions |
 | **design** | The design tokens (W3C `tokens.json`): the palette, spacing, radii and type, generated for every view technology (`GenerateDesignTokens`) — [ADR 0027](docs/adr/0027-design-tokens.md) |
 | **i18n** | The UI texts, one catalog per language (en-US, pt-BR); presenters put a `Message` (key + args) in the scopes and each view translates it — [ADR 0028](docs/adr/0028-ui-texts-in-one-catalog.md) |
-| **presentation** | `StoreApplication` (subject, cart, `PLACES`), presenter hierarchy (Root → Open/Restricted guards → Login \| Home → Product/Cart/Receipt, with the Products/Purchases panels as segments of Home), scopes with observed `Prop`s, the `StoreSession` the presenters call the actions with, `CartManager`, places with `XxxKeys` and navigation by intents |
+| **presentation** | `StoreApplication` (subject, cart, `PLACES`), presenter hierarchy (Root → Open/Restricted guards → Login \| Home → Product/Cart/Receipt, with the Products/Purchases panels as segments of Home), scopes with observed `Prop`s, the `UserSession` the presenters call the actions with (`SessionApplication`), `CartManager`, places with `XxxKeys` and navigation by intents |
 
 ### Store — Frontend (View Implementations)
 

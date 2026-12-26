@@ -10,10 +10,10 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.cube.session.SessionApplication;
 import br.com.wdc.store.api.impl.StoreApiImpls;
-import br.com.wdc.store.api.session.SignInChallenge;
-import br.com.wdc.store.api.session.SignInChallenge.UserName;
-import br.com.wdc.store.presentation.StoreApplication;
+import br.com.wdc.framework.api.session.SignInChallenge;
+import br.com.wdc.framework.api.session.SignInChallenge.UserName;
 import br.com.wdc.store.test.mock.StoreApplicationMock;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -35,7 +35,7 @@ public class RemoteSignInAddressTest {
     public ExternalResource resetDb = new ResetDatabaseRule(env);
 
     private static StoreApplicationMock applicationAt(String clientAddress) {
-        return new StoreApplicationMock((StoreApplication.ActionsOf) StoreApiImpls::actions) {
+        return new StoreApplicationMock((SessionApplication.ActionsOf) StoreApiImpls::actions) {
             @Override
             public String getClientAddress() {
                 return clientAddress;

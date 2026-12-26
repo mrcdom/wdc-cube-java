@@ -22,7 +22,7 @@ graph TD
     root["br.com.wdc.store.presentation"]
     root --> StoreApp["StoreApplication.java"]
     root --> StorageKeys["StorageKeys.java"]
-    root --> StoreSession["StoreSession.java"]
+    root --> UserSession["UserSession.java"]
     root --> ApiErrorMessages["ApiErrorMessages.java"]
 
     root --> exception["exception/"]
@@ -108,7 +108,7 @@ graph TD
     RootP --> OpenP["OpenPresenter<br/><small>Guard: redirects if authenticated</small>"]
     RootP --> RestrictedP["RestrictedPresenter<br/><small>Guard: redirects if not authenticated</small>"]
 
-    OpenP --> LoginP["LoginPresenter<br/><small>Authentication<br/>Scope: LoginScope<br/>StoreSession.signIn</small>"]
+    OpenP --> LoginP["LoginPresenter<br/><small>Authentication<br/>Scope: LoginScope<br/>UserSession.signIn</small>"]
 
     RestrictedP --> HomeP["HomePresenter<br/><small>contentSlot + panels (segments) + CartManager<br/>Scope: HomeScope ⊃ ProductsPanelScope, PurchasesPanelScope</small>"]
 
@@ -131,7 +131,7 @@ graph TD
 Abstract class that extends `CubeApplication`. Holds the global state:
 
 - `subject` — authenticated user (`Subject`)
-- `session` — the API session every action goes with (`StoreSession`)
+- `session` — the API session every action goes with (`UserSession`)
 - `cart` — shopping cart (`CartManager`)
 - `go(String)` / `go(CubeIntent)` — programmatic navigation (from `CubeApplication`)
 - `PLACES` — the list of all places
@@ -139,7 +139,7 @@ Abstract class that extends `CubeApplication`. Holds the global state:
 
 ### The server and authorization
 
-The presenters never reach the repositories: each thing they ask of the server is an action ([below](#actions)), run with the application's `StoreSession`. Authorization (RBAC) lives in each action's implementation, on the server, the same whether the presenter runs in the server's process (Vaadin, SWT, remote host) or in the browser (teavm.web): a purchase is the session user's, a receipt is found only for its buyer. Details: [security-architecture.md](../../../docs/security-architecture.md#authorization-per-action).
+The presenters never reach the repositories: each thing they ask of the server is an action ([below](#actions)), run with the application's `UserSession`. Authorization (RBAC) lives in each action's implementation, on the server, the same whether the presenter runs in the server's process (Vaadin, SWT, remote host) or in the browser (teavm.web): a purchase is the session user's, a receipt is found only for its buyer. Details: [security-architecture.md](../../../docs/security-architecture.md#authorization-per-action).
 
 ### Scope
 
@@ -214,7 +214,7 @@ The name says the subject and the verb; the HTTP method of its route says what i
 
 **Files** ([ADR 0103](../../../docs/adr/0103-files-go-over-the-remote-channel.md)). The product screen lets an administrator or a manager replace the image (`ProductScope.imageEditable`, the event `onChangeImage`, `FormParam.file("p.image")`): the presenter refuses by what the client says first (a PNG or a JPEG, at most 2 MB), reads the file off the turn (`app.clientFile(file, ProductImageUpdate.MAX_IMAGE)` in a `Delivery`) and sends it with `ProductImageUpdate`, which judges the bytes again. The receipt offers itself as a text file in the user's language (`ReceiptFile`, `ReceiptScope.download`, a `downloadProp()` the event `onDownload` fills): every shell saves it once.
 
-The sign-in actions are not called by the presenters one by one: **`StoreSession`** (`app.getSession()`) is the application's API session. `signIn(userName, password)` runs the SCRAM-SHA-256 exchange (`SignInChallenge`, then `SignIn`, checking the server's signature); `resume(persistentToken)` signs in again with the "remember me" token; `signOut()` ends the session. It runs them through the application's runner, renews the access token once when the server refuses it as expired (and the call is made again), and gives the roles a renewal answers to the application's subject.
+The sign-in actions are not called by the presenters one by one: **`UserSession`** (`app.getSession()`) is the application's API session. `signIn(userName, password)` runs the SCRAM-SHA-256 exchange (`SignInChallenge`, then `SignIn`, checking the server's signature); `resume(persistentToken)` signs in again with the "remember me" token; `signOut()` ends the session. It runs them through the application's runner, renews the access token once when the server refuses it as expired (and the call is made again), and gives the roles a renewal answers to the application's subject.
 
 **Failures.** An action fails with an `ApiException` that carries an item of an error enum: the subject's (`ProductStructs.Error`, `PurchaseStructs.Error`, `SessionStructs.Error`) or `Api.Error` (`SESSION_EXPIRED`, `FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, `UNAVAILABLE`, `INTERNAL`...). The presenter handles the ones its screen has a message for, by `caught.is(item)`, and lets the others go: the action guard shows them as an unexpected error, by the text the catalog has for their code (`ApiErrorMessages`: `purchase.INVALID_ITEM` is `apiError.purchase.invalidItem`).
 

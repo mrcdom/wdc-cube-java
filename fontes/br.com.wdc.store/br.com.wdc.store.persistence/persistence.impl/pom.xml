@@ -37,6 +37,10 @@
 			<artifactId>framework-persistence</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>io.github.mrcdom.wdc.java</groupId>
+			<artifactId>framework-auth</artifactId>
+		</dependency>
+		<dependency>
 			<!-- sign-in and session meters, in Micrometer's global registry -->
 			<groupId>io.micrometer</groupId>
 			<artifactId>micrometer-core</artifactId>

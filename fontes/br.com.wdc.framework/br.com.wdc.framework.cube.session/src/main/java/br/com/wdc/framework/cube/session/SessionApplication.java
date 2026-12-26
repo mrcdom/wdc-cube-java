@@ -1,0 +1,259 @@
+package br.com.wdc.framework.cube.session;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+import br.com.wdc.framework.api.ActionRunner;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
+import br.com.wdc.framework.api.session.UserSession;
+import br.com.wdc.framework.commons.locale.ClientLocale;
+import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.cube.CubeApplication;
+import br.com.wdc.framework.cube.CubePlace;
+
+/**
+ * A cube application with a signed-in user: the session of its API ({@link UserSession}), which every action of its
+ * presenters goes with, the user it answers as ({@link #user()}), and the persistent sign-in, whose token the client
+ * keeps in its secure persistent storage, under the key the application names.
+ * <p>
+ * The cycle: a sign-in starts the session ({@link #startSession}); the next run resumes it with the persistent token
+ * ({@link #resumeSession}); a sign-in whose first screen could not open is undone ({@link #undoSignIn}); the user signs
+ * out ({@link #endSession}); the server stops taking the session ({@link #sessionLost}). The application adds what is
+ * its own in the hooks: {@link #sessionStarted}, {@link #sessionEnded}, {@link #userRenewed}. What the application keeps
+ * of its user beyond the session's answer it reads with an action of its own, in {@link #sessionStarted}.
+ */
+public abstract class SessionApplication extends CubeApplication {
+
+	private static final Log LOG = Log.getLogger(SessionApplication.class);
+
+	/** How a session ended, for {@link #sessionEnded}. */
+	public enum SessionEnd {
+
+		/** A sign-in whose first screen could not open ({@link #undoSignIn}). */
+		UNDONE,
+
+		/** The user signed out ({@link #endSession}). */
+		SIGNED_OUT,
+
+		/** The server stopped taking the session ({@link #sessionLost}). */
+		LOST
+	}
+
+	/**
+	 * What makes the runner of the application's actions: for its session, the address of its client, asked at each
+	 * call ({@link #getClientAddress}), for what an action counts per address, and the client's language and time zone,
+	 * asked at each call too ({@link #clientLocale}), for what an action shows.
+	 */
+	@FunctionalInterface
+	public interface ActionsOf {
+
+		ActionRunner of(ApiSession session, Supplier<String> clientAddress, Supplier<ClientLocale> locale);
+	}
+
+	private final UserSession session;
+	private final String tokenKey;
+	private SessionUser user;
+
+	/** Whether the persistent token was tried already: once per run. */
+	private boolean resumeTried;
+
+	/**
+	 * @param places    the application's places, as in {@link CubeApplication#CubeApplication(List)}
+	 * @param tokenKey  the key the persistent token is kept under, in the client's secure persistent storage
+	 * @param actionsOf what makes the runner of the application's actions: in the server's process (a remote view, a
+	 *                  desktop application), or over REST (the browser)
+	 */
+	protected SessionApplication(List<CubePlace> places, String tokenKey, ActionsOf actionsOf) {
+		super(places);
+		this.tokenKey = Objects.requireNonNull(tokenKey, "tokenKey");
+		Objects.requireNonNull(actionsOf, "actionsOf");
+		this.session = new UserSession(api -> actionsOf.of(api, this::getClientAddress, this::clientLocale));
+		this.session.onRenewed(this::renewed);
+	}
+
+	/**
+	 * The address of the application's client, for what an action counts per address (the sign-in's limit): a remote
+	 * view's socket's; {@code null} for an application with no client elsewhere, or one whose actions go over the
+	 * network, where the server reads it.
+	 */
+	public abstract String getClientAddress();
+
+	/** The session of the application's API. */
+	public UserSession getSession() {
+		return this.session;
+	}
+
+	/** What runs the presenters' actions, with the application's session. */
+	public ActionRunner actions() {
+		return this.session.actions();
+	}
+
+	/** The user signed in; {@code null} when there is none. */
+	public SessionUser user() {
+		return this.user;
+	}
+
+	/**
+	 * Releases every presenter, then ends the API session on the server: no one uses it after this application. The
+	 * persistent sign-in stays, so the client that keeps its token comes back signed in.
+	 */
+	@Override
+	public void release() {
+		try {
+			super.release();
+		} finally {
+			this.session.close();
+		}
+	}
+
+	// :: Cycle
+
+	/**
+	 * The user signed in, or a session was resumed: keeps who it is, and the persistent token, when there is one, for
+	 * the next runs; then {@link #sessionStarted}.
+	 */
+	public void startSession(SessionUser user, String persistentToken) {
+		Objects.requireNonNull(user, "user");
+		if (persistentToken != null) {
+			this.clientPersistentStore()
+					.secure()
+					.set(this.tokenKey, persistentToken);
+		}
+		this.user = user;
+		this.sessionStarted(user);
+	}
+
+	/**
+	 * Signs in again with the persistent token of the last sign-in, if one is kept: the user skips the login. Once per
+	 * run, and only without a user. A token the server no longer takes is forgotten; a server that cannot be reached
+	 * keeps it, for the next run, and the application starts without a user.
+	 */
+	public void resumeSession() {
+		if (this.resumeTried || this.user != null) {
+			return;
+		}
+		this.resumeTried = true;
+		var token = this.clientPersistentStore()
+				.secure()
+				.get(this.tokenKey);
+		if (token == null || token.isBlank()) {
+			return;
+		}
+		SessionUser resumed;
+		try {
+			resumed = this.session.resume(token);
+		} catch (RuntimeException caught) {
+			LOG.warn("The session could not be resumed: {}", caught.toString());
+			return;
+		}
+		if (resumed == null) {
+			LOG.info("The persistent token is no longer good");
+			this.clientPersistentStore()
+					.secure()
+					.remove(this.tokenKey);
+			return;
+		}
+		this.startSession(resumed, null);
+		LOG.info("Session resumed for user: {}", resumed.id());
+	}
+
+	/**
+	 * Undoes a sign-in whose first screen could not open: the user is forgotten, then {@link #sessionEnded}, then the
+	 * server ends the session and the persistent sign-in, and the client forgets its token. Once the application ended,
+	 * the session ended with it, and what the client keeps stays.
+	 */
+	public void undoSignIn() {
+		this.user = null;
+		this.sessionEnded(SessionEnd.UNDONE);
+		if (this.session.isClosed()) {
+			return;
+		}
+		this.forgetPersistentSignIn();
+	}
+
+	/**
+	 * The user signs out: the user is forgotten, then {@link #sessionEnded}, then the server ends the session and the
+	 * persistent sign-in, and the client forgets its token.
+	 */
+	public void endSession() {
+		this.user = null;
+		this.sessionEnded(SessionEnd.SIGNED_OUT);
+		this.forgetPersistentSignIn();
+	}
+
+	/**
+	 * The server would not take the session an action was refused with: the user is forgotten, with the persistent
+	 * token, then {@link #sessionEnded} (where the application goes to its login, saying why). Nothing happens without
+	 * a user, or once the application ended.
+	 */
+	public void sessionLost() {
+		if (this.user == null || this.session.isClosed()) {
+			return;
+		}
+		LOG.info("The session of user {} was lost", this.user.id());
+		this.user = null;
+		this.forgetPersistentSignIn();
+		this.sessionEnded(SessionEnd.LOST);
+	}
+
+	/**
+	 * Whether {@code caught} is the refusal of an ended session ({@link Api.Error#SESSION_EXPIRED}): if so, the session
+	 * is lost ({@link #sessionLost}). For {@link #alertUnexpectedError}, which then shows nothing else.
+	 */
+	protected boolean endedTheSession(Throwable caught) {
+		for (var cause = caught; cause != null; cause = cause.getCause()) {
+			if (cause instanceof ApiException failure) {
+				if (failure.is(Api.Error.SESSION_EXPIRED)) {
+					this.sessionLost();
+					return true;
+				}
+				return false;
+			}
+		}
+		return false;
+	}
+
+	// :: Hooks
+
+	/** The session started or was resumed, for {@code user}. Nothing unless overridden. */
+	protected void sessionStarted(SessionUser user) {
+		// nothing
+	}
+
+	/** The session ended, as {@code how} says; {@link #user()} is already {@code null}. Nothing unless overridden. */
+	protected void sessionEnded(SessionEnd how) {
+		// nothing
+	}
+
+	/**
+	 * A renewal of the session answered {@code user}, the one signed in, with the roles they hold now: in a turn of
+	 * the application's actions, after {@link #user()} took it. Nothing unless overridden.
+	 */
+	protected void userRenewed(SessionUser user) {
+		// nothing
+	}
+
+	// :: Internals
+
+	private void renewed(SessionUser renewed) {
+		this.runAction(() -> {
+			var current = this.user;
+			if (current != null && Objects.equals(current.id(), renewed.id())) {
+				this.user = renewed;
+				this.userRenewed(renewed);
+			}
+		});
+	}
+
+	/** Forgets the persistent token here, and ends the session with it on the server. */
+	private void forgetPersistentSignIn() {
+		this.clientPersistentStore()
+				.secure()
+				.remove(this.tokenKey);
+		this.session.signOut();
+	}
+}

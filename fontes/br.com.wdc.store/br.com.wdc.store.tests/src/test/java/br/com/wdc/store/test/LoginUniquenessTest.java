@@ -1,6 +1,5 @@
 package br.com.wdc.store.test;
 
-import br.com.wdc.store.domain.user.LoginKey;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -21,6 +20,7 @@ import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.framework.domain.exception.ConstraintViolationException;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.security.AuthenticationService;
+import br.com.wdc.framework.domain.security.LoginKey;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.persistence.impl.repository.UserRepositoryImpl;

@@ -40,7 +40,6 @@ import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
 import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.framework.domain.security.AuthenticationService;
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.TestEnvironment;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
@@ -505,7 +504,7 @@ public class RemoteSessionLifecycleTest {
                 .runAsAction(() -> {
                     var signedIn = app.getSession()
                             .signIn("jdoe", "jdoe");
-                    app.setSubject(Subject.of(signedIn.user()));
+                    app.startSession(signedIn.user(), null);
                 });
 
         RemoteHostBootstrap.signOutUser(DBReset.JANE_ROE_ID);
@@ -541,12 +540,12 @@ public class RemoteSessionLifecycleTest {
                 .runAsAction(() -> {
                     var signedIn = app.getSession()
                             .signIn("jdoe", "jdoe");
-                    app.setSubject(Subject.of(signedIn.user()));
+                    app.startSession(signedIn.user(), null);
                 });
         assertTrue(app.keepsSessionWithoutConnection());
 
         app.getRemote()
-                .runAsAction(() -> app.setSubject(null));
+                .runAsAction(app::endSession);
         assertFalse("signed out: anonymous again", app.keepsSessionWithoutConnection());
         tab.close();
     }

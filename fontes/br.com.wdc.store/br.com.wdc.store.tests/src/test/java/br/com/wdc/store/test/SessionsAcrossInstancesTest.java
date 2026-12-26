@@ -25,10 +25,10 @@ import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
+import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.persistence.impl.scheme.Tables;
-import br.com.wdc.store.persistence.impl.security.AuthenticationServiceImpl;
-import br.com.wdc.store.persistence.impl.security.LoginThrottle;
-import br.com.wdc.store.persistence.impl.security.SessionEvents;
+import br.com.wdc.framework.auth.AuthenticationServiceImpl;
+import br.com.wdc.framework.auth.SessionEvents;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -93,7 +93,8 @@ public class SessionsAcrossInstancesTest {
     private final Scram scram = new Scram(new JceCryptoProvider());
 
     private static AuthenticationServiceImpl instance(SessionEvents events) {
-        return new AuthenticationServiceImpl(UserRepository.BEAN.get(), SECRET, events, new LoginThrottle());
+        return new AuthenticationServiceImpl(StoreRepositoryBootstrap.authSettings(SECRET)
+                .withEvents(events));
     }
 
     /** The challenge from {@code asked}, the answer to {@code answered}. */

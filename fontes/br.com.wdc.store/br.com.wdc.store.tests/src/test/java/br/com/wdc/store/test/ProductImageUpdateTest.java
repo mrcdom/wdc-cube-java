@@ -11,7 +11,7 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.store.api.product.ProductImageUpdate;
 import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.domain.product.ProductRepository;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.BaseBusinessTest;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -25,8 +25,8 @@ public class ProductImageUpdateTest extends BaseBusinessTest {
     private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 };
     private static final byte[] JPEG = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 4, 5 };
 
-    private static StoreSession signIn(String userName) {
-        var session = new StoreSession(TestEnvironment::actions);
+    private static UserSession signIn(String userName) {
+        var session = new UserSession(TestEnvironment::actions);
         session.signIn(userName, userName);
         return session;
     }

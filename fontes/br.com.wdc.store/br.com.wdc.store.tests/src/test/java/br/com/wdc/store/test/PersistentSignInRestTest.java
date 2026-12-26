@@ -23,16 +23,16 @@ import org.junit.rules.ExternalResource;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
-import br.com.wdc.store.api.session.SessionResume;
-import br.com.wdc.store.api.session.SessionStructs;
-import br.com.wdc.store.api.session.SessionStructs.SessionToken;
-import br.com.wdc.store.api.session.SessionStructs.SignedIn;
-import br.com.wdc.store.api.session.SignOut;
+import br.com.wdc.framework.api.session.SessionResume;
+import br.com.wdc.framework.api.session.SessionStructs;
+import br.com.wdc.framework.api.session.SessionStructs.SessionToken;
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
+import br.com.wdc.framework.api.session.SignOut;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.RestSession;
@@ -124,7 +124,7 @@ public class PersistentSignInRestTest {
         var token = RestSession.signIn("jdoe")
                 .signedIn()
                 .persistentToken();
-        var session = new StoreSession(TestEnvironment::actions);
+        var session = new UserSession(TestEnvironment::actions);
         assertNotNull(session.resume(token));
 
         session.signOut();

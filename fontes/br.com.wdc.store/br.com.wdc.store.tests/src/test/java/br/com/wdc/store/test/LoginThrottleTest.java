@@ -15,8 +15,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
+import br.com.wdc.framework.auth.AuthTables;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
-import br.com.wdc.store.persistence.impl.security.LoginThrottle;
+import br.com.wdc.framework.auth.LoginThrottle;
+import br.com.wdc.store.persistence.impl.StoreDSLContext;
 import br.com.wdc.store.test.util.MutableClock;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -34,8 +36,8 @@ public class LoginThrottleTest {
     public ExternalResource resetDb = new ResetDatabaseRule(env);
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-26T12:00:00Z"));
-    private final LoginThrottle throttle = new LoginThrottle(5, Duration.ofSeconds(30), Duration.ofMinutes(15),
-            Duration.ofHours(1), clock);
+    private final LoginThrottle throttle = new LoginThrottle(StoreDSLContext::current, AuthTables.DEFAULT,
+            new LoginThrottle.Policy(5, Duration.ofSeconds(30), Duration.ofMinutes(15), Duration.ofHours(1), clock));
 
     @Test
     public void fiveFailuresAreFree_thenTheWaitDoubles_upToTheCap() {

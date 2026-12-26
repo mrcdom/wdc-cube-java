@@ -1,0 +1,197 @@
+package br.com.wdc.framework.cube.session;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.Test;
+
+import br.com.wdc.framework.api.ActionRunner;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiAction;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.api.session.SessionResume;
+import br.com.wdc.framework.api.session.SessionStructs;
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
+import br.com.wdc.framework.api.session.SignOut;
+import br.com.wdc.framework.cube.AbstractCubePresenter;
+import br.com.wdc.framework.cube.CubePlace;
+import br.com.wdc.framework.cube.EmptyScope;
+
+/** The cycle of a session: what the application keeps, what the client keeps, what the server is told, the hooks. */
+public class SessionApplicationTest {
+
+    static final String TOKEN_KEY = "auth.token";
+    static final SessionUser JDOE = new SessionUser(1L, "John Doe", List.of("CUSTOMER"));
+
+    static final class Root extends AbstractCubePresenter<App, EmptyScope> {
+        Root(App app) {
+            super(app, new EmptyScope());
+        }
+    }
+
+    static final CubePlace ROOT = CubePlace.root("root", Root::new);
+
+    /** The server: answers a resume with the user, or refuses it; counts the sign-outs. */
+    static final class Server implements ActionRunner {
+        boolean tokenGood = true;
+        final List<String> calls = new ArrayList<>();
+
+        @SuppressWarnings("unchecked")
+        @Override
+        public <O> O run(ApiAction<O> action) {
+            calls.add(action.getClass()
+                    .getSimpleName());
+            if (action instanceof SessionResume) {
+                if (!tokenGood) {
+                    throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
+                }
+                return (O) new SessionResume.Outcome(new SignedIn(JDOE, "access", "refresh", "2026-12-26T12:00:00Z",
+                        null, null), ApiTiming.NONE);
+            }
+            if (action instanceof SignOut) {
+                return (O) new SignOut.Outcome(ApiTiming.NONE);
+            }
+            throw new AssertionError("unexpected " + action);
+        }
+    }
+
+    static final class App extends SessionApplication {
+        final List<String> hooks = new ArrayList<>();
+
+        App(Server server) {
+            super(List.of(ROOT), TOKEN_KEY, (api, address, locale) -> server);
+        }
+
+        @Override
+        public String getClientAddress() {
+            return null;
+        }
+
+        @Override
+        public void updateHistory() {
+            // nothing
+        }
+
+        @Override
+        protected void sessionStarted(SessionUser user) {
+            hooks.add("started " + user.name());
+        }
+
+        @Override
+        protected void sessionEnded(SessionEnd how) {
+            hooks.add("ended " + how + (user() == null ? "" : " with a user"));
+        }
+
+        String token() {
+            return clientPersistentStore().secure()
+                    .get(TOKEN_KEY);
+        }
+    }
+
+    @Test
+    public void aSignIn_keepsTheUserAndTheToken_andTellsTheApplication() {
+        var app = new App(new Server());
+
+        app.startSession(JDOE, "persistent");
+
+        assertSame(JDOE, app.user());
+        assertEquals("persistent", app.token());
+        assertEquals(List.of("started John Doe"), app.hooks);
+    }
+
+    @Test
+    public void theNextRun_resumesWithTheToken_once() {
+        var server = new Server();
+        var app = new App(server);
+        app.clientPersistentStore()
+                .secure()
+                .set(TOKEN_KEY, "persistent");
+
+        app.resumeSession();
+        app.resumeSession();
+
+        assertEquals(JDOE, app.user());
+        assertEquals(List.of("SessionResume"), server.calls);
+        assertEquals(List.of("started John Doe"), app.hooks);
+        assertEquals("persistent", app.token());
+    }
+
+    @Test
+    public void aTokenNoLongerGood_isForgotten_andNoOneSignsIn() {
+        var server = new Server();
+        server.tokenGood = false;
+        var app = new App(server);
+        app.clientPersistentStore()
+                .secure()
+                .set(TOKEN_KEY, "stale");
+
+        app.resumeSession();
+
+        assertNull(app.user());
+        assertNull(app.token());
+        assertEquals(List.of(), app.hooks);
+    }
+
+    @Test
+    public void signingOut_forgetsTheUserAndTheToken_andTellsTheServer() {
+        var server = new Server();
+        var app = new App(server);
+        app.clientPersistentStore()
+                .secure()
+                .set(TOKEN_KEY, "persistent");
+        app.resumeSession();
+
+        app.endSession();
+
+        assertNull(app.user());
+        assertNull(app.token());
+        assertEquals(List.of("started John Doe", "ended SIGNED_OUT"), app.hooks);
+        assertEquals(List.of("SessionResume", "SignOut"), server.calls);
+    }
+
+    @Test
+    public void aLostSession_endsOnce_andWithoutAUserNothingHappens() {
+        var app = new App(new Server());
+        app.sessionLost();
+        app.startSession(JDOE, "persistent");
+
+        app.sessionLost();
+        app.sessionLost();
+
+        assertNull(app.token());
+        assertEquals(List.of("started John Doe", "ended LOST"), app.hooks);
+    }
+
+    @Test
+    public void anEndedSession_refusedAnAction_isLost() {
+        var app = new App(new Server());
+        app.startSession(JDOE, "persistent");
+
+        var ended = app.endedTheSession(new RuntimeException(new ApiException(Api.Error.SESSION_EXPIRED)));
+        var other = app.endedTheSession(new ApiException(Api.Error.NOT_FOUND));
+
+        assertEquals(true, ended);
+        assertEquals(false, other);
+        assertEquals(List.of("started John Doe", "ended LOST"), app.hooks);
+    }
+
+    @Test
+    public void onceTheApplicationEnded_anUndoneSignIn_keepsWhatTheClientKeeps() {
+        var server = new Server();
+        var app = new App(server);
+        app.startSession(JDOE, "persistent");
+
+        app.release();
+        app.undoSignIn();
+
+        assertNull(app.user());
+        assertEquals("persistent", app.token());
+        assertEquals(List.of("started John Doe", "ended UNDONE"), app.hooks);
+    }
+}

@@ -56,7 +56,99 @@ Implement `AuthenticationService` and register it in `AuthenticationService.BEAN
 
 The client's side is `Scram.respond(userName, password, challenge)`: the proof to send and the signature to expect. `PasswordVerifiers.fromPassword` makes the verifier to store, with a fresh salt and `ScramVerifier.DEFAULT_ITERATIONS` (4096); `PasswordVerifiers.fromDigest` converts a stored `PasswordUtil.hashPassword` digest into the verifier of the same password.
 
-WDC Store's implementation, `AuthenticationServiceImpl`, is a complete example, and its sign-in actions (`SignInChallenge`, `SignIn`, `SessionRenew`, `SessionResume`, `SignOut`) publish it. Sign sessions wherever the actions run: WDC Store requires `security.jwt.secret` in every host, and has no unsecured mode.
+Sign sessions wherever the actions run: WDC Store requires `security.jwt.secret` in every host, and has no unsecured mode.
+
+### Sign-in and sessions, ready-made
+
+`framework-auth` implements the service, and `framework-api` (`api.session`) the actions that publish it: `SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew`, `SignOut` and `SessionQuery`, listed in `SessionApi.ALL`. `framework-cube-session` adds the cycle on the presentation side. The application gives four things.
+
+**Its users.** `AuthUsers` finds a user by login, matched by `LoginKey`, or by id. It answers the id, login, name, verifier, roles and a stamp of what the sessions stand on:
+
+```java
+public final class PetShopAuthUsers implements AuthUsers {
+
+    @Override
+    public AuthUser byLogin(String login) {
+        return login == null ? null : find(PS_STAFF.LOGIN_KEY.eq(LoginKey.of(login)));
+    }
+
+    @Override
+    public AuthUser byId(long userId) {
+        return find(PS_STAFF.ID.eq(userId));
+    }
+
+    private static AuthUser find(Condition which) {
+        var row = PetShopDSLContext.current()
+                .select(PS_STAFF.ID, PS_STAFF.LOGIN, PS_STAFF.NAME, PS_STAFF.VERIFIER, PS_STAFF.ROLES)
+                .from(PS_STAFF)
+                .where(which)
+                .fetchOne();
+        if (row == null) {
+            return null;
+        }
+        var roles = List.of(row.value5()
+                .split(","));
+        return new AuthUser(row.value1(), row.value2(), row.value3(), row.value4(), roles,
+                AuthUsers.stamp(row.value2(), row.value5(), row.value4()));
+    }
+}
+```
+
+**Its tables.** List the migration among the application's own, before any that uses the tables. A prefix names the tables; the users table and its id column are the target of the sessions' foreign keys:
+
+```java
+var tables = AuthTables.prefixed("PS_")
+        .withUsers("PS_STAFF", "ID");
+new MigrationRunner(connection, dsl).run(List.of(tables.migration(dsl), new Migration0001Baseline(dsl)));
+```
+
+This creates `PS_USER_SESSION`, `PS_AUTH_NONCE`, `PS_LOGIN_FAILURE` and `PS_PERSISTENT_LOGIN`, each only if missing.
+
+**The service and the actions.** At startup, install the service and register its actions with the rest. The last argument is the limit of sign-in calls per client address and minute:
+
+```java
+AuthenticationService.BEAN.set(new AuthenticationServiceImpl(
+        new AuthSettings(new PetShopAuthUsers(), jwtSecret, PetShopDSLContext::current)
+                .withTables(tables)
+                .withRefreshTokenTtl(Duration.ofDays(7))
+                .withEvents(cluster)            // the notices between instances, when there are several
+                .withMeters(meters)));          // what the host counts, when it counts
+
+var registry = new ApiRegistry(PetShopTransactions.BEAN::get, authenticator);
+SessionApiImpls.register(registry, config::authRequestsPerMinute);
+PetShopApiImpls.register(registry);
+registry.requireExactly(PetShopApi.ALL);       // the application's actions and SessionApi.ALL
+```
+
+**The presentation.** The application extends `SessionApplication`. It names the storage key of the persistent token and adds what is its own in the hooks. The session's answer carries only id, name and roles. What the application keeps about its user beyond that it reads with an action of its own:
+
+```java
+public abstract class PetShopApplication extends SessionApplication {
+
+    protected PetShopApplication(ActionsOf actionsOf) {
+        super(PLACES, "petshop.authToken", actionsOf);
+    }
+
+    @Override
+    protected void sessionStarted(SessionUser user) {
+        this.profile = this.actions()
+                .run(new ProfileQuery())
+                .profile();
+    }
+
+    @Override
+    protected void sessionEnded(SessionEnd how) {
+        this.profile = null;
+        if (how == SessionEnd.LOST) {
+            new LoginKeys(this)
+                    .withSessionExpired(true)
+                    .flip();
+        }
+    }
+}
+```
+
+The login presenter signs in with `app.getSession().signIn(login, password)`, then calls `app.startSession(signedIn.user(), signedIn.persistentToken())`. The root presenter calls `app.resumeSession()` on its first navigation. Signing out is `app.endSession()`. In `alertUnexpectedError`, `endedTheSession(caught)` turns a refusal with `SESSION_EXPIRED` into a lost session.
 
 ---
 

@@ -13,8 +13,8 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
 import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.api.product.ProductStructs;
-import br.com.wdc.store.api.session.SessionQuery;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.SessionQuery;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.BaseBusinessTest;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -25,13 +25,13 @@ import br.com.wdc.store.test.util.TestEnvironment;
  */
 public class ProductPriceUpdateTest extends BaseBusinessTest {
 
-    private static StoreSession signIn(String userName) {
-        var session = new StoreSession(TestEnvironment::actions);
+    private static UserSession signIn(String userName) {
+        var session = new UserSession(TestEnvironment::actions);
         session.signIn(userName, userName);
         return session;
     }
 
-    private static Double priceOf(StoreSession session, Long productId) {
+    private static Double priceOf(UserSession session, Long productId) {
         return session.actions().run(new ProductQuery()
                 .withProductId(productId))
                 .product()

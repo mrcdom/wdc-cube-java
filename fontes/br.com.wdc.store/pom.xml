@@ -100,6 +100,7 @@
 										<exclude>io.github.mrcdom.wdc.java:framework-migration</exclude>
 										<exclude>io.github.mrcdom.wdc.java:framework-codegen</exclude>
 										<exclude>io.github.mrcdom.wdc.java:framework-api-server</exclude>
+										<exclude>io.github.mrcdom.wdc.java:framework-auth</exclude>
 										<exclude>io.github.mrcdom.wdc.java:framework-cube-remote-backend</exclude>
 										<exclude>io.github.mrcdom.wdc.java:framework-cube-remote-backend-javalin</exclude>
 									</excludes>

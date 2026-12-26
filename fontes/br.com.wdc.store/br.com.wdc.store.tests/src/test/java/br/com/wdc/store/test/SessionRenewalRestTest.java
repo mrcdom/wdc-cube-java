@@ -26,12 +26,12 @@ import org.junit.rules.ExternalResource;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.store.api.session.SessionQuery;
-import br.com.wdc.store.api.session.SessionRenew;
-import br.com.wdc.store.api.session.SessionStructs.SessionToken;
-import br.com.wdc.store.api.session.SessionStructs.SessionUser;
-import br.com.wdc.store.persistence.impl.security.JwtUtil;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.SessionQuery;
+import br.com.wdc.framework.api.session.SessionRenew;
+import br.com.wdc.framework.api.session.SessionStructs.SessionToken;
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
+import br.com.wdc.framework.auth.JwtUtil;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.ResetDatabaseRule;
 import br.com.wdc.store.test.util.RestSession;
@@ -169,9 +169,9 @@ public class SessionRenewalRestTest {
     // -------------------------------------------------------------------------
 
     /** The session's access token becomes its own, already expired: its next call is refused. */
-    private static String expire(StoreSession session) throws Exception {
+    private static String expire(UserSession session) throws Exception {
         var expired = expired(session.accessToken());
-        var field = StoreSession.class.getDeclaredField("accessToken");
+        var field = UserSession.class.getDeclaredField("accessToken");
         field.setAccessible(true);
         synchronized (session) {
             field.set(session, expired);

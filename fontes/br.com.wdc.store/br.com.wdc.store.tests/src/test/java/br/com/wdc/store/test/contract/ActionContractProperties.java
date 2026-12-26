@@ -14,8 +14,8 @@ import br.com.wdc.store.api.product.ProductPricesQuery;
 import br.com.wdc.store.api.product.ProductQuery;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery;
 import br.com.wdc.store.api.purchase.ReceiptQuery;
-import br.com.wdc.store.api.session.SessionQuery;
-import br.com.wdc.store.presentation.StoreSession;
+import br.com.wdc.framework.api.session.SessionQuery;
+import br.com.wdc.framework.api.session.UserSession;
 import br.com.wdc.store.test.util.TestEnvironment;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
@@ -33,7 +33,7 @@ import net.jqwik.api.lifecycle.BeforeContainer;
 class ActionContractProperties {
 
     private static TestEnvironment env;
-    private static StoreSession session;
+    private static UserSession session;
     private static ActionRunner rest;
     private static ActionRunner local;
 
@@ -42,7 +42,7 @@ class ActionContractProperties {
         env = new TestEnvironment(TestEnvironment.Mode.REST);
         env.start();
         env.resetDatabase();
-        session = new StoreSession(env::restActions);
+        session = new UserSession(env::restActions);
         session.signIn("jdoe", "jdoe");
         rest = env.restActions(session);
         local = new LocalActionRunner(env.registry()

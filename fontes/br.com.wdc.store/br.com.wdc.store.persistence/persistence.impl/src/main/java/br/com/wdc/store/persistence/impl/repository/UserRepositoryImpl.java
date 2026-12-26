@@ -20,11 +20,12 @@ import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.framework.api.security.ScramVerifier;
+import br.com.wdc.framework.auth.AuthUsers;
 import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
-import br.com.wdc.store.domain.user.LoginKey;
+import br.com.wdc.framework.domain.security.LoginKey;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
@@ -125,20 +126,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
      * changes it. It never leaves the server.
      */
     public static String sessionStampOf(String userName, String roles, String verifier) {
-        try {
-            var digest = java.security.MessageDigest.getInstance("SHA-256");
-            for (var part : new String[] { userName, roles, verifier }) {
-                // each part with its length: a login that ends as another's roles begin gives another digest, whatever
-                // characters they hold
-                var bytes = (part == null ? "" : part).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                digest.update((bytes.length + ":").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                digest.update(bytes);
-            }
-            return java.util.Base64.getEncoder()
-                    .encodeToString(digest.digest());
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new AssertionError("SHA-256 not available", e);
-        }
+        return AuthUsers.stamp(userName, roles, verifier);
     }
 
     /** The {@link #sessionStampOf(String, String, String) stamp} of the user as stored now; {@code null} when absent. */

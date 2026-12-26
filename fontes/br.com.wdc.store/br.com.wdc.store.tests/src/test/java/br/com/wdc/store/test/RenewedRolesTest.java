@@ -7,9 +7,9 @@ import java.util.List;
 
 import org.junit.Test;
 
-import br.com.wdc.store.api.session.SessionRenew;
-import br.com.wdc.store.api.session.SessionStructs.SessionUser;
-import br.com.wdc.store.api.session.SessionStructs.SignedIn;
+import br.com.wdc.framework.api.session.SessionRenew;
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys;
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock;
 import br.com.wdc.store.test.util.BasePresentationTest;
