@@ -491,10 +491,13 @@ public class RemoteApplicationSupport {
      * The address changed: it is read and signed now, and the next message carries it. The application calls this in the
      * turn of the actions — at the end of an action, and of a navigation's commit or rollback —, since reading it runs
      * each presenter's {@code publishParameters}, the presenters' code, which never runs beside an action; a write only
-     * takes what was read. An address that cannot be read is logged, and the one before stays.
+     * takes what was read. An address that cannot be read is logged, and the one before stays. The mark that the
+     * address replaces the history entry ({@link br.com.wdc.framework.cube.CubeApplication#replaceHistoryEntry}) is
+     * this publication's, taken first: a read that fails does not leave it to the next.
      */
     public void updateHistory() {
         var cubeApp = host.getCubeApp();
+        var replacing = cubeApp.takeHistoryReplace();
         String address;
         try {
             var intent = cubeApp.newIntent();
@@ -510,7 +513,7 @@ public class RemoteApplicationSupport {
         this.address = address;
         // one writer: the turn of the actions
         var publication = this.publications + 1;
-        if (cubeApp.takeHistoryReplace()) {
+        if (replacing) {
             this.replacingPublication = publication;
         }
         this.publications = publication;
