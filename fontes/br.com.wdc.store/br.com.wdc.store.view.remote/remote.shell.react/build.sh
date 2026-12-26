@@ -11,8 +11,7 @@ fi
 
 DEPLOY_DIR="../../../../work/frontend/remote.shell.react"
 
-# Build React SPA (output goes to work/frontend/remote.shell.react via distDir in package.json)
-# context.html is copied automatically by the build:clean script
+# Build React SPA (output goes to work/frontend/remote.shell.react, outDir in vite.config.mts, with public/context.html)
 pnpm run build:clean
 
 echo "Deploy complete: $DEPLOY_DIR"

@@ -8,19 +8,9 @@ packages:
   - br.com.wdc.store/br.com.wdc.store.view.teavm/teavm.web
   - br.com.wdc.store/br.com.wdc.store.docker/browser
 allowBuilds:
-  '@parcel/watcher': true
-  '@swc/core': true
   esbuild: true
-  lmdb: true
-  msgpackr-extract: true
+  # sass's own --watch; Vite watches itself, and the prebuilt binaries come as optional packages
+  '@parcel/watcher': false
 permissions:
   solid-js:
     skills: false
-overrides:
-  # Parcel's JSON source maps (@mischnic/json-sourcemap 0.1.1) refuse the grammar of a newer @lezer/lr
-  # ("Undefined dialect json specified")
-  '@mischnic/json-sourcemap>@lezer/lr': 1.4.8
-  # one React for the workspace: the React shell bundles the React bridge from its sources, and two copies of React
-  # in one bundle break its hooks
-  react: 19.2.7
-  react-dom: 19.2.7

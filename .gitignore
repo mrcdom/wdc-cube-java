@@ -32,10 +32,9 @@ node_modules/
 # SCSS generated CSS (compiled by sass-cli-maven-plugin)
 **/src/main/webapp/css/app.css
 
-# Parcel + TeaVM generated resources in backend
+# TeaVM generated resources in backend
 fontes/br.com.wdc.cube.backend/src/main/resources/META-INF/resources/
 dependency-reduced-pom.xml
-.parcel-cache/
 *.class
 *.log
 *.ctxt
