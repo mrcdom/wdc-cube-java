@@ -8,6 +8,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.jooq.Condition;
@@ -48,6 +49,16 @@ final class PetDatabase implements AutoCloseable {
         private String ownerName;
         private LocalDate born;
         private LocalDateTime seen;
+        private LocalTime fed;
+
+        LocalTime fed() {
+            return fed;
+        }
+
+        Pet withFed(LocalTime v) {
+            this.fed = v;
+            return this;
+        }
 
         LocalDate born() {
             return born;
@@ -189,6 +200,7 @@ final class PetDatabase implements AutoCloseable {
                         (t, ctx) -> col(ctx.join(t, OWNER), "name", String.class))
                 .addDay("born", p -> p.born(), (p, v) -> p.withBorn(v), t -> col(t, "born", LocalDate.class))
                 .addLdt("seen", p -> p.seen(), (p, v) -> p.withSeen(v), t -> col(t, "seen", LocalDateTime.class))
+                .addTim("fed", p -> p.fed(), (p, v) -> p.withFed(v), t -> col(t, "fed", LocalTime.class))
                 .build();
     }
     // @formatter:on
@@ -231,6 +243,7 @@ final class PetDatabase implements AutoCloseable {
                 .column(unquotedName("age"), SQLDataType.INTEGER)
                 .column(unquotedName("born"), SQLDataType.DATE)
                 .column(unquotedName("seen"), SQLDataType.LOCALDATETIME(6))
+                .column(unquotedName("fed"), SQLDataType.LOCALTIME(6))
                 .column(unquotedName("owner_id"), SQLDataType.BIGINT)
                 .primaryKey(unquotedName("id"))
                 .execute();
@@ -268,9 +281,10 @@ final class PetDatabase implements AutoCloseable {
                         DSL.field(unquotedName("name_pt")), DSL.field(unquotedName("species")),
                         DSL.field(unquotedName("city")), DSL.field(unquotedName("weight")),
                         DSL.field(unquotedName("age")), DSL.field(unquotedName("born")),
-                        DSL.field(unquotedName("seen")), DSL.field(unquotedName("owner_id"))))
+                        DSL.field(unquotedName("seen")), DSL.field(unquotedName("fed")),
+                        DSL.field(unquotedName("owner_id"))))
                 .values(id, name, namePt, species, city, new BigDecimal(weight), age,
-                        born == null ? null : LocalDate.parse(born), seenOf(id, born), owner)
+                        born == null ? null : LocalDate.parse(born), seenOf(id, born), fedOf(id, born), owner)
                 .execute();
     }
 
@@ -278,6 +292,11 @@ final class PetDatabase implements AutoCloseable {
     static LocalDateTime seenOf(long id, String born) {
         return born == null ? null : LocalDate.parse(born)
                 .atTime(9, 30, 15, (int) id * 1_000);
+    }
+
+    /** When a pet is fed: at 7 plus its id, half past, and a few microseconds; never for one with no birth day. */
+    static LocalTime fedOf(long id, String born) {
+        return born == null ? null : LocalTime.of(7 + (int) id, 30, 15, (int) id * 1_000);
     }
 
     /** The pets' conditions for a species, or every pet. */

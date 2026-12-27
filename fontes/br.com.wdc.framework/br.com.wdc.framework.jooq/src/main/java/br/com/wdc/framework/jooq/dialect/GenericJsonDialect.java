@@ -77,7 +77,7 @@ public final class GenericJsonDialect implements JsonDialect {
                     + f + ", '\\', '\\\\'), '\"', '\\\"') || '\"' end";
             case BOOLEAN -> "case when " + f + " is null then 'null' when "
                     + f + " then 'true' else 'false' end";
-            case DATETIME, DATE -> "case when " + f + " is null then 'null' else '\"' || cast("
+            case DATETIME, DATE, TIME -> "case when " + f + " is null then 'null' else '\"' || cast("
                     + f + " as varchar) || '\"' end";
             case BINARY -> "'null'"; // Not supported generically — no portable base64
             case RAW_JSON -> "coalesce(" + f + ", 'null')";

@@ -88,6 +88,10 @@ public final class RelationKey<T extends Table<?>> {
         return add(fn, jooqField, JsonFieldType.DATE);
     }
 
+    public RelationKey<T> addTim(String fn, Function<T, Field<java.time.LocalTime>> jooqField) {
+        return add(fn, jooqField, JsonFieldType.TIME);
+    }
+
     public RelationKey<T> addBin(String fn, Function<T, Field<byte[]>> jooqField) {
         return add(fn, jooqField, JsonFieldType.BINARY);
     }

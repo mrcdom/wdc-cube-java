@@ -5,6 +5,7 @@ import java.io.StringReader;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -634,6 +635,39 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
         this.fieldSetterMap.put(fn, (bean, reader) -> {
             if (reader.peek() == JsonToken.STRING) {
                 setter.accept(bean, LocalDate.parse(reader.nextString()));
+            } else {
+                reader.skipValue();
+            }
+        });
+        return this;
+    }
+
+    /** LocalTime field (TIME): a time of day, with no date and no zone. */
+    public JsonQueryBuilder<B, T> addTim(String fn, Function<B, LocalTime> getter,
+            BiConsumer<B, LocalTime> setter, Function<T, Field<LocalTime>> jooqField) {
+        return addTim(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addTim} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addTim(String fn,
+            Function<B, LocalTime> getter,
+            BiConsumer<B, LocalTime> setter,
+            JsonQuery.Column<T, LocalTime> jooqField) {
+
+        this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, LocalTime.MIN));
+
+        this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.TIME));
+
+        this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
+            if (getter.apply(bean) != null) {
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.TIME));
+            }
+        });
+
+        this.fieldSetterMap.put(fn, (bean, reader) -> {
+            if (reader.peek() == JsonToken.STRING) {
+                setter.accept(bean, LocalTime.parse(reader.nextString()));
             } else {
                 reader.skipValue();
             }
