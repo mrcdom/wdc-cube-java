@@ -9,9 +9,9 @@ A domain has plain days (a birth, a vaccine's next dose, a register's day) and w
 
 ## Decision
 
-1. `addLd` maps a `DATE` column to a `LocalDate`, and `addLdt` a `TIMESTAMP` column to a `LocalDateTime`, each with the column as `t -> column` or `(t, ctx) -> column`. Their JSON is the ISO form (`2026-01-15`, `2026-01-15T09:30:00.000001`), read back exactly.
+1. `addDay` maps a `DATE` column to a `LocalDate`, and `addLdt` a `TIMESTAMP` column to a `LocalDateTime`, each with the column as `t -> column` or `(t, ctx) -> column`. Their JSON is the ISO form (`2026-01-15`, `2026-01-15T09:30:00.000001`), read back exactly. Every type method has three letters (`I64`, `Str`, `Day`, `Ldt`, `Utc`…), so the fields of a mapping line up.
 2. What `addLdt` did, an instant kept in a `TIMESTAMP` as UTC, is `addUtc`, with `toUtcLdt` to write it. A mapping that used `addLdt` with an `OffsetDateTime` stops compiling, instead of reading a different value.
-3. `RelationKey.addLd` takes a key that is a day; `ProjectionValues.localDateTime` sits next to `localDate`.
+3. `RelationKey.addDay` takes a key that is a day; `ProjectionValues.localDateTime` sits next to `localDate`.
 4. The readers of a mapping agree: an aggregate groups by a day and measures its `min`/`max` as a `LocalDate` (`AggregateRow.get(name, LocalDate.class)`), `fetchAndCount` reads both, and `distinctValues` lists the days of a `DATE` field. It still refuses a timestamp, which has as many values as rows. A `ComparableCriterion<C, LocalDate>` compares with a `DATE` column through `CriterionTranslator`, unchanged.
 
 ## Consequences

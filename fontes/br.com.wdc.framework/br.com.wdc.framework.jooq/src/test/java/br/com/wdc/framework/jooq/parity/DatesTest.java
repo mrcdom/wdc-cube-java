@@ -24,7 +24,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.Measure;
 import br.com.wdc.framework.jooq.parity.PetDatabase.Pet;
 
-/** A DATE read as {@link LocalDate} ({@code addLd}) and a TIMESTAMP as {@link LocalDateTime} ({@code addLdt}). */
+/** A DATE read as {@link LocalDate} ({@code addDay}) and a TIMESTAMP as {@link LocalDateTime} ({@code addLdt}). */
 public class DatesTest {
 
     private PetDatabase db;
