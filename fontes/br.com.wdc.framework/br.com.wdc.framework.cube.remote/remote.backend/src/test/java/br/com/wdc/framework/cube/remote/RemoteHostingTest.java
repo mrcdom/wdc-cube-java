@@ -8,6 +8,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -17,6 +18,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.function.Registration;
+import br.com.wdc.framework.commons.function.ThrowingRunnable;
+import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.EmptyScope;
@@ -80,6 +85,34 @@ public class RemoteHostingTest {
         return holder.hosting;
     }
 
+    /** Runs a command at once, on the caller's thread; schedules nothing else. */
+    static final class InlineScheduler implements ScheduledExecutor {
+
+        int executed;
+
+        @Override
+        public Registration execute(ThrowingRunnable command) {
+            this.executed++;
+            command.run();
+            return Registration.noop();
+        }
+
+        @Override
+        public Registration schedule(ThrowingRunnable command, Duration delay) {
+            return Registration.noop();
+        }
+
+        @Override
+        public Registration scheduleAtFixedRate(ThrowingRunnable command, Duration initialDelay, Duration period) {
+            return Registration.noop();
+        }
+
+        @Override
+        public Registration scheduleWithFixedDelay(ThrowingRunnable command, Duration initialDelay, Duration delay) {
+            return Registration.noop();
+        }
+    }
+
     private static Map<String, Object> firstMessage() {
         var request = new HashMap<String, Object>();
         request.put(RemoteDataSecurity.CHANNEL_KEY, new byte[32]);
@@ -134,19 +167,57 @@ public class RemoteHostingTest {
     }
 
     @Test
-    public void eachApplication_isTold() {
+    public void eachApplication_isTold_onTheRegistrysScheduler() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
         var hosting = hosting(security);
+        var scheduler = new InlineScheduler();
+        var cleanUp = new Defer();
+        hosting.registry()
+                .init(scheduler, cleanUp);
         var first = hosting.registry()
                 .getOrCreate(security.newSessionId(), firstMessage());
         var second = hosting.registry()
                 .getOrCreate(security.newSessionId(), firstMessage());
         var told = new ArrayList<HostedApp>();
+        int before = scheduler.executed;
 
         hosting.forEachApplication(told::add);
+        cleanUp.close();
 
         assertEquals(2, told.size());
         assertTrue(told.contains(first) && told.contains(second));
+        assertEquals("each one off the caller's thread", 2, scheduler.executed - before);
+    }
+
+    @Test
+    public void aRegistryNotStarted_refusesToTellTheApplications() {
+        var hosting = hosting(RemoteAppSecurity.withKey(new byte[32]));
+
+        var refused = assertThrows(IllegalStateException.class, () -> hosting.forEachApplication(app -> {
+        }));
+
+        assertTrue(refused.getMessage()
+                .contains("init(scheduler, cleanUp)"));
+    }
+
+    @Test
+    public void aRegistry_needsAScheduler() {
+        var registry = hosting(RemoteAppSecurity.withKey(new byte[32])).registry();
+
+        assertThrows(NullPointerException.class, () -> registry.init(null, new Defer()));
+    }
+
+    @Test
+    public void aStoppedRegistry_isNotStarted() {
+        var registry = hosting(RemoteAppSecurity.withKey(new byte[32])).registry();
+        var scheduler = new InlineScheduler();
+        var cleanUp = new Defer();
+        registry.init(scheduler, cleanUp);
+        assertSame(scheduler, registry.scheduler());
+
+        cleanUp.close();
+
+        assertThrows(IllegalStateException.class, registry::scheduler);
     }
 
     @Test

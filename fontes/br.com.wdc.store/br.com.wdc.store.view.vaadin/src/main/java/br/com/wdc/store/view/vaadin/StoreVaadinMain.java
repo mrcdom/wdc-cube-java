@@ -81,14 +81,15 @@ public class StoreVaadinMain {
 
             // One executor for every page: a task runs in the UI that scheduled it (ScheduledExecutorVaadinAdapter)
             var executorService = Executors.newScheduledThreadPool(2, Thread.ofVirtual().factory());
-            ScheduledExecutor.BEAN.set(new ScheduledExecutorVaadinAdapter(executorService));
+            var scheduler = new ScheduledExecutorVaadinAdapter(executorService);
+            ScheduledExecutor.BEAN.set(scheduler);
             cleanUp.push(() -> {
                 executorService.shutdownNow();
                 ScheduledExecutor.BEAN.set(null);
             });
 
             // The sign-in through the authentication service: SCRAM, with a wait per account after failures
-            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp);
+            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler, cleanUp);
 
             // The presenters reach the data through the store's actions, which run here, in this process
             StoreApiImpls.start(cleanUp);

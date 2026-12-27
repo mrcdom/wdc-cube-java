@@ -174,6 +174,11 @@ public class TestEnvironment extends ExternalResource {
         }
     }
 
+    /** What runs the background work while the environment is up: the remote host and the sign-in take it. */
+    public ScheduledExecutorForTest scheduler() {
+        return this.executor;
+    }
+
     public void stop() {
         after();
     }
@@ -222,7 +227,7 @@ public class TestEnvironment extends ExternalResource {
         var limitBefore = StoreConfig.getAuthRequestsPerMinute();
         StoreConfig.Internals.setAuthRequestsPerMinute(authRequestsPerMinute);
         cleanUp.push(() -> StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore));
-        StoreRepositoryBootstrap.initializeSecurity(JWT_SECRET, cleanUp);
+        StoreRepositoryBootstrap.initializeSecurity(JWT_SECRET, executor, cleanUp);
 
         userRepo = UserRepository.BEAN.get();
         productRepo = ProductRepository.BEAN.get();

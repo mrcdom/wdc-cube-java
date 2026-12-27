@@ -104,15 +104,17 @@ new MigrationRunner(connection, dsl).run(List.of(tables.migration(dsl), new Migr
 
 This creates `PS_USER_SESSION`, `PS_AUTH_NONCE`, `PS_LOGIN_FAILURE` and `PS_PERSISTENT_LOGIN`, each only if missing.
 
-**The service and the actions.** At startup, install the service and register its actions with the rest. The last argument is the limit of sign-in calls per client address and minute:
+**The service and the actions.** At startup, install the service and register its actions with the rest. The service evicts the expired sessions and challenges every hour on the server's scheduler, and closing it cancels that. The last argument of `register` is the limit of sign-in calls per client address and minute:
 
 ```java
-AuthenticationService.BEAN.set(new AuthenticationServiceImpl(
-        new AuthSettings(new PetShopAuthUsers(), jwtSecret, PetShopDSLContext::current)
+var auth = new AuthenticationServiceImpl(
+        new AuthSettings(new PetShopAuthUsers(), jwtSecret, PetShopDSLContext::current, scheduler)
                 .withTables(tables)
                 .withRefreshTokenTtl(Duration.ofDays(7))
                 .withEvents(cluster)            // the notices between instances, when there are several
-                .withMeters(meters)));          // what the host counts, when it counts
+                .withMeters(meters));           // what the host counts, when it counts
+AuthenticationService.BEAN.set(auth);
+cleanUp.push(auth::close);
 
 var registry = new ApiRegistry(PetShopTransactions.BEAN::get, authenticator);
 SessionApiImpls.register(registry, config::authRequestsPerMinute);

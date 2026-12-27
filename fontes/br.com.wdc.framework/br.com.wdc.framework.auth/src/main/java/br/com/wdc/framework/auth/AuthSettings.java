@@ -6,15 +6,19 @@ import java.util.function.Supplier;
 
 import org.jooq.DSLContext;
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+
 /**
  * What the sign-in and the sessions are made with ({@link AuthenticationServiceImpl}): the application's users, the
- * secret the tokens are signed with, and the {@code DSLContext} of the module whose database holds the tables — the
- * rest has a default.
+ * secret the tokens are signed with, the {@code DSLContext} of the module whose database holds the tables, and the
+ * scheduler the expired rows are evicted on — the rest has a default.
  *
  * <pre>
- * var auth = new AuthenticationServiceImpl(new AuthSettings(new StoreAuthUsers(), jwtSecret, StoreDSLContext::current)
+ * var auth = new AuthenticationServiceImpl(new AuthSettings(new StoreAuthUsers(), jwtSecret, StoreDSLContext::current,
+ *         scheduler)
  *         .withRefreshTokenTtl(Duration.ofDays(7))
  *         .withEvents(cluster.sessionEvents()));
+ * cleanUp.push(auth::close);
  * </pre>
  */
 public final class AuthSettings {
@@ -22,6 +26,7 @@ public final class AuthSettings {
     private final AuthUsers users;
     private final String jwtSecret;
     private final Supplier<DSLContext> dsl;
+    private final ScheduledExecutor scheduler;
     private AuthTables tables = AuthTables.DEFAULT;
     private Duration refreshTokenTtl = Duration.ofDays(7);
     private SessionEvents events = SessionEvents.NONE;
@@ -33,11 +38,13 @@ public final class AuthSettings {
      * @param jwtSecret what signs the access tokens, and derives the made-up parameters of an unknown user
      * @param dsl       the {@code DSLContext} the tables are read and written with, the application's module's: inside
      *                  one of its transactions it shares the transaction's connection
+     * @param scheduler what evicts, every hour, the expired sessions and challenges and the forgotten sign-in failures
      */
-    public AuthSettings(AuthUsers users, String jwtSecret, Supplier<DSLContext> dsl) {
+    public AuthSettings(AuthUsers users, String jwtSecret, Supplier<DSLContext> dsl, ScheduledExecutor scheduler) {
         this.users = Objects.requireNonNull(users, "users");
         this.jwtSecret = Objects.requireNonNull(jwtSecret, "jwtSecret");
         this.dsl = Objects.requireNonNull(dsl, "dsl");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler: the expired rows are evicted on it");
     }
 
     /** The names of the tables; {@link AuthTables#DEFAULT} unless set. */
@@ -80,6 +87,10 @@ public final class AuthSettings {
 
     public Supplier<DSLContext> dsl() {
         return this.dsl;
+    }
+
+    public ScheduledExecutor scheduler() {
+        return this.scheduler;
     }
 
     public AuthTables tables() {

@@ -55,7 +55,7 @@ class RemoteHostileInputProperties {
         var registry = StoreApplicationImpl.initialize(security)
                 .registry();
         var module = new RemoteHostModule<>(registry, new String[0]);
-        module.start(CLEAN_UP);
+        module.start(env.scheduler(), CLEAN_UP);
         javalin = Javalin.create(module::configure).start("127.0.0.1", 0);
 
         ERRORS.start();

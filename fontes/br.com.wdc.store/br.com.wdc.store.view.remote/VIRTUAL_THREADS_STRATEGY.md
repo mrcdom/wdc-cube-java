@@ -28,40 +28,34 @@ return Javalin.create(config -> {
 
 Every REST request and every WebSocket message (`DispatcherController`, `/dispatcher/{appId}`) is handled on a virtual thread. A submit is processed on that thread: it dispatches the event to the scope's skeleton, runs the presenter's action (and the repository calls it makes), and writes the response with the dirty states. The connection itself is kept alive by Javalin's automatic WebSocket pings, enabled per session in `DispatcherController` (`ctx.enableAutomaticPings(15, TimeUnit.SECONDS)`).
 
-### 2. Background work — `BusinessContext` and `ScheduledExecutor.BEAN`
+### 2. Background work — `BusinessContext` and the scheduler
 
-`BusinessContext.configure` creates one scheduled executor whose threads are virtual, and publishes it, through `ScheduledExecutorAdapter`, as the application's `ScheduledExecutor.BEAN`:
+`BusinessContext.configure` makes one scheduler, the framework's `ThreadScheduledExecutor`: one scheduling thread, each task on a new virtual thread named `ScheduledTasks-<n>`. It hands it to what runs background work, and publishes it as the application's `ScheduledExecutor.BEAN` for the presenters:
 
 ```java
-var scheduledExecutor = createScheduledExecutor();
-ScheduledExecutor.BEAN.set(new ScheduledExecutorAdapter(scheduledExecutor));
+var scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks");
+ScheduledExecutor.BEAN.set(scheduler);
 cleanUp.push(() -> {
-    scheduledExecutor.close();
+    scheduler.close();
     ScheduledExecutor.BEAN.set(null);
 });
+
+StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler, events, cleanUp); // the hourly eviction
+RemoteHostBootstrap.start(scheduler, cleanUp);                                       // the flush and the expiry
 ```
 
-```java
-private ScheduledExecutorService createScheduledExecutor() {
-    return java.util.concurrent.Executors
-            .newScheduledThreadPool(1, VirtualThreadFactory.ofVirtual("ScheduledTasks"));
-}
-```
-
-`VirtualThreadFactory.ofVirtual(prefix)` is `Thread.ofVirtual().name(prefix + "-", 0).factory()`: each scheduled task runs on a new virtual thread named `ScheduledTasks-<n>`.
-
-Everything scheduled through `ScheduledExecutor.BEAN` uses it — the remote session registry (below) and the presenters' delayed work (e.g. `CartPresenter` clearing an error message after 3 seconds).
+The remote session registry (below), the notices to every remote view (`RemoteHosting.forEachApplication`), the authentication service's hourly eviction of expired sessions and challenges, and the presenters' delayed work (e.g. `CartPresenter` clearing an error message after 3 seconds) all run on it. The framework parts receive it: a registry or an authentication service without one does not start.
 
 ### 3. Remote sessions — `RemoteApplicationRegistry`
 
-The registry schedules its periodic tasks on `ScheduledExecutor.BEAN` when it starts:
+The registry schedules its periodic tasks on the scheduler it is started with:
 
 | Task | Interval | What it does |
 |---|---|---|
 | `executeBackgroundFlush` | 50 ms (`FLUSH_INTERVAL`) | Drains the queue of sessions with dirty views and sends their states (`flushDirtyViews`) |
 | `removeExpireds` | 30 s (`EXPIRY_CHECK_INTERVAL`) | Releases the expired sessions that have no WebSocket; extends the life of the ones still connected |
 
-While a submit is being processed, a view marked dirty asks for a flush soon (`flushSoon`), which runs through `ScheduledExecutor.BEAN.execute(...)` (rate-limited to one wake-up every 10–16 ms per session).
+While a submit is being processed, a view marked dirty asks for a flush soon (`flushSoon`), which runs on the registry's scheduler (`execute`) (rate-limited to one wake-up every 10–16 ms per session).
 
 The session limits come from `application.toml` (`RemoteHostBootstrap`): `server.maxSessions` (`-1` = unlimited) and `server.sessionTtlSeconds` (`0` = no session outlives its connection: each waits 30 s for its client after a disconnect; default TTL 3 min).
 

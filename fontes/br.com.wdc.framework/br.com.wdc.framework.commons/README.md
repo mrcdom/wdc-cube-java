@@ -9,7 +9,7 @@ Utility library shared by all the other framework modules and by the WDC Store a
 | Package | Description |
 |---------|-------------|
 | `codec` | **Base62** encoding |
-| `concurrent` | `ScheduledExecutor` — scheduled execution wrapper |
+| `concurrent` | `ScheduledExecutor` — scheduled execution wrapper; `ThreadScheduledExecutor` — a server's, over a `ScheduledExecutorService` on virtual threads (`ofVirtualThreads(name)`, `close()`; ADR 0110) |
 | `convert` | `DateUtil` — date conversion/formatting |
 | `function` | Functional interfaces with exceptions: `ThrowingConsumer`, `ThrowingFunction`, `ThrowingRunnable`, `ThrowingSupplier` |
 | `gson` | JSON serialization/deserialization utilities (Gson) |

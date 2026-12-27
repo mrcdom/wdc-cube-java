@@ -55,13 +55,14 @@ public class SignInThroughServiceTest {
         }
 
         executor = Executors.newSingleThreadScheduledExecutor();
-        ScheduledExecutor.BEAN.set(new ScheduledExecutorVaadinAdapter(executor));
+        var scheduler = new ScheduledExecutorVaadinAdapter(executor);
+        ScheduledExecutor.BEAN.set(scheduler);
         cleanUp.push(() -> {
             executor.shutdownNow();
             ScheduledExecutor.BEAN.set(null);
         });
         var secret = StoreConfig.requireJwtSecret("vaadin-test-jwt-secret-of-the-sign-in-test");
-        StoreRepositoryBootstrap.initializeSecurity(secret, cleanUp);
+        StoreRepositoryBootstrap.initializeSecurity(secret, scheduler, cleanUp);
         StoreApiImpls.start(cleanUp);
     }
 

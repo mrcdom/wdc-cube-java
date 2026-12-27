@@ -76,7 +76,7 @@ public class RemoteSessionLifecycleTest {
                 .registry();
         // the tabs connect from 127.0.0.1, listed as the proxy in front: its X-Real-IP names the client
         var module = new RemoteHostModule<>(registry, new TrustedProxies(List.of("127.0.0.1")), new String[0]);
-        module.start(CLEAN_UP);
+        module.start(env.scheduler(), CLEAN_UP);
         javalin = Javalin.create(module::configure)
                 .start("127.0.0.1", 0);
     }

@@ -4,10 +4,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -36,7 +36,8 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     private final ConcurrentHashMap<String, T> instanceMap = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<T> dirtyAppQueue = new ConcurrentLinkedQueue<>();
 
-    private final AtomicBoolean initialized = new AtomicBoolean(false);
+    /** What runs the background work, from {@link #init} until it stops; {@code null} outside. */
+    private final AtomicReference<ScheduledExecutor> scheduler = new AtomicReference<>();
     private final AtomicReference<Registration> flushRegistration = new AtomicReference<>(Registration.noop());
     private final AtomicReference<Registration> expiryRegistration = new AtomicReference<>(Registration.noop());
 
@@ -180,15 +181,15 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         return sessionLifeSpan.isZero();
     }
 
-    public void init(Defer cleanUp) {
-        if (!initialized.compareAndSet(false, true)) {
-            return;
-        }
-
-        var scheduler = ScheduledExecutor.BEAN.get();
-        if (scheduler == null) {
-            initialized.set(false);
-            LOG.warn("ScheduledExecutor not available - registry background tasks were not started");
+    /**
+     * Starts the background work on {@code scheduler}: the flush of the views changed off a message, and the release of
+     * the expired sessions. Without them a page draws what its last answer carried and never what changed after it, so
+     * the scheduler is required. {@code cleanUp} stops both; a second call while started does nothing.
+     */
+    public void init(ScheduledExecutor scheduler, Defer cleanUp) {
+        Objects.requireNonNull(scheduler, "scheduler: the registry flushes the views and releases the sessions on it");
+        Objects.requireNonNull(cleanUp, "cleanUp");
+        if (!this.scheduler.compareAndSet(null, scheduler)) {
             return;
         }
 
@@ -211,10 +212,23 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         });
 
         cleanUp.push(() -> {
-            initialized.set(false);
+            this.scheduler.set(null);
             LOG.info("RemoteApplicationRegistry stopped");
         });
         LOG.info("RemoteApplicationRegistry initialized");
+    }
+
+    /**
+     * What runs the background work, once {@link #init} started it.
+     *
+     * @throws IllegalStateException when the registry is not started
+     */
+    public ScheduledExecutor scheduler() {
+        var started = this.scheduler.get();
+        if (started == null) {
+            throw new IllegalStateException("the registry is not started: init(scheduler, cleanUp) starts it");
+        }
+        return started;
     }
 
     public T get(String appId) {
@@ -324,9 +338,9 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         }
         app.setLastWakeupNanos(now);
 
-        var scheduler = ScheduledExecutor.BEAN.get();
+        var scheduler = this.scheduler.get();
         if (scheduler == null) {
-            return;
+            return; // not started, or stopped: no page is served
         }
 
         scheduler.execute(() -> {

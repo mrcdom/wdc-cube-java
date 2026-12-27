@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
@@ -137,11 +136,13 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
     }
 
     /**
-     * Runs {@code action} for each live application, each off the caller's thread (on the {@link ScheduledExecutor},
-     * when there is one): each waits for its own action in progress. A failure is logged, and the others still run.
+     * Runs {@code action} for each live application, each off the caller's thread, on the registry's scheduler: each
+     * waits for its own action in progress. A failure is logged, and the others still run.
+     *
+     * @throws IllegalStateException when the registry is not started
      */
     public void forEachApplication(Consumer<A> action) {
-        var scheduler = ScheduledExecutor.BEAN.get();
+        var scheduler = this.registry.scheduler();
         for (var app : this.registry.applications()) {
             Runnable task = () -> {
                 try {
@@ -150,11 +151,7 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
                     LOG.warn("Telling remote session {}", RemoteAppSecurity.logName(app.getId()), e);
                 }
             };
-            if (scheduler != null) {
-                scheduler.execute(task::run);
-            } else {
-                task.run();
-            }
+            scheduler.execute(task::run);
         }
     }
 
