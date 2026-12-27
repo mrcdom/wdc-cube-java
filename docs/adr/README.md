@@ -116,5 +116,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0108](0108-the-intent-names-where-the-navigation-goes.md) | The intent names where the navigation goes | Accepted |
 | [0109](0109-entities-and-criteria-have-no-codec.md) | Entities and criteria have no codec | Accepted |
 | [0110](0110-the-background-work-gets-its-scheduler.md) | The background work gets its scheduler | Accepted |
+| [0111](0111-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

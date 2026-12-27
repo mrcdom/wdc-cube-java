@@ -7,7 +7,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.Record;
 import org.jooq.Record1;
 import org.jooq.SelectJoinStep;
 import org.jooq.SelectQuery;
@@ -16,6 +18,10 @@ import org.jooq.Table;
 
 import com.google.gson.stream.JsonReader;
 
+import br.com.wdc.framework.domain.pagination.Counted;
+import br.com.wdc.framework.domain.repository.DistinctValues;
+import br.com.wdc.framework.domain.repository.QueryAmbient;
+
 /**
  * Built instance, ready for use.
  *
@@ -23,6 +29,47 @@ import com.google.gson.stream.JsonReader;
  * @param <T> schema table type
  */
 public interface JsonQuery<B, T extends Table<?>> {
+
+    // :: The mapping's callbacks, in the query's context
+
+    /** A column of the table, read in the query's context: {@code (table, ctx) -> column}. */
+    @FunctionalInterface
+    interface Column<T, X> {
+        Field<? extends X> of(T table, QueryContext ctx);
+    }
+
+    /** What a statement adds to the select that reads the table: its conditions, its order, its slice. */
+    @FunctionalInterface
+    interface Where<T, R extends Record> {
+        void accept(T table, SelectJoinStep<R> query, QueryContext ctx);
+    }
+
+    /** The conditions on the table's rows, for a statement that reads them more than once (the rows and their count). */
+    @FunctionalInterface
+    interface Conditions<T> {
+        Condition of(T table, QueryContext ctx);
+    }
+
+    /** The order of the table's rows. */
+    @FunctionalInterface
+    interface Order<T> {
+        List<SortField<?>> of(T table, QueryContext ctx);
+    }
+
+    // :: The ambient
+
+    /** The ambient values this query's statements are asked with; {@code null} when none. */
+    QueryAmbient ambient();
+
+    /**
+     * This query, its statements asked with the given ambient values: the mapping's callbacks read them from the
+     * context ({@link QueryContext#ambient(Class)}). The mapping is static, shared by every request; the values are the
+     * request's.
+     */
+    JsonQuery<B, T> withAmbient(QueryAmbient ambient);
+
+    /** A context with this query's ambient values, for a statement built by hand (a count, a write's conditions). */
+    QueryContext newContext();
 
     /** Creates an empty bean. */
     B newBean();
@@ -54,7 +101,12 @@ public interface JsonQuery<B, T extends Table<?>> {
     boolean hasOrdering();
 
     /** Translates the criteria's {@code OrderBy} into {@code ORDER BY}, against the given table. */
-    List<SortField<?>> orderingOf(T table, Object criteria);
+    default List<SortField<?>> orderingOf(T table, Object criteria) {
+        return orderingOf(table, criteria, newContext());
+    }
+
+    /** Translates the criteria's {@code OrderBy} into {@code ORDER BY}, against the given table, in the context. */
+    List<SortField<?>> orderingOf(T table, Object criteria, QueryContext ctx);
 
     /**
      * Builds the aggregated SELECT of a child collection, ordered and/or sliced.
@@ -108,4 +160,51 @@ public interface JsonQuery<B, T extends Table<?>> {
 
     /** Counts records. */
     int fetchCount(BiConsumer<T, SelectJoinStep<Record1<Integer>>> whereClause);
+
+    // :: The same, the clause in the query's context
+
+    /** {@link #select(Object, BiConsumer)}, the clause in the query's context. */
+    SelectQuery<Record1<String>> select(B prjBean, Where<T, Record1<String>> whereClause);
+
+    /** {@link #fetchOne(Object, BiConsumer)}, the clause in the query's context. */
+    B fetchOne(B prjBean, Where<T, Record1<String>> whereClause);
+
+    /** {@link #fetch(Object, BiConsumer)}, the clause in the query's context. */
+    Stream<B> fetch(B prjBean, Where<T, Record1<String>> whereClause);
+
+    /** {@link #fetchToList(Object, BiConsumer)}, the clause in the query's context. */
+    List<B> fetchToList(B prjBean, Where<T, Record1<String>> whereClause);
+
+    /** {@link #fetchCount(BiConsumer)}, the clause in the query's context. */
+    int fetchCount(Where<T, Record1<Integer>> whereClause);
+
+    /**
+     * The slice of the rows the conditions select, in the order, with how many rows they select in all, in one
+     * statement: the count is an uncorrelated subquery of the slice's select list, which the database runs once and
+     * plans apart from the slice — an index-only count, and a slice that can still stop after its last row. When no row
+     * comes back and rows were skipped (the slice starts past the last one), the count is asked again, alone.
+     *
+     * @param order  the order of the rows; {@code null} leaves it to the database
+     * @param offset rows to skip, {@code 0} for none
+     * @param limit  rows to return at most, {@code 0} for no limit
+     */
+    Counted<B> fetchAndCount(B prjBean, Conditions<T> where, Order<T> order, int offset, int limit);
+
+    /**
+     * The rows the spec's conditions select, grouped by its keys, with one value per measure, in its order: see
+     * {@link AggregateSpec} and {@link Measure}.
+     *
+     * @throws br.com.wdc.framework.domain.exception.InvalidRequestException if the spec does not hold together
+     */
+    List<AggregateRow> aggregate(AggregateSpec<T> spec);
+
+    /**
+     * The values of a scalar field of the mapping in the rows the conditions select, with how many rows hold each, by
+     * the rule every backend shares ({@link DistinctValues}): for a filter panel and an autocomplete.
+     *
+     * @param field the field, as the mapping names it
+     * @throws br.com.wdc.framework.domain.exception.InvalidRequestException if the options do not hold together, or the
+     *         field cannot be read this way (a date and time, a binary)
+     */
+    DistinctValues distinctValues(String field, Conditions<T> where, DistinctValues.Options options);
 }

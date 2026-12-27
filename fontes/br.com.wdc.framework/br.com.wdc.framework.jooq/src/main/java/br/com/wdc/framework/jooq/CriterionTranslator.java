@@ -7,13 +7,16 @@ import java.util.function.Function;
 
 import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.SQLDialect;
 import org.jooq.Table;
 import org.jooq.TableField;
+import org.jooq.impl.CustomCondition;
 import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.criteria.Criterion;
 import br.com.wdc.framework.domain.criteria.Operator;
 import br.com.wdc.framework.domain.criteria.TextCriterion;
+import br.com.wdc.framework.domain.criteria.Words;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 
 /**
@@ -209,6 +212,11 @@ public final class CriterionTranslator {
         // the escape is declared: it is what containing/startingWith use, and not every database has a default one
         case LIKE -> textual(column).like(pattern(op, values.get(0)), TextCriterion.ESCAPE);
         case ILIKE -> textual(column).likeIgnoreCase(pattern(op, values.get(0)), TextCriterion.ESCAPE);
+        // both sides folded by wdc_fold: the column side is the expression of FoldedText.foldIndex, so a trigram
+        // index answers the condition
+        case FLIKE -> folded(textual(column)).like(folded(DSL.val(pattern(op, values.get(0)))),
+                TextCriterion.ESCAPE);
+        case WORDS -> words(textual(column), words(op, values.get(0)));
         case BETWEEN -> column.between(compared(op, values.get(0)), compared(op, values.get(1)));
         case IN -> in(column, values);
         default -> null;
@@ -222,6 +230,35 @@ public final class CriterionTranslator {
     @SuppressWarnings("unchecked")
     private static <B> Field<String> textual(Field<B> column) {
         return (Field<String>) column;
+    }
+
+    /** The text without accents and in lower case, by {@code wdc_fold} ({@code FoldedText}). */
+    public static Field<String> folded(Field<String> text) {
+        return DSL.field("wdc_fold({0})", String.class, text);
+    }
+
+    /**
+     * Each word of {@code query} starts some word of the column ({@code Words}): on PostgreSQL the words' text search,
+     * {@code wdc_words(column) @@ wdc_words_query(?)}, which an index of {@code FoldedText.wordsIndex} answers;
+     * elsewhere {@code wdc_words_match(column, ?)}, the rule itself.
+     */
+    private static Condition words(Field<String> column, String query) {
+        var asked = DSL.val(query);
+        return CustomCondition.of(ctx -> ctx.visit(ctx.family() == SQLDialect.POSTGRES
+                ? DSL.condition("wdc_words({0}) @@ wdc_words_query({1})", column, asked)
+                : DSL.condition("wdc_words_match({0}, {1})", column, asked)));
+    }
+
+    /** The text of a {@code WORDS}: one with a word in it, or a refusal (400). {@code Criterion.restore} refuses first. */
+    private static String words(Operator op, Object value) {
+        if (!(value instanceof String text)) {
+            throw new InvalidRequestException("criterion: " + op + " only applies to text");
+        }
+        if (Words.split(text)
+                .isEmpty()) {
+            throw new InvalidRequestException("criterion: " + op + " needs a text with a word in it");
+        }
+        return text;
     }
 
     /**

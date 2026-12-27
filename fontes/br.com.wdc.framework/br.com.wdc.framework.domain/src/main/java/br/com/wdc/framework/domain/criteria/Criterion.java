@@ -233,8 +233,13 @@ public class Criterion<C, T> {
         if (!operator.comparesWithNull() && list.contains(null)) {
             throw new InvalidRequestException("criterion '" + name + "': " + operator + " does not accept a null value");
         }
-        if ((operator == Operator.LIKE || operator == Operator.ILIKE) && !(this instanceof TextCriterion)) {
+        if ((operator == Operator.LIKE || operator == Operator.ILIKE || operator == Operator.FLIKE
+                || operator == Operator.WORDS) && !(this instanceof TextCriterion)) {
             throw new InvalidRequestException("criterion '" + name + "': " + operator + " only applies to text");
+        }
+        if (operator == Operator.WORDS && list.get(0) instanceof String text && Words.split(text)
+                .isEmpty()) {
+            throw new InvalidRequestException("criterion '" + name + "': WORDS needs a text with a word in it");
         }
         predicates.add(new Predicate<>(operator, list));
     }
