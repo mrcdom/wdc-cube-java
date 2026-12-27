@@ -465,6 +465,8 @@ WHERE p.ID = 42
 
 > The `image` field is omitted because it is `byte[]` — heavy binary served by a dedicated endpoint.
 
+Dates keep their kind ([ADR 0112](adr/0112-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md)): `addLd` maps a `DATE` to a `LocalDate`, `addLdt` a `TIMESTAMP` to a `LocalDateTime` (the wall-clock time), `addOdt` a `TIMESTAMP WITH TIME ZONE` to an `OffsetDateTime`, and `addUtc` an instant kept in a `TIMESTAMP` as UTC to an `OffsetDateTime` (written with `toUtcLdt`; the purchase date).
+
 #### The ambient of a query
 
 A column may depend on the request: a translated name reads the column of the user's language. The application declares what its queries depend on in a record of its own, `implements QueryAmbient`, and each callback of the mapping may take the `QueryContext` next to the table:

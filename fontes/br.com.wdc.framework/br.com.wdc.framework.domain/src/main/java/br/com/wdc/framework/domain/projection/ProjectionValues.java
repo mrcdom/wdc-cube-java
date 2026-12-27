@@ -1,6 +1,7 @@
 package br.com.wdc.framework.domain.projection;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 @SuppressWarnings({ "java:S6548", "java:S1170" })
@@ -28,6 +29,7 @@ public class ProjectionValues {
     public final java.math.BigDecimal bDec = java.math.BigDecimal.ONE;
     public final java.util.Date date = new java.util.Date(115754400000L);
     public final LocalDate localDate = LocalDate.MIN;
+    public final LocalDateTime localDateTime = LocalDateTime.MIN;
     public final OffsetDateTime offsetDateTime = OffsetDateTime.MIN;
 
     public <T> ProjectionList<T> singletonList(T bean, Object criteria) {

@@ -3,6 +3,8 @@ package br.com.wdc.framework.jooq;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -537,20 +539,16 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     }
 
     /**
-     * LocalDateTime field (TIMESTAMP without time zone) mapped to OffsetDateTime in the domain.
-     *
-     * <p>
-     * Useful when the database stores TIMESTAMP (without TZ) but the domain uses {@link OffsetDateTime}. Reading applies
-     * a lenient parse that accepts both full ISO-8601 and the H2 format ({@code yyyy-MM-dd HH:mm:ss[.n]}).
-     * </p>
+     * An instant kept in a TIMESTAMP column (without time zone) as UTC: an {@link OffsetDateTime} in the domain, written
+     * with {@link #toUtcLdt}. Reading accepts full ISO-8601 and H2's form ({@code yyyy-MM-dd HH:mm:ss[.n]}).
      */
-    public JsonQueryBuilder<B, T> addLdt(String fn, Function<B, OffsetDateTime> getter,
+    public JsonQueryBuilder<B, T> addUtc(String fn, Function<B, OffsetDateTime> getter,
             BiConsumer<B, OffsetDateTime> setter, Function<T, Field<java.time.LocalDateTime>> jooqField) {
-        return addLdt(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+        return addUtc(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
     }
 
-    /** {@code addLdt} with the column read in the query's context: {@code (table, ctx) -> column}. */
-    public JsonQueryBuilder<B, T> addLdt(String fn,
+    /** {@code addUtc} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addUtc(String fn,
             Function<B, OffsetDateTime> getter,
             BiConsumer<B, OffsetDateTime> setter,
             JsonQuery.Column<T, java.time.LocalDateTime> jooqField) {
@@ -576,8 +574,75 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
         return this;
     }
 
+    /** LocalDateTime field (TIMESTAMP without time zone): the wall-clock time, with no zone. */
+    public JsonQueryBuilder<B, T> addLdt(String fn, Function<B, LocalDateTime> getter,
+            BiConsumer<B, LocalDateTime> setter, Function<T, Field<LocalDateTime>> jooqField) {
+        return addLdt(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addLdt} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addLdt(String fn,
+            Function<B, LocalDateTime> getter,
+            BiConsumer<B, LocalDateTime> setter,
+            JsonQuery.Column<T, LocalDateTime> jooqField) {
+
+        this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, LocalDateTime.MIN));
+
+        this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.DATETIME));
+
+        this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
+            if (getter.apply(bean) != null) {
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.DATETIME));
+            }
+        });
+
+        this.fieldSetterMap.put(fn, (bean, reader) -> {
+            if (reader.peek() == JsonToken.STRING) {
+                setter.accept(bean, LocalDateTime.parse(reader.nextString()
+                        .replace(' ', 'T'))); // H2: "2024-01-15 10:30:00"
+            } else {
+                reader.skipValue();
+            }
+        });
+        return this;
+    }
+
+    /** LocalDate field (DATE): a day, with no time and no zone. */
+    public JsonQueryBuilder<B, T> addLd(String fn, Function<B, LocalDate> getter,
+            BiConsumer<B, LocalDate> setter, Function<T, Field<LocalDate>> jooqField) {
+        return addLd(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addLd} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addLd(String fn,
+            Function<B, LocalDate> getter,
+            BiConsumer<B, LocalDate> setter,
+            JsonQuery.Column<T, LocalDate> jooqField) {
+
+        this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, LocalDate.MIN));
+
+        this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.DATE));
+
+        this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
+            if (getter.apply(bean) != null) {
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.DATE));
+            }
+        });
+
+        this.fieldSetterMap.put(fn, (bean, reader) -> {
+            if (reader.peek() == JsonToken.STRING) {
+                setter.accept(bean, LocalDate.parse(reader.nextString()));
+            } else {
+                reader.skipValue();
+            }
+        });
+        return this;
+    }
+
     /**
-     * The value to write to a TIMESTAMP column without time zone read by {@link #addLdt}: the same instant, in UTC —
+     * The value to write to a TIMESTAMP column without time zone read by {@link #addUtc}: the same instant, in UTC —
      * reading interprets the column as UTC. {@code null} for {@code null}.
      */
     public static java.time.LocalDateTime toUtcLdt(OffsetDateTime value) {
