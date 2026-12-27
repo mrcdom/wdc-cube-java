@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
+import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -114,19 +115,22 @@ public interface Browser {
     String timeZone();
 
     /**
-     * A new entry of the history at {@code hash} ({@code history.pushState}); the entry keeps, in its state, the hash
-     * of the entry it was made from.
+     * A new entry of the history at {@code hash} ({@code history.pushState}); the entry keeps, in its state, the hashes
+     * of the entries before it: those the entry it was made from kept, and that entry's, the last 32.
      */
     void pushHash(String hash);
 
     /** {@code hash} in the place of the history's current entry ({@code history.replaceState}), its state kept. */
     void replaceHash(String hash);
 
-    /** The hash of the entry the current one was made from, as {@link #pushHash} kept it; {@code null} when none. */
-    String historyBefore();
+    /** The hashes of the entries before the current one, the first to the last, as {@link #pushHash} kept them. */
+    List<String> historyTrail();
 
     /** One entry back in the history ({@code history.back()}); the page hears it as a {@code popstate}. */
     void back();
+
+    /** That many entries forward in the history, back when negative ({@code history.go}): a {@code popstate}. */
+    void go(int delta);
 
     /** Calls {@code listener} when the user moves in the history (Back, Forward: {@code popstate}). */
     void onPopState(Runnable listener);

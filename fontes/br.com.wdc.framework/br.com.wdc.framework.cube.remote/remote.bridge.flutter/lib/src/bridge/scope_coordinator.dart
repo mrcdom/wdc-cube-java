@@ -220,7 +220,20 @@ class ScopeCoordinator {
 
   /// The user went Back or Forward to [address]: the host is asked to go
   /// there, and its answer takes the place of that entry.
+  /// The address a step back over several entries leaves in the entry it
+  /// lands on, once the browser tells it came there.
+  String? _landing;
+
   void _onHistoryPop(String address) {
+    final landing = _landing;
+    if (landing != null) {
+      // The page's own step back over the entries an address took the place
+      // of: the address goes in the entry it came to, and the host, which
+      // published it, is told nothing.
+      _landing = null;
+      history?.replace(landing);
+      return;
+    }
     final target = address.isNotEmpty ? address : '/';
     if (target == path) return;
     path = target;
@@ -233,17 +246,34 @@ class ScopeCoordinator {
   /// page and the answer to a Back or Forward ([replace]) take the place of
   /// the browser's entry, any other is a new entry, and the address the page
   /// is at already adds none. An address the host marks to replace the entry
-  /// ([stepBack]) goes back one entry instead when it is the address of the
-  /// entry before: no two entries for the same destination; the Back that
-  /// brings finds the page at its path and sends nothing. Answers whether the
-  /// browser's address changed.
-  bool showAddress(String uri, {required bool replace, bool stepBack = false}) {
+  /// ([asked]: the places whose entries go too, `uriReplaceUnder`, none for
+  /// the current entry alone) takes the place of the current entry and of the
+  /// entries just before it of those places: it lands on the earliest of them,
+  /// or goes back to the entry before them when it is that address, so the
+  /// same destination is never two entries in a row; the Back that brings
+  /// finds the page at its path, or writes the address in the entry it came to
+  /// ([_landing]), and sends nothing. Answers whether the browser's address
+  /// changed.
+  bool showAddress(String uri, {required bool replace, Set<String>? asked}) {
     path = uri;
     final history = this.history;
     var changed = false;
     if (history != null && history.address != uri) {
-      if (stepBack && history.before == uri) {
-        history.back();
+      if (asked != null) {
+        final trail = history.trail;
+        var under = 0;
+        while (under < trail.length &&
+            asked.contains(_placeOf(trail[trail.length - 1 - under]))) {
+          under++;
+        }
+        if (under < trail.length && trail[trail.length - 1 - under] == uri) {
+          history.go(-(under + 1));
+        } else if (under > 0) {
+          _landing = uri;
+          history.go(-under);
+        } else {
+          history.replace(uri);
+        }
       } else if (replace) {
         history.replace(uri);
       } else {
@@ -253,6 +283,12 @@ class ScopeCoordinator {
     }
     onUriChanged(uri);
     return changed;
+  }
+
+  /// The place an address names: its text before the `?`.
+  static String _placeOf(String address) {
+    final end = address.indexOf('?');
+    return end < 0 ? address : address.substring(0, end);
   }
 
   /// Moves to another session id — after the host closed with 4001 and the

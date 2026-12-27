@@ -63,4 +63,15 @@ public abstract class CubeKeys<A extends CubeApplication> {
         app.replaceHistoryEntry();
         return app.flip(place, intent);
     }
+
+    /**
+     * {@link #flip()}, its address taking the place of the history's current entry and of the entries just before it
+     * under {@code upTo} ({@link CubeApplication#replaceHistoryEntries}): a record deleted from a dialog over it goes to
+     * the list with {@code new CustomerListKeys(app).flipReplacing(CustomerDetailKeys.PLACE)}, and Back from the list
+     * does not return to the record.
+     */
+    public boolean flipReplacing(CubePlace upTo) {
+        app.replaceHistoryEntries(upTo);
+        return app.flip(place, intent);
+    }
 }

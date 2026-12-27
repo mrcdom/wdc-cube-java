@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +32,8 @@ final class FakeBrowser implements Browser {
         final MemoryStorage persistentStore = new MemoryStorage();
         /** The history's entries (each a hash, {@code ""} for none) and the one the tab is at. */
         final List<String> entries = new ArrayList<>(List.of(""));
-        /** For each entry, the hash of the entry it was made from ({@code null} for none). */
-        final List<String> befores = new ArrayList<>(Collections.singletonList(null));
+        /** For each entry, the hashes of the entries before it, as its push kept them (none for the first). */
+        final List<List<String>> trails = new ArrayList<>(List.of(List.of()));
         int index = 0;
         boolean reloaded;
         int sessionIds;
@@ -221,10 +220,17 @@ final class FakeBrowser implements Browser {
     /** Back (the user's, or the page's own): the tab moves to the entry before, and the page is told. */
     @Override
     public void back() {
-        if (tab.index == 0) {
-            throw new IllegalStateException("no entry to go back to");
+        go(-1);
+    }
+
+    /** That many entries forward, back when negative: the tab moves there, and the page is told. */
+    @Override
+    public void go(int delta) {
+        var to = tab.index + delta;
+        if (to < 0 || to >= tab.entries.size()) {
+            throw new IllegalStateException("no entry " + delta + " away");
         }
-        tab.index--;
+        tab.index = to;
         for (var listener : popStateListeners) {
             setTimeout(listener, 0);
         }
@@ -405,17 +411,19 @@ final class FakeBrowser implements Browser {
         while (tab.entries.size() > tab.index + 1) {
             tab.entries.remove(tab.entries.size() - 1);
         }
-        while (tab.befores.size() > tab.index + 1) {
-            tab.befores.remove(tab.befores.size() - 1);
+        while (tab.trails.size() > tab.index + 1) {
+            tab.trails.remove(tab.trails.size() - 1);
         }
-        tab.befores.add(tab.hash());
+        var trail = new ArrayList<>(tab.trails.get(tab.index));
+        trail.add(tab.hash());
+        tab.trails.add(List.copyOf(trail.subList(Math.max(0, trail.size() - 32), trail.size())));
         tab.entries.add(hash);
         tab.index++;
     }
 
     @Override
-    public String historyBefore() {
-        return tab.befores.get(tab.index);
+    public List<String> historyTrail() {
+        return tab.trails.get(tab.index);
     }
 
     @Override

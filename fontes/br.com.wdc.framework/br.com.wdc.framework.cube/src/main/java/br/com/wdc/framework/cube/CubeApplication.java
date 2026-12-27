@@ -954,8 +954,8 @@ public abstract class CubeApplication {
 		this.host = Objects.requireNonNull(host, "host");
 	}
 
-	/** The next address published takes the place of the history's current entry; see {@link #replaceHistoryEntry}. */
-	private volatile boolean historyReplace;
+	/** What the next address published does to the history, {@code null} for a new entry: {@link #replaceHistoryEntry}. */
+	private volatile HistoryReplace historyReplace;
 
 	/**
 	 * The next address the application publishes takes the place of the current entry of the history, instead of adding
@@ -964,17 +964,51 @@ public abstract class CubeApplication {
 	 * of the action or of the navigation, a redirect inside it included. Where the host keeps no history it is nothing.
 	 */
 	public void replaceHistoryEntry() {
-		this.historyReplace = true;
+		this.historyReplace = HistoryReplace.CURRENT;
 	}
 
 	/**
-	 * Whether the address being published takes the place of the current entry ({@link #replaceHistoryEntry}), and
-	 * forgets it: the host's {@link #updateHistory} asks it once per publication.
+	 * {@link #replaceHistoryEntry}, and the next address takes the place of the entries just before the current one
+	 * whose place is under {@code upTo} too ({@code getPath().contains(upTo)}): an action that ends a place with entries
+	 * of its own (a record deleted from a dialog over it, after its tabs or its pages) leaves none of them for Back to
+	 * return to. The address lands where the place began; when it is the entry before that one (the list the record was
+	 * opened from), the history steps back onto it. With no entry before under {@code upTo}, it is
+	 * {@link #replaceHistoryEntry}. {@link CubeKeys#flipReplacing(CubePlace)} for a navigation.
+	 *
+	 * @throws IllegalArgumentException for a place the application does not list
+	 */
+	public void replaceHistoryEntries(CubePlace upTo) {
+		Objects.requireNonNull(upTo, "upTo");
+		if (this.placesByName.get(upTo.getName()) != upTo) {
+			throw new IllegalArgumentException("A place the application does not list: " + upTo);
+		}
+		var names = new ArrayList<String>();
+		for (var place : this.placesByName.values()) {
+			if (place.getPath()
+					.contains(upTo)) {
+				names.add(place.getName());
+			}
+		}
+		this.historyReplace = new HistoryReplace(upTo, Set.copyOf(names));
+	}
+
+	/**
+	 * What the address being published does to the history ({@link #replaceHistoryEntry},
+	 * {@link #replaceHistoryEntries}), {@code null} for a new entry, and forgets it: the host's {@link #updateHistory}
+	 * asks it once per publication.
+	 */
+	public HistoryReplace takeHistoryReplacement() {
+		var replace = this.historyReplace;
+		this.historyReplace = null;
+		return replace;
+	}
+
+	/**
+	 * Whether the address being published takes the place of the history's current entry, as
+	 * {@link #takeHistoryReplacement}, for a host that replaces the current entry alone; and forgets it.
 	 */
 	public boolean takeHistoryReplace() {
-		var replace = this.historyReplace;
-		this.historyReplace = false;
-		return replace;
+		return this.takeHistoryReplacement() != null;
 	}
 
 	private final ClientStorage inMemorySession = new InMemoryClientStorage();

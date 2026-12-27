@@ -194,7 +194,7 @@ public final class TestHost implements ClientHost {
 
     @Override
     public void updateHistory() {
-        var replace = this.app.takeHistoryReplace();
+        var replace = this.app.takeHistoryReplacement();
         this.history.publish(this.app.newIntent()
                 .toString(), replace);
     }

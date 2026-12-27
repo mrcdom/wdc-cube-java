@@ -61,6 +61,8 @@ public class StoreTeaVMApplication extends StoreApplication {
     private final IntentSigner intentSigner;
     private boolean renderScheduled;
     private boolean navigatingFromBrowser;
+    /** The address a step back over several entries leaves in the entry it lands on, once its {@code popstate} comes. */
+    private String landing;
 
     /** The view of each scope class: the presenters', the segments', the rows' and the dialogs'. */
     private static final Map<Class<?>, BiFunction<StoreTeaVMApplication, Scope, AbstractViewTeaVM<?>>> VIEWS = new HashMap<>();
@@ -277,7 +279,7 @@ public class StoreTeaVMApplication extends StoreApplication {
         // Sync browser URL hash with signed intent
         try {
             // the mark is taken with this address, whether it changed or not
-            var replace = this.takeHistoryReplace();
+            var replace = this.takeHistoryReplacement();
             var intent = this.newIntent();
             var intentStr = intent.toString();
             if (intentStr.equals(this.getFragment())) {
@@ -287,9 +289,11 @@ public class StoreTeaVMApplication extends StoreApplication {
             this.setFragment(intentStr);
             if (!navigatingFromBrowser) {
                 var signedUrl = intentSigner.sign(intentStr);
-                if (replace) {
-                    // in the place of the current entry, or back to the entry before when it is that address
-                    replaceStateOrBack("#" + signedUrl);
+                if (replace != null) {
+                    // in the place of the current entry and of the entries before it under the place the application
+                    // named, or back to the entry before them when it is that address
+                    var landing = replaceStateOrBack("#" + signedUrl, String.join("\n", replace.placesUnder()));
+                    this.landing = landing.isEmpty() ? null : landing;
                 } else {
                     pushState("#" + signedUrl);
                 }
@@ -305,6 +309,13 @@ public class StoreTeaVMApplication extends StoreApplication {
     }
 
     private void onPopState() {
+        if (this.landing != null) {
+            // the page's own step back over the entries an address took the place of: the address goes in the entry it
+            // came to, and the application is there already
+            replaceState(this.landing);
+            this.landing = null;
+            return;
+        }
         var hash = getLocationHash();
         if (hash == null || hash.isEmpty()) {
             return;
@@ -341,14 +352,33 @@ public class StoreTeaVMApplication extends StoreApplication {
         })).start();
     }
 
-    @JSBody(params = "url", script = "history.pushState({ before: location.hash }, '', url);")
-    private static native void pushState(String url);
-
+    /** A new entry at {@code url}, which keeps the addresses of the entries before it, the last 32. */
     @JSBody(params = "url", script = ""
             + "var state = history.state;"
-            + " if (state && state.before === url) { history.back(); }"
-            + " else { history.replaceState(state, '', url); }")
-    private static native void replaceStateOrBack(String url);
+            + " var trail = state && Array.isArray(state.trail) ? state.trail : [];"
+            + " history.pushState({ trail: trail.concat([location.hash]).slice(-32) }, '', url);")
+    private static native void pushState(String url);
+
+    @JSBody(params = "url", script = "history.replaceState(history.state, '', url);")
+    private static native void replaceState(String url);
+
+    /**
+     * {@code url} in the place of the current entry and of the entries just before it whose place (the text before the
+     * {@code ?}) is one of {@code places} (joined by line breaks; none for the current entry alone): back to the entry
+     * before them when it is {@code url}, else to the earliest of them. Answers the address its {@code popstate} must
+     * write in the entry it lands on; {@code ""} for none.
+     */
+    @JSBody(params = { "url", "places" }, script = ""
+            + "var state = history.state;"
+            + " var trail = state && Array.isArray(state.trail) ? state.trail : [];"
+            + " var under = places ? places.split('\\n') : [];"
+            + " var n = 0;"
+            + " var placeOf = function (hash) { return hash.replace(/^#/, '').split('?')[0]; };"
+            + " while (n < trail.length && under.indexOf(placeOf(trail[trail.length - 1 - n])) >= 0) { n++; }"
+            + " if (trail[trail.length - 1 - n] === url) { history.go(-(n + 1)); return ''; }"
+            + " if (n > 0) { history.go(-n); return url; }"
+            + " history.replaceState(state, '', url); return '';")
+    private static native String replaceStateOrBack(String url, String places);
 
     @JSBody(params = {}, script = "return window.location.hash || '';")
     private static native String getLocationHash();

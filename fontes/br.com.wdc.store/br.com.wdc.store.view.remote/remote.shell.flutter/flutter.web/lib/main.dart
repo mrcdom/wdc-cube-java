@@ -137,11 +137,14 @@ class _WindowHistory implements PageHistory {
   }
 
   @override
-  void push(String address) => web.window.history.pushState(
-    {'before': this.address}.jsify(),
-    '',
-    '#$address',
-  );
+  void push(String address) {
+    final kept = [...trail, this.address];
+    web.window.history.pushState(
+      {'trail': kept.sublist(kept.length > 32 ? kept.length - 32 : 0)}.jsify(),
+      '',
+      '#$address',
+    );
+  }
 
   @override
   void replace(String address) => web.window.history.replaceState(
@@ -151,15 +154,17 @@ class _WindowHistory implements PageHistory {
   );
 
   @override
-  String? get before {
+  List<String> get trail {
     final state = web.window.history.state.dartify();
-    return state is Map && state['before'] is String
-        ? state['before'] as String
-        : null;
+    final trail = state is Map ? state['trail'] : null;
+    return trail is List ? [for (final address in trail) '$address'] : const [];
   }
 
   @override
   void back() => web.window.history.back();
+
+  @override
+  void go(int delta) => web.window.history.go(delta);
 
   /// `popstate` fires on Back and Forward only, never on `pushState` or
   /// `replaceState`.

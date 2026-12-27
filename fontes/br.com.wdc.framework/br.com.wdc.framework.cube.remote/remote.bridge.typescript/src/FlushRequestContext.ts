@@ -1,6 +1,7 @@
 import type { DecipheredStorageEntry, ScopeCoordinator } from "./ScopeCoordinator"
 import type { BrowserScope, FormMapType } from "./types"
 import { SecretValue } from "./SecretValue"
+import { showAddress } from "./BrowserHistory"
 import type { FileRequest } from "./ClientFiles"
 import {
   BROWSER_VSID,
@@ -23,6 +24,8 @@ type HostMessage = {
   uri?: string
   /** The address takes the place of the history's current entry, as the application asked. */
   uriReplace?: boolean
+  /** With `uriReplace`: the places whose entries just before the current one the address takes the place of too. */
+  uriReplaceUnder?: string[]
   scopes?: { "#": string; "~"?: boolean; [field: string]: unknown }[]
   pending?: boolean
   /** The files the host reads: the client answers each in binary frames, at once, also while a hold keeps the rest. */
@@ -553,10 +556,11 @@ export class FlushRequestContext {
       app.path = response.uri
       // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every address
       // of a step after the one that made its entry (an action's progress, and then its answer): one entry per step
-      // and so does an address the application said replaces the entry, which goes back to the entry before when it is
-      // that address (a dialog opened from a list and closed)
-      const asked = response.uriReplace === true && back === null
-      const replace = asked || back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
+      // and so does an address the application said replaces the entry, and the entries before it under the places it
+      // names, which goes back to the entry before them when it is that address (a dialog opened from a list and closed)
+      const asked =
+        response.uriReplace === true && back === null ? new Set<string>(response.uriReplaceUnder ?? []) : null
+      const replace = asked !== null || back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
       if (showAddress(response.uri, replace, asked) && step !== undefined) {
         this.stepAddressShown = true
       }
@@ -680,35 +684,4 @@ export class FlushRequestContext {
     this.keepAliveNow()
     this.keepAliveHandler = globalThis.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
   }
-}
-
-/** What the bridge keeps in each entry it makes: the address of the entry before it. */
-type EntryState = { before?: string }
-
-/**
- * Shows `uri` as the page's address. The page's first one and the answer to a Back or Forward take the place of the
- * browser's entry (`replace`): the first would otherwise leave behind the address the page was opened at, which Back
- * would revisit, and the answer to a Back is the entry the browser is at. Any other address is a new entry, which
- * keeps the address of the entry before it; the address the page is at already, none. An address that replaces the
- * entry as the application asked (`stepBack`) and is the entry before goes back to it instead: Back from there does not
- * come to the entry left. The `popstate` of that Back tells the host nothing, since it is at that address already.
- * Whether the address changed.
- */
-function showAddress(uri: string, replace: boolean, stepBack: boolean): boolean {
-  const hash = `#${uri}`
-  if (globalThis.location.hash === hash) {
-    return false
-  }
-  if (replace) {
-    const state = globalThis.history.state as EntryState | null
-    if (stepBack && state?.before === hash) {
-      globalThis.history.back()
-    } else {
-      globalThis.history.replaceState(state, "", hash)
-    }
-  } else {
-    const state: EntryState = { before: globalThis.location.hash }
-    globalThis.history.pushState(state, "", hash)
-  }
-  return true
 }

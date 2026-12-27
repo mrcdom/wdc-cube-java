@@ -57,9 +57,15 @@ public class MainLayout extends Div {
                     initFreshApp(ui);
                 });
 
-        // Listen for browser back/forward via popstate on hash changes
+        // Listen for browser back/forward via popstate on hash changes; the page's own step back over the entries an
+        // address took the place of writes that address in the entry it came to, and tells the server nothing
         ui.getPage().executeJs(
                 "window.addEventListener('popstate', () => {" +
+                "  if (window.wdcHistoryLanding) {" +
+                "    history.replaceState(history.state, '', window.wdcHistoryLanding);" +
+                "    window.wdcHistoryLanding = null;" +
+                "    return;" +
+                "  }" +
                 "  const hash = window.location.hash;" +
                 "  if (hash && hash.length > 1) {" +
                 "    $0.$server.onHashChanged(hash.substring(1));" +
