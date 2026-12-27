@@ -266,7 +266,7 @@ export class FlushRequestContext {
     const socket = (this.socket = new WebSocket(url, ["wdc"]))
     ;(socket as unknown as Record<string, unknown>).withCredentials = true
 
-    const handleDisconnect = (cause: unknown) => {
+    const handleDisconnect = () => {
       if (this.socket !== socket) {
         return
       }
@@ -283,7 +283,7 @@ export class FlushRequestContext {
       this.stepAddressShown = false
       this.stopSubmitting()
       if (!this.outdated) {
-        app.reconnectController.reconnect(cause)
+        app.reconnectController.reconnect()
       }
     }
 
@@ -323,8 +323,8 @@ export class FlushRequestContext {
       )
     }
 
-    socket.onerror = (error) => {
-      handleDisconnect(error)
+    socket.onerror = () => {
+      handleDisconnect()
     }
 
     socket.onclose = (event: CloseEvent) => {
@@ -334,14 +334,14 @@ export class FlushRequestContext {
       if (event.code === CLOSE_SESSION_REPLACED) {
         // another tab or window took the session over: stop, and do not reconnect, which would take it back
         app.stop("takenOver")
-        handleDisconnect(event)
+        handleDisconnect()
         return
       }
       if (event.code === CLOSE_SESSION_INVALID) {
         // the host does not know the session: the page reloads, to take another, or stops when refused again
         app.sessionInvalid()
         if (this.outdated) {
-          handleDisconnect(event)
+          handleDisconnect()
           return
         }
         // the connection ends as any other does, without reconnecting: the page reloads instead
@@ -359,7 +359,7 @@ export class FlushRequestContext {
       if (event.code === CLOSE_UNSUPPORTED_PROTOCOL) {
         app.stop("outdated")
       }
-      handleDisconnect(event)
+      handleDisconnect()
     }
 
     socket.onmessage = (e) => {

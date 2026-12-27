@@ -16,7 +16,7 @@ It is the TeaVM counterpart of the React (`remote.bridge.react`) and Java (`remo
 | `RemoteView` | Interface of the TeaVM remote views: `getVsid()`, `getElement()`, `forceUpdate()` |
 | `FlushRequestContext` | Owns the WebSocket: the handshake of each connection, then serializes and sends events to the host; manages the queue of pending flushes |
 | `Handshake` | The handshake messages of protocol version 2: the client's first message, and how the host's answer is read |
-| `ReconnectController` | Linear backoff on WebSocket reconnection: `min(2000·n, 120000)` ms; the failed attempt shows on the Browser View as `error: {cause, numAttempt, delay}` |
+| `ReconnectController` | Linear backoff on WebSocket reconnection: `min(2000·n, 120000)` ms; the failed attempt shows on the Browser View as `error: {numAttempt, delay}`, data only |
 | `ViewGarbageCollector` | Cleanup of deallocated views when the host sends a removal signal |
 | `DataSecurity` | Holds the current connection's key and ciphers sensitive values with it (AES-256-GCM); mirrors the server's `RemoteDataSecurity` |
 | `ClientStorage` / `EncryptedLocalStorage` | Client storage scopes; secure entries live in `localStorage` under the `sec.` prefix, encrypted at rest |

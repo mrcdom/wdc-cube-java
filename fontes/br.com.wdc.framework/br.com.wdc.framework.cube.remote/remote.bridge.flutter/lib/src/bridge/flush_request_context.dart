@@ -250,7 +250,7 @@ class FlushRequestContext {
         .catchError((Object error) {
           if (!identical(_channel, channel)) return;
           _isConnecting = false;
-          _handleDisconnect(error);
+          _handleDisconnect();
         });
 
     channel.stream.listen(
@@ -264,7 +264,7 @@ class FlushRequestContext {
       },
       onError: (Object error) {
         if (!identical(_channel, channel)) return;
-        _handleDisconnect(error);
+        _handleDisconnect();
       },
       onDone: () {
         if (!identical(_channel, channel)) return;
@@ -285,7 +285,7 @@ class FlushRequestContext {
           return;
         }
         // A drop, a full host (4003), a session not made (1011): connect again
-        _handleDisconnect('WebSocket closed (code: $closeCode)');
+        _handleDisconnect();
       },
     );
   }
@@ -306,14 +306,14 @@ class FlushRequestContext {
     if (answer['protocol'] != DataSecurity.protocol ||
         serverKey is! String ||
         answered is! int) {
-      _handleDisconnect('not an answer to the handshake: $rawMessage');
+      _handleDisconnect();
       channel.sink.close();
       return;
     }
     try {
       app.dataSecurity.completeHandshake(serverKey, app.id);
-    } on ArgumentError catch (caught) {
-      _handleDisconnect(caught);
+    } on ArgumentError {
+      _handleDisconnect();
       channel.sink.close();
       return;
     }
@@ -378,7 +378,7 @@ class FlushRequestContext {
     channel?.sink.close();
   }
 
-  void _handleDisconnect(Object? cause) {
+  void _handleDisconnect() {
     if (_channel == null) return; // Intentional close — don't reconnect
     _isOpen = false;
     _isConnecting = false;
@@ -401,7 +401,7 @@ class FlushRequestContext {
     _stepAddressShown = false;
     _stopSubmitting();
     if (!app.isOutdated) {
-      app.reconnectController.reconnect(cause);
+      app.reconnectController.reconnect();
     }
   }
 
