@@ -17,6 +17,7 @@ import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.exception.ConstraintViolationException;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
+import br.com.wdc.framework.domain.pagination.Counted;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
@@ -314,6 +315,16 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
         }));
     }
 
+    @Override
+    public Counted<Purchase> fetchAndCount(PurchaseCriteria criteria, int offset, int limit) {
+        var queryLimit = RowCap.queryLimit(offset, limit);
+        var counted = QUERY.fetchAndCount(projectionFrom(criteria),
+                (t, ctx) -> applyConditions(t, criteria),
+                (t, ctx) -> orderingOf(t, criteria),
+                offset, queryLimit);
+        RowCap.fetched(limit, counted.items());
+        return counted;
+    }
 
     // :: Internal
 

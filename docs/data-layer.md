@@ -93,7 +93,7 @@ Each filterable field of an `XxxCriteria` is a `Criterion`, and the field's type
 |---|---|---|
 | `Criterion` | `eq` `ne` `in` `isNull` `isNotNull` | what is compared only by identity — enum, boolean, foreign key |
 | `ComparableCriterion` | `gt` `ge` `lt` `le` `between` | number, date, timestamp |
-| `TextCriterion` | `like` `ilike` `containing` `startingWith` | text |
+| `TextCriterion` | `like` `ilike` `containing` `startingWith`, folded: `flike` `containingFolded` `startingWithFolded`, and `matchingWords` | text |
 
 ```java
 var criteria = new ProductCriteria();
@@ -105,6 +105,8 @@ new UserCriteria().userName().startingWith("adm");
 This rules out, at compile time, a `between` on a field with no useful ordering: whoever declares the field knows the column type and picks the class.
 
 **`containing` and `startingWith` take the text literally**: a `%` or `_` in it is searched for, not taken as a wildcard (`TextCriterion.escape`; the translation declares the escape, `ESCAPE '\'`). `like` and `ilike` take a pattern, wildcards included; one that ends in an escape left alone, which escapes nothing, is refused (400) — PostgreSQL would fail on it and H2 match nothing.
+
+**A folded request ignores accents and case** on both sides: `containingFolded("sao")` finds "São Paulo" and "SAO". The rule is `Words.fold` (decomposed, marks removed, ß → ss, æ → ae, ø → o, ł → l and a few more, lower case), and the database runs the same one, `wdc_fold`, which a migration step makes (`FoldedText.migration(dsl)`: SQL on PostgreSQL, an alias to the Java rule on H2). On PostgreSQL, `FoldedText.foldIndex(dsl, index, table, column)` makes a trigram index over `wdc_fold(column)`, which a `LIKE '%…%'` uses. `matchingWords("sao paul")` asks every word at the start of a word of the column, through `wdc_words` (with `FoldedText.wordsIndex` on PostgreSQL).
 
 **Successive requests accumulate, and by default they hold together (`AND`).** That is what makes `ge(start)` followed by `le(end)` — as they come from two screen fields — mean a range, and `ne(1)` with `ne(2)` exclude both. Were `OR` the default, these cases would return almost the whole table with nothing pointing to the error. An alternative is requested with `or()`, and the disjunction applies **within** the field; across fields it is always `AND`:
 
@@ -462,6 +464,47 @@ WHERE p.ID = 42
 ```
 
 > The `image` field is omitted because it is `byte[]` — heavy binary served by a dedicated endpoint.
+
+#### The ambient of a query
+
+A column may depend on the request: a translated name reads the column of the user's language. The application declares what its queries depend on in a record of its own, `implements QueryAmbient`, and each callback of the mapping may take the `QueryContext` next to the table:
+
+```java
+record StoreAmbient(String language) implements QueryAmbient {}
+
+.addStr("name", p -> p.name(), (p, v) -> p.withName(v),
+        (t, ctx) -> ctx.ambient(StoreAmbient.class).language().startsWith("pt") ? t.NAME_PT : t.NAME)
+
+QUERY.withAmbient(new StoreAmbient("pt-BR"))
+        .fetchToList(prj, (t, q, ctx) -> q.where(...));
+```
+
+The ambient is given with the query (`withAmbient` answers a copy), never read from a thread; a callback that reads it from a query asked without one fails naming the query.
+
+#### Joins on demand
+
+A table a few fields read is a `JsonJoin`: its name and how it joins (`new JsonJoin<>("owner", (t, ctx, alias) -> new JsonJoin.Spec<>(EN_USER.as(alias), ...))`). A callback asks it with `ctx.join(t, OWNER)`, and only a query that reads such a field gets the join, once, whatever reads it: a column, a condition, an order, an aggregate.
+
+#### A page and its total in one statement
+
+`ReadOnlyRepository.fetchAndCount(criteria, offset, limit)` answers `Counted(items, totalItems)`, and `fetchPage` is made of it. A repository over a `JsonQuery` answers it in one statement, `QUERY.fetchAndCount(prj, where, order, offset, limit)`: the total is a column of each row, and only a slice past the end asks the count again (the Store's purchases).
+
+#### Aggregates and distinct values
+
+`QUERY.aggregate(spec)` groups and measures without SQL strings:
+
+```java
+QUERY.aggregate(new AggregateSpec<EnPet>()
+        .groupBy("species", "species")
+        .measure("pets", Measure.count())
+        .measure("weight", Measure.<EnPet>avg("weight").withScale(2))
+        .orderBy("pets", true)
+        .limit(5));
+```
+
+A group is a mapped field or an expression; a `Measure` is a count, a count of distinct, a sum (of one field or of several, `sumOf`), an average, a min, a max, or the first or last by another field, each optionally filtered. `per(keys...)` limits the rows within each group of those keys. The rows are `AggregateRow`s, read by name.
+
+`DistinctValuesRepository.distinctValues(field, criteria, options)` lists a field's values with their counts, for a filter picker: the blank first, at most a limit and whether there are more, and with a text those that start with it before those that contain it, folded. `QUERY.distinctValues(field, where, options)` answers it. `Criteria.without(criteria, "species")` copies a criteria without the named fields, so a picker counts over the other filters and not its own.
 
 ---
 

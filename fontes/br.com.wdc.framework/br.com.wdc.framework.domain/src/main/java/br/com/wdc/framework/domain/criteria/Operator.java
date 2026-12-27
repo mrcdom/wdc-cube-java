@@ -27,6 +27,10 @@ public enum Operator {
     LIKE(1),
     /** {@code ILIKE ?} — case-insensitive. */
     ILIKE(1),
+    /** {@code LIKE ?} over the folded text ({@link Words#fold}): accents and case aside on both sides. */
+    FLIKE(1),
+    /** Each word of the value starts some word of the field ({@link Words}). */
+    WORDS(1),
     /** {@code BETWEEN ? AND ?} */
     BETWEEN(2),
     /** {@code IN (?, ?, …)} — any number of values; none matches no row. */

@@ -2,6 +2,7 @@ package br.com.wdc.framework.jooq;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,6 +21,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record1;
@@ -33,10 +35,14 @@ import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 
-import br.com.wdc.framework.domain.exception.InvalidRequestException;
+import br.com.wdc.framework.commons.function.ThrowingConsumer;
 import br.com.wdc.framework.commons.util.HasCriteria;
 import br.com.wdc.framework.commons.util.HasSlice;
-import br.com.wdc.framework.commons.function.ThrowingConsumer;
+import br.com.wdc.framework.domain.criteria.TextCriterion;
+import br.com.wdc.framework.domain.exception.InvalidRequestException;
+import br.com.wdc.framework.domain.pagination.Counted;
+import br.com.wdc.framework.domain.repository.DistinctValues;
+import br.com.wdc.framework.domain.repository.QueryAmbient;
 
 /**
  * Declarative query builder for bean ↔ jOOQ table mapping with JSON projection.
@@ -124,8 +130,15 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
      * </p>
      */
     private final Map<String, Function<B, Object>> fieldPresenceMap = new LinkedHashMap<>();
+
+    /** A scalar field of the mapping: its column, read in the query's context, and its JSON type. */
+    record Scalar<T>(JsonQuery.Column<T, ?> column, JsonFieldType type) {
+    }
+
+    /** The scalar fields by name: what an aggregate and the distinct values read a field by. */
+    private final Map<String, Scalar<T>> scalars = new LinkedHashMap<>();
     /** Translation of this entity's criteria {@code OrderBy}; {@code null} when the entity did not register one. */
-    private BiFunction<T, Object, List<SortField<?>>> ordering;
+    private Ordering<T> ordering;
     private Consumer<B> projectionCheck;
     private Consumer<JsonQueryBuilder<B, T>> lazyInit; // guarded by lazyLock during initialization
     private final ReentrantLock lazyLock = new ReentrantLock();
@@ -174,6 +187,17 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
      * </p>
      */
     public JsonQueryBuilder<B, T> setOrdering(BiFunction<T, Object, List<SortField<?>>> ordering) {
+        return setOrdering((table, criteria, ctx) -> ordering.apply(table, criteria));
+    }
+
+    /** The translation of the criteria's {@code OrderBy}, in the query's context: {@code (table, criteria, ctx)}. */
+    @FunctionalInterface
+    public interface Ordering<T> {
+        List<SortField<?>> of(T table, Object criteria, QueryContext ctx);
+    }
+
+    /** {@link #setOrdering(BiFunction)}, the order made in the query's context (a translated column's, the ambient's). */
+    public JsonQueryBuilder<B, T> setOrdering(Ordering<T> ordering) {
         this.ordering = ordering;
         return this;
     }
@@ -272,7 +296,7 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
         if (childQuery.hasOrdering()) {
             // with no order asked for, the child entity's own (by key): an aggregate of rows in no order differs
             // between databases, and between runs of one
-            order = tb -> childQuery.orderingOf(tb, listCriteria);
+            order = tb -> childQuery.orderingOf(tb, listCriteria, ctx);
         }
         Integer limit = null;
         Integer offset = null;
@@ -300,14 +324,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** Long field (BIGINT). */
     public JsonQueryBuilder<B, T> addI64(String fn, Function<B, Long> getter,
             BiConsumer<B, Long> setter, Function<T, Field<? extends Number>> jooqField) {
+        return addI64(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addI64} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addI64(String fn,
+            Function<B, Long> getter,
+            BiConsumer<B, Long> setter,
+            JsonQuery.Column<T, Number> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, 0L));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.NUMBER));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.NUMBER));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.NUMBER));
             }
         });
 
@@ -324,14 +357,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** Integer field (INT). */
     public JsonQueryBuilder<B, T> addI32(String fn, Function<B, Integer> getter,
             BiConsumer<B, Integer> setter, Function<T, Field<? extends Number>> jooqField) {
+        return addI32(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addI32} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addI32(String fn,
+            Function<B, Integer> getter,
+            BiConsumer<B, Integer> setter,
+            JsonQuery.Column<T, Number> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, 0));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.NUMBER));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.NUMBER));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.NUMBER));
             }
         });
 
@@ -361,16 +403,27 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
             Class<E> enumClass,
             Function<String, E> parser,
             Function<T, Field<String>> jooqField) {
+        return addEnm(fn, getter, setter, enumClass, parser, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addEnm} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public <E extends Enum<E>> JsonQueryBuilder<B, T> addEnm(String fn,
+            Function<B, E> getter,
+            BiConsumer<B, E> setter,
+            Class<E> enumClass,
+            Function<String, E> parser,
+            JsonQuery.Column<T, String> jooqField) {
 
         E sentinel = enumClass.getEnumConstants()[0];
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, sentinel));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.STRING));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.STRING));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.STRING));
             }
         });
 
@@ -387,14 +440,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** String field (VARCHAR). */
     public JsonQueryBuilder<B, T> addStr(String fn, Function<B, String> getter,
             BiConsumer<B, String> setter, Function<T, Field<String>> jooqField) {
+        return addStr(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addStr} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addStr(String fn,
+            Function<B, String> getter,
+            BiConsumer<B, String> setter,
+            JsonQuery.Column<T, String> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, ""));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.STRING));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.STRING));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.STRING));
             }
         });
 
@@ -411,14 +473,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** Boolean field. */
     public JsonQueryBuilder<B, T> addBit(String fn, Function<B, Boolean> getter,
             BiConsumer<B, Boolean> setter, Function<T, Field<Boolean>> jooqField) {
+        return addBit(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addBit} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addBit(String fn,
+            Function<B, Boolean> getter,
+            BiConsumer<B, Boolean> setter,
+            JsonQuery.Column<T, Boolean> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, Boolean.FALSE));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.BOOLEAN));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.BOOLEAN));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.BOOLEAN));
             }
         });
 
@@ -435,14 +506,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** OffsetDateTime field (TIMESTAMPTZ). */
     public JsonQueryBuilder<B, T> addOdt(String fn, Function<B, OffsetDateTime> getter,
             BiConsumer<B, OffsetDateTime> setter, Function<T, Field<OffsetDateTime>> jooqField) {
+        return addOdt(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addOdt} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addOdt(String fn,
+            Function<B, OffsetDateTime> getter,
+            BiConsumer<B, OffsetDateTime> setter,
+            JsonQuery.Column<T, OffsetDateTime> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, OffsetDateTime.MIN));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.DATETIME));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.DATETIME));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.DATETIME));
             }
         });
 
@@ -466,14 +546,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
      */
     public JsonQueryBuilder<B, T> addLdt(String fn, Function<B, OffsetDateTime> getter,
             BiConsumer<B, OffsetDateTime> setter, Function<T, Field<java.time.LocalDateTime>> jooqField) {
+        return addLdt(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addLdt} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addLdt(String fn,
+            Function<B, OffsetDateTime> getter,
+            BiConsumer<B, OffsetDateTime> setter,
+            JsonQuery.Column<T, java.time.LocalDateTime> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, OffsetDateTime.MIN));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.DATETIME));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.DATETIME));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.DATETIME));
             }
         });
 
@@ -532,14 +621,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** Double field (DOUBLE PRECISION / NUMERIC). */
     public JsonQueryBuilder<B, T> addF64(String fn, Function<B, Double> getter,
             BiConsumer<B, Double> setter, Function<T, Field<? extends Number>> jooqField) {
+        return addF64(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addF64} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addF64(String fn,
+            Function<B, Double> getter,
+            BiConsumer<B, Double> setter,
+            JsonQuery.Column<T, Number> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, 0.0));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.NUMBER));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.NUMBER));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.NUMBER));
             }
         });
 
@@ -556,14 +654,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** BigDecimal field (DECIMAL / NUMERIC). */
     public JsonQueryBuilder<B, T> addDec(String fn, Function<B, java.math.BigDecimal> getter,
             BiConsumer<B, java.math.BigDecimal> setter, Function<T, Field<? extends Number>> jooqField) {
+        return addDec(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addDec} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addDec(String fn,
+            Function<B, java.math.BigDecimal> getter,
+            BiConsumer<B, java.math.BigDecimal> setter,
+            JsonQuery.Column<T, Number> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, java.math.BigDecimal.ZERO));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.NUMBER));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.NUMBER));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.NUMBER));
             }
         });
 
@@ -580,14 +687,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     /** byte[] field (BINARY / BLOB). Serialized as Base64 in the JSON. */
     public JsonQueryBuilder<B, T> addBin(String fn, Function<B, byte[]> getter,
             BiConsumer<B, byte[]> setter, Function<T, Field<byte[]>> jooqField) {
+        return addBin(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+    }
+
+    /** {@code addBin} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addBin(String fn,
+            Function<B, byte[]> getter,
+            BiConsumer<B, byte[]> setter,
+            JsonQuery.Column<T, byte[]> jooqField) {
 
         this.fillProjBean = this.fillProjBean.andThen(bean -> setter.accept(bean, new byte[0]));
 
         this.fieldPresenceMap.put(fn, getter::apply);
+        this.scalars.put(fn, new Scalar<>(jooqField, JsonFieldType.BINARY));
 
         this.fieldPrjList = this.fieldPrjList.andThen((fields, ctx0, bean, table) -> {
             if (getter.apply(bean) != null) {
-                fields.add(new JsonFieldEntry(fn, jooqField.apply(table), JsonFieldType.BINARY));
+                fields.add(new JsonFieldEntry(fn, jooqField.of(table, ctx0), JsonFieldType.BINARY));
             }
         });
 
@@ -803,9 +919,29 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
      * Builds the immutable query instance, ready for execution.
      */
     public JsonQuery<B, T> build() {
+        return built(null);
+    }
+
+    /** The query, its statements asked with the ambient values given ({@code null}: none). */
+    private JsonQuery<B, T> built(QueryAmbient ambient) {
         final JsonQueryBuilder<B, T> me = this;
 
         return new JsonQuery<>() {
+
+            @Override
+            public QueryAmbient ambient() {
+                return ambient;
+            }
+
+            @Override
+            public JsonQuery<B, T> withAmbient(QueryAmbient values) {
+                return me.built(values);
+            }
+
+            @Override
+            public QueryContext newContext() {
+                return new QueryContext(me.requireDslContext(), ambient);
+            }
 
             @Override
             public B newBean() {
@@ -838,8 +974,10 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                 if (prjBean != null && me.projectionCheck != null) {
                     me.projectionCheck.accept(prjBean);
                 }
-                var ctx = new QueryContext(me.requireDslContext());
-                return select(ctx, prjBean, whereClause, false);
+                var ctx = newContext();
+                var query = select(ctx, prjBean, whereClause, false);
+                ctx.checkJoins();
+                return query;
             }
 
             @Override
@@ -857,6 +995,7 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                 var joinStep = ctx.dsl()
                         .select(prjField.as(me.tableName + "_json"))
                         .from(tbRoot);
+                ctx.attachJoins(joinStep.getQuery(), tbRoot);
 
                 whereClause.accept(tbRoot, joinStep);
                 return joinStep.getQuery();
@@ -878,11 +1017,11 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
             }
 
             @Override
-            public List<SortField<?>> orderingOf(T table, Object criteria) {
+            public List<SortField<?>> orderingOf(T table, Object criteria, QueryContext ctx) {
                 if (me.ordering == null) {
                     return List.of();
                 }
-                var sort = me.ordering.apply(table, criteria);
+                var sort = me.ordering.of(table, criteria, ctx);
                 return sort != null ? sort : List.of();
             }
 
@@ -920,6 +1059,7 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                         .select(dialect.jsonArrayAgg(projection(ctx, tbRoot, prjBean), sort)
                                 .as(me.tableName + "_json"))
                         .from(tbRoot);
+                ctx.attachJoins(agg.getQuery(), tbRoot);
                 whereClause.accept(tbRoot, agg);
                 var aggQuery = agg.getQuery();
 
@@ -929,6 +1069,7 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                 if (limit != null || offset != null) {
                     var tbSlice = me.tableFactory.apply(me.tableName + ctx.nextUniqueInt());
                     var keep = ctx.dsl().select(primaryKeyOf(tbSlice)).from(tbSlice);
+                    ctx.attachJoins(keep.getQuery(), tbSlice);
 
                     // The whereClause is typed on the projection's Record because that is how the rest of the API
                     // uses it; here it only adds conditions, and the projected column's type does not reach it.
@@ -964,6 +1105,7 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                     Function<T, List<SortField<?>>> order, Integer limit, Integer offset, JsonDialect dialect) {
                 var tbSlice = me.tableFactory.apply(me.tableName + ctx.nextUniqueInt());
                 var slice = ctx.dsl().select(tbSlice.fields()).from(tbSlice);
+                ctx.attachJoins(slice.getQuery(), tbSlice);
 
                 // The whereClause is typed on the projection's Record because that is how the rest of the API uses
                 // it; here it only adds conditions, and the projected column's type does not reach it.
@@ -987,11 +1129,11 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                 // inside the aggregation: only there is it the order of the array.
                 var tbRoot = me.tableFactory.apply(me.tableName + ctx.nextUniqueInt());
                 var sort = order != null ? order.apply(tbRoot) : null;
-                return ctx.dsl()
+                return ctx.attachJoins(ctx.dsl()
                         .select(dialect.jsonArrayAgg(projection(ctx, tbRoot, prjBean), sort)
                                 .as(me.tableName + "_json"))
                         .from(sliceQuery.asTable(tbRoot.getName()))
-                        .getQuery();
+                        .getQuery(), tbRoot);
             }
 
             @Override
@@ -1061,15 +1203,439 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
 
             @Override
             public int fetchCount(BiConsumer<T, SelectJoinStep<Record1<Integer>>> whereClause) {
-                var ctx = new QueryContext(me.requireDslContext());
+                var ctx = newContext();
                 var root = me.tableFactory.apply(ctx.alias(me.tableName));
                 var q = ctx.dsl()
                         .selectCount()
                         .from(root);
+                ctx.attachJoins(q.getQuery(), root);
                 whereClause.accept(root, q);
+                ctx.checkJoins();
                 return q.fetchOne().value1();
             }
+
+            @Override
+            public SelectQuery<Record1<String>> select(B prjBean, Where<T, Record1<String>> whereClause) {
+                if (prjBean != null && me.projectionCheck != null) {
+                    me.projectionCheck.accept(prjBean);
+                }
+                var ctx = newContext();
+                var query = select(ctx, prjBean, (t, q) -> whereClause.accept(t, q, ctx), false);
+                ctx.checkJoins();
+                return query;
+            }
+
+            @Override
+            public B fetchOne(B prjBean, Where<T, Record1<String>> whereClause) {
+                var rec = this.select(prjBean, whereClause).fetchOne();
+                return rec != null && rec.value1() != null ? this.parseJson(rec.value1()) : null;
+            }
+
+            @Override
+            public Stream<B> fetch(B prjBean, Where<T, Record1<String>> whereClause) {
+                return this.select(prjBean, whereClause)
+                        .stream()
+                        .filter(rec -> rec.value1() != null)
+                        .map(rec -> this.parseJson(rec.value1()));
+            }
+
+            @Override
+            public List<B> fetchToList(B prjBean, Where<T, Record1<String>> whereClause) {
+                try (var stream = this.fetch(prjBean, whereClause)) {
+                    return stream.toList();
+                }
+            }
+
+            @Override
+            public int fetchCount(Where<T, Record1<Integer>> whereClause) {
+                var ctx = newContext();
+                return fetchCount((t, q) -> whereClause.accept(t, q, ctx));
+            }
+
+            @Override
+            public Counted<B> fetchAndCount(B prjBean, Conditions<T> where, Order<T> order, int offset, int limit) {
+                if (prjBean != null && me.projectionCheck != null) {
+                    me.projectionCheck.accept(prjBean);
+                }
+                me.runLazyInit();
+                var ctx = newContext();
+                var dsl = ctx.dsl();
+
+                // The count: a select of its own, with its own alias, in the slice's select list as an uncorrelated
+                // scalar subquery. PostgreSQL runs it once (an InitPlan) and plans it apart from the slice: sharing one
+                // scan between the two (a window count) makes the count pay for the slice's order, and the slice for
+                // the count's full read.
+                var tbCount = me.tableFactory.apply(me.tableName + ctx.nextUniqueInt());
+                var count = dsl.selectCount()
+                        .from(tbCount)
+                        .getQuery();
+                ctx.attachJoins(count, tbCount);
+                count.addConditions(where.of(tbCount, ctx));
+                var total = count;
+
+                var tbRoot = me.tableFactory.apply(me.tableName + ctx.nextUniqueInt());
+                var json = projection(ctx, tbRoot, prjBean).as(me.tableName + "_json");
+                var totalField = DSL.field(total).as(TOTAL_COLUMN);
+                var query = dsl.select(json, totalField)
+                        .from(tbRoot)
+                        .getQuery();
+                ctx.attachJoins(query, tbRoot);
+                query.addConditions(where.of(tbRoot, ctx));
+                var sort = order != null ? order.of(tbRoot, ctx) : null;
+                if (sort != null && !sort.isEmpty()) {
+                    query.addOrderBy(sort);
+                }
+                if (limit > 0) {
+                    query.addLimit(limit);
+                }
+                if (offset > 0) {
+                    query.addOffset(offset);
+                }
+                ctx.checkJoins();
+
+                var items = new ArrayList<B>();
+                Integer totalItems = null;
+                for (var rec : query.fetch()) {
+                    totalItems = rec.get(TOTAL_COLUMN, Integer.class);
+                    var value = rec.get(0, String.class);
+                    if (value != null) {
+                        items.add(parseJson(value));
+                    }
+                }
+                if (totalItems == null) {
+                    // No row brought the total: none match (when nothing was skipped), or the slice starts past the
+                    // last one — the one case that asks again.
+                    totalItems = offset > 0 ? total.fetchOne().value1() : 0;
+                }
+                return new Counted<>(items, totalItems);
+            }
+
+            @Override
+            public DistinctValues distinctValues(String field, Conditions<T> where, DistinctValues.Options options) {
+                me.runLazyInit();
+                var checked = DistinctValues.check(options);
+                var what = me.tableName + "." + field;
+                var scalar = me.scalars.get(field);
+                if (scalar == null) {
+                    throw new InvalidRequestException("distinct values: " + what
+                            + " is not a scalar field of the mapping");
+                }
+                if (scalar.type() == JsonFieldType.BINARY || scalar.type() == JsonFieldType.DATETIME
+                        || scalar.type() == JsonFieldType.RAW_JSON) {
+                    throw new InvalidRequestException("distinct values of " + what + ", a field of type "
+                            + scalar.type());
+                }
+                var labelName = checked.label();
+                var label = labelName == null ? null : me.scalars.get(labelName);
+                if (labelName != null && (label == null || label.type() != JsonFieldType.STRING
+                        || labelName.equals(field))) {
+                    throw new InvalidRequestException("distinct values of " + what + " labelled by " + labelName
+                            + ", which is not another text field of the mapping");
+                }
+                if ("".equals(checked.text())) {
+                    return new DistinctValues(List.of(), false);
+                }
+                // a text is looked for in the label, when there is one
+                if (checked.text() != null && label == null && scalar.type() != JsonFieldType.STRING) {
+                    throw new InvalidRequestException("distinct values of " + what + " by a text need a text field");
+                }
+                var labelled = label != null;
+                var size = DistinctValues.candidates(checked.limit());
+
+                record Read(List<DistinctValues.Value> values, boolean more) {
+                }
+                java.util.function.Function<JsonQuery.Conditions<T>, Read> read = extra -> {
+                    var spec = new AggregateSpec<T>();
+                    if (labelled) {
+                        spec.groupBy("l", labelName)
+                                .orderBy("l");
+                    }
+                    spec.groupBy("v", field)
+                            .orderBy("v")
+                            .measure("n", Measure.count())
+                            .where((t, ctx) -> DSL.and(conditionOf(where, t, ctx), scalar.column()
+                                    .of(t, ctx)
+                                    .isNotNull(), extra.of(t, ctx)))
+                            .limit(size + 1);
+                    var rows = aggregate(spec);
+                    var values = rows.stream()
+                            .limit(size)
+                            .map(r -> new DistinctValues.Value(r.get("v"), r.get("n", Long.class),
+                                    labelled ? r.get("l", String.class) : null))
+                            .toList();
+                    return new Read(values, rows.size() > size);
+                };
+
+                if (checked.text() == null) {
+                    var all = read.apply((t, ctx) -> DSL.noCondition());
+                    var values = new ArrayList<>(all.values());
+                    if (checked.blank()) {
+                        var blank = aggregate(new AggregateSpec<T>().measure("n", Measure.count())
+                                .where((t, ctx) -> DSL.and(conditionOf(where, t, ctx), scalar.column()
+                                        .of(t, ctx)
+                                        .isNull())));
+                        var count = blank.isEmpty() ? 0L : blank.get(0)
+                                .get("n", Long.class);
+                        if (count > 0) {
+                            values.add(0, new DistinctValues.Value(null, count, null));
+                        }
+                    }
+                    return DistinctValues.answer(values, checked, all.more(), labelled);
+                }
+
+                // the values that start with the text first; those that have it elsewhere, if the first do not fill
+                var pattern = TextCriterion.escape(checked.text());
+                java.util.function.BiFunction<T, QueryContext, Field<String>> searched = (t, ctx) -> {
+                    @SuppressWarnings("unchecked")
+                    var column = (Field<String>) (labelled ? label : scalar).column()
+                            .of(t, ctx);
+                    return CriterionTranslator.folded(column);
+                };
+                JsonQuery.Conditions<T> starts = (t, ctx) -> searched.apply(t, ctx)
+                        .like(pattern + "%", TextCriterion.ESCAPE);
+                var first = read.apply(starts);
+                if (first.values()
+                        .size() > checked.limit()) {
+                    return DistinctValues.answer(first.values(), checked, true, labelled);
+                }
+                var rest = read.apply((t, ctx) -> DSL.and(searched.apply(t, ctx)
+                        .like("%" + pattern + "%", TextCriterion.ESCAPE), DSL.not(starts.of(t, ctx))));
+                var values = new ArrayList<>(first.values());
+                values.addAll(rest.values());
+                return DistinctValues.answer(values, checked, first.more() || rest.more(), labelled);
+            }
+
+            @Override
+            public List<AggregateRow> aggregate(AggregateSpec<T> spec) {
+                me.runLazyInit();
+                var ctx = newContext();
+                var table = me.tableFactory.apply(ctx.alias(me.tableName));
+
+                var groups = new LinkedHashMap<String, Field<?>>();
+                spec.groups()
+                        .forEach((name, source) -> groups.put(name, me.sourceOf(source, table, ctx)));
+                var all = new LinkedHashMap<String, Field<?>>(groups);
+                spec.measures()
+                        .forEach((name, measure) -> all.put(name, me.measureOf(measure, table, ctx)));
+                if (all.isEmpty()) {
+                    throw new InvalidRequestException("aggregate: nothing to select");
+                }
+
+                // the order asked for, then the group keys it does not name: a total order
+                var total = new ArrayList<AggregateSpec.Order>(spec.orderBy());
+                for (var order : total) {
+                    if (!all.containsKey(order.by())) {
+                        throw new InvalidRequestException("aggregate: cannot order by " + order.by()
+                                + ", which is neither a group key nor a measure");
+                    }
+                }
+                for (var name : groups.keySet()) {
+                    if (total.stream()
+                            .noneMatch(o -> o.by()
+                                    .equals(name))) {
+                        total.add(new AggregateSpec.Order(name, false));
+                    }
+                }
+                var per = spec.per();
+                var names = new ArrayList<>(all.keySet());
+
+                // a key with parameters (a CASE of ranges) goes with its values written in: with parameters, the key
+                // written in the GROUP BY would be another expression than the one of the SELECT
+                var base = ctx.dsl();
+                var dsl = groups.values()
+                        .stream()
+                        .anyMatch(g -> !base.extractBindValues(g)
+                                .isEmpty())
+                                        ? DSL.using(base.configuration()
+                                                .derive(base.settings()
+                                                        .withStatementType(
+                                                                org.jooq.conf.StatementType.STATIC_STATEMENT)))
+                                        : base;
+
+                var query = dsl.select(all.entrySet()
+                        .stream()
+                        .map(e -> e.getValue()
+                                .as(e.getKey()))
+                        .toList())
+                        .from(table)
+                        .getQuery();
+                ctx.attachJoins(query, table);
+                if (spec.where() != null) {
+                    var condition = spec.where()
+                            .of(table, ctx);
+                    if (condition != null) {
+                        query.addConditions(condition);
+                    }
+                }
+                query.addGroupBy(groups.values());
+                if (spec.having() != null) {
+                    query.addHaving(spec.having()
+                            .apply(java.util.Collections.unmodifiableMap(all)));
+                }
+
+                org.jooq.Select<?> statement;
+                if (per.isEmpty()) {
+                    for (var order : total) {
+                        query.addOrderBy(sortOf(all.get(order.by()), order.desc()));
+                    }
+                    if (spec.limit() != null) {
+                        query.addLimit(spec.limit());
+                    }
+                    statement = query;
+                } else {
+                    // the groups numbered within the per keys, in the order, over the grouped rows, then cut
+                    var grouped = query.asTable("agg_g");
+                    var within = total.stream()
+                            .map(o -> sortOf(grouped.field(o.by()), o.desc()))
+                            .toList();
+                    var partition = per.stream()
+                            .map(grouped::field)
+                            .toList();
+                    var ranked = dsl.select(grouped.fields())
+                            .select(DSL.rowNumber()
+                                    .over(DSL.partitionBy(partition)
+                                            .orderBy(within))
+                                    .as("agg_n"))
+                            .from(grouped)
+                            .asTable("agg_r");
+                    statement = dsl.select(names.stream()
+                            .map(ranked::field)
+                            .toList())
+                            .from(ranked)
+                            .where(ranked.field("agg_n", Integer.class)
+                                    .le(spec.limit()))
+                            .orderBy(total.stream()
+                                    .map(o -> sortOf(ranked.field(o.by()), o.desc()))
+                                    .toList());
+                }
+                ctx.checkJoins();
+
+                var rows = new ArrayList<AggregateRow>();
+                for (var rec : statement.fetch()) {
+                    var values = new LinkedHashMap<String, Object>();
+                    for (int i = 0; i < names.size(); i++) {
+                        values.put(names.get(i), rec.get(i, all.get(names.get(i))
+                                .getType()));
+                    }
+                    rows.add(new AggregateRow(values));
+                }
+                return rows;
+            }
         };
+    }
+
+    /** The column of {@code fetchAndCount}'s total, beside each row's JSON. */
+    private static final String TOTAL_COLUMN = "_total";
+
+    // :: Aggregates
+
+    /** The caller's conditions, none when it gives none. */
+    private static <T> Condition conditionOf(JsonQuery.Conditions<T> where, T table, QueryContext ctx) {
+        var condition = where == null ? null : where.of(table, ctx);
+        return condition == null ? DSL.noCondition() : condition;
+    }
+
+    /** Ascending with the nulls last, descending with the nulls first: the same on every database. */
+    private static SortField<?> sortOf(Field<?> field, boolean desc) {
+        return desc ? field.desc()
+                .nullsFirst()
+                : field.asc()
+                        .nullsLast();
+    }
+
+    /** The expression of a field of the mapping (by name) or of an expression of its table. */
+    private Field<?> sourceOf(Measure.Source<T> source, T table, QueryContext ctx) {
+        if (source.expression() != null) {
+            return source.expression()
+                    .of(table, ctx);
+        }
+        var scalar = this.scalars.get(source.field());
+        if (scalar == null) {
+            throw new InvalidRequestException("aggregate: " + source.field()
+                    + " is not a scalar field of the mapping " + this.tableName);
+        }
+        return scalar.column()
+                .of(table, ctx);
+    }
+
+    private static boolean whole(Class<?> type) {
+        return type == Integer.class || type == Long.class || type == Short.class || type == Byte.class;
+    }
+
+    /** The SQL of a measure, typed as its value reads. */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private Field<?> measureOf(Measure<T> measure, T table, QueryContext ctx) {
+        var filter = measure.where() != null ? measure.where()
+                .of(table, ctx) : null;
+        var over = measure.over() != null ? sourceOf(measure.over(), table, ctx) : null;
+        return switch (measure.function()) {
+        case COUNT -> filtered(DSL.count(), filter).coerce(Long.class);
+        case COUNT_DISTINCT -> filtered(DSL.countDistinct(over), filter).coerce(Long.class);
+        case SUM -> {
+            var type = over.getType();
+            var sum = filtered(DSL.sum((Field<? extends Number>) over), filter);
+            yield rounded(measure, sum, BigDecimal.class.isAssignableFrom(type) ? BigDecimal.class
+                    : whole(type) ? Long.class : Double.class);
+        }
+        case SUM_OF -> {
+            var fields = measure.of()
+                    .stream()
+                    .map(o -> sourceOf(o, table, ctx))
+                    .toList();
+            Field<BigDecimal> totalOf = null;
+            Condition some = null;
+            for (var f : fields) {
+                var term = DSL.coalesce((Field) f, DSL.inline(0))
+                        .cast(BigDecimal.class);
+                totalOf = totalOf == null ? term : totalOf.plus(term);
+                some = some == null ? f.isNotNull() : some.or(f.isNotNull());
+            }
+            var where = filter == null ? some : DSL.and(some, filter);
+            var kind = fields.stream()
+                    .anyMatch(f -> BigDecimal.class.isAssignableFrom(f.getType())) ? BigDecimal.class
+                            : fields.stream()
+                                    .allMatch(f -> whole(f.getType())) ? Long.class : Double.class;
+            yield rounded(measure, DSL.sum(totalOf)
+                    .filterWhere(where), kind);
+        }
+        // over whole numbers as decimals: some databases answer the average of integers as an integer
+        case AVG -> rounded(measure, filtered(DSL.avg(whole(over.getType()) ? exact(over, 0)
+                : (Field<? extends Number>) over), filter), Double.class);
+        case MIN -> filtered(DSL.min(over), filter).coerce((Class) over.getType());
+        case MAX -> filtered(DSL.max(over), filter).coerce((Class) over.getType());
+        case FIRST, LAST -> {
+            // the value of the row with the lowest (highest) by; the rows without one aside
+            var by = sourceOf(measure.by(), table, ctx);
+            var present = by.isNotNull();
+            var where = filter == null ? present : DSL.and(present, filter);
+            var sort = measure.function() == Measure.Function.FIRST ? by.asc() : by.desc();
+            var values = DSL.arrayAgg((Field) over)
+                    .orderBy(sort)
+                    .filterWhere(where);
+            yield DSL.arrayGet((Field) values, 1)
+                    .coerce((Class) over.getType());
+        }
+        };
+    }
+
+    private static <X> Field<X> filtered(org.jooq.AggregateFilterStep<X> function, Condition filter) {
+        return filter == null ? function : function.filterWhere(filter);
+    }
+
+    /** A sum or an average as it reads, or rounded to the measure's scale ({@code round(x::numeric, n)}). */
+    private static Field<?> rounded(Measure<?> measure, Field<?> value, Class<?> kind) {
+        if (measure.scale() == null) {
+            return value.coerce(kind);
+        }
+        return DSL.round(exact(value, measure.scale()), measure.scale());
+    }
+
+    /**
+     * The value as a decimal with room for its places: a {@code DECIMAL} with no scale is a whole number on some
+     * databases, and would round before the measure's own rounding.
+     */
+    private static Field<BigDecimal> exact(Field<?> value, int scale) {
+        return value.cast(org.jooq.impl.SQLDataType.DECIMAL(38, Math.max(10, scale)));
     }
 
     // :: Internal

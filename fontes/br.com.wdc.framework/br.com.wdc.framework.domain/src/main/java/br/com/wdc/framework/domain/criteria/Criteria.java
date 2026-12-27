@@ -51,4 +51,35 @@ public interface Criteria {
      * </p>
      */
     List<? extends Criteria> anyOf();
+
+    /**
+     * A copy of the criteria without the named fields: in it those fields filter nothing, the rest as it is. The
+     * criteria itself does not change.
+     *
+     * <p>
+     * It is the slice of a filter panel's field: the values a filter offers are those of the rows the <b>other</b>
+     * filters leave, or the field would only offer the values already chosen. Hand it to {@code distinctValues}:
+     * </p>
+     *
+     * <pre>
+     * repository.distinctValues("state", Criteria.without(criteria, "state"), DistinctValues.Options.limit(100));
+     * </pre>
+     *
+     * <p>
+     * A name is that of the criterion ({@link Criterion#name()}); every request on the field goes, {@code ne} included.
+     * <b>The alternative groups ({@link #anyOf()}) are kept whole</b>: they are the server's restrictions, such as the
+     * rows a role reaches, and dropping a field from them would offer values outside them. The projection, the order and
+     * every other value of the criteria are kept as well.
+     * </p>
+     *
+     * <p>
+     * The copy is made by the criteria's constructor without arguments, and its other fields copied as they are.
+     * </p>
+     *
+     * @throws IllegalArgumentException if a name is not one of the criteria's fields, or the criteria has no
+     *         constructor without arguments
+     */
+    static <C extends Criteria> C without(C criteria, String... names) {
+        return CriteriaCopy.without(criteria, names);
+    }
 }
