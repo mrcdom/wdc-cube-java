@@ -10,7 +10,15 @@ import type { ChannelCrypto } from "../src/ChannelCrypto"
 import type { ClientStorage } from "../src/ClientStorage"
 import type { FakeHistory } from "./browserGlobals"
 import { FixtureMatcher } from "./FixtureMatcher"
-import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, waitFor, withoutKeepAlives } from "./remoteHost"
+import {
+  FakeWebSocket,
+  HostKeys,
+  hostCipher,
+  hostDecipher,
+  socketEvent,
+  waitFor,
+  withoutKeepAlives,
+} from "./remoteHost"
 
 /** How long `expectNothingSent` watches the socket. */
 const QUIET_MS = 300
@@ -268,7 +276,7 @@ export class ClientRunner {
       this.current().hostClose(step.closeSocket as number)
       await delay(20)
     } else if ("socketError" in step) {
-      this.current().onerror?.({})
+      this.current().onerror?.(socketEvent("error"))
     } else if ("expectNoReconnect" in step) {
       // longer than the first wait before a reconnection (2 s)
       const before = FakeWebSocket.instances.length

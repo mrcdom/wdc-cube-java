@@ -607,6 +607,7 @@ The first two keys are the bridge's own, kept outside any namespace. The session
 
 When the connection drops (error/close ≠ 4001):
 - `delay = min(2000 * attemptNumber, 120000)` ms (2 s per attempt, capped at 120 s).
+- The attempt shows on the client's own copy of the browser's scope, `error: {"numAttempt", "delay"}` (the host never sends it). Like every scope it holds data only: the socket's event stays out, since a view may copy its scope (the Solid bridge reconciles a `structuredClone` of it).
 - A 1 s timer runs a visible countdown; on reaching `0`, it tries to reconnect. A connection that opens stops the countdown and hides the attempt, but keeps the counter: only the host's first answer after the handshake resets it. A session the host cannot make closes right after the handshake (`1011`), so a counter reset earlier would retry it every 2 s.
 - The user may force "try now" (immediate attempt).
 

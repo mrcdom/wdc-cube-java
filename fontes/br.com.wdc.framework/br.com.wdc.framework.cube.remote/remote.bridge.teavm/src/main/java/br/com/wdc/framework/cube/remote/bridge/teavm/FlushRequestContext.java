@@ -503,7 +503,7 @@ public class FlushRequestContext {
             app.sessionInvalid();
             return;
         }
-        handleDisconnect("WebSocket closed: " + code);
+        handleDisconnect();
     }
 
     private void handleError() {
@@ -511,7 +511,7 @@ public class FlushRequestContext {
         if (phase == Phase.STOPPED) {
             return;
         }
-        handleDisconnect("WebSocket error");
+        handleDisconnect();
     }
 
     /**
@@ -519,10 +519,10 @@ public class FlushRequestContext {
      * page connects again. A browser may tell a drop twice (an error, then the close): it is one attempt, since the
      * second comes from a socket this bridge let go of.
      */
-    private void handleDisconnect(String cause) {
+    private void handleDisconnect() {
         releaseHeldNavigation();
         disconnected();
-        app.reconnectController.reconnect(cause);
+        app.reconnectController.reconnect();
     }
 
     private void disconnected() {

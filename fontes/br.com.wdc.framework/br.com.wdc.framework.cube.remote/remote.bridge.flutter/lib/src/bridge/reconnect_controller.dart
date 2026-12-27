@@ -14,7 +14,6 @@ class ReconnectController {
   int count = 0;
   Timer? _reconnectTimer;
   int delay = 0;
-  Object? cause;
 
   ReconnectController(this.app) {
     url = '${app.baseWebSocketUrl}/dispatcher/${app.id}';
@@ -25,10 +24,11 @@ class ReconnectController {
     _reconnectTimer = null;
   }
 
-  void reconnect(Object? cause) {
+  /// The socket dropped: one more failed attempt, shown on the browser's
+  /// scope as data (`numAttempt`, `delay`), and the countdown starts.
+  void reconnect() {
     count++;
     delay = (2000 * count).clamp(0, 120000);
-    this.cause = cause;
 
     _updateBrowserError();
 
@@ -80,7 +80,6 @@ class ReconnectController {
 
     count = 0;
     delay = 0;
-    cause = null;
 
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
@@ -95,7 +94,6 @@ class ReconnectController {
     final bvScope = app.viewMap[browserVsid];
     if (bvScope == null) return;
     bvScope.patchField('error', {
-      'cause': cause,
       'numAttempt': count,
       'delay': delay,
     });

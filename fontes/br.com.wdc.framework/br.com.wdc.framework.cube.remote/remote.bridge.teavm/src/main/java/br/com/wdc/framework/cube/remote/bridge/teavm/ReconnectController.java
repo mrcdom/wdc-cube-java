@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 
 /**
  * Controls reconnection with a growing wait. A socket that drops is one failed attempt, shown on the client's own copy
- * of the browser's scope as {@value #ERROR_FIELD}: {@code {"cause", "numAttempt", "delay"}} (the host never sends
+ * of the browser's scope as {@value #ERROR_FIELD}: {@code {"numAttempt", "delay"}}, data only (the host never sends
  * it). The count of attempts goes back to zero only once the host answers a message after the handshake
  * ({@link #reset}): a socket that opens, or a handshake answered, does not prove the session works, and a session the
  * host cannot make closes right after them (1011), to be tried again later.
@@ -19,7 +19,6 @@ public class ReconnectController {
     int count = 0;
     int reconnectHandler = 0;
     int delay = 0;
-    String cause = "";
 
     public ReconnectController(ScopeCoordinator app) {
         this.app = app;
@@ -37,10 +36,9 @@ public class ReconnectController {
         }
     }
 
-    public void reconnect(String cause) {
+    public void reconnect() {
         this.count++;
         this.delay = Math.min(2000 * this.count, 120000);
-        this.cause = cause;
 
         var bvScope = app.viewMap.get(ScopeCoordinator.BROWSER_VSID);
         if (bvScope != null) {
@@ -55,7 +53,6 @@ public class ReconnectController {
 
     private void showAttempt(ViewBinding bvScope) {
         var error = new LinkedHashMap<String, Object>();
-        error.put("cause", cause);
         error.put("numAttempt", count);
         error.put("delay", delay);
         bvScope.getValues().put(ERROR_FIELD, error);
@@ -108,7 +105,6 @@ public class ReconnectController {
 
         count = 0;
         delay = 0;
-        cause = "";
         close();
     }
 
