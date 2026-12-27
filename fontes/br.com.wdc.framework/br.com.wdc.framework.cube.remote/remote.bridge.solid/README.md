@@ -57,6 +57,49 @@ The view is on screen from `bindView` until its component is disposed (`onCleanu
 
 The bridge is made on its first use, not on import or `configure`: a module that imports it does nothing where there is no browser, and a `configure` after the first use throws.
 
+## Testing a shell's views
+
+A view is easiest to test as a pure component: it takes its state and its events as props, and a one-line binding, the only place that knows the bridge, is what the shell registers. A test then draws the pure component over a literal state and records what it sends, with no bridge, no host and no socket.
+
+```tsx
+import bridge, { type ViewProps } from "wdc-cube-java-remote-bridge-solid"
+import { CartEmitter, type CartState } from "@root/generated/contract/presenter/restricted/cart/CartScope"
+
+// The view: its generated state and the events it sends, a Pick of the emitter's methods
+type CartEvents = Pick<CartEmitter, "onBuy">
+
+export function Cart(props: { scope: CartState; send: CartEvents }) {
+  return (
+    <section>
+      <h1>{props.scope.title}</h1>
+      <button onClick={() => props.send.onBuy()}>Buy</button>
+    </section>
+  )
+}
+
+// The binding the shell registers
+export function CartView(props: ViewProps) {
+  const { scope, send } = bridge.bindView(props, CartEmitter)
+  return <Cart scope={scope} send={send} />
+}
+```
+
+```tsx
+// cart.test.tsx (Vitest with a DOM environment, e.g. happy-dom)
+import { render } from "@solidjs/web"
+
+test("Buy sends onBuy", () => {
+  const sent: string[] = []
+  const scope = { title: "Your cart" } as CartState
+  render(() => <Cart scope={scope} send={{ onBuy: () => sent.push("onBuy") }} />, document.body)
+
+  document.querySelector("button")!.click()
+  expect(sent).toEqual(["onBuy"])
+})
+```
+
+The state is the generated type, so a test that sets a field the scope no longer has, or forgets one it gained, fails to type-check. What the binding adds (the store, the emitter's form data and ciphering) is the bridge's, and the bridge's own tests cover it, over the conformance fixtures.
+
 ## Consuming it from sources
 
 An application that takes the bridge from its sources aliases the two packages to their entries — `wdc-cube-java-remote-bridge` → `../remote.bridge.typescript/src/index.ts`, `wdc-cube-java-remote-bridge-solid` → `src/index.ts` — and gives this package's imports (`solid-js`, the protocol's `@noble/*`) its own resolution: `solid-js` must be the application's one copy, and the protocol's dependencies come from `remote.bridge.typescript/node_modules` (the workspace's install fills it). Its Solid compiler handles the application's JSX; this package has none.
