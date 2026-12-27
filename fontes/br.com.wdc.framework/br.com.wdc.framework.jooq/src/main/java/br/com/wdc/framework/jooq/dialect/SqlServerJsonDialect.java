@@ -33,7 +33,7 @@ import br.com.wdc.framework.jooq.JsonFieldEntry;
  * <ul>
  *   <li>{@code NUMBER}: {@code CAST(col AS nvarchar(max))} — unquoted</li>
  *   <li>{@code BOOLEAN}: {@code CAST(col AS nvarchar(1))} → '0'/'1', or IIF for true/false</li>
- *   <li>{@code STRING} / {@code DATETIME}: quotes + escaping of {@code "} and {@code \}</li>
+ *   <li>{@code STRING} / {@code DATETIME} / {@code DATE}: quotes + escaping of {@code "} and {@code \}</li>
  *   <li>{@code BINARY}: Base64 via {@code (SELECT col FOR XML PATH(''), BINARY BASE64)}</li>
  *   <li>{@code RAW_JSON}: embedded directly, unquoted</li>
  * </ul>
@@ -100,7 +100,7 @@ public final class SqlServerJsonDialect implements JsonDialect {
             case RAW_JSON ->
                     "COALESCE(CAST(" + col + " AS nvarchar(max)), 'null')";
             default ->
-                    // STRING, DATETIME: quotes + escaping of " and backslash
+                    // STRING, DATETIME, DATE: quotes + escaping of " and backslash
                     "IIF(" + col + " IS NULL, 'null', '\"' + REPLACE(REPLACE(CAST(" + col
                     + " AS nvarchar(max)), '\\', '\\\\'), '\"', '\\\"') + '\"')";
         };

@@ -84,6 +84,10 @@ public final class RelationKey<T extends Table<?>> {
     }
 
     /** byte[] field of the child key, stored in this column. */
+    public RelationKey<T> addLd(String fn, Function<T, Field<java.time.LocalDate>> jooqField) {
+        return add(fn, jooqField, JsonFieldType.DATE);
+    }
+
     public RelationKey<T> addBin(String fn, Function<T, Field<byte[]>> jooqField) {
         return add(fn, jooqField, JsonFieldType.BINARY);
     }

@@ -12,6 +12,8 @@ public enum JsonFieldType {
     BOOLEAN,
     /** TIMESTAMP, TIMESTAMPTZ — serialized as an ISO-8601 string. */
     DATETIME,
+    /** DATE — serialized as an ISO-8601 string ({@code 2026-01-15}). */
+    DATE,
     /** BINARY/BLOB — serialized as a Base64 string. */
     BINARY,
     /** Already valid JSON (relation subqueries). Included without further formatting. */

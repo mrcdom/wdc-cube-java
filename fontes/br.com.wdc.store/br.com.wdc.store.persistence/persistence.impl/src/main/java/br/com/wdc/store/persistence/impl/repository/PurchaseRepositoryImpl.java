@@ -41,7 +41,7 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
             .setOrdering(PurchaseRepositoryImpl::orderingOf)
             .setProjectionCheck(PurchaseRepositoryImpl::checkProjection)
             .addI64("id", p -> p.id(), (p, v) -> p.withId(v), t -> t.ID)
-            .addLdt("buyDate", p -> p.buyDate(), (p, v) -> p.withBuyDate(v), t -> t.BUYDATE)
+            .addUtc("buyDate", p -> p.buyDate(), (p, v) -> p.withBuyDate(v), t -> t.BUYDATE)
             .lazy(qb -> {
                 qb.addBeanField("user", p -> p.user(), (p, v) -> p.withUser(v), UserRepositoryImpl.QUERY, cq -> {
                     var enPurchase = cq.getSuperTable();
