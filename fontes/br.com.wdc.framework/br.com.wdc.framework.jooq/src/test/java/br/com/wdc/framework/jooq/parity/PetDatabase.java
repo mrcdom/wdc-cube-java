@@ -50,6 +50,16 @@ final class PetDatabase implements AutoCloseable {
         private LocalDate born;
         private LocalDateTime seen;
         private LocalTime fed;
+        private Owner owner;
+
+        Owner owner() {
+            return owner;
+        }
+
+        Pet withOwner(Owner v) {
+            this.owner = v;
+            return this;
+        }
 
         LocalTime fed() {
             return fed;
@@ -151,6 +161,29 @@ final class PetDatabase implements AutoCloseable {
         }
     }
 
+    static final class Owner {
+        private Long id;
+        private String name;
+
+        Long id() {
+            return id;
+        }
+
+        Owner withId(Long v) {
+            this.id = v;
+            return this;
+        }
+
+        String name() {
+            return name;
+        }
+
+        Owner withName(String v) {
+            this.name = v;
+            return this;
+        }
+    }
+
     static Table<Record> pet(String alias) {
         return DSL.table(unquotedName("pet"))
                 .as(unquotedName(alias));
@@ -182,7 +215,19 @@ final class PetDatabase implements AutoCloseable {
     final JsonQuery<Pet, Table<Record>> query;
 
     // @formatter:off
+    JsonQuery<Owner, Table<Record>> ownerMapping() {
+        return new JsonQueryBuilder<Owner, Table<Record>>()
+                .setAlias("o")
+                .setBeanFactory(Owner::new)
+                .setTableFactory(alias -> DSL.table(unquotedName("owner")).as(unquotedName(alias)))
+                .setDSLContextSupplier(() -> dsl)
+                .addI64("id", o -> o.id(), (o, v) -> o.withId(v), t -> col(t, "id", Long.class))
+                .addStr("name", o -> o.name(), (o, v) -> o.withName(v), t -> col(t, "name", String.class))
+                .build();
+    }
+
     private JsonQuery<Pet, Table<Record>> mapping() {
+        var owners = ownerMapping();
         return new JsonQueryBuilder<Pet, Table<Record>>()
                 .setAlias("p")
                 .setBeanFactory(Pet::new)
@@ -201,6 +246,10 @@ final class PetDatabase implements AutoCloseable {
                 .addDay("born", p -> p.born(), (p, v) -> p.withBorn(v), t -> col(t, "born", LocalDate.class))
                 .addLdt("seen", p -> p.seen(), (p, v) -> p.withSeen(v), t -> col(t, "seen", LocalDateTime.class))
                 .addTim("fed", p -> p.fed(), (p, v) -> p.withFed(v), t -> col(t, "fed", LocalTime.class))
+                .addBeanField("owner", p -> p.owner(), (p, v) -> p.withOwner(v), owners, cq -> cq.dsl()
+                        .where(col(cq.getChildTable(), "id", Long.class)
+                                .eq(col(cq.getSuperTable(), "owner_id", Long.class))),
+                        key -> key.addI64("id", t -> col(t, "owner_id", Long.class)))
                 .build();
     }
     // @formatter:on
