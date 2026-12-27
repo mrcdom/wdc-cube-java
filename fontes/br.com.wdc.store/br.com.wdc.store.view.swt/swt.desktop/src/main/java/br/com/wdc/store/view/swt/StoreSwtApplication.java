@@ -462,11 +462,9 @@ public class StoreSwtApplication extends StoreApplication implements SwtApp {
 		try {
 			// Cleared under the lock, before publishing: a change an action makes later marks it again
 			this.historyDirty = false;
-			var intent = this.newIntent();
-			for (var presenter : this.presenterMap.values()) {
-				presenter.publishParameters(intent);
-			}
-			intentStr = intent.toString();
+			// the presenters publish from the root down (newIntent)
+			intentStr = this.newIntent()
+					.toString();
 		} catch (RuntimeException e) {
 			LOG.error("Failed to publish the intent", e);
 			return;

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -687,10 +688,42 @@ public abstract class CubeApplication {
 		this.fragment = fragment;
 	}
 
+	/**
+	 * Asks each presenter alive to write what it shows in {@code intent}, from the root down to the deepest (the last
+	 * place's path), each in the order it writes: the address's parameters come in an order that depends on the path
+	 * alone, whatever order the map of the presenters keeps.
+	 */
 	public void publishParameters(CubeIntent intent) {
-		for (var presenter : this.presenterMap.values()) {
+		for (var presenter : this.presentersFromTheRoot()) {
 			presenter.publishParameters(intent);
 		}
+	}
+
+	/**
+	 * The presenters alive, from the root down to the deepest: those of the last place's path in its order, then any
+	 * other (none, once a navigation is accepted) by its place's id.
+	 */
+	private List<CubePresenter> presentersFromTheRoot() {
+		var alive = this.presenterMap;
+		var ordered = new ArrayList<CubePresenter>(alive.size());
+		var onThePath = new HashSet<Integer>();
+		var last = this.lastPlace;
+		if (last != null) {
+			for (var place : last.getPath()) {
+				var presenter = alive.get(place.getId());
+				if (presenter != null) {
+					ordered.add(presenter);
+					onThePath.add(place.getId());
+				}
+			}
+		}
+		if (ordered.size() < alive.size()) {
+			var others = new TreeMap<Integer, CubePresenter>(alive);
+			others.keySet()
+					.removeAll(onThePath);
+			ordered.addAll(others.values());
+		}
+		return ordered;
 	}
 
 	public void commitComputedState() {
