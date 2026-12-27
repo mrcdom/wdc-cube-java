@@ -272,10 +272,16 @@ public class ScopeCoordinator {
      * Forward take the place of the browser's entry: the first would otherwise leave behind the address the page was
      * opened at, which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address
      * is a new entry; the address the page is at already, none. An address the host marks to replace the entry
-     * ({@code stepBack}) goes back one entry instead when it is the address of the entry before: no two entries for
-     * the same destination; the {@code popstate} that brings finds the page at its path and sends nothing.
+     * ({@code asked}: the places whose entries go too, {@code uriReplaceUnder}, none for the current entry alone;
+     * {@code null} unmarked) takes the place of the current entry and of the entries just before it of those places:
+     * it lands on the earliest of them, or goes back to the entry before them when it is that address, so the same
+     * destination is never two entries in a row; the {@code popstate} that brings finds the page at its path, or writes
+     * the address in the entry it came to ({@link #landing}), and sends nothing.
      */
-    boolean showAddress(String uri, boolean replace, boolean stepBack) {
+    /** The address a step back over several entries leaves in the entry it lands on, at its {@code popstate}. */
+    private String landing;
+
+    boolean showAddress(String uri, boolean replace, Set<String> asked) {
         path = uri;
         boolean first = firstAddressDue;
         firstAddressDue = false;
@@ -284,8 +290,20 @@ public class ScopeCoordinator {
         if (hash.equals(browser.locationHash())) {
             return false;
         }
-        if (stepBack && hash.equals(browser.historyBefore())) {
-            browser.back();
+        if (asked != null) {
+            var trail = browser.historyTrail();
+            var under = 0;
+            while (under < trail.size() && asked.contains(placeOf(trail.get(trail.size() - 1 - under)))) {
+                under++;
+            }
+            if (under < trail.size() && hash.equals(trail.get(trail.size() - 1 - under))) {
+                browser.go(-(under + 1));
+            } else if (under > 0) {
+                landing = hash;
+                browser.go(-under);
+            } else {
+                browser.replaceHash(hash);
+            }
         } else if (replace || first) {
             browser.replaceHash(hash);
         } else {
@@ -537,7 +555,21 @@ public class ScopeCoordinator {
 
     // -- Browser navigation --
 
+    /** The place an address names: its text before the {@code ?}, without the {@code #}. */
+    private static String placeOf(String hash) {
+        var end = hash.indexOf('?');
+        var name = end < 0 ? hash : hash.substring(0, end);
+        return name.startsWith("#") ? name.substring(1) : name;
+    }
+
     private void onPopState() {
+        if (landing != null) {
+            // the page's own step back over the entries an address took the place of: the address goes in the entry it
+            // came to, and the host, which published it, is told nothing
+            browser.replaceHash(landing);
+            landing = null;
+            return;
+        }
         String hash = browser.locationHash();
         if (hash.startsWith("#") && hash.length() > 1) {
             String newPath = hash.substring(1);

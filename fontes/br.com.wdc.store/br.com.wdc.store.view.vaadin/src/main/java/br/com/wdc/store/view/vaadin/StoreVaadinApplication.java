@@ -279,7 +279,7 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
         // Sync browser URL hash with current MVP intent (signed)
         try {
             // the mark is taken with this address, whether it changed or not
-            var replace = this.takeHistoryReplace();
+            var replace = this.takeHistoryReplacement();
             var intent = this.newIntent();
             var intentStr = intent.toString();
             if (intentStr.equals(this.getFragment())) {
@@ -290,16 +290,28 @@ public class StoreVaadinApplication extends StoreApplication implements AppCache
             if (!navigatingFromBrowser.get()) {
                 var signedUrl = intentSigner.sign(intentStr);
                 this.keepUnder(signedUrl);
-                // a marked address takes the place of the current entry, or goes back to the entry before when it is
-                // that address
-                var script = replace
-                        ? "var url = '#' + $0, state = history.state;"
-                                + " if (state && state.before === url) { history.back(); }"
+                // each entry keeps the addresses of the entries before it, the last 32; a marked address takes the
+                // place of the current entry and of the entries just before it whose place (the text before the '?')
+                // is under the place the application named, or goes back to the entry before them when it is that
+                // address; landing on the earliest of them, the popstate writes it there (MainLayout)
+                var script = replace != null
+                        ? "var url = '#' + $0, places = $1 ? $1.split('\\n') : [], state = history.state;"
+                                + " var trail = state && Array.isArray(state.trail) ? state.trail : [];"
+                                + " var placeOf = function (hash) { return hash.replace(/^#/, '').split('?')[0]; };"
+                                + " var n = 0;"
+                                + " while (n < trail.length"
+                                + " && places.indexOf(placeOf(trail[trail.length - 1 - n])) >= 0) { n++; }"
+                                + " if (trail[trail.length - 1 - n] === url) { history.go(-(n + 1)); }"
+                                + " else if (n > 0) { window.wdcHistoryLanding = url; history.go(-n); }"
                                 + " else { history.replaceState(state, '', url); }"
-                        : "history.pushState({ before: location.hash }, '', '#' + $0)";
+                        : "var state = history.state;"
+                                + " var trail = state && Array.isArray(state.trail) ? state.trail : [];"
+                                + " var kept = trail.concat([location.hash]).slice(-32);"
+                                + " history.pushState({ trail: kept }, '', '#' + $0)";
+                var places = replace != null ? String.join("\n", replace.placesUnder()) : "";
                 Optional.ofNullable(this.ui).ifPresent(currentUi -> {
                     currentUi.access(() -> {
-                        currentUi.getPage().executeJs(script, signedUrl);
+                        currentUi.getPage().executeJs(script, signedUrl, places);
                     });
                 });
             }

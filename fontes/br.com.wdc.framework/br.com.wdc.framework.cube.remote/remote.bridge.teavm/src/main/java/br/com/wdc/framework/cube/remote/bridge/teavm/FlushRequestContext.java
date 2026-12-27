@@ -669,10 +669,18 @@ public class FlushRequestContext {
             // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
             // address of a step after the one that made its entry (an action's progress, and then its answer): one
             // entry per step
-            // and so does an address the host marks ({@code uriReplace}): it may step back instead, onto the entry it
-            // equals
-            boolean asked = Boolean.TRUE.equals(response.get("uriReplace")) && historyRequestId < 0;
-            boolean replace = asked || historyRequestId >= 0 || (step != null && stepAddressShown);
+            // and so does an address the host marks ({@code uriReplace}), and the entries before it of the places it
+            // names ({@code uriReplaceUnder}): it may step back instead, onto the entry it equals
+            Set<String> asked = null;
+            if (Boolean.TRUE.equals(response.get("uriReplace")) && historyRequestId < 0) {
+                asked = new HashSet<>();
+                if (response.get("uriReplaceUnder") instanceof List<?> under) {
+                    for (var name : under) {
+                        asked.add(String.valueOf(name));
+                    }
+                }
+            }
+            boolean replace = asked != null || historyRequestId >= 0 || (step != null && stepAddressShown);
             if (app.showAddress(uri, replace, asked) && step != null) {
                 stepAddressShown = true;
             }

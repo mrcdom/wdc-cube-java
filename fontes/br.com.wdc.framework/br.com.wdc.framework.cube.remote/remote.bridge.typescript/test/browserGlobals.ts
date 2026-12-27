@@ -116,10 +116,16 @@ export class FakeHistory {
   }
 
   back() {
-    if (this.at === 0) {
+    this.go(-1)
+  }
+
+  /** Goes that many entries forward (back, when negative), as far as there are entries, and tells `popstate`. */
+  go(delta: number) {
+    const to = Math.max(0, Math.min(this.entries.length - 1, this.at + delta))
+    if (to === this.at) {
       return
     }
-    this.at--
+    this.at = to
     this.show()
     setTimeout(() => {
       for (const listener of [...(listeners.get("popstate") ?? [])]) {

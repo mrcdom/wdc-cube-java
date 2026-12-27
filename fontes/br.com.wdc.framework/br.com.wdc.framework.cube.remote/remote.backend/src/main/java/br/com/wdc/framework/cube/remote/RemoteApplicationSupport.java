@@ -32,6 +32,7 @@ import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.ClientHost;
 import br.com.wdc.framework.cube.ClientInputException;
 import br.com.wdc.framework.cube.Download;
+import br.com.wdc.framework.cube.HistoryReplace;
 import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.CubeIntent;
 import br.com.wdc.framework.cube.Scope;
@@ -148,6 +149,11 @@ public class RemoteApplicationSupport {
      * the last message carried, says so ({@code uriReplace}).
      */
     private volatile long replacingPublication;
+    /**
+     * What that publication's address does to the history: with a place, the entries before the current one under it
+     * go too ({@code uriReplaceUnder}, the names of the places under it).
+     */
+    private volatile HistoryReplace replacing;
     private int instanceIdGen = 1;
 
     private final ReentrantLock lock = new ReentrantLock();
@@ -550,7 +556,7 @@ public class RemoteApplicationSupport {
      */
     public void updateHistory() {
         var cubeApp = host.getCubeApp();
-        var replacing = cubeApp.takeHistoryReplace();
+        var replacing = cubeApp.takeHistoryReplacement();
         String address;
         try {
             var intent = cubeApp.newIntent();
@@ -566,7 +572,8 @@ public class RemoteApplicationSupport {
         this.address = address;
         // one writer: the turn of the actions
         var publication = this.publications + 1;
-        if (replacing) {
+        if (replacing != null) {
+            this.replacing = replacing;
             this.replacingPublication = publication;
         }
         this.publications = publication;
@@ -1333,6 +1340,16 @@ public class RemoteApplicationSupport {
                 json.name("uri").value(currentFragment);
                 if (replaces) {
                     json.name("uriReplace").value(true);
+                    var under = this.replacing.placesUnder();
+                    if (!under.isEmpty()) {
+                        json.name("uriReplaceUnder").beginArray();
+                        for (var name : under.stream()
+                                .sorted()
+                                .toList()) {
+                            json.value(name);
+                        }
+                        json.endArray();
+                    }
                 }
             }
 

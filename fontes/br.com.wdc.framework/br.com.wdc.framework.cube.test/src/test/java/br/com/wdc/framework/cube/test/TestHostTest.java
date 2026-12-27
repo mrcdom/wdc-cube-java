@@ -76,6 +76,16 @@ public class TestHostTest {
             }
         }
 
+        void onDeleteEveryNoteEntry() {
+            this.app.dialogs.confirm(this, "Delete it?", this::deleteEveryNoteEntryAnswered);
+        }
+
+        private void deleteEveryNoteEntryAnswered(boolean yes) {
+            if (yes) {
+                new NotesKeys(this.app).flipReplacing(NOTE);
+            }
+        }
+
         void onReadFile(ChosenFile file) {
             var read = this.app.clientFile(file, 100);
             this.load.start(() -> new String(read.getThrows(), java.nio.charset.StandardCharsets.UTF_8));
@@ -183,6 +193,26 @@ public class TestHostTest {
         assertEquals(new Change(Step.BACK, "notes"), app.host.history()
                 .changes()
                 .get(1));
+    }
+
+    @Test
+    public void aNavigationThatReplacesUpToAPlace_takesThePlaceOfItsEntries_andGoesBackToTheEntryBeforeThem() {
+        var app = new NotesApp();
+        app.host.startAt("notes");
+        new NoteKeys(app).withNoteId(1L)
+                .flip();
+        new NoteKeys(app).withNoteId(2L)
+                .flip();
+
+        app.note().onDeleteEveryNoteEntry();
+        TestDialogs.answer(app.dialogs, true);
+
+        assertEquals("notes", app.host.history()
+                .current());
+        assertEquals(0, app.host.history()
+                .currentIndex());
+        assertEquals(List.of("notes", noteAddress(1), noteAddress(2)), app.host.history()
+                .entries());
     }
 
     @Test

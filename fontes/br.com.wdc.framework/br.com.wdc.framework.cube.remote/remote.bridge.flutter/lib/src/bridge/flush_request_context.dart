@@ -498,15 +498,19 @@ class FlushRequestContext {
         // of the browser's entry; so does every address of a step after the
         // one that made its entry (an action's progress, and then its
         // answer): one entry per step; and so does an address the host marks
-        // (`uriReplace`), which may step back instead onto the entry it
+        // (`uriReplace`), and the entries before it of the places it names
+        // (`uriReplaceUnder`), which may step back instead onto the entry it
         // equals.
-        final asked = response['uriReplace'] == true && back == null;
+        final under = response['uriReplaceUnder'];
+        final asked = response['uriReplace'] == true && back == null
+            ? <String>{if (under is List) ...under.map((name) => '$name')}
+            : null;
         final replace =
-            asked ||
+            asked != null ||
             back != null ||
             app.firstAddressDue ||
             (step != null && _stepAddressShown);
-        if (app.showAddress(uri, replace: replace, stepBack: asked) &&
+        if (app.showAddress(uri, replace: replace, asked: asked) &&
             step != null) {
           _stepAddressShown = true;
         }

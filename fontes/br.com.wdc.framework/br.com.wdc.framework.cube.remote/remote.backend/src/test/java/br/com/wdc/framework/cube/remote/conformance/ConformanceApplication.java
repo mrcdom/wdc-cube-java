@@ -15,6 +15,7 @@ import br.com.wdc.framework.cube.CubeKeys;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.Delivery;
 import br.com.wdc.framework.cube.Download;
+import br.com.wdc.framework.cube.EmptyScope;
 import br.com.wdc.framework.cube.DownloadProp;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
@@ -36,6 +37,8 @@ import br.com.wdc.framework.cube.remote.RemoteHosting;
  * {@code c0ffee000002}) has a {@code label}, and event {@code 1} removes it. Event {@code 3} shows the client's language
  * and time zone in {@code locale}; events {@code 4} and {@code 5} go to the tab {@code p.tab} ({@code ct-tab} in the
  * address), the second in the place of the history's current entry; the tab {@code moved} goes on to {@code there}.
+ * Event {@code 9} goes to the tab {@code p.tab} in the place of the entries under the place {@code record}, whose child
+ * is {@code dialog}; the place {@code other} is beside {@code record}. No event goes to those three.
  */
 public final class ConformanceApplication extends CubeApplication implements RemoteApplication {
 
@@ -58,6 +61,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         public final EventOf<List<ChosenFile>> onReadFiles = eventOf(6, FormParam.files("p.files"));
         public final EventOf<ChosenFile> onReadHead = eventOf(7, FormParam.file("p.file"));
         public final Event onOfferDownload = event(8);
+        public final EventOf<String> onReplaceUpToRecord = eventOf(9, FormParam.asString("p.tab"));
     }
 
     /** The counter's place and its one name, the tab it shows ({@code ct-tab}). */
@@ -102,6 +106,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             this.scope.onReadFiles.bind(this::onReadFiles);
             this.scope.onReadHead.bind(this::onReadHead);
             this.scope.onOfferDownload.bind(this::onOfferDownload);
+            this.scope.onReplaceUpToRecord.bind(this::onReplaceUpToRecord);
         }
 
         /** The files read, as {@code files} shows them. */
@@ -152,6 +157,12 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             new CounterKeys(this.app)
                     .withTab(tab)
                     .flipReplacing();
+        }
+
+        private void onReplaceUpToRecord(String tab) {
+            new CounterKeys(this.app)
+                    .withTab(tab)
+                    .flipReplacing(RECORD);
         }
 
         private void onReadFiles(List<ChosenFile> chosen) {
@@ -221,13 +232,24 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         }
     }
 
+    /** A place no event goes to: it is only there to be under, or beside, the place a history replace names. */
+    static final class LeafPresenter extends AbstractCubePresenter<ConformanceApplication, EmptyScope> {
+
+        LeafPresenter(ConformanceApplication app) {
+            super(app, new EmptyScope());
+        }
+    }
+
     static final CubePlace PLACE = CubePlace.root("counter", CounterPresenter::new);
+    static final CubePlace RECORD = PLACE.child("record", LeafPresenter::new);
+    static final CubePlace DIALOG = RECORD.child("dialog", LeafPresenter::new);
+    static final CubePlace OTHER = PLACE.child("other", LeafPresenter::new);
 
     private final RemoteHosting<ConformanceApplication> hosting;
     private final RemoteApplicationSupport support;
 
     private ConformanceApplication(String id, RemoteHosting<ConformanceApplication> hosting) {
-        super(List.of(PLACE));
+        super(List.of(PLACE, RECORD, DIALOG, OTHER));
         this.hosting = hosting;
         this.support = hosting.attach(this, id);
         this.useHost(this.support.clientHost());

@@ -28,6 +28,7 @@ import {
 } from "./ClientStorage"
 import { EncryptedLocalStorage } from "./EncryptedLocalStorage"
 import { ClientFiles } from "./ClientFiles"
+import { landed, resetHistory } from "./BrowserHistory"
 import type { ChosenFile, DownloadValue, FileProgress } from "./ClientFiles"
 
 export type BridgeOptions = {
@@ -238,7 +239,11 @@ export class ScopeCoordinator {
       if (this.popStateHandler) {
         globalThis.removeEventListener("popstate", this.popStateHandler)
       }
+      resetHistory()
       this.popStateHandler = () => {
+        if (landed()) {
+          return // the bridge's own step back over the entries an address took the place of
+        }
         const hash = globalThis.location.hash
         const newPath = hash && hash.length > 1 ? hash.substring(1) : "/"
         if (this.path !== newPath) {

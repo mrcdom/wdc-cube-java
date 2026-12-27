@@ -78,7 +78,7 @@ class _Store extends InMemoryClientStorage {
 /// The browser's history of the page: its entries, and the one it is at.
 class _FakeHistory implements PageHistory {
   final List<String> entries;
-  final List<String?> befores = [null];
+  final List<List<String>> trails = [[]];
   int index = 0;
   final List<void Function(String)> _listeners = [];
 
@@ -90,8 +90,9 @@ class _FakeHistory implements PageHistory {
   @override
   void push(String address) {
     entries.removeRange(index + 1, entries.length);
-    befores.removeRange(index + 1, befores.length);
-    befores.add(entries[index]);
+    trails.removeRange(index + 1, trails.length);
+    final trail = [...trails[index], entries[index]];
+    trails.add(trail.sublist(trail.length > 32 ? trail.length - 32 : 0));
     entries.add(address);
     index++;
   }
@@ -108,12 +109,15 @@ class _FakeHistory implements PageHistory {
   }
 
   @override
-  String? get before => befores[index];
+  List<String> get trail => trails[index];
 
   /// Back, the user's or the page's own.
   @override
-  void back() {
-    index--;
+  void back() => go(-1);
+
+  @override
+  void go(int delta) {
+    index += delta;
     for (final listener in List.of(_listeners)) {
       listener(address);
     }

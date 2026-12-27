@@ -3,11 +3,14 @@ package br.com.wdc.framework.cube.test;
 import java.util.ArrayList;
 import java.util.List;
 
+import br.com.wdc.framework.cube.HistoryReplace;
+
 /**
  * The history of an application under test, as a browser keeps it: the entries, the current one, and what each
  * publication did. An address published that is the current entry's is no change. One published to replace takes the
- * current entry's place, or goes back to the entry before when it is that address; any other is a new entry, and the
- * entries after the current one are gone.
+ * current entry's place, and that of the entries just before it under the place the application named
+ * ({@code flipReplacing(upTo)}), or goes back to the entry before them when it is that address; any other is a new
+ * entry, and the entries after the current one are gone.
  */
 public final class TestHistory {
 
@@ -15,9 +18,9 @@ public final class TestHistory {
     public enum Step {
         /** A new entry. */
         PUSH,
-        /** The current entry's address changed. */
+        /** The current entry's address changed; replacing entries before it too, the earliest is current. */
         REPLACE,
-        /** Back to the entry before. */
+        /** Back to an entry before. */
         BACK
     }
 
@@ -71,7 +74,7 @@ public final class TestHistory {
         return address;
     }
 
-    synchronized void publish(String address, boolean replace) {
+    synchronized void publish(String address, HistoryReplace replace) {
         if (address.equals(this.current())) {
             return;
         }
@@ -79,12 +82,19 @@ public final class TestHistory {
             this.entries.add(address);
             this.current = 0;
             this.changes.add(new Change(Step.PUSH, address));
-        } else if (replace && this.current > 0 && address.equals(this.entries.get(this.current - 1))) {
-            this.current--;
-            this.changes.add(new Change(Step.BACK, address));
-        } else if (replace) {
-            this.entries.set(this.current, address);
-            this.changes.add(new Change(Step.REPLACE, address));
+        } else if (replace != null) {
+            // the current entry, and those just before it under the place the application named: the address lands on
+            // the earliest, or steps back onto the entry before them when it is that one; the entries after stay, as
+            // a browser keeps them for Forward
+            var landing = this.current - replace.entriesBefore(this.entries.subList(0, this.current));
+            if (landing > 0 && address.equals(this.entries.get(landing - 1))) {
+                this.current = landing - 1;
+                this.changes.add(new Change(Step.BACK, address));
+            } else {
+                this.current = landing;
+                this.entries.set(this.current, address);
+                this.changes.add(new Change(Step.REPLACE, address));
+            }
         } else {
             this.entries.subList(this.current + 1, this.entries.size())
                     .clear();

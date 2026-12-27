@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge.teavm;
 
+import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -210,8 +211,14 @@ final class JsBrowser implements Browser {
     }
 
     @Override
-    public String historyBefore() {
-        return getHistoryBefore();
+    public List<String> historyTrail() {
+        var trail = getHistoryTrail();
+        return trail.isEmpty() ? List.of() : List.of(trail.split("\n", -1));
+    }
+
+    @Override
+    public void go(int delta) {
+        historyGo(delta);
     }
 
     @Override
@@ -339,16 +346,23 @@ final class JsBrowser implements Browser {
             + " catch (e) { return null; }")
     private static native String getTimeZone();
 
-    @JSBody(params = { "hash" }, script = "history.pushState({ before: location.hash }, '', hash);")
+    @JSBody(params = { "hash" }, script = ""
+            + "var state = history.state;"
+            + " var trail = state && Array.isArray(state.trail) ? state.trail : [];"
+            + " history.pushState({ trail: trail.concat([location.hash]).slice(-32) }, '', hash);")
     private static native void historyPushState(String hash);
 
     @JSBody(params = { "hash" }, script = "history.replaceState(history.state, '', hash);")
     private static native void historyReplaceState(String hash);
 
+    /** The trail's hashes joined by line breaks, which no hash holds; {@code ""} for none. */
     @JSBody(params = {}, script = ""
             + "var state = history.state;"
-            + " return state && typeof state.before === 'string' ? state.before : null;")
-    private static native String getHistoryBefore();
+            + " return state && Array.isArray(state.trail) ? state.trail.join('\\n') : '';")
+    private static native String getHistoryTrail();
+
+    @JSBody(params = { "delta" }, script = "history.go(delta);")
+    private static native void historyGo(int delta);
 
     @JSBody(params = {}, script = "history.back();")
     private static native void historyBack();
