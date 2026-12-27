@@ -187,7 +187,7 @@ final class PetDatabase implements AutoCloseable {
                 .addI64("ownerId", p -> p.ownerId(), (p, v) -> p.withOwnerId(v), t -> col(t, "owner_id", Long.class))
                 .addStr("ownerName", p -> p.ownerName(), (p, v) -> p.withOwnerName(v),
                         (t, ctx) -> col(ctx.join(t, OWNER), "name", String.class))
-                .addLd("born", p -> p.born(), (p, v) -> p.withBorn(v), t -> col(t, "born", LocalDate.class))
+                .addDay("born", p -> p.born(), (p, v) -> p.withBorn(v), t -> col(t, "born", LocalDate.class))
                 .addLdt("seen", p -> p.seen(), (p, v) -> p.withSeen(v), t -> col(t, "seen", LocalDateTime.class))
                 .build();
     }

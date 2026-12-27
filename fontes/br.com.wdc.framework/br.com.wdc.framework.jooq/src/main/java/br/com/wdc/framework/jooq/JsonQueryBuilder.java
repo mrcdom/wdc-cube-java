@@ -609,13 +609,13 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
     }
 
     /** LocalDate field (DATE): a day, with no time and no zone. */
-    public JsonQueryBuilder<B, T> addLd(String fn, Function<B, LocalDate> getter,
+    public JsonQueryBuilder<B, T> addDay(String fn, Function<B, LocalDate> getter,
             BiConsumer<B, LocalDate> setter, Function<T, Field<LocalDate>> jooqField) {
-        return addLd(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
+        return addDay(fn, getter, setter, (table, ctx) -> jooqField.apply(table));
     }
 
-    /** {@code addLd} with the column read in the query's context: {@code (table, ctx) -> column}. */
-    public JsonQueryBuilder<B, T> addLd(String fn,
+    /** {@code addDay} with the column read in the query's context: {@code (table, ctx) -> column}. */
+    public JsonQueryBuilder<B, T> addDay(String fn,
             Function<B, LocalDate> getter,
             BiConsumer<B, LocalDate> setter,
             JsonQuery.Column<T, LocalDate> jooqField) {
