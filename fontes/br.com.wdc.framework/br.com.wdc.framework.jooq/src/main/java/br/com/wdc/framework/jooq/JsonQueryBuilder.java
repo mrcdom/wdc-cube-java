@@ -981,12 +981,18 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
             }
 
             // The key is already in this row: if the associated projection requests nothing else, building it here
-            // avoids a subselect that would only rediscover the foreign key column.
+            // avoids a subselect that would only rediscover the foreign key column. A key whose every column is NULL
+            // names no row, so the object is absent, as the subselect finds none.
             if (relationKey != null && !relationKey.isEmpty()
                     && !childQuery.projectsBeyond(childPrjBean, relationKey.names())) {
                 var dialect = JsonDialect.of(ctx.dsl().dialect());
-                fields.add(new JsonFieldEntry(fn,
-                        dialect.jsonObject(relationKey.entries(table)), JsonFieldType.RAW_JSON));
+                var entries = relationKey.entries(table);
+                var noKey = DSL.and(entries.stream()
+                        .map(e -> e.field()
+                                .isNull())
+                        .toList());
+                fields.add(new JsonFieldEntry(fn, DSL.when(noKey, DSL.castNull(String.class))
+                        .otherwise(dialect.jsonObject(entries)), JsonFieldType.RAW_JSON));
                 return;
             }
 

@@ -253,6 +253,8 @@ KEY 'product' VALUE (select ... from "EN_PRODUCT" "p2" where "p2"."ID" = "pi1"."
 KEY 'product' VALUE JSON_OBJECT(KEY 'id' VALUE "pi1"."PRODUCTID")
 ```
 
+A key whose every column is `NULL` names no row, so the shortcut gives no object, as the subselect finds none: `CASE WHEN "pi1"."PRODUCTID" IS NULL THEN NULL ELSE JSON_OBJECT(...) END`. A nullable relation reads as `null` by either path ([ADR 0113](adr/0113-a-relation-whose-key-is-null-reads-as-no-bean.md)).
+
 ### Organization: one package per entity
 
 Packages follow the **entities**, not the class types. Each entity gathers in a single package everything that concerns it — model, query criterion and repository contract:

@@ -118,5 +118,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0110](0110-the-background-work-gets-its-scheduler.md) | The background work gets its scheduler | Accepted |
 | [0111](0111-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted |
 | [0112](0112-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) | A mapping reads a day and a wall-clock time as they are | Accepted |
+| [0113](0113-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
