@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.jooq.Record;
@@ -24,7 +25,10 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.Measure;
 import br.com.wdc.framework.jooq.parity.PetDatabase.Pet;
 
-/** A DATE read as {@link LocalDate} ({@code addDay}) and a TIMESTAMP as {@link LocalDateTime} ({@code addLdt}). */
+/**
+ * A DATE read as {@link LocalDate} ({@code addDay}), a TIMESTAMP as {@link LocalDateTime} ({@code addLdt}) and a TIME as
+ * {@link LocalTime} ({@code addTim}).
+ */
 public class DatesTest {
 
     private PetDatabase db;
@@ -41,10 +45,11 @@ public class DatesTest {
 
     private static final class BornCriteria implements Criteria {
         final ComparableCriterion<BornCriteria, LocalDate> born = new ComparableCriterion<>(this, "born");
+        final ComparableCriterion<BornCriteria, LocalTime> fed = new ComparableCriterion<>(this, "fed");
 
         @Override
         public List<Criterion<?, ?>> criterions() {
-            return List.of(born);
+            return List.of(born, fed);
         }
 
         @Override
@@ -53,7 +58,12 @@ public class DatesTest {
         }
 
         org.jooq.Condition apply(Table<Record> t) {
-            var c = CriterionTranslator.translate(col(t, "born", LocalDate.class), born);
+            return CriterionTranslator.and(List.of(
+                    orNone(CriterionTranslator.translate(col(t, "born", LocalDate.class), born)),
+                    orNone(CriterionTranslator.translate(col(t, "fed", LocalTime.class), fed))));
+        }
+
+        private static org.jooq.Condition orNone(org.jooq.Condition c) {
             return c == null ? DSL.noCondition() : c;
         }
     }
@@ -148,5 +158,70 @@ public class DatesTest {
                         .stream()
                         .map(DistinctValues.Value::value)
                         .toList());
+    }
+
+    @Test
+    public void aTimeOfDay_readsBackExactly() {
+        var pets = byId();
+        assertEquals(LocalTime.of(8, 30, 15, 1_000), pets.get(0)
+                .fed());
+        assertEquals(LocalTime.of(13, 30, 15, 6_000), pets.get(5)
+                .fed());
+        assertNull(pets.get(3)
+                .fed());
+
+        var prj = new Pet().withId(0L)
+                .withFed(LocalTime.MIN);
+        var only = db.query.fetchToList(prj, (t, q, ctx) -> q.orderBy(col(t, "id", Long.class).asc()));
+        assertEquals(LocalTime.of(9, 30, 15, 2_000), only.get(1)
+                .fed());
+        assertNull(only.get(1)
+                .born());
+    }
+
+    @Test
+    public void aComparableCriterionOfATime_comparesWithTheTimeColumn() {
+        var criteria = new BornCriteria();
+        criteria.fed.between(LocalTime.of(9, 0), LocalTime.of(12, 0));
+        var pets = db.query.fetchToList(null, (t, q, ctx) -> q.where(criteria.apply(t))
+                .orderBy(col(t, "id", Long.class).asc()));
+        assertEquals(List.of(2L, 3L), pets.stream()
+                .map(Pet::id)
+                .toList());
+
+        var late = new BornCriteria();
+        late.fed.ge(LocalTime.of(12, 0));
+        var counted = db.query.fetchAndCount(null, (t, ctx) -> late.apply(t),
+                (t, ctx) -> List.of(col(t, "fed", LocalTime.class).asc()), 0, 1);
+        assertEquals(2, counted.totalItems());
+        assertEquals(LocalTime.of(12, 30, 15, 5_000), counted.items()
+                .get(0)
+                .fed());
+    }
+
+    @Test
+    public void anAggregateAndTheDistinctValues_readTimes() {
+        var rows = db.query.aggregate(new AggregateSpec<Table<Record>>()
+                .groupBy("species", "species")
+                .measure("first", Measure.min("fed"))
+                .measure("last", Measure.max("fed"))
+                .orderBy("species"));
+        var cats = rows.get(0);
+        assertEquals("cat", cats.get("species"));
+        assertEquals(LocalTime.of(9, 30, 15, 2_000), cats.get("first", LocalTime.class));
+        assertEquals(LocalTime.of(12, 30, 15, 5_000), cats.get("last", LocalTime.class));
+
+        var byTime = db.query.aggregate(new AggregateSpec<Table<Record>>()
+                .groupBy("fed", "fed")
+                .measure("pets", Measure.count())
+                .orderBy("fed"));
+        assertEquals(LocalTime.of(8, 30, 15, 1_000), byTime.get(0)
+                .get("fed", LocalTime.class));
+
+        var values = db.query.distinctValues("fed", PetDatabase.species("cat"), DistinctValues.Options.limit(10));
+        assertEquals(List.of(LocalTime.of(9, 30, 15, 2_000), LocalTime.of(12, 30, 15, 5_000)), values.values()
+                .stream()
+                .map(DistinctValues.Value::value)
+                .toList());
     }
 }

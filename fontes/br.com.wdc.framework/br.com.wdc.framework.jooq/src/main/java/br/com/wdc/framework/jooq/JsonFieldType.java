@@ -14,6 +14,8 @@ public enum JsonFieldType {
     DATETIME,
     /** DATE — serialized as an ISO-8601 string ({@code 2026-01-15}). */
     DATE,
+    /** TIME — serialized as an ISO-8601 string ({@code 08:30:00}). */
+    TIME,
     /** BINARY/BLOB — serialized as a Base64 string. */
     BINARY,
     /** Already valid JSON (relation subqueries). Included without further formatting. */

@@ -9,10 +9,10 @@ A domain has plain days (a birth, a vaccine's next dose, a register's day) and w
 
 ## Decision
 
-1. `addDay` maps a `DATE` column to a `LocalDate`, and `addLdt` a `TIMESTAMP` column to a `LocalDateTime`, each with the column as `t -> column` or `(t, ctx) -> column`. Their JSON is the ISO form (`2026-01-15`, `2026-01-15T09:30:00.000001`), read back exactly. Every type method has three letters (`I64`, `Str`, `Day`, `Ldt`, `Utc`…), so the fields of a mapping line up.
+1. `addDay` maps a `DATE` column to a `LocalDate`, `addLdt` a `TIMESTAMP` column to a `LocalDateTime`, and `addTim` a `TIME` column to a `LocalTime` (a unit's opening hours), each with the column as `t -> column` or `(t, ctx) -> column`. Their JSON is the ISO form (`2026-01-15`, `2026-01-15T09:30:00.000001`, `08:00:00`), read back exactly. Every type method has three letters (`I64`, `Str`, `Day`, `Ldt`, `Utc`…), so the fields of a mapping line up.
 2. What `addLdt` did, an instant kept in a `TIMESTAMP` as UTC, is `addUtc`, with `toUtcLdt` to write it. A mapping that used `addLdt` with an `OffsetDateTime` stops compiling, instead of reading a different value.
-3. `RelationKey.addDay` takes a key that is a day; `ProjectionValues.localDateTime` sits next to `localDate`.
-4. The readers of a mapping agree: an aggregate groups by a day and measures its `min`/`max` as a `LocalDate` (`AggregateRow.get(name, LocalDate.class)`), `fetchAndCount` reads both, and `distinctValues` lists the days of a `DATE` field. It still refuses a timestamp, which has as many values as rows. A `ComparableCriterion<C, LocalDate>` compares with a `DATE` column through `CriterionTranslator`, unchanged.
+3. `RelationKey.addDay` and `addTim` take a key that is a day or a time; `ProjectionValues.localDateTime` and `localTime` sit next to `localDate`.
+4. The readers of a mapping agree: an aggregate groups by a day or a time and measures its `min`/`max` as a `LocalDate` or a `LocalTime` (`AggregateRow.get(name, LocalDate.class)`), `fetchAndCount` reads all three, and `distinctValues` lists the days of a `DATE` field and the times of a `TIME` field. It still refuses a timestamp, which has as many values as rows. A `ComparableCriterion<C, LocalDate>` compares with a `DATE` column, and a `ComparableCriterion<C, LocalTime>` with a `TIME` one, through `CriterionTranslator`, unchanged.
 
 ## Consequences
 
