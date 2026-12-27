@@ -93,7 +93,7 @@ public class SessionsAcrossInstancesTest {
     private final Scram scram = new Scram(new JceCryptoProvider());
 
     private static AuthenticationServiceImpl instance(SessionEvents events) {
-        return new AuthenticationServiceImpl(StoreRepositoryBootstrap.authSettings(SECRET)
+        return new AuthenticationServiceImpl(StoreRepositoryBootstrap.authSettings(SECRET, env.scheduler())
                 .withEvents(events));
     }
 

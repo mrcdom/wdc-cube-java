@@ -66,7 +66,7 @@ public class BaseBusinessTest {
         cleanUp.push(() -> CryptoProvider.BEAN.set(null));
 
         StoreRepositoryBootstrap.initialize(ds, cleanUp);
-        StoreRepositoryBootstrap.initializeSecurity(TestEnvironment.JWT_SECRET, cleanUp);
+        StoreRepositoryBootstrap.initializeSecurity(TestEnvironment.JWT_SECRET, executor, cleanUp);
 
         // the presenters reach the server through the actions, here in the same process
         StoreApiImpls.start(cleanUp);

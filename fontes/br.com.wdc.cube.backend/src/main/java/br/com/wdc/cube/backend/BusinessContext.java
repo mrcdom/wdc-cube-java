@@ -1,7 +1,6 @@
 package br.com.wdc.cube.backend;
 
 import java.util.List;
-import java.util.concurrent.ScheduledExecutorService;
 
 import javax.sql.DataSource;
 
@@ -15,6 +14,7 @@ import br.com.wdc.framework.api.server.ApiDispatcher;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.AuthenticationService;
@@ -23,7 +23,6 @@ import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
-import br.com.wdc.store.persistence.impl.concurrent.ScheduledExecutorAdapter;
 import br.com.wdc.framework.auth.AuthenticationServiceImpl;
 import br.com.wdc.framework.auth.SessionEvents;
 import br.com.wdc.store.scripts.codegen.StoreCodegen;
@@ -43,6 +42,9 @@ public class BusinessContext {
     private volatile ApiDispatcher apiDispatcher;
 
     private volatile StoreCluster cluster;
+
+    /** What runs the background work, from {@link #configure} until its clean-up. */
+    private volatile ThreadScheduledExecutor scheduler;
 
     /** The addresses of {@code cluster.peers}, connected to once the server is up ({@link #startCluster}). */
     private List<String> peers = List.of();
@@ -71,14 +73,15 @@ public class BusinessContext {
             CryptoProvider.BEAN.set(new JceCryptoProvider());
             cleanUp.push(() -> CryptoProvider.BEAN.set(null));
 
-            // Initialize centralized scheduled tasks manager with Virtual Thread executor
-            var scheduledExecutor = createScheduledExecutor();
-
-            // Service now use direct ReentrantReadWriteLock and execute synchronously on Virtual Threads
-            ScheduledExecutor.BEAN.set(new ScheduledExecutorAdapter(scheduledExecutor));
+            // The background work: the remote sessions' flush and expiry, the notices to the remote views, the eviction
+            // of expired sessions, and the presenters' timers (ScheduledExecutor.BEAN)
+            var scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks");
+            this.scheduler = scheduler;
+            ScheduledExecutor.BEAN.set(scheduler);
             cleanUp.push(() -> {
-                scheduledExecutor.close();
+                scheduler.close();
                 ScheduledExecutor.BEAN.set(null);
+                this.scheduler = null;
             });
 
             var dbPrefix = "";
@@ -130,7 +133,7 @@ public class BusinessContext {
             var jwtSecret = StoreConfig.requireJwtSecret(JwtSecretSupport.ensure(config));
             StoreConfig.Internals.setJwtSecret(jwtSecret);
             var cluster = createCluster(jwtSecret, cleanUp);
-            StoreRepositoryBootstrap.initializeSecurity(jwtSecret,
+            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,
                     cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
             followUsersFromRemoteViews(cleanUp);
         } catch (Exception e) {
@@ -190,7 +193,7 @@ public class BusinessContext {
     }
 
     public void start(Defer cleanUp) {
-        RemoteHostBootstrap.start(cleanUp);
+        RemoteHostBootstrap.start(this.scheduler, cleanUp);
     }
 
     /** Connects to the other instances: once this one answers, so that each can reach its own address too. */
@@ -198,18 +201,5 @@ public class BusinessContext {
         if (cluster != null) {
             cluster.mesh().start(peers);
         }
-    }
-
-    /**
-     * Creates a Virtual Thread-based executor service for scheduled tasks.
-     * 
-     * Registered in {@code ScheduledExecutor.BEAN}; it runs the background work, such as the remote sessions' flush
-     * and expiry ({@code RemoteApplicationRegistry}). Virtual threads suit that work: short, I/O-bound and infrequent.
-     * 
-     * @return a new ScheduledExecutorService using Virtual Thread factory
-     */
-    private ScheduledExecutorService createScheduledExecutor() {
-        return java.util.concurrent.Executors
-                .newScheduledThreadPool(1, VirtualThreadFactory.ofVirtual("ScheduledTasks"));
     }
 }

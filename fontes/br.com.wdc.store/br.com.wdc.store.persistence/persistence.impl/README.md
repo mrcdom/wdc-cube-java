@@ -24,9 +24,6 @@ graph TD
     root --> DslHolder["StoreDSLContext.java<br/><small>BEAN holder of the module's DSLContext</small>"]
     root --> LocalDs["LocalDataSource.java<br/><small>Unpooled DataSource for the local views</small>"]
 
-    root --> concurrent["concurrent/"]
-    concurrent --> SchedAdapter["ScheduledExecutorAdapter.java"]
-
     root --> security["security/ — authentication (authorization lives in the actions)"]
     security --> AccessCtx["AccessContext"]
     security --> AccessCache["AccessContextCache<br/><small>Sessions held in memory once read</small>"]

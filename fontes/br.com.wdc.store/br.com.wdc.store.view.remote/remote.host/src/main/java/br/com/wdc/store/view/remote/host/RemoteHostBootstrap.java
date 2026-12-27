@@ -1,6 +1,7 @@
 package br.com.wdc.store.view.remote.host;
 
 import br.com.wdc.framework.commons.net.TrustedProxies;
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
@@ -18,11 +19,8 @@ import io.javalin.config.JavalinConfig;
  * // During server configuration:
  * RemoteHostBootstrap.configure(javalinConfig, trustedProxies);
  *
- * // During business context startup:
- * RemoteHostBootstrap.start();
- *
- * // During shutdown:
- * RemoteHostBootstrap.stop();
+ * // During business context startup, until cleanUp runs:
+ * RemoteHostBootstrap.start(scheduler, cleanUp);
  * </pre>
  */
 public final class RemoteHostBootstrap {
@@ -58,10 +56,10 @@ public final class RemoteHostBootstrap {
     }
 
     /**
-     * Starts the application registry (flush loop, expiry checker).
+     * Starts the application registry's background work on {@code scheduler}: the flush loop and the expiry checker.
      */
-    public static void start(Defer cleanUp) {
-        module.start(cleanUp);
+    public static void start(ScheduledExecutor scheduler, Defer cleanUp) {
+        module.start(scheduler, cleanUp);
     }
 
     /**

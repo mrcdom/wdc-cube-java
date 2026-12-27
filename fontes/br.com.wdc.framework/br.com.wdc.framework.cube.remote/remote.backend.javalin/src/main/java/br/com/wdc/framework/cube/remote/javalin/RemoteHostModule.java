@@ -7,6 +7,7 @@ import java.util.stream.Stream;
 
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.net.TrustedProxies;
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
@@ -28,11 +29,8 @@ import io.javalin.config.JavalinConfig;
  * // During Javalin configuration:
  * module.configure(javalinConfig);
  *
- * // During startup:
- * module.start();
- *
- * // During shutdown:
- * module.stop();
+ * // During startup: the registry's flush and expiry run on the server's scheduler, until cleanUp runs
+ * module.start(scheduler, cleanUp);
  * </pre>
  */
 public final class RemoteHostModule<T extends RemoteApplication> {
@@ -78,10 +76,11 @@ public final class RemoteHostModule<T extends RemoteApplication> {
     }
 
     /**
-     * Starts the application registry (flush loop, expiry checker).
+     * Starts the application registry's background work on {@code scheduler}: the flush loop and the expiry checker.
+     * {@code cleanUp} stops them.
      */
-    public void start(Defer cleanUp) {
-        registry.init(cleanUp);
+    public void start(ScheduledExecutor scheduler, Defer cleanUp) {
+        registry.init(scheduler, cleanUp);
     }
 
     public RemoteAppSecurity getSecurity() {

@@ -18,6 +18,7 @@ import org.jooq.impl.DefaultConnectionProvider;
 import br.com.wdc.framework.auth.AuthSettings;
 import br.com.wdc.framework.auth.AuthenticationServiceImpl;
 import br.com.wdc.framework.auth.SessionEvents;
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.jooq.DataGuardListener;
@@ -144,27 +145,32 @@ public class StoreRepositoryBootstrap {
      * @param jwtSecret secret for JWT signing
      */
     /**
-     * What sign-in and sessions run on: the store's users and module, its meters, and how long a refresh token renews
-     * ({@code [security] refreshTokenTtlDays}).
+     * What sign-in and sessions run on: the store's users and module, the host's scheduler, its meters, and how long a
+     * refresh token renews ({@code [security] refreshTokenTtlDays}).
      */
-    public static AuthSettings authSettings(String jwtSecret) {
-        return new AuthSettings(new StoreAuthUsers(), jwtSecret, StoreDSLContext::current)
+    public static AuthSettings authSettings(String jwtSecret, ScheduledExecutor scheduler) {
+        return new AuthSettings(new StoreAuthUsers(), jwtSecret, StoreDSLContext::current, scheduler)
                 .withRefreshTokenTtl(Duration.ofDays(StoreConfig.getRefreshTokenTtlDays()))
                 .withMeters(new StoreSecurityMeters());
     }
 
-    public static void initializeSecurity(String jwtSecret, Defer cleanUp) {
-        initializeSecurity(jwtSecret, SessionEvents.NONE, cleanUp);
+    public static void initializeSecurity(String jwtSecret, ScheduledExecutor scheduler, Defer cleanUp) {
+        initializeSecurity(jwtSecret, scheduler, SessionEvents.NONE, cleanUp);
     }
 
     /**
      * The sign-in and the sessions, with {@code events} telling the other backend instances of the sessions that change
-     * here, and this one of theirs.
+     * here, and this one of theirs. The expired rows are evicted on {@code scheduler}; {@code cleanUp} stops that.
      */
-    public static void initializeSecurity(String jwtSecret, SessionEvents events, Defer cleanUp) {
-        AuthenticationService.BEAN.set(new AuthenticationServiceImpl(authSettings(jwtSecret)
-                .withEvents(events)));
-        cleanUp.push(() -> AuthenticationService.BEAN.set(null));
+    public static void initializeSecurity(String jwtSecret, ScheduledExecutor scheduler, SessionEvents events,
+            Defer cleanUp) {
+        var service = new AuthenticationServiceImpl(authSettings(jwtSecret, scheduler)
+                .withEvents(events));
+        AuthenticationService.BEAN.set(service);
+        cleanUp.push(() -> {
+            service.close();
+            AuthenticationService.BEAN.set(null);
+        });
     }
 
 }

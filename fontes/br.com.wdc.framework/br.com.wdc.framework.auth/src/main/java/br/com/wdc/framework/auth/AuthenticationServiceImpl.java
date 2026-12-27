@@ -10,7 +10,7 @@ import java.util.function.LongConsumer;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
@@ -32,10 +32,12 @@ import br.com.wdc.framework.persistence.transaction.TransactionScope;
  * for the same name, and a refusal costs the same work. Failed sign-ins on one account are slowed down
  * ({@link LoginThrottle}), whichever way they come in.
  */
-public final class AuthenticationServiceImpl implements AuthenticationService {
+public final class AuthenticationServiceImpl implements AuthenticationService, AutoCloseable {
 
 	private static final Log LOG = Log.getLogger(AuthenticationServiceImpl.class);
 	private static final String HMAC_ALGORITHM = "HmacSHA256";
+	private static final Duration EVICTION_DELAY = Duration.ofMinutes(10);
+	private static final Duration EVICTION_PERIOD = Duration.ofHours(1);
 
 	private final AuthUsers users;
 	private final AuthMeters meters;
@@ -44,6 +46,7 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 	private final LoginThrottle throttle;
 	private final PersistentLogins persistentLogins;
 	private final SessionEvents events;
+	private final Registration eviction;
 	private final CopyOnWriteArrayList<LongConsumer> userListeners = new CopyOnWriteArrayList<>();
 	private final CopyOnWriteArrayList<Runnable> missedListeners = new CopyOnWriteArrayList<>();
 	private final Scram scram = new Scram(new JceCryptoProvider());
@@ -69,10 +72,14 @@ public final class AuthenticationServiceImpl implements AuthenticationService {
 
 		// Schedules periodic cleanup of expired sessions, nonces and forgotten sign-in failures.
 		// A 1h interval is enough: refresh TTL is 7 days, nonce TTL is 1 min, failures are forgotten after 1 h.
-		var scheduler = ScheduledExecutor.BEAN.get();
-		if (scheduler != null) {
-			scheduler.scheduleAtFixedRate(this::evictExpired, Duration.ofMinutes(10), Duration.ofHours(1));
-		}
+		this.eviction = settings.scheduler()
+				.scheduleAtFixedRate(this::evictExpired, EVICTION_DELAY, EVICTION_PERIOD);
+	}
+
+	/** Cancels the hourly eviction; the service still answers. The server pushes it on its clean-up. */
+	@Override
+	public void close() {
+		this.eviction.remove();
 	}
 
 	@Override

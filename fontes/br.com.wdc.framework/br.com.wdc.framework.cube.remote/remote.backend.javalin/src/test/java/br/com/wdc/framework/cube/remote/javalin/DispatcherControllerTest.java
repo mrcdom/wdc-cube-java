@@ -35,6 +35,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.function.Registration;
+import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
@@ -83,7 +86,9 @@ public class DispatcherControllerTest {
         var security = RemoteAppSecurity.withKey(new byte[32]);
         registry = ConformanceApplication.registry(security);
         var module = new RemoteHostModule<>(registry);
-        module.start(CLEAN_UP);
+        // the background flush would write an event's changes ahead of its answer, so a step could not say which
+        // message comes next: this host runs none, and a step that expects a pushed message flushes itself
+        module.start(new NoBackgroundWork(), CLEAN_UP);
         javalin = Javalin.create(module::configure)
                 .start("127.0.0.1", 0);
     }
@@ -94,6 +99,30 @@ public class DispatcherControllerTest {
             javalin.stop();
         }
         CLEAN_UP.run();
+    }
+
+    /** Runs nothing it is given: the host's background work does not run. */
+    static final class NoBackgroundWork implements ScheduledExecutor {
+
+        @Override
+        public Registration execute(ThrowingRunnable command) {
+            return Registration.noop();
+        }
+
+        @Override
+        public Registration schedule(ThrowingRunnable command, Duration delay) {
+            return Registration.noop();
+        }
+
+        @Override
+        public Registration scheduleAtFixedRate(ThrowingRunnable command, Duration initialDelay, Duration period) {
+            return Registration.noop();
+        }
+
+        @Override
+        public Registration scheduleWithFixedDelay(ThrowingRunnable command, Duration initialDelay, Duration delay) {
+            return Registration.noop();
+        }
     }
 
     @Test
@@ -134,8 +163,9 @@ public class DispatcherControllerTest {
                         matcher.match(step.get("expectFetched"), fetched, "$");
                     }
                     if (step.has("expectPushed")) {
-                        // a message the host sends on its own: the registry's background flush, which this host does
-                        // not run (it would write an event's changes ahead of the event's answer), is run here
+                        // a message the host sends on its own: the registry's background flush, which this host's
+                        // scheduler does not run (it would write an event's changes ahead of the event's answer), is
+                        // run here
                         String text = null;
                         var deadline = System.currentTimeMillis() + WAIT.toMillis();
                         while (text == null && System.currentTimeMillis() < deadline) {

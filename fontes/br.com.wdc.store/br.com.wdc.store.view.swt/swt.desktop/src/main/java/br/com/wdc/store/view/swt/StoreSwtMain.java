@@ -189,14 +189,15 @@ public class StoreSwtMain {
         });
 
         // The tasks run as presenter actions; the ones due before the application exists run on the timer's thread
-        ScheduledExecutor.BEAN.set(new ScheduledExecutorSwtAdapter(this.executorService, task -> {
+        var scheduler = new ScheduledExecutorSwtAdapter(this.executorService, task -> {
             var current = this.app;
             if (current != null) {
                 current.runPresenterAction(task);
             } else {
                 task.run();
             }
-        }));
+        });
+        ScheduledExecutor.BEAN.set(scheduler);
         cleanUp.push(() -> ScheduledExecutor.BEAN.set(null));
 
         var dataDir = StoreConfig.getDataDir();
@@ -233,7 +234,7 @@ public class StoreSwtMain {
             new SecureRandom().nextBytes(random);
             jwtSecret = HexFormat.of().formatHex(random);
         }
-        StoreRepositoryBootstrap.initializeSecurity(StoreConfig.requireJwtSecret(jwtSecret), cleanUp);
+        StoreRepositoryBootstrap.initializeSecurity(StoreConfig.requireJwtSecret(jwtSecret), scheduler, cleanUp);
         StoreApiImpls.start(cleanUp);
         // the images come from where the backend's image route reads them: this process holds the repositories
         ProductImageCache.getInstance().useImages(StoreSwtMain::imageOf);
