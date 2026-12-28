@@ -391,7 +391,7 @@ public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate,
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
 
-        return ProductItems.of(repository.fetchById(action.productId(), ProductItems.projection()));
+        return AuxProductRows.of(repository.fetchById(action.productId(), AuxProductRows.projection()));
     }
 }
 ```
@@ -425,6 +425,31 @@ Authorization lives in the implementation, for its one use ([security-guide.md](
 ### Reaching the data
 
 The implementation reaches the repositories through their holders, `XxxRepository.BEAN.get()`. It does not open transactions: the invoker does it for a write (section 6). It builds its criteria and its projection itself, so the client cannot ask for a row or a field the action does not reach.
+
+### Code several implementations share
+
+What two or more implementations of a subject share goes in support classes of the subject's package, package-private, one role each ([ADR 0120](../../../docs/adr/0120-an-implementations-shared-code-has-one-role-per-class-grouped-by-a-prefix.md)). Code only one implementation uses stays in its `XxxImpl`. The prefix `Aux` lists them together, apart from the implementations:
+
+| Role | Name | What it does |
+|---|---|---|
+| Mapping | `AuxXxxRows` | the projections, and an entity into the API's structure |
+| Reading what a write receives | `AuxXxxFieldsReader` | checks and normalizes what a write sends, throwing the errors the action declares |
+| Reading what a query receives | `AuxXxxFilters` | the request's filters as the repository's criteria, and its order |
+| Lookup | `AuxXxxLookup` | finds the entity, or throws the subject's `NOT_FOUND` |
+| A rule | `Aux` + the rule | one rule |
+
+A mapping is pure, so it is static. The Store's `AuxProductRows` gives the projection the product's actions read and the `ProductItem` a product becomes:
+
+```java
+final class AuxProductRows {
+
+    static Product projection() { ... }
+
+    static ProductItem of(Product product) { ... }
+}
+```
+
+What reads the repositories is an object made per call, which takes what it needs in its constructor, so its signature says it reaches the database. A class past about 200 lines most likely holds more than one role. One another subject uses is `public`, and its javadoc says who uses it; what every subject needs goes to the module's common package, with no prefix.
 
 ### Registration
 
@@ -468,6 +493,7 @@ After it, the registry takes no more implementations.
 - One stateless `XxxImpl implements ApiImpl<Xxx, Body>` per action, answering the body alone (`null` for none).
 - Decide who may do it in the implementation, from `context.user()`; check `ROLES` first.
 - Reach repositories through `BEAN`; never demarcate transactions.
+- What several implementations share goes in package-private `AuxXxx...` classes, one role each.
 - Register it in its subject's `XxxApiImpls`. The application starts the registry with `requireExactly` over its list.
 
 ## 6. Running it

@@ -35,7 +35,7 @@ public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate,
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
 
-        return ProductItems.of(repository.fetchById(action.productId(), ProductItems.projection()));
+        return AuxProductRows.of(repository.fetchById(action.productId(), AuxProductRows.projection()));
     }
 
     /** More than zero, at most the highest price, in whole cents. */

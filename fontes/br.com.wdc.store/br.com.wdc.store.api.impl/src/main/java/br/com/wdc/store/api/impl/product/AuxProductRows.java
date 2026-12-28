@@ -4,10 +4,10 @@ import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.domain.product.Product;
 
-/** What of a product the actions read, and the {@link ProductItem} it becomes. */
-final class ProductItems {
+/** The product subject's mapping: what of a product the actions read, and the {@link ProductItem} it becomes. */
+final class AuxProductRows {
 
-    private ProductItems() {
+    private AuxProductRows() {
         // prevent instantiation
     }
 
