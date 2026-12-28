@@ -21,15 +21,6 @@ public final class SessionRenew implements ApiAction<SessionRenew.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param signedIn the session, with its new tokens
-     * @param timing   how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(SignedIn signedIn, ApiTiming timing) {
-    }
-
     private final SessionToken refreshToken;
 
     public SessionRenew() {
@@ -52,6 +43,15 @@ public final class SessionRenew implements ApiAction<SessionRenew.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param signedIn the session, with its new tokens
+     * @param timing   how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(SignedIn signedIn, ApiTiming timing) {
     }
 
     /** {@code POST /auth/refresh}, public. */
@@ -88,5 +88,4 @@ public final class SessionRenew implements ApiAction<SessionRenew.Outcome> {
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

@@ -17,6 +17,11 @@ public final class SessionQuery implements ApiAction<SessionQuery.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
+    @Override
+    public Contract contract() {
+        return CONTRACT;
+    }
+
     /**
      * What it answers.
      *
@@ -24,11 +29,6 @@ public final class SessionQuery implements ApiAction<SessionQuery.Outcome> {
      * @param timing how long the server took to carry it out, and the call as a whole
      */
     public record Outcome(SessionUser user, ApiTiming timing) {
-    }
-
-    @Override
-    public Contract contract() {
-        return CONTRACT;
     }
 
     /** {@code GET /session}. */
@@ -54,5 +54,4 @@ public final class SessionQuery implements ApiAction<SessionQuery.Outcome> {
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

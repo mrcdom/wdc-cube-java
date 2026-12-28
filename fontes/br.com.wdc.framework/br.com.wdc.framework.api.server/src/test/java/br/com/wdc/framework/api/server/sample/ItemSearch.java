@@ -16,15 +16,6 @@ public final class ItemSearch implements ApiAction<ItemSearch.Outcome> {
 
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param items  the items found
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(List<Item> items, ApiTiming timing) {
-    }
-
     private final String name;
     private final List<String> tag;
     private final Integer limit;
@@ -43,20 +34,20 @@ public final class ItemSearch implements ApiAction<ItemSearch.Outcome> {
         return new ItemSearch(name, tag, limit);
     }
 
-    public ItemSearch withTag(List<String> tag) {
-        return new ItemSearch(name, tag, limit);
-    }
-
-    public ItemSearch withLimit(Integer limit) {
-        return new ItemSearch(name, tag, limit);
-    }
-
     public String name() {
         return name;
     }
 
+    public ItemSearch withTag(List<String> tag) {
+        return new ItemSearch(name, tag, limit);
+    }
+
     public List<String> tag() {
         return tag;
+    }
+
+    public ItemSearch withLimit(Integer limit) {
+        return new ItemSearch(name, tag, limit);
     }
 
     public Integer limit() {
@@ -66,6 +57,15 @@ public final class ItemSearch implements ApiAction<ItemSearch.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param items  the items found
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(List<Item> items, ApiTiming timing) {
     }
 
     public static final class Contract extends ActionContract<ItemSearch, List<Item>, Outcome> {
@@ -98,5 +98,4 @@ public final class ItemSearch implements ApiAction<ItemSearch.Outcome> {
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

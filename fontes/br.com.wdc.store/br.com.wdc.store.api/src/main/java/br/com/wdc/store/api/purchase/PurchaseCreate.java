@@ -32,15 +32,6 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param purchaseId the id of the purchase made
-     * @param timing     how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(Long purchaseId, ApiTiming timing) {
-    }
-
     private final String checkoutId;
     private final List<PurchaseLine> lines;
 
@@ -76,37 +67,13 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
         return CONTRACT;
     }
 
-    /** {@code POST /purchases}. */
-    public static final class Contract extends ActionContract<PurchaseCreate, Long, Outcome> {
-
-        private final ActionBody<Checkout> checkout = body(Checkout.CODEC, Checkout.class,
-                "The checkout: its id and the lines to buy");
-
-        private Contract() {
-            super(HttpMethod.POST, "/purchases", "purchase",
-                    "The caller buys the lines at what each product costs now; a checkout id already bought with "
-                            + "answers that purchase",
-                    ActionAnswer.of(Codecs.LONG, Long.class), PurchaseStructs.Error.INVALID_ITEM,
-                    PurchaseStructs.Error.PRODUCT_NOT_FOUND);
-        }
-
-        @Override
-        protected void write(ActionRequest request, PurchaseCreate action) {
-            request.setBody(checkout, new Checkout(action.checkoutId(), action.lines()));
-        }
-
-        @Override
-        protected PurchaseCreate read(ActionRequest request) {
-            var received = request.body(checkout);
-            return new PurchaseCreate()
-                    .withCheckoutId(received.checkoutId())
-                    .withLines(received.lines());
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<Long> reply) {
-            return new Outcome(reply.body(), reply.timing());
-        }
+    /**
+     * What it answers.
+     *
+     * @param purchaseId the id of the purchase made
+     * @param timing     how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Long purchaseId, ApiTiming timing) {
     }
 
     /**
@@ -218,5 +185,38 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
             }
         };
 
+    }
+
+    /** {@code POST /purchases}. */
+    public static final class Contract extends ActionContract<PurchaseCreate, Long, Outcome> {
+
+        private final ActionBody<Checkout> checkout = body(Checkout.CODEC, Checkout.class,
+                "The checkout: its id and the lines to buy");
+
+        private Contract() {
+            super(HttpMethod.POST, "/purchases", "purchase",
+                    "The caller buys the lines at what each product costs now; a checkout id already bought with "
+                            + "answers that purchase",
+                    ActionAnswer.of(Codecs.LONG, Long.class), PurchaseStructs.Error.INVALID_ITEM,
+                    PurchaseStructs.Error.PRODUCT_NOT_FOUND);
+        }
+
+        @Override
+        protected void write(ActionRequest request, PurchaseCreate action) {
+            request.setBody(checkout, new Checkout(action.checkoutId(), action.lines()));
+        }
+
+        @Override
+        protected PurchaseCreate read(ActionRequest request) {
+            var received = request.body(checkout);
+            return new PurchaseCreate()
+                    .withCheckoutId(received.checkoutId())
+                    .withLines(received.lines());
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Long> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 }

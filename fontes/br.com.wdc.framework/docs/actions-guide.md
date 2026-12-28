@@ -59,15 +59,6 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param product the product
-     * @param timing  how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(ProductItem product, ApiTiming timing) {
-    }
-
     private final Long productId;
 
     public ProductQuery() {
@@ -90,6 +81,15 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param product the product
+     * @param timing  how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(ProductItem product, ApiTiming timing) {
     }
 
     public static final class Contract extends ActionContract<ProductQuery, ProductItem, Outcome> {
@@ -136,6 +136,12 @@ Each record carries its own `JsonCodec`, written by hand (`public static final J
 
 - Request fields are `private final`. Each `withXxx(...)` answers a new copy; each `xxx()` reads a field.
 - `contract()` answers the static `CONTRACT`.
+- The members come from what the action is to how it travels ([ADR 0119](../../../docs/adr/0119-an-action-lists-its-members-from-what-it-is-to-how-it-travels.md)):
+  1. the constants (`ROLES` and the others), then `CONTRACT`, the last of the statics, so it is made after every constant it may read;
+  2. the request: its fields, its constructors, each `withXxx` next to its `xxx()` in the order of the fields, then `contract()`;
+  3. the `Outcome`;
+  4. the types the action carries: the request's, then the answer's (a type before the types it holds), then what it reports;
+  5. the `Contract`, always last.
 - The `Outcome` is a nested record: the body first (when there is one), header values next, `ApiTiming` last.
 - An action that holds a list keeps an unmodifiable copy (`List.copyOf`), as `ItemSearch` does.
 - Every record that travels has a `JsonCodec` and `@Schema` annotations (section 9).

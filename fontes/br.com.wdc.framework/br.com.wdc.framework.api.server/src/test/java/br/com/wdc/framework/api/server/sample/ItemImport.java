@@ -19,6 +19,29 @@ public final class ItemImport implements ApiAction.Reporting<ItemImport.Outcome,
 
     public static final Contract CONTRACT = new Contract();
 
+    private final Integer rows;
+
+    public ItemImport() {
+        this(null);
+    }
+
+    private ItemImport(Integer rows) {
+        this.rows = rows;
+    }
+
+    public ItemImport withRows(Integer rows) {
+        return new ItemImport(rows);
+    }
+
+    public Integer rows() {
+        return rows;
+    }
+
+    @Override
+    public Contract contract() {
+        return CONTRACT;
+    }
+
     /**
      * What it answers.
      *
@@ -72,29 +95,6 @@ public final class ItemImport implements ApiAction.Reporting<ItemImport.Outcome,
         };
     }
 
-    private final Integer rows;
-
-    public ItemImport() {
-        this(null);
-    }
-
-    private ItemImport(Integer rows) {
-        this.rows = rows;
-    }
-
-    public ItemImport withRows(Integer rows) {
-        return new ItemImport(rows);
-    }
-
-    public Integer rows() {
-        return rows;
-    }
-
-    @Override
-    public Contract contract() {
-        return CONTRACT;
-    }
-
     public static final class Contract extends ActionContract<ItemImport, Long, Outcome> {
 
         private final ActionParam<Integer> rows = query("rows", ParamType.INT, "How many rows");
@@ -120,5 +120,4 @@ public final class ItemImport implements ApiAction.Reporting<ItemImport.Outcome,
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

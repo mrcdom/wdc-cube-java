@@ -27,15 +27,6 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param receipt the receipt
-     * @param timing  how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(Receipt receipt, ApiTiming timing) {
-    }
-
     private final Long purchaseId;
 
     public ReceiptQuery() {
@@ -60,32 +51,13 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
         return CONTRACT;
     }
 
-    /** {@code GET /purchases/{purchaseId}/receipt}. */
-    public static final class Contract extends ActionContract<ReceiptQuery, Receipt, Outcome> {
-
-        private final ActionParam<Long> purchaseId = path("purchaseId", ParamType.LONG, "The purchase");
-
-        private Contract() {
-            super(HttpMethod.GET, "/purchases/{purchaseId}/receipt", "purchase",
-                    "The receipt of one of the caller's purchases",
-                    ActionAnswer.of(Receipt.CODEC, Receipt.class), PurchaseStructs.Error.NOT_FOUND);
-        }
-
-        @Override
-        protected void write(ActionRequest request, ReceiptQuery action) {
-            request.set(purchaseId, action.purchaseId());
-        }
-
-        @Override
-        protected ReceiptQuery read(ActionRequest request) {
-            return new ReceiptQuery()
-                    .withPurchaseId(request.get(purchaseId));
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<Receipt> reply) {
-            return new Outcome(reply.body(), reply.timing());
-        }
+    /**
+     * What it answers.
+     *
+     * @param receipt the receipt
+     * @param timing  how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Receipt receipt, ApiTiming timing) {
     }
 
     /**
@@ -209,5 +181,33 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
             }
         };
 
+    }
+
+    /** {@code GET /purchases/{purchaseId}/receipt}. */
+    public static final class Contract extends ActionContract<ReceiptQuery, Receipt, Outcome> {
+
+        private final ActionParam<Long> purchaseId = path("purchaseId", ParamType.LONG, "The purchase");
+
+        private Contract() {
+            super(HttpMethod.GET, "/purchases/{purchaseId}/receipt", "purchase",
+                    "The receipt of one of the caller's purchases",
+                    ActionAnswer.of(Receipt.CODEC, Receipt.class), PurchaseStructs.Error.NOT_FOUND);
+        }
+
+        @Override
+        protected void write(ActionRequest request, ReceiptQuery action) {
+            request.set(purchaseId, action.purchaseId());
+        }
+
+        @Override
+        protected ReceiptQuery read(ActionRequest request) {
+            return new ReceiptQuery()
+                    .withPurchaseId(request.get(purchaseId));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Receipt> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 }

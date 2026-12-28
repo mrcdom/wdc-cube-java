@@ -294,16 +294,15 @@ the place has parameters.
 This section defines how the presenter asks the server for data: one immutable class per operation, with its REST contract.
 
 An **action** lives in `xxx.api.<subject>` and is named by its subject and a verb. It holds private final request fields,
-`withXxx(...)` methods that answer a copy, readers, a nested `Outcome` record, and a static `CONTRACT`.
+`withXxx(...)` methods that answer a copy, readers, a nested `Outcome` record, and a static `CONTRACT`. Its members
+go from what it is to how it travels: the constants, the request, `Outcome`, the types it carries, and `Contract` last
+(ADR 0119).
 
 ```java
 public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
 
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
-
-    public record Outcome(ProductItem product, ApiTiming timing) {
-    }
 
     private final Long productId;
     // ... constructors: public no-arg, private with every field
@@ -317,6 +316,9 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
     }
 
     // ... contract() answers CONTRACT
+
+    public record Outcome(ProductItem product, ApiTiming timing) {
+    }
 
     /** {@code GET /products/{productId}}. */
     public static final class Contract extends ActionContract<ProductQuery, ProductItem, Outcome> {

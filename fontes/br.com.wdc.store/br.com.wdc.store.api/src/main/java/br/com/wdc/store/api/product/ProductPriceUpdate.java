@@ -35,15 +35,6 @@ public final class ProductPriceUpdate implements ApiAction<ProductPriceUpdate.Ou
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param product the product, with its new price
-     * @param timing  how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(ProductItem product, ApiTiming timing) {
-    }
-
     private final Long productId;
     private final Double price;
 
@@ -79,37 +70,13 @@ public final class ProductPriceUpdate implements ApiAction<ProductPriceUpdate.Ou
         return CONTRACT;
     }
 
-    /** {@code PUT /products/{productId}/price}. */
-    public static final class Contract extends ActionContract<ProductPriceUpdate, ProductItem, Outcome> {
-
-        private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
-        private final ActionBody<NewPrice> price = body(NewPrice.CODEC, NewPrice.class, "The new price");
-
-        private Contract() {
-            super(HttpMethod.PUT, "/products/{productId}/price", "product",
-                    "Changes the price of a product (roles ADMIN or MANAGER)",
-                    ActionAnswer.of(ProductItem.CODEC, ProductItem.class), Api.Error.FORBIDDEN,
-                    ProductStructs.Error.NOT_FOUND, ProductStructs.Error.INVALID_PRICE);
-        }
-
-        @Override
-        protected void write(ActionRequest request, ProductPriceUpdate action) {
-            request.set(productId, action.productId());
-            request.setBody(price, new NewPrice(action.price()));
-        }
-
-        @Override
-        protected ProductPriceUpdate read(ActionRequest request) {
-            return new ProductPriceUpdate()
-                    .withProductId(request.get(productId))
-                    .withPrice(request.body(price)
-                            .price());
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<ProductItem> reply) {
-            return new Outcome(reply.body(), reply.timing());
-        }
+    /**
+     * What it answers.
+     *
+     * @param product the product, with its new price
+     * @param timing  how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(ProductItem product, ApiTiming timing) {
     }
 
     /**
@@ -155,4 +122,36 @@ public final class ProductPriceUpdate implements ApiAction<ProductPriceUpdate.Ou
 
     }
 
+    /** {@code PUT /products/{productId}/price}. */
+    public static final class Contract extends ActionContract<ProductPriceUpdate, ProductItem, Outcome> {
+
+        private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
+        private final ActionBody<NewPrice> price = body(NewPrice.CODEC, NewPrice.class, "The new price");
+
+        private Contract() {
+            super(HttpMethod.PUT, "/products/{productId}/price", "product",
+                    "Changes the price of a product (roles ADMIN or MANAGER)",
+                    ActionAnswer.of(ProductItem.CODEC, ProductItem.class), Api.Error.FORBIDDEN,
+                    ProductStructs.Error.NOT_FOUND, ProductStructs.Error.INVALID_PRICE);
+        }
+
+        @Override
+        protected void write(ActionRequest request, ProductPriceUpdate action) {
+            request.set(productId, action.productId());
+            request.setBody(price, new NewPrice(action.price()));
+        }
+
+        @Override
+        protected ProductPriceUpdate read(ActionRequest request) {
+            return new ProductPriceUpdate()
+                    .withProductId(request.get(productId))
+                    .withPrice(request.body(price)
+                            .price());
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<ProductItem> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
+    }
 }

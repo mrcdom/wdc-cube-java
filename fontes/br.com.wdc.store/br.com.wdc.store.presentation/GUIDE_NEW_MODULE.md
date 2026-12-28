@@ -136,13 +136,13 @@ public final class WishlistQuery implements ApiAction<WishlistQuery.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /** What it answers: the entries, and how long the call took. */
-    public record Outcome(List<WishlistEntry> entries, ApiTiming timing) {
-    }
-
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /** What it answers: the entries, and how long the call took. */
+    public record Outcome(List<WishlistEntry> entries, ApiTiming timing) {
     }
 
     /** {@code GET /wishlist}. */

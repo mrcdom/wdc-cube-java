@@ -638,9 +638,6 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
 
     public static final Contract CONTRACT = new Contract();
 
-    public record Outcome(Long purchaseId, ApiTiming timing) {
-    }
-
     private final String checkoutId;
     private final List<PurchaseLine> lines;
 
@@ -650,6 +647,11 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
     public Contract contract() {
         return CONTRACT;
     }
+
+    public record Outcome(Long purchaseId, ApiTiming timing) {
+    }
+
+    // Checkout and PurchaseLine, the records it carries
 
     public static final class Contract extends ActionContract<PurchaseCreate, Long, Outcome> {
 
