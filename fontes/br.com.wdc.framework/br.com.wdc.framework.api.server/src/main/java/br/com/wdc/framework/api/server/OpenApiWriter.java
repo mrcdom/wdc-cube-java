@@ -114,7 +114,9 @@ public final class OpenApiWriter {
         }
         if (!taskSchemas.isEmpty()) {
             paths.put(Api.TASKS_ROUTE + "/{task}", tasksPath(taskSchemas));
-            tags.putIfAbsent(TASKS_TAG, new Tag().name(TASKS_TAG));
+            tags.putIfAbsent(TASKS_TAG, new Tag().name(TASKS_TAG)
+                    .description("Following the task of an action that reports how far it got, asked with `"
+                            + Api.PREFER_HEADER + ": " + Api.RESPOND_ASYNC + "`, and saying it is no longer wanted"));
         }
         schemas.forEach(components::addSchemas);
 
@@ -192,14 +194,12 @@ public final class OpenApiWriter {
         if (contract.progress() != null) {
             var name = contract.actionName() + "Task";
             var progress = contract.progress();
+            var report = blankToNull(progress.doc()) == null ? "The last report; null for none yet"
+                    : progress.doc() + "; null for none yet";
             schemas.put(name, new ObjectSchema()
                     .description("A task of " + contract.actionName() + ": its id, and its last report")
                     .addProperty("task", new StringSchema().description("The task's id"))
-                    .addProperty("progress", new Schema<>()
-                            .nullable(true)
-                            .description(blankToNull(progress.doc()) == null ? "The last report; null for none yet"
-                                    : progress.doc() + "; null for none yet")
-                            .allOf(List.of(schemaOf(progress.type(), schemas))))
+                    .addProperty("progress", nullable(schemaOf(progress.type(), schemas)).description(report))
                     .required(List.of("task", "progress")));
             responses.addApiResponse("202", new ApiResponse()
                     .description("Asked with `" + Api.PREFER_HEADER + ": " + Api.RESPOND_ASYNC
@@ -217,10 +217,26 @@ public final class OpenApiWriter {
                                 .schema(new Schema<>().$ref(ERROR_BODY))))));
         operation.responses(responses);
 
-        if (!contract.isPublic()) {
+        if (contract.isPublic()) {
+            // run without a user: no authentication, said, since an operation without security is undefined
+            operation.security(new ArrayList<>());
+        } else {
             operation.addSecurityItem(new SecurityRequirement().addList(BEARER));
         }
         return operation;
+    }
+
+    /**
+     * {@code schema} that may be {@code null}. In OpenAPI 3.0 {@code nullable} counts only next to a {@code type}: a
+     * reference to a record is wrapped as an object of that record ({@code allOf}), which may be null.
+     */
+    private static Schema<?> nullable(Schema<?> schema) {
+        if (schema.get$ref() == null) {
+            return schema.nullable(true);
+        }
+        return new ObjectSchema()
+                .nullable(true)
+                .allOf(List.of(schema));
     }
 
     private static final String TASKS_TAG = "task";
@@ -256,7 +272,10 @@ public final class OpenApiWriter {
                         .addApiResponse("202", new ApiResponse()
                                 .description("Still running")
                                 .content(new Content().addMediaType(JSON, new MediaType()
-                                        .schema(new Schema<>().oneOf(running)))))
+                                        .schema(running.size() == 1 ? running.get(0)
+                                                // the same shape, its report the action's: the caller knows which
+                                                // action it started
+                                                : new Schema<>().anyOf(running)))))
                         .addApiResponse("401", expired)
                         .addApiResponse("404", notFound))
                 // the task of a public action is its client's: no token
