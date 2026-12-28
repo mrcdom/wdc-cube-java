@@ -6,11 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
@@ -637,6 +639,7 @@ public final class GenerateMessages {
                 .append(defaultLanguage).append("\";\n\n");
         sb.append("    /** The languages of the catalog, the default first. */\n    public static final String[] LANGUAGES = { ");
         sb.append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::javaString).toList())).append(" };\n\n");
+        languageEnum(sb, catalog.keySet());
         for (var key : catalog.get(defaultLanguage).keySet()) {
             sb.append("    public static final String ").append(constant(key)).append(" = ").append(javaString(key))
                     .append(";\n");
@@ -1203,6 +1206,67 @@ public final class GenerateMessages {
         }
     }
 
+    /**
+     * The enum of the catalog's languages, the default first: a constant per tag ({@code pt-BR} → {@code PT_BR}), its
+     * {@code tag()}, {@code DEFAULT}, {@code of(tag)} (exact) and {@code match(tag)} (as {@code language(tag)} chooses).
+     */
+    private static void languageEnum(StringBuilder sb, Collection<String> languages) {
+        sb.append("""
+                    /**
+                     * The languages of the catalog, the default first, each with its tag. A text travels and is formatted by the
+                     * tag ({@code format(tag, ...)}); the code compares the constants.
+                     */
+                    public enum Language {
+                """);
+        var list = new ArrayList<>(languages);
+        for (int i = 0; i < list.size(); i++) {
+            sb.append("        ").append(languageConstant(list.get(i))).append("(").append(javaString(list.get(i)))
+                    .append(i == list.size() - 1 ? ");\n" : "),\n");
+        }
+        sb.append("\n        /** The default language. */\n        public static final Language DEFAULT = ")
+                .append(languageConstant(list.get(0))).append(";\n");
+        sb.append("""
+
+                        private final String tag;
+
+                        Language(String tag) {
+                            this.tag = tag;
+                        }
+
+                        /** As the catalog writes it: {@code pt-BR}. */
+                        public String tag() {
+                            return tag;
+                        }
+
+                        /** The language whose tag is {@code tag}, as the catalog writes it; {@code null} for one it does not have. */
+                        public static Language of(String tag) {
+                            for (Language language : values()) {
+                                if (language.tag.equals(tag)) {
+                                    return language;
+                                }
+                            }
+                            return null;
+                        }
+
+                        /** The catalog's language for any tag ({@code pt} finds {@code pt-BR}), as {@code language(tag)} chooses it. */
+                        public static Language match(String tag) {
+                            return of(language(tag));
+                        }
+                    }
+
+                """);
+    }
+
+    /** A language's constant: {@code pt-BR} → {@code PT_BR}, {@code es-419} → {@code ES_419}. */
+    static String languageConstant(String tag) {
+        var name = tag.toUpperCase(Locale.ROOT)
+                .replace('-', '_');
+        if (!name.matches("[A-Z][A-Z0-9_]*")) {
+            throw new IllegalStateException("The language " + tag + " makes no constant: a tag is letters, digits and -");
+        }
+        return name;
+    }
+
     /** {@code pt-BR}, block 3 → {@code PtBr3}. */
     private static String blockClass(String language, int block) {
         var sb = new StringBuilder();
@@ -1311,10 +1375,14 @@ public final class GenerateMessages {
         var stem = file.getFileName().toString().replaceFirst("\\.ts$", "");
         var sb = new StringBuilder();
         sb.append("// ").append(notice).append("\n/* eslint-disable */\n\n");
+        sb.append("/** The languages of the catalog, the default first, each by its tag. */\nexport const Language = {\n");
+        for (var language : catalog.keySet()) {
+            sb.append("  ").append(languageConstant(language)).append(": ").append(jsString(language)).append(",\n");
+        }
+        sb.append("} as const\n\nexport type Language = (typeof Language)[keyof typeof Language]\n\n");
         sb.append("/** The languages of the catalog, the default first. */\n");
-        sb.append("export const LANGUAGES = [").append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::jsString).toList()))
-                .append("] as const\n\nexport type Language = (typeof LANGUAGES)[number]\n\n");
-        sb.append("export const DEFAULT_LANGUAGE: Language = ").append(jsString(defaultLanguage)).append("\n\n");
+        sb.append("export const LANGUAGES: readonly Language[] = Object.values(Language)\n\n");
+        sb.append("export const DEFAULT_LANGUAGE: Language = Language.").append(languageConstant(defaultLanguage)).append("\n\n");
         sb.append("export type MessageKey =\n");
         var keys = new ArrayList<>(catalog.get(defaultLanguage).keySet());
         for (int i = 0; i < keys.size(); i++) {
@@ -1595,6 +1663,34 @@ public final class GenerateMessages {
         sb.append("/// The languages of the catalog, the default first.\nconst List<String> languages = [")
                 .append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::dartString).toList())).append("];\n\n");
         sb.append("const String defaultLanguage = ").append(dartString(defaultLanguage)).append(";\n\n");
+        sb.append("/// The languages of the catalog, the default first, each with its tag.\nenum Language {\n");
+        var tags = new ArrayList<>(catalog.keySet());
+        for (int i = 0; i < tags.size(); i++) {
+            sb.append("  ").append(GenerateViewContract.dartConstant(languageConstant(tags.get(i)))).append("(")
+                    .append(dartString(tags.get(i))).append(i == tags.size() - 1 ? ");\n" : "),\n");
+        }
+        sb.append("""
+
+                  const Language(this.tag);
+
+                  /// As the catalog writes it: `pt-BR`.
+                  final String tag;
+
+                  /// The language whose tag is [tag]; `null` for one the catalog does not have.
+                  static Language? of(String? tag) {
+                    for (final language in values) {
+                      if (language.tag == tag) {
+                        return language;
+                      }
+                    }
+                    return null;
+                  }
+
+                  /// The catalog's language for any tag (`pt` finds `pt-BR`), as [languageOf] chooses it.
+                  static Language match(String? tag) => of(languageOf(tag))!;
+                }
+
+                """);
         sb.append("/// The keys of the catalog.\nabstract final class MessageKeys {\n");
         for (var key : catalog.get(defaultLanguage).keySet()) {
             sb.append("  static const String ").append(method(key)).append(" = ").append(dartString(key)).append(";\n");

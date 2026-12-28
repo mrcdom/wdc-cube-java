@@ -9,6 +9,30 @@ const List<String> languages = ['en-US', 'pt-BR'];
 
 const String defaultLanguage = 'en-US';
 
+/// The languages of the catalog, the default first, each with its tag.
+enum Language {
+  enUs('en-US'),
+  ptBr('pt-BR');
+
+  const Language(this.tag);
+
+  /// As the catalog writes it: `pt-BR`.
+  final String tag;
+
+  /// The language whose tag is [tag]; `null` for one the catalog does not have.
+  static Language? of(String? tag) {
+    for (final language in values) {
+      if (language.tag == tag) {
+        return language;
+      }
+    }
+    return null;
+  }
+
+  /// The catalog's language for any tag (`pt` finds `pt-BR`), as [languageOf] chooses it.
+  static Language match(String? tag) => of(languageOf(tag))!;
+}
+
 /// The keys of the catalog.
 abstract final class MessageKeys {
   static const String alertOk = 'alert.ok';
