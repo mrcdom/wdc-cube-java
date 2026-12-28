@@ -2,6 +2,8 @@
 
 Reusable infrastructure for Java 21 applications based on the **Cube MVP** pattern.
 
+**New to the framework?** Start with the [guides](docs/README.md): a tutorial that builds one screen end to end, then one guide each for the presentation layer, the actions, security, putting the application together and testing, and a [glossary](docs/glossary.md). This page is the map of the modules.
+
 ---
 
 ## Modules
@@ -83,9 +85,17 @@ graph TD
 - **No heavy transitive dependencies** — each module declares only the bare minimum
 - **Java 21** — records, sealed interfaces, Virtual Threads where applicable. The framework bytecode targets 21 (`maven.compiler.release`) so as not to force a newer version on consumers; the repository's demos and backend compile at 25
 
-## Security
+## Guides
 
-[Securing an Application with the WDC Framework](docs/security-guide.md) — authenticating users, deciding in each action who may take it, and what to take care of where the presenters run on the server.
+| Guide | What you get from it |
+|---|---|
+| [Your first screen, end to end](docs/tutorial.md) | The pieces of one screen, in the order you write them |
+| [The presentation layer](docs/presentation-guide.md) | One recipe per thing a screen does |
+| [Writing an action](docs/actions-guide.md) | How a screen asks the server for something |
+| [Securing an application](docs/security-guide.md) | Sign-in, sessions, and who may take each action |
+| [Putting an application together](docs/hosting-guide.md) | The server, the scheduler, the database and the hosts |
+| [Testing an application](docs/testing-guide.md) | What to test at which layer |
+| [Glossary](docs/glossary.md) | The name of every concept |
 
 ## Build
 

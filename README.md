@@ -4,15 +4,42 @@ An architectural proposal for building applications with the **Cube MVP** patter
 
 This project serves as an **architectural reference** for new projects, demonstrating the complete implementation of an e-commerce system (WDC Store) with a Java backend and **five independent frontend implementations** — React (web/remote), Flutter (mobile/desktop/remote web), Vaadin (web/server-side), SWT (native desktop) and TeaVM (web/desktop/Android/iOS via Tauri) — proving that the view layer is fully decoupled from the presentation logic.
 
-📄 [Cube MVP — Multiplatform Presentation Architecture in Java](docs/cube-mvp-multiplatform-architecture.md)  
-📄 [Data Layer — Domain, Persistence and REST API](docs/data-layer.md)  
-📄 [Security Architecture — Trust Boundaries, Authentication and Authorization per Action](docs/security-architecture.md)  
-📄 [Bridge/Skeleton Protocol — the remote views on the wire](docs/bridge-skeleton-protocol.md)  
-📄 [Running Several Instances — what they share, what each keeps, how to route them](docs/running-several-instances.md)  
-📄 [Throughput and Memory Analysis](docs/throughput-and-memory-analysis.md)  
-📄 [REST API contract — OpenAPI document](docs/openapi.json)  
-📄 [Securing an Application with the WDC Framework — Guide](fontes/br.com.wdc.framework/docs/security-guide.md)  
-📄 [Architecture Decision Records — why the code is the way it is](docs/adr/README.md)
+## Where to start
+
+| You want to… | Read |
+|---|---|
+| Grasp the idea in a few minutes | [The Cube MVP pattern](#cube-mvp-pattern) and the [architecture overview](#architecture-overview), just below |
+| See it run | [Build](#build) and [Running](#running), or the [Store's four commands](fontes/br.com.wdc.store/README.md#run-it-in-4-commands) |
+| Build your own application on the framework | The [guides](fontes/br.com.wdc.framework/docs/README.md), starting with [your first screen, end to end](fontes/br.com.wdc.framework/docs/tutorial.md); the [glossary](fontes/br.com.wdc.framework/docs/glossary.md) names every concept |
+| Understand the architecture as a whole | [Cube MVP — Multiplatform Presentation Architecture](docs/cube-mvp-multiplatform-architecture.md), [the data layer](docs/data-layer.md), [the security architecture](docs/security-architecture.md) |
+| Look up the wire or the operations | [The remote protocol](docs/bridge-skeleton-protocol.md), [the REST API's contract](docs/openapi.json), [running several instances](docs/running-several-instances.md), [throughput and memory](docs/throughput-and-memory-analysis.md) |
+| Know why the code is the way it is | The [architecture decision records](docs/adr/README.md) |
+
+## Cube MVP Pattern
+
+Five ideas carry the whole pattern:
+
+1. **A presenter publishes a scope.** The scope is the state of one piece of screen: observed fields (`Prop`) and the events the view may fire. The presenter fills it and never sees a view.
+2. **A view only reads the scope and fires its events.** It never calls the presenter, and nothing it does returns a value. Any technology that can draw a scope can be plugged in: the same presenters run under React, Flutter, Vaadin, SWT and TeaVM.
+3. **Presenters form a tree of places.** Each place is a destination (`product`, `cart`), declared by a keys class that is the only one to know its parameters. A parent shows its child's scope in a slot.
+4. **Navigation goes by intents.** An intent names the target place and its parameters, and its text form is the address in the browser (`product?pr-id=42`). Every presenter on the path reads its part, so an address rebuilds the screen after F5 or a shared link.
+5. **Presenters reach the server only through actions.** An action is one request a screen makes. It runs in the server's process or over REST, with the same rules either way.
+
+```mermaid
+graph TD
+    Root["RootPresenter"]
+    Root --> Open["OpenPresenter (guard: signed out)"]
+    Root --> Restricted["RestrictedPresenter (guard: signed in)"]
+    Open --> Login["LoginPresenter"]
+    Restricted --> Home["HomePresenter"]
+    Home --> ProductsPanel["ProductsPanelScope (segment)"]
+    Home --> PurchasesPanel["PurchasesPanelScope (segment)"]
+    Home --> Product["ProductPresenter"]
+    Home --> Cart["CartPresenter"]
+    Home --> Receipt["ReceiptPresenter"]
+```
+
+In the remote frontends, each scope goes to the client over a WebSocket, first whole and then as patches of what changed, and the client sends the events back. The [tutorial](fontes/br.com.wdc.framework/docs/tutorial.md) walks through one screen of the Store piece by piece, and the [glossary](fontes/br.com.wdc.framework/docs/glossary.md) says what each name means.
 
 ## Architecture Overview
 
@@ -382,24 +409,6 @@ jwt.secret = "a-long-random-secret"   # the example: refused; make one with `ope
 ```
 
 A configured `jwt.secret` is the one used; one shorter than 32 bytes, or the example's text (spaces around it included), stops the start. The key that signs the remote view's session ids derives from it (`RemoteSigningKey`), so changing it ends those too. With none, the backend generates a random one on its first start (48 bytes, in Base64), keeps it in `config/jwt.secret` (not committed, readable by its owner only) with a warning in the log, and reads it there on the next starts; two starts at once keep the same one. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
-
-## Cube MVP Pattern
-
-Cube MVP organizes the application into a **presenter hierarchy** with **intent**-based navigation:
-
-```mermaid
-graph TD
-    Root["RootPresenter (container)"]
-    Root --> Login["LoginPresenter (open)"]
-    Root --> Home["HomePresenter (restricted/authenticated)"]
-    Home --> ProductsPanel["ProductsPanelScope (segment)"]
-    Home --> PurchasesPanel["PurchasesPanelScope (segment)"]
-    Home --> Product["ProductPresenter"]
-    Home --> Cart["CartPresenter"]
-    Home --> Receipt["ReceiptPresenter"]
-```
-
-Each presenter has a serializable **Scope** that is sent to the frontend over WebSocket. The frontend renders the received scope and sends events back to the corresponding presenter.
 
 ## Naming Conventions
 
