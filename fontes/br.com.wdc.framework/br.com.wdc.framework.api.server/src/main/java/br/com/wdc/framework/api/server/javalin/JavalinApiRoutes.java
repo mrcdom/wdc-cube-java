@@ -101,7 +101,10 @@ public final class JavalinApiRoutes {
         var response = dispatcher.dispatch(new ApiRequest(ctx.method().name(), ctx.path().substring(base.length()),
                 ctx.queryParamMap(), ctx::header, ctx.bodyAsBytes(), ctx.ip()));
         ctx.status(response.status());
-        response.headers().forEach(ctx::header);
+        // a Location the dispatcher gives is under the API's base (a task's, /tasks/<id>): here it gets the base
+        response.headers()
+                .forEach((name, value) -> ctx.header(name,
+                        "Location".equalsIgnoreCase(name) && value.startsWith("/") ? base + value : value));
         ctx.result(response.body());
         if (response.contentType() != null) {
             ctx.contentType(response.contentType());

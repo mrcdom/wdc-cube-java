@@ -11,6 +11,7 @@ import br.com.wdc.cube.backend.supports.JtaSupport;
 import br.com.wdc.cube.backend.supports.JwtSecretSupport;
 import br.com.wdc.cube.backend.supports.SqlDataSourceSupport;
 import br.com.wdc.framework.api.server.ApiDispatcher;
+import br.com.wdc.framework.api.server.ApiTasks;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
@@ -116,7 +117,10 @@ public class BusinessContext {
 
             // The store's actions: what the web server publishes at /api and what the presenters here call
             this.apiRegistry = StoreApiImpls.start(cleanUp);
-            this.apiDispatcher = new ApiDispatcher(apiRegistry);
+            // an action that reports runs as a task, on the server's scheduler, for a client that prefers one
+            var tasks = new ApiTasks(this.scheduler);
+            cleanUp.push(tasks::close);
+            this.apiDispatcher = new ApiDispatcher(apiRegistry, tasks);
             cleanUp.push(() -> {
                 this.apiRegistry = null;
                 this.apiDispatcher = null;

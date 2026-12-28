@@ -157,13 +157,21 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             if (!progress.wanted()) {
                 return null;
             }
-            progress.report(Messages.productImageSaving());
             var update = new ProductImageUpdate()
                     .withProductId(productId)
                     .withImage(image);
-            actions.run(update);
+            // the server's steps come as the presenter's own
+            actions.run(update, progress.from(ProductPresenter::messageOf));
             return update;
         });
+    }
+
+    /** What the screen says of a step the server reached. */
+    private static Message messageOf(ProductImageUpdate.Step step) {
+        return switch (step) {
+            case CHECKING -> Messages.productImageChecking();
+            case SAVING -> Messages.productImageSaving();
+        };
     }
 
     /** The image being sent reached another step. */

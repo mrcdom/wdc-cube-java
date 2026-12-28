@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
+
 /** A delivery whose call reports how far it got ({@link Delivery#reporting}). */
 public class DeliveryProgressTest {
 
@@ -80,6 +82,24 @@ public class DeliveryProgressTest {
         run(app, 0);
         assertEquals(List.of("100 rows", "200 rows", "5 rows refused"), p.shown);
         assertEquals("The counted delivery was pending until its answer only", 0, app.deliveriesPending());
+    }
+
+    @Test
+    public void theProgress_isTheSinkAnActionReportsTo_turnedByFrom() {
+        var app = new DeliveryTest.HeldApp();
+        var p = new ImportPresenter(app);
+        var action = new AtomicReference<ProgressSink<String>>();
+        p.start(sink -> {
+            // what a runner gets: the action reports its own values, and the presenter shows its own
+            action.set(sink.from(Integer::valueOf));
+            action.get().report("100");
+            app.held.get(1).run();
+            assertTrue("wanted while the delivery's call is", action.get().wanted());
+            return "done";
+        });
+        run(app, 0);
+        assertEquals(List.of("100 rows", "done"), p.shown);
+        assertFalse("answered: the action is no longer wanted either", action.get().wanted());
     }
 
     @Test

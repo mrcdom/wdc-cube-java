@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.ActionProgress;
 import br.com.wdc.framework.api.ActionRequest;
 import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.Api;
@@ -13,6 +14,8 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
@@ -27,6 +30,10 @@ import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
  * {@code throughCodecs}, both go through the contract, as over REST — the action into its request and back, the
  * answer through its codec —: a test runs in the process and still proves them. The {@code Outcome} is made by the
  * contract, with the headers the implementation added and both times measured here.
+ * <p>
+ * An action that reports how far it got, run with {@link #run(ApiAction.Reporting, ProgressSink)}, hands each report to
+ * the sink as the implementation gives it, in the implementation's thread (with {@code throughCodecs}, through the
+ * contract's codec of a report); the implementation's {@code wanted()} is the sink's.
  */
 public final class LocalActionRunner implements ActionRunner {
 
@@ -77,8 +84,29 @@ public final class LocalActionRunner implements ActionRunner {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public <O> O run(ApiAction<O> action) {
+        return runReporting(action, ProgressSink.none());
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <O, P> O run(ApiAction.Reporting<O, P> action, ProgressSink<? super P> progress) {
+        Objects.requireNonNull(progress, "progress");
+        var reports = (ActionProgress<P>) action.contract().progress();
+        ProgressSink<Object> sink;
+        if (reports == null) {
+            sink = ProgressSink.none();
+        } else if (throughCodecs) {
+            sink = (ProgressSink<Object>) (ProgressSink<?>) ((ProgressSink<P>) progress)
+                    .<P>from(value -> copyOf(reports.codec(), value));
+        } else {
+            sink = (ProgressSink<Object>) (ProgressSink<?>) progress;
+        }
+        return runReporting(action, sink);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <O> O runReporting(ApiAction<O> action, ProgressSink<Object> progress) {
         var contract = (ActionContract<ApiAction<O>, Object, O>) action.contract();
         contract.validate();
         var started = System.nanoTime();
@@ -90,10 +118,11 @@ public final class LocalActionRunner implements ActionRunner {
         var told = locale.get();
         ApiInvoker.Answer answer;
         try {
-            answer = invoker.invoke(contract, received, token, address, told);
+            answer = invoker.invoke(contract, received, invoker.callerOf(token), address, told, progress);
         } catch (ApiException failure) {
             if (failure.is(Api.Error.SESSION_EXPIRED) && token != null && session.renew(token)) {
-                answer = invoker.invoke(contract, received, session.accessToken(), address, told);
+                answer = invoker.invoke(contract, received, invoker.callerOf(session.accessToken()), address, told,
+                        progress);
             } else {
                 throw failure;
             }
@@ -117,6 +146,13 @@ public final class LocalActionRunner implements ActionRunner {
             received.queryValue(pair[0], pair[1]);
         }
         return received.bodyJson(request.bodyJson());
+    }
+
+    /** {@code value} as the other end of REST reads it: written and read with {@code codec}. */
+    private static <P> P copyOf(JsonCodec<P> codec, P value) {
+        var out = new JsonStreamWriter();
+        codec.write(out, value);
+        return codec.read(new JsonStreamReader(out.result()));
     }
 
     private static Object copyOfAnswer(ActionContract<?, Object, ?> contract, Object body) {

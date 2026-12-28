@@ -72,6 +72,9 @@ public final class SessionTransport implements ActionTransport {
         if (call.method().isWrite()) {
             headers.put(Api.REQUEST_ID_HEADER, http.newId());
         }
+        if (call.prefersTask()) {
+            headers.put(Api.PREFER_HEADER, Api.RESPOND_ASYNC);
+        }
         var token = call.isPublic() ? null : session.accessToken();
         var response = send(call, headers, token);
         if (response.status() == 401 && token != null && sessionExpired(response) && session.renew(token)) {

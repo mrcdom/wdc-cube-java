@@ -18,6 +18,7 @@ import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.api.HttpActionRunner;
 import br.com.wdc.framework.api.JdkApiTransport;
 import br.com.wdc.framework.api.server.ApiDispatcher;
+import br.com.wdc.framework.api.server.ApiTasks;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.javalin.ClientAddress;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
@@ -244,7 +245,9 @@ public class TestEnvironment extends ExternalResource {
                 var service = AuthenticationService.BEAN.get();
                 return service == null ? null : service.resolveToken(token);
             });
-            var dispatcher = new ApiDispatcher(registry);
+            var tasks = new ApiTasks(executor);
+            cleanUp.push(tasks::close);
+            var dispatcher = new ApiDispatcher(registry, tasks);
             javalin = Javalin.create(config -> {
                 config.http.maxRequestSize = 10_000_000L;
                 ClientAddress.install(config, trustedProxies);

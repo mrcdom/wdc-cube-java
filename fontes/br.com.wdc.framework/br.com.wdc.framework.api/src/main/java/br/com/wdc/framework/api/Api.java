@@ -95,6 +95,22 @@ public final class Api {
      */
     public static final String TIME_ZONE_HEADER = "X-Time-Zone";
 
+    /**
+     * The header a client sends, {@value #RESPOND_ASYNC}, to ask that an action that reports how far it got
+     * ({@link ApiAction.Reporting}) answer at once with a task to follow, instead of when it is done (RFC 7240).
+     */
+    public static final String PREFER_HEADER = "Prefer";
+
+    /** The preference of {@value #PREFER_HEADER} that asks for a task. */
+    public static final String RESPOND_ASYNC = "respond-async";
+
+    /**
+     * Where the tasks are followed, under the API's base: {@code GET /tasks/{task}} answers {@code 202} with the last
+     * report while it runs, then the action's own answer; {@code DELETE /tasks/{task}} says it is no longer wanted.
+     * No action's route starts with it.
+     */
+    public static final String TASKS_ROUTE = "/tasks";
+
     /** The longest {@value #CLIENT_ID_HEADER} and {@value #REQUEST_ID_HEADER} a server accepts (a UUID has 36 characters). */
     public static final int CLIENT_ID_MAX_LENGTH = 64;
 

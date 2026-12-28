@@ -1,8 +1,12 @@
 package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -49,6 +53,23 @@ public class ProductImageUpdateTest extends BaseBusinessTest {
                 .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
                 .withImage(JPEG));
         assertArrayEquals(JPEG, imageOf(DBReset.FLASH_DRIVE_2GB_ID));
+    }
+
+    @Test
+    public void anAdministrator_isToldTheSteps_theServerReaches() {
+        var admin = signIn("admin");
+        var steps = new ArrayList<ProductImageUpdate.Step>();
+
+        admin.actions().run(new ProductImageUpdate()
+                .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
+                .withImage(PNG), steps::add);
+        assertEquals(List.of(ProductImageUpdate.Step.CHECKING, ProductImageUpdate.Step.SAVING), steps);
+
+        steps.clear();
+        assertThrows(ApiException.class, () -> admin.actions().run(new ProductImageUpdate()
+                .withProductId(DBReset.FLASH_DRIVE_2GB_ID)
+                .withImage(new byte[] { 1, 2, 3, 4 }), steps::add));
+        assertEquals("an image refused is never saved", List.of(ProductImageUpdate.Step.CHECKING), steps);
     }
 
     @Test

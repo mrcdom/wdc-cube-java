@@ -11,6 +11,7 @@ import br.com.wdc.framework.api.server.ApiAuthenticator;
 import br.com.wdc.framework.api.server.ApiLocales;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.LocalActionRunner;
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.AuthenticationService;
@@ -92,8 +93,17 @@ public final class StoreApiImpls {
         return new ActionRunner() {
             @Override
             public <O> O run(ApiAction<O> action) {
+                return runner().run(action);
+            }
+
+            @Override
+            public <O, P> O run(ApiAction.Reporting<O, P> action, ProgressSink<? super P> progress) {
+                return runner().run(action, progress);
+            }
+
+            private LocalActionRunner runner() {
                 var registry = Objects.requireNonNull(REGISTRY.get(), "The store's actions have not started");
-                return new LocalActionRunner(registry.invoker(), session, false, clientAddress, locale).run(action);
+                return new LocalActionRunner(registry.invoker(), session, false, clientAddress, locale);
             }
         };
     }

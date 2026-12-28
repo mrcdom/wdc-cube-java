@@ -133,6 +133,7 @@ public final class StoreMessages {
     public static final String PRODUCT_CHANGE_PRICE = "product.changePrice";
     public static final String PRODUCT_CHANGE_PRICE_QUESTION = "product.changePriceQuestion";
     public static final String PRODUCT_IMAGE_CHANGED = "product.imageChanged";
+    public static final String PRODUCT_IMAGE_CHECKING = "product.imageChecking";
     public static final String PRODUCT_IMAGE_READING = "product.imageReading";
     public static final String PRODUCT_IMAGE_SAVING = "product.imageSaving";
     public static final String PRODUCT_NEW_PRICE = "product.newPrice";
@@ -276,6 +277,7 @@ public final class StoreMessages {
         enus.put(PRODUCT_CHANGE_PRICE, "Change price");
         enus.put(PRODUCT_CHANGE_PRICE_QUESTION, "Change the price of {product} from {from} to {to}?");
         enus.put(PRODUCT_IMAGE_CHANGED, "The image of {product} was replaced.");
+        enus.put(PRODUCT_IMAGE_CHECKING, "Checking the image...");
         enus.put(PRODUCT_IMAGE_READING, "Reading the image...");
         enus.put(PRODUCT_IMAGE_SAVING, "Saving the image...");
         enus.put(PRODUCT_NEW_PRICE, "New price");
@@ -416,6 +418,7 @@ public final class StoreMessages {
         ptbr.put(PRODUCT_CHANGE_PRICE, "Alterar pre\u00e7o");
         ptbr.put(PRODUCT_CHANGE_PRICE_QUESTION, "Mudar o pre\u00e7o de {product} de {from} para {to}?");
         ptbr.put(PRODUCT_IMAGE_CHANGED, "A imagem de {product} foi trocada.");
+        ptbr.put(PRODUCT_IMAGE_CHECKING, "Conferindo a imagem...");
         ptbr.put(PRODUCT_IMAGE_READING, "Lendo a imagem...");
         ptbr.put(PRODUCT_IMAGE_SAVING, "Salvando a imagem...");
         ptbr.put(PRODUCT_NEW_PRICE, "Novo pre\u00e7o");

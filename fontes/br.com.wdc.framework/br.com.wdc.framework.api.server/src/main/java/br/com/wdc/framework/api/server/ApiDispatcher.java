@@ -6,7 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
 
 import br.com.wdc.framework.api.ActionContract;
@@ -15,6 +17,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiErrorBody;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.domain.security.SecurityContext;
@@ -46,19 +49,40 @@ public final class ApiDispatcher {
     private final List<Route> routes;
     private final ApiInvoker invoker;
     private final IdempotentWrites idempotent;
+    /** The tasks of the actions that report; {@code null}: each answers when it is done. */
+    private final ApiTasks tasks;
 
     /** A contract with its route, read once. */
     private record Route(ActionContract<?, ?, ?> contract, RoutePattern pattern) {
     }
 
-    /** @param registry a registry that has started ({@link ApiRegistry#requireExactly}) */
+    /**
+     * A dispatcher without tasks: an action that reports how far it got answers when it is done, whatever the request
+     * prefers.
+     *
+     * @param registry a registry that has started ({@link ApiRegistry#requireExactly})
+     */
     public ApiDispatcher(ApiRegistry registry) {
-        this(registry, new IdempotentWrites());
+        this(registry, new IdempotentWrites(), null);
+    }
+
+    /**
+     * @param registry a registry that has started ({@link ApiRegistry#requireExactly})
+     * @param tasks    where an action that reports runs when the request prefers a task ({@value Api#PREFER_HEADER}:
+     *                 {@value Api#RESPOND_ASYNC}), and where its client follows it ({@value Api#TASKS_ROUTE})
+     */
+    public ApiDispatcher(ApiRegistry registry, ApiTasks tasks) {
+        this(registry, new IdempotentWrites(), Objects.requireNonNull(tasks, "tasks"));
     }
 
     /** @param idempotent the answers kept; a test passes one with a short wait */
     ApiDispatcher(ApiRegistry registry, IdempotentWrites idempotent) {
+        this(registry, idempotent, null);
+    }
+
+    ApiDispatcher(ApiRegistry registry, IdempotentWrites idempotent, ApiTasks tasks) {
         this.idempotent = idempotent;
+        this.tasks = tasks;
         this.invoker = registry.invoker();
         var found = new ArrayList<Route>();
         for (var contract : registry.contracts()) {
@@ -71,6 +95,9 @@ public final class ApiDispatcher {
     public ApiResponse dispatch(ApiRequest request) {
         try {
             var path = request.path() == null || request.path().isEmpty() ? "/" : request.path();
+            if (path.startsWith(Api.TASKS_ROUTE + "/")) {
+                return followTask(request, path.substring(Api.TASKS_ROUTE.length() + 1));
+            }
             Route found = null;
             Map<String, String> variables = null;
             var allowed = new TreeSet<String>();
@@ -125,13 +152,74 @@ public final class ApiDispatcher {
                         call += "\nbody:" + IdempotentWrites.sha256(request.body() == null ? new byte[0]
                                 : request.body());
                     }
-                    return idempotent.run(owner, requestId, call, () -> answer(contract, action, caller, request));
+                    return idempotent.run(owner, requestId, call, () -> respond(contract, action, caller, request));
                 }
             }
-            return answer(contract, action, caller, request);
+            return respond(contract, action, caller, request);
         } catch (ApiException failure) {
             return failureOf(failure);
         }
+    }
+
+    /**
+     * The answer to an action's request: at once, as a task, when the action reports, the request prefers it and
+     * someone owns it; else when the action is done.
+     */
+    private ApiResponse respond(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
+            ApiRequest request) {
+        // read now: the request is not there once a task runs
+        var told = new ClientLocale(request.header()
+                .apply("Accept-Language"), request.header()
+                        .apply(Api.TIME_ZONE_HEADER));
+        var address = request.clientAddress();
+        if (tasks != null && contract.progress() != null && prefersTask(request)) {
+            var owner = ownerOf(caller, request);
+            if (owner != null) {
+                return tasks.start(owner, contract.progress(),
+                        progress -> answer(contract, action, caller, address, told, progress));
+            }
+        }
+        return answer(contract, action, caller, address, told, ProgressSink.none());
+    }
+
+    /** Whether the request prefers a task ({@code Prefer: respond-async}, among others, RFC 7240). */
+    private static boolean prefersTask(ApiRequest request) {
+        var prefer = request.header().apply(Api.PREFER_HEADER);
+        if (prefer == null) {
+            return false;
+        }
+        for (var preference : prefer.split(",")) {
+            var name = preference.split(";", 2)[0].trim();
+            if (name.equalsIgnoreCase(Api.RESPOND_ASYNC)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code GET} or {@code DELETE} of {@code /tasks/<id>}, by its owner. */
+    private ApiResponse followTask(ApiRequest request, String id) {
+        if (tasks == null || id.isEmpty() || id.contains("/")) {
+            throw new ApiException(Api.Error.NOT_FOUND);
+        }
+        var method = request.method() == null ? "" : request.method().toUpperCase(Locale.ROOT);
+        if (!method.equals("GET") && !method.equals("DELETE")) {
+            var refused = failureOf(new ApiException(Api.Error.METHOD_NOT_ALLOWED));
+            var headers = new LinkedHashMap<String, String>(refused.headers());
+            headers.put("Allow", "DELETE, GET");
+            return new ApiResponse(refused.status(), refused.contentType(), refused.body(), headers);
+        }
+        // a token that no longer holds is refused as expired, so the client renews it and asks again
+        var token = tokenOf(request);
+        var caller = invoker.callerOf(token);
+        if (token != null && caller == null) {
+            throw new ApiException(Api.Error.SESSION_EXPIRED);
+        }
+        var owner = ownerOf(caller, request);
+        if (owner == null) {
+            throw new ApiException(Api.Error.NOT_FOUND);
+        }
+        return method.equals("GET") ? tasks.follow(owner, id) : tasks.stop(owner, id);
     }
 
     /**
@@ -156,12 +244,9 @@ public final class ApiDispatcher {
     }
 
     private ApiResponse answer(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
-            ApiRequest request) {
+            String address, ClientLocale told, ProgressSink<Object> progress) {
         try {
-            var told = new ClientLocale(request.header()
-                    .apply("Accept-Language"), request.header()
-                            .apply(Api.TIME_ZONE_HEADER));
-            var answer = invoker.invoke(contract, action, caller, request.clientAddress(), told);
+            var answer = invoker.invoke(contract, action, caller, address, told, progress);
             var headers = new LinkedHashMap<String, String>(answer.headers());
             headers.putAll(NO_STORE);
             headers.put(ApiTiming.SERVER_TIMING_HEADER, ApiTiming.serverTimingOf(answer.time()));
@@ -182,7 +267,7 @@ public final class ApiDispatcher {
         }
     }
 
-    private static ApiResponse failureOf(ApiException failure) {
+    static ApiResponse failureOf(ApiException failure) {
         var out = new JsonStreamWriter();
         ApiErrorBody.CODEC.write(out, ApiErrorBody.of(failure));
         var seconds = failure.params().get("seconds");

@@ -339,12 +339,15 @@ this.imageUpload.start(progress -> {
     if (!progress.wanted()) {
         return null;
     }
-    progress.report(Messages.productImageSaving());
-    ...
+    var update = new ProductImageUpdate()
+            .withProductId(productId)
+            .withImage(image);
+    actions.run(update, progress.from(ProductPresenter::messageOf));
+    return update;
 });
 ```
 
-`imageProgressed` puts the step in `ProductScope.imageProgress`, which every shell shows in place of the "Replace image" button; the answer, or the refusal, takes it away.
+The action reports the steps of the server too (ADR 0116): `ProductImageUpdate` is an `ApiAction.Reporting` whose implementation reports `CHECKING`, then `SAVING`. Run with the delivery's `progress`, its reports reach the presenter as its own, and `progress.from(...)` turns each step into the text the screen shows. `imageProgressed` puts the step in `ProductScope.imageProgress`, which every shell shows in place of the "Replace image" button; the answer, or the refusal, takes it away.
 
 ### Asking the user: the dialogs
 
