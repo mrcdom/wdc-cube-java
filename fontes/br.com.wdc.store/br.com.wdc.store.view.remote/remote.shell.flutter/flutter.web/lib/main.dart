@@ -14,7 +14,7 @@ void main() async {
   setUrlStrategy(null);
 
   // The language of the texts: the browser's, once
-  StoreI18n.init();
+  await StoreI18n.init();
 
   final appId = await _resolveAppId();
   final protocol = web.window.location.protocol == 'http:' ? 'ws://' : 'wss://';

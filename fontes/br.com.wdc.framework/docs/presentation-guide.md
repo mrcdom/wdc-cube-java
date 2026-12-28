@@ -815,6 +815,8 @@ The catalog entry, in `br.com.wdc.store.i18n/src/main/catalog/en-US/common.json`
 
 `GenerateMessages` (run by `StoreCodegen`) writes `Messages.errorSigninTooManySeconds(Number seconds)` from it.
 
+A catalog takes up to 10,000 keys. A larger application gives each module a catalog of its own, its keys under the module's namespace (`finance.*`), and adds each module's texts to the application's at start (`AppMessages.add(FinanceMessages.CATALOG)`); a client loads its language before it draws (`loadLanguage`). See the [codegen README](../br.com.wdc.framework.codegen/README.md#the-texts) and [ADR 0117](../../../docs/adr/0117-a-catalog-of-any-size-compiles-and-a-large-application-splits-it-into-modules.md).
+
 ### Placeholders
 
 | Placeholder | The factory takes | The view shows |

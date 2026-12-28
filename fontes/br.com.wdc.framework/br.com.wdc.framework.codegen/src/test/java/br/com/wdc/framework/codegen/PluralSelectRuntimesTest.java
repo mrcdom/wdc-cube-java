@@ -177,7 +177,12 @@ public class PluralSelectRuntimesTest {
         assumeTrue("node is not installed", node != null);
         Files.writeString(base.resolve("ts/run.ts"), """
                 import { readFileSync } from "node:fs"
-                import { text } from "./messages.ts"
+                import { addTexts, text } from "./messages.ts"
+                import ptBR from "./messages.pt-BR.ts"
+                import itIT from "./messages.it-IT.ts"
+                // what a client loads before it draws
+                addTexts("pt-BR", ptBR)
+                addTexts("it-IT", itIT)
                 const cases = JSON.parse(readFileSync(process.argv[2], "utf8"))
                 console.log(JSON.stringify(cases.map((c: any) => text(c.language, c.key, c.args))))
                 """);
@@ -198,7 +203,10 @@ public class PluralSelectRuntimesTest {
                 import 'dart:io';
                 import 'messages.dart';
 
-                void main(List<String> args) {
+                Future<void> main(List<String> args) async {
+                  // what a client loads before it draws
+                  await loadLanguage('pt-BR');
+                  await loadLanguage('it-IT');
                   final cases = jsonDecode(File(args[0]).readAsStringSync()) as List;
                   print(jsonEncode([
                     for (final c in cases)
