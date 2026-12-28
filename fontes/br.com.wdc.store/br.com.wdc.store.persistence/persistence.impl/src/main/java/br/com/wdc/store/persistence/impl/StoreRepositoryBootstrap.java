@@ -136,15 +136,6 @@ public class StoreRepositoryBootstrap {
     }
 
     /**
-     * Enables security: initializes the {@link AuthenticationService} for JWT authentication.
-     * <p>
-     * What each requester may do with the data is decided in each action's implementation.
-     * <p>
-     * Must be called <b>after</b> {@link #initialize()}.
-     *
-     * @param jwtSecret secret for JWT signing
-     */
-    /**
      * What sign-in and sessions run on: the store's users and module, the host's scheduler, its meters, and how long a
      * refresh token renews ({@code [security] refreshTokenTtlDays}).
      */

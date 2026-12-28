@@ -1,7 +1,7 @@
 # 0055. A presenter asks and tells through the application's dialogs, one at a time
 
 - **Date:** 2026-12-21
-- **Status:** Accepted; amends [0038](0038-the-cart-buys-at-the-total-it-shows.md) (a changed total is a warning the user closes, not the cart's error)
+- **Status:** Accepted; amends [0038](0038-the-cart-buys-at-the-total-it-shows.md) (a changed total is a warning the user closes, not the cart's error); amended by [0064](0064-the-application-holds-its-places-root-scope-and-dialogs.md) (the application, not the root presenter, makes the `Dialogs`)
 
 ## Context
 

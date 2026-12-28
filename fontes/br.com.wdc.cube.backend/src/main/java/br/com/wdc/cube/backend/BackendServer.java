@@ -215,7 +215,7 @@ public class BackendServer {
         // the web server takes the first route that matches, where the API answers every path no action has
         RemoteHostBootstrap.configure(config, trustedProxies);
 
-        // The store's actions over REST (teavm.web, the SWT remote shell, any other client)
+        // The store's actions over REST (teavm.web, any other client)
         businessContext.configureApi(config, "");
 
         // Landing page: lists available frontend contexts
