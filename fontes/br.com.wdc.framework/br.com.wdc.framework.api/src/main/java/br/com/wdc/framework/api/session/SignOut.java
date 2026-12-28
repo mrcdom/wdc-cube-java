@@ -23,14 +23,6 @@ public final class SignOut implements ApiAction<SignOut.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers: no body.
-     *
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(ApiTiming timing) {
-    }
-
     private final String refreshToken;
     private final String persistentToken;
 
@@ -66,36 +58,12 @@ public final class SignOut implements ApiAction<SignOut.Outcome> {
         return CONTRACT;
     }
 
-    /** {@code POST /auth/logout}, public. */
-    public static final class Contract extends ActionContract<SignOut, Void, Outcome> {
-
-        private final ActionBody<Tokens> tokens = body(Tokens.CODEC, Tokens.class, "The tokens to end");
-
-        private Contract() {
-            super(HttpMethod.POST, "/auth/logout", "session",
-                    "Ends a session and the persistent sign-in it came from", ActionAnswer.none());
-            describe("Answers the same whether or not the tokens named anything. A persistent token signed out no "
-                    + "longer resumes a session, even if a copy of it was kept.");
-            markPublic();
-        }
-
-        @Override
-        protected void write(ActionRequest request, SignOut action) {
-            request.setBody(tokens, new Tokens(action.refreshToken(), action.persistentToken()));
-        }
-
-        @Override
-        protected SignOut read(ActionRequest request) {
-            var received = request.body(tokens);
-            return new SignOut()
-                    .withRefreshToken(received.refreshToken())
-                    .withPersistentToken(received.persistentToken());
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<Void> reply) {
-            return new Outcome(reply.timing());
-        }
+    /**
+     * What it answers: no body.
+     *
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(ApiTiming timing) {
     }
 
     /**
@@ -145,4 +113,35 @@ public final class SignOut implements ApiAction<SignOut.Outcome> {
         };
     }
 
+    /** {@code POST /auth/logout}, public. */
+    public static final class Contract extends ActionContract<SignOut, Void, Outcome> {
+
+        private final ActionBody<Tokens> tokens = body(Tokens.CODEC, Tokens.class, "The tokens to end");
+
+        private Contract() {
+            super(HttpMethod.POST, "/auth/logout", "session",
+                    "Ends a session and the persistent sign-in it came from", ActionAnswer.none());
+            describe("Answers the same whether or not the tokens named anything. A persistent token signed out no "
+                    + "longer resumes a session, even if a copy of it was kept.");
+            markPublic();
+        }
+
+        @Override
+        protected void write(ActionRequest request, SignOut action) {
+            request.setBody(tokens, new Tokens(action.refreshToken(), action.persistentToken()));
+        }
+
+        @Override
+        protected SignOut read(ActionRequest request) {
+            var received = request.body(tokens);
+            return new SignOut()
+                    .withRefreshToken(received.refreshToken())
+                    .withPersistentToken(received.persistentToken());
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Void> reply) {
+            return new Outcome(reply.timing());
+        }
+    }
 }

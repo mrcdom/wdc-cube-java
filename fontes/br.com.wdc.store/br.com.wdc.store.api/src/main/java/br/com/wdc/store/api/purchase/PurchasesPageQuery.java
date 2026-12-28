@@ -28,15 +28,6 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param page   the page of purchases
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(PurchasePage page, ApiTiming timing) {
-    }
-
     private final Integer page;
     private final Integer pageSize;
 
@@ -54,13 +45,13 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
         return new PurchasesPageQuery(page, pageSize);
     }
 
+    public Integer page() {
+        return page;
+    }
+
     /** How many purchases a page has. */
     public PurchasesPageQuery withPageSize(Integer pageSize) {
         return new PurchasesPageQuery(page, pageSize);
-    }
-
-    public Integer page() {
-        return page;
     }
 
     public Integer pageSize() {
@@ -72,38 +63,13 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
         return CONTRACT;
     }
 
-    /** {@code GET /purchases?page=0&pageSize=10}. */
-    public static final class Contract extends ActionContract<PurchasesPageQuery, PurchasePage, Outcome> {
-
-        private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent")
-                .atLeast(0);
-        private final ActionParam<Integer> pageSize = query("pageSize", ParamType.INT,
-                "How many purchases a page has, 1 to " + StoreApi.MAX_ROWS + "; 10 when absent").atLeast(1)
-                .atMost(StoreApi.MAX_ROWS);
-
-        private Contract() {
-            super(HttpMethod.GET, "/purchases", "purchase",
-                    "One page of the caller's purchases, from the most recent to the oldest",
-                    ActionAnswer.of(PurchasePage.CODEC, PurchasePage.class));
-        }
-
-        @Override
-        protected void write(ActionRequest request, PurchasesPageQuery action) {
-            request.set(page, action.page());
-            request.set(pageSize, action.pageSize());
-        }
-
-        @Override
-        protected PurchasesPageQuery read(ActionRequest request) {
-            return new PurchasesPageQuery()
-                    .withPage(request.get(page))
-                    .withPageSize(request.get(pageSize));
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<PurchasePage> reply) {
-            return new Outcome(reply.body(), reply.timing());
-        }
+    /**
+     * What it answers.
+     *
+     * @param page   the page of purchases
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(PurchasePage page, ApiTiming timing) {
     }
 
     /**
@@ -224,5 +190,39 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
             }
         };
 
+    }
+
+    /** {@code GET /purchases?page=0&pageSize=10}. */
+    public static final class Contract extends ActionContract<PurchasesPageQuery, PurchasePage, Outcome> {
+
+        private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent")
+                .atLeast(0);
+        private final ActionParam<Integer> pageSize = query("pageSize", ParamType.INT,
+                "How many purchases a page has, 1 to " + StoreApi.MAX_ROWS + "; 10 when absent").atLeast(1)
+                .atMost(StoreApi.MAX_ROWS);
+
+        private Contract() {
+            super(HttpMethod.GET, "/purchases", "purchase",
+                    "One page of the caller's purchases, from the most recent to the oldest",
+                    ActionAnswer.of(PurchasePage.CODEC, PurchasePage.class));
+        }
+
+        @Override
+        protected void write(ActionRequest request, PurchasesPageQuery action) {
+            request.set(page, action.page());
+            request.set(pageSize, action.pageSize());
+        }
+
+        @Override
+        protected PurchasesPageQuery read(ActionRequest request) {
+            return new PurchasesPageQuery()
+                    .withPage(request.get(page))
+                    .withPageSize(request.get(pageSize));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<PurchasePage> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 }

@@ -14,15 +14,6 @@ public final class ItemImageQuery implements ApiAction<ItemImageQuery.Outcome> {
 
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param image  the image's bytes
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(byte[] image, ApiTiming timing) {
-    }
-
     private final Long itemId;
 
     public ItemImageQuery() {
@@ -44,6 +35,15 @@ public final class ItemImageQuery implements ApiAction<ItemImageQuery.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param image  the image's bytes
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(byte[] image, ApiTiming timing) {
     }
 
     public static final class Contract extends ActionContract<ItemImageQuery, byte[], Outcome> {
@@ -72,5 +72,4 @@ public final class ItemImageQuery implements ApiAction<ItemImageQuery.Outcome> {
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

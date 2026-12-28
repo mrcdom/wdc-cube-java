@@ -19,15 +19,6 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param product the product
-     * @param timing  how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(ProductItem product, ApiTiming timing) {
-    }
-
     private final Long productId;
 
     public ProductQuery() {
@@ -50,6 +41,15 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param product the product
+     * @param timing  how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(ProductItem product, ApiTiming timing) {
     }
 
     /** {@code GET /products/{productId}}. */
@@ -78,5 +78,4 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

@@ -25,15 +25,6 @@ public final class ProductPricesQuery implements ApiAction<ProductPricesQuery.Ou
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param prices the price of each product asked for
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(List<ProductPrice> prices, ApiTiming timing) {
-    }
-
     private final List<Long> productId;
 
     public ProductPricesQuery() {
@@ -58,32 +49,13 @@ public final class ProductPricesQuery implements ApiAction<ProductPricesQuery.Ou
         return CONTRACT;
     }
 
-    /** {@code GET /products/prices?productId=1&productId=2}. */
-    public static final class Contract extends ActionContract<ProductPricesQuery, List<ProductPrice>, Outcome> {
-
-        private final ActionParam<List<Long>> productId = queryList("productId", ParamType.LONG, "The products, once each: ?productId=1&productId=2");
-
-        private Contract() {
-            super(HttpMethod.GET, "/products/prices", "product",
-                    "What the products cost now; a product that is not there left the catalog",
-                    ActionAnswer.listOf(ProductPrice.CODEC, ProductPrice.class));
-        }
-
-        @Override
-        protected void write(ActionRequest request, ProductPricesQuery action) {
-            request.set(productId, action.productId());
-        }
-
-        @Override
-        protected ProductPricesQuery read(ActionRequest request) {
-            return new ProductPricesQuery()
-                    .withProductId(request.get(productId));
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<List<ProductPrice>> reply) {
-            return new Outcome(reply.body(), reply.timing());
-        }
+    /**
+     * What it answers.
+     *
+     * @param prices the price of each product asked for
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(List<ProductPrice> prices, ApiTiming timing) {
     }
 
     /**
@@ -132,5 +104,33 @@ public final class ProductPricesQuery implements ApiAction<ProductPricesQuery.Ou
             }
         };
 
+    }
+
+    /** {@code GET /products/prices?productId=1&productId=2}. */
+    public static final class Contract extends ActionContract<ProductPricesQuery, List<ProductPrice>, Outcome> {
+
+        private final ActionParam<List<Long>> productId = queryList("productId", ParamType.LONG, "The products, once each: ?productId=1&productId=2");
+
+        private Contract() {
+            super(HttpMethod.GET, "/products/prices", "product",
+                    "What the products cost now; a product that is not there left the catalog",
+                    ActionAnswer.listOf(ProductPrice.CODEC, ProductPrice.class));
+        }
+
+        @Override
+        protected void write(ActionRequest request, ProductPricesQuery action) {
+            request.set(productId, action.productId());
+        }
+
+        @Override
+        protected ProductPricesQuery read(ActionRequest request) {
+            return new ProductPricesQuery()
+                    .withProductId(request.get(productId));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<List<ProductPrice>> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 }

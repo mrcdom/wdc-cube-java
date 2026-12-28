@@ -20,15 +20,6 @@ public final class SessionResume implements ApiAction<SessionResume.Outcome> {
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param signedIn the session, with its new tokens
-     * @param timing   how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(SignedIn signedIn, ApiTiming timing) {
-    }
-
     private final SessionToken persistentToken;
 
     public SessionResume() {
@@ -51,6 +42,15 @@ public final class SessionResume implements ApiAction<SessionResume.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param signedIn the session, with its new tokens
+     * @param timing   how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(SignedIn signedIn, ApiTiming timing) {
     }
 
     /** {@code POST /auth/resume}, public. */
@@ -87,5 +87,4 @@ public final class SessionResume implements ApiAction<SessionResume.Outcome> {
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

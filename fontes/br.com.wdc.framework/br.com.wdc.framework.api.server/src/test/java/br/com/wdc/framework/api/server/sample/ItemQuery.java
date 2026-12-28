@@ -12,20 +12,10 @@ import br.com.wdc.framework.api.ParamType;
 
 public final class ItemQuery implements ApiAction<ItemQuery.Outcome> {
 
-    public static final Contract CONTRACT = new Contract();
-
     /** The header the implementation tells where it found the item in. */
     public static final String SOURCE_HEADER = "X-Item-Source";
 
-    /**
-     * What it answers.
-     *
-     * @param item   the item
-     * @param source where the server found it, from the {@value #SOURCE_HEADER} header
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(Item item, String source, ApiTiming timing) {
-    }
+    public static final Contract CONTRACT = new Contract();
 
     private final Long itemId;
 
@@ -48,6 +38,16 @@ public final class ItemQuery implements ApiAction<ItemQuery.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param item   the item
+     * @param source where the server found it, from the {@value #SOURCE_HEADER} header
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Item item, String source, ApiTiming timing) {
     }
 
     public static final class Contract extends ActionContract<ItemQuery, Item, Outcome> {
@@ -75,5 +75,4 @@ public final class ItemQuery implements ApiAction<ItemQuery.Outcome> {
             return new Outcome(reply.body(), reply.header(SOURCE_HEADER), reply.timing());
         }
     }
-
 }

@@ -22,15 +22,6 @@ public final class ProductListQuery implements ApiAction<ProductListQuery.Outcom
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param products the products
-     * @param timing   how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(List<ProductItem> products, ApiTiming timing) {
-    }
-
     private final Integer limit;
 
     public ProductListQuery() {
@@ -53,6 +44,15 @@ public final class ProductListQuery implements ApiAction<ProductListQuery.Outcom
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param products the products
+     * @param timing   how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(List<ProductItem> products, ApiTiming timing) {
     }
 
     /** {@code GET /products}. */
@@ -83,5 +83,4 @@ public final class ProductListQuery implements ApiAction<ProductListQuery.Outcom
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

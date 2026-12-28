@@ -14,15 +14,6 @@ public final class ItemCreate implements ApiAction<ItemCreate.Outcome> {
 
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param itemId the id of the item made
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(Long itemId, ApiTiming timing) {
-    }
-
     private final Item item;
 
     public ItemCreate() {
@@ -44,6 +35,15 @@ public final class ItemCreate implements ApiAction<ItemCreate.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers.
+     *
+     * @param itemId the id of the item made
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Long itemId, ApiTiming timing) {
     }
 
     public static final class Contract extends ActionContract<ItemCreate, Long, Outcome> {
@@ -71,5 +71,4 @@ public final class ItemCreate implements ApiAction<ItemCreate.Outcome> {
             return new Outcome(reply.body(), reply.timing());
         }
     }
-
 }

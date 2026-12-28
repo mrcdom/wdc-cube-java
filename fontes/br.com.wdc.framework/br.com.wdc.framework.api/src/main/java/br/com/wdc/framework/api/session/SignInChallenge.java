@@ -23,15 +23,6 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param challenge the challenge to answer
-     * @param timing    how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(Challenge challenge, ApiTiming timing) {
-    }
-
     private final UserName user;
 
     public SignInChallenge() {
@@ -56,36 +47,55 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
         return CONTRACT;
     }
 
-    /** {@code POST /auth/challenge}, public. */
-    public static final class Contract extends ActionContract<SignInChallenge, Challenge, Outcome> {
+    /**
+     * What it answers.
+     *
+     * @param challenge the challenge to answer
+     * @param timing    how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(Challenge challenge, ApiTiming timing) {
+    }
 
-        private final ActionBody<UserName> user = body(UserName.CODEC, UserName.class, "Who signs in");
+    /**
+     * Who a sign-in is for, in a request body.
+     *
+     * @param userName the user's login
+     */
+    @Schema(description = "Who a sign-in is for, in a request body")
+    public record UserName(
+            @Schema(description = "The user's login") String userName) {
 
-        private Contract() {
-            super(HttpMethod.POST, "/auth/challenge", "session",
-                    "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
-                    ActionAnswer.of(Challenge.CODEC, Challenge.class), Api.Error.TOO_MANY_REQUESTS);
-            describe("SCRAM-SHA-256 (RFC 5802, RFC 7677). The nonce is single use, for this user only. An unknown user "
-                    + "gets made-up parameters, the same every time. Limited per client address and minute (429, with "
-                    + "`Retry-After`).");
-            markPublic();
-        }
+        public static final JsonCodec<UserName> CODEC = new JsonCodec<>() {
+            @Override
+            public void write(ExtensibleObjectOutput out, UserName value) {
+                if (value == null) {
+                    out.nullValue();
+                    return;
+                }
+                out.beginObject();
+                out.name("userName");
+                Codecs.STRING.write(out, Codecs.required(value.userName, "userName", "who signs in"));
+                out.endObject();
+            }
 
-        @Override
-        protected void write(ActionRequest request, SignInChallenge action) {
-            request.setBody(user, action.user());
-        }
+            @Override
+            public UserName read(ExtensibleObjectInput in) {
+                if (Codecs.isNull(in)) {
+                    return null;
+                }
+                String userName = null;
+                in.beginObject();
+                while (in.hasNext()) {
+                    switch (in.nextName()) {
+                        case "userName" -> userName = Codecs.STRING.read(in);
+                        default -> in.skipValue();
+                    }
+                }
+                in.endObject();
+                return new UserName(Codecs.required(userName, "userName", "who signs in"));
+            }
+        };
 
-        @Override
-        protected SignInChallenge read(ActionRequest request) {
-            return new SignInChallenge()
-                    .withUser(request.body(user));
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<Challenge> reply) {
-            return new Outcome(reply.body(), reply.timing());
-        }
     }
 
     /**
@@ -152,45 +162,35 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
 
     }
 
-    /**
-     * Who a sign-in is for, in a request body.
-     *
-     * @param userName the user's login
-     */
-    @Schema(description = "Who a sign-in is for, in a request body")
-    public record UserName(
-            @Schema(description = "The user's login") String userName) {
+    /** {@code POST /auth/challenge}, public. */
+    public static final class Contract extends ActionContract<SignInChallenge, Challenge, Outcome> {
 
-        public static final JsonCodec<UserName> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, UserName value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("userName");
-                Codecs.STRING.write(out, Codecs.required(value.userName, "userName", "who signs in"));
-                out.endObject();
-            }
+        private final ActionBody<UserName> user = body(UserName.CODEC, UserName.class, "Who signs in");
 
-            @Override
-            public UserName read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                String userName = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "userName" -> userName = Codecs.STRING.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new UserName(Codecs.required(userName, "userName", "who signs in"));
-            }
-        };
+        private Contract() {
+            super(HttpMethod.POST, "/auth/challenge", "session",
+                    "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
+                    ActionAnswer.of(Challenge.CODEC, Challenge.class), Api.Error.TOO_MANY_REQUESTS);
+            describe("SCRAM-SHA-256 (RFC 5802, RFC 7677). The nonce is single use, for this user only. An unknown user "
+                    + "gets made-up parameters, the same every time. Limited per client address and minute (429, with "
+                    + "`Retry-After`).");
+            markPublic();
+        }
 
+        @Override
+        protected void write(ActionRequest request, SignInChallenge action) {
+            request.setBody(user, action.user());
+        }
+
+        @Override
+        protected SignInChallenge read(ActionRequest request) {
+            return new SignInChallenge()
+                    .withUser(request.body(user));
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Challenge> reply) {
+            return new Outcome(reply.body(), reply.timing());
+        }
     }
 }

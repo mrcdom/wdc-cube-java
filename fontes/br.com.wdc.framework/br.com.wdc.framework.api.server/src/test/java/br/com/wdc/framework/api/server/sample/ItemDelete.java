@@ -14,14 +14,6 @@ public final class ItemDelete implements ApiAction<ItemDelete.Outcome> {
 
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers: no body.
-     *
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(ApiTiming timing) {
-    }
-
     private final Long itemId;
 
     public ItemDelete() {
@@ -43,6 +35,14 @@ public final class ItemDelete implements ApiAction<ItemDelete.Outcome> {
     @Override
     public Contract contract() {
         return CONTRACT;
+    }
+
+    /**
+     * What it answers: no body.
+     *
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(ApiTiming timing) {
     }
 
     public static final class Contract extends ActionContract<ItemDelete, Void, Outcome> {
@@ -69,5 +69,4 @@ public final class ItemDelete implements ApiAction<ItemDelete.Outcome> {
             return new Outcome(reply.timing());
         }
     }
-
 }

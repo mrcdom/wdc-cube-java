@@ -32,25 +32,6 @@ public final class ProductImageUpdate
     /** How it goes over REST. */
     public static final Contract CONTRACT = new Contract();
 
-    /**
-     * What it answers.
-     *
-     * @param timing how long the server took to carry it out, and the call as a whole
-     */
-    public record Outcome(ApiTiming timing) {
-    }
-
-    /** The step the server reached: what it reports while it carries the change out. */
-    @Schema(description = "The step the server reached")
-    public enum Step {
-        /** Checking that the image is a PNG or a JPEG within the size. */
-        CHECKING,
-        /** Saving it in the product. */
-        SAVING;
-
-        public static final JsonCodec<Step> CODEC = Codecs.enumOf(Step::valueOf);
-    }
-
     private final Long productId;
     private final byte[] image;
 
@@ -86,37 +67,12 @@ public final class ProductImageUpdate
         return CONTRACT;
     }
 
-    /** {@code PUT /products/{productId}/image}. */
-    public static final class Contract extends ActionContract<ProductImageUpdate, Void, Outcome> {
-
-        private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
-        private final ActionBody<NewImage> image = body(NewImage.CODEC, NewImage.class, "The new image");
-
-        private Contract() {
-            super(HttpMethod.PUT, "/products/{productId}/image", "product",
-                    "Replaces the image of a product (roles ADMIN or MANAGER)", ActionAnswer.none(),
-                    Api.Error.FORBIDDEN, ProductStructs.Error.NOT_FOUND, ProductStructs.Error.INVALID_IMAGE);
-            reports(Step.CODEC, Step.class, "The step the server reached");
-        }
-
-        @Override
-        protected void write(ActionRequest request, ProductImageUpdate action) {
-            request.set(productId, action.productId());
-            request.setBody(image, new NewImage(action.image()));
-        }
-
-        @Override
-        protected ProductImageUpdate read(ActionRequest request) {
-            return new ProductImageUpdate()
-                    .withProductId(request.get(productId))
-                    .withImage(request.body(image)
-                            .image());
-        }
-
-        @Override
-        protected Outcome outcome(ApiReply<Void> reply) {
-            return new Outcome(reply.timing());
-        }
+    /**
+     * What it answers.
+     *
+     * @param timing how long the server took to carry it out, and the call as a whole
+     */
+    public record Outcome(ApiTiming timing) {
     }
 
     /**
@@ -161,4 +117,47 @@ public final class ProductImageUpdate
 
     }
 
+    /** The step the server reached: what it reports while it carries the change out. */
+    @Schema(description = "The step the server reached")
+    public enum Step {
+        /** Checking that the image is a PNG or a JPEG within the size. */
+        CHECKING,
+        /** Saving it in the product. */
+        SAVING;
+
+        public static final JsonCodec<Step> CODEC = Codecs.enumOf(Step::valueOf);
+    }
+
+    /** {@code PUT /products/{productId}/image}. */
+    public static final class Contract extends ActionContract<ProductImageUpdate, Void, Outcome> {
+
+        private final ActionParam<Long> productId = path("productId", ParamType.LONG, "The product");
+        private final ActionBody<NewImage> image = body(NewImage.CODEC, NewImage.class, "The new image");
+
+        private Contract() {
+            super(HttpMethod.PUT, "/products/{productId}/image", "product",
+                    "Replaces the image of a product (roles ADMIN or MANAGER)", ActionAnswer.none(),
+                    Api.Error.FORBIDDEN, ProductStructs.Error.NOT_FOUND, ProductStructs.Error.INVALID_IMAGE);
+            reports(Step.CODEC, Step.class, "The step the server reached");
+        }
+
+        @Override
+        protected void write(ActionRequest request, ProductImageUpdate action) {
+            request.set(productId, action.productId());
+            request.setBody(image, new NewImage(action.image()));
+        }
+
+        @Override
+        protected ProductImageUpdate read(ActionRequest request) {
+            return new ProductImageUpdate()
+                    .withProductId(request.get(productId))
+                    .withImage(request.body(image)
+                            .image());
+        }
+
+        @Override
+        protected Outcome outcome(ApiReply<Void> reply) {
+            return new Outcome(reply.timing());
+        }
+    }
 }
