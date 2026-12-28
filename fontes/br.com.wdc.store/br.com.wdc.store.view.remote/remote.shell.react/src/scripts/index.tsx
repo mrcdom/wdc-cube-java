@@ -35,29 +35,30 @@ import { AlertEmitter } from "./generated/contract/br/com/wdc/framework/cube/Ale
 
 document.documentElement.lang = LANGUAGE
 
-bridge.register(BrowserEmitter, BrowserView)
-bridge.register(SLOT_VIEW_ID, SlotView)
-bridge.register(RootEmitter, RootView)
-bridge.register(LoginEmitter, LoginView)
-bridge.register(HomeEmitter, RestrictedView)
-bridge.register(CartEmitter, CartView)
-bridge.register(CartItemEmitter, CartItemView)
-bridge.register(ReceiptEmitter, ReceiptView)
-bridge.register(ProductEmitter, ProductView)
-bridge.register(ProductsPanelEmitter, ProductsPanel)
-bridge.register(PurchasesPanelEmitter, PurchasesPanel)
-bridge.register(ConfirmEmitter, ConfirmView)
-bridge.register(AlertEmitter, AlertView)
-
 // the shell's language first: its texts are in a file of their own
 LANGUAGE_LOADED.then(start)
 
 function start() {
+  // the bridge is configured before anything uses it: registering a view makes it
   bridge.configure("~rr:", {
     outdatedMessage: t("connection.outdatedPage"),
     takenOverMessage: t("connection.replacedPage"),
     insecureMessage: t("connection.insecurePage"),
   })
+  bridge.register(BrowserEmitter, BrowserView)
+  bridge.register(SLOT_VIEW_ID, SlotView)
+  bridge.register(RootEmitter, RootView)
+  bridge.register(LoginEmitter, LoginView)
+  bridge.register(HomeEmitter, RestrictedView)
+  bridge.register(CartEmitter, CartView)
+  bridge.register(CartItemEmitter, CartItemView)
+  bridge.register(ReceiptEmitter, ReceiptView)
+  bridge.register(ProductEmitter, ProductView)
+  bridge.register(ProductsPanelEmitter, ProductsPanel)
+  bridge.register(PurchasesPanelEmitter, PurchasesPanel)
+  bridge.register(ConfirmEmitter, ConfirmView)
+  bridge.register(AlertEmitter, AlertView)
+
   const domContainer = document.querySelector("#root") as HTMLElement | null
   if (!domContainer) return
   domContainer.style.height = "100%"
