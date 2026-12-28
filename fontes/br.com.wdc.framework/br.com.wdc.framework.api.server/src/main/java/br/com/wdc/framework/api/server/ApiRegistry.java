@@ -10,6 +10,7 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 
 import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.domain.transaction.TransactionService;
 
@@ -94,7 +95,21 @@ public final class ApiRegistry {
                 twice.add(key + " (" + other.actionName() + ", " + contract.actionName() + ")");
             }
         }
-        if (!missing.isEmpty() || !extra.isEmpty() || !twice.isEmpty()) {
+        // an action reports what its contract declares, and the route of the tasks is no action's
+        var reports = new TreeSet<String>();
+        var underTasks = new TreeSet<String>();
+        for (var contract : declared) {
+            var action = contract.getClass().getEnclosingClass();
+            var reporting = action != null && ApiAction.Reporting.class.isAssignableFrom(action);
+            if (reporting != (contract.progress() != null)) {
+                reports.add(contract + " (" + contract.actionName() + ")");
+            }
+            if (contract.route().equals(Api.TASKS_ROUTE) || contract.route().startsWith(Api.TASKS_ROUTE + "/")) {
+                underTasks.add(contract + " (" + contract.actionName() + ")");
+            }
+        }
+        if (!missing.isEmpty() || !extra.isEmpty() || !twice.isEmpty() || !reports.isEmpty()
+                || !underTasks.isEmpty()) {
             var text = new StringBuilder("The implementations do not match the declared actions.");
             if (!missing.isEmpty()) {
                 text.append(" Without an implementation: ").append(missing);
@@ -104,6 +119,15 @@ public final class ApiRegistry {
             }
             if (!twice.isEmpty()) {
                 text.append(" The same method and route twice: ").append(twice);
+            }
+            if (!reports.isEmpty()) {
+                text.append(" An ApiAction.Reporting whose contract declares no reports, or reports declared by an")
+                        .append(" action that is not one: ")
+                        .append(reports);
+            }
+            if (!underTasks.isEmpty()) {
+                text.append(" A route under " + Api.TASKS_ROUTE + ", where the tasks are followed: ")
+                        .append(underTasks);
             }
             throw new IllegalStateException(text.toString());
         }

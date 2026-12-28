@@ -17,9 +17,12 @@ public final class ProductImageUpdateImpl implements ApiImpl<ProductImageUpdate,
     @Override
     public Void run(ProductImageUpdate action, ApiContext context) {
         context.requireRole(ProductImageUpdate.ROLES);
+        var progress = context.progress(action);
+        progress.report(ProductImageUpdate.Step.CHECKING);
         if (!isValid(action.image())) {
             throw new ApiException(ProductStructs.Error.INVALID_IMAGE);
         }
+        progress.report(ProductImageUpdate.Step.SAVING);
         if (!ProductRepository.BEAN.get()
                 .updateImage(action.productId(), action.image())) {
             throw new ApiException(ProductStructs.Error.NOT_FOUND);

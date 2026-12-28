@@ -583,6 +583,11 @@ public final class Messages {
         return Message.of(StoreMessages.PRODUCT_IMAGE_CHANGED, "product", product);
     }
 
+    /** Checking the image... */
+    public static Message productImageChecking() {
+        return Message.of(StoreMessages.PRODUCT_IMAGE_CHECKING);
+    }
+
     /** Reading the image... */
     public static Message productImageReading() {
         return Message.of(StoreMessages.PRODUCT_IMAGE_READING);

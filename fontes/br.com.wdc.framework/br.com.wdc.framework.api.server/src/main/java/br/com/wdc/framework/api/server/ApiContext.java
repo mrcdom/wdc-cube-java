@@ -8,7 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.domain.security.SecurityContext;
 
@@ -25,9 +27,17 @@ import br.com.wdc.framework.domain.security.SecurityContext;
  *                      shows — texts in the language, the day "today" is — and never for what it may do
  * @param clock         the clock of "now" in the call's time zone
  * @param answerHeaders the headers the implementation puts in the answer ({@link #header})
+ * @param progress      where the implementation's reports go ({@link #progress(ApiAction.Reporting)}): the caller's,
+ *                      or {@link ProgressSink#none()} when nobody listens
  */
 public record ApiContext(SecurityContext user, String clientAddress, ClientLocale locale, Clock clock,
-        Map<String, String> answerHeaders) {
+        Map<String, String> answerHeaders, ProgressSink<Object> progress) {
+
+    /** A context whose reports go nowhere. */
+    public ApiContext(SecurityContext user, String clientAddress, ClientLocale locale, Clock clock,
+            Map<String, String> answerHeaders) {
+        this(user, clientAddress, locale, clock, answerHeaders, ProgressSink.none());
+    }
 
     /** A context whose answer has no headers yet, in the server's default language and time zone. */
     public ApiContext(SecurityContext user, String clientAddress) {
@@ -62,6 +72,17 @@ public record ApiContext(SecurityContext user, String clientAddress, ClientLocal
      */
     public void header(String name, String value) {
         answerHeaders.put(name, value);
+    }
+
+    /**
+     * Where an action that reports how far it got reports, typed by the action: what it reports reaches the caller
+     * that runs it with a sink — a presenter's delivery, in the same process, or a task over REST — and nothing when
+     * the caller listens to nothing. {@link ProgressSink#wanted()} is {@code false} once the caller no longer wants
+     * the answer: a long implementation checks it and may stop, by throwing, which undoes a write's transaction.
+     */
+    @SuppressWarnings("unchecked")
+    public <P> ProgressSink<P> progress(ApiAction.Reporting<?, P> action) {
+        return (ProgressSink<P>) progress;
     }
 
     /** The signed-in user; {@link Api.Error#SESSION_EXPIRED} when there is none. */

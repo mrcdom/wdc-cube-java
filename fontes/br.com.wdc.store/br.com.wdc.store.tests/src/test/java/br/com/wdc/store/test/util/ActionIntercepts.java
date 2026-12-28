@@ -7,6 +7,7 @@ import java.util.function.Function;
 import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
 
 /**
  * What a test puts around some actions of the clients it makes: an action of a class it intercepts runs through the
@@ -42,6 +43,13 @@ public final class ActionIntercepts {
                 @SuppressWarnings("unchecked")
                 var around = (Around<ApiAction<O>, O>) ActionIntercepts.this.arounds.get(action.getClass());
                 return around == null ? next.run(action) : around.run(action, next);
+            }
+
+            @Override
+            public <O, P> O run(ApiAction.Reporting<O, P> action, ProgressSink<? super P> progress) {
+                @SuppressWarnings("unchecked")
+                var around = (Around<ApiAction<O>, O>) ActionIntercepts.this.arounds.get(action.getClass());
+                return around == null ? next.run(action, progress) : around.run(action, next);
             }
         };
     }

@@ -1,0 +1,187 @@
+package br.com.wdc.framework.api.server;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+
+import br.com.wdc.framework.api.ActionProgress;
+import br.com.wdc.framework.api.Api;
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.function.Registration;
+import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
+
+/**
+ * The tasks of the actions that report how far they got, asked over REST with {@value Api#PREFER_HEADER}:
+ * {@value Api#RESPOND_ASYNC}: the action runs on the server's scheduler, and its client follows it under
+ * {@value Api#TASKS_ROUTE}.
+ * <ul>
+ * <li>The request is answered at once, {@code 202}, with {@code Location: /tasks/<id>} and
+ * {@code {"task": "<id>", "progress": null}}.</li>
+ * <li>{@code GET /tasks/<id>} answers {@code 202} with the last report while it runs, then the action's own answer, as
+ * the request would have been answered without the preference, for {@link #KEPT} after it is done.</li>
+ * <li>{@code DELETE /tasks/<id>} says it is no longer wanted: the implementation's {@code wanted()} turns
+ * {@code false}, and a task already done is dropped.</li>
+ * </ul>
+ * A task is its owner's, as a write's kept answer is (the user and the client's id, or the client's id alone): another
+ * owner, or a task no longer kept, is {@code 404}. An owner runs at most {@link #RUNNING_PER_OWNER} at a time; one more
+ * is refused, {@code 429}. The tasks are in this instance's memory: an API client stays on one instance, as for its
+ * kept answers, and a task does not survive its instance.
+ */
+public final class ApiTasks implements AutoCloseable {
+
+    private static final Log LOG = Log.getLogger(ApiTasks.class);
+
+    /** How long the answer of a task is kept once it is done. */
+    public static final Duration KEPT = Duration.ofMinutes(2);
+
+    /** How many tasks an owner runs at a time. */
+    public static final int RUNNING_PER_OWNER = 4;
+
+    private static final String JSON = "application/json";
+    private static final Map<String, String> NO_STORE = Map.of("Cache-Control", "no-store");
+
+    private final ScheduledExecutor scheduler;
+    private final Duration kept;
+    private final Map<String, Task> tasks = new ConcurrentHashMap<>();
+    private final Registration sweep;
+
+    /** @param scheduler where the tasks run, and where those no longer kept are dropped */
+    public ApiTasks(ScheduledExecutor scheduler) {
+        this(scheduler, KEPT);
+    }
+
+    /** @param kept how long an answer is kept; a test passes a short one */
+    ApiTasks(ScheduledExecutor scheduler, Duration kept) {
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.kept = Objects.requireNonNull(kept, "kept");
+        var period = kept.dividedBy(2).isZero() ? kept : kept.dividedBy(2);
+        this.sweep = scheduler.scheduleWithFixedDelay(this::sweep, period, period);
+    }
+
+    /** Stops dropping what is no longer kept; the tasks running go on. */
+    @Override
+    public void close() {
+        sweep.remove();
+    }
+
+    /**
+     * Starts a task: {@code run} carries the action out with the task's sink and answers as the request would.
+     *
+     * @return {@code 202} with the task, or {@code 429} when the owner runs too many
+     */
+    ApiResponse start(String owner, ActionProgress<?> reports, Function<ProgressSink<Object>, ApiResponse> run) {
+        Task task;
+        synchronized (this) {
+            var running = tasks.values()
+                    .stream()
+                    .filter(other -> other.owner.equals(owner) && other.answer == null)
+                    .count();
+            if (running >= RUNNING_PER_OWNER) {
+                return ApiDispatcher.failureOf(new ApiException(Api.Error.TOO_MANY_REQUESTS, Map.of("seconds", "1")));
+            }
+            task = new Task(UUID.randomUUID().toString(), owner, reports);
+            tasks.put(task.id, task);
+        }
+        scheduler.execute(() -> {
+            ApiResponse answer;
+            try {
+                answer = run.apply(task);
+            } catch (RuntimeException | Error failure) {
+                LOG.error("The task " + task.id + " failed", failure);
+                answer = ApiDispatcher.failureOf(new ApiException(Api.Error.INTERNAL));
+            }
+            task.finish(answer);
+        });
+        var answer = running(task);
+        var headers = new LinkedHashMap<>(answer.headers());
+        headers.put("Location", Api.TASKS_ROUTE + "/" + task.id);
+        headers.put("Preference-Applied", Api.RESPOND_ASYNC);
+        return new ApiResponse(202, JSON, answer.body(), headers);
+    }
+
+    /** {@code GET /tasks/<id>}: the last report while it runs, then the action's answer. */
+    ApiResponse follow(String owner, String id) {
+        var task = taskOf(owner, id);
+        var answer = task.answer;
+        return answer != null ? answer : running(task);
+    }
+
+    /** {@code DELETE /tasks/<id>}: no longer wanted. */
+    ApiResponse stop(String owner, String id) {
+        var task = taskOf(owner, id);
+        task.wanted = false;
+        if (task.answer != null) {
+            tasks.remove(id);
+        }
+        return new ApiResponse(204, null, new byte[0], NO_STORE);
+    }
+
+    /** How many tasks it holds, running or kept. */
+    int size() {
+        return tasks.size();
+    }
+
+    private Task taskOf(String owner, String id) {
+        var task = id == null ? null : tasks.get(id);
+        if (task == null || !task.owner.equals(owner)) {
+            throw new ApiException(Api.Error.NOT_FOUND);
+        }
+        return task;
+    }
+
+    private static ApiResponse running(Task task) {
+        var progress = task.progressJson;
+        var json = "{\"task\":\"" + task.id + "\",\"progress\":" + (progress == null ? "null" : progress) + "}";
+        return new ApiResponse(202, JSON, json.getBytes(StandardCharsets.UTF_8), NO_STORE);
+    }
+
+    private void sweep() {
+        var now = System.nanoTime();
+        tasks.values().removeIf(task -> task.answer != null && now - task.finishedAt > kept.toNanos());
+    }
+
+    /** A task: its owner, its last report, whether it is still wanted, and its answer once it is done. */
+    private static final class Task implements ProgressSink<Object> {
+
+        final String id;
+        final String owner;
+        final ActionProgress<Object> reports;
+        volatile String progressJson;
+        volatile boolean wanted = true;
+        volatile ApiResponse answer;
+        volatile long finishedAt;
+
+        @SuppressWarnings("unchecked")
+        Task(String id, String owner, ActionProgress<?> reports) {
+            this.id = id;
+            this.owner = owner;
+            this.reports = (ActionProgress<Object>) reports;
+        }
+
+        @Override
+        public void report(Object value) {
+            var out = new JsonStreamWriter();
+            reports.codec().write(out, value);
+            this.progressJson = out.result();
+        }
+
+        @Override
+        public boolean wanted() {
+            return wanted;
+        }
+
+        void finish(ApiResponse answer) {
+            this.finishedAt = System.nanoTime();
+            this.answer = answer;
+        }
+    }
+
+}

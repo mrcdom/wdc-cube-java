@@ -20,7 +20,8 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Replaces the image of a product (roles ADMIN or MANAGER). */
-public final class ProductImageUpdate implements ApiAction<ProductImageUpdate.Outcome> {
+public final class ProductImageUpdate
+        implements ApiAction.Reporting<ProductImageUpdate.Outcome, ProductImageUpdate.Step> {
 
     /** The roles that may change an image: a user holding any of them may. */
     public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER");
@@ -37,6 +38,17 @@ public final class ProductImageUpdate implements ApiAction<ProductImageUpdate.Ou
      * @param timing how long the server took to carry it out, and the call as a whole
      */
     public record Outcome(ApiTiming timing) {
+    }
+
+    /** The step the server reached: what it reports while it carries the change out. */
+    @Schema(description = "The step the server reached")
+    public enum Step {
+        /** Checking that the image is a PNG or a JPEG within the size. */
+        CHECKING,
+        /** Saving it in the product. */
+        SAVING;
+
+        public static final JsonCodec<Step> CODEC = Codecs.enumOf(Step::valueOf);
     }
 
     private final Long productId;
@@ -84,6 +96,7 @@ public final class ProductImageUpdate implements ApiAction<ProductImageUpdate.Ou
             super(HttpMethod.PUT, "/products/{productId}/image", "product",
                     "Replaces the image of a product (roles ADMIN or MANAGER)", ActionAnswer.none(),
                     Api.Error.FORBIDDEN, ProductStructs.Error.NOT_FOUND, ProductStructs.Error.INVALID_IMAGE);
+            reports(Step.CODEC, Step.class, "The step the server reached");
         }
 
         @Override

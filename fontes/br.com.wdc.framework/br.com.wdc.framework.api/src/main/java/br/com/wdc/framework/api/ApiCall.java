@@ -8,6 +8,14 @@ package br.com.wdc.framework.api;
  * @param body         the body, JSON in UTF-8; {@code null} for none
  * @param isPublic     whether the action runs without a session: the call goes without credentials
  * @param acceptsBytes whether the answer is bytes ({@code Accept: application/octet-stream}), not JSON
+ * @param prefersTask  whether the call asks to be answered with a task to follow
+ *                     ({@value Api#PREFER_HEADER}: {@value Api#RESPOND_ASYNC})
  */
-public record ApiCall(HttpMethod method, String uri, byte[] body, boolean isPublic, boolean acceptsBytes) {
+public record ApiCall(HttpMethod method, String uri, byte[] body, boolean isPublic, boolean acceptsBytes,
+        boolean prefersTask) {
+
+    /** A call answered when the action is done. */
+    public ApiCall(HttpMethod method, String uri, byte[] body, boolean isPublic, boolean acceptsBytes) {
+        this(method, uri, body, isPublic, acceptsBytes, false);
+    }
 }

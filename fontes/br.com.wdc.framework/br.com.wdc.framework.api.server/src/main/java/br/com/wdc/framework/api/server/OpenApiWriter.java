@@ -36,6 +36,7 @@ import io.swagger.v3.oas.models.media.NumberSchema;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.parameters.PathParameter;
 import io.swagger.v3.oas.models.parameters.QueryParameter;
@@ -105,6 +106,16 @@ public final class OpenApiWriter {
             item.operation(PathItem.HttpMethod.valueOf(contract.method().name()),
                     operationOf(contract, subject, schemas));
         }
+        var taskSchemas = new ArrayList<String>();
+        for (var contract : ordered) {
+            if (contract.progress() != null) {
+                taskSchemas.add(contract.actionName() + "Task");
+            }
+        }
+        if (!taskSchemas.isEmpty()) {
+            paths.put(Api.TASKS_ROUTE + "/{task}", tasksPath(taskSchemas));
+            tags.putIfAbsent(TASKS_TAG, new Tag().name(TASKS_TAG));
+        }
         schemas.forEach(components::addSchemas);
 
         var api = new OpenAPI()
@@ -143,6 +154,13 @@ public final class OpenApiWriter {
                 operation.addParametersItem(parameterOf(new QueryParameter(), param));
             }
         }
+        if (contract.progress() != null) {
+            operation.addParametersItem(new HeaderParameter()
+                    .name(Api.PREFER_HEADER)
+                    .description("`" + Api.RESPOND_ASYNC + "` answers at once, `202`, with a task to follow at "
+                            + "`Location`: its reports while it runs, then this answer")
+                    .schema(new StringSchema()._enum(List.of(Api.RESPOND_ASYNC))));
+        }
         if (contract.body() != null) {
             var body = contract.body();
             operation.requestBody(new RequestBody()
@@ -171,6 +189,27 @@ public final class OpenApiWriter {
                     .content(new Content().addMediaType(JSON, new MediaType()
                             .schema(schemaOf(answer.type(), schemas)))));
         }
+        if (contract.progress() != null) {
+            var name = contract.actionName() + "Task";
+            var progress = contract.progress();
+            schemas.put(name, new ObjectSchema()
+                    .description("A task of " + contract.actionName() + ": its id, and its last report")
+                    .addProperty("task", new StringSchema().description("The task's id"))
+                    .addProperty("progress", new Schema<>()
+                            .nullable(true)
+                            .description(blankToNull(progress.doc()) == null ? "The last report; null for none yet"
+                                    : progress.doc() + "; null for none yet")
+                            .allOf(List.of(schemaOf(progress.type(), schemas))))
+                    .required(List.of("task", "progress")));
+            responses.addApiResponse("202", new ApiResponse()
+                    .description("Asked with `" + Api.PREFER_HEADER + ": " + Api.RESPOND_ASYNC
+                            + "`: the task to follow")
+                    .addHeaderObject("Location", new Header()
+                            .description("Where the task is followed")
+                            .schema(new StringSchema()))
+                    .content(new Content().addMediaType(JSON, new MediaType()
+                            .schema(new Schema<>().$ref(name)))));
+        }
         failuresOf(contract).forEach((status, errors) -> responses.addApiResponse(Integer.toString(status),
                 new ApiResponse()
                         .description(describe(errors))
@@ -182,6 +221,61 @@ public final class OpenApiWriter {
             operation.addSecurityItem(new SecurityRequirement().addList(BEARER));
         }
         return operation;
+    }
+
+    private static final String TASKS_TAG = "task";
+
+    /** {@code /tasks/{task}}: following the task of an action that reports, and saying it is no longer wanted. */
+    private static PathItem tasksPath(List<String> taskSchemas) {
+        var id = new PathParameter()
+                .name("task")
+                .description("The task's id, from the answer that started it")
+                .required(true)
+                .schema(new StringSchema());
+        var running = new ArrayList<Schema>();
+        for (var name : taskSchemas) {
+            running.add(new Schema<>().$ref(name));
+        }
+        var notFound = new ApiResponse()
+                .description("No such task of the caller's (or no longer kept): " + Api.Error.NOT_FOUND.code())
+                .content(new Content().addMediaType(JSON, new MediaType()
+                        .schema(new Schema<>().$ref(ERROR_BODY))));
+        var expired = new ApiResponse()
+                .description(Api.Error.SESSION_EXPIRED.code())
+                .content(new Content().addMediaType(JSON, new MediaType()
+                        .schema(new Schema<>().$ref(ERROR_BODY))));
+        var follow = new Operation()
+                .operationId("TaskFollow")
+                .addTagsItem(TASKS_TAG)
+                .summary("Follows a task")
+                .description("While it runs, `202` with its last report; once done, the answer of its action, as it "
+                        + "would have come without `" + Api.PREFER_HEADER + "`, kept for "
+                        + ApiTasks.KEPT.toMinutes() + " minutes")
+                .addParametersItem(id)
+                .responses(new ApiResponses()
+                        .addApiResponse("202", new ApiResponse()
+                                .description("Still running")
+                                .content(new Content().addMediaType(JSON, new MediaType()
+                                        .schema(new Schema<>().oneOf(running)))))
+                        .addApiResponse("401", expired)
+                        .addApiResponse("404", notFound))
+                // the task of a public action is its client's: no token
+                .addSecurityItem(new SecurityRequirement().addList(BEARER))
+                .addSecurityItem(new SecurityRequirement());
+        var stop = new Operation()
+                .operationId("TaskStop")
+                .addTagsItem(TASKS_TAG)
+                .summary("Says a task is no longer wanted")
+                .description("Its action is told it is no longer wanted, and may stop; a task already done is dropped")
+                .addParametersItem(id)
+                .responses(new ApiResponses()
+                        .addApiResponse("204", new ApiResponse().description("Done; no answer"))
+                        .addApiResponse("401", expired)
+                        .addApiResponse("404", notFound))
+                // the task of a public action is its client's: no token
+                .addSecurityItem(new SecurityRequirement().addList(BEARER))
+                .addSecurityItem(new SecurityRequirement());
+        return new PathItem().get(follow).delete(stop);
     }
 
     private static Parameter parameterOf(Parameter parameter, ActionParam<?> param) {

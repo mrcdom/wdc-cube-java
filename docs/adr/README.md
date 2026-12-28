@@ -121,5 +121,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0113](0113-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
 | [0114](0114-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted |
 | [0115](0115-an-addresss-parameters-come-in-the-order-of-the-path.md) | An address's parameters come in the order of the path | Accepted |
+| [0116](0116-a-long-action-reports-how-far-it-got-to-its-caller.md) | A long action reports how far it got to its caller | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

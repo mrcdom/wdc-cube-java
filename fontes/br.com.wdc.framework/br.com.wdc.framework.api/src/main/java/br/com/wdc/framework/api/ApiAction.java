@@ -29,4 +29,18 @@ public interface ApiAction<O> {
     /** How the action goes over REST: the {@code CONTRACT} of its class. */
     ActionContract<?, ?, O> contract();
 
+    /**
+     * An action whose implementation reports how far it got while it runs: a value of type {@code P}, which its
+     * contract declares ({@code reports(codec, type, doc)}). The implementation reports through
+     * {@code context.progress(action)}; a caller that wants the reports runs it with
+     * {@link ActionRunner#run(Reporting, br.com.wdc.framework.commons.concurrent.ProgressSink)}: in the server's
+     * process they come as the implementation gives them, over REST as a task the runner follows. Run with
+     * {@link ActionRunner#run(ApiAction)}, it answers as any action does, and its reports go nowhere.
+     *
+     * @param <O> the action's {@code Outcome}
+     * @param <P> what the implementation reports
+     */
+    interface Reporting<O, P> extends ApiAction<O> {
+    }
+
 }

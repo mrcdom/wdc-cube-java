@@ -1,6 +1,7 @@
 package br.com.wdc.framework.api.server;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -8,6 +9,7 @@ import java.util.function.Supplier;
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.domain.exception.AccessDeniedException;
@@ -130,6 +132,17 @@ public final class ApiInvoker {
      */
     public Answer invoke(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
             String clientAddress, ClientLocale told) {
+        return invoke(contract, action, caller, clientAddress, told, ProgressSink.none());
+    }
+
+    /**
+     * Runs the action, handing what its implementation reports to {@code progress}
+     * ({@link ApiContext#progress(br.com.wdc.framework.api.ApiAction.Reporting)}).
+     *
+     * @see #invoke(ActionContract, Object, SecurityContext, String, ClientLocale)
+     */
+    public Answer invoke(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
+            String clientAddress, ClientLocale told, ProgressSink<Object> progress) {
         if (caller == null && !contract.isPublic()) {
             throw new ApiException(Api.Error.SESSION_EXPIRED);
         }
@@ -137,7 +150,9 @@ public final class ApiInvoker {
         if (implementation == null) {
             throw new IllegalStateException(contract + " has no implementation");
         }
-        var context = new ApiContext(contract.isPublic() ? null : caller, clientAddress, locales, told);
+        var resolved = locales.resolve(told);
+        var context = new ApiContext(contract.isPublic() ? null : caller, clientAddress, resolved,
+                locales.clockOf(resolved), new LinkedHashMap<>(), progress);
         var started = System.nanoTime();
         try {
             Object body;

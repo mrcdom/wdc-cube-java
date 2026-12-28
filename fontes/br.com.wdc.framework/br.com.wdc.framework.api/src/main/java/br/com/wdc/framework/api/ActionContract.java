@@ -57,6 +57,7 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
     private final List<ApiError> errors;
     private final List<ActionParam<?>> params = new ArrayList<>();
     private ActionBody<?> body;
+    private ActionProgress<?> progress;
     private boolean isPublic;
     private boolean keepsAnswer = true;
     private String description;
@@ -119,6 +120,19 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
         }
         var declared = new ActionBody<>(codec, ApiType.of(type), doc);
         body = declared;
+        return declared;
+    }
+
+    /**
+     * What the action reports while it runs: one JSON value of {@code type} per report. Declared by an action that is
+     * {@link ApiAction.Reporting}, of the same type; once.
+     */
+    protected final <P> ActionProgress<P> reports(JsonCodec<P> codec, Class<P> type, String doc) {
+        if (progress != null) {
+            throw new IllegalStateException(this + " reports already");
+        }
+        var declared = new ActionProgress<>(codec, ApiType.of(type), doc);
+        progress = declared;
         return declared;
     }
 
@@ -215,6 +229,14 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
     /** The body; {@code null} when the action has none. */
     public final ActionBody<?> body() {
         return body;
+    }
+
+    /**
+     * What it reports while it runs; {@code null} when it reports nothing. Over REST, a request that prefers an
+     * answer later ({@code Prefer: respond-async}) is then answered with a task that carries the reports.
+     */
+    public final ActionProgress<?> progress() {
+        return progress;
     }
 
     /** Whether it runs without a session. */

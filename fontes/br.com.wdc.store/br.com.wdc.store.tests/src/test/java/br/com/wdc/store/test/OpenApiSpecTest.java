@@ -17,6 +17,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import br.com.wdc.framework.api.ActionContract;
+import br.com.wdc.framework.api.Api;
 import br.com.wdc.store.api.StoreApi;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.framework.codegen.GenerateOpenApi;
@@ -96,6 +97,14 @@ public class OpenApiSpecTest {
             if (item.has("servers")) {
                 // outside the API: the products' image route, which is no action
                 assertEquals("/image/product/{productId}.png", path.getKey());
+                continue;
+            }
+            if (path.getKey().equals(Api.TASKS_ROUTE + "/{task}")) {
+                // the tasks of the actions that report, which are no action
+                assertTrue("there is an action that reports", models.stream()
+                        .anyMatch(model -> model.progress() != null));
+                assertEquals("TaskFollow", item.getAsJsonObject("get").get("operationId").getAsString());
+                assertEquals("TaskStop", item.getAsJsonObject("delete").get("operationId").getAsString());
                 continue;
             }
             operations += item.size();

@@ -124,6 +124,7 @@ abstract final class MessageKeys {
   static const String productChangePrice = 'product.changePrice';
   static const String productChangePriceQuestion = 'product.changePriceQuestion';
   static const String productImageChanged = 'product.imageChanged';
+  static const String productImageChecking = 'product.imageChecking';
   static const String productImageReading = 'product.imageReading';
   static const String productImageSaving = 'product.imageSaving';
   static const String productNewPrice = 'product.newPrice';
@@ -266,6 +267,7 @@ const Map<String, Map<String, String>> _texts = {
     'product.changePrice': 'Change price',
     'product.changePriceQuestion': 'Change the price of {product} from {from} to {to}?',
     'product.imageChanged': 'The image of {product} was replaced.',
+    'product.imageChecking': 'Checking the image...',
     'product.imageReading': 'Reading the image...',
     'product.imageSaving': 'Saving the image...',
     'product.newPrice': 'New price',
@@ -406,6 +408,7 @@ const Map<String, Map<String, String>> _texts = {
     'product.changePrice': 'Alterar preço',
     'product.changePriceQuestion': 'Mudar o preço de {product} de {from} para {to}?',
     'product.imageChanged': 'A imagem de {product} foi trocada.',
+    'product.imageChecking': 'Conferindo a imagem...',
     'product.imageReading': 'Lendo a imagem...',
     'product.imageSaving': 'Salvando a imagem...',
     'product.newPrice': 'Novo preço',

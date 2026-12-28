@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube;
 
+import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.function.ThrowingConsumer;
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
 
@@ -171,11 +172,13 @@ public final class Delivery<T> {
 
     /**
      * Where a call reports how far it got. A report is applied in a turn of the actions, guarded as the answer is;
-     * reports that come before their turn are merged, the newest wins. Safe to use from any thread.
+     * reports that come before their turn are merged, the newest wins. Safe to use from any thread. It is a
+     * {@link ProgressSink}: the call hands it to an action that reports ({@code actions().run(action, progress)}), and
+     * the action's reports come here; {@link ProgressSink#from} turns them into what the presenter shows.
      *
      * @param <P> what the call reports
      */
-    public static final class Progress<P> {
+    public static final class Progress<P> implements ProgressSink<P> {
 
         private final Delivery<?> delivery;
         private final long token;
@@ -192,6 +195,7 @@ public final class Delivery<T> {
          * Whether the answer is still wanted: {@code false} once a later start, {@link Delivery#cancel()} or the
          * presenter's release made it stale. A long call checks it and stops early.
          */
+        @Override
         public boolean wanted() {
             return this.delivery.wanted(this.token);
         }
@@ -199,6 +203,7 @@ public final class Delivery<T> {
         /**
          * Reports {@code value}; it replaces a report not yet applied. Nothing is reported once the call is not wanted.
          */
+        @Override
         public void report(P value) {
             if (!this.wanted()) {
                 return;
