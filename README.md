@@ -58,7 +58,7 @@ graph TD
         SEC["Actions · RBAC<br/><small>SCRAM + JWT + authorization per action</small>"]
         PER["Persistence<br/><small>Repositories + jOOQ (type-safe SQL)</small>"]
         DOM["Domain<br/><small>Models + Contracts + Config</small>"]
-        DB[("H2 Database")]
+        DB[("Relational database<br/><small>through jOOQ</small>")]
     end
 
     R --> P
@@ -104,7 +104,7 @@ graph TD
 
     subgraph Store["br.com.wdc.store"]
         domain["domain<br/><small>Models, repositories, criteria</small>"]
-        persistence["persistence<br/><small>H2 + jOOQ + generated classes</small>"]
+        persistence["persistence<br/><small>jOOQ + generated classes</small>"]
         api["api<br/><small>The actions: contract, codecs, OpenAPI annotations</small>"]
         apiImpl["api.impl<br/><small>The actions' implementations (server)</small>"]
         presentation["presentation<br/><small>Presenters, Scopes, navigation</small>"]
@@ -155,7 +155,7 @@ graph TD
 | Module | Description |
 |--------|-----------|
 | **domain** | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the fluent entity, its `Criterion`-based criteria and its repository interface (entities and criteria stay on the server, so they have no codec); `Role` (the list of roles), `StoreConfig`, `StoreTransactions` |
-| **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the H2 schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring. Server-only: nothing outside the server reaches the repositories |
+| **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring. Server-only: nothing outside the server reaches the repositories |
 | **api** | The actions the presenters take, a package per subject (`product`, `purchase`): each one an immutable class with its request fields and a static `CONTRACT` (method, route, parameters, answer, errors), run by the application's runner (`app.actions().run(action)`); the records it answers with their codecs (nested in the action, or in the subject's `XxxStructs` when several actions share them), and an error enum per subject (`ProductStructs.Error`, `PurchaseStructs.Error`). The session actions are the framework's (`api.session`) |
 | **api.impl** | One implementation per action (`XxxImpl`), registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: it decides who may do what for its use and reaches the repositories directly; the per-address limit of the sign-in actions |
 | **design** | The design tokens (W3C `tokens.json`): the palette, spacing, radii and type, generated for every view technology (`GenerateDesignTokens`) — [ADR 0027](docs/adr/0027-design-tokens.md) |
@@ -433,7 +433,7 @@ A configured `jwt.secret` is the one used; one shorter than 32 bytes, or the exa
 | Servlet Container | Jetty | 12 |
 | Desktop UI (native) | Eclipse SWT (Cocoa macOS aarch64) | 3.136.0 |
 | Mobile/Desktop/Web | Flutter + Dart | 3.x |
-| Database | H2 | 2.6.260 |
+| Database (the demo runs on either) | H2 / PostgreSQL | 2.6.260 / 18 (JDBC 42.7.15) |
 | Data access | jOOQ | 3.21.10 |
 | Serialization | Gson | 2.15.0 |
 | Logging | SLF4J + Logback | 2.0.20 / 1.6.10 |
