@@ -67,7 +67,7 @@ Each subdirectory of the work directory's `frontend/` (filled by `./work/bin/bui
 A before-handler redirects a request at `/<context>/...` to `/<context>/index.html` when its path is not a static file (judged by the extension), does not contain `/api/` and does not start with `/ws/`, `/health`, `/dispatcher`, `/web-cache/` or `/__dev/`.
 
 ### Sessions
-The application sessions of the remote frontends are managed by `remote.host`. Their limits come from the `[server]` section of `application.toml`: `maxSessions` (concurrent sessions) and `sessionTtlSeconds` (how long an authenticated session survives a WebSocket disconnect). Any other session, or every one when `sessionTtlSeconds = 0`, waits 30 s for its client after a disconnect.
+The application sessions of the remote frontends are managed by `remote.host`. Their limits come from the `[server]` section of `application.toml`: `maxSessions` (concurrent sessions), `sessionTtlSeconds` (how long an authenticated session survives a WebSocket disconnect), `sessionsPerAddress` and `sessionInitsPerMinute` (one client address's share: 50 live sessions and 60 inits a minute by default, `0` for none), and `requireTls` (refuse a socket upgrade that did not come over TLS; off by default, on in production). An upgrade whose `Origin` names neither the page's own host nor one the CORS settings allow is refused. Any other session, or every one when `sessionTtlSeconds = 0`, waits 30 s for its client after a disconnect.
 
 ### Several instances
 

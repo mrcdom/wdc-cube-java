@@ -82,11 +82,11 @@ class RemoteHostileInputProperties {
 
         var listener = new RemoteChannelListener();
         var ws = HTTP.newWebSocketBuilder()
-                .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
+                .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + RemoteAppSecurity.routeOf(appId)), listener)
                 .join();
         try {
             var pair = ChannelCrypto.newKeyPair();
-            ws.sendText("{\"requestId\":-1,\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
+            ws.sendText("{\"requestId\":-1,\"protocol\":3,\"appId\":\"" + appId + "\",\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
                     + "\"}", true).join();
             var serverKey = JsonParser.parseString(listener.next()).getAsJsonObject().get("serverKey").getAsString();
             var key = ChannelCrypto.deriveKey(pair.getPrivate(), ChannelCrypto.decodePublicKey(serverKey), appId);
@@ -254,7 +254,7 @@ class RemoteHostileInputProperties {
     static Arbitrary<String> structuredWithExtras() {
         var extras = Arbitraries.of("", "\"ping\":true", "\"ping\":\"yes\"", "\"storage\":{\"session\":1}",
                 "\"storage\":\"x\"", "\"storage\":{\"persistent\":{\"cart\":\"\\ud800\"}}",
-                "\"protocol\":3");
+                "\"protocol\":4");
         return Combinators.combine(structured(), extras)
                 .as((s, extra) -> extra.isEmpty() ? s
                         : s.equals("{}") ? "{" + extra + "}" : s.substring(0, s.length() - 1) + "," + extra + "}");

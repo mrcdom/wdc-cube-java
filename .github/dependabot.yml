@@ -1,0 +1,10 @@
+# Proposes, once a week, the newer releases of the actions the CI pins by commit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

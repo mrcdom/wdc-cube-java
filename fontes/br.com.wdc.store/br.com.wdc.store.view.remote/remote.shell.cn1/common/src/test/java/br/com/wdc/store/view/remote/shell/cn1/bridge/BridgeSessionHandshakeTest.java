@@ -27,16 +27,16 @@ class BridgeSessionHandshakeTest {
 
     @Test
     void theKeyTheVersionAndTheLastRequest_answerTheHello() {
-        assertTrue(BridgeSession.answersHandshake(answer(-1, 2, "MFkwEw")));
-        assertTrue(BridgeSession.answersHandshake(answer(7.0, 2.0, "MFkwEw")));
+        assertTrue(BridgeSession.answersHandshake(answer(-1, 3, "MFkwEw")));
+        assertTrue(BridgeSession.answersHandshake(answer(7.0, 3.0, "MFkwEw")));
     }
 
     @Test
     void aMessageWithoutOneOfThem_answersNoHello() {
-        assertFalse(BridgeSession.answersHandshake(answer(-1, 2, null)));
-        assertFalse(BridgeSession.answersHandshake(answer(-1, 2, "")));
-        assertFalse(BridgeSession.answersHandshake(answer(-1, 1, "MFkwEw")));
-        assertFalse(BridgeSession.answersHandshake(answer(null, 2, "MFkwEw")));
+        assertFalse(BridgeSession.answersHandshake(answer(-1, 3, null)));
+        assertFalse(BridgeSession.answersHandshake(answer(-1, 3, "")));
+        assertFalse(BridgeSession.answersHandshake(answer(-1, 2, "MFkwEw")));
+        assertFalse(BridgeSession.answersHandshake(answer(null, 3, "MFkwEw")));
         assertFalse(BridgeSession.answersHandshake(answer(-1, null, "MFkwEw")));
     }
 }

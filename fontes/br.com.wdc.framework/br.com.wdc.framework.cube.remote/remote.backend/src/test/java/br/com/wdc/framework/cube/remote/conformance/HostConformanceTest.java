@@ -89,7 +89,7 @@ public class HostConformanceTest {
         var dispatcher = new RemoteDispatcher(registry);
         var appId = security.newSessionId();
         var connection = new FakeConnection();
-        dispatcher.connected(appId, connection);
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), connection);
 
         var matcher = new FixtureMatcher();
         var steps = fixture.getAsJsonArray("steps");
@@ -100,10 +100,10 @@ public class HostConformanceTest {
                 int closesBefore = connection.closes.size();
                 JsonObject fetched = null;
                 if (step.has("send")) {
-                    var message = withClientKey(matcher.substitute(step.get("send")));
-                    dispatcher.received(appId, connection, message.toString());
+                    var message = withClientKey(matcher.substitute(step.get("send")), appId);
+                    dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, message.toString());
                 } else if (step.has("sendBinary")) {
-                    dispatcher.receivedBinary(appId, connection,
+                    dispatcher.receivedBinary(RemoteAppSecurity.routeOf(appId), connection,
                             frameOf(matcher.substitute(step.get("sendBinary")).getAsJsonObject()));
                 } else if (step.has("fetch")) {
                     fetched = fetch(registry.get(appId), matcher.substitute(step.get("fetch")).getAsString());
@@ -229,9 +229,15 @@ public class HostConformanceTest {
         }
     }
 
-    /** {@code "$clientKey"}: a new P-256 public key, as a client makes one for its handshake. */
-    static JsonElement withClientKey(JsonElement message) {
+    /**
+     * {@code "$clientKey"}: a new P-256 public key, as a client makes one for its handshake; {@code "$appId"}: the
+     * session id the socket proves its session with.
+     */
+    static JsonElement withClientKey(JsonElement message, String appId) {
         var obj = message.getAsJsonObject();
+        if (obj.has("appId") && "$appId".equals(obj.get("appId").getAsString())) {
+            obj.addProperty("appId", appId);
+        }
         if (obj.has("clientKey") && "$clientKey".equals(obj.get("clientKey").getAsString())) {
             try {
                 var generator = KeyPairGenerator.getInstance("EC");

@@ -36,6 +36,9 @@ port = 8080
 devMode = false
 $cors
 $proxies
+sessionsPerAddress = ${STORE_SESSIONS_PER_ADDRESS:-50}
+sessionInitsPerMinute = ${STORE_SESSION_INITS_PER_MINUTE:-60}
+requireTls = ${STORE_REQUIRE_TLS:-false}
 
 [security]
 jwt.secret = "$STORE_JWT_SECRET"

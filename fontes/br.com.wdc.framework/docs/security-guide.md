@@ -261,7 +261,7 @@ In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, t
 
 - **Keep the scope to what the screen shows.** Everything in a scope reaches the client; mask on the server what the screen shows masked.
 
-- **Deploy with production keys and TLS.** The protocol's own encryption covers only sensitive values: serve everything over HTTPS/WSS, and set your own secrets — the key that signs the session ids and addresses (which the WDC Store derives from its JWT secret), and the JWT secret.
+- **Deploy with production keys and TLS.** The protocol's own encryption covers only sensitive values, and its key agreement does not authenticate the server, so it guards only against a passive observer: serve everything over HTTPS/WSS, turn `requireTls` on (`RemoteHostModule.withTlsRequired`), and set your own secrets — the key that signs the session ids and addresses (which the WDC Store derives from its JWT secret), and the JWT secret.
 
 ---
 

@@ -36,7 +36,8 @@ class RequestQueueTest {
     @Test
     void aNewPageSaysSoAndItsStartGoesAfterTheAnswer() {
         long start = queue.add(BROWSER, -1, path("/"));
-        Map<String, Object> hello = queue.hello("/", "key", 2);
+        Map<String, Object> hello = queue.hello("route.sig", "/", "key", 3);
+        assertEquals("route.sig", hello.get("appId"));
         assertEquals(-1L, hello.get("requestId"));
         assertEquals(Boolean.TRUE, hello.get("newPage"));
         assertFalse(hello.containsKey("ping"));
@@ -60,7 +61,7 @@ class RequestQueueTest {
         assertEquals(fire, idOf(queue.next()));
 
         // the socket dropped: the next handshake says the last request answered, and that the page is not new
-        Map<String, Object> hello = queue.hello("/", "key", 2);
+        Map<String, Object> hello = queue.hello("route.sig", "/", "key", 3);
         assertEquals(start, ((Number) hello.get("requestId")).longValue());
         assertEquals(Boolean.FALSE, hello.get("newPage"));
 
@@ -82,14 +83,14 @@ class RequestQueueTest {
     void aDropBeforeAnyAnswerTakesTheHostsWord() {
         long start = queue.add(BROWSER, -1, path("/"));
         // a socket that drops before the handshake's answer: the page is still new
-        assertEquals(Boolean.TRUE, queue.hello("/", "key", 2).get("newPage"));
+        assertEquals(Boolean.TRUE, queue.hello("route.sig", "/", "key", 3).get("newPage"));
         queue.handshakeAnswered(-1);
         queue.next();
         long fire = queue.add(VIEW, 1, null);
         queue.next();
 
         // dropped before any answer: -1, though not a new page; the host ran both
-        Map<String, Object> hello = queue.hello("/", "key", 2);
+        Map<String, Object> hello = queue.hello("route.sig", "/", "key", 3);
         assertEquals(-1L, hello.get("requestId"));
         assertEquals(Boolean.FALSE, hello.get("newPage"));
         queue.handshakeAnswered(fire);
@@ -113,7 +114,7 @@ class RequestQueueTest {
         queue.add(BROWSER, -1, path("/"));
         queue.handshakeAnswered(7);
         queue.reset();
-        assertEquals(Boolean.TRUE, queue.hello("/", "key", 2).get("newPage"));
+        assertEquals(Boolean.TRUE, queue.hello("route.sig", "/", "key", 3).get("newPage"));
         assertEquals(0L, queue.add(BROWSER, -1, path("/")));
     }
 }

@@ -19,7 +19,7 @@ import 'scope_coordinator.dart';
 /// host's messages, and tracking the "submitting" state.
 ///
 /// On each connection the first message is the handshake
-/// `{"requestId", "newPage", "path", "clientKey", "protocol": 2}`;
+/// `{"requestId", "newPage", "path", "clientKey", "appId", "protocol": 3}`;
 /// nothing else goes out before the host answers it with its `serverKey`.
 /// Right after the answer the first message goes: the requests that waited,
 /// or a keep-alive when none did, with what the client keeps (`storage`).
@@ -243,6 +243,7 @@ class FlushRequestContext {
               'newPage': !_pageAnswered,
               'path': app.path,
               'clientKey': clientKey,
+              'appId': app.id,
               'protocol': DataSecurity.protocol,
             }),
           );

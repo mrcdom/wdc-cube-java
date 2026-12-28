@@ -26,7 +26,7 @@ return Javalin.create(config -> {
 });
 ```
 
-Every REST request and every WebSocket message (`DispatcherController`, `/dispatcher/{appId}`) is handled on a virtual thread. A submit is processed on that thread: it dispatches the event to the scope's skeleton, runs the presenter's action (and the repository calls it makes), and writes the response with the dirty states. The connection itself is kept alive by Javalin's automatic WebSocket pings, enabled per session in `DispatcherController` (`ctx.enableAutomaticPings(15, TimeUnit.SECONDS)`).
+Every REST request and every WebSocket message (`DispatcherController`, `/dispatcher/{route}`) is handled on a virtual thread. A submit is processed on that thread: it dispatches the event to the scope's skeleton, runs the presenter's action (and the repository calls it makes), and writes the response with the dirty states. The connection itself is kept alive by Javalin's automatic WebSocket pings, enabled per session in `DispatcherController` (`ctx.enableAutomaticPings(15, TimeUnit.SECONDS)`).
 
 ### 2. Background work — `BusinessContext` and the scheduler
 

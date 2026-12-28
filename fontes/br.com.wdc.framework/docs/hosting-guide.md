@@ -460,14 +460,18 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 `RemoteHostModule` (`remote.backend.javalin`) registers the routes: the WebSocket dispatcher, the session init, the headers of each `index.html` and the downloads. The routes are added while Javalin is configured; the background work starts once the server is built:
 
 ```java
-public static void configure(JavalinConfig config, TrustedProxies proxies) {
+public static void configure(JavalinConfig config, TrustedProxies proxies, Predicate<String> allowedOrigins) {
     var appConfig = StoreConfig.getConfig();
     // the key that signs session ids and addresses: derived from the JWT secret, the same on every instance
     var security = RemoteAppSecurity.withKey(RemoteSigningKey.from(StoreConfig.getJwtSecret()));
     var hosting = StoreApplicationImpl.initialize(security)
-            .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1));
+            .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
+            .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
+                    appConfig.getInt("server.sessionInitsPerMinute", 60));
     var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getFrontendDir(), "remote.");
-    module = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths);
+    module = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths)
+            .withAllowedOrigins(allowedOrigins)          // besides the page's own host
+            .withTlsRequired(appConfig.getBoolean("server.requireTls", false));
     module.configure(config);
 }
 
@@ -482,6 +486,11 @@ The signing key is `RemoteSigningKey.from(secret, label)` of `remote.backend`: 3
 |---|---|
 | `[server] maxSessions` | sessions at once; beyond it, `503` on session init and close code `4003` on the socket; `-1` or absent for no limit |
 | `[server] sessionTtlSeconds` | how long a signed-in session waits for its client; `-1` or absent for the default (180 s); `0` releases at disconnect |
+| `[server] sessionsPerAddress` | live sessions of one client address (the one `TrustedProxies` resolves); beyond it, close code `4003` for that address only; default 50, `0` for no limit |
+| `[server] sessionInitsPerMinute` | session inits of one client address per minute; beyond it, `429` with `Retry-After`; default 60, `0` for no limit |
+| `[server] requireTls` | refuse (`403`) a socket upgrade that did not come over TLS (an `https` scheme, or `X-Forwarded-Proto: https` from a trusted proxy); a loopback client always passes; default `false`, turn it on in production |
+
+Before every upgrade the module also checks the `Origin` header: one that names neither the request's own host nor an origin `withAllowedOrigins` accepts is refused with `403`, so a page of another site cannot open a session's socket in the user's browser. A client that sends no `Origin` (desktop, mobile) passes. The socket's path carries only the session id's route; the id itself goes in the handshake, so no log of a proxy records it. A socket that sends no handshake within 10 s is closed (`1008`).
 
 ### Telling every session
 
@@ -576,7 +585,7 @@ One instance needs nothing more. For several, read [Running several instances](.
 - **Shared:** the database (sessions, challenges and failed sign-ins live there) and the configuration, with the same `[security] jwt.secret` everywhere.
 - **Kept per instance:** the remote view sessions, the answers of writes, the tasks, the copies of user sessions.
 - **The mesh:** with `[cluster] peers`, the instances tell each other the sessions renewed or ended, the users whose sessions ended, the images changed and the remote sessions that moved. It hands the sign-in its `SessionEvents` (`cluster.sessionEvents()`).
-- **Routing:** a tab's socket stays on one instance (hash on the session id in the path); an API client stays on one instance (hash on its `Authorization` header).
+- **Routing:** a tab's socket stays on one instance (hash on the session's route in the path); an API client stays on one instance (hash on its `Authorization` header).
 
 ---
 

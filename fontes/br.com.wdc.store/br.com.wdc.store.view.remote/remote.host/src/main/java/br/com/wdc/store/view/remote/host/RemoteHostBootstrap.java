@@ -1,5 +1,7 @@
 package br.com.wdc.store.view.remote.host;
 
+import java.util.function.Predicate;
+
 import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
@@ -17,7 +19,7 @@ import io.javalin.config.JavalinConfig;
  * Usage in the backend:
  * <pre>
  * // During server configuration:
- * RemoteHostBootstrap.configure(javalinConfig, trustedProxies);
+ * RemoteHostBootstrap.configure(javalinConfig, trustedProxies, allowedOrigins);
  *
  * // During business context startup, until cleanUp runs:
  * RemoteHostBootstrap.start(scheduler, cleanUp);
@@ -66,16 +68,25 @@ public final class RemoteHostBootstrap {
      * Registers all remote.host routes on the given Javalin configuration.
      * Context paths are discovered from the work directory's {@code frontend/}.
      *
-     * @param proxies the proxies in front whose {@code X-Real-IP} names a socket's client
+     * The limits come from {@code [server]}: {@code maxSessions} and {@code sessionTtlSeconds}; per client address,
+     * {@code sessionsPerAddress} (default 50) sessions alive and {@code sessionInitsPerMinute} (default 60) session ids
+     * a minute; and {@code requireTls} (default {@code false}), which a host in production turns on.
+     *
+     * @param proxies        the proxies in front whose {@code X-Real-IP} names a socket's client
+     * @param allowedOrigins the origins of other sites whose pages may open a socket (a page of this host always may)
      */
-    public static void configure(JavalinConfig config, TrustedProxies proxies) {
+    public static void configure(JavalinConfig config, TrustedProxies proxies, Predicate<String> allowedOrigins) {
         var appConfig = StoreConfig.getConfig();
         // The key that signs session ids and addresses: derived from the JWT secret, the same on every instance
         var security = RemoteAppSecurity.withKey(RemoteSigningKey.from(StoreConfig.getJwtSecret()));
         var hosting = StoreApplicationImpl.initialize(security)
-                .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1));
+                .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
+                .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
+                        appConfig.getInt("server.sessionInitsPerMinute", 60));
         var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getFrontendDir(), "remote.");
-        module = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths);
+        module = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths)
+                .withAllowedOrigins(allowedOrigins)
+                .withTlsRequired(appConfig.getBoolean("server.requireTls", false));
         module.configure(config);
     }
 }

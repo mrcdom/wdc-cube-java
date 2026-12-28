@@ -133,7 +133,8 @@ public class DispatcherControllerTest {
         var init = http.send(HttpRequest.newBuilder(URI.create(base + "/api/session/init")).build(),
                 HttpResponse.BodyHandlers.ofString());
         var appId = JsonParser.parseString(init.body()).getAsJsonObject().get("appId").getAsString();
-        var socketUri = URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + appId);
+        var route = RemoteAppSecurity.routeOf(appId);
+        var socketUri = URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + route);
 
         var matcher = new FixtureMatcher();
         Listener listener = null;
@@ -148,13 +149,13 @@ public class DispatcherControllerTest {
                 }
                 JsonObject fetched = null;
                 if (step.has("send")) {
-                    var message = withClientKey(matcher.substitute(step.get("send")));
+                    var message = withClientKey(matcher.substitute(step.get("send")), appId);
                     ws.sendText(message.toString(), true).join();
                 } else if (step.has("sendBinary")) {
                     ws.sendBinary(HostConformanceTest.frameOf(matcher.substitute(step.get("sendBinary"))
                             .getAsJsonObject()), true).join();
                 } else if (step.has("fetch")) {
-                    fetched = fetch(http, base + "/dispatcher/" + appId + "/"
+                    fetched = fetch(http, base + "/dispatcher/" + route + "/"
                             + matcher.substitute(step.get("fetch")).getAsString());
                 }
                 try {
@@ -224,9 +225,12 @@ public class DispatcherControllerTest {
         return out;
     }
 
-    /** {@code "$clientKey"}: the public key of a new P-256 key pair. */
-    private static JsonElement withClientKey(JsonElement message) {
+    /** {@code "$clientKey"}: the public key of a new P-256 key pair; {@code "$appId"}: the session's id. */
+    private static JsonElement withClientKey(JsonElement message, String appId) {
         var obj = message.getAsJsonObject();
+        if (obj.has("appId") && "$appId".equals(obj.get("appId").getAsString())) {
+            obj.addProperty("appId", appId);
+        }
         if (obj.has("clientKey") && "$clientKey".equals(obj.get("clientKey").getAsString())) {
             obj.addProperty("clientKey", ChannelCrypto.encodePublicKey(ChannelCrypto.newKeyPair().getPublic()));
         }

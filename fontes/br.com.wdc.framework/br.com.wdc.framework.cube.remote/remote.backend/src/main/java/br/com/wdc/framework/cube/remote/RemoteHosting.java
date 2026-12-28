@@ -81,6 +81,21 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
         return this;
     }
 
+    /**
+     * The limits of one client address, as configuration gives them: at most {@code sessionsPerAddress} sessions alive at
+     * once, and {@code sessionInitsPerMinute} session ids a minute ({@code <= 0}: no limit, each). A client that loops
+     * asking for ids and opening sockets then fills its own share, not the host.
+     */
+    public RemoteHosting<A> withAddressLimits(int sessionsPerAddress, int sessionInitsPerMinute) {
+        this.registry.setSessionsPerAddress(sessionsPerAddress);
+        this.registry.setSessionInitsPerMinute(sessionInitsPerMinute);
+        if (sessionsPerAddress > 0 || sessionInitsPerMinute > 0) {
+            LOG.info("Limits per client address: sessionsPerAddress={}, sessionInitsPerMinute={}", sessionsPerAddress,
+                    sessionInitsPerMinute);
+        }
+        return this;
+    }
+
     /** Runs {@code made} for each application made, once it started and before the registry has it. */
     public RemoteHosting<A> whenMade(Consumer<A> made) {
         this.made = Objects.requireNonNull(made, "made");

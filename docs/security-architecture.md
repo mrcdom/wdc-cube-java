@@ -206,8 +206,10 @@ Between a remote shell and the host (full specification: [bridge-skeleton-protoc
 
 | Mechanism | What it gives |
 |-----------|---------------|
-| **Signed session id** (`appId`, §3) | HMAC-SHA256 with a key only the server has; a client cannot forge a session id, and a forged one closes the socket |
-| **Handshake** (§6) | Each connection agrees on its own AES-256 key: ephemeral ECDH P-256, then HKDF-SHA256 salted with the session id. No long-lived ciphering key exists, so a recorded connection cannot be deciphered later |
+| **Signed session id** (`appId`, §3) | HMAC-SHA256 with a key only the server has; a client cannot forge a session id, and a forged one closes the socket. The id goes in the handshake; the socket's path carries only its route, which opens nothing, so no proxy or access log records the id |
+| **Checked upgrade** (§7.1) | Before the socket opens, the host refuses (`403`) an `Origin` that names neither its own host nor an allowed one — another site's page cannot open a session's socket in the user's browser — and, with `requireTls`, an upgrade that did not come over TLS |
+| **Limits per client address** (§16) | At most 50 live sessions and 60 session inits a minute per address (configurable), and 10 s for a socket to send its handshake: one client cannot take every place of the host |
+| **Handshake** (§6) | Each connection agrees on its own AES-256 key: ephemeral ECDH P-256, then HKDF-SHA256 salted with the session id. No long-lived ciphering key exists, so a recorded connection cannot be deciphered later. The exchange is not authenticated: it guards against a passive observer, and TLS against an active one (§6.5) |
 | **Versioned protocol** (§6.1) | The handshake carries the protocol version; a client the host does not speak is refused with `unsupported-protocol` and told it is out of date, instead of failing in no clear way |
 | **Encryption of sensitive values** (§6.3) | The client storage values and sensitive parameters (the typed password) are AES-256-GCM encrypted with the connection key, each with an IV of its own; the scopes and the events themselves are not — they rely on TLS |
 | **Signed navigation** (§13) | A client cannot navigate to a place or parameters the server did not grant |

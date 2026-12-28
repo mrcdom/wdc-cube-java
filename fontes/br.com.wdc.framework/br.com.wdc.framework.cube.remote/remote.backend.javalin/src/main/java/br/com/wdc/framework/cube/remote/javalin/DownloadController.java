@@ -13,9 +13,11 @@ import io.javalin.http.Context;
 
 /**
  * Serves the downloads a session's scopes offered ({@link Download}), at the address the host wrote for each one:
- * {@code GET /dispatcher/<session>/download/<n>?exp=…&sig=…}, under each context path too. The address is good for
- * its session only, until it expires: any other answers 404, and so does a session that is gone. The path starts with
- * the session's, so a load balancer that routes a session's socket by it routes its downloads with it.
+ * {@code GET /dispatcher/<route>/download/<n>?exp=…&sig=…}, under each context path too. The route (of the session's
+ * id, {@link br.com.wdc.framework.cube.remote.RemoteAppSecurity#routeOf}) finds the session, and the signature, its
+ * session's, gives the file: the address is good for its session only, until it expires; any other answers 404, and so
+ * does a session that is gone. The path starts with the socket's, so a load balancer that routes a session's socket by
+ * it routes its downloads with it.
  *
  * <p>
  * The answer is never cached, never sniffed for another type, and runs nothing: a file a user sent, served back, cannot
@@ -36,17 +38,19 @@ public final class DownloadController {
 
     /** Registers the route at the root and under each context path. */
     public void configure(JavalinConfig config, String... contextPaths) {
-        config.routes.get("/dispatcher/{id}/download/{download}", this::handle);
+        config.routes.get("/dispatcher/{route}/download/{download}", this::handle);
         for (String ctx : contextPaths) {
-            config.routes.get("/" + ctx + "/dispatcher/{id}/download/{download}", this::handle);
+            config.routes.get("/" + ctx + "/dispatcher/{route}/download/{download}", this::handle);
         }
     }
 
     private void handle(Context ctx) {
         IndexHtmlController.noCache(ctx);
         ctx.header("X-Content-Type-Options", "nosniff");
-        var appId = ctx.pathParam("id");
-        var app = this.registry.get(appId);
+        // the route finds the session; the address's own signature, the session's, is what gives the file
+        var appId = this.registry.getSecurity()
+                .sessionIdOfRoute(ctx.pathParam("route"));
+        var app = appId == null ? null : this.registry.get(appId);
         var download = app == null ? null
                 : app.getRemote()
                         .findDownload(ctx.pathParam("download"), ctx.queryParam("exp"), ctx.queryParam("sig"))

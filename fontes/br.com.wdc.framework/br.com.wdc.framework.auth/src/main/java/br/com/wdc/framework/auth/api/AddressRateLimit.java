@@ -2,12 +2,11 @@ package br.com.wdc.framework.auth.api;
 
 import java.time.Clock;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntSupplier;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.commons.concurrent.PerMinuteLimit;
 
 /**
  * Limits the sign-in actions (challenge, sign-in, resume, renew) per client address and minute: they are public — no
@@ -21,52 +20,23 @@ import br.com.wdc.framework.api.ApiException;
  */
 final class AddressRateLimit {
 
-    private static final long MINUTE = 60_000L;
-
-    private static final class Window {
-        final long minute;
-        final AtomicLong count = new AtomicLong();
-
-        Window(long minute) {
-            this.minute = minute;
-        }
-    }
-
-    private final IntSupplier perMinute;
-    private final Clock clock;
-    private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
-    /** The minute of the last cleanup; older windows go on the first count of a new minute. */
-    private final AtomicLong cleaned = new AtomicLong(Long.MIN_VALUE);
+    private final PerMinuteLimit limit;
 
     /** @param perMinute the limit, read on each count; {@code <= 0}: no limit */
     AddressRateLimit(IntSupplier perMinute, Clock clock) {
-        this.perMinute = perMinute;
-        this.clock = clock;
+        this.limit = new PerMinuteLimit(perMinute, clock);
     }
 
     /** Counts a call from {@code address}; none in the same process ({@code null}). */
     void check(String address) {
-        var limit = perMinute.getAsInt();
-        if (address == null || limit <= 0) {
-            return;
-        }
-        long now = clock.millis();
-        long minute = Math.floorDiv(now, MINUTE);
-        long last = cleaned.get();
-        if (last != minute && cleaned.compareAndSet(last, minute)) {
-            windows.values().removeIf(w -> w.minute < minute);
-        }
-        var window = windows.compute(address,
-                (key, current) -> current == null || current.minute != minute ? new Window(minute) : current);
-        if (window.count.incrementAndGet() > limit) {
-            long remaining = MINUTE - Math.floorMod(now, MINUTE);
-            throw new ApiException(Api.Error.TOO_MANY_REQUESTS,
-                    Map.of("seconds", Long.toString((remaining + 999) / 1000)));
+        var seconds = this.limit.count(address);
+        if (seconds > 0) {
+            throw new ApiException(Api.Error.TOO_MANY_REQUESTS, Map.of("seconds", Long.toString(seconds)));
         }
     }
 
     int size() {
-        return windows.size();
+        return this.limit.size();
     }
 
 }

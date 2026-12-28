@@ -23,11 +23,11 @@ public class KeepAliveTest {
         var dispatcher = new RemoteDispatcher(registry);
         var appId = security.newSessionId();
         var connection = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, connection);
-        dispatcher.received(appId, connection, HostConformanceTest
-                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"protocol\": 2}"))
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), connection);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, HostConformanceTest
+                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"appId\": \"$appId\", \"protocol\": 3}"), appId)
                 .toString());
-        dispatcher.received(appId, connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
         var app = registry.get(appId);
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -46,7 +46,7 @@ public class KeepAliveTest {
             int before = connection.sent.size();
 
             var keepAlive = Thread.ofVirtual()
-                    .start(() -> dispatcher.received(appId, connection,
+                    .start(() -> dispatcher.received(RemoteAppSecurity.routeOf(appId), connection,
                             "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}"));
             keepAlive.join(5_000);
 

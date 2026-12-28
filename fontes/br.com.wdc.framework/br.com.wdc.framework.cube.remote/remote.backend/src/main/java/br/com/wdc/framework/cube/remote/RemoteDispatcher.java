@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube.remote;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +14,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 
@@ -21,11 +24,13 @@ import br.com.wdc.framework.commons.security.ChannelCrypto;
  * session ({@link #connected}), each message ({@link #received}) and each close ({@link #closed}); the
  * {@code framework-cube-remote-backend-javalin} module does it on Javalin.
  * <p>
- * It checks the session id (its second half is the host's signature of the first), agrees each connection's key in
- * its handshake, makes the session from the first message after it — with what the client keeps and the address it is
- * at —, refuses a client of another version, and releases a session that does not outlive its connection when the
- * socket closes. A session has one connection: a new socket of the same id takes it over, and the one it replaces is
- * closed with {@link RemoteProtocol#CLOSE_SESSION_REPLACED}.
+ * A socket's path carries only its session's route ({@link RemoteAppSecurity#routeOf}), which opens nothing: the socket
+ * waits, holding no session, for its handshake, which proves the session with the whole id (its second half is the
+ * host's signature of the first) and must come within {@link #HANDSHAKE_TIMEOUT}. Then the dispatcher agrees the
+ * connection's key, makes the session from the first message after the handshake — with what the client keeps and the
+ * address it is at —, refuses a client of another version, and releases a session that does not outlive its connection
+ * when the socket closes. A session has one connection: a new socket whose handshake proves the same id takes it over,
+ * and the one it replaces is closed with {@link RemoteProtocol#CLOSE_SESSION_REPLACED}.
  */
 public final class RemoteDispatcher {
 
@@ -41,7 +46,18 @@ public final class RemoteDispatcher {
     private final RemoteApplicationRegistry<? extends RemoteApplication> registry;
     private final RemoteAppSecurity security;
 
+    /** How long a socket may go without its handshake: then it is closed, and holds nothing more here. */
+    public static final Duration HANDSHAKE_TIMEOUT = Duration.ofSeconds(10);
+
+    /** The sessions' endpoints, by route: one is made only by a handshake that proved its session's id. */
     private final ConcurrentHashMap<String, Endpoint> endpoints = new ConcurrentHashMap<>();
+
+    /** A socket that has not sent its handshake yet: its route, and the close that comes if the handshake does not. */
+    private record Waiting(String route, Registration timeout) {
+    }
+
+    /** The sockets waiting for their handshake, by connection id. */
+    private final ConcurrentHashMap<String, Waiting> waiting = new ConcurrentHashMap<>();
 
     public RemoteDispatcher(RemoteApplicationRegistry<? extends RemoteApplication> registry) {
         this.registry = registry;
@@ -49,50 +65,116 @@ public final class RemoteDispatcher {
     }
 
     /**
-     * A socket of session {@code appId} opened: it is the session's from now on. One whose id the host did not make is
-     * closed with {@link RemoteProtocol#CLOSE_SESSION_INVALID}.
+     * A socket opened on {@code route}, the route of the session its handshake will prove: it waits for that handshake,
+     * holding no session, at most {@link #HANDSHAKE_TIMEOUT}. One whose route is no route's shape is closed with
+     * {@link RemoteProtocol#CLOSE_SESSION_INVALID}.
      */
-    public void connected(String appId, WebSocketConnection connection) {
-        if (appId == null || appId.isBlank() || !this.security.isSessionId(appId)) {
-            LOG.warn("WebSocket connection rejected: invalid session ID signature");
+    public void connected(String route, WebSocketConnection connection) {
+        if (!RemoteAppSecurity.isRoute(route)) {
+            LOG.warn("WebSocket connection rejected: its path carries no session route");
             closeQuietly(connection, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
+            return;
+        }
+        this.waiting.put(connection.id(), new Waiting(route, this.closeUnlessHandshaken(connection)));
+        LOG.debug("WebSocket connection opened for session {} (wsId: {}): waiting for its handshake",
+                RemoteAppSecurity.logName(route), connection.id());
+    }
+
+    private Registration closeUnlessHandshaken(WebSocketConnection connection) {
+        ScheduledExecutor scheduler;
+        try {
+            scheduler = this.registry.scheduler();
+        } catch (IllegalStateException notStarted) {
+            return Registration.noop();
+        }
+        return scheduler.schedule(() -> {
+            if (this.waiting.remove(connection.id()) != null) {
+                LOG.debug("WebSocket {} closed: no handshake in {}", connection.id(), HANDSHAKE_TIMEOUT);
+                closeQuietly(connection, RemoteProtocol.CLOSE_POLICY_VIOLATION, "handshake_timeout");
+            }
+        }, HANDSHAKE_TIMEOUT);
+    }
+
+    /**
+     * The first message of a socket that is waiting: the handshake that proves its session, which takes the session's
+     * endpoint over and is then carried out there. Anything else is refused, and the socket closed: a message before
+     * the handshake, or a handshake of another version, as a client this host cannot talk to; an id that is not the
+     * host's, or not of the socket's route, with {@link RemoteProtocol#CLOSE_SESSION_INVALID}. A message the protocol
+     * does not know is discarded, and the socket goes on waiting.
+     */
+    private void firstMessage(Waiting waits, WebSocketConnection connection, String text) {
+        long started = System.nanoTime();
+        var request = parse(waits.route(), text);
+        if (request == null) {
+            this.registry.messageHandled(System.nanoTime() - started, true);
+            return;
+        }
+        var version = RemoteProtocol.versionOf(request.get("protocol"));
+        if (!RemoteProtocol.isHandshake(request) || version == null || !RemoteProtocol.SUPPORTED.contains(version)) {
+            // the socket is closed, and goes on waiting until its close comes: it takes nothing meanwhile
+            LOG.warn("WebSocket refused: protocol {} for session {}", version, RemoteAppSecurity.logName(waits.route()));
+            refuse(connection, request);
+            this.registry.messageHandled(System.nanoTime() - started, true);
+            return;
+        }
+        if (this.waiting.remove(connection.id()) == null) {
+            return; // closed, or timed out, meanwhile
+        }
+        waits.timeout()
+                .remove();
+        var appId = RemoteProtocol.sessionIdOf(request);
+        if (!waits.route()
+                .equals(RemoteAppSecurity.routeOf(appId)) || !this.security.isSessionId(appId)) {
+            LOG.warn("WebSocket refused: its handshake proves no session of its route");
+            closeQuietly(connection, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
+            this.registry.messageHandled(System.nanoTime() - started, true);
             return;
         }
         // The connection takes the session's endpoint over in the same step that finds it: a close of the previous
         // connection, coming at the same time, then sees it superseded and leaves the endpoint in place
         var replaced = new WebSocketConnection[1];
-        var endpoint = this.endpoints.compute(appId, (id, current) -> {
-            var taken = current != null ? current : new Endpoint(id);
+        var endpoint = this.endpoints.compute(waits.route(), (route, current) -> {
+            var taken = current != null ? current : new Endpoint(route, appId);
             replaced[0] = taken.takeOver(connection);
             return taken;
         });
         endpoint.letGoOfReplaced(replaced[0]);
-        LOG.debug("WebSocket connection established for session: {} (wsId: {})", RemoteAppSecurity.logName(appId),
-                connection.id());
+        endpoint.onMessage(connection, request, started);
     }
 
-    /** A message of session {@code appId} came on {@code connection}. */
-    public void received(String appId, WebSocketConnection connection, String text) {
-        var endpoint = this.endpoints.get(appId);
+    /** A message came on {@code connection}, a socket of {@code route}. */
+    public void received(String route, WebSocketConnection connection, String text) {
+        var waits = this.waiting.get(connection.id());
+        if (waits != null) {
+            this.firstMessage(waits, connection, text);
+            return;
+        }
+        var endpoint = this.endpoints.get(route);
         if (endpoint != null) {
             endpoint.onMessage(connection, text);
         }
     }
 
     /**
-     * A binary frame of session {@code appId} came on {@code connection}: a piece of a file the session asked its client
-     * for ({@code "fileRequests"}). One before the connection's handshake, or on a connection replaced, is dropped.
+     * A binary frame came on {@code connection}, a socket of {@code route}: a piece of a file the session asked its
+     * client for ({@code "fileRequests"}). One before the connection's handshake, or on a connection replaced, is dropped.
      */
-    public void receivedBinary(String appId, WebSocketConnection connection, ByteBuffer frame) {
-        var endpoint = this.endpoints.get(appId);
+    public void receivedBinary(String route, WebSocketConnection connection, ByteBuffer frame) {
+        var endpoint = this.endpoints.get(route);
         if (endpoint != null) {
             endpoint.onBinary(connection, frame);
         }
     }
 
-    /** The socket {@code connection} of session {@code appId} closed. */
-    public void closed(String appId, WebSocketConnection connection) {
-        var endpoint = this.endpoints.get(appId);
+    /** The socket {@code connection}, of {@code route}, closed. */
+    public void closed(String route, WebSocketConnection connection) {
+        var waits = this.waiting.remove(connection.id());
+        if (waits != null) {
+            waits.timeout()
+                    .remove();
+            return;
+        }
+        var endpoint = this.endpoints.get(route);
         if (endpoint != null) {
             endpoint.onClose(connection);
         }
@@ -118,6 +200,7 @@ public final class RemoteDispatcher {
 
     private final class Endpoint {
 
+        private final String route;
         private final String appId;
 
         /** The connection the session is on: set when a connection takes the endpoint over, cleared when it closes. */
@@ -129,7 +212,8 @@ public final class RemoteDispatcher {
         /** Whether the first message after the handshake (with what the client keeps) is still to come. */
         private boolean bootstrapDue;
 
-        Endpoint(String appId) {
+        Endpoint(String route, String appId) {
+            this.route = route;
             this.appId = appId;
         }
 
@@ -178,15 +262,22 @@ public final class RemoteDispatcher {
             if (!this.isCurrent(from)) {
                 return; // a connection a newer one replaced
             }
-            // every message counts, the handshake and the ones unreadable, refused or failed too: one not carried out
-            // is a failure, a client that drops while it is answered is not
             long started = System.nanoTime();
+            var request = parse(this.route, text);
+            if (request == null) {
+                registry.messageHandled(System.nanoTime() - started, true);
+                return;
+            }
+            this.onMessage(from, request, started);
+        }
+
+        /**
+         * A message read: every message counts, the handshake and the ones unreadable, refused or failed too — one not
+         * carried out is a failure, a client that drops while it is answered is not.
+         */
+        void onMessage(WebSocketConnection from, Map<String, Object> request, long started) {
             boolean failed = true;
             try {
-                var request = parseRequest(text);
-                if (request == null) {
-                    return;
-                }
                 if (RemoteProtocol.isHandshake(request)) {
                     failed = !this.handshake(from, request);
                 } else if (!this.hasHandshake(from)) {
@@ -225,8 +316,8 @@ public final class RemoteDispatcher {
         }
 
         /**
-         * The first message of a connection: {@code {"requestId": <last answered>, "protocol": 2, "clientKey": "<P-256
-         * key>"}}. The answer carries the host's key and version; both ends derive the connection's key. A session that
+         * The first message of a connection: {@code {"requestId": <last answered>, "protocol": 3, "clientKey": "<P-256
+         * key>", "appId": "<session id>"}}. The answer carries the host's key and version; both ends derive the connection's key. A session that
          * already started also answers with the address and every view; one not made yet is made from the message
          * after it. Whether it was accepted: one refused for its version or its key was not carried out.
          */
@@ -236,6 +327,13 @@ public final class RemoteDispatcher {
                 LOG.warn("WebSocket refused: unsupported protocol {} for session: {}", version,
                         RemoteAppSecurity.logName(this.appId));
                 refuse(from, request);
+                return false;
+            }
+            if (!this.appId.equals(RemoteProtocol.sessionIdOf(request))) {
+                // a handshake again on the same socket proves its session again: the same one
+                LOG.warn("WebSocket refused: a handshake of another session on the socket of {}",
+                        RemoteAppSecurity.logName(this.appId));
+                closeQuietly(from, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
                 return false;
             }
 
@@ -390,7 +488,7 @@ public final class RemoteDispatcher {
             if (handshakeMessage != null && handshakeMessage.get("path") instanceof String path) {
                 creation.putIfAbsent(RemoteApplicationSupport.HANDSHAKE_PATH, path);
             }
-            var app = registry.getOrCreate(this.appId, creation);
+            var app = registry.getOrCreate(this.appId, creation, from.clientIp());
             if (!bootstrap) {
                 // made from a message with no storage: what the client holds comes with its next bootstrap
                 app.getRemote()
@@ -417,7 +515,7 @@ public final class RemoteDispatcher {
             // reconnection taking the endpoint over at the same time is either before it (and the close is ignored)
             // or after it (and gets an endpoint of its own)
             var closedActive = new boolean[1];
-            endpoints.computeIfPresent(this.appId, (id, current) -> {
+            endpoints.computeIfPresent(this.route, (id, current) -> {
                 synchronized (this) {
                     if (current != this || !this.isCurrent(closing)) {
                         return current;
@@ -453,28 +551,29 @@ public final class RemoteDispatcher {
             LOG.debug("WebSocket connection closed for session: {}", RemoteAppSecurity.logName(this.appId));
         }
 
-        /**
-         * The message as the protocol defines it ({@link RemoteProtocol#malformed}); anything else is the client's
-         * mistake, discarded with one line in the log — not a failure of this host, and nothing the user did.
-         */
-        private Map<String, Object> parseRequest(String text) {
-            Map<String, Object> request;
-            try {
-                request = GSON.fromJson(text, REQUEST_TYPE.getType());
-            } catch (RuntimeException parseError) {
-                return this.discarded("not a JSON object: " + firstLine(parseError.getMessage()));
-            }
-            var why = RemoteProtocol.malformed(request);
-            if (why != null) {
-                return this.discarded(why);
-            }
-            return request;
-        }
+    }
 
-        private Map<String, Object> discarded(String why) {
-            LOG.warn("Discarded a WebSocket message of session {}: {}", RemoteAppSecurity.logName(this.appId), why);
-            return null;
+    /**
+     * The message as the protocol defines it ({@link RemoteProtocol#malformed}); anything else is the client's mistake,
+     * discarded with one line in the log — not a failure of this host, and nothing the user did.
+     */
+    private static Map<String, Object> parse(String route, String text) {
+        Map<String, Object> request;
+        try {
+            request = GSON.fromJson(text, REQUEST_TYPE.getType());
+        } catch (RuntimeException parseError) {
+            return discarded(route, "not a JSON object: " + firstLine(parseError.getMessage()));
         }
+        var why = RemoteProtocol.malformed(request);
+        if (why != null) {
+            return discarded(route, why);
+        }
+        return request;
+    }
+
+    private static Map<String, Object> discarded(String route, String why) {
+        LOG.warn("Discarded a WebSocket message of session {}: {}", RemoteAppSecurity.logName(route), why);
+        return null;
     }
 
     /**

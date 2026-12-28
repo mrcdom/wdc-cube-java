@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
+import br.com.wdc.framework.commons.concurrent.PerMinuteLimit;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.log.Log;
@@ -65,6 +67,14 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
      */
     private int maxSessions = -1;
 
+    /** The most sessions alive at once of one client address; {@code <= 0} (default): no limit. */
+    private volatile int sessionsPerAddress = -1;
+
+    /** The most session ids one client address takes per minute; {@code <= 0} (default): no limit. */
+    private volatile int sessionInitsPerMinute = -1;
+
+    private final PerMinuteLimit sessionInits = new PerMinuteLimit(() -> this.sessionInitsPerMinute, Clock.systemUTC());
+
     /**
      * TTL for authenticated sessions after WebSocket disconnect. {@code Duration.ZERO} means immediate release (no
      * cache). Default: {@link RemoteApplicationSupport#DEFAULT_LIFE_SPAN}.
@@ -90,6 +100,28 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
      */
     public void setMaxSessions(int maxSessions) {
         this.maxSessions = maxSessions;
+    }
+
+    /**
+     * The most sessions alive at once of one client address, as the host resolves it ({@code <= 0}: no limit, the
+     * default): one more is refused to that address alone, as a host at capacity, and every other client goes on. Set it
+     * high enough for the clients that share one address (an office behind its NAT).
+     */
+    public void setSessionsPerAddress(int sessionsPerAddress) {
+        this.sessionsPerAddress = sessionsPerAddress;
+    }
+
+    /** The most session ids one client address takes per minute ({@code <= 0}: no limit, the default). */
+    public void setSessionInitsPerMinute(int sessionInitsPerMinute) {
+        this.sessionInitsPerMinute = sessionInitsPerMinute;
+    }
+
+    /**
+     * Counts a session id that {@code address} asks for: {@code 0} when it may take one, or else the seconds it waits
+     * ({@link #setSessionInitsPerMinute}). An unknown address ({@code null}) is not counted.
+     */
+    public long admitSessionInit(String address) {
+        return this.sessionInits.count(address);
     }
 
     /**
@@ -245,13 +277,24 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
      * @throws CapacityExceededException when it is not here and the host has its most sessions alive
      */
     public T getOrCreate(String appId, Map<String, Object> request) {
+        return this.getOrCreate(appId, request, null);
+    }
+
+    /**
+     * The session {@code appId}, made from {@code request} for a client at {@code address} when it is not here: also
+     * refused when that address has its most sessions alive ({@link #setSessionsPerAddress}).
+     *
+     * @throws CapacityExceededException when it is not here and the host, or the address, has its most sessions alive
+     */
+    public T getOrCreate(String appId, Map<String, Object> request, String address) {
         T existing = instanceMap.get(appId);
         if (existing != null) {
             return existing;
         }
         var created = new boolean[1];
         T app;
-        if (maxSessions < 1) {
+        var perAddress = address == null ? -1 : this.sessionsPerAddress;
+        if (maxSessions < 1 && perAddress < 1) {
             app = this.create(appId, request, created);
         } else {
             synchronized (this.capacityLock) {
@@ -262,6 +305,10 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
                 if (isFull()) {
                     throw new CapacityExceededException(maxSessions);
                 }
+                if (perAddress > 0 && this.aliveAt(address) >= perAddress) {
+                    LOG.warn("Session refused: {} has {} sessions alive", address, perAddress);
+                    throw new CapacityExceededException(perAddress);
+                }
                 app = this.create(appId, request, created);
             }
         }
@@ -269,6 +316,18 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
             arrived(appId);
         }
         return app;
+    }
+
+    /** The sessions alive now whose client is at {@code address}. */
+    private int aliveAt(String address) {
+        int count = 0;
+        for (var app : instanceMap.values()) {
+            if (!app.isReleased() && address.equals(app.getRemote()
+                    .getClientAddress())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private T create(String appId, Map<String, Object> request, boolean[] created) {

@@ -80,7 +80,7 @@ class CoordinatorConfig {
   final ChannelConnector? connectChannel;
 
   /// Makes the key pair of each connection; [ChannelCrypto.newKeyPair] when
-  /// absent. A failure stops the client: it cannot speak protocol 2.
+  /// absent. A failure stops the client: it cannot speak protocol 3.
   final KeyPairMaker? newKeyPair;
 
   /// The language and time zone the client tells the host, read before each

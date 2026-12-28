@@ -10,7 +10,7 @@ import java.util.Map;
 final class Handshake {
 
     /** The version of the remote protocol this bridge speaks. */
-    static final int PROTOCOL = 2;
+    static final int PROTOCOL = 3;
 
     /** The error the host answers a version it does not speak with. */
     static final String UNSUPPORTED_PROTOCOL = "unsupported-protocol";
@@ -29,22 +29,31 @@ final class Handshake {
     }
 
     /**
-     * The first message of a connection: {@code {"requestId", "clientKey", "protocol": 2, "path",
+     * The first message of a connection: {@code {"requestId", "clientKey", "appId", "protocol": 3, "path",
      * "newPage"}}, nothing else.
      *
+     * @param sessionId the whole session id, which proves the session: the socket's path carries only its route
      * @param lastAnswered the last request the page saw answered, {@code -1} when none
      * @param newPage whether no handshake of the page was answered yet: none of its requests went out
      * @param path the page's address (its hash, without {@code #})
      * @param clientKey the ephemeral P-256 public key, Base64 SubjectPublicKeyInfo
      */
-    static Map<String, Object> hello(long lastAnswered, boolean newPage, String path, String clientKey) {
+    static Map<String, Object> hello(String sessionId, long lastAnswered, boolean newPage, String path,
+            String clientKey) {
         var message = new LinkedHashMap<String, Object>();
         message.put("requestId", lastAnswered);
         message.put("clientKey", clientKey);
+        message.put("appId", sessionId);
         message.put("protocol", PROTOCOL);
         message.put("path", path != null ? path : "");
         message.put("newPage", newPage);
         return message;
+    }
+
+    /** The route of a session id: its part before the dot, which a socket's path and a download's address carry. */
+    static String routeOf(String sessionId) {
+        var dot = sessionId.indexOf('.');
+        return dot < 0 ? sessionId : sessionId.substring(0, dot);
     }
 
     /** Reads the host's answer to {@link #hello}. */

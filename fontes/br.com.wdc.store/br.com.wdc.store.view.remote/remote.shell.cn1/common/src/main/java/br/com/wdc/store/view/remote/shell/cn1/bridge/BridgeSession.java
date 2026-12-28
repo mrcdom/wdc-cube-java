@@ -38,7 +38,8 @@ import com.codename1.ui.CN;
  * The wire is the remote protocol, version {@value #PROTOCOL} ({@code conformance/README.md} of the remote
  * framework). The page's requests are numbered from {@code 0} and wait in a {@link RequestQueue} until the host says
  * it ran them. Each connection starts with the handshake ({@link Cn1Crypto}): {@code {"requestId": <last answered>,
- * "newPage", "path", "clientKey", "protocol": 2}}, and nothing else goes out until the host answers with
+ * "newPage", "path", "clientKey", "appId", "protocol": 3}} — the whole session id, which proves the session, while the
+ * socket's path carries only its route, which opens nothing —, and nothing else goes out until the host answers with
  * its {@code serverKey}; both ends then hold the connection's AES-256 key, which ciphers the storage values and
  * sensitive parameters (e.g. the password). Right after the answer the first message goes, with the client storage:
  * the requests from the first one the host did not run — the page's start (event {@code -1} of the browser, with the
@@ -87,7 +88,7 @@ public final class BridgeSession {
     private static final int SESSION_INIT_TIMEOUT_MS = 10000;
 
     /** The version of the remote protocol this client speaks. */
-    public static final int PROTOCOL = 2;
+    public static final int PROTOCOL = 3;
 
     /** The key that marks a scope sent as a patch. */
     static final String PATCH = "~";
@@ -231,7 +232,7 @@ public final class BridgeSession {
 
     /** Opens a connection on the current session id; its handshake comes first. */
     private void openSocket() {
-        WebSocket socket = WebSocket.build(wsBase + "/dispatcher/" + appId)
+        WebSocket socket = WebSocket.build(wsBase + "/dispatcher/" + routeOf(appId))
                 .onConnect(w -> CN.callSerially(() -> sendHandshake(w)))
                 .onTextMessage((w, msg) -> {
                     if (w != ws) {
@@ -334,7 +335,7 @@ public final class BridgeSession {
         helloAnswered = false;
         storageDue = false;
         handshake = Cn1Crypto.newHandshake();
-        if (trySend(w, JSONParser.mapToJson(queue.hello(uri, handshake.clientKey(), PROTOCOL)))) {
+        if (trySend(w, JSONParser.mapToJson(queue.hello(appId, uri, handshake.clientKey(), PROTOCOL)))) {
             helloSent = true;
         }
     }
@@ -411,7 +412,13 @@ public final class BridgeSession {
      */
     public String downloadUrl(Map<String, Object> download) {
         String url = download != null ? str(download.get("url")) : null;
-        return url == null || appId == null ? null : base + "/dispatcher/" + appId + "/" + url;
+        return url == null || appId == null ? null : base + "/dispatcher/" + routeOf(appId) + "/" + url;
+    }
+
+    /** The route of a session id: its part before the dot, which a socket's path and a download's address carry. */
+    static String routeOf(String sessionId) {
+        int dot = sessionId.indexOf('.');
+        return dot < 0 ? sessionId : sessionId.substring(0, dot);
     }
 
     /** Whether a message answers the hello: the host's key, this client's version and the last request it ran. */

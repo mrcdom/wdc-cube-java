@@ -65,7 +65,7 @@ final class HostClientSession {
     static final String BROWSER_VSID = "7b32e816a191:0";
 
     /** The version of the remote protocol this client speaks. */
-    static final int PROTOCOL = 2;
+    static final int PROTOCOL = 3;
 
     /** The browser's codes: the page's start, a move of the history, the alert's OK, the keep-alive. */
     static final int START = -1;
@@ -241,7 +241,7 @@ final class HostClientSession {
             if (download == null || !(download.get("url") instanceof String url) || id == null) {
                 return null;
             }
-            return URI.create(config.serverUrl() + "/dispatcher/" + id + "/")
+            return URI.create(config.serverUrl() + "/dispatcher/" + routeOf(id) + "/")
                     .resolve(url)
                     .toString();
         }
@@ -295,9 +295,16 @@ final class HostClientSession {
         storageDue = false;
         key = null;
         keyPair = null;
-        var wsUrl = config.serverUrl().replaceFirst("^http", "ws") + "/dispatcher/" + id;
+        // the id's route only, which opens nothing: the handshake proves the session with the whole id
+        var wsUrl = config.serverUrl().replaceFirst("^http", "ws") + "/dispatcher/" + routeOf(id);
         LOG.debug("Connecting to {}", wsUrl);
         socket = config.transport().open(URI.create(wsUrl), new SocketListener(gen));
+    }
+
+    /** The route of a session id: its part before the dot, which a socket's path and a download's address carry. */
+    static String routeOf(String sessionId) {
+        var dot = sessionId.indexOf('.');
+        return dot < 0 ? sessionId : sessionId.substring(0, dot);
     }
 
     /** Whether a message answers the hello: the host's key, this client's version and the last request it ran. */
@@ -336,6 +343,7 @@ final class HostClientSession {
         hello.put("newPage", !pageAnswered);
         hello.put("path", path);
         hello.put("clientKey", ChannelCrypto.encodePublicKey(keyPair.getPublic()));
+        hello.put("appId", id);
         hello.put("protocol", PROTOCOL);
         send(hello);
         helloSent = true;
