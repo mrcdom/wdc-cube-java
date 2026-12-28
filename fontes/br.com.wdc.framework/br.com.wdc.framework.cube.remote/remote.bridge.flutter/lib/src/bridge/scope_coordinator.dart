@@ -297,7 +297,10 @@ class ScopeCoordinator {
   void useSession(String appId) {
     _id = appId;
     contextExchanger.newPage();
-    reconnectController.url = '$baseWebSocketUrl/dispatcher/$appId';
+    reconnectController.url = ReconnectController.socketUrl(
+      baseWebSocketUrl,
+      appId,
+    );
   }
 
   // :: State Management
@@ -420,7 +423,7 @@ class ScopeCoordinator {
   String? downloadUrl(Object? download) {
     if (download is! Map || download['url'] is! String) return null;
     final base = Uri.parse(
-      '${baseWebSocketUrl.replaceFirst(RegExp('^ws'), 'http')}/dispatcher/$id/',
+      '${ReconnectController.socketUrl(baseWebSocketUrl, id).replaceFirst(RegExp('^ws'), 'http')}/',
     );
     return base.resolve(download['url'] as String).toString();
   }

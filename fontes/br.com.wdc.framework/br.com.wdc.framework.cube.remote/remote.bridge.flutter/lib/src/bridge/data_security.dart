@@ -13,7 +13,7 @@ import 'channel_crypto.dart';
 /// [isReady] is false and nothing can be ciphered.
 class DataSecurity {
   /// The version of the remote protocol this client speaks.
-  static const int protocol = 2;
+  static const int protocol = 3;
 
   /// Makes the key pair of each connection.
   final AsymmetricKeyPair<ECPublicKey, ECPrivateKey> Function() _newKeyPair;

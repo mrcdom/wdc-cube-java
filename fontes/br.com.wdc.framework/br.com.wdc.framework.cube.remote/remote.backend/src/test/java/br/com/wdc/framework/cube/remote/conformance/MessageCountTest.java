@@ -30,16 +30,16 @@ public class MessageCountTest {
 
         // a message before any handshake is refused, and counted as failed
         var early = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, early);
-        dispatcher.received(appId, early, "{\"requestId\": 0, \"event\": [], \"storage\": {}}");
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), early);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), early, "{\"requestId\": 0, \"event\": [], \"storage\": {}}");
         assertEquals(List.of(true), handled);
 
         var connection = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, connection);
-        dispatcher.received(appId, connection, HostConformanceTest
-                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"protocol\": 2}"))
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), connection);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, HostConformanceTest
+                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"appId\": \"$appId\", \"protocol\": 3}"), appId)
                 .toString());
-        dispatcher.received(appId, connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
         try {
             assertEquals("the handshake and the first message, carried out", List.of(true, false, false), handled);
         } finally {
@@ -58,13 +58,13 @@ public class MessageCountTest {
         var appId = security.newSessionId();
 
         var unreadable = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, unreadable);
-        dispatcher.received(appId, unreadable, "not json");
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), unreadable);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), unreadable, "not json");
         assertEquals("unreadable", List.of(true), handled);
 
         var oldVersion = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, oldVersion);
-        dispatcher.received(appId, oldVersion, "{\"requestId\": -1, \"clientKey\": \"x\", \"protocol\": 99}");
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), oldVersion);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), oldVersion, "{\"requestId\": -1, \"clientKey\": \"x\", \"appId\": \"" + appId + "\", \"protocol\": 99}");
         assertEquals("a version it does not speak", List.of(true, true), handled);
         assertEquals(List.of("requestId", "error", "protocols"), List.copyOf(JsonParser
                 .parseString(oldVersion.sent.get(0))
@@ -72,14 +72,14 @@ public class MessageCountTest {
                 .keySet()));
 
         var badKey = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, badKey);
-        dispatcher.received(appId, badKey, "{\"requestId\": -1, \"clientKey\": \"not a key\", \"protocol\": 2}");
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), badKey);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), badKey, "{\"requestId\": -1, \"clientKey\": \"not a key\", \"appId\": \"" + appId + "\", \"protocol\": 3}");
         assertEquals("a key it cannot use", List.of(true, true, true), handled);
 
         var accepted = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, accepted);
-        dispatcher.received(appId, accepted, HostConformanceTest
-                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"protocol\": 2}"))
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), accepted);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), accepted, HostConformanceTest
+                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"appId\": \"$appId\", \"protocol\": 3}"), appId)
                 .toString());
         assertEquals("a handshake accepted", List.of(true, true, true, false), handled);
         assertEquals(List.of("requestId", "serverKey", "protocol"), List.copyOf(JsonParser

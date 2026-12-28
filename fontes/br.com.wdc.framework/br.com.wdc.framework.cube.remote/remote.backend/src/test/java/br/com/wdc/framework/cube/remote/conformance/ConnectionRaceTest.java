@@ -22,10 +22,10 @@ import br.com.wdc.framework.cube.remote.WebSocketConnection;
 /** What a connection does while another takes its session over, or closes it, and what goes before a session's answer. */
 public class ConnectionRaceTest {
 
-    private static final String HANDSHAKE = "{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"protocol\": 2}";
+    private static final String HANDSHAKE = "{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"appId\": \"$appId\", \"protocol\": 3}";
 
-    private static String handshake() {
-        return HostConformanceTest.withClientKey(JsonParser.parseString(HANDSHAKE))
+    private static String handshake(String appId) {
+        return HostConformanceTest.withClientKey(JsonParser.parseString(HANDSHAKE), appId)
                 .toString();
     }
 
@@ -65,20 +65,20 @@ public class ConnectionRaceTest {
         var dispatcher = new RemoteDispatcher(registry);
         var appId = security.newSessionId();
         var first = new HookedConnection();
-        dispatcher.connected(appId, first);
-        dispatcher.received(appId, first, handshake());
-        dispatcher.received(appId, first, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), first);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), first, handshake(appId));
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), first, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
         var app = registry.get(appId);
         try {
             var current = new HostConformanceTest.FakeConnection();
             // the newer connection takes the session over, and agrees on its key, just after the first one's message
             // was found current
             first.hook = () -> {
-                dispatcher.connected(appId, current);
-                dispatcher.received(appId, current, handshake());
+                dispatcher.connected(RemoteAppSecurity.routeOf(appId), current);
+                dispatcher.received(RemoteAppSecurity.routeOf(appId), current, handshake(appId));
             };
 
-            dispatcher.received(appId, first, "{\"requestId\": 1, \"clientKey\": \"not a key\", \"protocol\": 2}");
+            dispatcher.received(RemoteAppSecurity.routeOf(appId), first, "{\"requestId\": 1, \"clientKey\": \"not a key\", \"appId\": \"" + appId + "\", \"protocol\": 3}");
 
             assertTrue("the current connection still deciphers", app.getDataSecurity()
                     .hasKey());
@@ -108,14 +108,14 @@ public class ConnectionRaceTest {
                 super.sendText(text);
             }
         };
-        dispatcher.connected(appId, slow);
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), slow);
         var answering = Thread.ofVirtual()
-                .start(() -> dispatcher.received(appId, slow, handshake()));
+                .start(() -> dispatcher.received(RemoteAppSecurity.routeOf(appId), slow, handshake(appId)));
         try {
             assertTrue(writing.await(5, TimeUnit.SECONDS));
 
             var closing = Thread.ofVirtual()
-                    .start(() -> dispatcher.closed(appId, slow));
+                    .start(() -> dispatcher.closed(RemoteAppSecurity.routeOf(appId), slow));
             closing.join(2_000);
 
             assertTrue("the close went while the answer was still being written", !closing.isAlive());

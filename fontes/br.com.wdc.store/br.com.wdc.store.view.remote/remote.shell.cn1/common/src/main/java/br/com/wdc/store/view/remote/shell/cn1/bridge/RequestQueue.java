@@ -39,13 +39,17 @@ final class RequestQueue {
         return requestId;
     }
 
-    /** The handshake of a socket: the last request seen answered, whether the page is new, its address and key. */
-    Map<String, Object> hello(String path, String clientKey, int protocol) {
+    /**
+     * The handshake of a socket: the last request seen answered, whether the page is new, its address and key, and the
+     * session id that proves its session.
+     */
+    Map<String, Object> hello(String sessionId, String path, String clientKey, int protocol) {
         Map<String, Object> hello = new HashMap<String, Object>();
         hello.put("requestId", Long.valueOf(lastProcessedId));
         hello.put("newPage", Boolean.valueOf(!pageAnswered));
         hello.put("path", path);
         hello.put("clientKey", clientKey);
+        hello.put("appId", sessionId);
         hello.put("protocol", Integer.valueOf(protocol));
         return hello;
     }

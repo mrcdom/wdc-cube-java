@@ -732,8 +732,9 @@ sequenceDiagram
     participant Host as Host (Java/Javalin)
     participant Presenters as Presenters + Scopes
 
-    Shell->>WS: CONNECT /dispatcher/{appId}
-    WS->>Host: onConnect
+    Shell->>WS: CONNECT /dispatcher/{route}
+    Shell->>WS: handshake { appId, clientKey }
+    WS->>Host: onMessage (the session proven)
     Host->>Presenters: initialize session
     Host->>WS: { initial dirty views }
     WS->>Shell: render scopes

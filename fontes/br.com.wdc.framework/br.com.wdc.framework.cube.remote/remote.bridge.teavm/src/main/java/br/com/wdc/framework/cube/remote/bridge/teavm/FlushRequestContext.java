@@ -362,7 +362,8 @@ public class FlushRequestContext {
                 return;
             }
             keyPair = pair;
-            opened.send(JsonParser.stringify(Handshake.hello(lastProcessedId, !pageAnswered, app.path, clientKey)));
+            opened.send(JsonParser
+                    .stringify(Handshake.hello(app.id, lastProcessedId, !pageAnswered, app.path, clientKey)));
         }, reason -> {
             // without cryptography (a page on plain HTTP with no fallback) the session can't be secured, and a host
             // refuses a handshake without a key: stop, and tell the user why

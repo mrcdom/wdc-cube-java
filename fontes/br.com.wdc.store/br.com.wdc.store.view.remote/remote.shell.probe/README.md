@@ -34,6 +34,7 @@ Removing a cart item, signing out and changing a price ask first: the root draws
 - **Java 25**
 - **Maven 3.9+**
 - Backend running (port 8080 by default)
+- For the benchmarks, the backend without the per-address limits: every session comes from one address, past the default 50 live sessions and 60 inits a minute. Set `sessionsPerAddress = 0` and `sessionInitsPerMinute = 0` under `[server]` in `application.local.toml`.
 
 ## Running
 

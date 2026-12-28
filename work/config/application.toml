@@ -88,6 +88,17 @@ cors.allowAll = true
 # Omit or set to -1 for unlimited (default).
 # maxSessions = 100
 
+# Per client address (as trustedProxies resolves it): the most sessions alive at once, and the most session ids it
+# takes a minute (GET /api/session/init answers 429 with Retry-After past it). A client that loops asking for ids and
+# opening sockets fills its own share, not the host. Set them high enough for the clients behind one NAT; 0 = no limit.
+# sessionsPerAddress = 50
+# sessionInitsPerMinute = 60
+
+# Whether a remote view's socket must come over TLS (its own, or X-Forwarded-Proto from a trusted proxy); a client on
+# this machine may always come. The socket's key is agreed by an unauthenticated ECDH, which only TLS keeps from an
+# active attacker on the way: turn it on in production. Default false.
+# requireTls = true
+
 # TTL (seconds) for authenticated sessions after WebSocket disconnect.
 # The session stays in memory so the user can reconnect without losing state.
 #   -1 or omitted = default (180s / 3 min) — recommended for production

@@ -198,10 +198,10 @@ class RemoteChannelFaultProperties {
         static Connection open(String base, String appId) throws Exception {
             var listener = new RemoteChannelListener();
             var ws = HTTP.newWebSocketBuilder()
-                    .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
+                    .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + RemoteAppSecurity.routeOf(appId)), listener)
                     .join();
             var pair = ChannelCrypto.newKeyPair();
-            ws.sendText("{\"requestId\":-1,\"newPage\":false,\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}",
+            ws.sendText("{\"requestId\":-1,\"newPage\":false,\"protocol\":3,\"appId\":\"" + appId + "\",\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}",
                     true)
                     .join();
             var answer = listener.next();

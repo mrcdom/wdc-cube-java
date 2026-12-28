@@ -123,5 +123,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0115](0115-an-addresss-parameters-come-in-the-order-of-the-path.md) | An address's parameters come in the order of the path | Accepted |
 | [0116](0116-a-long-action-reports-how-far-it-got-to-its-caller.md) | A long action reports how far it got to its caller | Accepted |
 | [0117](0117-a-catalog-of-any-size-compiles-and-a-large-application-splits-it-into-modules.md) | A catalog of any size compiles, and a large application splits it into module catalogs | Accepted |
+| [0118](0118-a-socket-proves-its-session-in-the-handshake-and-the-host-guards-the-upgrade.md) | A socket proves its session in the handshake, and the host guards the upgrade | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

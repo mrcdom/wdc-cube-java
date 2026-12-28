@@ -105,6 +105,49 @@ public final class RemoteAppSecurity {
         return verifyFor(SESSION_ID, sessionId.substring(0, dot), sessionId.substring(dot + 1));
     }
 
+    /** The most characters a route has: the Base62 of 32 bytes takes 43 at most. */
+    private static final int MAX_ROUTE_LENGTH = 64;
+
+    /**
+     * The route of a session id: its random part, before the dot, which the socket's path and a download's address carry
+     * and a proxy hashes to keep the session on one instance. It opens nothing: the session is taken with the whole id,
+     * signature included, which the client sends in the handshake and no path carries. {@code null} when the text is no
+     * session id's shape.
+     */
+    public static String routeOf(String sessionId) {
+        if (sessionId == null) {
+            return null;
+        }
+        var dot = sessionId.indexOf('.');
+        if (dot <= 0 || dot != sessionId.lastIndexOf('.')) {
+            return null;
+        }
+        var route = sessionId.substring(0, dot);
+        return isRoute(route) ? route : null;
+    }
+
+    /** Whether the text has a route's shape: Base62, not empty, at most {@value #MAX_ROUTE_LENGTH} characters. */
+    public static boolean isRoute(String route) {
+        if (route == null || route.isEmpty() || route.length() > MAX_ROUTE_LENGTH) {
+            return false;
+        }
+        for (int i = 0; i < route.length(); i++) {
+            var c = route.charAt(i);
+            if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The session id whose route is {@code route}: the host signs the route again. For a lookup only, by an address whose
+     * own signature authorizes it (a download's); never to accept a client, which proves the session with the whole id.
+     */
+    public String sessionIdOfRoute(String route) {
+        return isRoute(route) ? route + "." + signFor(SESSION_ID, route) : null;
+    }
+
     // :: Signatures
 
     /** What a session id's signature is for. */

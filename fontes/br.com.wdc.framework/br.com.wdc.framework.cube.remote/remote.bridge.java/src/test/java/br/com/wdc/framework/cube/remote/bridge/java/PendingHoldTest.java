@@ -36,7 +36,7 @@ public class PendingHoldTest {
     public void startHost() {
         host = Javalin.create(config -> {
             config.routes.get("/api/session/init", ctx -> ctx.contentType("application/json").result("{\"appId\":\"" + APP_ID + "\"}"));
-            config.routes.ws("/dispatcher/{id}", ws -> {
+            config.routes.ws("/dispatcher/{route}", ws -> {
                 ws.onConnect(connection::complete);
                 ws.onMessage(ctx -> sent.add(ctx.message()));
             });
@@ -59,7 +59,7 @@ public class PendingHoldTest {
                 .getAsJsonObject();
         assertTrue(hello.has("clientKey"));
         var pair = ChannelCrypto.newKeyPair();
-        ws.send("{\"requestId\":-1,\"protocol\":2,\"serverKey\":\""
+        ws.send("{\"requestId\":-1,\"protocol\":3,\"serverKey\":\""
                 + ChannelCrypto.encodePublicKey(pair.getPublic()) + "\"}");
         var start = JsonParser.parseString(sent.poll(5, TimeUnit.SECONDS))
                 .getAsJsonObject();

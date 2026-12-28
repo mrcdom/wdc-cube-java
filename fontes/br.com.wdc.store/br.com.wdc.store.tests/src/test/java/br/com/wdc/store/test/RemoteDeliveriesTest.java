@@ -98,11 +98,11 @@ public class RemoteDeliveriesTest {
                     .getAsString();
             var listener = new RemoteChannelListener();
             var ws = HTTP.newWebSocketBuilder()
-                    .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
+                    .buildAsync(URI.create(base.replaceFirst("^http", "ws") + "/dispatcher/" + RemoteAppSecurity.routeOf(appId)), listener)
                     .join();
             try {
                 var pair = ChannelCrypto.newKeyPair();
-                ws.sendText("{\"requestId\":-1,\"protocol\":2,\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
+                ws.sendText("{\"requestId\":-1,\"protocol\":3,\"appId\":\"" + appId + "\",\"clientKey\":\"" + ChannelCrypto.encodePublicKey(pair.getPublic())
                         + "\"}", true)
                         .join();
                 var serverKey = JsonParser.parseString(listener.next())

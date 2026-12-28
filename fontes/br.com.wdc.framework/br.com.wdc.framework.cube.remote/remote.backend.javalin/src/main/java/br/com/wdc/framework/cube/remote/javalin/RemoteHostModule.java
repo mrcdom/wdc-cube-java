@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.remote.javalin;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import br.com.wdc.framework.commons.log.Log;
@@ -41,6 +42,7 @@ public final class RemoteHostModule<T extends RemoteApplication> {
     private final RemoteApplicationRegistry<T> registry;
     private final String[] contextPaths;
 
+    private final UpgradePolicy upgradePolicy;
     private final DispatcherController dispatcherController;
     private final IndexHtmlController indexHtmlController;
     private final SessionInitController sessionInitController;
@@ -59,10 +61,32 @@ public final class RemoteHostModule<T extends RemoteApplication> {
         this.security = registry.getSecurity();
         this.registry = registry;
         this.contextPaths = contextPaths;
-        this.dispatcherController = new DispatcherController(registry, proxies);
+        this.upgradePolicy = new UpgradePolicy(proxies);
+        this.dispatcherController = new DispatcherController(registry, proxies, this.upgradePolicy);
         this.indexHtmlController = new IndexHtmlController();
-        this.sessionInitController = new SessionInitController(registry);
+        this.sessionInitController = new SessionInitController(registry, proxies);
         this.downloadController = new DownloadController(registry);
+    }
+
+    /**
+     * The origins of other sites whose pages may open a socket here (an app's own origin: {@code tauri://localhost}, a
+     * WebView's): a page of this host, and a client that is no browser (it sends no {@code Origin}), always may; any
+     * other is refused before the upgrade. None by default.
+     */
+    public RemoteHostModule<T> withAllowedOrigins(Predicate<String> allowed) {
+        this.upgradePolicy.allowOrigins(allowed);
+        return this;
+    }
+
+    /**
+     * Whether a socket must come over TLS — its own, or a trusted proxy's in front ({@code X-Forwarded-Proto}); a client
+     * on this machine may always come, for development. The connection's key is agreed by an unauthenticated ECDH: only
+     * TLS keeps an active attacker on the way from reading and changing it, so a host in production requires it. Off by
+     * default.
+     */
+    public RemoteHostModule<T> withTlsRequired(boolean required) {
+        this.upgradePolicy.requireTls(required);
+        return this;
     }
 
     /**

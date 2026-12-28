@@ -15,6 +15,7 @@ const _handshakeKeys = {
   'newPage',
   'path',
   'clientKey',
+  'appId',
   'protocol',
 };
 
@@ -62,7 +63,7 @@ class _Host {
     channel.receive(
       jsonEncode({
         'requestId': hello['requestId'],
-        'protocol': 2,
+        'protocol': 3,
         'serverKey': ChannelCrypto.encodePublicKey(pair.publicKey),
       }),
     );
@@ -201,10 +202,11 @@ void main() {
       await pumpEventQueue();
 
       expect(host.coordinator.id, 'second.session');
-      expect(host.uris.last.path, '/dispatcher/second.session');
-      expect(host.uris.first.path, '/dispatcher/$_appId');
+      expect(host.uris.last.path, '/dispatcher/second');
+      expect(host.uris.first.path, '/dispatcher/lifecycle');
       final hello = await host.nextSent();
       expect(hello.keys.toSet(), _handshakeKeys);
+      expect(hello['appId'], 'second.session');
       host.coordinator.onStop();
     },
   );
@@ -215,7 +217,7 @@ void main() {
     await pumpEventQueue();
     await host.nextSent();
     host.channel.receive(
-      jsonEncode({'requestId': -1, 'protocol': 2, 'serverKey': 'AAAA'}),
+      jsonEncode({'requestId': -1, 'protocol': 3, 'serverKey': 'AAAA'}),
     );
     await pumpEventQueue();
     expect(host.coordinator.isConnected, isFalse);
@@ -422,7 +424,7 @@ void main() {
       host.channel.receive(
         jsonEncode({
           'requestId': -1,
-          'protocol': 2,
+          'protocol': 3,
           'serverKey': ChannelCrypto.encodePublicKey(
             ChannelCrypto.newKeyPair().publicKey,
           ),

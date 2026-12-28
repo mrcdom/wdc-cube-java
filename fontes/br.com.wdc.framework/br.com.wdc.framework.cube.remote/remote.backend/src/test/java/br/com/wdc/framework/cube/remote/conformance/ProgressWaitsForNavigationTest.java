@@ -34,11 +34,11 @@ public class ProgressWaitsForNavigationTest {
         var dispatcher = new RemoteDispatcher(this.registry);
         var appId = security.newSessionId();
         this.connection = new HostConformanceTest.FakeConnection();
-        dispatcher.connected(appId, this.connection);
-        dispatcher.received(appId, this.connection, HostConformanceTest
-                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"protocol\": 2}"))
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), this.connection);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), this.connection, HostConformanceTest
+                .withClientKey(JsonParser.parseString("{\"requestId\": -1, \"clientKey\": \"$clientKey\", \"appId\": \"$appId\", \"protocol\": 3}"), appId)
                 .toString());
-        dispatcher.received(appId, this.connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), this.connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
         this.app = this.registry.get(appId);
         assertEquals("the handshake's answer and the start's", 2, this.connection.sent.size());
     }

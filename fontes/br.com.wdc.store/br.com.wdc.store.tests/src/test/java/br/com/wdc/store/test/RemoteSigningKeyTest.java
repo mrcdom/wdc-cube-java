@@ -50,7 +50,7 @@ public class RemoteSigningKeyTest {
         try {
             StoreConfig.Internals.setJwtSecret(null);
             Throwable refused = assertThrows(RuntimeException.class,
-                    () -> Javalin.create(config -> RemoteHostBootstrap.configure(config, TrustedProxies.NONE)));
+                    () -> Javalin.create(config -> RemoteHostBootstrap.configure(config, TrustedProxies.NONE, origin -> false)));
             while (!(refused instanceof IllegalStateException) && refused.getCause() != null) {
                 refused = refused.getCause();
             }

@@ -24,9 +24,12 @@ public class ReconnectController {
         this.app = app;
     }
 
-    /** The session's WebSocket address; read when a connection opens, once the session id is known. */
+    /**
+     * The session's WebSocket address, read when a connection opens, once the session id is known: it carries only the
+     * id's route, which opens nothing; the handshake proves the session with the whole id.
+     */
     String url() {
-        return app.getBaseWebSocketUrl() + "/dispatcher/" + app.id;
+        return app.getBaseWebSocketUrl() + "/dispatcher/" + Handshake.routeOf(app.id);
     }
 
     public void close() {

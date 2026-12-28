@@ -200,7 +200,8 @@ public class BackendServer {
         });
 
         config.routes.before(ctx -> {
-            // a path under /dispatcher/ carries a session id, which takes the session: it never goes to the log
+            // a path under /dispatcher/ carries a session's route, and a download's signed address: neither goes to the
+            // log
             if (LOG.isDebugEnabled() && !ctx.path().contains("/dispatcher/")) {
                 LOG.debug("HTTP {} {}", ctx.method(), ctx.path());
             }
@@ -213,7 +214,9 @@ public class BackendServer {
 
         // Remote host: WebSocket dispatcher + session cookies. Before the API: its session id route is under /api, and
         // the web server takes the first route that matches, where the API answers every path no action has
-        RemoteHostBootstrap.configure(config, trustedProxies);
+        // a page of another site opens a socket only from an origin CORS allows
+        RemoteHostBootstrap.configure(config, trustedProxies,
+                origin -> corsSettings.allowAll() || Cors.allows(origin, corsSettings.allowedHosts()));
 
         // The store's actions over REST (teavm.web, any other client)
         businessContext.configureApi(config, "");

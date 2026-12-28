@@ -13,7 +13,7 @@
 3. [Session Identity — the `appId`](#3-session-identity--the-appid)
 4. [Server Cryptographic Material](#4-server-cryptographic-material)
 5. [Entry Modes (Session Bootstrap)](#5-entry-modes-session-bootstrap)
-6. [Security Handshake — the Connection Key (Protocol Version 2)](#6-security-handshake--the-connection-key-protocol-version-2)
+6. [Security Handshake — the Connection Key (Protocol Version 3)](#6-security-handshake--the-connection-key-protocol-version-3)
 7. [WebSocket Channel — Lifecycle](#7-websocket-channel--lifecycle)
 8. [Message Format — Client → Server](#8-message-format--client--server)
 9. [Message Format — Server → Client](#9-message-format--server--client)
@@ -49,13 +49,13 @@ The protocol is analogous to a **Remote Desktop operating on the application's d
 ```mermaid
 sequenceDiagram
     participant Shell
-    participant WS as WebSocket /dispatcher/{appId}
+    participant WS as WebSocket /dispatcher/{route}
     participant Host
     participant P as Presenters + Scopes
 
     Note over Shell,Host: bootstrap → connection → handshake
-    Shell->>WS: 1st message { protocol: 2, clientKey }
-    WS->>Shell: { protocol: 2, serverKey }  (both derive the connection key)
+    Shell->>WS: 1st message { protocol: 3, appId, clientKey }
+    WS->>Shell: { protocol: 3, serverKey }  (both derive the connection key)
     Shell->>WS: { event:[] }  (+ storage bootstrap, ciphered)
     WS->>Host: onMessage (creates/retrieves app)
     Host->>P: initializes/retrieves session
@@ -75,7 +75,8 @@ sequenceDiagram
 
 | Term | Definition |
 |---|---|
-| **`appId`** | Session identifier. Signed format `part1.part2` (see §3). Goes in the WebSocket path: `/dispatcher/{appId}`. |
+| **`appId`** | Session identifier. Signed format `part1.part2` (see §3). Goes in the handshake (§6), never in an address. |
+| **route** | `part1` of the `appId`, alone. Goes in the WebSocket path, `/dispatcher/{route}`, and in a download's address, so that a proxy can take a session's requests to its instance. It opens nothing: without `part2` it is no session id. |
 | **`vsid` (view scope id / instanceId)** | Identity of a view instance. Format `"<classId>:<n>"`, e.g. `7eb485e5f843:3`, `7b32e816a191:0`. `n` is the instance number. |
 | **`classId`** | Identity of the view's *class*: the `CLASS_ID` (a 12-digit hex string) declared by the scope class the view draws. It is `parts[0]` of the vsid. |
 | **Connection key** | The AES-256 key each WebSocket connection agrees on in its handshake (§6), with which sensitive values travel. |
@@ -101,7 +102,9 @@ appId = part1 + "." + part2
 
 Where `sign(purpose, text)` = `base62( first 16 bytes of HMAC-SHA256( signingKey, utf8_bytes(purpose + "\n" + text) ) )` (see §4). The purpose keeps what is signed for one use from passing for another: an address the server signed (§13) is never a session id.
 
-**Validation (server, in the WebSocket `onConnect`):** the path's `appId` must be non-empty, have exactly one `.`, and `part2` must equal `sign("session-id", part1)`, compared in constant time. Otherwise → close with code `4001 reload_required`.
+**Validation (server, in the handshake):** the handshake's `appId` must be non-empty, have exactly one `.`, `part2` must equal `sign("session-id", part1)`, compared in constant time, and `part1` must be the route of the socket's path (§7.1). Otherwise → close with code `4001 reload_required`.
+
+`part2` is the secret: it travels only inside the handshake, the first message of a connection, and never in a URL, where proxies, access logs and monitoring would record it. The route, `part1`, is in the URL; it finds a session, and opens none.
 
 Without the server's signing key, it is impossible to produce a valid `part2` for a chosen `part1`.
 
@@ -128,6 +131,7 @@ GET /api/session/init          (and also GET /{ctx}/api/session/init)
 Anti-cache headers: `Cache-Control: no-cache, no-store`, `Pragma: no-cache`, `Expires: 0` (the host sends them for `/{ctx}/index.html` too). Responses:
 
 - **Capacity reached:** HTTP `503` with body `{"error":"capacity_exceeded"}`.
+- **Too many from one address:** HTTP `429` with body `{"error":"too_many_requests"}` and `Retry-After` in seconds, when the client's address asked for more than its share in the current minute (§16).
 - **OK:** HTTP `200`, `Content-Type: application/json`, body:
 
 ```json
@@ -138,7 +142,7 @@ No cookie or authentication header is required for this call. A browser client t
 
 ---
 
-## 6. Security Handshake — the Connection Key (Protocol Version 2)
+## 6. Security Handshake — the Connection Key (Protocol Version 3)
 
 Every WebSocket connection — the first one and each reconnection — starts with a handshake that agrees on a **key of its own**, by ephemeral ECDH. No long-lived ciphering key exists on either side, so a recorded connection cannot be deciphered later (forward secrecy).
 
@@ -146,29 +150,30 @@ Every WebSocket connection — the first one and each reconnection — starts wi
 
 1. **Client → server**, the first message on the connection, with nothing else in it:
    ```json
-   { "requestId": -1, "newPage": true, "protocol": 2,
+   { "requestId": -1, "newPage": true, "protocol": 3,
+     "appId": "<appId>",
      "clientKey": "<Base64 of the X.509 SubjectPublicKeyInfo of an ephemeral P-256 public key>",
      "path": "product?pr-id=42&sign=AbC123" }
    ```
-   `requestId` is the last request the client saw answered (`-1` when none); `newPage` is `true` until one of the page's handshakes is answered (§15.3); `path` is the address the page is at. A message with a `clientKey` is always a handshake.
+   `requestId` is the last request the client saw answered (`-1` when none); `newPage` is `true` until one of the page's handshakes is answered (§15.3); `path` is the address the page is at; `appId` is the session's id (§3), which the socket's path names only by its route. A message with a `clientKey` is always a handshake.
 2. **Server → client**, the answer:
    ```json
-   { "requestId": -1, "protocol": 2,
+   { "requestId": -1, "protocol": 3,
      "serverKey": "<Base64 of the X.509 SubjectPublicKeyInfo of the server's ephemeral P-256 public key>" }
    ```
    Its `requestId` is the last request the host ran (`-1` to a new page, whose count starts again): the client drops its queue up to there and sends the rest again. If the server already holds a started session (a reconnection), the answer also carries the `uri`, every view whole, and `activeViews` (§15.3). It never carries `storage`: the changes go in the next message.
    The first message on the connection is that answer. One without a `serverKey`, with another `protocol` or without a `requestId` comes from no host the client can talk to: the client closes the connection, sends nothing on it, and connects again, as after a drop (§15.4). Only the refusal of the version below makes it out of date.
 3. Only after that answer does the client send anything else, and it sends its first message at once: the requests that waited, or a keep-alive (§16) when none did, with the bootstrap `storage` (§14). A session the host makes on this handshake starts with that message.
 
-**Version refusal:** a handshake without `"protocol": 2`, and any message on a connection whose handshake was not accepted, is answered with
+**Version refusal:** a handshake without `"protocol": 3`, and any message on a connection whose handshake was not accepted, is answered with
 
 ```json
-{ "requestId": -1, "error": "unsupported-protocol", "protocols": [2] }
+{ "requestId": -1, "error": "unsupported-protocol", "protocols": [3] }
 ```
 
-and the connection is closed with `4002 unsupported_protocol` (§10.3). The client must not reconnect: it tells the user that the page (or the app) is out of date. A `clientKey` that is not a P-256 public key is not answered: the server forgets the key of the connection before and closes this one with `4001 reload_required`.
+and the connection is closed with `4002 unsupported_protocol` (§10.3). The client must not reconnect: it tells the user that the page (or the app) is out of date. A `clientKey` that is not a P-256 public key, and an `appId` that is missing, forged or of another route, is not answered: the server forgets the key of the connection before and closes this one with `4001 reload_required`. A second handshake on the same connection naming another `appId` is closed the same way.
 
-The version goes up only when the wire changes in a way the other side cannot read. Version 2 is version 1 with scope patches (§11.1): a version 1 client would read a patch as a whole scope and lose the fields it does not carry, so a host that sends patches refuses it.
+The version goes up only when the wire changes in a way the other side cannot read. Version 2 is version 1 with scope patches (§11.1): a version 1 client would read a patch as a whole scope and lose the fields it does not carry, so a host that sends patches refuses it. Version 3 is version 2 with the `appId` in the handshake and only its route in the path: a version 2 client names its session in the path alone, which a version 3 host no longer reads.
 
 ### 6.2 The Key
 
@@ -197,6 +202,10 @@ Sensitive values travel ciphered: storage values (§14), in both directions, and
 
 **Platform requirement (browser):** the browser's native cryptography (Web Crypto) is only available in a **secure context** (HTTPS or `localhost`). Over plain HTTP, the client provides its own implementation of the primitives (P-256 ECDH, HKDF-SHA256, AES-256-GCM), with **identical** parameters. Outside the browser, the client uses the platform's cryptographic library, or its own implementation of a primitive the platform lacks.
 
+### 6.5 What the Key Protects, and What TLS Must
+
+The ECDH exchange is not authenticated: neither end proves who it is while agreeing on the key. It protects against a **passive** observer — one who records the traffic, now or to read it later — but not against an **active** attacker between the two, who could agree on a key with each side. Against that, the channel relies on TLS (`wss://`), which authenticates the server. In production the host is served over HTTPS only, and it can refuse every upgrade that did not arrive over TLS (§7.2, `requireTls`).
+
 ---
 
 ## 7. WebSocket Channel — Lifecycle
@@ -204,22 +213,26 @@ Sensitive values travel ciphered: storage values (§14), in both directions, and
 ### 7.1 Endpoint
 
 ```
-ws(s)://<host>/dispatcher/{appId}          (and /{ctx}/dispatcher/{appId})
+ws(s)://<host>/dispatcher/{route}          (and /{ctx}/dispatcher/{route})
 ```
 
 - The scheme derives from the originating transport: `http→ws`, `https→wss`.
-- The `appId` travels **only in the path**. No custom header or cookie is needed.
+- `route` is `part1` of the `appId` (§3): base62, at most 64 characters; a path with anything else is closed with `4001 reload_required`. The whole `appId` travels only in the handshake (§6.1). No custom header or cookie is needed.
+- **Before the upgrade** the host checks the request (`UpgradePolicy`, in `remote.backend.javalin`), and refuses it with HTTP `403`, opening no socket:
+  - an `Origin` header that names neither the request's own host (same host and port) nor an origin the application allows — a page of another site cannot open a session's socket in the user's browser; a request without `Origin` (a desktop or mobile client) passes;
+  - with `requireTls` on, a request that did not arrive over TLS: neither an `https` scheme nor an `X-Forwarded-Proto: https` from a trusted proxy. A client on the loopback address always passes, for local development (§6.5).
 - **Subprotocol:** the client may open with the `"wdc"` subprotocol; the server does not require it. Recommended, not mandatory.
 
 ### 7.2 Server Side — Behavior
 
 The behavior below is the `RemoteDispatcher`'s (`remote.backend`), which knows no transport: it sees each socket as a `WebSocketConnection` (an id, `sendText`, `close(code, reason)`, the client's address). The WebSocket route of a given server adapts its sockets to it: `DispatcherController`, in `remote.backend.javalin`, for Javalin.
 
-The server keeps a map of active handlers per `appId`. Each handler holds `appId`, the current connection, that connection's internal identifier, and the key the connection agreed on (none until its handshake).
+The server keeps a map of active handlers per route. Each handler holds the route, the `appId`, the current connection, that connection's internal identifier, and the key the connection agreed on (none until its handshake).
 
-- **onConnect:**
-  1. Finds or creates the session handler.
-  2. Validates the `appId` (non-empty, matches the path, signature checksum — §3). Failure → close with `4001 reload_required`.
+- **onConnect:** checks that the path is a route, and waits for the handshake: a socket that sends none in **10 s** is closed with `1008 handshake_timeout`, and nothing of it is kept. A message before the handshake is refused (§6.1), and the socket goes on waiting.
+- **On the handshake:**
+  1. Validates the `appId` (non-empty, signature checksum, its route the path's — §3). Failure → close with `4001 reload_required`.
+  2. Finds or creates the session handler.
   3. Registers the connection as active and forgets any key of a previous connection — this one agrees on its own — in one step with the handshake's check (below).
   4. Detaches the connection it replaced from the session's application, if that one was attached, and closes it with `4004 session_replaced` (§10.3): nothing more is written to it, a page still open on it stops and says so instead of staying silently frozen, and a session whose connections are all gone expires (or is released) as one whose client went away.
   5. Enables automatic pings every 15 s.
@@ -267,7 +280,7 @@ Every message is **one JSON object**. Recognized fields (all optional, combinabl
 
 **Handshake — the first message of every connection (§6):**
 ```json
-{ "requestId": -1, "newPage": true, "protocol": 2,
+{ "requestId": -1, "newPage": true, "protocol": 3, "appId": "3kTq9VxZ….Q7mLp2…",
   "clientKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...", "path": "product?pr-id=42&sign=AbC123" }
 ```
 
@@ -396,7 +409,7 @@ The host cuts a read whose bytes pass the limit, and fails one whose connection 
   "url": "download/d7?exp=1798200000&sig=Qm9g...", "inline": true }
 ```
 
-- `url` is relative to the session's dispatcher address, `<ctx>/dispatcher/<appId>/`, so the routing that takes a session's socket to its instance takes its downloads there too.
+- `url` is relative to the session's dispatcher address, `<ctx>/dispatcher/<route>/`, so the routing that takes a session's socket to its instance takes its downloads there too.
 - `sig` is `sign("download", appId + "\n" + id + "\n" + exp)` (§18), `exp` in seconds since the epoch: an address signed for one session is no address in another. An address lives one hour; a session offers at most 100, the oldest going first.
 - `inline` (absent when false): open the file instead of saving it.
 - The answer to `GET <url>` carries `Content-Disposition: attachment` (or `inline`) with the name, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'` and `Cache-Control: no-cache, no-store`. A wrong signature, an expired address or an unknown session or id is `404`.
@@ -431,10 +444,11 @@ They use the range reserved for applications (`4000–4999`):
 
 | Code | Reason | Expected client action |
 |---|---|---|
-| `4001` | `reload_required` | Invalid/forged `appId`, or a handshake with an invalid `clientKey`. The client **must** discard the persisted `appId` and reload/restart to obtain a new `appId`. |
+| `4001` | `reload_required` | Invalid/forged `appId` (or one not of the path's route), a path that is no route, or a handshake with an invalid `clientKey`. The client **must** discard the persisted `appId` and reload/restart to obtain a new `appId`. |
 | `4002` | `unsupported_protocol` | The handshake did not carry a protocol version the server speaks; it was answered with `{"error": "unsupported-protocol", "protocols": [...]}` (§6.1). The client **must not** reconnect: it tells the user the page (or app) is out of date. |
-| `4003` | `capacity_exceeded` | Server at its session limit. Equivalent to the init endpoint's HTTP `503 {"error":"capacity_exceeded"}`. The client reconnects as after any drop, waiting longer each time. |
+| `4003` | `capacity_exceeded` | Server at its session limit, or the client's address at its share of the sessions (§16). Equivalent to the init endpoint's HTTP `503 {"error":"capacity_exceeded"}`. The client reconnects as after any drop, waiting longer each time. |
 | `1011` | `session_not_made` | The session could not be made from the message (its first navigation failed). The client reconnects as after any drop, waiting longer each time; its next bootstrap, with its storage and the address it is at, makes the session again. |
+| `1008` | `handshake_timeout` | The connection sent no handshake within 10 s of opening. The client reconnects as after any drop. |
 | `4004` | `session_replaced` | Another connection took the session over — a duplicated tab, another window, the same page reloaded (§7.2). The client **must not** reconnect, which would take the session back from the other: it stops and tells the user that the page was opened elsewhere, to be reloaded to continue there. |
 
 A client acts on a close code only when it comes on its **current** connection: one it let go of already — dropped and replaced by a reconnection — may be closed late by the server, and what it says is about no page.
@@ -588,7 +602,7 @@ The first two keys are the bridge's own, kept outside any namespace. The session
 2. **Retrieves `appId`:** the value in session storage. Since that storage survives F5, the **same `appId`** is reused. A tab with none (a new tab) obtains its own from the init endpoint (§5).
 3. **Numbers its requests from `0`**, and says `"newPage": true` in its handshakes until one is answered: the host, which ran the requests of the page before under the same session, counts from the start again.
 4. **Security:** the secure storage is decrypted again using the at-rest encryption key persisted locally (which survives F5).
-5. **Reconnects the WebSocket** to `/dispatcher/{appId}`; on open, does the handshake (§6) with the address it is at, then sends the bootstrap `storage`, ciphered with the new connection key, in its first message.
+5. **Reconnects the WebSocket** to `/dispatcher/{route}`; on open, does the handshake (§6) with its `appId` and the address it is at, then sends the bootstrap `storage`, ciphered with the new connection key, in its first message.
 6. **Restores the route:** derives the `path` from the URL hash and submits `p.path` with event `-1`. The server responds with `uri`. The first address of the page and the answer to a Back or Forward take the place of the browser's entry (`replaceState`); a step of the user's makes one entry (`pushState`), which its later addresses replace; and the address the page is at already adds none. While a Back or Forward waits for its answer, an address in a message that answers an earlier request changes nothing.
 
 ### 15.3 Sequence (Server Side)
@@ -642,6 +656,8 @@ A minimal client core may not implement automatic reconnection — in that case,
 
 **Capacity:**
 - Configurable maximum number of sessions (`-1` = unlimited). On reaching the limit: the init endpoint responds HTTP `503 {"error":"capacity_exceeded"}`; the WebSocket closes with `4003`.
+- **Per client address** (the address `TrustedProxies` resolves, as for the sign-in), so that one client cannot take every place: at most `sessionsPerAddress` live sessions (default 50, high enough for an office behind one NAT), the next one closed with `4003` for that address only; and at most `sessionInitsPerMinute` calls of the init endpoint (default 60), the next answered HTTP `429 {"error":"too_many_requests"}` with `Retry-After`. `0` turns a limit off.
+- A socket that sends no handshake within 10 s is closed with `1008` (§7.2): an open socket holds nothing until it proves its session.
 
 **Release on disconnection:** a session that is **not** authenticated, or any session when the TTL is `0`, waits **30 s** for its client once its socket closed (`GRACE_AFTER_DROP`): a network that drops for a moment costs the page neither its session nor, on a host with a limit, its place. The expiration check releases it then, if no socket took it meanwhile; one that signed in meanwhile gets its whole life. If authenticated and with a TTL, it stays cached waiting for reconnection until it expires without a connection. While a message runs — from its start to its answer — no handshake, session start or other message of the session comes between; only the flush passes, to show what the message's events change while they run. A navigation halfway is not shown: the flush waits for it to end.
 
@@ -653,9 +669,9 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 
 **What is immutable (the wire contract):**
 - `appId` formation and validation (§3).
-- The handshake of protocol version 2 (§6.1), and its refusal.
+- The handshake of protocol version 3 (§6.1), with the `appId`, and its refusal.
 - Cryptographic primitives: ECDH P-256 with keys as Base64 X.509 SubjectPublicKeyInfo; HKDF-SHA256 with the `appId` as salt and `wdc-cube-remote/aes-256-gcm/v1` as info; AES-256-GCM, **128-bit tag**, a **random 12-byte IV per value**, written `Base64(IV ‖ ciphertext ‖ tag)`.
-- WebSocket path `/dispatcher/{appId}` and (optional) `wdc` subprotocol.
+- WebSocket path `/dispatcher/{route}`, the route being `part1` of the `appId`, and (optional) `wdc` subprotocol.
 - Message fields in both directions (§8, §9), including `"#"` in the scope and `"<vsid>:<eventCode>"` in `event`, parsed on the **last** `:`.
 - Whole scopes and patches (§11.1): `"~": true` marks a patch, merged field by field, `null` removing the field.
 - Reserved event codes (`-1`, `-2`, `1`, `2`) and close codes (`1011`, `4001`, `4002`, `4003`, `4004`).
@@ -694,8 +710,8 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Hold of a pending navigation (client) | at most 1000 ms |
 | Route field in the formData | `p.path` |
 | Method parameter prefix | `p.` |
-| Init endpoint | `GET /api/session/init` → `{appId}` |
-| WebSocket endpoint | `ws(s)://host/dispatcher/{appId}` |
+| Init endpoint | `GET /api/session/init` → `{appId}`; `503` when full, `429` past an address's share |
+| WebSocket endpoint | `ws(s)://host/dispatcher/{route}`, route = `part1` of the `appId` |
 | WS subprotocol | `wdc` (optional) |
 | Session id endpoint | `GET /api/session/init` → `{"appId": "..."}` |
 | Keys persisted on the client (browser) | `app_id`, `app_reloaded_for_session` (in session storage; never in the session scope) |
@@ -703,14 +719,14 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 | Storage namespace prefix | `~<shellId>:` (e.g. `~rr:`) |
 | Storage key prefix reserved to `persistent-secure` | `sec.` |
 | Reserved eventCodes | `-1` start, `-2` historyChanged, `1` alertOk, `2` keepAlive |
-| Close codes | `1011 session_not_made`, `4001 reload_required`, `4002 unsupported_protocol`, `4003 capacity_exceeded`, `4004 session_replaced` |
+| Close codes | `1008 handshake_timeout`, `1011 session_not_made`, `4001 reload_required`, `4002 unsupported_protocol`, `4003 capacity_exceeded`, `4004 session_replaced` |
 | Capacity response (init) | HTTP `503 {"error":"capacity_exceeded"}` |
-| Protocol version | `2` (handshake field `protocol`) |
-| Handshake | `{"requestId", "newPage", "protocol": 2, "clientKey", "path"}` → `{"requestId", "protocol": 2, "serverKey"}`; refusal `{"requestId", "error": "unsupported-protocol", "protocols": [2]}` |
+| Protocol version | `3` (handshake field `protocol`) |
+| Handshake | `{"requestId", "newPage", "protocol": 3, "appId", "clientKey", "path"}` → `{"requestId", "protocol": 3, "serverKey"}`; refusal `{"requestId", "error": "unsupported-protocol", "protocols": [3]}`; within 10 s of opening |
 | File requests (host) | `"fileRequests": [{"request", "id", "limit", "head"?}]` (§9.4) |
 | File answer (client, binary frame) | `[4-byte big-endian header length][JSON header][bytes]`; header `{"request", "last"}` or `{"request", "failed": "tooLarge"\|"unreadable"\|"gone"}`; pieces of 32 KiB |
 | Files in one form value | at most 100 |
-| Download value | `{"name", "type", "url": "download/<id>?exp=&sig=", "inline"?}`, url relative to `<ctx>/dispatcher/<appId>/`; lives 3600 s; at most 100 per session |
+| Download value | `{"name", "type", "url": "download/<id>?exp=&sig=", "inline"?}`, url relative to `<ctx>/dispatcher/<route>/`; lives 3600 s; at most 100 per session |
 | Browser alert | `alertMessage: {"id", "args"}` (`-1` unexpected error) |
 | Key agreement | ECDH P-256, keys as Base64 X.509 SubjectPublicKeyInfo, ephemeral per connection |
 | Key derivation | HKDF-SHA256, salt = UTF-8 `appId`, info = `wdc-cube-remote/aes-256-gcm/v1`, 32 bytes |

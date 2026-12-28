@@ -30,7 +30,7 @@ This section maps each kind of rule to the test that proves it.
 | Remote host | sessions over a real WebSocket | `RemoteHostModule` on an embedded Javalin | `RemoteSessionLifecycleTest` |
 | Schema | migrations on old and new databases | `DBCreate` and `MigrationRunner` on H2 | `SchemaMigrationTest` |
 | Generated files | contract, texts, tokens, OpenAPI not stale | guard tests (section 5) | `ViewContractTest`, `OpenApiSpecTest` |
-| Remote protocol | a host or a client speaks protocol 2 | the conformance fixtures (section 6) | the framework's `HostConformanceTest` |
+| Remote protocol | a host or a client speaks protocol 3 | the conformance fixtures (section 6) | the framework's `HostConformanceTest` |
 | TypeScript views | a view draws its state and sends its events | a pure component over a literal state (section 7) | pattern of the Solid bridge |
 | Whole page | the frontends against a running backend | Playwright, in CI | `br.com.wdc.store.docker/browser` |
 

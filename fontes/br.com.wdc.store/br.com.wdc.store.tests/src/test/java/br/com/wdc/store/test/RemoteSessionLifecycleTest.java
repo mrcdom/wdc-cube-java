@@ -15,6 +15,7 @@ import java.net.http.WebSocket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -112,7 +113,7 @@ public class RemoteSessionLifecycleTest {
         }
         listener.appId = appId;
         listener.ws = builder
-                .buildAsync(URI.create(base().replaceFirst("^http", "ws") + "/dispatcher/" + appId), listener)
+                .buildAsync(URI.create(base().replaceFirst("^http", "ws") + "/dispatcher/" + RemoteAppSecurity.routeOf(appId)), listener)
                 .join();
         return listener;
     }
@@ -146,7 +147,7 @@ public class RemoteSessionLifecycleTest {
         /** The handshake; its answer, which on a session that already started carries every view. */
         JsonObject handshake() throws Exception {
             var own = ChannelCrypto.newKeyPair();
-            send("{\"requestId\":-1,\"protocol\":2,\"clientKey\":\""
+            send("{\"requestId\":-1,\"protocol\":3,\"appId\":\"" + appId + "\",\"clientKey\":\""
                     + ChannelCrypto.encodePublicKey(own.getPublic())
                     + "\"}");
             var answer = next(m -> m.has("serverKey"));
@@ -215,9 +216,9 @@ public class RemoteSessionLifecycleTest {
     }
 
     /**
-     * A second connection of a session opens and closes before its handshake, while the first is attached; then the first
-     * closes. The session waits its grace for its client, and is let go of after it — no connection holds it — instead of
-     * being kept alive forever by the first, already gone.
+     * A second connection of a session opens and closes before its handshake, while the first is attached: it proved no
+     * session, and takes nothing. Then the first closes; the session waits its grace for its client, and is let go of
+     * after it.
      */
     @Test
     public void aSessionWhoseConnectionsAreAllGone_isLetGoOf() throws Exception {
@@ -227,11 +228,14 @@ public class RemoteSessionLifecycleTest {
         first.send("{\"requestId\":0,\"event\":[]}");
         waitUntil("the session is made", () -> registry.get(appId) != null);
 
-        var second = open(appId); // takes the session over, and never says anything
-        waitUntil("the first one is let go of", () -> registry.get(appId)
-                .getWsSession() == null);
+        var second = open(appId); // never says anything
         second.close();
+        assertNull("the first is not replaced", first.closed.completeOnTimeout(null, 500, TimeUnit.MILLISECONDS)
+                .get());
+        assertNotNull("and still holds the session", registry.get(appId)
+                .getWsSession());
 
+        first.close();
         assertReleasedAfterItsGrace(appId);
     }
 
@@ -302,13 +306,18 @@ public class RemoteSessionLifecycleTest {
             assertTrue("the session is being made", making.await(5, TimeUnit.SECONDS));
 
             var second = open(appId);
-            assertEquals("the second connection took over", 4004, first.closed.get(5, TimeUnit.SECONDS)
+            assertNull("nothing before the handshake", second.messages.poll(500, TimeUnit.MILLISECONDS));
+            var handshake = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return second.handshake();
+                } catch (Exception e) {
+                    throw new CompletionException(e);
+                }
+            });
+            assertEquals("its handshake took over", 4004, first.closed.get(5, TimeUnit.SECONDS)
                     .intValue());
             finish.countDown();
-            waitUntil("the session is made", () -> registry.get(appId) != null);
-            assertNull("nothing before the handshake", second.messages.poll(500, TimeUnit.MILLISECONDS));
-
-            var draw = second.handshake();
+            var draw = handshake.get(10, TimeUnit.SECONDS);
             assertTrue("the screen comes with its answer", draw.has("scopes"));
             assertFalse("the storage's changes wait for the key it gives", draw.has("storage"));
             second.send("{\"requestId\":0,\"event\":[]}");

@@ -16,7 +16,19 @@ class ReconnectController {
   int delay = 0;
 
   ReconnectController(this.app) {
-    url = '${app.baseWebSocketUrl}/dispatcher/${app.id}';
+    url = socketUrl(app.baseWebSocketUrl, app.id);
+  }
+
+  /// The session's WebSocket address: it carries only the id's route, which
+  /// opens nothing; the handshake proves the session with the whole id.
+  static String socketUrl(String baseWebSocketUrl, String sessionId) =>
+      '$baseWebSocketUrl/dispatcher/${routeOf(sessionId)}';
+
+  /// The route of a session id: its part before the dot, which a socket's
+  /// path and a download's address carry.
+  static String routeOf(String sessionId) {
+    final dot = sessionId.indexOf('.');
+    return dot < 0 ? sessionId : sessionId.substring(0, dot);
   }
 
   void close() {
@@ -93,9 +105,6 @@ class ReconnectController {
   void _updateBrowserError() {
     final bvScope = app.viewMap[browserVsid];
     if (bvScope == null) return;
-    bvScope.patchField('error', {
-      'numAttempt': count,
-      'delay': delay,
-    });
+    bvScope.patchField('error', {'numAttempt': count, 'delay': delay});
   }
 }

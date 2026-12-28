@@ -42,16 +42,16 @@ public class ComputedStateInTheTurnTest {
     }
 
     private void handshake(HostConformanceTest.FakeConnection connection, int answered) {
-        dispatcher.connected(appId, connection);
-        dispatcher.received(appId, connection, HostConformanceTest
+        dispatcher.connected(RemoteAppSecurity.routeOf(appId), connection);
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, HostConformanceTest
                 .withClientKey(JsonParser.parseString(
-                        "{\"requestId\": " + answered + ", \"clientKey\": \"$clientKey\", \"protocol\": 2}"))
+                        "{\"requestId\": " + answered + ", \"clientKey\": \"$clientKey\", \"appId\": \"$appId\", \"protocol\": 3}"), appId)
                 .toString());
     }
 
     private ConformanceApplication started(HostConformanceTest.FakeConnection connection) {
         handshake(connection, -1);
-        dispatcher.received(appId, connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
         return registry.get(appId);
     }
 
@@ -144,7 +144,7 @@ public class ComputedStateInTheTurnTest {
         assertTrue(app.flushDirtyViews());
         assertTrue(awaitSent(connection, m -> m.contains("\"count\":7")));
         // a keep-alive, answered while the action runs
-        dispatcher.received(appId, connection, "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}");
+        dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}");
         assertTrue(awaitSent(connection, m -> m.contains("\"requestId\":1")));
         assertFalse("the presenters' publishParameters never ran beside the action", besideAnAction.get());
 
@@ -173,7 +173,7 @@ public class ComputedStateInTheTurnTest {
             assertTrue(inside.await(5, TimeUnit.SECONDS));
             assertTrue(app.isNavigating());
 
-            dispatcher.received(appId, connection, "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}");
+            dispatcher.received(RemoteAppSecurity.routeOf(appId), connection, "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}");
             assertTrue("answered while the navigation runs", awaitSent(connection, m -> m.contains("\"requestId\":1")));
             String answer;
             synchronized (connection) {
@@ -212,8 +212,8 @@ public class ComputedStateInTheTurnTest {
         var third = new HostConformanceTest.FakeConnection();
         var takeover = Thread.ofVirtual()
                 .start(() -> {
-                    dispatcher.connected(appId, third);
-                    dispatcher.closed(appId, second);
+                    dispatcher.connected(RemoteAppSecurity.routeOf(appId), third);
+                    dispatcher.closed(RemoteAppSecurity.routeOf(appId), second);
                 });
         takeover.join(5_000);
         assertFalse("the takeover and the close did not wait for the action", takeover.isAlive());

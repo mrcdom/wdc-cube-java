@@ -4,11 +4,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The remote protocol, version 2: the messages between the host and its clients (handshake, form data and events,
+ * The remote protocol, version 3: the messages between the host and its clients (handshake, form data and events,
  * scopes, released views), as {@code conformance/README.md} of the remote framework specifies them, and its close
  * codes. It goes up only when the wire changes in a way an older side cannot read.
  * <p>
- * The client sends its version in the handshake ({@code "protocol": 2}, with its {@code clientKey}); the host answers
+ * The client sends its version in the handshake ({@code "protocol": 3}, with its {@code clientKey} and the session id it
+ * proves the session with, {@code appId}: the socket's path carries only the id's route); the host answers
  * with the version it speaks (with its {@code serverKey}). A handshake with a version the host does not speak — or with
  * none — and any message before an accepted handshake are answered with {@link #UNSUPPORTED} and the versions the host
  * speaks, and the socket is closed with {@link #CLOSE_UNSUPPORTED_PROTOCOL}. A message that is not one of the
@@ -17,7 +18,7 @@ import java.util.Map;
 public final class RemoteProtocol {
 
     /** The version this host speaks. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     /** The versions this host accepts in a handshake. */
     public static final List<Integer> SUPPORTED = List.of(VERSION);
@@ -86,6 +87,17 @@ public final class RemoteProtocol {
         return (int) d;
     }
 
+    /**
+     * The session id a handshake proves the session with ({@code "appId"}): the whole id, signature included, which no
+     * path carries. {@code null} when it brings none.
+     */
+    public static String sessionIdOf(Map<String, Object> handshake) {
+        return handshake.get("appId") instanceof String id && !id.isBlank() ? id : null;
+    }
+
+    /** The close of a socket the host does not take: one that sent no handshake in time ({@code 1008}). */
+    public static final int CLOSE_POLICY_VIOLATION = 1008;
+
     /** Whether the message is a handshake: it carries the client's key. */
     public static boolean isHandshake(Map<String, Object> request) {
         return request.get("clientKey") instanceof String key && !key.isBlank();
@@ -120,6 +132,9 @@ public final class RemoteProtocol {
         }
         if (request.containsKey("clientKey") && !(request.get("clientKey") instanceof String)) {
             return "its clientKey is not a string";
+        }
+        if (request.containsKey("appId") && !(request.get("appId") instanceof String)) {
+            return "its appId is not a string";
         }
         var id = request.get("requestId");
         var newPageId = isHandshake(request) && id instanceof Number n && n.doubleValue() == NEW_PAGE;

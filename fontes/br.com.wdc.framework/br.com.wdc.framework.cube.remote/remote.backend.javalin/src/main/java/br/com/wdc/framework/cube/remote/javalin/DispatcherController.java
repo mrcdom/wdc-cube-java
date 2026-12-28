@@ -18,9 +18,10 @@ import io.javalin.websocket.WsErrorContext;
 import io.javalin.websocket.WsMessageContext;
 
 /**
- * The WebSocket route of the remote sessions, {@code /dispatcher/{id}} (and {@code /<ctx>/dispatcher/{id}}): hands each
- * socket, message and close to the {@link RemoteDispatcher}, which speaks the protocol, and keeps the socket alive with
- * pings.
+ * The WebSocket route of the remote sessions, {@code /dispatcher/{route}} (and {@code /<ctx>/dispatcher/{route}}), the
+ * route of the session's id ({@link RemoteAppSecurity#routeOf}), which opens nothing: hands each socket, message and
+ * close to the {@link RemoteDispatcher}, which speaks the protocol and takes the session once the handshake proves its
+ * whole id, and keeps the socket alive with pings. A socket the {@link UpgradePolicy} refuses never opens.
  */
 public final class DispatcherController {
 
@@ -28,6 +29,7 @@ public final class DispatcherController {
 
     private final RemoteDispatcher dispatcher;
     private final TrustedProxies proxies;
+    private final UpgradePolicy policy;
 
     /** Believes no {@code X-Real-IP}: the socket's address is the client's. */
     public DispatcherController(RemoteApplicationRegistry<? extends RemoteApplication> registry) {
@@ -40,13 +42,21 @@ public final class DispatcherController {
      */
     public DispatcherController(RemoteApplicationRegistry<? extends RemoteApplication> registry,
             TrustedProxies proxies) {
+        this(registry, proxies, new UpgradePolicy(proxies));
+    }
+
+    /** With the policy of the sockets it takes, which its module configures. */
+    DispatcherController(RemoteApplicationRegistry<? extends RemoteApplication> registry, TrustedProxies proxies,
+            UpgradePolicy policy) {
         this.dispatcher = new RemoteDispatcher(registry);
         this.proxies = Objects.requireNonNull(proxies, "proxies");
+        this.policy = Objects.requireNonNull(policy, "policy");
     }
 
     /** Registers the WebSocket route at the root and under each context path. */
     public void configure(JavalinConfig config, String... contextPaths) {
-        config.routes.ws("/dispatcher/{id}", ws -> {
+        config.routes.wsBeforeUpgrade("/dispatcher/{route}", this.policy::check);
+        config.routes.ws("/dispatcher/{route}", ws -> {
             ws.onConnect(this::handleConnect);
             ws.onMessage(this::handleMessage);
             ws.onBinaryMessage(this::handleBinaryMessage);
@@ -54,7 +64,8 @@ public final class DispatcherController {
             ws.onError(this::handleError);
         });
         for (String ctx : contextPaths) {
-            config.routes.ws("/" + ctx + "/dispatcher/{id}", ws -> {
+            config.routes.wsBeforeUpgrade("/" + ctx + "/dispatcher/{route}", this.policy::check);
+            config.routes.ws("/" + ctx + "/dispatcher/{route}", ws -> {
                 ws.onConnect(this::handleConnect);
                 ws.onMessage(this::handleMessage);
                 ws.onBinaryMessage(this::handleBinaryMessage);
@@ -73,7 +84,7 @@ public final class DispatcherController {
             var connection = new JavalinWebSocketConnection(ctx, this.proxies);
             ctx.attribute("wdc.connection", connection);
             ctx.enableAutomaticPings(15, TimeUnit.SECONDS);
-            this.dispatcher.connected(ctx.pathParam("id"), connection);
+            this.dispatcher.connected(ctx.pathParam("route"), connection);
         } catch (Exception e) {
             LOG.error("Error during WebSocket connect", e);
             try {
@@ -88,7 +99,7 @@ public final class DispatcherController {
         try {
             var connection = connectionOf(ctx);
             if (connection != null) {
-                this.dispatcher.received(ctx.pathParam("id"), connection, ctx.message());
+                this.dispatcher.received(ctx.pathParam("route"), connection, ctx.message());
             }
         } catch (Exception e) {
             LOG.error("Error during WebSocket message", e);
@@ -99,7 +110,7 @@ public final class DispatcherController {
         try {
             var connection = connectionOf(ctx);
             if (connection != null) {
-                this.dispatcher.receivedBinary(ctx.pathParam("id"), connection, ctx.data());
+                this.dispatcher.receivedBinary(ctx.pathParam("route"), connection, ctx.data());
             }
         } catch (Exception e) {
             LOG.error("Error during WebSocket binary message", e);
@@ -111,7 +122,7 @@ public final class DispatcherController {
             ctx.disableAutomaticPings();
             var connection = connectionOf(ctx);
             if (connection != null) {
-                this.dispatcher.closed(ctx.pathParam("id"), connection);
+                this.dispatcher.closed(ctx.pathParam("route"), connection);
             }
         } catch (Exception e) {
             LOG.warn("Error during WebSocket close", e);
@@ -127,7 +138,7 @@ public final class DispatcherController {
         try {
             ctx.disableAutomaticPings();
             var error = ctx.error();
-            var session = RemoteAppSecurity.logName(ctx.pathParam("id"));
+            var session = RemoteAppSecurity.logName(ctx.pathParam("route"));
             if (RemoteDispatcher.isDisconnection(error)) {
                 LOG.debug("WebSocket closed abruptly for session {}: {}", session, error.getMessage());
             } else {
