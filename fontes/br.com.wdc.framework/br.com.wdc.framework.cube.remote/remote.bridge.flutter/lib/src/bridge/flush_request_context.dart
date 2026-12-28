@@ -55,6 +55,12 @@ class FlushRequestContext {
   /// The request of the last Back or Forward whose answer has not been drawn;
   /// `null` when none waits.
   int? _historyRequestId;
+
+  /// Whether the page is not connected: from the moment its socket drops
+  /// until a handshake is answered. Meanwhile the page takes no event of its
+  /// views (see `ScopeCoordinator.submit`). A page that never connected yet
+  /// is not down: its start waits for the first connection.
+  bool down = false;
   Timer? _keepAliveTimer;
   Timer? _pendingKeepAliveTimer;
   Timer? _submittingTimer;
@@ -118,6 +124,7 @@ class FlushRequestContext {
     _lastProcessedId = -1;
     _pageAnswered = false;
     _historyRequestId = null;
+    down = false;
   }
 
   /// The request just submitted is a Back or Forward of the browser's: its
@@ -321,6 +328,7 @@ class FlushRequestContext {
 
     _isReady = true;
     _pageAnswered = true;
+    down = false;
     app.isConnected = true;
     app.sessionAccepted();
 
@@ -381,6 +389,7 @@ class FlushRequestContext {
 
   void _handleDisconnect() {
     if (_channel == null) return; // Intentional close — don't reconnect
+    down = true;
     _isOpen = false;
     _isConnecting = false;
     _isReady = false;
@@ -506,16 +515,20 @@ class FlushRequestContext {
         final asked = response['uriReplace'] == true && back == null
             ? <String>{if (under is List) ...under.map((name) => '$name')}
             : null;
+        // So does the host's address after a Back or Forward made while the
+        // page was not connected, which the host never saw.
         final replace =
             asked != null ||
             back != null ||
             app.firstAddressDue ||
+            app.addressMovedWhileDown ||
             (step != null && _stepAddressShown);
         if (app.showAddress(uri, replace: replace, asked: asked) &&
             step != null) {
           _stepAddressShown = true;
         }
         app.firstAddressDue = false;
+        app.addressMovedWhileDown = false;
         _historyRequestId = null;
       }
     }

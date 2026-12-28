@@ -112,6 +112,11 @@ public class ScopeCoordinator {
      * address the page was opened at) instead of adding one.
      */
     private boolean firstAddressDue = true;
+    /**
+     * Whether the browser's address changed while the page was not connected (a Back or Forward): the host was told
+     * nothing, and the next address it gives takes the place of the entry the browser is at, so the two agree again.
+     */
+    boolean addressMovedWhileDown;
 
     ScopeCoordinator(Browser browser, String syncNamespace, ClientStorage sessionStorage,
             ClientStorage persistentStorage) {
@@ -501,33 +506,52 @@ public class ScopeCoordinator {
         setFormField(vsid, fieldName, new SecretValue(fieldValue));
     }
 
+    /** Sets a form field for the next event; while the page is not connected, none is kept (see {@link #submit}). */
     @SuppressWarnings("unchecked")
     public void setFormField(String vsid, String fieldName, Object fieldValue) {
+        if (contextExchanger.down) {
+            return;
+        }
         Map<String, Object> formData = (Map<String, Object>) formMap.computeIfAbsent(vsid, k -> new LinkedHashMap<>());
         formData.put(fieldName, fieldValue);
     }
 
-    public void submit(String vsid, int eventId) {
+    /**
+     * Sends a view's event, with the form fields set since the last one. Refused while the page is not connected (from
+     * a drop until a handshake is answered): no request is made, nothing waits for the connection, and the fields set
+     * for it are dropped, so nothing the user did meanwhile runs later; the page shows the connection's state from the
+     * browser's scope ({@code error}). The page's own requests (its start, the keep-alive) are not refused.
+     *
+     * @return whether it went
+     */
+    public boolean submit(String vsid, int eventId) {
         if (isOutdated()) {
             // the alert's OK: a new page brings a client the host speaks to
             if (BROWSER_VSID.equals(vsid) && eventId == ON_ALERT_OK) {
                 browser.reload();
             }
-            return;
+            return false;
         }
-        Map<String, Object> oldFormMap = this.formMap;
-        this.formMap = new LinkedHashMap<>();
-        boolean silent = BROWSER_VSID.equals(vsid);
-        contextExchanger.submit(oldFormMap, vsid, eventId, silent);
+        return send(vsid, eventId, BROWSER_VSID.equals(vsid));
     }
 
-    public void submitSilent(String vsid, int eventId) {
+    /** As {@link #submit}, without the page's activity indicator; whether it went. */
+    public boolean submitSilent(String vsid, int eventId) {
         if (isOutdated()) {
-            return;
+            return false;
         }
+        return send(vsid, eventId, true);
+    }
+
+    private boolean send(String vsid, int eventId, boolean silent) {
+        boolean own = BROWSER_VSID.equals(vsid) && (eventId == -1 || eventId == FlushRequestContext.KEEP_ALIVE_EVENT);
         Map<String, Object> oldFormMap = this.formMap;
         this.formMap = new LinkedHashMap<>();
-        contextExchanger.submit(oldFormMap, vsid, eventId, true);
+        if (contextExchanger.down && !own) {
+            return false;
+        }
+        contextExchanger.submit(oldFormMap, vsid, eventId, silent);
+        return true;
     }
 
     // -- View tree access --
@@ -574,6 +598,11 @@ public class ScopeCoordinator {
         if (hash.startsWith("#") && hash.length() > 1) {
             String newPath = hash.substring(1);
             if (!newPath.equals(path)) {
+                if (contextExchanger.down) {
+                    // not connected: the Back goes nowhere, and the host's address, once it answers, takes the entry back
+                    addressMovedWhileDown = true;
+                    return;
+                }
                 path = newPath;
                 setFormField(BROWSER_VSID, "p.path", newPath);
                 submit(BROWSER_VSID, -2);

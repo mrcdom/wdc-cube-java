@@ -53,6 +53,12 @@ class ScopeCoordinator {
   /// instead of adding one.
   bool firstAddressDue = true;
 
+  /// Whether the browser's address changed while the page was not connected
+  /// (a Back or Forward): the host was told nothing, and the next address it
+  /// gives takes the place of the entry the browser is at, so the two agree
+  /// again.
+  bool addressMovedWhileDown = false;
+
   void Function() _unlistenHistory = _noopSync;
 
   final DataSecurity dataSecurity;
@@ -236,6 +242,12 @@ class ScopeCoordinator {
     }
     final target = address.isNotEmpty ? address : '/';
     if (target == path) return;
+    if (contextExchanger.down) {
+      // Not connected: the Back goes nowhere, and the host's address, once it
+      // answers, takes the entry back.
+      addressMovedWhileDown = true;
+      return;
+    }
     path = target;
     setFormField(browserVsid, 'p.path', target);
     submit(browserVsid, browserHistoryChanged);
@@ -378,25 +390,39 @@ class ScopeCoordinator {
 
   // :: Submit
 
-  void submit(String vsid, int eventId) {
+  /// Sends a view's event, with the form fields set since the last one.
+  /// Refused while the page is not connected (from a drop until a handshake
+  /// is answered): no request is made, nothing waits for the connection, and
+  /// the fields set for it are dropped, so nothing the user did meanwhile
+  /// runs later; the page shows the connection's state from the browser's
+  /// scope (`error`). The page's own requests (its start, the keep-alive) are
+  /// not refused. Whether it went.
+  bool submit(String vsid, int eventId) {
     if (isOutdated) {
       // the alert's OK: a new page brings a client the host speaks to
       if (vsid == browserVsid && eventId == browserAlertOk) {
         onReload?.call();
       }
-      return;
+      return false;
     }
-    final oldFormMap = formMap;
-    formMap = {};
-    final silent = vsid == browserVsid;
-    contextExchanger.submit(oldFormMap, vsid, eventId, silent: silent);
+    return _send(vsid, eventId, silent: vsid == browserVsid);
   }
 
-  void submitSilent(String vsid, int eventId) {
-    if (isOutdated) return;
+  /// As [submit], without the page's activity indicator. Whether it went.
+  bool submitSilent(String vsid, int eventId) {
+    if (isOutdated) return false;
+    return _send(vsid, eventId, silent: true);
+  }
+
+  bool _send(String vsid, int eventId, {required bool silent}) {
+    final own =
+        vsid == browserVsid &&
+        (eventId == browserStart || eventId == browserKeepAlive);
     final oldFormMap = formMap;
     formMap = {};
-    contextExchanger.submit(oldFormMap, vsid, eventId, silent: true);
+    if (contextExchanger.down && !own) return false;
+    contextExchanger.submit(oldFormMap, vsid, eventId, silent: silent);
+    return true;
   }
 
   /// The browser's keep-alive: a request of its own, with no form data.
@@ -405,7 +431,10 @@ class ScopeCoordinator {
     contextExchanger.submit({}, browserVsid, browserKeepAlive, silent: true);
   }
 
+  /// Sets a form field for the next event; while the page is not connected,
+  /// none is kept (see [submit]).
   void setFormField(String vsid, String fieldName, dynamic fieldValue) {
+    if (contextExchanger.down) return;
     final formData =
         formMap.putIfAbsent(vsid, () => <String, dynamic>{})
             as Map<String, dynamic>;

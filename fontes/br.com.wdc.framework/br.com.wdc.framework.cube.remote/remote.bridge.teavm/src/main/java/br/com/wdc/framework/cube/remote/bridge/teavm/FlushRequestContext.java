@@ -84,6 +84,12 @@ public class FlushRequestContext {
     private boolean pageAnswered;
     /** The request of the last Back or Forward whose answer has not been drawn; {@code -1} when none waits. */
     private long historyRequestId = -1;
+    /**
+     * Whether the page is not connected: from the moment its socket drops until a handshake is answered. Meanwhile the
+     * page takes no event of its views (see {@link ScopeCoordinator#submit}). A page that never connected yet is not
+     * down: its start waits for the first connection.
+     */
+    boolean down;
     private int keepAliveHandler = 0;
     private int pendingKeepAlive = 0;
     private int submittingTimer = 0;
@@ -386,6 +392,7 @@ public class FlushRequestContext {
                     return;
                 }
                 pageAnswered = true;
+                down = false;
                 app.sessionAccepted();
                 phase = Phase.KEYING;
                 handshakeAnswered(Handshake.answeredRequestId(answer));
@@ -529,6 +536,7 @@ public class FlushRequestContext {
     private void disconnected() {
         var closing = socket;
         socket = null;
+        down = true;
         if (closing != null && closing.isOpenOrConnecting()) {
             closing.close();
         }
@@ -681,10 +689,14 @@ public class FlushRequestContext {
                     }
                 }
             }
-            boolean replace = asked != null || historyRequestId >= 0 || (step != null && stepAddressShown);
+            // and so does the host's address after a Back or Forward made while the page was not connected, which the host
+            // never saw
+            boolean replace = asked != null || historyRequestId >= 0 || app.addressMovedWhileDown
+                    || (step != null && stepAddressShown);
             if (app.showAddress(uri, replace, asked) && step != null) {
                 stepAddressShown = true;
             }
+            app.addressMovedWhileDown = false;
             historyRequestId = -1;
         }
         if (Boolean.TRUE.equals(step)) {

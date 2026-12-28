@@ -140,17 +140,19 @@ test("no keep-alive goes out before the handshake answer", async () => {
   }
 })
 
-test("a secret typed while the connection is down goes out ciphered with the next connection's key", async () => {
+test("a secret sent again after a drop goes out ciphered with the next connection's key", async () => {
   const app = newApp()
   app.onStart()
   const first = await waitFor(() => FakeWebSocket.latest())
   const firstKey = await connect(app, first)
   await waitFor(() => sentAfterHandshake(first).length > 0)
 
-  first.hostClose(1006) // the connection drops; the user signs in meanwhile
+  // the user signs in, and the connection drops before the host answers
   app.setFormField("c677cda52d14:2", "p.userName", "admin")
   app.setSecretFormField("c677cda52d14:2", "p.password", "s3cret")
-  app.submit("c677cda52d14:2", 1)
+  expect(app.submit("c677cda52d14:2", 1)).toBe(true)
+  await waitFor(() => sentAfterHandshake(first).find((message) => "c677cda52d14:2" in message))
+  first.hostClose(1006)
 
   app.connect()
   const second = await waitFor(() => (FakeWebSocket.instances.length === 2 ? FakeWebSocket.latest() : null))
@@ -161,6 +163,32 @@ test("a secret typed while the connection is down goes out ciphered with the nex
   expect(form["p.userName"]).toBe("admin")
   expect(hostDecipher(secondKey, form["p.password"])).toBe("s3cret")
   expect(() => hostDecipher(firstKey, form["p.password"])).toThrow()
+})
+
+test("an event while the connection is down is refused, with what was typed for it", async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+  await waitFor(() => sentAfterHandshake(first).length > 0)
+
+  first.hostClose(1006)
+  app.setFormField("c677cda52d14:2", "p.userName", "admin")
+  expect(app.submit("c677cda52d14:2", 1)).toBe(false)
+  expect(app.submitSilent("c677cda52d14:2", 1)).toBe(false)
+  expect(app.formMap).toEqual({})
+
+  app.connect()
+  const second = await waitFor(() => (FakeWebSocket.instances.length === 2 ? FakeWebSocket.latest() : null))
+  await connect(app, second)
+  await waitFor(() => !app.contextExchanger.down) // the handshake's answer is read
+  expect(app.submit("c677cda52d14:2", 1)).toBe(true)
+  const sent = await waitFor(() =>
+    sentAfterHandshake(second).find(
+      (message) => "event" in message && (message.event as string[]).includes("c677cda52d14:2:1"),
+    ),
+  )
+  expect(sent["c677cda52d14:2"]).toBeUndefined()
 })
 
 test("a secret never goes out as typed", () => {
@@ -377,7 +405,9 @@ function heldSessionIds() {
   vi.stubGlobal("fetch", (url: string) =>
     String(url).endsWith("/api/session/init")
       ? new Promise<Response>((resolve) =>
-          waiting.push(() => resolve(new Response(JSON.stringify({ appId: `held-${++ids}.sig${ids}` }), { status: 200 }))),
+          waiting.push(() =>
+            resolve(new Response(JSON.stringify({ appId: `held-${++ids}.sig${ids}` }), { status: 200 })),
+          ),
         )
       : Promise.resolve(new Response("", { status: 404 })),
   )
