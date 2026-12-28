@@ -119,15 +119,20 @@ The modules are organized into two groups:
 
 | Module | Responsibility |
 |---|---|
-| `framework.commons` | Functional interfaces with checked exceptions, extensible serialization, SQL abstraction, cryptography (`ChannelCrypto`: the remote channel's ECDH, HKDF and AES-GCM), Base62, multiplatform logging |
-| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, criteria, projections, `TransactionService`, security |
-| `framework.persistence` | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`, `TransactionScope` |
-| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner`/`HttpActionRunner`, `ApiSession`, `ApiError`, `JsonCodec`; compiles to TeaVM |
-| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `JavalinApiRoutes`, `OpenApiWriter` |
-| `framework.cube` | Cube MVP engine: presenters, views, navigation, intents, slots |
-| `framework.cube.remote` | Remote Presentation protocol: scope serialization, WebSocket dispatcher, bridges for React/Flutter/TeaVM |
-| `framework.jooq` | jOOQ support: JSON query helpers (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`); the `DSLContext` is injected by the application (no global holder) |
-| `framework.dependencies` | Maven BOM for centralized versions |
+| `framework.dependencies` | The BOM: the versions of the framework modules and of their dependencies |
+| `framework.commons` | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), utilities |
+| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts, `AppConfig`, `TransactionService` |
+| `framework.persistence` | CMT-style transactions over a `DataSource`, JTA or plain JDBC (`TransactionServiceImpl`, `TransactionScope`) |
+| `framework.jooq` | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
+| `framework.migration` | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
+| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`; the session actions and the client session (`api.session`); compiles to TeaVM |
+| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| `framework.auth` | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
+| `framework.cube` | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
+| `framework.cube.session` | `SessionApplication`: an application with a signed-in user and the cycle of its session |
+| `framework.cube.test` | Test support for presenters: `TestHost`, `TestViews`, `TestDialogs` |
+| `framework.cube.remote` | The remote protocol: the host (`RemoteDispatcher`, `RemoteHosting`) and the client bridges (Java, TeaVM, TypeScript with its React and Solid sides, Flutter) |
+| `framework.codegen` | The generators an application runs from its scripts: view contract, texts, design tokens, OpenAPI, jOOQ classes, with their guard checks; JVM only |
 
 **WDC Store** (`br.com.wdc.store`) — the application itself:
 
@@ -135,7 +140,7 @@ The modules are organized into two groups:
 |---|---|
 | `store.domain` | Domain models, repositories, query criteria |
 | `store.persistence` | H2 + jOOQ (generated classes) |
-| `store.api` | The actions the presenters call (`ProductQuery`, `PurchaseCreate`, `SignIn`...): in the server's process, or over REST |
+| `store.api` | The actions the presenters call (`ProductQuery`, `PurchaseCreate`...): in the server's process, or over REST; the session actions (`SignIn`...) are the framework's |
 | `store.api.impl` | One implementation per action, on the server: who may take it, what it reaches |
 | `store.presentation` | Presenters, Scopes, navigation — **technology-agnostic** |
 | `store.view.*` | Five frontend implementations |

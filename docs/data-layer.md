@@ -32,7 +32,7 @@ Imagine you have five frontend implementations for the same system. Some run the
 
 The natural question is: how does the business code — Presenters, rules — stay **identical** in both cases?
 
-The answer lies in the contract: the presenters never touch the data themselves. Each thing they ask of the server is an action — show a product, record a purchase, sign in — a class with its request and its `run(session)`. On the server, the action runs its implementation in the same process; anywhere else, it is one REST call to the server, which runs the same implementation and writes its time in `Server-Timing`, with any header the implementation set (`context.header(name, value)`). Whoever calls the action does not know which of the two happens.
+The answer lies in the contract: the presenters never touch the data themselves. Each thing they ask of the server is an action — show a product, record a purchase, sign in — a class with its request and its contract, which the application's runner runs (`app.actions().run(action)`). On the server, the action runs its implementation in the same process; anywhere else, it is one REST call to the server, which runs the same implementation and writes its time in `Server-Timing`, with any header the implementation set (`context.header(name, value)`). Whoever calls the action does not know which of the two happens.
 
 ```mermaid
 graph TD

@@ -22,6 +22,8 @@ graph TD
     cubeSession["cube.session<br/><small>An application with a signed-in user</small>"]
     cubeTest["cube.test<br/><small>Test support for presenters</small>"]
     cubeRemote["cube.remote<br/><small>Remote protocol (backend + bridges)</small>"]
+    migration["migration<br/><small>Schema migrations</small>"]
+    codegen["codegen<br/><small>The generators (JVM only)</small>"]
 
     fw --> deps
     fw --> commons
@@ -35,6 +37,8 @@ graph TD
     fw --> cubeSession
     fw --> cubeTest
     fw --> cubeRemote
+    fw --> migration
+    fw --> codegen
     domain --> commons
     domain --> api
     persistence --> domain
@@ -49,6 +53,8 @@ graph TD
     cubeSession --> api
     cubeTest --> cube
     cubeRemote --> cube
+    migration --> commons
+    auth --> migration
 ```
 
 | Module | Purpose |
@@ -65,7 +71,7 @@ graph TD
 | [`cube`](br.com.wdc.framework.cube/) | Cube MVP pattern engine — hierarchical presenters, scopes, slots, intent-based navigation, the client's language and time zone and a clock tests can fix (`clientLocale()`, `clock()`); no view concept (drawing a scope is up to each rendering technology) |
 | [`cube.session`](br.com.wdc.framework.cube.session/) | `SessionApplication`: a cube application with a signed-in user, its `UserSession`, the persistent token in the client's secure storage, and the cycle of a session (`startSession`, `resumeSession`, `undoSignIn`, `endSession`, `sessionLost`) with its hooks (`sessionStarted`, `sessionEnded`, `userRenewed`); compiles to TeaVM |
 | [`cube.test`](br.com.wdc.framework.cube.test/) | Test support for presenters, for an application's test scope: `TestHost`, the client an application under test installs (the calls off the turn held and run by the test, answers and reports alike; the history it publishes, `TestHistory`, started at an address and stepped back; storages in memory; a fixed clock and locale), `TestViews` (the view of each scope, by its class) and `TestDialogs` (the dialog on screen answered or closed as the user would) |
-| [`cube.remote`](br.com.wdc.framework.cube.remote/) | Remote communication protocol — server (Javalin/WebSocket) and bridges for the clients (Java, React, TeaVM, Flutter) |
+| [`cube.remote`](br.com.wdc.framework.cube.remote/) | Remote communication protocol — server (Javalin/WebSocket) and bridges for the clients (Java, TeaVM, TypeScript with its React and Solid sides, Flutter) |
 | [`codegen`](br.com.wdc.framework.codegen/) | The generators an application runs from its scripts: `GenerateViewContract`, `GenerateMessages` (plural and select included), `GenerateDesignTokens` (modes included), `GenerateOpenApi`, `GenerateJooqSchema` (PostgreSQL or H2), each over a `Config`, answering `GeneratedFiles` (`write()`, `assertFresh()` for the guard tests); `ScopeChecks`, `PlaceKeysCheck`; JVM only |
 
 ---

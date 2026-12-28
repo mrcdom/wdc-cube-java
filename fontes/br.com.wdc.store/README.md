@@ -15,7 +15,7 @@ A **complete e-commerce system** built on the **Cube MVP** architecture, showing
 ✅ Secure remote channel (a key per connection: ECDH + AES-GCM)  
 ✅ H2 database (embedded file or TCP server) or PostgreSQL, chosen in the TOML config  
 ✅ Virtual Threads (Java 21+) — ultra-light web server  
-✅ Fat JAR (~41 MB) — trivial deployment
+✅ Fat JAR (~50 MB) — trivial deployment
 
 ---
 
@@ -87,9 +87,9 @@ Java compiled to JavaScript via TeaVM, packaged as a native app with Tauri 2. Sa
 |--------|-----------------|
 | [`design`](br.com.wdc.store.design/) | The design tokens (`tokens.json`): palette, spacing, radii, type, generated for every view technology |
 | [`i18n`](br.com.wdc.store.i18n/) | The UI texts, one catalog per language (en-US, pt-BR), generated for every view technology |
-| [`domain`](br.com.wdc.store.domain/) | Entities, repository contracts, criteria and codecs per entity; roles, config and transaction holders |
+| [`domain`](br.com.wdc.store.domain/) | Entities, repository contracts and criteria per entity; roles, config and transaction holders |
 | [`persistence`](br.com.wdc.store.persistence/) | Groups the repository implementations: `persistence.impl` (jOOQ); server-only |
-| [`api`](br.com.wdc.store.api/) | The actions the presenters call (`ProductQuery`, `PurchaseCreate`, `SignIn`...): in the server's process, or over REST |
+| [`api`](br.com.wdc.store.api/) | The actions the presenters call (`ProductQuery`, `PurchaseCreate`...): in the server's process, or over REST; the session actions are the framework's |
 | [`api.impl`](br.com.wdc.store.api.impl/) | One implementation per action, registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers; server-only |
 | [`presentation`](br.com.wdc.store.presentation/) | Hierarchical presenters, scopes, the API session, navigation |
 | [`scripts`](br.com.wdc.store.scripts/) | The schema and the seed (DBCreate, DBReset); the code generators (jOOQ classes, design tokens, UI texts, the REST API's contract `docs/openapi.json`) |
