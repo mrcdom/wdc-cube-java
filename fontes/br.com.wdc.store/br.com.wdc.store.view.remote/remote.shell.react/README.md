@@ -22,12 +22,12 @@ The protocol client (coordinator, WebSocket, crypto, storage) is the framework m
 graph TD
     src["src/"]
     src --> indexHtml["index.html"]
-    src --> scss["scss/<br/><small>app.scss, _swc.scss, _utilities.scss;<br/>generated/_tokens.scss (design tokens)</small>"]
+    src --> scss["scss/<br/><small>app.scss, _components.scss, _utilities.scss, _swc.scss;<br/>generated/_tokens.scss (design tokens)</small>"]
     src --> scripts["scripts/"]
 
     scripts --> indexTsx["index.tsx<br/><small>Bootstrap: configure, register views, render</small>"]
     scripts --> swcTs["swc.ts<br/><small>Re-exports of the @swc-react components</small>"]
-    scripts --> globalSel["global-sel.ts<br/><small>Global class names</small>"]
+    scripts --> globalSel["global-sel.ts<br/><small>GlobalSel and moduleSel</small>"]
 
     scripts --> bridge["bridge/index.tsx<br/><small>Re-exports wdc-cube-java-remote-bridge-react<br/>(bridge, BaseViewClass, BasePanelClass)</small>"]
 
@@ -52,6 +52,24 @@ graph TD
     bridge --> bridgeReact
     bridgeReact --> bridgeFw
 ```
+
+## Styles
+
+The views take every class from a typed sel, never from a string (ADR 0122):
+
+- **The page's styles** are `scss/app.scss`, linked from `index.html`: the shared components (`_components.scss`, the
+  Store's own), then the utilities (`_utilities.scss`, generic and unprefixed), then the Spectrum components' settings
+  (`_swc.scss`). `GlobalSel` (`scripts/global-sel.ts`) names their classes.
+- **Each module** (a folder of `views/`) has a sheet (`cart.scss`) and a sel (`cart-sel.ts`) that imports it and adds
+  its classes to `GlobalSel` with `moduleSel`. A key `GlobalSel` already has is a type error.
+- **The names** are BEM with the `wdc-` prefix: `wdc-cart__footer-total`, `wdc-tab-nav__item--active`.
+- **A view** writes `className={Sel.footerTotal}` or `className={clsx(Sel.flexCol, Sel.gap12)}`; only the icon font's
+  classes (`bi bi-cart3`) are text. A class picked at run time comes from a typed map of sel keys.
+- **A later sheet wins a tie**: a utility overrides a shared component, and a module overrides both.
+- **The guard**, `test/selectors.test.mjs` (in `pnpm test`), fails on a class with no sel, a sel with no rule, a
+  `wdc-` class or a `className` literal in a view, or a stylesheet imported outside a sel.
+
+To add a class: write the rule in the module's sheet, nested in its block, and its key in the module's sel.
 
 ## How It Works
 

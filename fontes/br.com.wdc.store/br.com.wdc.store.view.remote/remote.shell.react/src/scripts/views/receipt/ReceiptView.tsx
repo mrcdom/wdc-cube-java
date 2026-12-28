@@ -79,7 +79,7 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
 
             {/* Back and download buttons */}
             <div className={Sel.buttonsRow}>
-              <ActionButton quiet className={Sel.backBtn} onClick={this.emitOpenProducts}>
+              <ActionButton quiet onClick={this.emitOpenProducts}>
                 <i className={clsx("bi bi-arrow-left", Sel.mr4)}></i>
                 {t("receipt.backToProducts")}
               </ActionButton>

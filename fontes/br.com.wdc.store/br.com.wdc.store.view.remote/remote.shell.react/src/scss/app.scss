@@ -1,4 +1,8 @@
+// The page's own styles, linked from index.html, so they come before every module's sheet. In order: the shared
+// components, then the utilities, which adjust a component in place, then the Spectrum components' settings. A
+// module's sheet comes later and wins a tie with any of them.
 @use "generated/tokens" as *;
+@use "components";
 @use "utilities";
 @use "swc";
 

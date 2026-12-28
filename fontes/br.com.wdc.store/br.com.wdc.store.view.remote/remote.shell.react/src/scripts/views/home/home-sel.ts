@@ -2,21 +2,23 @@
  * CSS selectors of the home module (header, tabs, products+purchases split layout).
  * Imported by HomeView.tsx and its inner panels — do not reference home.scss directly.
  */
-import GlobalSel from "@root/global-sel"
+import { moduleSel } from "@root/global-sel"
 
 import "./home.scss"
 
-const HomeSel = {
-  ...GlobalSel,
-
+const HomeSel = moduleSel({
   // :: Header (navbar)
 
-  headerExitIcon: "wdc-header__exit-icon",
-  headerGreeting: "wdc-header__greeting",
-  headerGreetingLine: "wdc-header__greeting-line",
-  headerBrandCol: "wdc-header__brand-col",
-  headerBrandTitle: "wdc-header__brand-title",
-  headerBrandSub: "wdc-header__brand-sub",
+  navbar: "wdc-navbar",
+  navGroup: "wdc-navbar__group",
+
+  // :: Tabs (narrow screens)
+
+  tabNav: "wdc-tab-nav",
+  tabItem: "wdc-tab-nav__item",
+  tabItemActive: "wdc-tab-nav__item--active",
+  tabItemInactive: "wdc-tab-nav__item--inactive",
+  tabIndicator: "wdc-tab-nav__indicator",
 
   // :: Products panel
 
@@ -50,6 +52,6 @@ const HomeSel = {
   purchasesItemLine2: "wdc-purchases__item-line2",
   purchasesItemItems: "wdc-purchases__item-items",
   purchasesItemTotal: "wdc-purchases__item-total",
-} as const
+})
 
 export default HomeSel

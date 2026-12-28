@@ -2,13 +2,11 @@
  * CSS selectors of the product (detail) module.
  * Imported by ProductView.tsx — do not reference product.scss directly from the views.
  */
-import GlobalSel from "@root/global-sel"
+import { moduleSel } from "@root/global-sel"
 
 import "./product.scss"
 
-const ProductSel = {
-  ...GlobalSel,
-
+const ProductSel = moduleSel({
   // :: Product detail
 
   title: "wdc-product__title",
@@ -29,6 +27,6 @@ const ProductSel = {
   imageChangeLabel: "wdc-product__image-change-label",
   imageProgress: "wdc-product__image-progress",
   actionsRow: "wdc-product__actions-row",
-} as const
+})
 
 export default ProductSel

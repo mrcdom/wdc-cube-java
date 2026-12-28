@@ -2,13 +2,11 @@
  * CSS selectors of the login module.
  * Imported by LoginView.tsx — do not reference login.scss directly from the views.
  */
-import GlobalSel from "@root/global-sel"
+import { moduleSel } from "@root/global-sel"
 
 import "./login.scss"
 
-const LoginSel = {
-  ...GlobalSel,
-
+const LoginSel = moduleSel({
   // :: Layout
 
   root: "wdc-login",
@@ -53,6 +51,6 @@ const LoginSel = {
   demoHint: "wdc-login__demo-hint",
   demoText: "wdc-login__demo-text",
   demoHighlight: "wdc-login__demo-highlight",
-} as const
+})
 
 export default LoginSel

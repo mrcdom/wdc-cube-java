@@ -55,7 +55,7 @@ export default class HomeView extends BaseViewClass<HomeEmitter> {
             className={clsx(Sel.tabItem, this.showingProducts ? Sel.tabItemActive : Sel.tabItemInactive)}
             onClick={this.onTabProducts}
           >
-            <span className="bi bi-grid-3x3-gap text-base"></span>
+            <span className={clsx("bi bi-grid-3x3-gap", Sel.textBase)}></span>
             <span>{t("home.products")}</span>
             {this.showingProducts ? <span className={Sel.tabIndicator}></span> : <span className={Sel.hidden}></span>}
           </button>
@@ -63,7 +63,7 @@ export default class HomeView extends BaseViewClass<HomeEmitter> {
             className={clsx(Sel.tabItem, !this.showingProducts ? Sel.tabItemActive : Sel.tabItemInactive)}
             onClick={this.onTabHistory}
           >
-            <span className="bi bi-clock-history text-base"></span>
+            <span className={clsx("bi bi-clock-history", Sel.textBase)}></span>
             <span>{t("home.history")}</span>
             {!this.showingProducts ? <span className={Sel.tabIndicator}></span> : <span className={Sel.hidden}></span>}
           </button>
