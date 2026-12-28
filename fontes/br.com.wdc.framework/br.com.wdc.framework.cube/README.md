@@ -75,7 +75,6 @@ graph LR
 |-------|-------------|
 | `QueryStringBuilder` | Serializes `CubeIntent` parameters into a query string |
 | `QueryStringParser` | Deserializes a query string into a `CubeIntent` |
-| `ArrayUtils` | Array operations |
 | `ReflectArrayCompat` | Compatibility with reflection on arrays (TeaVM) |
 
 ---

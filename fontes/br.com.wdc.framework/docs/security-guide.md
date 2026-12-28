@@ -253,9 +253,9 @@ In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, t
 - **Hand every id that comes from an event to an action that scopes it.** An event's form data is chosen by the client, and the navigation the server builds from it is signed by the server itself — the signature does not vouch for the id. The action looks it up by id **and** owner ([3.2](#32-decide-in-the-implementation)), so another user's purchase is not found:
 
   ```java
-  var receipt = new ReceiptQuery()
-          .withPurchaseId(purchaseId)
-          .run(app.getSession())
+  var receipt = app.actions()
+          .run(new ReceiptQuery()
+                  .withPurchaseId(purchaseId))
           .receipt();
   ```
 
@@ -272,7 +272,7 @@ In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, t
 - [ ] Every implementation takes the user from `ApiContext`, never from the request, and scopes every id it receives to that user.
 - [ ] No action answers a secret (passwords, tokens); fields the server decides are not in any request.
 - [ ] Expected failures are `ApiError` items, declared in the action's contract.
-- [ ] Each repository translates `anyOf`; each codec refuses it.
+- [ ] Each repository translates `anyOf`; criteria never travel, so a client's search over several columns is a field of the action's request.
 - [ ] Action tests run in the process and over REST, signed in, per user.
 - [ ] Presenters hand every id received in an event to an action that scopes it.
 - [ ] Production: TLS everywhere, production keys, and the hardening items in [Security Architecture → Known Limitations](../../../docs/security-architecture.md#known-limitations-and-hardening).

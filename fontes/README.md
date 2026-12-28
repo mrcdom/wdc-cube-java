@@ -17,15 +17,20 @@ graph TD
         fwDomain["domain — Generic domain abstractions"]
         fwJooq["jooq — jOOQ query helpers"]
         fwPersistence["persistence — Transactions (JTA/JDBC)"]
+        fwMigration["migration — Schema migrations"]
         fwApi["api — The actions' contract (compiles to TeaVM)"]
         fwApiServer["api.server — Runs the actions on the server"]
+        fwAuth["auth — Sign-in and sessions on the server"]
         fwCube["cube — Cube MVP engine"]
+        fwCubeSession["cube.session — An application with a signed-in user"]
+        fwCubeTest["cube.test — Test support for presenters"]
         fwCubeRemote["cube.remote — Remote protocol (backend + bridges)"]
+        fwCodegen["codegen — The generators"]
         fwDeps["dependencies — Version BOM"]
     end
 
     subgraph Store["br.com.wdc.store — E-commerce"]
-        domain["domain — Entities, criteria, codecs, repositories"]
+        domain["domain — Entities, criteria, repositories"]
         persistence["persistence.impl — jOOQ repositories (H2, PostgreSQL)"]
         api["api — The actions the presenters call"]
         apiImpl["api.impl — The actions' implementations (server)"]
@@ -54,15 +59,20 @@ graph TD
 
 | Module | Purpose |
 |--------|-----------|
-| **commons** | Functional interfaces (`ThrowingRunnable`, `ThrowingConsumer`, etc.), multiplatform logging (`Log` — a lightweight facade with JUL and SLF4J backends), extensible serialization, SQL abstractions, cryptography, general-purpose utilities. |
-| **domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts (`SecurityContext`, `AuthenticationService`), `AppConfig`, `TransactionService`. |
-| **jooq** | Query helpers over jOOQ (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider`. |
-| **persistence** | CMT-style transaction control (`TransactionServiceImpl`, `TransactionScope`) in dual JTA/JDBC mode. |
-| **api** | The contract of the actions ([ADR 0041](../docs/adr/0041-presenters-reach-the-server-through-actions.md), [ADR 0060](../docs/adr/0060-an-action-declares-its-contract-and-the-application-runs-it.md)): `ApiAction` and its `ActionContract` (method, route, typed parameters, body, answer, errors: what the route table, the checks at start and the OpenAPI document read), `ActionRunner` and its REST implementation `HttpActionRunner` (over a `SessionTransport` that sends the token, renews it once and names the client and each write), `ApiSession`, `ApiError`/`ApiException`, `Api.Error`, `ApiReply`/`ApiTiming` (what a call got back, which each contract makes into its `Outcome`), `JsonCodec`/`Codecs`. No reflection, so it compiles to TeaVM. |
-| **api.server** | Runs the actions on the server: `ApiRegistry` (one implementation per contract, `requireExactly` at start), `LocalActionRunner` (runs an action in the process, through the `ApiInvoker`), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP, a write carried out once per `X-Request-Id` and requester), `JavalinApiRoutes`, `OpenApiWriter`. |
-| **cube** | Implementation of the Cube MVP architectural pattern — hierarchical scopes, presenter lifecycle and navigation; no view concept: drawing a scope is up to each rendering technology. |
-| **cube.remote** | Remote protocol of the Cube MVP engine: WebSocket backend and the client bridges (Java, TeaVM, React, Flutter). |
-| **dependencies** | BOM-type POM that centralizes the versions of the framework modules and of external dependencies (jOOQ, Agroal, Narayana, H2, PostgreSQL, Gson, SLF4J, Logback, Commons, etc.). |
+| **dependencies** | The BOM: the versions of the framework modules and of their dependencies |
+| **commons** | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), utilities |
+| **domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts, `AppConfig`, `TransactionService` |
+| **persistence** | CMT-style transactions over a `DataSource`, JTA or plain JDBC (`TransactionServiceImpl`, `TransactionScope`) |
+| **jooq** | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
+| **migration** | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
+| **api** | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`; the session actions and the client session (`api.session`); compiles to TeaVM |
+| **api.server** | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| **auth** | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
+| **cube** | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
+| **cube.session** | `SessionApplication`: an application with a signed-in user and the cycle of its session |
+| **cube.test** | Test support for presenters: `TestHost`, `TestViews`, `TestDialogs` |
+| **cube.remote** | The remote protocol: the host (`RemoteDispatcher`, `RemoteHosting`) and the client bridges (Java, TeaVM, TypeScript with its React and Solid sides, Flutter) |
+| **codegen** | The generators an application runs from its scripts: view contract, texts, design tokens, OpenAPI, jOOQ classes, with their guard checks; JVM only |
 
 ## Application Modules (`br.com.wdc.store`)
 
@@ -70,19 +80,19 @@ graph TD
 |--------|--------|-----------|
 | **design** | Design | The design tokens (`tokens.json`), generated for every view technology. |
 | **i18n** | Application | The UI texts, one catalog per language (en-US, pt-BR), generated for every view technology. |
-| **domain** | Domain | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the entity, its criteria, codec and repository interface. |
+| **domain** | Domain | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the entity, its criteria and its repository interface. |
 | **persistence.impl** | Infrastructure | Repository implementations with jOOQ (`*RepositoryImpl`) over H2 or PostgreSQL; generated schema classes in `persistence.impl.scheme`. |
-| **api** | Application | The actions the presenters call, a package per subject (`product`, `purchase`, `session`): request, `run(session)`, REST call, answer records with their codecs, an error enum per subject. |
+| **api** | Application | The actions the presenters call, a package per subject (`product`, `purchase`): request fields and a static `CONTRACT`, run by the application's runner, answer records with their codecs, an error enum per subject. The session actions are the framework's (`api.session`). |
 | **api.impl** | Server | One implementation per action, registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: who may take it, and what it reaches in the repositories. |
 | **presentation** | Application | Presenters that orchestrate the screens and reach the server through the actions, connected to the views via Cube MVP. |
 | **scripts** | Infrastructure | Table creation DDL, seed data (`DBReset`), test and startup support, the code generators (jOOQ classes, design tokens, UI texts, `docs/openapi.json`). |
-| **backend** (`fontes/br.com.wdc.cube.backend`) | Server | Javalin 7 + Virtual Threads, WebSocket dispatcher; database H2 (TCP or file) or PostgreSQL; health and metrics; the mesh between instances (`cluster`). Fat JAR (~41 MB). |
+| **backend** (`fontes/br.com.wdc.cube.backend`) | Server | Javalin 7 + Virtual Threads, WebSocket dispatcher; database H2 (TCP or file) or PostgreSQL; health and metrics; the mesh between instances (`cluster`). Fat JAR (~50 MB). |
 | **docker** | Deployment | Compose setup with two backend instances, PostgreSQL, nginx and Prometheus (not a Maven module). |
 | **tests** | Test | JUnit 4 suite: repository tests, the actions (in the process and over REST), presentation workflows, transactions. |
 | **view.remote** | UI (Web) | React 19 + Spectrum Web Components frontend (plus Flutter and TeaVM remote shells), bidirectional WebSocket communication; a key agreed per connection (ECDH P-256 + HKDF) with AES-256-GCM, HMAC-SHA256 signatures. |
 | **view.vaadin** | UI (Web) | Vaadin 25 + Lumo theme frontend, embedded Jetty 12 server, purely server-side UI with automatic push. |
 | **view.swt** | UI (Desktop) | Native desktop frontend with Eclipse SWT 3.136.0 that reuses the same presenters. |
-| **view.teavm** | UI (Multiplatform) | Java frontend compiled to JavaScript via TeaVM 0.16, packaged as a native app (Desktop, Android, iOS) via Tauri 2. |
+| **view.teavm** | UI (Multiplatform) | Java frontend compiled to JavaScript via TeaVM 0.17, packaged as a native app (Desktop, Android, iOS) via Tauri 2. |
 
 ---
 

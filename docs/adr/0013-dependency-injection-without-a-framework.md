@@ -1,7 +1,7 @@
 # 0013. Dependency injection without a framework: `BEAN` holders filled by composition roots
 
 - **Date:** 2026-04-28 (`BEAN` holders); 2026-06-17 (per-module holders, filled by the composition root)
-- **Status:** Accepted
+- **Status:** Accepted (amended by [0041](0041-presenters-reach-the-server-through-actions.md): the HTTP repositories, their bootstraps and the remote transaction coordinator are gone)
 
 ## Context
 

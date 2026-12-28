@@ -20,6 +20,8 @@
 [Conclusions](#conclusions)  
 [Future Work](#future-work)
 
+> This article explains how the architecture works and why it is shaped this way. To build an application on it, start with the [guides](../fontes/br.com.wdc.framework/docs/README.md): the [tutorial](../fontes/br.com.wdc.framework/docs/tutorial.md) builds one screen end to end, and the [glossary](../fontes/br.com.wdc.framework/docs/glossary.md) names every concept.
+
 ---
 
 ## Background
@@ -119,15 +121,20 @@ The modules are organized into two groups:
 
 | Module | Responsibility |
 |---|---|
-| `framework.commons` | Functional interfaces with checked exceptions, extensible serialization, SQL abstraction, cryptography (`ChannelCrypto`: the remote channel's ECDH, HKDF and AES-GCM), Base62, multiplatform logging |
-| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, criteria, projections, `TransactionService`, security |
-| `framework.persistence` | Neutral persistence support (`javax.sql.DataSource` + `jakarta.transaction`): `TransactionServiceImpl`, `TransactionScope` |
-| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner`/`HttpActionRunner`, `ApiSession`, `ApiError`, `JsonCodec`; compiles to TeaVM |
-| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `JavalinApiRoutes`, `OpenApiWriter` |
-| `framework.cube` | Cube MVP engine: presenters, views, navigation, intents, slots |
-| `framework.cube.remote` | Remote Presentation protocol: scope serialization, WebSocket dispatcher, bridges for React/Flutter/TeaVM |
-| `framework.jooq` | jOOQ support: JSON query helpers (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`); the `DSLContext` is injected by the application (no global holder) |
-| `framework.dependencies` | Maven BOM for centralized versions |
+| `framework.dependencies` | The BOM: the versions of the framework modules and of their dependencies |
+| `framework.commons` | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), utilities |
+| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts, `AppConfig`, `TransactionService` |
+| `framework.persistence` | CMT-style transactions over a `DataSource`, JTA or plain JDBC (`TransactionServiceImpl`, `TransactionScope`) |
+| `framework.jooq` | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
+| `framework.migration` | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
+| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`; the session actions and the client session (`api.session`); compiles to TeaVM |
+| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| `framework.auth` | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
+| `framework.cube` | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
+| `framework.cube.session` | `SessionApplication`: an application with a signed-in user and the cycle of its session |
+| `framework.cube.test` | Test support for presenters: `TestHost`, `TestViews`, `TestDialogs` |
+| `framework.cube.remote` | The remote protocol: the host (`RemoteDispatcher`, `RemoteHosting`) and the client bridges (Java, TeaVM, TypeScript with its React and Solid sides, Flutter) |
+| `framework.codegen` | The generators an application runs from its scripts: view contract, texts, design tokens, OpenAPI, jOOQ classes, with their guard checks; JVM only |
 
 **WDC Store** (`br.com.wdc.store`) — the application itself:
 
@@ -135,7 +142,7 @@ The modules are organized into two groups:
 |---|---|
 | `store.domain` | Domain models, repositories, query criteria |
 | `store.persistence` | H2 + jOOQ (generated classes) |
-| `store.api` | The actions the presenters call (`ProductQuery`, `PurchaseCreate`, `SignIn`...): in the server's process, or over REST |
+| `store.api` | The actions the presenters call (`ProductQuery`, `PurchaseCreate`...): in the server's process, or over REST; the session actions (`SignIn`...) are the framework's |
 | `store.api.impl` | One implementation per action, on the server: who may take it, what it reaches |
 | `store.presentation` | Presenters, Scopes, navigation — **technology-agnostic** |
 | `store.view.*` | Five frontend implementations |
@@ -370,9 +377,18 @@ The `CubeNavigation` navigation engine performs transitions between states as fo
 4. It invokes `release()` on the Presenters that are not part of the active state, in reverse order (from deepest to shallowest).  
 5. It calls `app.updateHistory()` so the host republishes the address.
 
-The views are not redrawn by the engine: each `Prop` a Presenter changes requests the redraw of the view that draws its scope. `commitComputedState()` (an opportunity to synchronize derived state) is called on all Presenters once per paint cycle, before the dirty views are drawn: by each technology's flush of dirty views (Vaadin, SWT, teavm.web) and by the remote host before it serializes the dirty scopes, in a turn of the actions, as all the presenters' code. What it changes is painted in the same cycle; when an action holds the turn, the remote host writes what changed at once and the derived state in the write after the action. The address a remote write carries is the one the application published in the turn (`publishParameters` is presenters' code too), and a remote write made during a navigation, or built while one started, never carries a screen half built.
+#### Drawing
 
-The actions of one application run **one at a time**, in the order they arrive: every guarded action runs inside `CubeApplication.runAction`, so an action that starts while another waits on I/O waits for it, and an action that runs another on the same thread runs it at once. An action that waits for the user (an "Are you sure?" dialog) waits with `CubeApplication.await(answer)`, which lets the other actions run meanwhile, the click that answers among them; not inside a navigation.
+- The engine draws nothing. Each `Prop` a presenter changes asks for the redraw of the view that draws its scope.
+- `commitComputedState()` gives every presenter a chance to bring its derived state in line, once per paint cycle, before the dirty views are drawn: in each technology's flush (Vaadin, SWT, teavm.web) and in the remote host before it writes the dirty scopes. It runs in a turn of the actions, like all presenter code, so what it changes is painted in the same cycle.
+- While an action holds the turn, the remote host writes what changed at once, and the derived state in the write after the action.
+- The address a remote write carries is the one the application published in the turn (`publishParameters` is presenter code too). A remote write never carries a screen half built by a navigation.
+
+#### One action at a time
+
+- Every guarded action runs inside `CubeApplication.runAction`, and the actions of one application run one at a time, in the order they arrive.
+- An action that starts while another waits on I/O waits for it. An action that runs another on the same thread runs it at once.
+- An action that waits for the user (an "Are you sure?" dialog) waits with `CubeApplication.await(answer)`, which lets the other actions run meanwhile, the click that answers among them. A navigation cannot wait so.
 
 When navigating from `product?pr-id=5` to `cart`, the sequence is:
 
@@ -381,7 +397,26 @@ When navigating from `product?pr-id=5` to `cart`, the sequence is:
 
 Presenters shared between the previous state and the new one are not recreated — they are only notified with `applyParameters(intent, false, ...)`.
 
-When `applyParameters` fails with any `Throwable`, the navigation is undone, not walked back. While it runs, each prop it changes keeps the value it had first in the navigation's journal (`PropJournal`, reached from the prop through its scope and the application; the composition itself lives in props, since a slot puts the child's scope into a prop of the parent). On failure, the presenters it created are released, leaves first. Every prop gets its first value back and, when that differs from the current one, is drawn again. The slot is given back, and the failure is thrown to the caller with the composition from before, exactly; what failed on the way back (the history, a prop whose redraw failed) is suppressed in it, and every prop is given back regardless. No `applyParameters` runs on the way back, so no guard can lead elsewhere. This requires that what a navigation changes in a reused presenter, and what a slot does, live in props. What a navigation starts or stops outside the props (a timer, a subscription, a load) goes through `CubeApplication.afterCommit`, which runs it once the navigation is accepted and never when it fails. The journal takes back only what the navigation still holds: what the view wrote meanwhile with `setSilently` (what the user typed) stays, and so do kept props (`Scope.keptProp`: a notice). A prop keeps a collection as an unmodifiable copy, and a prop changed on another thread while a navigation runs is refused. In tests, `UndoProbe.install(app)` tries and undoes each navigation before it runs, and reports what did not come back exactly (a private field, a value changed in place), so these rules show on the normal path. Chained redirects are limited: past ten, `IllegalStateException`, and the navigation fails like any other. An accepted navigation keeps the slot until its listeners, its history and its effects ran; a navigation asked meanwhile on its thread runs after them, and one asked from another thread waits for the slot. See [ADR 0037](adr/0037-a-failed-navigation-is-undone-not-walked-back.md), [ADR 0039](adr/0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) and [ADR 0057](adr/0057-a-navigation-finishes-whole-before-the-next-one-and-its-failures-go-together.md).
+#### A failed navigation is undone
+
+In short: when an `applyParameters` throws, everything the navigation changed comes back exactly as it was, and no `applyParameters` runs on the way back, so no guard can lead elsewhere.
+
+How it works:
+
+1. While the navigation runs, each prop it changes keeps its first value in the navigation's journal (`PropJournal`). The composition lives in props too, since a slot puts the child's scope into a prop of the parent.
+2. On failure, the presenters the navigation created are released, leaves first.
+3. Every prop gets its first value back, and is drawn again when that differs from the current one. The slot is given back.
+4. The failure is thrown to the caller. What failed on the way back (the history, a redraw) is suppressed in it, and every prop is given back regardless.
+
+What it asks of the code:
+
+- What a navigation changes in a reused presenter lives in props.
+- What a navigation starts or stops outside the props (a timer, a subscription, a load) goes through `CubeApplication.afterCommit`, which runs it once the navigation is accepted and never when it fails.
+- What the view wrote meanwhile with `setSilently` (what the user typed) stays, and so do kept props (`Scope.keptProp`: a notice).
+- A prop keeps a collection as an unmodifiable copy, and a prop changed on another thread while a navigation runs is refused.
+- In tests, `UndoProbe.install(app)` tries and undoes each navigation before it runs, and reports what did not come back exactly (a private field, a value changed in place).
+
+Limits: past ten chained redirects, the navigation fails with `IllegalStateException`. An accepted navigation keeps the slot until its listeners, its history and its effects ran; a navigation asked meanwhile on its thread runs after them, and one asked from another thread waits. See [ADR 0037](adr/0037-a-failed-navigation-is-undone-not-walked-back.md), [ADR 0039](adr/0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) and [ADR 0057](adr/0057-a-navigation-finishes-whole-before-the-next-one-and-its-failures-go-together.md).
 
 ### Access Control — Navigation Guards
 
@@ -791,4 +826,3 @@ The choice of Java was decisive. The static type system eliminates an entire cla
 - **Dynamic module loading**: the architecture supports the concept, but there is no reference implementation for lazy loading of Java modules in remote mode.  
 - **Persistent drafts**: the application instance in the backend may be discarded for several reasons — server restart, closing and reopening the page, session expiration. On resuming, the Presenter could use an identifier present in the URL to fetch previously saved draft data from external storage (database, Redis, etc.). To the user, it would be imperceptible that this is a new application instance in the backend — the form state would be preserved exactly as it was left.  
 - **Porting remote mode to other environments**: the host/shell protocol is documented well enough to be implemented in Swift (native iOS) or Kotlin (native Android) without Flutter.  
-- **End-to-end integration tests of the remote protocol**: navigation flows are tested through mock views. It would be valuable to add tests that exercise the full cycle — WebSocket → Presenter → serialized Scope → deserialization in the shell.

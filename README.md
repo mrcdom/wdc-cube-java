@@ -4,15 +4,42 @@ An architectural proposal for building applications with the **Cube MVP** patter
 
 This project serves as an **architectural reference** for new projects, demonstrating the complete implementation of an e-commerce system (WDC Store) with a Java backend and **five independent frontend implementations** — React (web/remote), Flutter (mobile/desktop/remote web), Vaadin (web/server-side), SWT (native desktop) and TeaVM (web/desktop/Android/iOS via Tauri) — proving that the view layer is fully decoupled from the presentation logic.
 
-📄 [Cube MVP — Multiplatform Presentation Architecture in Java](docs/cube-mvp-multiplatform-architecture.md)  
-📄 [Data Layer — Domain, Persistence and REST API](docs/data-layer.md)  
-📄 [Security Architecture — Trust Boundaries, Authentication and Authorization per Action](docs/security-architecture.md)  
-📄 [Bridge/Skeleton Protocol — the remote views on the wire](docs/bridge-skeleton-protocol.md)  
-📄 [Running Several Instances — what they share, what each keeps, how to route them](docs/running-several-instances.md)  
-📄 [Throughput and Memory Analysis](docs/throughput-and-memory-analysis.md)  
-📄 [REST API contract — OpenAPI document](docs/openapi.json)  
-📄 [Securing an Application with the WDC Framework — Guide](fontes/br.com.wdc.framework/docs/security-guide.md)  
-📄 [Architecture Decision Records — why the code is the way it is](docs/adr/README.md)
+## Where to start
+
+| You want to… | Read |
+|---|---|
+| Grasp the idea in a few minutes | [The Cube MVP pattern](#cube-mvp-pattern) and the [architecture overview](#architecture-overview), just below |
+| See it run | [Build](#build) and [Running](#running), or the [Store's four commands](fontes/br.com.wdc.store/README.md#run-it-in-4-commands) |
+| Build your own application on the framework | The [guides](fontes/br.com.wdc.framework/docs/README.md), starting with [your first screen, end to end](fontes/br.com.wdc.framework/docs/tutorial.md); the [glossary](fontes/br.com.wdc.framework/docs/glossary.md) names every concept |
+| Understand the architecture as a whole | [Cube MVP — Multiplatform Presentation Architecture](docs/cube-mvp-multiplatform-architecture.md), [the data layer](docs/data-layer.md), [the security architecture](docs/security-architecture.md) |
+| Look up the wire or the operations | [The remote protocol](docs/bridge-skeleton-protocol.md), [the REST API's contract](docs/openapi.json), [running several instances](docs/running-several-instances.md), [throughput and memory](docs/throughput-and-memory-analysis.md) |
+| Know why the code is the way it is | The [architecture decision records](docs/adr/README.md) |
+
+## Cube MVP Pattern
+
+Five ideas carry the whole pattern:
+
+1. **A presenter publishes a scope.** The scope is the state of one piece of screen: observed fields (`Prop`) and the events the view may fire. The presenter fills it and never sees a view.
+2. **A view only reads the scope and fires its events.** It never calls the presenter, and nothing it does returns a value. Any technology that can draw a scope can be plugged in: the same presenters run under React, Flutter, Vaadin, SWT and TeaVM.
+3. **Presenters form a tree of places.** Each place is a destination (`product`, `cart`), declared by a keys class that is the only one to know its parameters. A parent shows its child's scope in a slot.
+4. **Navigation goes by intents.** An intent names the target place and its parameters, and its text form is the address in the browser (`product?pr-id=42`). Every presenter on the path reads its part, so an address rebuilds the screen after F5 or a shared link.
+5. **Presenters reach the server only through actions.** An action is one request a screen makes. It runs in the server's process or over REST, with the same rules either way.
+
+```mermaid
+graph TD
+    Root["RootPresenter"]
+    Root --> Open["OpenPresenter (guard: signed out)"]
+    Root --> Restricted["RestrictedPresenter (guard: signed in)"]
+    Open --> Login["LoginPresenter"]
+    Restricted --> Home["HomePresenter"]
+    Home --> ProductsPanel["ProductsPanelScope (segment)"]
+    Home --> PurchasesPanel["PurchasesPanelScope (segment)"]
+    Home --> Product["ProductPresenter"]
+    Home --> Cart["CartPresenter"]
+    Home --> Receipt["ReceiptPresenter"]
+```
+
+In the remote frontends, each scope goes to the client over a WebSocket, first whole and then as patches of what changed, and the client sends the events back. The [tutorial](fontes/br.com.wdc.framework/docs/tutorial.md) walks through one screen of the Store piece by piece, and the [glossary](fontes/br.com.wdc.framework/docs/glossary.md) says what each name means.
 
 ## Architecture Overview
 
@@ -48,14 +75,14 @@ graph TD
 | **Mobile/Desktop/Web** | Flutter 3 + Material Design | WebSocket (JSON delta) | `view.remote` |
 | **Web (SSR)** | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
 | **Native Desktop** | Eclipse SWT 3.136.0 | Direct, in memory | `view.swt` |
-| **Multiplatform (TeaVM)** | TeaVM 0.16 + Tauri 2 + Bootstrap 5 | REST (the actions, `HttpActionRunner`) | `view.teavm` |
+| **Multiplatform (TeaVM)** | TeaVM 0.17 + Tauri 2 + Spectrum Web Components | REST (the actions, `HttpActionRunner`) | `view.teavm` |
 
 **Key features:**
 
 - **View independence** — the same Presenters/Scopes feed React (web), Flutter (mobile/desktop/web), Vaadin (server-side web), SWT (native desktop) and TeaVM (web/desktop/Android/iOS)
 - **No DI frameworks** — injection via `AtomicReference<T> BEAN` (static service locator); services receive their dependencies in the constructor
 - **Virtual Threads** (Java 21+) — WebSocket connections with minimal memory consumption
-- **RBAC security** — SCRAM-SHA-256 sign-in with JWT, failed sign-ins slowed down per account, role-based access control (ADMIN, CUSTOMER, MANAGER) enforced at the REST endpoints
+- **RBAC security** — SCRAM-SHA-256 sign-in with JWT, failed sign-ins slowed down per account, roles (ADMIN, CUSTOMER, MANAGER) checked by each action's implementation, wherever its presenter runs
 - **Remote channel security** — each connection agrees on its own key (ECDH P-256 + HKDF-SHA256); sensitive values travel AES-256-GCM encrypted with an IV of their own; session ids and addresses are signed with HMAC-SHA256
 - **Real-time communication** — bidirectional WebSocket with automatic keep-alive
 - **External configuration** — TOML for every implementation
@@ -67,9 +94,12 @@ graph TD
     fontes["fontes/"]
 
     subgraph Framework["br.com.wdc.framework"]
-        commons["commons<br/><small>Utilities, FP, serialization, SQL, crypto, log</small>"]
-        cube["cube<br/><small>Cube MVP: presenters, scopes, navigation</small>"]
-        deps["dependencies<br/><small>BOM — centralized versions</small>"]
+        commons["commons<br/><small>Utilities, serialization, crypto, log, scheduler</small>"]
+        data["domain · persistence · jooq · migration<br/><small>Repositories, criteria, transactions, queries, schema</small>"]
+        apiFw["api · api.server · auth<br/><small>The actions, their server side, sign-in</small>"]
+        cube["cube · cube.session · cube.test<br/><small>Cube MVP: presenters, scopes, navigation; sessions; tests</small>"]
+        remote["cube.remote<br/><small>Remote protocol: host and client bridges</small>"]
+        tools["codegen · dependencies<br/><small>Generators; BOM</small>"]
     end
 
     subgraph Store["br.com.wdc.store"]
@@ -105,23 +135,28 @@ graph TD
 
 | Module | Description |
 |--------|-----------|
-| **framework.commons** | Functional interfaces with checked exceptions (`ThrowingFunction`, `ThrowingConsumer`, etc.), extensible serialization, SQL abstractions (`SqlDataSource`), utilities (`CoerceUtils`, `DateUtil`, `Defer`), cryptography (`ChannelCrypto` for the remote channel, `Base62`), multiplatform logging (`Log` — a lightweight facade with JUL and SLF4J backends), concurrency (`ScheduledExecutor`) |
-| **framework.cube** | Engine of the Cube MVP pattern: `CubeApplication`, `CubePresenter`, `AbstractCubePresenter`, `Scope`/`Prop`/`ScopeSlot`, `CubePlace`, `CubeIntent`, `CubeNavigation` — no view concept: drawing a scope is up to each rendering technology |
-| **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions (`BusinessException`, `AccessDeniedException`, ...), security contracts (`SecurityContext`, `AuthenticationService`), `AppConfig`, `TransactionService` |
-| **framework.api** | The contract of the actions ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md), [ADR 0060](docs/adr/0060-an-action-declares-its-contract-and-the-application-runs-it.md)): `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiSession`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs` — no reflection, so it compiles to TeaVM |
-| **framework.api.server** | Runs the actions on the server: `ApiRegistry` (one implementation per contract), `LocalActionRunner` (an action run in the process), `ApiInvoker` (the user, the transaction of a write, the errors), `ApiDispatcher` (neutral HTTP), `JavalinApiRoutes`, `OpenApiWriter` |
-| **framework.jooq** | JSON query helpers over jOOQ (`JsonQuery`, `JsonQueryBuilder`, `JsonChildQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
-| **framework.persistence** | CMT-style transactions in dual JTA/JDBC mode (`TransactionServiceImpl`, `TransactionScope`) |
-| **framework.cube.remote** | Remote protocol of the Cube MVP engine: WebSocket backend (`ScopeSerializer`, `RemoteViewImpl`) and client bridges (Java, TeaVM, React, Flutter) |
-| **framework.dependencies** | BOM-type POM for centralized management of dependency versions |
+| **framework.dependencies** | The BOM: the versions of the framework modules and of their dependencies |
+| **framework.commons** | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), utilities |
+| **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts, `AppConfig`, `TransactionService` |
+| **framework.persistence** | CMT-style transactions over a `DataSource`, JTA or plain JDBC (`TransactionServiceImpl`, `TransactionScope`) |
+| **framework.jooq** | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
+| **framework.migration** | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
+| **framework.api** | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`; the session actions and the client session (`api.session`); compiles to TeaVM |
+| **framework.api.server** | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| **framework.auth** | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
+| **framework.cube** | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
+| **framework.cube.session** | `SessionApplication`: an application with a signed-in user and the cycle of its session |
+| **framework.cube.test** | Test support for presenters: `TestHost`, `TestViews`, `TestDialogs` |
+| **framework.cube.remote** | The remote protocol: the host (`RemoteDispatcher`, `RemoteHosting`) and the client bridges (Java, TeaVM, TypeScript with its React and Solid sides, Flutter) |
+| **framework.codegen** | The generators an application runs from its scripts: view contract, texts, design tokens, OpenAPI, jOOQ classes, with their guard checks; JVM only |
 
 ### Store — Backend
 
 | Module | Description |
 |--------|-----------|
-| **domain** | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the fluent entity, its `Criterion`-based criteria, codec and repository interface; `Role` (the list of roles), `StoreConfig`, `StoreTransactions` |
+| **domain** | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the fluent entity, its `Criterion`-based criteria and its repository interface (entities and criteria stay on the server, so they have no codec); `Role` (the list of roles), `StoreConfig`, `StoreTransactions` |
 | **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the H2 schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring. Server-only: nothing outside the server reaches the repositories |
-| **api** | The actions the presenters take, a package per subject (`product`, `purchase`, `session`): each one a class with its request, its `run(session)` and its REST call, the records it answers with their codecs (nested in the action, or in the subject's `XxxStructs` when several actions share them), and an error enum per subject (`ProductStructs.Error`, `PurchaseStructs.Error`, `SessionStructs.Error`) |
+| **api** | The actions the presenters take, a package per subject (`product`, `purchase`): each one an immutable class with its request fields and a static `CONTRACT` (method, route, parameters, answer, errors), run by the application's runner (`app.actions().run(action)`); the records it answers with their codecs (nested in the action, or in the subject's `XxxStructs` when several actions share them), and an error enum per subject (`ProductStructs.Error`, `PurchaseStructs.Error`). The session actions are the framework's (`api.session`) |
 | **api.impl** | One implementation per action (`XxxImpl`), registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: it decides who may do what for its use and reaches the repositories directly; the per-address limit of the sign-in actions |
 | **design** | The design tokens (W3C `tokens.json`): the palette, spacing, radii and type, generated for every view technology (`GenerateDesignTokens`) — [ADR 0027](docs/adr/0027-design-tokens.md) |
 | **i18n** | The UI texts, one catalog per language (en-US, pt-BR); presenters put a `Message` (key + args) in the scopes and each view translates it — [ADR 0028](docs/adr/0028-ui-texts-in-one-catalog.md) |
@@ -137,11 +172,11 @@ graph TD
 | **view.remote / remote.shell.react** | SPA in React 19 + TypeScript + Spectrum Web Components (`@swc-react`), bundled with Vite. Bidirectional WebSocket communication, reconnection management, client-side security |
 | **view.remote / remote.shell.flutter** | Flutter 3 + Material Design for iOS, Android, Desktop (macOS) and Web. Bidirectional WebSocket communication, same protocol as React — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/README.md) |
 | **view.remote / remote.shell.teavm** | TeaVM frontend that communicates with the server over WebSocket |
-| **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~41 MB) |
+| **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~50 MB) |
 | **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which signs the remote session ids with a key derived from the JWT secret (`RemoteSigningKey`). The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
 | **view.vaadin** | Server-side web view with Vaadin 25 + Lumo theme + embedded Jetty 12 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin/README.md) |
 | **view.swt** | Native desktop view with Eclipse SWT 3.136.0 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.swt/README.md) |
-| **view.teavm** | Multiplatform (Web + Desktop + Android + iOS) with TeaVM 0.16 + Tauri 2 + Bootstrap 5 — Java compiled to JS — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.teavm/README.md) |
+| **view.teavm** | Multiplatform (Web + Desktop + Android + iOS) with TeaVM 0.17 + Tauri 2 + Spectrum Web Components — Java compiled to JS — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.teavm/README.md) |
 
 ## Prerequisites
 
@@ -374,24 +409,6 @@ jwt.secret = "a-long-random-secret"   # the example: refused; make one with `ope
 ```
 
 A configured `jwt.secret` is the one used; one shorter than 32 bytes, or the example's text (spaces around it included), stops the start. The key that signs the remote view's session ids derives from it (`RemoteSigningKey`), so changing it ends those too. With none, the backend generates a random one on its first start (48 bytes, in Base64), keeps it in `config/jwt.secret` (not committed, readable by its owner only) with a warning in the log, and reads it there on the next starts; two starts at once keep the same one. With `[cluster] peers` none is generated: the instances of a mesh are all given the same one, and the backend does not start without it.
-
-## Cube MVP Pattern
-
-Cube MVP organizes the application into a **presenter hierarchy** with **intent**-based navigation:
-
-```mermaid
-graph TD
-    Root["RootPresenter (container)"]
-    Root --> Login["LoginPresenter (open)"]
-    Root --> Home["HomePresenter (restricted/authenticated)"]
-    Home --> ProductsPanel["ProductsPanelScope (segment)"]
-    Home --> PurchasesPanel["PurchasesPanelScope (segment)"]
-    Home --> Product["ProductPresenter"]
-    Home --> Cart["CartPresenter"]
-    Home --> Receipt["ReceiptPresenter"]
-```
-
-Each presenter has a serializable **Scope** that is sent to the frontend over WebSocket. The frontend renders the received scope and sends events back to the corresponding presenter.
 
 ## Naming Conventions
 

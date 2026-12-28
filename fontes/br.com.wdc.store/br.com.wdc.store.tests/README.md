@@ -9,7 +9,7 @@ graph TD
     root["test/"]
 
     root --> repository["repository/ — CRUD tests"]
-    repository --> AbstractTests["Abstract*RepositoryTest (bases)<br/><small>Product(38) Purchase(34) PurchaseItem(26) User(28)</small>"]
+    repository --> AbstractTests["Abstract*RepositoryTest (bases)<br/><small>Product, Purchase, PurchaseItem, User</small>"]
     repository --> LocalTests["*RepositoryTest<br/><small>jOOQ repositories (H2)</small>"]
     repository --> SetTest["ProjectionSetTest<br/><small>A 1:N relation held in a Set</small>"]
 
@@ -17,14 +17,14 @@ graph TD
     root --> ActionTest["StoreActionTest.java<br/><small>The actions, in the process</small>"]
     root --> WorkflowTest["StoreWorkflowTest.java<br/><small>Complete workflow (presentation)</small>"]
     root --> PlaceKeys["PlaceKeysTest.java<br/><small>Place keys and intents</small>"]
-    root --> CartRestore["CartRestoreTest.java (7)<br/><small>Cart kept in the session scope and restored on reload</small>"]
-    root --> RoleTestN["RoleTest.java (3)<br/><small>Parsing the roles</small>"]
+    root --> CartRestore["CartRestoreTest.java<br/><small>Cart kept in the session scope and restored on reload</small>"]
+    root --> RoleTestN["RoleTest.java<br/><small>Parsing the roles</small>"]
     root --> Wire["RelationKeyProjectionTest,<br/>OpenApiSpecTest, OpenApiPathsServedTest,<br/>ApiErrorTextsTest, UnreadRequestBodyTest<br/><small>Projections, the API's contract and its error texts</small>"]
     root --> Tx["TransactionServiceJtaTest,<br/>AfterCommitTest, IdempotentWritesRestTest<br/><small>Transactions (JTA, after the commit); a write once per call</small>"]
-    root --> SignIn["LoginSecurityRestTest, LoginThrottleTest,<br/>PasswordMigrationTest, SessionsAcrossInstancesTest,<br/>SessionRenewalRestTest, AuthAddressLimitRestTest,<br/>RemoteViewFollowsTheUserTest, api.impl.session.AddressRateLimitTest<br/><small>SCRAM sign-in, limits, sessions in the database across instances, a remote view following its user</small>"]
-    root --> Images["ProductImageRestTest, ProductImageChangesTest<br/><small>Product images over REST; changes told after the commit</small>"]
+    root --> SignIn["LoginSecurityRestTest, LoginThrottleTest,<br/>PasswordMigrationTest, SessionsAcrossInstancesTest,<br/>SessionRenewalRestTest, AuthAddressLimitRestTest,<br/>RemoteViewFollowsTheUserTest<br/><small>SCRAM sign-in, limits, sessions in the database across instances, a remote view following its user</small>"]
+    root --> Images["ProductImageUpdateTest, ProductImageTaskRestTest,<br/>ProductImageProgressTest, ProductImageChangesTest<br/><small>Product images: the update and its steps, in the process and over REST; changes told after the commit</small>"]
     root --> Generated["MessagesCatalogTest, DesignTokensTest<br/><small>The UI texts and the design tokens: catalogs and generated code in step</small>"]
-    root --> Misc["ApiResponseHeadersTest, StoreConfigTest,<br/>RemoteProtocolConformanceTest<br/><small>REST headers, the work directory, the remote protocol's fixtures</small>"]
+    root --> Misc["ApiResponseHeadersTest, StoreConfigTest<br/><small>REST headers, the work directory</small>"]
 
     root --> hostile["hostile/ — hostile input properties"]
     root --> fault["fault/ — fault injection properties<br/><small>FaultProxy, FaultyDataSource</small>"]

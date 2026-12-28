@@ -85,6 +85,7 @@ public class CartTimerAndListenersTest extends BasePresentationTest {
             // each navigation is first tried and undone: a timer started inside it would start twice
             var probe = UndoProbe.install(this.app);
             var cartView = addToCart(homeView, DBReset.WILSON_BALL_ID, CartManager.MAX_QUANTITY + 1);
+            probe.assertUndoable();
             probe.uninstall();
 
             assertEquals("the cart says the quantity was limited", 8, cartView.scope.error.code());

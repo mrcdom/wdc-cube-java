@@ -32,7 +32,7 @@ Imagine you have five frontend implementations for the same system. Some run the
 
 The natural question is: how does the business code — Presenters, rules — stay **identical** in both cases?
 
-The answer lies in the contract: the presenters never touch the data themselves. Each thing they ask of the server is an action — show a product, record a purchase, sign in — a class with its request and its `run(session)`. On the server, the action runs its implementation in the same process; anywhere else, it is one REST call to the server, which runs the same implementation and writes its time in `Server-Timing`, with any header the implementation set (`context.header(name, value)`). Whoever calls the action does not know which of the two happens.
+The answer lies in the contract: the presenters never touch the data themselves. Each thing they ask of the server is an action — show a product, record a purchase, sign in — a class with its request and its contract, which the application's runner runs (`app.actions().run(action)`). On the server, the action runs its implementation in the same process; anywhere else, it is one REST call to the server, which runs the same implementation and writes its time in `Server-Timing`, with any header the implementation set (`context.header(name, value)`). Whoever calls the action does not know which of the two happens.
 
 ```mermaid
 graph TD
@@ -699,10 +699,12 @@ Either way the implementation runs through `ApiInvoker`: it resolves the user of
 | `GET` | `/products`, `/products/prices`, `/products/{productId}` | `ProductListQuery`, `ProductPricesQuery`, `ProductQuery` |
 | `GET` / `POST` | `/purchases` | `PurchasesPageQuery` / `PurchaseCreate` |
 | `PUT` | `/products/{productId}/price` | `ProductPriceUpdate` (ADMIN or MANAGER) |
+| `PUT` | `/products/{productId}/image` | `ProductImageUpdate` (ADMIN or MANAGER; reports its steps) |
 | `GET` | `/purchases/{purchaseId}/receipt` | `ReceiptQuery` |
 | `GET` | `/session` | `SessionQuery` |
+| `GET` / `DELETE` | `/tasks/{task}` | the task of an action that reports, asked with `Prefer: respond-async` (ADR 0116) |
 
-The HTTP method says what the action guarantees: a `GET` reads, with no transaction of its own; a `POST`, `PUT`, `PATCH` or `DELETE` runs inside one transaction of the module ([Transactions](#where-the-transaction-is-opened)), and the same call sent again with its `X-Request-Id` is carried out once: matched by its user, whatever session carries it, or, for a public write such as a sign-in, by the client's `X-Client-Id`. An action shaped for a screen answers what the screen shows, in one call: a purchase and its items are recorded by one `PurchaseCreate`.
+The HTTP method says what the action guarantees: a `GET` reads, with no transaction of its own; a `POST`, `PUT`, `PATCH` or `DELETE` runs inside one transaction of the module ([Transactions](#where-the-transaction-is-opened)), and the same call sent again with its `X-Request-Id` is carried out once: matched by its user and the client's `X-Client-Id`, or, with no user, by the `X-Client-Id` and the body; a write that gives credentials (a sign-in) keeps no answer and is carried out every time. An action shaped for a screen answers what the screen shows, in one call: a purchase and its items are recorded by one `PurchaseCreate`.
 
 The contract of the API is `docs/openapi.json`, written from the same contracts (`OpenApiWriter` over `StoreApi.ALL`, through `GenerateOpenApi` of `framework-codegen`, run by `StoreCodegen` in `store.scripts`) and served by the backend next to the API. `OpenApiSpecTest` checks that the committed document matches the actions — any change to the API shows there as a diff, accepted by generating it again — and that each action is there with its route, its session and every failure it declares.
 

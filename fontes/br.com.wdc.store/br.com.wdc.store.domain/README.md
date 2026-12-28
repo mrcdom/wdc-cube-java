@@ -103,7 +103,7 @@ Each field of an `XxxCriteria` is a `Criterion` created with the criteria:
 - `ComparableCriterion` — adds `gt`, `ge`, `lt`, `le`, `between`
 - `TextCriterion` — adds `like`, `ilike`, `containing`, `startingWith`
 
-Requests on a field accumulate with `AND`; `or()` makes the field disjunctive. A disjunction across fields goes in alternative groups, `withAnyOf(group, ...)`: each group is a criteria of the same entity, and at least one must match besides the outer fields. The groups are server-side only — the codecs refuse them. A field is **never `null`** — test it with `hasXxx()`. `withXxx(value)` is a shortcut for `xxx().eq(value)`, and `null` does not filter.
+Requests on a field accumulate with `AND`; `or()` makes the field disjunctive. A disjunction across fields goes in alternative groups, `withAnyOf(group, ...)`: each group is a criteria of the same entity, and at least one must match besides the outer fields. The groups are server-side only: criteria do not travel. A field is **never `null`** — test it with `hasXxx()`. `withXxx(value)` is a shortcut for `xxx().eq(value)`, and `null` does not filter.
 
 ```java
 var criteria = new ProductCriteria()

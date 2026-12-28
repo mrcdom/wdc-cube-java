@@ -312,17 +312,20 @@ A load the screen need not wait for is a `Delivery` (ADR 0044): the presenter ma
 
 ```java
 private final Delivery<PurchasePage> purchasesLoad = delivery(this::showPurchases,
-        caught -> loadFailed("purchases", caught));
+        caught -> loadFailed("purchases", caught))
+        .complementary();
 
 private void loadPurchases() {
     var call = new PurchasesPageQuery()
             .withPage(panel.page.get())
             .withPageSize(panel.pageSize.get());
-    var session = this.app.getSession();
-    this.purchasesLoad.start(() -> call.run(session)
+    var actions = this.app.actions();
+    this.purchasesLoad.start(() -> actions.run(call)
             .page());
 }
 ```
+
+`.complementary()` says the history only completes the Home (ADR 0053): the Home is drawn without waiting for it, and a remote client is not held for it. The products are not complementary: the Home waits for them.
 
 The call runs off the turn: the Home keeps answering clicks and Back while it runs. Its answer comes in a turn of its own, guarded as an action is; only the last start's answer is shown (the page asked last), none once the presenter is released, and a start inside a navigation waits for the navigation to be accepted. The call reads nothing of the scope: what it needs is read before `start`, in the turn.
 
