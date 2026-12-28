@@ -25,11 +25,11 @@ public final class ProductListQueryImpl implements ApiImpl<ProductListQuery, Lis
         // the list shows no description: the projection leaves it out
         return ProductRepository.BEAN.get()
                 .fetch(new ProductCriteria()
-                        .withProjection(ProductItems.projection()
+                        .withProjection(AuxProductRows.projection()
                                 .withDescription(null))
                         .withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z), 0, limit)
                 .stream()
-                .map(ProductItems::of)
+                .map(AuxProductRows::of)
                 .toList();
     }
 

@@ -14,11 +14,11 @@ public final class ProductQueryImpl implements ApiImpl<ProductQuery, ProductItem
 
     @Override
     public ProductItem run(ProductQuery action, ApiContext context) {
-        var product = ProductRepository.BEAN.get().fetchById(action.productId(), ProductItems.projection());
+        var product = ProductRepository.BEAN.get().fetchById(action.productId(), AuxProductRows.projection());
         if (product == null) {
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
-        return ProductItems.of(product);
+        return AuxProductRows.of(product);
     }
 
 }
