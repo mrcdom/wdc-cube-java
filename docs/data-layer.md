@@ -173,6 +173,15 @@ Two practical consequences of the design:
 - **The choice of columns lives in the repository**, not in the criterion. `MOST_RECENT_PURCHASE_FIRST` orders by `BUYDATE desc, ID desc`; the caller does not need to know that.
 - **Every ordering by a non-unique field breaks ties by the key.** Without that, two runs of the same query may return the rows in different orders — and, with slicing, bring different sets.
 
+### Ordering by terms: a list that sorts by its fields
+
+A grid that sorts by its columns, one or more, each with a direction, orders by terms
+([ADR 0125](adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)): a criteria field
+`List<SortTerm<Field>>` over an enum of the fields it offers, which the repository turns into `ORDER BY`, the key
+last. The action's contract has an enum of its own with the same names, and the implementation goes from one to
+the other with `SortTerm.as(action.sort(), XxxCriteria.Field.class)`. The list of fields is short for the same reason
+as a provisioned ordering's: each one is an order the database is ready for.
+
 ### Ordered and sliced child collection
 
 **With no order asked for, rows come by key** — at the top of a query and inside a collection: a slice of rows in no order is no page, and PostgreSQL changes the order of rows it does not sort when one is updated.

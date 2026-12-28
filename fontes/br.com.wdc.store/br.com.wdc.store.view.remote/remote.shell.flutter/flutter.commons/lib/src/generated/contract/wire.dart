@@ -15,3 +15,31 @@ List<T>? wireList<T>(Object? v, T? Function(Object?) item) =>
 Map<String, T>? wireMap<T>(Object? v, T? Function(Object?) item) => v is Map
     ? {for (final e in v.entries) if (item(e.value) case final T x) '${e.key}': x}
     : null;
+
+/// A term of a list's order: a field the list orders by, ascending or descending.
+final class SortTerm<F extends Enum> {
+  const SortTerm(this.field, {this.descending = false});
+
+  /// The field.
+  final F field;
+
+  /// From the largest, the latest, Z to A.
+  final bool descending;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SortTerm && other.field == field && other.descending == descending;
+
+  @override
+  int get hashCode => Object.hash(field, descending);
+}
+
+SortTerm<F>? wireSortTerm<F extends Enum>(Object? v, F? Function(Object?) field) {
+  if (v is! Map) return null;
+  final f = field(v['field']);
+  return f == null ? null : SortTerm(f, descending: v['descending'] == true);
+}
+
+/// What an event sends for a list's order: each term by its field's wire name, comma-separated.
+String wireSortText<F extends Enum>(List<SortTerm<F>> terms, String Function(F) name) =>
+    [for (final t in terms) t.descending ? '${name(t.field)}:desc' : name(t.field)].join(',');

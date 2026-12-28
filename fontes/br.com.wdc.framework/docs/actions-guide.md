@@ -216,9 +216,10 @@ Each parameter is a typed field of the contract:
 | `path(name, type, doc)` | a `{name}` of the route | refused: a path parameter is required |
 | `query(name, type, doc)` | `?name=value` | `null` |
 | `queryList(name, type, doc)` | `?name=1&name=2` | an empty list |
+| `sortList(name, Fields.values(), max, doc)` | a list's order, a term each: `?sort=BALANCE:desc&sort=NAME` | no terms |
 | `body(codec, type, doc)` | the JSON body; at most one, never on a `GET` | refused with `api.INVALID_INPUT` |
 
-`ParamType` gives the type of a parameter: `STRING`, `LONG`, `INT`, `DOUBLE`, `BOOLEAN`, or `enumOf(Values.values(), Values::valueOf)`. A number may take bounds, `atLeast(n)` and `atMost(n)`. They go in the OpenAPI document and a request out of range is refused ([ADR 0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md)):
+`ParamType` gives the type of a parameter: `STRING`, `LONG`, `INT`, `DOUBLE`, `BOOLEAN`, or `enumOf(Values.values(), Values::valueOf)`. `sortOf(Fields.values())` is a term of a list's order (`SortTerm`, [ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)): `NAME` or `NAME:desc`, by the enum's names; a list of them is `sortList`, which refuses a field the enum lacks, another direction or more than `max` terms. A list takes a count, `upTo(n)`. A number may take bounds, `atLeast(n)` and `atMost(n)`. They go in the OpenAPI document and a request out of range is refused ([ADR 0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md)):
 
 ```java
 private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent")

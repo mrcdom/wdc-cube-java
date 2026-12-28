@@ -130,5 +130,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0122](0122-a-web-shells-views-take-their-classes-from-typed-selectors.md) | A web shell's views take their classes from typed selectors | Accepted |
 | [0123](0123-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) | A scope's enum keeps its constants in the view contract | Accepted |
 | [0124](0124-the-catalogs-languages-are-an-enum.md) | The catalog's languages are an enum | Accepted |
+| [0125](0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md) | A list's order is typed terms, from the address to the criteria | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

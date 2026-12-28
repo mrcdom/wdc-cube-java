@@ -301,6 +301,9 @@ public final class OpenApiWriter {
         Schema<?> schema = schemaOf(param.type());
         if (param.isMany()) {
             schema = new ArraySchema().items(schema);
+            if (param.maxItems() != null) {
+                schema.maxItems(param.maxItems());
+            }
         }
         if (param.minimum() != null) {
             schema.minimum(new BigDecimal(param.minimum()));
@@ -323,6 +326,9 @@ public final class OpenApiWriter {
             default -> {
                 var schema = new StringSchema();
                 type.enumNames().forEach(schema::addEnumItem);
+                if (type.schemaPattern() != null) {
+                    schema.pattern(type.schemaPattern());
+                }
                 yield schema;
             }
         };

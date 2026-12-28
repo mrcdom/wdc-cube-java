@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,7 @@ import br.com.wdc.framework.api.server.sample.ItemError;
 import br.com.wdc.framework.api.server.sample.ItemImageQuery;
 import br.com.wdc.framework.api.server.sample.ItemQuery;
 import br.com.wdc.framework.api.server.sample.ItemSearch;
+import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.domain.exception.OfflineException;
 import br.com.wdc.framework.domain.security.SecurityContext;
@@ -98,6 +100,7 @@ public class ApiRoundTripTest {
                         .stream()
                         .filter(i -> action.name() == null || i.name().contains(action.name()))
                         .filter(i -> i.tags().containsAll(action.tag()))
+                        .sorted(orderOf(action.sort()))
                         .limit(action.limit() == null ? Long.MAX_VALUE : action.limit())
                         .toList())
                 .register(ItemCreate.CONTRACT, (action, context) -> {
@@ -191,6 +194,18 @@ public class ApiRoundTripTest {
                 .withLimit(1))
                 .items()
                 .size());
+        var all = actions.run(new ItemSearch())
+                .items()
+                .stream()
+                .map(Item::name)
+                .sorted(Comparator.reverseOrder())
+                .toList();
+        assertEquals("the terms go and come back", all, actions.run(new ItemSearch()
+                .withSort(List.of(SortTerm.desc(ItemSearch.ItemSort.NAME), SortTerm.asc(ItemSearch.ItemSort.ID))))
+                .items()
+                .stream()
+                .map(Item::name)
+                .toList());
         assertArrayEquals("image-7".getBytes(StandardCharsets.UTF_8), anonymous.run(new ItemImageQuery()
                 .withItemId(7L))
                 .image());
@@ -809,6 +824,36 @@ public class ApiRoundTripTest {
                 .status());
     }
 
+    private static Comparator<Item> orderOf(List<SortTerm<ItemSearch.ItemSort>> sort) {
+        Comparator<Item> order = (a, b) -> 0;
+        for (var term : sort) {
+            Comparator<Item> byField = term.field() == ItemSearch.ItemSort.NAME ? Comparator.comparing(Item::name)
+                    : Comparator.comparing(Item::id);
+            order = order.thenComparing(term.descending() ? byField.reversed() : byField);
+        }
+        return order.thenComparing(Item::id);
+    }
+
+    @Test
+    public void aListsOrder_goesAsItsTerms_andWhatTheyCannotSayIsRefused() {
+        assertEquals(200, dispatcher.dispatch(request("GET", "/items", Map.of("sort", List.of("NAME:desc", "ID")),
+                null, null)).status());
+        for (var refused : List.of(List.of("PRICE"), List.of("name"), List.of("NAME:up"), List.of("NAME", "ID",
+                "NAME:desc"))) {
+            var answer = dispatcher.dispatch(request("GET", "/items", Map.of("sort", refused), null, null));
+            assertEquals(String.valueOf(refused), 400, answer.status());
+            assertTrue(new String(answer.body(), StandardCharsets.UTF_8).contains("api.INVALID_INPUT"));
+        }
+        var tooMany = dispatcher.dispatch(request("GET", "/items", Map.of("sort", List.of("NAME", "ID", "NAME")),
+                null, null));
+        assertTrue(new String(tooMany.body(), StandardCharsets.UTF_8).contains("sort takes at most 2 values"));
+        var sort = ItemSearch.CONTRACT.params()
+                .get(3);
+        assertEquals(Integer.valueOf(2), sort.maxItems());
+        assertEquals("^(NAME|ID)(:(asc|desc))?$", sort.type()
+                .schemaPattern());
+    }
+
     @Test
     public void aBoundIsOnlyForANumber() {
         var name = ItemSearch.CONTRACT.params()
@@ -827,7 +872,7 @@ public class ApiRoundTripTest {
     @Test
     public void theContractKnowsEachAction() {
         assertEquals(HttpMethod.GET, ItemSearch.CONTRACT.method());
-        assertEquals(List.of("name", "tag", "limit"), ItemSearch.CONTRACT.params()
+        assertEquals(List.of("name", "tag", "limit", "sort"), ItemSearch.CONTRACT.params()
                 .stream()
                 .map(p -> p.name())
                 .toList());

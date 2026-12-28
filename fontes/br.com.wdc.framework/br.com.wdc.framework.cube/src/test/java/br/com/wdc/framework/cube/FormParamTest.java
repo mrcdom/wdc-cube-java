@@ -5,9 +5,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+
+import br.com.wdc.framework.commons.lang.SortTerm;
 
 /**
  * A form value a remote client sends arrives as a double: one that is not the whole number the action takes — a
@@ -42,6 +45,23 @@ public class FormParamTest {
         var withNull = new HashMap<String, Object>();
         withNull.put("p.severity", null);
         assertNull(severity.read(withNull, null));
+    }
+
+    enum Sort {
+        NAME, BALANCE
+    }
+
+    @Test
+    public void aListsOrder_isReadByItsTermsNames_andAbsentOrEmptyIsNone() {
+        var sort = FormParam.asSort("p.sort", Sort.class);
+        assertEquals(List.of(SortTerm.desc(Sort.BALANCE), SortTerm.asc(Sort.NAME)), sort.read(Map.of("p.sort",
+                "BALANCE:desc,NAME"), null));
+        assertEquals(List.of(), sort.read(Map.of(), null));
+        assertEquals(List.of(), sort.read(Map.of("p.sort", ""), null));
+        for (Object value : new Object[] { "AGE", "name", "NAME:up", "NAME,", "NAME,,BALANCE" }) {
+            assertThrows(String.valueOf(value), ClientInputException.class, () -> sort.read(Map.of("p.sort", value),
+                    null));
+        }
     }
 
     @Test

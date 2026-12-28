@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.Download;
 import br.com.wdc.framework.cube.Event;
@@ -62,6 +63,13 @@ public final class ViewContractModel {
 
     /** A text that names a constant of a known enum, by the name of its Java class. */
     public record EnumRef(String javaName) implements WireType {
+    }
+
+    /**
+     * A term of a list's order ({@code SortTerm}) over a known enum: {@code {"field": "NAME", "descending": true}} in a
+     * scope, {@code NAME:desc} in an event.
+     */
+    public record SortOf(EnumRef field) implements WireType {
     }
 
     /**
@@ -311,6 +319,14 @@ public final class ViewContractModel {
         }
         if (raw == ChosenFile.class) {
             return new FileRef();
+        }
+        if (raw == SortTerm.class) {
+            var field = type instanceof ParameterizedType p ? substitute(p.getActualTypeArguments()[0], env) : null;
+            var fieldRaw = field == null ? null : rawOf(field);
+            if (fieldRaw == null || !fieldRaw.isEnum()) {
+                throw new IllegalStateException("A SortTerm goes out over an enum of its fields: " + type.getTypeName());
+            }
+            return new SortOf((EnumRef) enumOf(fieldRaw));
         }
         if (raw == Download.class) {
             return download();
