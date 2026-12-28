@@ -7,6 +7,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.lang.SortTerm;
 
 /**
  * One value an event reads from the form data a remote client sends with it: the name it goes by and how it decodes.
@@ -43,6 +44,29 @@ public final class FormParam<T> {
                 }
             }
             throw new IllegalArgumentException("'" + text + "' is no " + type.getSimpleName());
+        });
+    }
+
+    /**
+     * A list's order, as the view contract sends it: its terms by their fields' names, comma-separated
+     * ({@code BALANCE:desc,NAME}; {@link SortTerm#wire()}). An absent value, {@code null} and {@code ""} read as no
+     * terms; a field the enum does not have, or another direction, does not decode.
+     */
+    public static <F extends Enum<F>> FormParam<List<SortTerm<F>>> asSort(String name, Class<F> fields) {
+        return of(name, value -> {
+            var text = CoerceUtils.asString(value);
+            var terms = new ArrayList<SortTerm<F>>();
+            if (text == null || text.isEmpty()) {
+                return List.copyOf(terms);
+            }
+            for (var part : text.split(",", -1)) {
+                var term = SortTerm.ofWire(part, fields.getEnumConstants());
+                if (term == null) {
+                    throw new IllegalArgumentException("'" + part + "' is no term of " + fields.getSimpleName());
+                }
+                terms.add(term);
+            }
+            return List.copyOf(terms);
         });
     }
 

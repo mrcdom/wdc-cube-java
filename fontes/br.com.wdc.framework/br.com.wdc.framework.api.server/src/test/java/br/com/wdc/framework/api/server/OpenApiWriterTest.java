@@ -19,6 +19,7 @@ import br.com.wdc.framework.api.server.sample.ItemError;
 import br.com.wdc.framework.api.server.sample.ItemImageQuery;
 import br.com.wdc.framework.api.server.sample.ItemImport;
 import br.com.wdc.framework.api.server.sample.ItemQuery;
+import br.com.wdc.framework.api.server.sample.ItemSearch;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.info.Info;
@@ -50,6 +51,26 @@ public class OpenApiWriterTest {
                 failures(operation("/items", "POST"), 409));
         assertEquals("`" + Api.Error.IN_PROGRESS.code() + "`: " + Api.Error.IN_PROGRESS.message(),
                 failures(operation("/items/{itemId}", "DELETE"), 409));
+    }
+
+    @Test
+    public void aListsOrder_isAnArrayOfTermsThatMatchTheFields_upToItsCount() {
+        var document = OpenApiWriter.document(List.of(ItemSearch.CONTRACT), new Info().title("Items")
+                .version("1"), "/api");
+        var sort = document.getPaths()
+                .get("/items")
+                .getGet()
+                .getParameters()
+                .stream()
+                .filter(p -> p.getName()
+                        .equals("sort"))
+                .findFirst()
+                .orElseThrow();
+        Schema<?> array = sort.getSchema();
+        assertEquals("array", array.getType());
+        assertEquals(Integer.valueOf(2), array.getMaxItems());
+        assertEquals("^(NAME|ID)(:(asc|desc))?$", array.getItems()
+                .getPattern());
     }
 
     @Test

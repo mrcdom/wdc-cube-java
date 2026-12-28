@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+import br.com.wdc.framework.commons.lang.SortTerm;
+
 /**
  * How an action goes over REST, declared once in its class and read by both sides: its method and route, the subject
  * it belongs to, a summary, the path and query parameters and the body its fields go in ({@link #write},
@@ -111,6 +113,16 @@ public abstract class ActionContract<A extends ApiAction<O>, B, O> {
     /** A query parameter sent once per value ({@code ?productId=1&productId=2}); none is an empty list. */
     protected final <T> ActionParam<List<T>> queryList(String name, ParamType<T> type, String doc) {
         return add(new ActionParam.Many<>(name, type, doc));
+    }
+
+    /**
+     * A list's order: terms over {@code fields} ({@link ParamType#sortOf}), sent once each
+     * ({@code ?sort=BALANCE:desc&sort=NAME}), at most {@code max}; none is an empty list. A field {@code fields} does
+     * not have, another direction or more terms is refused, before the implementation.
+     */
+    protected final <F extends Enum<F>> ActionParam<List<SortTerm<F>>> sortList(String name, F[] fields, int max,
+            String doc) {
+        return queryList(name, ParamType.sortOf(fields), doc).upTo(max);
     }
 
     /** The body: one JSON value of {@code type}. At most one; never on a {@code GET}. */

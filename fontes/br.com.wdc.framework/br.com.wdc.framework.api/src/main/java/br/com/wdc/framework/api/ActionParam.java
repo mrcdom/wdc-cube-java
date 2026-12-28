@@ -24,6 +24,7 @@ public abstract class ActionParam<T> {
     private final String doc;
     private Number minimum;
     private Number maximum;
+    private Integer maxItems;
 
     private ActionParam(String name, Location location, ParamType<?> type, String doc) {
         this.name = Objects.requireNonNull(name, "name");
@@ -75,6 +76,23 @@ public abstract class ActionParam<T> {
      * {@code api.INVALID_INPUT}. Only for a parameter of a number type; while the contract declares its parameters. A
      * call in the process that skips the contract relies on the implementation's own checks.
      */
+    /** The most values a list parameter takes; {@code null} when it has no bound. */
+    public Integer maxItems() {
+        return maxItems;
+    }
+
+    /** A list parameter takes at most {@code count} values; a request with more is refused. */
+    public ActionParam<T> upTo(int count) {
+        if (!isMany()) {
+            throw new IllegalArgumentException(name + " is no list: it takes no count");
+        }
+        if (count < 1) {
+            throw new IllegalArgumentException(name + " takes at least one value: " + count);
+        }
+        this.maxItems = count;
+        return this;
+    }
+
     public ActionParam<T> atLeast(Number least) {
         requireNumber();
         this.minimum = Objects.requireNonNull(least, "least");
@@ -217,7 +235,11 @@ public abstract class ActionParam<T> {
         @Override
         List<T> read(ActionRequest request) {
             var values = new ArrayList<T>();
-            for (var text : request.all(this)) {
+            var texts = request.all(this);
+            if (maxItems() != null && texts.size() > maxItems()) {
+                throw ActionRequest.invalid(name() + " takes at most " + maxItems() + " values: " + texts.size());
+            }
+            for (var text : texts) {
                 values.add(bounded(parse.parse(name(), text)));
             }
             return List.copyOf(values);

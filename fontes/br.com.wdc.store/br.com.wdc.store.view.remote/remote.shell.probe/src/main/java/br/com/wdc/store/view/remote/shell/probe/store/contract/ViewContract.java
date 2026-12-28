@@ -61,6 +61,26 @@ public final class ViewContract {
             return v instanceof Map ? (Map<String, Object>) v : null;
         }
 
+        /** A value of a structure the wire carries, by its name; {@code null} when it is no structure. */
+        public static Object field(Object v, String name) {
+            return v instanceof Map ? ((Map<?, ?>) v).get(name) : null;
+        }
+
+        /** What an event sends for a list's order: each term by its field's name, comma-separated. */
+        public static String sortText(List<? extends SortTerm<?>> terms) {
+            if (terms == null) {
+                return null;
+            }
+            StringBuilder out = new StringBuilder();
+            for (SortTerm<?> term : terms) {
+                if (out.length() > 0) {
+                    out.append(',');
+                }
+                out.append(term.field.name()).append(term.descending ? ":desc" : "");
+            }
+            return out.toString();
+        }
+
         /** What an event sends for a list of an enum's constants: their names. */
         public static List<String> names(List<? extends Enum<?>> constants) {
             if (constants == null) {
@@ -74,6 +94,40 @@ public final class ViewContract {
         }
 
         private Wire() {
+        }
+    }
+
+    /** A term of a list's order: a field the list orders by, ascending or descending. */
+    public static final class SortTerm<F extends Enum<F>> {
+
+        /** The field. */
+        public final F field;
+
+        /** From the largest, the latest, Z to A. */
+        public final boolean descending;
+
+        public SortTerm(F field, boolean descending) {
+            if (field == null) {
+                throw new NullPointerException("field");
+            }
+            this.field = field;
+            this.descending = descending;
+        }
+
+        /** The term the wire carries; {@code null} when its field is none the enum has. */
+        public static <F extends Enum<F>> SortTerm<F> of(F field, Object descending) {
+            return field == null ? null : new SortTerm<F>(field, Boolean.TRUE.equals(descending));
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof SortTerm && ((SortTerm<?>) other).field == field
+                    && ((SortTerm<?>) other).descending == descending;
+        }
+
+        @Override
+        public int hashCode() {
+            return field.hashCode() * 31 + (descending ? 1 : 0);
         }
     }
 

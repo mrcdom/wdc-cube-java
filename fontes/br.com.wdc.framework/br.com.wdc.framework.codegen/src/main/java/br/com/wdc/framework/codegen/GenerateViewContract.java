@@ -30,6 +30,7 @@ import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.DeclaredEvents;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.codegen.ViewContractModel.EnumRef;
+import br.com.wdc.framework.codegen.ViewContractModel.SortOf;
 import br.com.wdc.framework.codegen.ViewContractModel.EnumType;
 import br.com.wdc.framework.codegen.ViewContractModel.FileRef;
 import br.com.wdc.framework.codegen.ViewContractModel.ListOf;
@@ -624,6 +625,7 @@ public final class GenerateViewContract {
         switch (type) {
             case StructRef struct -> out.add(struct.javaName());
             case EnumRef enumType -> out.add(enumType.javaName());
+            case SortOf sort -> out.add(sort.field().javaName());
             case ListOf list -> refsOf(list.item(), out);
             case MapOf map -> refsOf(map.value(), out);
             default -> {
@@ -795,6 +797,12 @@ public final class GenerateViewContract {
 
     /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
     private static String tsFormValue(WireType type, String argument) {
+        if (type instanceof SortOf) {
+            return "(" + argument + ".descending ? " + argument + ".field + \":desc\" : " + argument + ".field)";
+        }
+        if (type instanceof ListOf list && list.item() instanceof SortOf) {
+            return argument + ".map((t) => (t.descending ? t.field + \":desc\" : t.field)).join(\",\")";
+        }
         if (type instanceof FileRef) {
             return "bridge.chooseFiles([" + argument + "])";
         }
@@ -818,6 +826,7 @@ public final class GenerateViewContract {
             case MapOf map -> "Record<string, " + tsType(map.value(), names) + ">";
             case StructRef struct -> names.of(struct.javaName());
             case EnumRef enumType -> names.of(enumType.javaName());
+            case SortOf sort -> "{ field: " + names.of(sort.field().javaName()) + "; descending: boolean }";
             default -> "unknown";
         };
     }
@@ -852,6 +861,34 @@ public final class GenerateViewContract {
                 Map<String, T>? wireMap<T>(Object? v, T? Function(Object?) item) => v is Map
                     ? {for (final e in v.entries) if (item(e.value) case final T x) '${e.key}': x}
                     : null;
+
+                /// A term of a list's order: a field the list orders by, ascending or descending.
+                final class SortTerm<F extends Enum> {
+                  const SortTerm(this.field, {this.descending = false});
+
+                  /// The field.
+                  final F field;
+
+                  /// From the largest, the latest, Z to A.
+                  final bool descending;
+
+                  @override
+                  bool operator ==(Object other) =>
+                      other is SortTerm && other.field == field && other.descending == descending;
+
+                  @override
+                  int get hashCode => Object.hash(field, descending);
+                }
+
+                SortTerm<F>? wireSortTerm<F extends Enum>(Object? v, F? Function(Object?) field) {
+                  if (v is! Map) return null;
+                  final f = field(v['field']);
+                  return f == null ? null : SortTerm(f, descending: v['descending'] == true);
+                }
+
+                /// What an event sends for a list's order: each term by its field's wire name, comma-separated.
+                String wireSortText<F extends Enum>(List<SortTerm<F>> terms, String Function(F) name) =>
+                    [for (final t in terms) t.descending ? '${name(t.field)}:desc' : name(t.field)].join(',');
                 """;
     }
 
@@ -1061,6 +1098,7 @@ public final class GenerateViewContract {
             case MapOf map -> "wireMap(" + expr + ", (e) => " + dartRead(map.value(), "e", names) + ")";
             case StructRef struct -> dartRef(struct.javaName(), names) + ".of(" + expr + ")";
             case EnumRef enumType -> dartRef(enumType.javaName(), names) + ".of(" + expr + ")";
+            case SortOf sort -> "wireSortTerm(" + expr + ", " + dartRef(sort.field().javaName(), names) + ".of)";
             default -> expr;
         };
     }
@@ -1077,12 +1115,19 @@ public final class GenerateViewContract {
             case MapOf map -> "Map<String, " + dartType(map.value(), names) + ">";
             case StructRef struct -> dartRef(struct.javaName(), names);
             case EnumRef enumType -> dartRef(enumType.javaName(), names);
+            case SortOf sort -> "SortTerm<" + dartRef(sort.field().javaName(), names) + ">";
             default -> "Object";
         };
     }
 
     /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
     private static String dartFormValue(WireType type, String argument) {
+        if (type instanceof SortOf) {
+            return "wireSortText([" + argument + "], (f) => f.wire)";
+        }
+        if (type instanceof ListOf list && list.item() instanceof SortOf) {
+            return "wireSortText(" + argument + ", (f) => f.wire)";
+        }
         if (type instanceof EnumRef) {
             return argument + "?.wire";
         }
@@ -1193,6 +1238,26 @@ public final class GenerateViewContract {
                             return v instanceof Map ? (Map<String, Object>) v : null;
                         }
 
+                        /** A value of a structure the wire carries, by its name; {@code null} when it is no structure. */
+                        public static Object field(Object v, String name) {
+                            return v instanceof Map ? ((Map<?, ?>) v).get(name) : null;
+                        }
+
+                        /** What an event sends for a list's order: each term by its field's name, comma-separated. */
+                        public static String sortText(List<? extends SortTerm<?>> terms) {
+                            if (terms == null) {
+                                return null;
+                            }
+                            StringBuilder out = new StringBuilder();
+                            for (SortTerm<?> term : terms) {
+                                if (out.length() > 0) {
+                                    out.append(',');
+                                }
+                                out.append(term.field.name()).append(term.descending ? ":desc" : "");
+                            }
+                            return out.toString();
+                        }
+
                         /** What an event sends for a list of an enum's constants: their names. */
                         public static List<String> names(List<? extends Enum<?>> constants) {
                             if (constants == null) {
@@ -1206,6 +1271,40 @@ public final class GenerateViewContract {
                         }
 
                         private Wire() {
+                        }
+                    }
+
+                    /** A term of a list's order: a field the list orders by, ascending or descending. */
+                    public static final class SortTerm<F extends Enum<F>> {
+
+                        /** The field. */
+                        public final F field;
+
+                        /** From the largest, the latest, Z to A. */
+                        public final boolean descending;
+
+                        public SortTerm(F field, boolean descending) {
+                            if (field == null) {
+                                throw new NullPointerException("field");
+                            }
+                            this.field = field;
+                            this.descending = descending;
+                        }
+
+                        /** The term the wire carries; {@code null} when its field is none the enum has. */
+                        public static <F extends Enum<F>> SortTerm<F> of(F field, Object descending) {
+                            return field == null ? null : new SortTerm<F>(field, Boolean.TRUE.equals(descending));
+                        }
+
+                        @Override
+                        public boolean equals(Object other) {
+                            return other instanceof SortTerm && ((SortTerm<?>) other).field == field
+                                    && ((SortTerm<?>) other).descending == descending;
+                        }
+
+                        @Override
+                        public int hashCode() {
+                            return field.hashCode() * 31 + (descending ? 1 : 0);
                         }
                     }
 
@@ -1487,6 +1586,9 @@ public final class GenerateViewContract {
             };
             case StructRef struct -> names.get(struct.javaName()) + ".of(" + expr + ")";
             case EnumRef enumType -> names.get(enumType.javaName()) + ".of(" + expr + ")";
+            case SortOf sort -> "ViewContract.SortTerm.of(" + names.get(sort.field().javaName())
+                    + ".of(ViewContract.Wire.field(" + expr + ", \"field\")), ViewContract.Wire.field(" + expr
+                    + ", \"descending\"))";
             // A list or a map inside a list or a map goes as the wire carries it
             case ListOf list -> "ViewContract.Wire.list(" + expr + ")";
             case MapOf map -> "ViewContract.Wire.object(" + expr + ")";
@@ -1507,6 +1609,12 @@ public final class GenerateViewContract {
 
     /** What an event puts in the form data: the files the user chose go as what the sink, which keeps them, tells. */
     private static String javaFormValue(WireType type, String argument) {
+        if (type instanceof SortOf) {
+            return "ViewContract.Wire.sortText(java.util.Collections.singletonList(" + argument + "))";
+        }
+        if (type instanceof ListOf list && list.item() instanceof SortOf) {
+            return "ViewContract.Wire.sortText(" + argument + ")";
+        }
         if (type instanceof EnumRef) {
             return argument + " != null ? " + argument + ".name() : null";
         }
@@ -1533,6 +1641,7 @@ public final class GenerateViewContract {
             };
             case StructRef struct -> names.get(struct.javaName());
             case EnumRef enumType -> names.get(enumType.javaName());
+            case SortOf sort -> "ViewContract.SortTerm<" + names.get(sort.field().javaName()) + ">";
             case ListOf list -> list.item() instanceof ListOf || list.item() instanceof MapOf ? "List<?>"
                     : "List<" + javaType(list.item(), names) + ">";
             case MapOf map -> map.value() instanceof ListOf || map.value() instanceof MapOf ? "Map<String, Object>"

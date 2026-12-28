@@ -124,6 +124,7 @@ public ProductPresenter(StoreApplication app) {
 | `silentEvent(...)`, `silentEventOf(...)` | An event the view sends without the user (a measured size); the page does not show itself busy |
 | `FormParam.asLong`, `asInt`, `asString` | A plain value from the form data |
 | `FormParam.asEnum(name, Type.class)` | A constant of the enum, by its name; absent, `null` or `""` is none (`null`), another name is the client's mistake |
+| `FormParam.asSort(name, Fields.class)` | A list's order, `List<SortTerm<Fields>>`: its terms by name, comma-separated (`BALANCE:desc,NAME`); absent or `""` is no terms |
 | `FormParam.ciphered(name)` | A text the client ciphers with its connection's key (a password) |
 | `FormParam.file(name)`, `FormParam.files(name)` | A `ChosenFile`, or a list of them ([section 10](#10-files)) |
 | `FormParam.of(name, decoder)` | Any other decoding |
@@ -292,6 +293,28 @@ public void publishParameters(CubeIntent intent) {
 ```
 
 `publishParameters` writes what the presenter shows back into the address. It runs after every action, not only after a navigation.
+
+The address is the user's to read, type and keep: an enum's constant goes there by its code, its name in lower camel case (`MEDICAL_NOTES` → `medicalNotes`), or the code an enum that implements `Coded` gives it (`DAYS7("7d")`); a list's order by its terms' codes (`petCount:desc,name`). What the address says that no constant has reads as none, and the keys' default applies ([ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)):
+
+```java
+public PetTab tab() {
+    return intent().getParameterAsEnum(P.TAB, PetTab.class, PetTab.DATA);
+}
+
+public PetKeys withTab(PetTab tab) {
+    intent().setParameter(P.TAB, tab == PetTab.DATA ? null : tab); // nothing for the default
+    return this;
+}
+
+public List<SortTerm<CustomerSort>> sort() {
+    return intent().getParameterAsSort(P.SORT, CustomerSort.class, 3);
+}
+
+public CustomersKeys withSort(List<SortTerm<CustomerSort>> sort) {
+    intent().setSortParameter(P.SORT, sort);
+    return this;
+}
+```
 
 ### Which call for the history
 

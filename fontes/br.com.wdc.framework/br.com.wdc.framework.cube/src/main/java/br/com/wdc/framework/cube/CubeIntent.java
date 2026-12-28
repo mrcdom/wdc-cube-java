@@ -2,13 +2,18 @@ package br.com.wdc.framework.cube;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.lang.Coded;
+import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.util.QueryStringBuilder;
 import br.com.wdc.framework.cube.util.QueryStringParser;
@@ -493,6 +498,61 @@ public class CubeIntent {
     public String getParameterAsString(final String name, final String defaultValue) {
         var svalue = CoerceUtils.asString(this.singleValue(name));
         return svalue == null ? defaultValue : svalue;
+    }
+
+    /**
+     * Sets an enum's constant by its code ({@link Coded#codeOf}: its name in lower camel case, or the code the enum
+     * gives it), as a person reads and keeps the address; {@code null} takes the parameter away.
+     */
+    public void setParameter(final String name, final Enum<?> value) {
+        setParameter(name, value == null ? null : Coded.codeOf(value));
+    }
+
+    /**
+     * The constant of {@code type} whose code ({@link Coded#codeOf}) the parameter holds; {@code defaultValue} when
+     * there is none, or a code no constant has: an address is the user's to type.
+     */
+    public <E extends Enum<E>> E getParameterAsEnum(final String name, final Class<E> type, final E defaultValue) {
+        var constant = Coded.of(type.getEnumConstants(), getParameterAsString(name, null));
+        return constant == null ? defaultValue : constant;
+    }
+
+    /**
+     * Sets a list's order by its terms' codes, comma-separated ({@code petCount:desc,name}; {@link SortTerm#code()});
+     * no terms take the parameter away.
+     */
+    public void setSortParameter(final String name, final List<? extends SortTerm<?>> terms) {
+        if (terms == null || terms.isEmpty()) {
+            setParameter(name, (String) null);
+            return;
+        }
+        var codes = new ArrayList<String>();
+        for (var term : terms) {
+            codes.add(term.code());
+        }
+        setParameter(name, String.join(",", codes));
+    }
+
+    /**
+     * The terms of the order the parameter holds, over {@code fields}: those that do not read (a field without the
+     * code, another direction), and a field a second time, are dropped, and at most {@code max} kept; none when it is
+     * absent. An address is the user's to type.
+     */
+    public <F extends Enum<F>> List<SortTerm<F>> getParameterAsSort(final String name, final Class<F> fields,
+            final int max) {
+        var text = getParameterAsString(name, null);
+        var terms = new ArrayList<SortTerm<F>>();
+        if (text == null) {
+            return List.copyOf(terms);
+        }
+        var seen = new HashSet<F>();
+        for (var part : text.split(",")) {
+            var term = SortTerm.ofCode(part, fields.getEnumConstants());
+            if (term != null && terms.size() < max && seen.add(term.field())) {
+                terms.add(term);
+            }
+        }
+        return List.copyOf(terms);
     }
 
     /**

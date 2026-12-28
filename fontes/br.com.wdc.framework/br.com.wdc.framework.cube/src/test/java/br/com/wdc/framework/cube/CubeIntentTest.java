@@ -4,11 +4,73 @@ import static org.junit.Assert.assertEquals;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.List;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.lang.Coded;
+import br.com.wdc.framework.commons.lang.SortTerm;
+
 /** A typed reader reads a name's value as its type; of a name given more than once, its first value. */
 public class CubeIntentTest {
+
+    enum Tab {
+        DATA, MEDICAL_NOTES
+    }
+
+    enum Period implements Coded {
+        DAYS7("7d"), DAYS30("30d");
+
+        private final String code;
+
+        Period(String code) {
+            this.code = code;
+        }
+
+        @Override
+        public String code() {
+            return code;
+        }
+    }
+
+    enum Sort {
+        NAME, PET_COUNT, BALANCE
+    }
+
+    @Test
+    public void anEnum_goesInTheAddressByItsCode_andWhatNoConstantHasIsTheDefault() {
+        var intent = new CubeIntent();
+        intent.setParameter("t", Tab.MEDICAL_NOTES);
+        intent.setParameter("p", Period.DAYS7);
+        assertEquals("medicalNotes", intent.getParameterAsString("t", null));
+        assertEquals("7d", intent.getParameterAsString("p", null));
+        var back = CubeIntent.parse(intent.toString());
+        assertEquals(Tab.MEDICAL_NOTES, back.getParameterAsEnum("t", Tab.class, Tab.DATA));
+        assertEquals(Period.DAYS7, back.getParameterAsEnum("p", Period.class, Period.DAYS30));
+        for (var typed : List.of("MEDICAL_NOTES", "medical", "")) {
+            assertEquals(typed, Tab.DATA, CubeIntent.parse("home?t=" + typed)
+                    .getParameterAsEnum("t", Tab.class, Tab.DATA));
+        }
+        assertEquals(Tab.DATA, new CubeIntent().getParameterAsEnum("t", Tab.class, Tab.DATA));
+        intent.setParameter("t", (Tab) null);
+        assertEquals(null, intent.getParameterAsString("t", null));
+    }
+
+    @Test
+    public void aListsOrder_goesInTheAddressByItsCodes_andWhatDoesNotReadIsDropped() {
+        var intent = new CubeIntent();
+        intent.setSortParameter("s", List.of(SortTerm.desc(Sort.PET_COUNT), SortTerm.asc(Sort.NAME)));
+        assertEquals("petCount:desc,name", intent.getParameterAsString("s", null));
+        var back = CubeIntent.parse(intent.toString());
+        assertEquals(List.of(SortTerm.desc(Sort.PET_COUNT), SortTerm.asc(Sort.NAME)), back.getParameterAsSort("s",
+                Sort.class, 3));
+        var typed = CubeIntent.parse("home?s=age,balance:up,PET_COUNT,name:desc,name,balance,petCount");
+        assertEquals("the unknown and a field again dropped, at most the count", List.of(SortTerm.desc(Sort.NAME),
+                SortTerm.asc(Sort.BALANCE)), typed.getParameterAsSort("s", Sort.class, 2));
+        assertEquals(List.of(), new CubeIntent().getParameterAsSort("s", Sort.class, 3));
+        intent.setSortParameter("s", List.of());
+        assertEquals(null, intent.getParameterAsString("s", null));
+    }
 
     @Test
     public void aRepeatedName_isReadByItsFirstValue() {

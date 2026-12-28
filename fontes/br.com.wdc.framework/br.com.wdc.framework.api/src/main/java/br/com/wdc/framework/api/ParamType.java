@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
+import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.commons.lang.Spaces;
 
 /**
@@ -40,6 +41,7 @@ public final class ParamType<T> {
     private final String schemaType;
     private final String schemaFormat;
     private final List<String> enumNames;
+    private String pattern;
     private final Function<T, String> formatter;
     private final Function<String, T> parser;
 
@@ -63,6 +65,26 @@ public final class ParamType<T> {
     }
 
     /** The OpenAPI type: {@code string}, {@code integer}, {@code number} or {@code boolean}. */
+    /**
+     * A term of a list's order over {@code fields}, by name: {@code NAME} ascending, {@code NAME:desc} descending
+     * ({@link SortTerm#wire()}). A list of them is {@link ActionContract#sortList}.
+     */
+    public static <F extends Enum<F>> ParamType<SortTerm<F>> sortOf(F[] fields) {
+        var names = new ArrayList<String>();
+        for (var field : fields) {
+            names.add(field.name());
+        }
+        var type = new ParamType<SortTerm<F>>("string", null, List.of(), SortTerm::wire,
+                text -> SortTerm.ofWire(text, fields));
+        type.pattern = "^(" + String.join("|", names) + ")(:(asc|desc))?$";
+        return type;
+    }
+
+    /** What a text of this type matches, for the OpenAPI; {@code null} when any does. */
+    public String schemaPattern() {
+        return pattern;
+    }
+
     public String schemaType() {
         return schemaType;
     }
@@ -91,8 +113,9 @@ public final class ParamType<T> {
         } catch (RuntimeException notOne) {
             // refused below
         }
-        throw ActionRequest.invalid(name + " is not " + (schemaFormat != null ? schemaFormat : schemaType) + ": '"
-                + text + "'");
+        var kind = pattern != null ? "one of " + pattern
+                : !enumNames.isEmpty() ? "one of " + enumNames : schemaFormat != null ? schemaFormat : schemaType;
+        throw ActionRequest.invalid(name + " is not " + kind + ": '" + text + "'");
     }
 
     private static Boolean booleanOf(String text) {
