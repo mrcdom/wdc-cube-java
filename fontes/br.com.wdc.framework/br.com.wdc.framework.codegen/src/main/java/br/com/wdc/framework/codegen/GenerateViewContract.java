@@ -29,6 +29,8 @@ import br.com.wdc.framework.cube.AlertScope;
 import br.com.wdc.framework.cube.ConfirmScope;
 import br.com.wdc.framework.cube.DeclaredEvents;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.codegen.ViewContractModel.EnumRef;
+import br.com.wdc.framework.codegen.ViewContractModel.EnumType;
 import br.com.wdc.framework.codegen.ViewContractModel.FileRef;
 import br.com.wdc.framework.codegen.ViewContractModel.ListOf;
 import br.com.wdc.framework.codegen.ViewContractModel.MapOf;
@@ -56,6 +58,9 @@ import br.com.wdc.framework.codegen.ViewContractModel.WireType;
  * </ul>
  * <p>
  * The structures those fields carry (records, classes with public fields) get a type of their own, with their javadoc.
+ * So does each enum they carry, wherever it is met (a field, a structure's field, a list's item, an event's value): it
+ * goes out by its constants' names, and each client gets a type that holds only those names, in their order, with
+ * their javadoc.
  * </p>
  *
  * <p>
@@ -271,7 +276,7 @@ public final class GenerateViewContract {
     }
 
     /** The scopes and the structures they carry. */
-    public record Contract(List<ScopeContract> scopes, List<Struct> structs) {
+    public record Contract(List<ScopeContract> scopes, List<Struct> structs, List<EnumType> enums) {
 
         /** The scopes by the top-level class whose file holds them: the top-level scope first, then those nested. */
         public Map<Class<?>, List<ScopeContract>> units() {
@@ -329,6 +334,9 @@ public final class GenerateViewContract {
             for (var struct : contract.structs()) {
                 put(files, tsRoot.resolve(tsFile(struct.type())), typeScriptStruct(struct));
             }
+            for (var type : contract.enums()) {
+                put(files, tsRoot.resolve(tsFile(type.type())), typeScriptEnum(type));
+            }
         }
 
         var dartRoot = config.dart();
@@ -340,6 +348,9 @@ public final class GenerateViewContract {
             }
             for (var struct : contract.structs()) {
                 put(files, dartRoot.resolve(dartFile(struct.type())), dartStruct(struct));
+            }
+            for (var type : contract.enums()) {
+                put(files, dartRoot.resolve(dartFile(type.type())), dartEnum(type));
             }
         }
 
@@ -354,6 +365,9 @@ public final class GenerateViewContract {
             }
             for (var struct : contract.structs()) {
                 put(files, sources.resolve(javaFile(base, struct.type())), javaStruct(base, struct));
+            }
+            for (var type : contract.enums()) {
+                put(files, sources.resolve(javaFile(base, type.type())), javaEnum(base, type));
             }
         }
         return new GeneratedFiles("GenerateViewContract", config.base(), files, roots);
@@ -409,7 +423,9 @@ public final class GenerateViewContract {
         requireOwnClassIds(out);
         var structs = new ArrayList<>(model.structs.values());
         structs.sort(Comparator.comparing((Struct s) -> s.type().getName()));
-        return new Contract(List.copyOf(out), List.copyOf(structs));
+        var enums = new ArrayList<>(model.enums.values());
+        enums.sort(Comparator.comparing((EnumType e) -> e.type().getName()));
+        return new Contract(List.copyOf(out), List.copyOf(structs), List.copyOf(enums));
     }
 
     /**
@@ -423,6 +439,9 @@ public final class GenerateViewContract {
         }
         for (var struct : contract.structs()) {
             claim(files, struct.type().getPackageName() + "/" + struct.name(), struct.type().getName());
+        }
+        for (var type : contract.enums()) {
+            claim(files, type.type().getPackageName() + "/" + type.name(), type.type().getName());
         }
         for (var unit : contract.units().values()) {
             var names = new HashMap<String, String>();
@@ -604,6 +623,7 @@ public final class GenerateViewContract {
     private static void refsOf(WireType type, Set<String> out) {
         switch (type) {
             case StructRef struct -> out.add(struct.javaName());
+            case EnumRef enumType -> out.add(enumType.javaName());
             case ListOf list -> refsOf(list.item(), out);
             case MapOf map -> refsOf(map.value(), out);
             default -> {
@@ -726,6 +746,21 @@ public final class GenerateViewContract {
         return out.toString();
     }
 
+    String typeScriptEnum(EnumType type) {
+        var out = new StringBuilder();
+        out.append("// ").append(GENERATED).append("\n\n");
+        tsDoc(out, "", type.doc());
+        out.append("export const ").append(type.name()).append(" = {\n");
+        for (var constant : type.constants()) {
+            tsDoc(out, "  ", constant.doc());
+            out.append("  ").append(constant.name()).append(": \"").append(constant.name()).append("\",\n");
+        }
+        out.append("} as const\n");
+        out.append("export type ").append(type.name()).append(" = (typeof ").append(type.name()).append(")[keyof typeof ")
+                .append(type.name()).append("]\n");
+        return out.toString();
+    }
+
     private void tsImports(StringBuilder out, List<String> from, Map<String, String> imports) {
         for (var ref : imports.entrySet()) {
             var type = classOf(ref.getKey());
@@ -744,8 +779,11 @@ public final class GenerateViewContract {
         }
     }
 
-    /** An event value's type: a file the user chose is the browser's own. */
+    /** An event value's type: a file the user chose is the browser's own; an enum's may be none. */
     private String tsParamType(WireType type, LocalNames names) {
+        if (type instanceof EnumRef) {
+            return tsType(type, names) + " | null";
+        }
         if (type instanceof FileRef) {
             return "File";
         }
@@ -779,6 +817,7 @@ public final class GenerateViewContract {
             }
             case MapOf map -> "Record<string, " + tsType(map.value(), names) + ">";
             case StructRef struct -> names.of(struct.javaName());
+            case EnumRef enumType -> names.of(enumType.javaName());
             default -> "unknown";
         };
     }
@@ -882,6 +921,65 @@ public final class GenerateViewContract {
         return withoutUnusedWire(out.toString());
     }
 
+    String dartEnum(EnumType type) {
+        var out = new StringBuilder();
+        out.append("// ").append(GENERATED).append("\n\n");
+        dartDoc(out, "", type.doc());
+        out.append("enum ").append(type.name()).append(" {\n");
+        var taken = new HashMap<String, String>();
+        for (int i = 0; i < type.constants().size(); i++) {
+            var constant = type.constants().get(i);
+            var name = dartConstant(constant.name());
+            var other = taken.put(name, constant.name());
+            if (other != null) {
+                throw new IllegalStateException(type.type().getName() + "." + other + " and " + constant.name()
+                        + " would both be " + name + " in Dart: rename one");
+            }
+            dartDoc(out, "  ", constant.doc());
+            out.append("  ").append(name).append("('").append(constant.name()).append("')")
+                    .append(i + 1 < type.constants().size() ? ",\n" : ";\n");
+        }
+        out.append("\n  const ").append(type.name()).append("(this.wire);\n\n");
+        out.append("  /// The name the wire carries.\n");
+        out.append("  final String wire;\n\n");
+        out.append("  /// The constant the wire names; null for any other value.\n");
+        out.append("  static ").append(type.name()).append("? of(Object? raw) {\n");
+        out.append("    for (final value in values) {\n");
+        out.append("      if (value.wire == raw) {\n");
+        out.append("        return value;\n");
+        out.append("      }\n");
+        out.append("    }\n");
+        out.append("    return null;\n");
+        out.append("  }\n");
+        out.append("}\n");
+        return out.toString();
+    }
+
+    private static final Set<String> DART_TAKEN = Set.of("abstract", "as", "assert", "async", "await", "base",
+            "break", "case", "catch", "class", "const", "continue", "covariant", "default", "deferred", "do", "dynamic",
+            "else", "enum", "export", "extends", "extension", "external", "factory", "false", "final", "finally", "for",
+            "function", "get", "hide", "if", "implements", "import", "in", "interface", "is", "late", "library",
+            "mixin", "new", "null", "of", "on", "operator", "part", "required", "rethrow", "return", "sealed", "set",
+            "show", "static", "super", "switch", "sync", "this", "throw", "true", "try", "type", "typedef", "var",
+            "void", "when", "while", "with", "yield", "values", "index", "name", "wire", "hashCode", "runtimeType",
+            "toString", "noSuchMethod");
+
+    /** A Dart enum constant's name: {@code IN_PROGRESS} → {@code inProgress}; one Dart keeps gets {@code Value}. */
+    static String dartConstant(String name) {
+        var out = new StringBuilder();
+        var upper = name.equals(name.toUpperCase());
+        var parts = upper ? name.toLowerCase().split("_+") : new String[] { name };
+        for (var part : parts) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            out.append(out.isEmpty() ? Character.toLowerCase(part.charAt(0)) : Character.toUpperCase(part.charAt(0)))
+                    .append(part.substring(1));
+        }
+        var camel = out.toString();
+        return DART_TAKEN.contains(camel) ? camel + "Value" : camel;
+    }
+
     /** Leaves out the import of {@code wire.dart} from a Dart file that reads nothing through it. */
     private String withoutUnusedWire(String dart) {
         var lines = dart.split("\n", -1);
@@ -962,6 +1060,7 @@ public final class GenerateViewContract {
             case ListOf list -> "wireList(" + expr + ", (e) => " + dartRead(list.item(), "e", names) + ")";
             case MapOf map -> "wireMap(" + expr + ", (e) => " + dartRead(map.value(), "e", names) + ")";
             case StructRef struct -> dartRef(struct.javaName(), names) + ".of(" + expr + ")";
+            case EnumRef enumType -> dartRef(enumType.javaName(), names) + ".of(" + expr + ")";
             default -> expr;
         };
     }
@@ -977,12 +1076,19 @@ public final class GenerateViewContract {
             case ListOf list -> "List<" + dartType(list.item(), names) + ">";
             case MapOf map -> "Map<String, " + dartType(map.value(), names) + ">";
             case StructRef struct -> dartRef(struct.javaName(), names);
+            case EnumRef enumType -> dartRef(enumType.javaName(), names);
             default -> "Object";
         };
     }
 
     /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
     private static String dartFormValue(WireType type, String argument) {
+        if (type instanceof EnumRef) {
+            return argument + "?.wire";
+        }
+        if (type instanceof ListOf list && list.item() instanceof EnumRef) {
+            return "[for (final e in " + argument + ") e.wire]";
+        }
         if (type instanceof FileRef) {
             return "view.chooseFiles([" + argument + "])";
         }
@@ -1000,7 +1106,7 @@ public final class GenerateViewContract {
             return "List<ClientFile>";
         }
         var base = dartType(type, names);
-        return base.equals("Object") ? "Object?" : base;
+        return base.equals("Object") || type instanceof EnumRef ? base + "?" : base;
     }
 
     private void dartDoc(StringBuilder out, String indent, String doc) {
@@ -1026,6 +1132,7 @@ public final class GenerateViewContract {
 
     String javaRuntime(String base) {
         return "package " + base + ";\n\n" + """
+                import java.util.ArrayList;
                 import java.util.List;
                 import java.util.Map;
 
@@ -1084,6 +1191,18 @@ public final class GenerateViewContract {
                         @SuppressWarnings("unchecked")
                         public static Map<String, Object> object(Object v) {
                             return v instanceof Map ? (Map<String, Object>) v : null;
+                        }
+
+                        /** What an event sends for a list of an enum's constants: their names. */
+                        public static List<String> names(List<? extends Enum<?>> constants) {
+                            if (constants == null) {
+                                return null;
+                            }
+                            List<String> out = new ArrayList<String>(constants.size());
+                            for (Enum<?> constant : constants) {
+                                out.add(constant.name());
+                            }
+                            return out;
                         }
 
                         private Wire() {
@@ -1247,6 +1366,31 @@ public final class GenerateViewContract {
         return out.toString();
     }
 
+    String javaEnum(String base, EnumType type) {
+        var self = javaClass(type.type());
+        var out = new StringBuilder();
+        out.append("package ").append(javaPackage(base, type.type())).append(";\n\n");
+        javaDoc(out, "", type.doc() != null ? type.doc() + " " + GENERATED : GENERATED);
+        out.append("public enum ").append(self).append(" {\n");
+        for (int i = 0; i < type.constants().size(); i++) {
+            var constant = type.constants().get(i);
+            out.append(i > 0 && constant.doc() != null ? "\n" : "");
+            javaDoc(out, "    ", constant.doc());
+            out.append("    ").append(constant.name()).append(i + 1 < type.constants().size() ? ",\n" : ";\n");
+        }
+        out.append("\n    /** The constant the wire names; {@code null} for any other value. */\n");
+        out.append("    public static ").append(self).append(" of(Object raw) {\n");
+        out.append("        for (").append(self).append(" value : values()) {\n");
+        out.append("            if (value.name().equals(raw)) {\n");
+        out.append("                return value;\n");
+        out.append("            }\n");
+        out.append("        }\n");
+        out.append("        return null;\n");
+        out.append("    }\n");
+        out.append("}\n");
+        return out.toString();
+    }
+
     private void javaImports(StringBuilder out, Set<String> imports) {
         String group = null;
         for (var name : imports) {
@@ -1342,6 +1486,7 @@ public final class GenerateViewContract {
                 case STRING -> "ViewContract.Wire.string(" + expr + ")";
             };
             case StructRef struct -> names.get(struct.javaName()) + ".of(" + expr + ")";
+            case EnumRef enumType -> names.get(enumType.javaName()) + ".of(" + expr + ")";
             // A list or a map inside a list or a map goes as the wire carries it
             case ListOf list -> "ViewContract.Wire.list(" + expr + ")";
             case MapOf map -> "ViewContract.Wire.object(" + expr + ")";
@@ -1362,6 +1507,12 @@ public final class GenerateViewContract {
 
     /** What an event puts in the form data: the files the user chose go as what the sink, which keeps them, tells. */
     private static String javaFormValue(WireType type, String argument) {
+        if (type instanceof EnumRef) {
+            return argument + " != null ? " + argument + ".name() : null";
+        }
+        if (type instanceof ListOf list && list.item() instanceof EnumRef) {
+            return "ViewContract.Wire.names(" + argument + ")";
+        }
         if (type instanceof FileRef) {
             return "sink.chooseFiles(java.util.Collections.singletonList(" + argument + "))";
         }
@@ -1381,6 +1532,7 @@ public final class GenerateViewContract {
                 case STRING -> "String";
             };
             case StructRef struct -> names.get(struct.javaName());
+            case EnumRef enumType -> names.get(enumType.javaName());
             case ListOf list -> list.item() instanceof ListOf || list.item() instanceof MapOf ? "List<?>"
                     : "List<" + javaType(list.item(), names) + ">";
             case MapOf map -> map.value() instanceof ListOf || map.value() instanceof MapOf ? "Map<String, Object>"

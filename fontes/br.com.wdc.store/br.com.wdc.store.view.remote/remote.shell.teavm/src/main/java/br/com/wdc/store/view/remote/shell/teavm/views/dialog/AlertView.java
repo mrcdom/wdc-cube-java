@@ -3,6 +3,7 @@ package br.com.wdc.store.view.remote.shell.teavm.views.dialog;
 import br.com.wdc.framework.cube.AlertSeverity;
 import br.com.wdc.store.view.remote.shell.teavm.bridge.AbstractRemoteView;
 import br.com.wdc.store.view.remote.shell.teavm.contract.br.com.wdc.framework.cube.AlertScopeContract;
+import br.com.wdc.store.view.remote.shell.teavm.contract.br.com.wdc.framework.cube.AlertSeverityContract;
 import br.com.wdc.store.view.teavm.commons.VNode;
 import br.com.wdc.store.view.teavm.commons.views.dialog.DialogSharedView;
 
@@ -37,13 +38,8 @@ public class AlertView extends AbstractRemoteView {
                 message(state.message()), send::onClose);
     }
 
-    /** The severity the wire names; one this client does not know is {@code null}, shown as information. */
-    private static AlertSeverity severity(String name) {
-        for (var severity : AlertSeverity.values()) {
-            if (severity.name().equals(name)) {
-                return severity;
-            }
-        }
-        return null;
+    /** The shared view's severity; one this client does not know is {@code null}, shown as information. */
+    private static AlertSeverity severity(AlertSeverityContract severity) {
+        return severity != null ? AlertSeverity.valueOf(severity.name()) : null;
     }
 }

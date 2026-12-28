@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_tokens.dart';
 import '../generated/contract/br/com/wdc/framework/cube/alert_scope.dart';
+import '../generated/contract/br/com/wdc/framework/cube/alert_severity.dart';
 import '../generated/messages.dart' show MessageKeys;
 import '../generated/store_tokens.dart';
 import '../i18n.dart';
@@ -26,32 +27,39 @@ class _AlertViewState extends BaseViewState<AlertView> {
     final state = AlertState(scope);
     // How the severity reads: its accent, its icon and its own title
     final (accent, accentBackground, icon, ownTitle) = switch (state.severity) {
-      'SUCCESS' => (
+      AlertSeverity.success => (
         StoreTokens.success,
         StoreTokens.successBackground,
         Icons.check_circle_outline,
         MessageKeys.dialogAlertTitleSuccess,
       ),
-      'WARNING' => (
+      AlertSeverity.warning => (
         StoreTokens.warning,
         StoreTokens.warningBackground,
         Icons.warning_amber,
         MessageKeys.dialogAlertTitleWarning,
       ),
-      'ERROR' => (
+      AlertSeverity.error => (
         StoreTokens.error,
         StoreTokens.errorBackground,
         Icons.error_outline,
         MessageKeys.dialogAlertTitleError,
       ),
-      _ => (appAccent, appAccentLight, Icons.info_outline, MessageKeys.dialogAlertTitleInfo),
+      _ => (
+        appAccent,
+        appAccentLight,
+        Icons.info_outline,
+        MessageKeys.dialogAlertTitleInfo,
+      ),
     };
     final title = state.title;
     return DialogFrame(
       accent: accent,
       accentBackground: accentBackground,
       icon: icon,
-      title: title != null ? StoreI18n.message(title.json) : StoreI18n.text(ownTitle),
+      title: title != null
+          ? StoreI18n.message(title.json)
+          : StoreI18n.text(ownTitle),
       message: StoreI18n.message(state.message?.json),
       onDismiss: _emitClose,
       actions: [

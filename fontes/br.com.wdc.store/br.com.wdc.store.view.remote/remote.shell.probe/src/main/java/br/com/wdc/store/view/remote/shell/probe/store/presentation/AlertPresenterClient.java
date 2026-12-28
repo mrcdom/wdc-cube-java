@@ -7,6 +7,7 @@ import br.com.wdc.framework.cube.remote.bridge.java.HostClient;
 import br.com.wdc.framework.cube.remote.bridge.java.model.HostResponse;
 import br.com.wdc.store.view.remote.shell.probe.store.contract.br.com.wdc.framework.cube.AlertScopeContract.AlertEmitter;
 import br.com.wdc.store.view.remote.shell.probe.store.contract.br.com.wdc.framework.cube.AlertScopeContract.AlertState;
+import br.com.wdc.store.view.remote.shell.probe.store.contract.br.com.wdc.framework.cube.AlertSeverityContract;
 import br.com.wdc.store.view.remote.shell.probe.store.contract.br.com.wdc.store.i18n.MessageContract;
 
 /**
@@ -44,8 +45,8 @@ public class AlertPresenterClient extends StorePresenterClient {
 
     // :: Scope accessors
 
-    /** {@code INFO}, {@code SUCCESS}, {@code WARNING} or {@code ERROR}. */
-    public String severity() {
+    /** How it reads; {@code null} for none. */
+    public AlertSeverityContract severity() {
         return state().severity();
     }
 

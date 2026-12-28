@@ -27,6 +27,26 @@ public final class FormParam<T> {
     }
 
     /**
+     * A constant of the enum, by its name ({@link Enum#name()}, what the view contract sends). An absent value,
+     * {@code null} and {@code ""} read as {@code null}: none, as an "every one" choice sends; a name the enum does not
+     * have does not decode.
+     */
+    public static <E extends Enum<E>> FormParam<E> asEnum(String name, Class<E> type) {
+        return of(name, value -> {
+            var text = CoerceUtils.asString(value);
+            if (text == null || text.isEmpty()) {
+                return null;
+            }
+            for (var constant : type.getEnumConstants()) {
+                if (constant.name().equals(text)) {
+                    return constant;
+                }
+            }
+            throw new IllegalArgumentException("'" + text + "' is no " + type.getSimpleName());
+        });
+    }
+
+    /**
      * A text the client ciphers with the key of its connection (a password): the application deciphers it
      * ({@link CubeApplication#decipherClientValue}). One the client did not send does not decode either.
      */
