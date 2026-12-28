@@ -1,6 +1,8 @@
 package br.com.wdc.framework.cube.remote.conformance;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -122,6 +124,75 @@ public class ConnectionRaceTest {
         } finally {
             release.countDown();
             answering.join(5_000);
+        }
+    }
+
+    /**
+     * A page reconnects while the session writes to its old connection: the takeover closes the old socket, the write
+     * fails on it, and the transport tells the close on the writing thread, which holds the session's locks. The new
+     * connection's handshake waits for those locks holding none of its own, so the close goes, the write ends and the
+     * handshake is answered.
+     */
+    @Test
+    public void aWriteThatFailsOnTheReplacedConnection_letsTheNewHandshakeThrough() throws Exception {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var registry = ConformanceApplication.registry(security);
+        var dispatcher = new RemoteDispatcher(registry);
+        var appId = security.newSessionId();
+        var route = RemoteAppSecurity.routeOf(appId);
+        var armed = new java.util.concurrent.atomic.AtomicBoolean();
+        var writing = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var old = new HostConformanceTest.FakeConnection() {
+            @Override
+            public void sendText(String text) {
+                if (!armed.compareAndSet(true, false)) {
+                    super.sendText(text);
+                    return;
+                }
+                writing.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread()
+                            .interrupt();
+                }
+                // as Jetty does: the send fails on the closed socket, and its close is told on this thread
+                dispatcher.closed(route, this);
+                throw new java.io.UncheckedIOException(new java.io.IOException("The WebSocket is closed"));
+            }
+        };
+        dispatcher.connected(route, old);
+        dispatcher.received(route, old, handshake(appId));
+        dispatcher.received(route, old, "{\"requestId\": 0, \"event\": [\"7b32e816a191:0:2\"], \"storage\": {}}");
+        var app = registry.get(appId);
+        assertNotNull(app);
+        var current = new HostConformanceTest.FakeConnection();
+        Thread answering = null;
+        Thread reconnecting = null;
+        try {
+            armed.set(true);
+            answering = Thread.ofVirtual()
+                    .start(() -> dispatcher.received(route, old, "{\"requestId\": 1, \"event\": [\"7b32e816a191:0:2\"]}"));
+            assertTrue("the old connection is being written", writing.await(5, TimeUnit.SECONDS));
+
+            reconnecting = Thread.ofVirtual()
+                    .start(() -> {
+                        dispatcher.connected(route, current);
+                        dispatcher.received(route, current, handshake(appId));
+                    });
+            reconnecting.join(300);
+            release.countDown();
+
+            reconnecting.join(5_000);
+            answering.join(5_000);
+            assertFalse("the new handshake is not stuck", reconnecting.isAlive());
+            assertFalse("nor the write that failed", answering.isAlive());
+            assertTrue("the new connection got the handshake's answer", current.sent.stream()
+                    .anyMatch(m -> m.contains("serverKey")));
+        } finally {
+            release.countDown();
+            app.release();
         }
     }
 

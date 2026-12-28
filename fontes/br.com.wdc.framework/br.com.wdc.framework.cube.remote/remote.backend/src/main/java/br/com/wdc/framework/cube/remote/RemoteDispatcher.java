@@ -377,24 +377,28 @@ public final class RemoteDispatcher {
                     registry.remove(this.appId, app);
                     app = null;
                 }
-                if (app != null) {
-                    accepted = app.getRemote()
-                            .acceptHandshake(from, key, serverKey, request);
-                    if (accepted == null) {
-                        // let go of after the check: the session is forgotten, and made anew with the next message
-                        registry.remove(this.appId, app);
-                        app = null;
-                    }
+            }
+            // The session's locks are taken out of the connection's: a write of the session that fails on a closed
+            // socket closes it on the writing thread, and that close takes the connection's lock
+            if (app != null) {
+                accepted = app.getRemote()
+                        .acceptHandshake(from, key, serverKey, request, () -> this.isCurrent(from));
+                if (accepted == null) {
+                    // let go of after the check: the session is forgotten, and made anew with the next message
+                    registry.remove(this.appId, app);
+                    app = null;
+                } else if (accepted.superseded()) {
+                    return true;
                 }
-                if (app == null) {
-                    // no session yet: it starts with the next message, which brings what the client keeps
-                    var answer = new LinkedHashMap<String, Object>();
-                    answer.put("requestId", RemoteProtocol.isNewPage(request) ? RemoteProtocol.NEW_PAGE
-                            : RemoteProtocol.answeredIdOf(request));
-                    answer.put("serverKey", serverKey);
-                    answer.put("protocol", RemoteProtocol.VERSION);
-                    newSessionAnswer = GSON.toJson(answer);
-                }
+            }
+            if (app == null) {
+                // no session yet: it starts with the next message, which brings what the client keeps
+                var answer = new LinkedHashMap<String, Object>();
+                answer.put("requestId", RemoteProtocol.isNewPage(request) ? RemoteProtocol.NEW_PAGE
+                        : RemoteProtocol.answeredIdOf(request));
+                answer.put("serverKey", serverKey);
+                answer.put("protocol", RemoteProtocol.VERSION);
+                newSessionAnswer = GSON.toJson(answer);
             }
             // out of the connection's lock: a takeover or a close of this connection does not wait for the answer
             if (accepted != null) {

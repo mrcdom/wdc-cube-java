@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
@@ -778,10 +779,27 @@ public class RemoteApplicationSupport {
      */
     public HandshakeAnswer acceptHandshake(WebSocketConnection connection, byte[] key, String serverKey,
             Map<String, Object> request) {
+        return this.acceptHandshake(connection, key, serverKey, request, () -> true);
+    }
+
+    /**
+     * {@link #acceptHandshake(WebSocketConnection, byte[], String, Map)}, taken only while {@code stillCurrent} holds
+     * once the session's locks are held: a connection a newer one replaced meanwhile puts neither its key nor its
+     * socket in place of the newer one's, and its answer sends nothing ({@link HandshakeAnswer#superseded()}). The caller
+     * holds no lock of its own while it waits: a write of the session, failing on a closed socket, closes that socket on
+     * the writing thread, and the close takes the caller's lock.
+     */
+    public HandshakeAnswer acceptHandshake(WebSocketConnection connection, byte[] key, String serverKey,
+            Map<String, Object> request, BooleanSupplier stillCurrent) {
         // held until the answer is sent: no message, and no flush, reaches the connection before it
         this.messageLock.lock();
         this.writeLock.lock();
         try {
+            if (!stillCurrent.getAsBoolean()) {
+                this.writeLock.unlock();
+                this.messageLock.unlock();
+                return new HandshakeAnswer();
+            }
             long answered;
             if (RemoteProtocol.isNewPage(request)) {
                 this.lastRequestId.set(RemoteProtocol.NEW_PAGE);
@@ -817,13 +835,30 @@ public class RemoteApplicationSupport {
 
         private final long answered;
         private final String serverKey;
+        private final boolean superseded;
 
         private HandshakeAnswer(long answered, String serverKey) {
             this.answered = answered;
             this.serverKey = serverKey;
+            this.superseded = false;
+        }
+
+        /** The answer to a connection replaced before its handshake was taken: it holds no lock, and sends nothing. */
+        private HandshakeAnswer() {
+            this.answered = 0;
+            this.serverKey = null;
+            this.superseded = true;
+        }
+
+        /** Whether a newer connection replaced this one before its handshake was taken. */
+        public boolean superseded() {
+            return this.superseded;
         }
 
         public void send() {
+            if (this.superseded) {
+                return;
+            }
             var support = RemoteApplicationSupport.this;
             try {
                 support.inTheTurnIfFree(computed -> support.write(this.answered, this.serverKey, computed));
