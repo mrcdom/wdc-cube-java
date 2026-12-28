@@ -7,9 +7,11 @@ abstract final class StoreI18n {
   /// The current catalog language (`en-US`, `pt-BR`), the platform's until [init] or a test sets it.
   static String language = _platformLanguage();
 
-  /// Picks the language from [tag], or from the platform locale when [tag] is absent.
-  static void init([String? tag]) {
+  /// Picks the language from [tag], or from the platform locale when [tag] is absent, and loads its texts: until
+  /// they come, its keys show in the default language.
+  static Future<void> init([String? tag]) async {
     language = messages.languageOf(tag ?? PlatformDispatcher.instance.locale.toLanguageTag());
+    await messages.loadLanguage(language);
   }
 
   /// The text of [key] in the current language, each placeholder replaced by its argument, formatted by its type.

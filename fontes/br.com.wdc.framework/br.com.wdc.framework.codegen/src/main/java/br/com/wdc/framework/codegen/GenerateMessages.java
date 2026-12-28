@@ -52,6 +52,15 @@ import com.google.gson.JsonParser;
  * {@code Message.date} and {@code Message.dateTime}.
  * </p>
  *
+ * <p>
+ * The Java texts keep each language's texts in nested classes of about {@value #BLOCK_KEYS} keys, a key's class chosen
+ * by its hash and loaded the first time a key of it is asked, so no generated method or class grows with the catalog. A
+ * catalog takes at most {@value #MAX_KEYS} keys; a larger application splits its texts into module catalogs
+ * ({@link Config#withModuleOf}), whose texts the application's texts class finds once each is added to it at start.
+ * The TypeScript and the Dart keep each language but the default in a file of its own, loaded by
+ * {@code loadLanguage(language)}.
+ * </p>
+ *
  * <pre>
  * var config = new GenerateMessages.Config(base)
  *         .withCatalog(Path.of("petshop.i18n/src/main/catalog"))
@@ -90,6 +99,10 @@ public final class GenerateMessages {
         private Path typeScript;
         private Path dart;
         private String dartFormatImport = "../utils/format_utils.dart";
+        private String rootTexts;
+        private String namespace;
+        private String messageClass;
+        private final Map<String, Path> modules = new LinkedHashMap<>();
 
         /** A configuration whose paths are taken from {@code base}. */
         public Config(Path base) {
@@ -214,7 +227,59 @@ public final class GenerateMessages {
         public String dartFormatImport() {
             return dartFormatImport;
         }
+
+        /**
+         * Makes this the catalog of a module of the application: its keys all start with {@code namespace.}, its Java
+         * texts class holds only its keys and their texts, and it offers them to the application's texts class
+         * ({@code rootTexts}, its full name) through {@code CATALOG}, which the application adds at start. The
+         * formatting, the format keys and the clients' files stay the application's catalog's.
+         */
+        public Config withModuleOf(String rootTexts, String namespace) {
+            this.rootTexts = rootTexts;
+            this.namespace = namespace;
+            return this;
+        }
+
+        public String rootTexts() {
+            return rootTexts;
+        }
+
+        public String namespace() {
+            return namespace;
+        }
+
+        /** The application's {@code Message}, by its full name, when the factories are in another package. */
+        public Config withMessageClass(String fullName) {
+            this.messageClass = fullName;
+            return this;
+        }
+
+        public String messageClass() {
+            return messageClass;
+        }
+
+        /**
+         * A module's catalog, under {@code namespace}, whose texts the clients' files carry with the application's:
+         * the TypeScript and the Dart see one catalog.
+         */
+        public Config withModule(String namespace, Path catalog) {
+            this.modules.put(namespace, catalog);
+            return this;
+        }
+
+        public Map<String, Path> modules() {
+            return java.util.Collections.unmodifiableMap(modules);
+        }
     }
+
+    /**
+     * The most keys a catalog takes: its key constants and its factories are one class each, and a class holds at most
+     * 65,535 constants. A larger application splits its texts into module catalogs ({@link Config#withModuleOf}).
+     */
+    public static final int MAX_KEYS = 10_000;
+
+    /** The keys of one block of texts: each language's texts go in classes of about this many keys. */
+    static final int BLOCK_KEYS = 256;
 
     private final Config config;
 
@@ -249,25 +314,93 @@ public final class GenerateMessages {
 
     private GeneratedFiles render() {
         var catalog = readCatalog(config.base().resolve(config.catalog()));
-        var missingFormat = new LinkedHashSet<>(FORMAT_KEYS);
-        missingFormat.removeAll(catalog.get(defaultLanguage).keySet());
-        if (!missingFormat.isEmpty()) {
-            throw new IllegalStateException("The catalog lacks keys the formatting reads: " + missingFormat);
+        var keys = catalog.get(defaultLanguage).keySet();
+        if (keys.size() > MAX_KEYS) {
+            throw new IllegalStateException("The catalog " + config.catalogLabel() + " has " + keys.size()
+                    + " keys, and a catalog takes at most " + MAX_KEYS
+                    + ": split its texts into module catalogs (Config.withModuleOf)");
+        }
+        var module = config.namespace() != null;
+        if (module) {
+            checkModule(config.namespace(), keys, config.catalogLabel());
+            if (config.typeScript() != null || config.dart() != null || !config.modules().isEmpty()) {
+                throw new IllegalStateException("A module's texts reach the clients through the application's catalog"
+                        + " (Config.withModule): " + config.catalogLabel());
+            }
+        } else {
+            var missingFormat = new LinkedHashSet<>(FORMAT_KEYS);
+            missingFormat.removeAll(keys);
+            if (!missingFormat.isEmpty()) {
+                throw new IllegalStateException("The catalog lacks keys the formatting reads: " + missingFormat);
+            }
         }
         var out = new LinkedHashMap<Path, String>();
         for (var texts : config.javaTexts().entrySet()) {
-            out.put(texts.getKey().resolve(config.textsClass() + ".java"), storeMessages(texts.getValue(), catalog));
+            out.put(texts.getKey().resolve(config.textsClass() + ".java"),
+                    module ? moduleTexts(texts.getValue(), catalog) : storeMessages(texts.getValue(), catalog));
         }
         if (config.javaFactories() != null) {
             out.put(config.javaFactories().resolve(config.factoriesClass() + ".java"), factories(catalog));
         }
-        if (config.typeScript() != null) {
-            out.put(config.typeScript(), typescript(catalog));
-        }
-        if (config.dart() != null) {
-            out.put(config.dart(), dart(catalog));
+        if (config.typeScript() != null || config.dart() != null) {
+            var whole = withModules(catalog);
+            if (config.typeScript() != null) {
+                out.putAll(typescript(whole));
+            }
+            if (config.dart() != null) {
+                out.putAll(dart(whole));
+            }
         }
         return new GeneratedFiles("GenerateMessages", config.base(), out, List.of());
+    }
+
+    /** A module's namespace is one camelCase word, and every key of its catalog starts with it. */
+    private static void checkModule(String namespace, java.util.Set<String> keys, String label) {
+        if (!namespace.matches("[a-z][A-Za-z0-9]*")) {
+            throw new IllegalStateException("A module's namespace is one camelCase word: " + namespace);
+        }
+        for (var key : keys) {
+            if (!key.startsWith(namespace + ".")) {
+                throw new IllegalStateException("The key " + key + " of " + label + " is not under its module's namespace, "
+                        + namespace + ".");
+            }
+        }
+    }
+
+    /** The application's catalog with the texts of its modules, each under its namespace, for the clients. */
+    private Map<String, Map<String, String>> withModules(Map<String, Map<String, String>> catalog) {
+        if (config.modules().isEmpty()) {
+            return catalog;
+        }
+        var whole = new LinkedHashMap<String, Map<String, String>>();
+        catalog.forEach((language, texts) -> whole.put(language, new TreeMap<>(texts)));
+        var namespaces = namespaces(catalog.get(defaultLanguage).keySet());
+        for (var module : config.modules().entrySet()) {
+            var namespace = module.getKey();
+            var dir = config.base().resolve(module.getValue());
+            var texts = readCatalog(dir);
+            checkModule(namespace, texts.get(defaultLanguage).keySet(), dir.toString());
+            if (namespaces.contains(namespace)) {
+                throw new IllegalStateException("The namespace " + namespace + " of the module " + dir
+                        + " is the application's catalog's too");
+            }
+            if (!catalog.keySet().containsAll(texts.keySet())) {
+                throw new IllegalStateException("The module " + dir + " has the languages " + texts.keySet()
+                        + ", and the application's catalog only " + catalog.keySet());
+            }
+            texts.forEach((language, entries) -> whole.get(language).putAll(entries));
+        }
+        return whole;
+    }
+
+    /** The first word of each key. */
+    private static java.util.Set<String> namespaces(java.util.Collection<String> keys) {
+        var out = new java.util.TreeSet<String>();
+        for (var key : keys) {
+            var dot = key.indexOf('.');
+            out.add(dot < 0 ? key : key.substring(0, dot));
+        }
+        return out;
     }
 
     // :: Catalog
@@ -494,6 +627,7 @@ public final class GenerateMessages {
         var sb = new StringBuilder();
         sb.append("// @formatter:off\n// ").append(notice).append("\npackage ").append(pkg).append(";\n\n");
         sb.append("import java.util.HashMap;\nimport java.util.Map;\n\n");
+        var keys = catalog.get(defaultLanguage).keySet();
         sb.append("/**\n * The UI texts of ").append(config.name()).append(" in each language, by key, and their formatting: placeholders are replaced by\n");
         sb.append(" * the arguments of the same name, formatted by the type they declare. A language is chosen from a tag\n");
         sb.append(" * ({@code pt-BR}, {@code pt}, {@code en}); a key a language lacks falls back to the default language's text, then\n");
@@ -507,18 +641,74 @@ public final class GenerateMessages {
             sb.append("    public static final String ").append(constant(key)).append(" = ").append(javaString(key))
                     .append(";\n");
         }
-        sb.append("\n    private static final Map<String, Map<String, String>> TEXTS = new HashMap<String, Map<String, String>>();\n\n");
-        sb.append("    static {\n");
-        for (var language : catalog.keySet()) {
-            sb.append("        Map<String, String> ").append(variable(language)).append(" = new HashMap<String, String>();\n");
-            for (var entry : catalog.get(language).entrySet()) {
-                sb.append("        ").append(variable(language)).append(".put(").append(constant(entry.getKey()))
-                        .append(", ").append(javaString(entry.getValue())).append(");\n");
-            }
-            sb.append("        TEXTS.put(").append(javaString(language)).append(", ").append(variable(language)).append(");\n");
-        }
-        sb.append("    }\n\n");
+        sb.append("\n    /** The first word of the keys of this catalog: a module's namespace is none of them. */\n");
+        sb.append("    private static final String[] NAMESPACES = { ");
+        sb.append(String.join(", ", namespaces(keys).stream().map(GenerateMessages::javaString).toList())).append(" };\n");
+        sb.append("""
+
+                    /**
+                     * The texts of a module of the application, whose keys all start with its namespace and a dot. The application
+                     * adds each module's at start ({@link #add}), and {@link #text} finds a key in the module its namespace names.
+                     */
+                    public interface Catalog {
+
+                        /** The first word of every key of the module. */
+                        String namespace();
+
+                        /** The languages of the module, the default first. */
+                        String[] languages();
+
+                        /** The text of {@code key} in {@code language}, one of {@link #languages()}; {@code null} when it has none. */
+                        String text(String language, String key);
+                    }
+
+                    private static volatile Map<String, Catalog> modules = new HashMap<String, Catalog>();
+
+                """);
         sb.append("    private ").append(config.textsClass()).append("() {\n    }\n");
+        sb.append("""
+
+                    /**
+                     * Adds a module's texts: its keys are found from now on. A namespace this catalog's keys use, one already added,
+                     * or a language this catalog does not have is refused.
+                     */
+                    public static synchronized void add(Catalog catalog) {
+                        String namespace = catalog.namespace();
+                        for (String own : NAMESPACES) {
+                            if (own.equals(namespace)) {
+                                throw new IllegalArgumentException("The namespace " + namespace + " is the application's catalog's");
+                            }
+                        }
+                        if (modules.containsKey(namespace)) {
+                            throw new IllegalArgumentException("The namespace " + namespace + " is added already");
+                        }
+                        for (String language : catalog.languages()) {
+                            boolean found = false;
+                            for (String own : LANGUAGES) {
+                                found |= own.equals(language);
+                            }
+                            if (!found) {
+                                throw new IllegalArgumentException("The module " + namespace + " has the language " + language
+                                        + ", which the application's catalog has not");
+                            }
+                        }
+                        Map<String, Catalog> next = new HashMap<String, Catalog>(modules);
+                        next.put(namespace, catalog);
+                        modules = next;
+                    }
+
+                    /** The text of {@code key} in {@code language}, in this catalog or in its module's; {@code null} when none has it. */
+                    private static String find(String language, String key) {
+                        String text = own(language, key);
+                        if (text != null) {
+                            return text;
+                        }
+                        int dot = key.indexOf('.');
+                        Catalog module = dot > 0 ? modules.get(key.substring(0, dot)) : null;
+                        return module != null ? module.text(language, key) : null;
+                    }
+                """);
+        blocks(sb, catalog);
         sb.append("""
 
                     /** The catalog's language for a tag: the exact one, else the first with the same language, else the default. */
@@ -544,9 +734,10 @@ public final class GenerateMessages {
 
                     /** The text of {@code key} in the language of {@code tag}, its placeholders as they are. */
                     public static String text(String tag, String key) {
-                        String text = TEXTS.get(language(tag)).get(key);
-                        if (text == null) {
-                            text = TEXTS.get(DEFAULT_LANGUAGE).get(key);
+                        String language = language(tag);
+                        String text = find(language, key);
+                        if (text == null && !language.equals(DEFAULT_LANGUAGE)) {
+                            text = find(DEFAULT_LANGUAGE, key);
                         }
                         return text != null ? text : key;
                     }
@@ -970,10 +1161,99 @@ public final class GenerateMessages {
         return sb.toString();
     }
 
+    /**
+     * {@code own(language, key)}, the text of a key of this catalog, and the classes it reads: one per language and block
+     * of keys, a block chosen by the key's hash, each loaded the first time a key of it is asked in its language. No
+     * method or class grows past what the JVM takes, whatever the catalog's size.
+     */
+    private static void blocks(StringBuilder sb, Map<String, Map<String, String>> catalog) {
+        var languages = new ArrayList<>(catalog.keySet());
+        var count = Math.max(1, (catalog.get(languages.get(0)).size() + BLOCK_KEYS - 1) / BLOCK_KEYS);
+        sb.append("\n    private static final int BLOCKS = ").append(count).append(";\n");
+        sb.append("\n    /** The text of {@code key} in {@code language} in this catalog; {@code null} when it has none. */\n");
+        sb.append("    private static String own(String language, String key) {\n");
+        sb.append("        int block = (key.hashCode() & 0x7fffffff) % BLOCKS;\n");
+        for (int l = 0; l < languages.size(); l++) {
+            sb.append("        if (").append(javaString(languages.get(l))).append(".equals(language)) {\n");
+            sb.append("            switch (block) {\n");
+            for (int b = 0; b < count; b++) {
+                sb.append("            case ").append(b).append(":\n                return ").append(blockClass(languages.get(l), b))
+                        .append(".text(key);\n");
+            }
+            sb.append("            default:\n                return null;\n            }\n        }\n");
+        }
+        sb.append("        return null;\n    }\n");
+        for (var language : languages) {
+            var byBlock = new ArrayList<List<Map.Entry<String, String>>>();
+            for (int b = 0; b < count; b++) {
+                byBlock.add(new ArrayList<>());
+            }
+            for (var entry : catalog.get(language).entrySet()) {
+                byBlock.get((entry.getKey().hashCode() & 0x7fffffff) % count).add(entry);
+            }
+            for (int b = 0; b < count; b++) {
+                sb.append("\n    private static final class ").append(blockClass(language, b)).append(" {\n\n");
+                sb.append("        static String text(String key) {\n            switch (key) {\n");
+                for (var entry : byBlock.get(b)) {
+                    sb.append("            case ").append(javaString(entry.getKey())).append(":\n                return ")
+                            .append(javaString(entry.getValue())).append(";\n");
+                }
+                sb.append("            default:\n                return null;\n            }\n        }\n    }\n");
+            }
+        }
+    }
+
+    /** {@code pt-BR}, block 3 → {@code PtBr3}. */
+    private static String blockClass(String language, int block) {
+        var sb = new StringBuilder();
+        for (var part : language.split("-")) {
+            sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1).toLowerCase());
+        }
+        return sb.append(block).toString();
+    }
+
+    /** The Java texts of a module's catalog: its key constants, its texts, and its {@code CATALOG}. */
+    private String moduleTexts(String pkg, Map<String, Map<String, String>> catalog) {
+        var root = config.rootTexts();
+        var rootSimple = root.substring(root.lastIndexOf('.') + 1);
+        var sb = new StringBuilder();
+        sb.append("// @formatter:off\n// ").append(notice).append("\npackage ").append(pkg).append(";\n\n");
+        if (!root.substring(0, Math.max(0, root.lastIndexOf('.'))).equals(pkg)) {
+            sb.append("import ").append(root).append(";\n\n");
+        }
+        sb.append("/**\n * The UI texts of ").append(config.name()).append(", a module of the application under {@code ")
+                .append(config.namespace()).append("}: their keys, and\n");
+        sb.append(" * the texts of each language, which {@link ").append(rootSimple)
+                .append("} finds once {@link #CATALOG} is added to it at start.\n */\n");
+        sb.append("public final class ").append(config.textsClass()).append(" {\n\n");
+        sb.append("    /** The first word of every key. */\n    public static final String NAMESPACE = ")
+                .append(javaString(config.namespace())).append(";\n\n");
+        sb.append("    /** The languages of the catalog, the default first. */\n    public static final String[] LANGUAGES = { ");
+        sb.append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::javaString).toList())).append(" };\n\n");
+        for (var key : catalog.get(defaultLanguage).keySet()) {
+            sb.append("    public static final String ").append(constant(key)).append(" = ").append(javaString(key))
+                    .append(";\n");
+        }
+        sb.append("\n    /** What {@link ").append(rootSimple).append("#add} takes. */\n");
+        sb.append("    public static final ").append(rootSimple).append(".Catalog CATALOG = new ").append(rootSimple)
+                .append(".Catalog() {\n\n");
+        sb.append("        public String namespace() {\n            return NAMESPACE;\n        }\n\n");
+        sb.append("        public String[] languages() {\n            return LANGUAGES.clone();\n        }\n\n");
+        sb.append("        public String text(String language, String key) {\n            return own(language, key);\n        }\n");
+        sb.append("    };\n\n");
+        sb.append("    private ").append(config.textsClass()).append("() {\n    }\n");
+        blocks(sb, catalog);
+        sb.append("}\n");
+        return sb.toString();
+    }
+
     private String factories(Map<String, Map<String, String>> catalog) {
         var reference = catalog.get(defaultLanguage);
         var sb = new StringBuilder();
         sb.append("// @formatter:off\n// ").append(notice).append("\npackage ").append(config.javaFactoriesPackage()).append(";\n\n");
+        if (config.messageClass() != null) {
+            sb.append("import ").append(config.messageClass()).append(";\n\n");
+        }
         sb.append("/**\n * One {@link Message} per key of the catalog ({@link ").append(config.textsClass())
                 .append("}), with a parameter per placeholder, typed by\n");
         sb.append(" * it: a text is any {@code Object}, a number a {@link Number}, a date a {@link java.time.LocalDate}, a\n");
@@ -1021,7 +1301,14 @@ public final class GenerateMessages {
 
     // :: TypeScript
 
-    private String typescript(Map<String, Map<String, String>> catalog) {
+    /**
+     * The TypeScript: the keys, the default language's texts and the formatting in the configured file, and each other
+     * language's texts in a file of its own next to it ({@code messages.pt-BR.ts}), loaded when the client asks for it.
+     */
+    private Map<Path, String> typescript(Map<String, Map<String, String>> catalog) {
+        var out = new LinkedHashMap<Path, String>();
+        var file = config.typeScript();
+        var stem = file.getFileName().toString().replaceFirst("\\.ts$", "");
         var sb = new StringBuilder();
         sb.append("// ").append(notice).append("\n/* eslint-disable */\n\n");
         sb.append("/** The languages of the catalog, the default first. */\n");
@@ -1037,15 +1324,52 @@ public final class GenerateMessages {
         sb.append("export interface Message {\n  key: string\n  args?: Record<string, MessageArg>\n}\n\n");
         sb.append("/** The value of a placeholder: a number, a date or a date-time travels as a string; a message as a message. */\n");
         sb.append("export type MessageArg = string | Message | null | undefined\n\n");
-        sb.append("const TEXTS: Record<Language, Record<MessageKey, string>> = {\n");
+        sb.append("const TEXTS: Partial<Record<Language, Record<string, string>>> = {\n");
+        sb.append("  ").append(jsString(defaultLanguage)).append(": {\n");
+        for (var entry : catalog.get(defaultLanguage).entrySet()) {
+            sb.append("    ").append(jsString(entry.getKey())).append(": ").append(jsString(entry.getValue())).append(",\n");
+        }
+        sb.append("  },\n}\n\n");
+        sb.append("const LOADERS: Partial<Record<Language, () => Promise<{ default: Record<string, string> }>>> = {\n");
         for (var language : catalog.keySet()) {
-            sb.append("  ").append(jsString(language)).append(": {\n");
-            for (var entry : catalog.get(language).entrySet()) {
-                sb.append("    ").append(jsString(entry.getKey())).append(": ").append(jsString(entry.getValue())).append(",\n");
+            if (language.equals(defaultLanguage)) {
+                continue;
             }
-            sb.append("  },\n");
+            var name = stem + "." + language;
+            sb.append("  ").append(jsString(language)).append(": () => import(").append(jsString("./" + name)).append("),\n");
+            var lang = new StringBuilder();
+            lang.append("// ").append(notice).append("\n/* eslint-disable */\n\n");
+            lang.append("/** The texts of ").append(language).append(", which the catalog's file loads when it is asked for. */\n");
+            lang.append("const texts: Record<string, string> = {\n");
+            for (var entry : catalog.get(language).entrySet()) {
+                lang.append("  ").append(jsString(entry.getKey())).append(": ").append(jsString(entry.getValue())).append(",\n");
+            }
+            lang.append("}\n\nexport default texts\n");
+            out.put(file.resolveSibling(name + ".ts"), lang.toString());
         }
         sb.append("}\n\n");
+        sb.append("""
+                /**
+                 * Loads the texts of a language, once: until they come, its keys show in the default language. A client loads
+                 * its language before it draws.
+                 */
+                export async function loadLanguage(language: Language): Promise<void> {
+                  if (TEXTS[language]) return
+                  const load = LOADERS[language]
+                  if (load) TEXTS[language] = (await load()).default
+                }
+
+                /** Whether the texts of a language are here. */
+                export function isLoaded(language: Language): boolean {
+                  return TEXTS[language] !== undefined
+                }
+
+                /** Gives the texts of a language at once, as its file has them: for a test or a page that has them already. */
+                export function addTexts(language: Language, texts: Record<string, string>): void {
+                  TEXTS[language] = texts
+                }
+
+                """);
         sb.append("""
                 /** The catalog's language for a tag: the exact one, else the first with the same language, else the default. */
                 export function languageOf(tag: string | null | undefined): Language {
@@ -1162,9 +1486,7 @@ public final class GenerateMessages {
                 }
 
                 function rawText(language: Language, key: string): string {
-                  const texts = TEXTS[language] as Record<string, string>
-                  const fallback = TEXTS[DEFAULT_LANGUAGE] as Record<string, string>
-                  return texts[key] ?? fallback[key] ?? key
+                  return TEXTS[language]?.[key] ?? TEXTS[DEFAULT_LANGUAGE]?.[key] ?? key
                 }
 
                 function argument(language: Language, type: string | undefined, value: MessageArg): string {
@@ -1245,15 +1567,31 @@ public final class GenerateMessages {
                   })
                 }
                 """);
-        return sb.toString();
+        out.put(file, sb.toString());
+        return reorder(file, out);
     }
 
     // :: Dart
 
-    private String dart(Map<String, Map<String, String>> catalog) {
+    /**
+     * The Dart: the keys, the default language's texts and the formatting in the configured file, and each other
+     * language's texts in a library of its own next to it ({@code messages_pt_br.dart}), imported deferred: loaded when
+     * the client asks for it.
+     */
+    private Map<Path, String> dart(Map<String, Map<String, String>> catalog) {
+        var out = new LinkedHashMap<Path, String>();
+        var file = config.dart();
+        var stem = file.getFileName().toString().replaceFirst("\\.dart$", "");
         var sb = new StringBuilder();
         sb.append("// ").append(notice).append("\n// ignore_for_file: lines_longer_than_80_chars\n\n");
-        sb.append("import '").append(config.dartFormatImport()).append("' show formatDatePattern;\n\n");
+        sb.append("import '").append(config.dartFormatImport()).append("' show formatDatePattern;\n");
+        for (var language : catalog.keySet()) {
+            if (!language.equals(defaultLanguage)) {
+                sb.append("import '").append(dartLibrary(stem, language)).append("' deferred as ").append(dartPrefix(language))
+                        .append(";\n");
+            }
+        }
+        sb.append("\n");
         sb.append("/// The languages of the catalog, the default first.\nconst List<String> languages = [")
                 .append(String.join(", ", catalog.keySet().stream().map(GenerateMessages::dartString).toList())).append("];\n\n");
         sb.append("const String defaultLanguage = ").append(dartString(defaultLanguage)).append(";\n\n");
@@ -1261,15 +1599,33 @@ public final class GenerateMessages {
         for (var key : catalog.get(defaultLanguage).keySet()) {
             sb.append("  static const String ").append(method(key)).append(" = ").append(dartString(key)).append(";\n");
         }
-        sb.append("}\n\nconst Map<String, Map<String, String>> _texts = {\n");
-        for (var language : catalog.keySet()) {
-            sb.append("  ").append(dartString(language)).append(": {\n");
-            for (var entry : catalog.get(language).entrySet()) {
-                sb.append("    ").append(dartString(entry.getKey())).append(": ").append(dartString(entry.getValue())).append(",\n");
-            }
-            sb.append("  },\n");
+        sb.append("}\n\nfinal Map<String, Map<String, String>> _texts = {\n");
+        sb.append("  ").append(dartString(defaultLanguage)).append(": const {\n");
+        for (var entry : catalog.get(defaultLanguage).entrySet()) {
+            sb.append("    ").append(dartString(entry.getKey())).append(": ").append(dartString(entry.getValue())).append(",\n");
         }
-        sb.append("};\n\n");
+        sb.append("  },\n};\n\n");
+        sb.append("/// Loads the texts of a language, once: until they come, its keys show in the default language. A client\n");
+        sb.append("/// loads its language before it draws.\nFuture<void> loadLanguage(String language) async {\n");
+        sb.append("  if (_texts.containsKey(language)) return;\n  switch (language) {\n");
+        for (var language : catalog.keySet()) {
+            if (language.equals(defaultLanguage)) {
+                continue;
+            }
+            var prefix = dartPrefix(language);
+            sb.append("    case ").append(dartString(language)).append(":\n      await ").append(prefix)
+                    .append(".loadLibrary();\n      _texts[language] = ").append(prefix).append(".texts;\n");
+            var lib = new StringBuilder();
+            lib.append("// ").append(notice).append("\n// ignore_for_file: lines_longer_than_80_chars\n\n");
+            lib.append("/// The texts of ").append(language).append(", which the catalog's library loads when it is asked for.\n");
+            lib.append("const Map<String, String> texts = {\n");
+            for (var entry : catalog.get(language).entrySet()) {
+                lib.append("  ").append(dartString(entry.getKey())).append(": ").append(dartString(entry.getValue())).append(",\n");
+            }
+            lib.append("};\n");
+            out.put(file.resolveSibling(dartLibrary(stem, language)), lib.toString());
+        }
+        sb.append("  }\n}\n\n/// Whether the texts of a language are here.\nbool isLoaded(String language) => _texts.containsKey(language);\n\n");
         sb.append("""
                 /// The catalog's language for a tag: the exact one, else the first with the same language, else the default.
                 String languageOf(String? tag) {
@@ -1466,10 +1822,29 @@ public final class GenerateMessages {
             sb.append("    return 'other';\n  }\n");
         }
         sb.append("  return 'other';\n}\n");
-        return sb.toString();
+        out.put(file, sb.toString());
+        return reorder(file, out);
     }
 
     // :: Helpers
+
+    /** The catalog's file first, then its languages'. */
+    private static Map<Path, String> reorder(Path file, Map<Path, String> files) {
+        var out = new LinkedHashMap<Path, String>();
+        out.put(file, files.get(file));
+        files.forEach(out::putIfAbsent);
+        return out;
+    }
+
+    /** {@code messages}, {@code pt-BR} → {@code messages_pt_br.dart}. */
+    private static String dartLibrary(String stem, String language) {
+        return stem + "_" + language.replace('-', '_').toLowerCase() + ".dart";
+    }
+
+    /** {@code pt-BR} → {@code pt_br}. */
+    private static String dartPrefix(String language) {
+        return language.replace('-', '_').toLowerCase();
+    }
 
     /** {@code error.signin.tooMany} → {@code ERROR_SIGNIN_TOO_MANY}. */
     static String constant(String key) {
@@ -1484,10 +1859,6 @@ public final class GenerateMessages {
             sb.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
         }
         return sb.toString();
-    }
-
-    private static String variable(String language) {
-        return language.replace("-", "").toLowerCase();
     }
 
     static String javaString(String s) {

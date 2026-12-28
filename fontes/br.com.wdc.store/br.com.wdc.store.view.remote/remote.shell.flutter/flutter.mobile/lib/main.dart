@@ -53,7 +53,7 @@ Future<String?> _fetchSessionInit(String baseHttpUrl) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The language of the texts: the device's, once
-  StoreI18n.init();
+  await StoreI18n.init();
   _prefs = await SharedPreferences.getInstance();
   _securePrefs = const FlutterSecureStorage();
 

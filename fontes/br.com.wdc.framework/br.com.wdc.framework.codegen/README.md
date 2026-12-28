@@ -86,6 +86,33 @@ The factories use the application's `Message` record, in the factories' package 
 - TypeScript reads the categories from `Intl.PluralRules`. Java and Dart carry the rules of the catalog's languages (`PluralRules`: en, de, it, es, fr, pt, pt-PT); another language is refused when the catalog is read.
 - The factories take a plural as `Number` (`number` in TypeScript) and a select as `String`.
 
+**Size.** The Java texts class keeps its key constants and its formatting, and each language's texts in nested classes of about 256 keys, a key's class chosen by its hash and loaded the first time a key of it is asked: no generated method grows with the catalog. A catalog takes at most `GenerateMessages.MAX_KEYS` (10,000) keys, because its key constants and its factories are one class each. A larger application splits its texts into module catalogs, one per module of its code:
+
+```java
+// the application's catalog: the formatting, the format keys, and the clients' files with every module's texts
+new GenerateMessages.Config(base())
+        .withCatalog(Path.of("app.i18n/src/main/catalog"))
+        .withTextsClass("AppMessages")
+        .withJavaTexts(Path.of("app.i18n/src/main/java/app/i18n"), "app.i18n")
+        .withJavaFactories(Path.of("app.i18n/src/main/java/app/i18n"), "app.i18n")
+        .withModule("finance", Path.of("app.finance/src/main/catalog"))      // repeatable
+        .withTypeScript(Path.of("../app-web/src/generated/messages.ts"));
+
+// a module's catalog: every key starts with finance.
+new GenerateMessages.Config(base())
+        .withCatalog(Path.of("app.finance/src/main/catalog"))
+        .withTextsClass("FinanceTexts")
+        .withFactoriesClass("FinanceMessages")
+        .withModuleOf("app.i18n.AppMessages", "finance")
+        .withMessageClass("app.i18n.Message")                                // the application's Message
+        .withJavaTexts(Path.of("app.finance/src/main/java/app/finance/i18n"), "app.finance.i18n")
+        .withJavaFactories(Path.of("app.finance/src/main/java/app/finance/i18n"), "app.finance.i18n");
+```
+
+At start the application adds each module's texts, `AppMessages.add(FinanceTexts.CATALOG)`; from then on `AppMessages.text` and `format` find its keys. A namespace the application's keys use, one added twice, or a language the application's catalog lacks is refused. A module may have fewer languages: its keys show in the default language there.
+
+**The clients.** The TypeScript and the Dart files hold the keys, the default language's texts and the formatting; each other language is a file of its own next to them (`messages.pt-BR.ts`, `messages_pt_br.dart`). `loadLanguage(language)` loads it, a dynamic `import()` or a deferred import, and a client calls it before it draws; until then that language's keys show in the default language. `addTexts(language, texts)` (TypeScript) gives them at once, for a test.
+
 ### The design tokens
 
 ```java

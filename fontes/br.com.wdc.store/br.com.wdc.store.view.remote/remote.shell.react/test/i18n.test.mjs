@@ -4,8 +4,20 @@ import { test } from "node:test"
 process.env.TZ = "America/Sao_Paulo"
 import assert from "node:assert/strict"
 
-import { dateText, dateTimeText, languageOf, numberText, text, translate } from "../src/scripts/generated/messages.ts"
+import {
+  addTexts,
+  dateText,
+  dateTimeText,
+  languageOf,
+  numberText,
+  text,
+  translate,
+} from "../src/scripts/generated/messages.ts"
+import ptBR from "../src/scripts/generated/messages.pt-BR.ts"
 import { formatPattern } from "../src/scripts/utils/DatePattern.ts"
+
+// what the shell loads before it draws
+addTexts("pt-BR", ptBR)
 
 test("a browser tag maps to the catalog's language", () => {
   assert.equal(languageOf("pt-BR"), "pt-BR")

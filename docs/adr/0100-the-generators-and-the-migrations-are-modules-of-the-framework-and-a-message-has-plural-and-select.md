@@ -1,7 +1,7 @@
 # 0100. The generators and the migrations are modules of the framework, and a message has plural and select
 
 - **Date:** 2026-12-25
-- **Status:** Accepted
+- **Status:** Accepted (amended by [0117](0117-a-catalog-of-any-size-compiles-and-a-large-application-splits-it-into-modules.md): where the generated texts are kept, and module catalogs)
 
 ## Context
 

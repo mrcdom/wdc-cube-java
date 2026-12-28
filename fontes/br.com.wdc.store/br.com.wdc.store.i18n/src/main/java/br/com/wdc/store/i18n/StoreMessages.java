@@ -159,294 +159,668 @@ public final class StoreMessages {
     public static final String VAADIN_PRODUCT_LIST = "vaadin.productList";
     public static final String VAADIN_QUANTITY = "vaadin.quantity";
 
-    private static final Map<String, Map<String, String>> TEXTS = new HashMap<String, Map<String, String>>();
+    /** The first word of the keys of this catalog: a module's namespace is none of them. */
+    private static final String[] NAMESPACES = { "alert", "apiError", "app", "cart", "cn1", "connection", "dialog", "error", "format", "home", "landing", "login", "product", "receipt", "swt", "vaadin" };
 
-    static {
-        Map<String, String> enus = new HashMap<String, String>();
-        enus.put(ALERT_OK, "OK");
-        enus.put(ALERT_TITLE, "Warning!");
-        enus.put(API_ERROR_API_FORBIDDEN, "You may not do this.");
-        enus.put(API_ERROR_API_IN_PROGRESS, "This request is still being carried out. Try again in a moment.");
-        enus.put(API_ERROR_API_INTERNAL, "Something went wrong on the server.");
-        enus.put(API_ERROR_API_INVALID_INPUT, "The request has an invalid value.");
-        enus.put(API_ERROR_API_METHOD_NOT_ALLOWED, "The server does not take this request this way.");
-        enus.put(API_ERROR_API_NOT_FOUND, "The server does not know this request.");
-        enus.put(API_ERROR_API_SESSION_EXPIRED, "Your session ended. Sign in again to continue.");
-        enus.put(API_ERROR_API_TOO_MANY_REQUESTS, "Too many requests. Wait a moment and try again.");
-        enus.put(API_ERROR_API_UNAVAILABLE, "The service is unavailable now. Try again in a moment.");
-        enus.put(API_ERROR_PRODUCT_INVALID_IMAGE, "The image must be a PNG or a JPEG of at most 2 MB.");
-        enus.put(API_ERROR_PRODUCT_INVALID_PRICE, "The price must be more than zero, at most one million dollars, in whole cents.");
-        enus.put(API_ERROR_PRODUCT_NOT_FOUND, "This product does not exist.");
-        enus.put(API_ERROR_PURCHASE_INVALID_ITEM, "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.");
-        enus.put(API_ERROR_PURCHASE_NOT_FOUND, "This purchase was not found.");
-        enus.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "A product of the purchase does not exist.");
-        enus.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "The user name or the password is wrong.");
-        enus.put(APP_BY_WEDOCODE, "By WeDoCode");
-        enus.put(APP_NAME, "WDC Store");
-        enus.put(APP_STORE, "Store");
-        enus.put(APP_TAGLINE, "Your trusted online store.");
-        enus.put(CART_CHECKOUT, "Checkout");
-        enus.put(CART_CONTINUE_SHOPPING, "Continue shopping");
-        enus.put(CART_EMPTY, "Your cart is empty");
-        enus.put(CART_EMPTY_HINT, "Add products to get started");
-        enus.put(CART_QUANTITY, "Qty:");
-        enus.put(CART_REMOVE, "Remove");
-        enus.put(CART_REMOVE_QUESTION, "Remove {product} from the cart?");
-        enus.put(CART_SUBTITLE, "Your selected products");
-        enus.put(CART_TITLE, "Cart");
-        enus.put(CART_TOTAL, "Total:");
-        enus.put(CART_VIEW_PRODUCTS, "View products");
-        enus.put(CN1_CONNECTING, "Connecting to server...");
-        enus.put(CN1_CONNECTION_LOST, "Connection lost. Reconnecting...");
-        enus.put(CN1_RENDER_ERROR, "Error rendering the screen.");
-        enus.put(CONNECTION_INSECURE_PAGE, "This page needs a secure connection (HTTPS) to work.");
-        enus.put(CONNECTION_NOT_CONNECTED, "Not connected.");
-        enus.put(CONNECTION_OUTDATED_APP, "This app is out of date. Please update it to connect to the server.");
-        enus.put(CONNECTION_OUTDATED_PAGE, "This page is out of date. Reload it to continue.");
-        enus.put(CONNECTION_RECONNECTING_IN_MINUTES, "Reconnecting in {minutes,number}m {seconds,number}s...");
-        enus.put(CONNECTION_RECONNECTING_IN_SECONDS, "Reconnecting in {seconds,number}s...");
-        enus.put(CONNECTION_RECONNECTING_NOW, "Reconnecting now...");
-        enus.put(CONNECTION_REPLACED_APP, "This session was opened somewhere else. Restart the app to continue here.");
-        enus.put(CONNECTION_REPLACED_PAGE, "This page was opened in another tab or window. Reload it to continue here.");
-        enus.put(CONNECTION_RETRY_NOW, "Retry now");
-        enus.put(DIALOG_ALERT_TITLE_ERROR, "Something went wrong");
-        enus.put(DIALOG_ALERT_TITLE_INFO, "Information");
-        enus.put(DIALOG_ALERT_TITLE_SUCCESS, "Done");
-        enus.put(DIALOG_ALERT_TITLE_WARNING, "Attention");
-        enus.put(DIALOG_CLOSE, "OK");
-        enus.put(DIALOG_CONFIRM_TITLE, "Please confirm");
-        enus.put(DIALOG_NO, "No");
-        enus.put(DIALOG_YES, "Yes");
-        enus.put(ERROR_ACCESS_DENIED, "Access denied: {reason}");
-        enus.put(ERROR_CART_EMPTY_PURCHASE, "The cart must have at least one item to complete a purchase.");
-        enus.put(ERROR_CART_PRICES_CHANGED, "The prices have changed. Check the new total and buy again to confirm.");
-        enus.put(ERROR_CART_PRODUCT_NOT_FOUND, "Product not found in the database.");
-        enus.put(ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "A cart holds at most {max,number} of each product: the quantity was kept at that.");
-        enus.put(ERROR_CART_QUANTITY_AT_LEAST_ONE, "The quantity of items in the cart must be at least 1 (one).");
-        enus.put(ERROR_CART_QUANTITY_BELOW_ONE, "Some products have a quantity of less than one item. Unable to purchase.");
-        enus.put(ERROR_CART_QUANTITY_MALFORMED, "The quantity value is malformed.");
-        enus.put(ERROR_CART_UNAVAILABLE, "Cart unavailable. Please wait a moment and try again.");
-        enus.put(ERROR_CONNECTION, "Could not reach the server. Check your connection.");
-        enus.put(ERROR_DATABASE_OFFLINE, "The database is offline. Please wait a moment and try again.");
-        enus.put(ERROR_HOME_PRODUCT_NOT_FOUND, "Product code not found.");
-        enus.put(ERROR_HOME_PRODUCT_REQUIRED, "Product code is a required argument.");
-        enus.put(ERROR_HOME_RECEIPT_NOT_FOUND, "Receipt code not found.");
-        enus.put(ERROR_HOME_RECEIPT_REQUIRED, "Receipt code is a required argument.");
-        enus.put(ERROR_NOT_ANUMBER, "The given value is not a number!");
-        enus.put(ERROR_PRODUCT_IMAGE_INVALID, "Choose a PNG or a JPEG image of at most 2 MB.");
-        enus.put(ERROR_PRODUCT_PRICE_MALFORMED, "Enter the price as a number, such as 19.99.");
-        enus.put(ERROR_SIGNIN_SESSION_ENDED, "Your session ended. Sign in again to continue.");
-        enus.put(ERROR_SIGNIN_TOO_MANY, "Too many failed sign-ins. Try again later.");
-        enus.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Too many failed sign-ins. Try again in {seconds,number} s.");
-        enus.put(ERROR_SIGNIN_UNRECOGNIZED, "Username or password not recognized!");
-        enus.put(ERROR_UNEXPECTED, "An unexpected error occurred");
-        enus.put(ERROR_UNEXPECTED_WITH_CAUSE, "An unexpected error occurred: {cause}");
-        enus.put(FORMAT_DATE, "MM/dd/yyyy");
-        enus.put(FORMAT_DATE_TIME, "MM/dd/yyyy h:mm a");
-        enus.put(FORMAT_DATE_UNAVAILABLE, "Date unavailable");
-        enus.put(FORMAT_DECIMAL_SEPARATOR, ".");
-        enus.put(FORMAT_GROUP_SEPARATOR, ",");
-        enus.put(HOME_HISTORY, "History");
-        enus.put(HOME_HISTORY_HINT, "Tap for details");
-        enus.put(HOME_MISSING_CONTENT, "Missing content for the home page");
-        enus.put(HOME_NO_PRODUCTS, "No products available");
-        enus.put(HOME_PRODUCTS, "Products");
-        enus.put(HOME_SIGN_OUT, "Sign out");
-        enus.put(HOME_SIGN_OUT_QUESTION, "Sign out? Your cart will be emptied.");
-        enus.put(HOME_WELCOME, "Welcome,");
-        enus.put(LANDING_INTRO, "This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.");
-        enus.put(LANDING_LIST_ERROR, "Error listing frontend contexts.");
-        enus.put(LANDING_NO_CONTEXTS, "No frontend context available.");
-        enus.put(LANDING_NO_DESCRIPTION, "No description available.");
-        enus.put(LANDING_TITLE, "WeDoCode \u2014 Experimental Frontends");
-        enus.put(LOGIN_DEMO_ACCESS, "Demo access:");
-        enus.put(LOGIN_FEATURE_FAST_DELIVERY, "Fast delivery");
-        enus.put(LOGIN_FEATURE_RETURNS, "Hassle-free returns");
-        enus.put(LOGIN_FEATURE_SECURE_CHECKOUT, "Secure checkout");
-        enus.put(LOGIN_PASSWORD, "Password");
-        enus.put(LOGIN_PASSWORD_PLACEHOLDER, "Enter your password");
-        enus.put(LOGIN_SIGN_IN, "Sign in");
-        enus.put(LOGIN_SIGNING_IN, "Signing in...");
-        enus.put(LOGIN_SUBTITLE, "Sign in with your credentials to continue");
-        enus.put(LOGIN_USERNAME, "Username");
-        enus.put(LOGIN_USERNAME_PLACEHOLDER, "Enter your username");
-        enus.put(LOGIN_WELCOME, "Welcome");
-        enus.put(PRODUCT_ADD_TO_CART, "Add to Cart");
-        enus.put(PRODUCT_BACK, "Back");
-        enus.put(PRODUCT_CHANGE_IMAGE, "Replace image");
-        enus.put(PRODUCT_CHANGE_PRICE, "Change price");
-        enus.put(PRODUCT_CHANGE_PRICE_QUESTION, "Change the price of {product} from {from} to {to}?");
-        enus.put(PRODUCT_IMAGE_CHANGED, "The image of {product} was replaced.");
-        enus.put(PRODUCT_IMAGE_CHECKING, "Checking the image...");
-        enus.put(PRODUCT_IMAGE_READING, "Reading the image...");
-        enus.put(PRODUCT_IMAGE_SAVING, "Saving the image...");
-        enus.put(PRODUCT_NEW_PRICE, "New price");
-        enus.put(PRODUCT_NO_DESCRIPTION, "No description.");
-        enus.put(PRODUCT_PRICE_CHANGED, "The price of {product} is now {price}.");
-        enus.put(RECEIPT_BACK_TO_PRODUCTS, "Back to products");
-        enus.put(RECEIPT_COMPLETED, "Purchase completed successfully!");
-        enus.put(RECEIPT_DATE, "Date:");
-        enus.put(RECEIPT_DOWNLOAD, "Download receipt");
-        enus.put(RECEIPT_FILE_TITLE, "Receipt of purchase {id,number}");
-        enus.put(RECEIPT_ITEM, "ITEM");
-        enus.put(RECEIPT_PRICE, "PRICE");
-        enus.put(RECEIPT_QUANTITY, "QTY");
-        enus.put(RECEIPT_TITLE, "Purchase Receipt");
-        enus.put(RECEIPT_TOTAL, "TOTAL:");
-        enus.put(SWT_REMOTE_WINDOW_TITLE, "{name} (Remote)");
-        enus.put(VAADIN_ACCOUNT_ACCESS, "Account access");
-        enus.put(VAADIN_DESCRIPTION, "Description");
-        enus.put(VAADIN_GO_SHOPPING, "Let's go shopping!");
-        enus.put(VAADIN_NEXT_PAGE, "Next page");
-        enus.put(VAADIN_PREVIOUS_PAGE, "Previous page");
-        enus.put(VAADIN_PRINT_RECEIPT, "PRINT YOUR RECEIPT:");
-        enus.put(VAADIN_PRODUCT_LIST, "PRODUCT LIST");
-        enus.put(VAADIN_QUANTITY, "Quantity");
-        TEXTS.put("en-US", enus);
-        Map<String, String> ptbr = new HashMap<String, String>();
-        ptbr.put(ALERT_OK, "OK");
-        ptbr.put(ALERT_TITLE, "Aten\u00e7\u00e3o!");
-        ptbr.put(API_ERROR_API_FORBIDDEN, "Voc\u00ea n\u00e3o tem permiss\u00e3o para isso.");
-        ptbr.put(API_ERROR_API_IN_PROGRESS, "Esta requisi\u00e7\u00e3o ainda est\u00e1 sendo executada. Tente de novo em um instante.");
-        ptbr.put(API_ERROR_API_INTERNAL, "Algo deu errado no servidor.");
-        ptbr.put(API_ERROR_API_INVALID_INPUT, "A requisi\u00e7\u00e3o tem um valor inv\u00e1lido.");
-        ptbr.put(API_ERROR_API_METHOD_NOT_ALLOWED, "O servidor n\u00e3o atende esta requisi\u00e7\u00e3o desta forma.");
-        ptbr.put(API_ERROR_API_NOT_FOUND, "O servidor n\u00e3o conhece esta requisi\u00e7\u00e3o.");
-        ptbr.put(API_ERROR_API_SESSION_EXPIRED, "Sua sess\u00e3o terminou. Entre de novo para continuar.");
-        ptbr.put(API_ERROR_API_TOO_MANY_REQUESTS, "Muitas requisi\u00e7\u00f5es. Aguarde um instante e tente de novo.");
-        ptbr.put(API_ERROR_API_UNAVAILABLE, "O servi\u00e7o est\u00e1 indispon\u00edvel agora. Tente de novo em instantes.");
-        ptbr.put(API_ERROR_PRODUCT_INVALID_IMAGE, "A imagem deve ser um PNG ou um JPEG de at\u00e9 2 MB.");
-        ptbr.put(API_ERROR_PRODUCT_INVALID_PRICE, "O pre\u00e7o deve ser maior que zero, no m\u00e1ximo um milh\u00e3o de d\u00f3lares, em centavos inteiros.");
-        ptbr.put(API_ERROR_PRODUCT_NOT_FOUND, "Este produto n\u00e3o existe.");
-        ptbr.put(API_ERROR_PURCHASE_INVALID_ITEM, "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.");
-        ptbr.put(API_ERROR_PURCHASE_NOT_FOUND, "Esta compra n\u00e3o foi encontrada.");
-        ptbr.put(API_ERROR_PURCHASE_PRODUCT_NOT_FOUND, "Um produto da compra n\u00e3o existe.");
-        ptbr.put(API_ERROR_SESSION_INVALID_CREDENTIALS, "O usu\u00e1rio ou a senha est\u00e1 errado.");
-        ptbr.put(APP_BY_WEDOCODE, "Por WeDoCode");
-        ptbr.put(APP_NAME, "WDC Store");
-        ptbr.put(APP_STORE, "Loja");
-        ptbr.put(APP_TAGLINE, "Sua loja online de confian\u00e7a.");
-        ptbr.put(CART_CHECKOUT, "Finalizar compra");
-        ptbr.put(CART_CONTINUE_SHOPPING, "Continuar comprando");
-        ptbr.put(CART_EMPTY, "Seu carrinho est\u00e1 vazio");
-        ptbr.put(CART_EMPTY_HINT, "Adicione produtos para come\u00e7ar");
-        ptbr.put(CART_QUANTITY, "Qtd.:");
-        ptbr.put(CART_REMOVE, "Remover");
-        ptbr.put(CART_REMOVE_QUESTION, "Remover {product} do carrinho?");
-        ptbr.put(CART_SUBTITLE, "Os produtos que voc\u00ea escolheu");
-        ptbr.put(CART_TITLE, "Carrinho");
-        ptbr.put(CART_TOTAL, "Total:");
-        ptbr.put(CART_VIEW_PRODUCTS, "Ver produtos");
-        ptbr.put(CN1_CONNECTING, "Conectando ao servidor...");
-        ptbr.put(CN1_CONNECTION_LOST, "Conex\u00e3o perdida. Reconectando...");
-        ptbr.put(CN1_RENDER_ERROR, "Erro ao exibir a tela.");
-        ptbr.put(CONNECTION_INSECURE_PAGE, "Esta p\u00e1gina precisa de uma conex\u00e3o segura (HTTPS) para funcionar.");
-        ptbr.put(CONNECTION_NOT_CONNECTED, "Sem conex\u00e3o.");
-        ptbr.put(CONNECTION_OUTDATED_APP, "Este aplicativo est\u00e1 desatualizado. Atualize-o para se conectar ao servidor.");
-        ptbr.put(CONNECTION_OUTDATED_PAGE, "Esta p\u00e1gina est\u00e1 desatualizada. Recarregue-a para continuar.");
-        ptbr.put(CONNECTION_RECONNECTING_IN_MINUTES, "Reconectando em {minutes,number}min {seconds,number}s...");
-        ptbr.put(CONNECTION_RECONNECTING_IN_SECONDS, "Reconectando em {seconds,number}s...");
-        ptbr.put(CONNECTION_RECONNECTING_NOW, "Reconectando agora...");
-        ptbr.put(CONNECTION_REPLACED_APP, "Esta sess\u00e3o foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.");
-        ptbr.put(CONNECTION_REPLACED_PAGE, "Esta p\u00e1gina foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.");
-        ptbr.put(CONNECTION_RETRY_NOW, "Tentar agora");
-        ptbr.put(DIALOG_ALERT_TITLE_ERROR, "Algo deu errado");
-        ptbr.put(DIALOG_ALERT_TITLE_INFO, "Informa\u00e7\u00e3o");
-        ptbr.put(DIALOG_ALERT_TITLE_SUCCESS, "Pronto");
-        ptbr.put(DIALOG_ALERT_TITLE_WARNING, "Aten\u00e7\u00e3o");
-        ptbr.put(DIALOG_CLOSE, "OK");
-        ptbr.put(DIALOG_CONFIRM_TITLE, "Confirme");
-        ptbr.put(DIALOG_NO, "N\u00e3o");
-        ptbr.put(DIALOG_YES, "Sim");
-        ptbr.put(ERROR_ACCESS_DENIED, "Acesso negado: {reason}");
-        ptbr.put(ERROR_CART_EMPTY_PURCHASE, "O carrinho precisa ter pelo menos um item para concluir a compra.");
-        ptbr.put(ERROR_CART_PRICES_CHANGED, "Os pre\u00e7os mudaram. Confira o novo total e compre de novo para confirmar.");
-        ptbr.put(ERROR_CART_PRODUCT_NOT_FOUND, "Produto n\u00e3o encontrado no banco de dados.");
-        ptbr.put(ERROR_CART_QUANTITY_ABOVE_MAXIMUM, "Um carrinho leva no m\u00e1ximo {max,number} de cada produto: a quantidade ficou nesse valor.");
-        ptbr.put(ERROR_CART_QUANTITY_AT_LEAST_ONE, "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).");
-        ptbr.put(ERROR_CART_QUANTITY_BELOW_ONE, "Alguns produtos t\u00eam quantidade menor que um item. N\u00e3o \u00e9 poss\u00edvel comprar.");
-        ptbr.put(ERROR_CART_QUANTITY_MALFORMED, "O valor da quantidade est\u00e1 mal formado.");
-        ptbr.put(ERROR_CART_UNAVAILABLE, "Carrinho indispon\u00edvel. Aguarde um momento e tente de novo.");
-        ptbr.put(ERROR_CONNECTION, "N\u00e3o foi poss\u00edvel falar com o servidor. Verifique sua conex\u00e3o.");
-        ptbr.put(ERROR_DATABASE_OFFLINE, "O banco de dados est\u00e1 fora do ar. Aguarde um momento e tente de novo.");
-        ptbr.put(ERROR_HOME_PRODUCT_NOT_FOUND, "C\u00f3digo de produto n\u00e3o encontrado.");
-        ptbr.put(ERROR_HOME_PRODUCT_REQUIRED, "O c\u00f3digo do produto \u00e9 obrigat\u00f3rio.");
-        ptbr.put(ERROR_HOME_RECEIPT_NOT_FOUND, "C\u00f3digo de recibo n\u00e3o encontrado.");
-        ptbr.put(ERROR_HOME_RECEIPT_REQUIRED, "O c\u00f3digo do recibo \u00e9 obrigat\u00f3rio.");
-        ptbr.put(ERROR_NOT_ANUMBER, "O valor informado n\u00e3o \u00e9 um n\u00famero!");
-        ptbr.put(ERROR_PRODUCT_IMAGE_INVALID, "Escolha uma imagem PNG ou JPEG de at\u00e9 2 MB.");
-        ptbr.put(ERROR_PRODUCT_PRICE_MALFORMED, "Informe o pre\u00e7o como n\u00famero, por exemplo 19.99.");
-        ptbr.put(ERROR_SIGNIN_SESSION_ENDED, "Sua sess\u00e3o terminou. Entre de novo para continuar.");
-        ptbr.put(ERROR_SIGNIN_TOO_MANY, "Muitas tentativas de entrada sem sucesso. Tente mais tarde.");
-        ptbr.put(ERROR_SIGNIN_TOO_MANY_SECONDS, "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.");
-        ptbr.put(ERROR_SIGNIN_UNRECOGNIZED, "Usu\u00e1rio ou senha n\u00e3o reconhecidos!");
-        ptbr.put(ERROR_UNEXPECTED, "Ocorreu um erro inesperado");
-        ptbr.put(ERROR_UNEXPECTED_WITH_CAUSE, "Ocorreu um erro inesperado: {cause}");
-        ptbr.put(FORMAT_DATE, "dd/MM/yyyy");
-        ptbr.put(FORMAT_DATE_TIME, "dd/MM/yyyy HH:mm");
-        ptbr.put(FORMAT_DATE_UNAVAILABLE, "Data indispon\u00edvel");
-        ptbr.put(FORMAT_DECIMAL_SEPARATOR, ",");
-        ptbr.put(FORMAT_GROUP_SEPARATOR, ".");
-        ptbr.put(HOME_HISTORY, "Hist\u00f3rico");
-        ptbr.put(HOME_HISTORY_HINT, "Toque para ver os detalhes");
-        ptbr.put(HOME_MISSING_CONTENT, "Falta o conte\u00fado da p\u00e1gina inicial");
-        ptbr.put(HOME_NO_PRODUCTS, "Nenhum produto dispon\u00edvel");
-        ptbr.put(HOME_PRODUCTS, "Produtos");
-        ptbr.put(HOME_SIGN_OUT, "Sair");
-        ptbr.put(HOME_SIGN_OUT_QUESTION, "Sair? Seu carrinho ser\u00e1 esvaziado.");
-        ptbr.put(HOME_WELCOME, "Ol\u00e1,");
-        ptbr.put(LANDING_INTRO, "Esta p\u00e1gina apresenta tecnologias de renderiza\u00e7\u00e3o voltadas ao navegador. S\u00e3o experimentos e provas de conceito que exploram abordagens diferentes para a camada de apresenta\u00e7\u00e3o remota do framework Cube MVP.");
-        ptbr.put(LANDING_LIST_ERROR, "Erro ao listar os contextos de frontend.");
-        ptbr.put(LANDING_NO_CONTEXTS, "Nenhum contexto de frontend dispon\u00edvel.");
-        ptbr.put(LANDING_NO_DESCRIPTION, "Sem descri\u00e7\u00e3o.");
-        ptbr.put(LANDING_TITLE, "WeDoCode \u2014 Frontends experimentais");
-        ptbr.put(LOGIN_DEMO_ACCESS, "Acesso de demonstra\u00e7\u00e3o:");
-        ptbr.put(LOGIN_FEATURE_FAST_DELIVERY, "Entrega r\u00e1pida");
-        ptbr.put(LOGIN_FEATURE_RETURNS, "Devolu\u00e7\u00e3o sem complica\u00e7\u00e3o");
-        ptbr.put(LOGIN_FEATURE_SECURE_CHECKOUT, "Pagamento seguro");
-        ptbr.put(LOGIN_PASSWORD, "Senha");
-        ptbr.put(LOGIN_PASSWORD_PLACEHOLDER, "Digite sua senha");
-        ptbr.put(LOGIN_SIGN_IN, "Entrar");
-        ptbr.put(LOGIN_SIGNING_IN, "Entrando...");
-        ptbr.put(LOGIN_SUBTITLE, "Entre com suas credenciais para continuar");
-        ptbr.put(LOGIN_USERNAME, "Usu\u00e1rio");
-        ptbr.put(LOGIN_USERNAME_PLACEHOLDER, "Digite seu usu\u00e1rio");
-        ptbr.put(LOGIN_WELCOME, "Boas-vindas");
-        ptbr.put(PRODUCT_ADD_TO_CART, "Adicionar ao carrinho");
-        ptbr.put(PRODUCT_BACK, "Voltar");
-        ptbr.put(PRODUCT_CHANGE_IMAGE, "Trocar imagem");
-        ptbr.put(PRODUCT_CHANGE_PRICE, "Alterar pre\u00e7o");
-        ptbr.put(PRODUCT_CHANGE_PRICE_QUESTION, "Mudar o pre\u00e7o de {product} de {from} para {to}?");
-        ptbr.put(PRODUCT_IMAGE_CHANGED, "A imagem de {product} foi trocada.");
-        ptbr.put(PRODUCT_IMAGE_CHECKING, "Conferindo a imagem...");
-        ptbr.put(PRODUCT_IMAGE_READING, "Lendo a imagem...");
-        ptbr.put(PRODUCT_IMAGE_SAVING, "Salvando a imagem...");
-        ptbr.put(PRODUCT_NEW_PRICE, "Novo pre\u00e7o");
-        ptbr.put(PRODUCT_NO_DESCRIPTION, "Sem descri\u00e7\u00e3o.");
-        ptbr.put(PRODUCT_PRICE_CHANGED, "O pre\u00e7o de {product} agora \u00e9 {price}.");
-        ptbr.put(RECEIPT_BACK_TO_PRODUCTS, "Voltar aos produtos");
-        ptbr.put(RECEIPT_COMPLETED, "Compra conclu\u00edda com sucesso!");
-        ptbr.put(RECEIPT_DATE, "Data:");
-        ptbr.put(RECEIPT_DOWNLOAD, "Baixar recibo");
-        ptbr.put(RECEIPT_FILE_TITLE, "Recibo da compra {id,number}");
-        ptbr.put(RECEIPT_ITEM, "ITEM");
-        ptbr.put(RECEIPT_PRICE, "PRE\u00c7O");
-        ptbr.put(RECEIPT_QUANTITY, "QTD.");
-        ptbr.put(RECEIPT_TITLE, "Recibo da compra");
-        ptbr.put(RECEIPT_TOTAL, "TOTAL:");
-        ptbr.put(SWT_REMOTE_WINDOW_TITLE, "{name} (Remoto)");
-        ptbr.put(VAADIN_ACCOUNT_ACCESS, "Acesso \u00e0 conta");
-        ptbr.put(VAADIN_DESCRIPTION, "Descri\u00e7\u00e3o");
-        ptbr.put(VAADIN_GO_SHOPPING, "Vamos \u00e0s compras!");
-        ptbr.put(VAADIN_NEXT_PAGE, "Pr\u00f3xima p\u00e1gina");
-        ptbr.put(VAADIN_PREVIOUS_PAGE, "P\u00e1gina anterior");
-        ptbr.put(VAADIN_PRINT_RECEIPT, "IMPRIMA SEU RECIBO:");
-        ptbr.put(VAADIN_PRODUCT_LIST, "LISTA DE PRODUTOS");
-        ptbr.put(VAADIN_QUANTITY, "Quantidade");
-        TEXTS.put("pt-BR", ptbr);
+    /**
+     * The texts of a module of the application, whose keys all start with its namespace and a dot. The application
+     * adds each module's at start ({@link #add}), and {@link #text} finds a key in the module its namespace names.
+     */
+    public interface Catalog {
+
+        /** The first word of every key of the module. */
+        String namespace();
+
+        /** The languages of the module, the default first. */
+        String[] languages();
+
+        /** The text of {@code key} in {@code language}, one of {@link #languages()}; {@code null} when it has none. */
+        String text(String language, String key);
     }
 
+    private static volatile Map<String, Catalog> modules = new HashMap<String, Catalog>();
+
     private StoreMessages() {
+    }
+
+    /**
+     * Adds a module's texts: its keys are found from now on. A namespace this catalog's keys use, one already added,
+     * or a language this catalog does not have is refused.
+     */
+    public static synchronized void add(Catalog catalog) {
+        String namespace = catalog.namespace();
+        for (String own : NAMESPACES) {
+            if (own.equals(namespace)) {
+                throw new IllegalArgumentException("The namespace " + namespace + " is the application's catalog's");
+            }
+        }
+        if (modules.containsKey(namespace)) {
+            throw new IllegalArgumentException("The namespace " + namespace + " is added already");
+        }
+        for (String language : catalog.languages()) {
+            boolean found = false;
+            for (String own : LANGUAGES) {
+                found |= own.equals(language);
+            }
+            if (!found) {
+                throw new IllegalArgumentException("The module " + namespace + " has the language " + language
+                        + ", which the application's catalog has not");
+            }
+        }
+        Map<String, Catalog> next = new HashMap<String, Catalog>(modules);
+        next.put(namespace, catalog);
+        modules = next;
+    }
+
+    /** The text of {@code key} in {@code language}, in this catalog or in its module's; {@code null} when none has it. */
+    private static String find(String language, String key) {
+        String text = own(language, key);
+        if (text != null) {
+            return text;
+        }
+        int dot = key.indexOf('.');
+        Catalog module = dot > 0 ? modules.get(key.substring(0, dot)) : null;
+        return module != null ? module.text(language, key) : null;
+    }
+
+    private static final int BLOCKS = 1;
+
+    /** The text of {@code key} in {@code language} in this catalog; {@code null} when it has none. */
+    private static String own(String language, String key) {
+        int block = (key.hashCode() & 0x7fffffff) % BLOCKS;
+        if ("en-US".equals(language)) {
+            switch (block) {
+            case 0:
+                return EnUs0.text(key);
+            default:
+                return null;
+            }
+        }
+        if ("pt-BR".equals(language)) {
+            switch (block) {
+            case 0:
+                return PtBr0.text(key);
+            default:
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static final class EnUs0 {
+
+        static String text(String key) {
+            switch (key) {
+            case "alert.ok":
+                return "OK";
+            case "alert.title":
+                return "Warning!";
+            case "apiError.api.forbidden":
+                return "You may not do this.";
+            case "apiError.api.inProgress":
+                return "This request is still being carried out. Try again in a moment.";
+            case "apiError.api.internal":
+                return "Something went wrong on the server.";
+            case "apiError.api.invalidInput":
+                return "The request has an invalid value.";
+            case "apiError.api.methodNotAllowed":
+                return "The server does not take this request this way.";
+            case "apiError.api.notFound":
+                return "The server does not know this request.";
+            case "apiError.api.sessionExpired":
+                return "Your session ended. Sign in again to continue.";
+            case "apiError.api.tooManyRequests":
+                return "Too many requests. Wait a moment and try again.";
+            case "apiError.api.unavailable":
+                return "The service is unavailable now. Try again in a moment.";
+            case "apiError.product.invalidImage":
+                return "The image must be a PNG or a JPEG of at most 2 MB.";
+            case "apiError.product.invalidPrice":
+                return "The price must be more than zero, at most one million dollars, in whole cents.";
+            case "apiError.product.notFound":
+                return "This product does not exist.";
+            case "apiError.purchase.invalidItem":
+                return "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.";
+            case "apiError.purchase.notFound":
+                return "This purchase was not found.";
+            case "apiError.purchase.productNotFound":
+                return "A product of the purchase does not exist.";
+            case "apiError.session.invalidCredentials":
+                return "The user name or the password is wrong.";
+            case "app.byWedocode":
+                return "By WeDoCode";
+            case "app.name":
+                return "WDC Store";
+            case "app.store":
+                return "Store";
+            case "app.tagline":
+                return "Your trusted online store.";
+            case "cart.checkout":
+                return "Checkout";
+            case "cart.continueShopping":
+                return "Continue shopping";
+            case "cart.empty":
+                return "Your cart is empty";
+            case "cart.emptyHint":
+                return "Add products to get started";
+            case "cart.quantity":
+                return "Qty:";
+            case "cart.remove":
+                return "Remove";
+            case "cart.removeQuestion":
+                return "Remove {product} from the cart?";
+            case "cart.subtitle":
+                return "Your selected products";
+            case "cart.title":
+                return "Cart";
+            case "cart.total":
+                return "Total:";
+            case "cart.viewProducts":
+                return "View products";
+            case "cn1.connecting":
+                return "Connecting to server...";
+            case "cn1.connectionLost":
+                return "Connection lost. Reconnecting...";
+            case "cn1.renderError":
+                return "Error rendering the screen.";
+            case "connection.insecurePage":
+                return "This page needs a secure connection (HTTPS) to work.";
+            case "connection.notConnected":
+                return "Not connected.";
+            case "connection.outdatedApp":
+                return "This app is out of date. Please update it to connect to the server.";
+            case "connection.outdatedPage":
+                return "This page is out of date. Reload it to continue.";
+            case "connection.reconnectingInMinutes":
+                return "Reconnecting in {minutes,number}m {seconds,number}s...";
+            case "connection.reconnectingInSeconds":
+                return "Reconnecting in {seconds,number}s...";
+            case "connection.reconnectingNow":
+                return "Reconnecting now...";
+            case "connection.replacedApp":
+                return "This session was opened somewhere else. Restart the app to continue here.";
+            case "connection.replacedPage":
+                return "This page was opened in another tab or window. Reload it to continue here.";
+            case "connection.retryNow":
+                return "Retry now";
+            case "dialog.alertTitleError":
+                return "Something went wrong";
+            case "dialog.alertTitleInfo":
+                return "Information";
+            case "dialog.alertTitleSuccess":
+                return "Done";
+            case "dialog.alertTitleWarning":
+                return "Attention";
+            case "dialog.close":
+                return "OK";
+            case "dialog.confirmTitle":
+                return "Please confirm";
+            case "dialog.no":
+                return "No";
+            case "dialog.yes":
+                return "Yes";
+            case "error.accessDenied":
+                return "Access denied: {reason}";
+            case "error.cart.emptyPurchase":
+                return "The cart must have at least one item to complete a purchase.";
+            case "error.cart.pricesChanged":
+                return "The prices have changed. Check the new total and buy again to confirm.";
+            case "error.cart.productNotFound":
+                return "Product not found in the database.";
+            case "error.cart.quantityAboveMaximum":
+                return "A cart holds at most {max,number} of each product: the quantity was kept at that.";
+            case "error.cart.quantityAtLeastOne":
+                return "The quantity of items in the cart must be at least 1 (one).";
+            case "error.cart.quantityBelowOne":
+                return "Some products have a quantity of less than one item. Unable to purchase.";
+            case "error.cart.quantityMalformed":
+                return "The quantity value is malformed.";
+            case "error.cart.unavailable":
+                return "Cart unavailable. Please wait a moment and try again.";
+            case "error.connection":
+                return "Could not reach the server. Check your connection.";
+            case "error.databaseOffline":
+                return "The database is offline. Please wait a moment and try again.";
+            case "error.home.productNotFound":
+                return "Product code not found.";
+            case "error.home.productRequired":
+                return "Product code is a required argument.";
+            case "error.home.receiptNotFound":
+                return "Receipt code not found.";
+            case "error.home.receiptRequired":
+                return "Receipt code is a required argument.";
+            case "error.notANumber":
+                return "The given value is not a number!";
+            case "error.product.imageInvalid":
+                return "Choose a PNG or a JPEG image of at most 2 MB.";
+            case "error.product.priceMalformed":
+                return "Enter the price as a number, such as 19.99.";
+            case "error.signin.sessionEnded":
+                return "Your session ended. Sign in again to continue.";
+            case "error.signin.tooMany":
+                return "Too many failed sign-ins. Try again later.";
+            case "error.signin.tooManySeconds":
+                return "Too many failed sign-ins. Try again in {seconds,number} s.";
+            case "error.signin.unrecognized":
+                return "Username or password not recognized!";
+            case "error.unexpected":
+                return "An unexpected error occurred";
+            case "error.unexpectedWithCause":
+                return "An unexpected error occurred: {cause}";
+            case "format.date":
+                return "MM/dd/yyyy";
+            case "format.dateTime":
+                return "MM/dd/yyyy h:mm a";
+            case "format.dateUnavailable":
+                return "Date unavailable";
+            case "format.decimalSeparator":
+                return ".";
+            case "format.groupSeparator":
+                return ",";
+            case "home.history":
+                return "History";
+            case "home.historyHint":
+                return "Tap for details";
+            case "home.missingContent":
+                return "Missing content for the home page";
+            case "home.noProducts":
+                return "No products available";
+            case "home.products":
+                return "Products";
+            case "home.signOut":
+                return "Sign out";
+            case "home.signOutQuestion":
+                return "Sign out? Your cart will be emptied.";
+            case "home.welcome":
+                return "Welcome,";
+            case "landing.intro":
+                return "This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.";
+            case "landing.listError":
+                return "Error listing frontend contexts.";
+            case "landing.noContexts":
+                return "No frontend context available.";
+            case "landing.noDescription":
+                return "No description available.";
+            case "landing.title":
+                return "WeDoCode \u2014 Experimental Frontends";
+            case "login.demoAccess":
+                return "Demo access:";
+            case "login.featureFastDelivery":
+                return "Fast delivery";
+            case "login.featureReturns":
+                return "Hassle-free returns";
+            case "login.featureSecureCheckout":
+                return "Secure checkout";
+            case "login.password":
+                return "Password";
+            case "login.passwordPlaceholder":
+                return "Enter your password";
+            case "login.signIn":
+                return "Sign in";
+            case "login.signingIn":
+                return "Signing in...";
+            case "login.subtitle":
+                return "Sign in with your credentials to continue";
+            case "login.username":
+                return "Username";
+            case "login.usernamePlaceholder":
+                return "Enter your username";
+            case "login.welcome":
+                return "Welcome";
+            case "product.addToCart":
+                return "Add to Cart";
+            case "product.back":
+                return "Back";
+            case "product.changeImage":
+                return "Replace image";
+            case "product.changePrice":
+                return "Change price";
+            case "product.changePriceQuestion":
+                return "Change the price of {product} from {from} to {to}?";
+            case "product.imageChanged":
+                return "The image of {product} was replaced.";
+            case "product.imageChecking":
+                return "Checking the image...";
+            case "product.imageReading":
+                return "Reading the image...";
+            case "product.imageSaving":
+                return "Saving the image...";
+            case "product.newPrice":
+                return "New price";
+            case "product.noDescription":
+                return "No description.";
+            case "product.priceChanged":
+                return "The price of {product} is now {price}.";
+            case "receipt.backToProducts":
+                return "Back to products";
+            case "receipt.completed":
+                return "Purchase completed successfully!";
+            case "receipt.date":
+                return "Date:";
+            case "receipt.download":
+                return "Download receipt";
+            case "receipt.fileTitle":
+                return "Receipt of purchase {id,number}";
+            case "receipt.item":
+                return "ITEM";
+            case "receipt.price":
+                return "PRICE";
+            case "receipt.quantity":
+                return "QTY";
+            case "receipt.title":
+                return "Purchase Receipt";
+            case "receipt.total":
+                return "TOTAL:";
+            case "swt.remoteWindowTitle":
+                return "{name} (Remote)";
+            case "vaadin.accountAccess":
+                return "Account access";
+            case "vaadin.description":
+                return "Description";
+            case "vaadin.goShopping":
+                return "Let's go shopping!";
+            case "vaadin.nextPage":
+                return "Next page";
+            case "vaadin.previousPage":
+                return "Previous page";
+            case "vaadin.printReceipt":
+                return "PRINT YOUR RECEIPT:";
+            case "vaadin.productList":
+                return "PRODUCT LIST";
+            case "vaadin.quantity":
+                return "Quantity";
+            default:
+                return null;
+            }
+        }
+    }
+
+    private static final class PtBr0 {
+
+        static String text(String key) {
+            switch (key) {
+            case "alert.ok":
+                return "OK";
+            case "alert.title":
+                return "Aten\u00e7\u00e3o!";
+            case "apiError.api.forbidden":
+                return "Voc\u00ea n\u00e3o tem permiss\u00e3o para isso.";
+            case "apiError.api.inProgress":
+                return "Esta requisi\u00e7\u00e3o ainda est\u00e1 sendo executada. Tente de novo em um instante.";
+            case "apiError.api.internal":
+                return "Algo deu errado no servidor.";
+            case "apiError.api.invalidInput":
+                return "A requisi\u00e7\u00e3o tem um valor inv\u00e1lido.";
+            case "apiError.api.methodNotAllowed":
+                return "O servidor n\u00e3o atende esta requisi\u00e7\u00e3o desta forma.";
+            case "apiError.api.notFound":
+                return "O servidor n\u00e3o conhece esta requisi\u00e7\u00e3o.";
+            case "apiError.api.sessionExpired":
+                return "Sua sess\u00e3o terminou. Entre de novo para continuar.";
+            case "apiError.api.tooManyRequests":
+                return "Muitas requisi\u00e7\u00f5es. Aguarde um instante e tente de novo.";
+            case "apiError.api.unavailable":
+                return "O servi\u00e7o est\u00e1 indispon\u00edvel agora. Tente de novo em instantes.";
+            case "apiError.product.invalidImage":
+                return "A imagem deve ser um PNG ou um JPEG de at\u00e9 2 MB.";
+            case "apiError.product.invalidPrice":
+                return "O pre\u00e7o deve ser maior que zero, no m\u00e1ximo um milh\u00e3o de d\u00f3lares, em centavos inteiros.";
+            case "apiError.product.notFound":
+                return "Este produto n\u00e3o existe.";
+            case "apiError.purchase.invalidItem":
+                return "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.";
+            case "apiError.purchase.notFound":
+                return "Esta compra n\u00e3o foi encontrada.";
+            case "apiError.purchase.productNotFound":
+                return "Um produto da compra n\u00e3o existe.";
+            case "apiError.session.invalidCredentials":
+                return "O usu\u00e1rio ou a senha est\u00e1 errado.";
+            case "app.byWedocode":
+                return "Por WeDoCode";
+            case "app.name":
+                return "WDC Store";
+            case "app.store":
+                return "Loja";
+            case "app.tagline":
+                return "Sua loja online de confian\u00e7a.";
+            case "cart.checkout":
+                return "Finalizar compra";
+            case "cart.continueShopping":
+                return "Continuar comprando";
+            case "cart.empty":
+                return "Seu carrinho est\u00e1 vazio";
+            case "cart.emptyHint":
+                return "Adicione produtos para come\u00e7ar";
+            case "cart.quantity":
+                return "Qtd.:";
+            case "cart.remove":
+                return "Remover";
+            case "cart.removeQuestion":
+                return "Remover {product} do carrinho?";
+            case "cart.subtitle":
+                return "Os produtos que voc\u00ea escolheu";
+            case "cart.title":
+                return "Carrinho";
+            case "cart.total":
+                return "Total:";
+            case "cart.viewProducts":
+                return "Ver produtos";
+            case "cn1.connecting":
+                return "Conectando ao servidor...";
+            case "cn1.connectionLost":
+                return "Conex\u00e3o perdida. Reconectando...";
+            case "cn1.renderError":
+                return "Erro ao exibir a tela.";
+            case "connection.insecurePage":
+                return "Esta p\u00e1gina precisa de uma conex\u00e3o segura (HTTPS) para funcionar.";
+            case "connection.notConnected":
+                return "Sem conex\u00e3o.";
+            case "connection.outdatedApp":
+                return "Este aplicativo est\u00e1 desatualizado. Atualize-o para se conectar ao servidor.";
+            case "connection.outdatedPage":
+                return "Esta p\u00e1gina est\u00e1 desatualizada. Recarregue-a para continuar.";
+            case "connection.reconnectingInMinutes":
+                return "Reconectando em {minutes,number}min {seconds,number}s...";
+            case "connection.reconnectingInSeconds":
+                return "Reconectando em {seconds,number}s...";
+            case "connection.reconnectingNow":
+                return "Reconectando agora...";
+            case "connection.replacedApp":
+                return "Esta sess\u00e3o foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.";
+            case "connection.replacedPage":
+                return "Esta p\u00e1gina foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.";
+            case "connection.retryNow":
+                return "Tentar agora";
+            case "dialog.alertTitleError":
+                return "Algo deu errado";
+            case "dialog.alertTitleInfo":
+                return "Informa\u00e7\u00e3o";
+            case "dialog.alertTitleSuccess":
+                return "Pronto";
+            case "dialog.alertTitleWarning":
+                return "Aten\u00e7\u00e3o";
+            case "dialog.close":
+                return "OK";
+            case "dialog.confirmTitle":
+                return "Confirme";
+            case "dialog.no":
+                return "N\u00e3o";
+            case "dialog.yes":
+                return "Sim";
+            case "error.accessDenied":
+                return "Acesso negado: {reason}";
+            case "error.cart.emptyPurchase":
+                return "O carrinho precisa ter pelo menos um item para concluir a compra.";
+            case "error.cart.pricesChanged":
+                return "Os pre\u00e7os mudaram. Confira o novo total e compre de novo para confirmar.";
+            case "error.cart.productNotFound":
+                return "Produto n\u00e3o encontrado no banco de dados.";
+            case "error.cart.quantityAboveMaximum":
+                return "Um carrinho leva no m\u00e1ximo {max,number} de cada produto: a quantidade ficou nesse valor.";
+            case "error.cart.quantityAtLeastOne":
+                return "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).";
+            case "error.cart.quantityBelowOne":
+                return "Alguns produtos t\u00eam quantidade menor que um item. N\u00e3o \u00e9 poss\u00edvel comprar.";
+            case "error.cart.quantityMalformed":
+                return "O valor da quantidade est\u00e1 mal formado.";
+            case "error.cart.unavailable":
+                return "Carrinho indispon\u00edvel. Aguarde um momento e tente de novo.";
+            case "error.connection":
+                return "N\u00e3o foi poss\u00edvel falar com o servidor. Verifique sua conex\u00e3o.";
+            case "error.databaseOffline":
+                return "O banco de dados est\u00e1 fora do ar. Aguarde um momento e tente de novo.";
+            case "error.home.productNotFound":
+                return "C\u00f3digo de produto n\u00e3o encontrado.";
+            case "error.home.productRequired":
+                return "O c\u00f3digo do produto \u00e9 obrigat\u00f3rio.";
+            case "error.home.receiptNotFound":
+                return "C\u00f3digo de recibo n\u00e3o encontrado.";
+            case "error.home.receiptRequired":
+                return "O c\u00f3digo do recibo \u00e9 obrigat\u00f3rio.";
+            case "error.notANumber":
+                return "O valor informado n\u00e3o \u00e9 um n\u00famero!";
+            case "error.product.imageInvalid":
+                return "Escolha uma imagem PNG ou JPEG de at\u00e9 2 MB.";
+            case "error.product.priceMalformed":
+                return "Informe o pre\u00e7o como n\u00famero, por exemplo 19.99.";
+            case "error.signin.sessionEnded":
+                return "Sua sess\u00e3o terminou. Entre de novo para continuar.";
+            case "error.signin.tooMany":
+                return "Muitas tentativas de entrada sem sucesso. Tente mais tarde.";
+            case "error.signin.tooManySeconds":
+                return "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.";
+            case "error.signin.unrecognized":
+                return "Usu\u00e1rio ou senha n\u00e3o reconhecidos!";
+            case "error.unexpected":
+                return "Ocorreu um erro inesperado";
+            case "error.unexpectedWithCause":
+                return "Ocorreu um erro inesperado: {cause}";
+            case "format.date":
+                return "dd/MM/yyyy";
+            case "format.dateTime":
+                return "dd/MM/yyyy HH:mm";
+            case "format.dateUnavailable":
+                return "Data indispon\u00edvel";
+            case "format.decimalSeparator":
+                return ",";
+            case "format.groupSeparator":
+                return ".";
+            case "home.history":
+                return "Hist\u00f3rico";
+            case "home.historyHint":
+                return "Toque para ver os detalhes";
+            case "home.missingContent":
+                return "Falta o conte\u00fado da p\u00e1gina inicial";
+            case "home.noProducts":
+                return "Nenhum produto dispon\u00edvel";
+            case "home.products":
+                return "Produtos";
+            case "home.signOut":
+                return "Sair";
+            case "home.signOutQuestion":
+                return "Sair? Seu carrinho ser\u00e1 esvaziado.";
+            case "home.welcome":
+                return "Ol\u00e1,";
+            case "landing.intro":
+                return "Esta p\u00e1gina apresenta tecnologias de renderiza\u00e7\u00e3o voltadas ao navegador. S\u00e3o experimentos e provas de conceito que exploram abordagens diferentes para a camada de apresenta\u00e7\u00e3o remota do framework Cube MVP.";
+            case "landing.listError":
+                return "Erro ao listar os contextos de frontend.";
+            case "landing.noContexts":
+                return "Nenhum contexto de frontend dispon\u00edvel.";
+            case "landing.noDescription":
+                return "Sem descri\u00e7\u00e3o.";
+            case "landing.title":
+                return "WeDoCode \u2014 Frontends experimentais";
+            case "login.demoAccess":
+                return "Acesso de demonstra\u00e7\u00e3o:";
+            case "login.featureFastDelivery":
+                return "Entrega r\u00e1pida";
+            case "login.featureReturns":
+                return "Devolu\u00e7\u00e3o sem complica\u00e7\u00e3o";
+            case "login.featureSecureCheckout":
+                return "Pagamento seguro";
+            case "login.password":
+                return "Senha";
+            case "login.passwordPlaceholder":
+                return "Digite sua senha";
+            case "login.signIn":
+                return "Entrar";
+            case "login.signingIn":
+                return "Entrando...";
+            case "login.subtitle":
+                return "Entre com suas credenciais para continuar";
+            case "login.username":
+                return "Usu\u00e1rio";
+            case "login.usernamePlaceholder":
+                return "Digite seu usu\u00e1rio";
+            case "login.welcome":
+                return "Boas-vindas";
+            case "product.addToCart":
+                return "Adicionar ao carrinho";
+            case "product.back":
+                return "Voltar";
+            case "product.changeImage":
+                return "Trocar imagem";
+            case "product.changePrice":
+                return "Alterar pre\u00e7o";
+            case "product.changePriceQuestion":
+                return "Mudar o pre\u00e7o de {product} de {from} para {to}?";
+            case "product.imageChanged":
+                return "A imagem de {product} foi trocada.";
+            case "product.imageChecking":
+                return "Conferindo a imagem...";
+            case "product.imageReading":
+                return "Lendo a imagem...";
+            case "product.imageSaving":
+                return "Salvando a imagem...";
+            case "product.newPrice":
+                return "Novo pre\u00e7o";
+            case "product.noDescription":
+                return "Sem descri\u00e7\u00e3o.";
+            case "product.priceChanged":
+                return "O pre\u00e7o de {product} agora \u00e9 {price}.";
+            case "receipt.backToProducts":
+                return "Voltar aos produtos";
+            case "receipt.completed":
+                return "Compra conclu\u00edda com sucesso!";
+            case "receipt.date":
+                return "Data:";
+            case "receipt.download":
+                return "Baixar recibo";
+            case "receipt.fileTitle":
+                return "Recibo da compra {id,number}";
+            case "receipt.item":
+                return "ITEM";
+            case "receipt.price":
+                return "PRE\u00c7O";
+            case "receipt.quantity":
+                return "QTD.";
+            case "receipt.title":
+                return "Recibo da compra";
+            case "receipt.total":
+                return "TOTAL:";
+            case "swt.remoteWindowTitle":
+                return "{name} (Remoto)";
+            case "vaadin.accountAccess":
+                return "Acesso \u00e0 conta";
+            case "vaadin.description":
+                return "Descri\u00e7\u00e3o";
+            case "vaadin.goShopping":
+                return "Vamos \u00e0s compras!";
+            case "vaadin.nextPage":
+                return "Pr\u00f3xima p\u00e1gina";
+            case "vaadin.previousPage":
+                return "P\u00e1gina anterior";
+            case "vaadin.printReceipt":
+                return "IMPRIMA SEU RECIBO:";
+            case "vaadin.productList":
+                return "LISTA DE PRODUTOS";
+            case "vaadin.quantity":
+                return "Quantidade";
+            default:
+                return null;
+            }
+        }
     }
 
     /** The catalog's language for a tag: the exact one, else the first with the same language, else the default. */
@@ -472,9 +846,10 @@ public final class StoreMessages {
 
     /** The text of {@code key} in the language of {@code tag}, its placeholders as they are. */
     public static String text(String tag, String key) {
-        String text = TEXTS.get(language(tag)).get(key);
-        if (text == null) {
-            text = TEXTS.get(DEFAULT_LANGUAGE).get(key);
+        String language = language(tag);
+        String text = find(language, key);
+        if (text == null && !language.equals(DEFAULT_LANGUAGE)) {
+            text = find(DEFAULT_LANGUAGE, key);
         }
         return text != null ? text : key;
     }

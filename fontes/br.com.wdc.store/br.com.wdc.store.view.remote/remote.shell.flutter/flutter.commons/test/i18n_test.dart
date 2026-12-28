@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   tearDown(() => StoreI18n.init('en-US'));
 
-  test('the platform tag maps to a catalog language', () {
+  test('the platform tag maps to a catalog language', () async {
     expect(languageOf('pt-BR'), 'pt-BR');
     expect(languageOf('pt-PT'), 'pt-BR');
     expect(languageOf('pt_BR'), 'pt-BR');
@@ -15,11 +15,11 @@ void main() {
     expect(languageOf(null), defaultLanguage);
   });
 
-  test('dates follow the language patterns; prices stay in US dollars', () {
+  test('dates follow the language patterns; prices stay in US dollars', () async {
     final morning = DateTime(2026, 3, 7, 9, 5).millisecondsSinceEpoch;
     final evening = DateTime(2026, 3, 7, 21, 30).millisecondsSinceEpoch;
 
-    StoreI18n.init('en-US');
+    await StoreI18n.init('en-US');
     expect(formatDate(morning), '03/07/2026');
     expect(formatDateTime(morning), '03/07/2026 9:05 AM');
     expect(formatDateTime(evening), '03/07/2026 9:30 PM');
@@ -29,39 +29,39 @@ void main() {
     expect(formatCurrency(0.125), r'$0.13');
     expect(formatCurrency(1234.567), r'$1,234.57');
 
-    StoreI18n.init('pt-BR');
+    await StoreI18n.init('pt-BR');
     expect(formatDate(morning), '07/03/2026');
     expect(formatDateTime(evening), '07/03/2026 21:30');
     expect(formatDate(0), StoreI18n.text(MessageKeys.formatDateUnavailable));
     expect(formatCurrency(1234.5), r'$1,234.50');
   });
 
-  test('a presenter message translates from its wire map, with its args', () {
+  test('a presenter message translates from its wire map, with its args', () async {
     final wire = {
       'key': MessageKeys.errorSigninTooManySeconds,
       'args': {'seconds': '30'},
     };
-    StoreI18n.init('pt-BR');
+    await StoreI18n.init('pt-BR');
     final pt = StoreI18n.message(wire);
     expect(pt, contains('30'));
     expect(pt, isNot(contains('{seconds}')));
-    StoreI18n.init('en-US');
+    await StoreI18n.init('en-US');
     expect(StoreI18n.message(wire), 'Too many failed sign-ins. Try again in 30 s.');
     expect(StoreI18n.message(null), '');
   });
 
-  test('a number argument is grouped with the separators of each language', () {
+  test('a number argument is grouped with the separators of each language', () async {
     expect(messages.numberText('en-US', '1234567.25'), '1,234,567.25');
     expect(messages.numberText('pt-BR', '1234567.25'), '1.234.567,25');
     expect(messages.numberText('en-US', '-3'), '-3');
     expect(messages.numberText('pt-BR', '999'), '999');
-    StoreI18n.init('pt-BR');
+    await StoreI18n.init('pt-BR');
     expect(StoreI18n.text(MessageKeys.errorCartQuantityAboveMaximum, {'max': '9999'}), contains('máximo 9.999 de'));
-    StoreI18n.init('en-US');
+    await StoreI18n.init('en-US');
     expect(StoreI18n.text(MessageKeys.errorCartQuantityAboveMaximum, {'max': '9999'}), contains('at most 9,999 of'));
   });
 
-  test('date and date-time arguments follow the patterns of each language', () {
+  test('date and date-time arguments follow the patterns of each language', () async {
     expect(messages.dateText('en-US', '2026-12-18'), '12/18/2026');
     expect(messages.dateText('pt-BR', '2026-12-18'), '18/12/2026');
 
@@ -76,20 +76,20 @@ void main() {
         '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}');
   });
 
-  test('a value that does not read as its type shows as it is', () {
+  test('a value that does not read as its type shows as it is', () async {
     expect(messages.numberText('en-US', '12a'), '12a');
     expect(messages.numberText('en-US', '1e3'), '1e3');
     expect(messages.dateText('en-US', '2026-02-30'), '2026-02-30');
     expect(messages.dateText('en-US', '18/12/2026'), '18/12/2026');
     expect(messages.dateTimeText('en-US', '2026-12-18 13:40'), '2026-12-18 13:40');
-    StoreI18n.init('en-US');
+    await StoreI18n.init('en-US');
     expect(StoreI18n.message({
       'key': MessageKeys.errorSigninTooManySeconds,
       'args': {'seconds': 'soon'},
     }), 'Too many failed sign-ins. Try again in soon s.');
   });
 
-  test('a nested message is shown in the same language', () {
+  test('a nested message is shown in the same language', () async {
     final wire = {
       'key': MessageKeys.errorUnexpectedWithCause,
       'args': {
@@ -99,16 +99,16 @@ void main() {
         },
       },
     };
-    StoreI18n.init('en-US');
+    await StoreI18n.init('en-US');
     expect(StoreI18n.message(wire), 'An unexpected error occurred: Too many failed sign-ins. Try again in 1,500 s.');
-    StoreI18n.init('pt-BR');
+    await StoreI18n.init('pt-BR');
     expect(StoreI18n.message(wire),
         'Ocorreu um erro inesperado: Muitas tentativas de entrada sem sucesso. Tente de novo em 1.500 s.');
     expect(StoreI18n.message({'key': MessageKeys.errorAccessDenied, 'args': {'reason': null}}), 'Acesso negado: ');
   });
 
   testWidgets('a status banner draws the error tokens and the translated OK', (tester) async {
-    StoreI18n.init('pt-BR');
+    await StoreI18n.init('pt-BR');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: StatusBanner(message: 'x', onDismiss: () {})),
     ));

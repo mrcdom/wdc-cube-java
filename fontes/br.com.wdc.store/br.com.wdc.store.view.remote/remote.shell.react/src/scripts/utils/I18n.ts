@@ -4,6 +4,7 @@ import {
   type MessageArg,
   type MessageKey,
   languageOf,
+  loadLanguage,
   text,
   translate,
 } from "@root/generated/messages"
@@ -11,6 +12,9 @@ import type { Message as WireMessage } from "@root/generated/contract/br/com/wdc
 
 /** The language of the shell, taken once from the browser at startup. */
 export const LANGUAGE: Language = languageOf(typeof navigator !== "undefined" ? navigator.language : undefined)
+
+/** Settles once the texts of the shell's language are here: the shell draws after it. */
+export const LANGUAGE_LOADED: Promise<void> = loadLanguage(LANGUAGE)
 
 /** The text of a catalog key in the shell's language, each placeholder replaced by its argument, formatted by its type. */
 export function t(key: MessageKey, args?: Record<string, MessageArg>): string {

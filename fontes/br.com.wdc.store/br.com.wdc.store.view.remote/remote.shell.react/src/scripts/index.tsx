@@ -5,7 +5,7 @@ import clsx from "clsx"
 import bridge, { BrowserEmitter } from "./bridge"
 import { Theme } from "./swc"
 import GlobalSel from "./global-sel"
-import { LANGUAGE, t } from "./utils/I18n"
+import { LANGUAGE, LANGUAGE_LOADED, t } from "./utils/I18n"
 
 import BrowserView from "./views/browser/BrowserView"
 import SlotView, { SLOT_VIEW_ID } from "./views/SlotView"
@@ -35,12 +35,6 @@ import { AlertEmitter } from "./generated/contract/br/com/wdc/framework/cube/Ale
 
 document.documentElement.lang = LANGUAGE
 
-bridge.configure("~rr:", {
-  outdatedMessage: t("connection.outdatedPage"),
-  takenOverMessage: t("connection.replacedPage"),
-  insecureMessage: t("connection.insecurePage"),
-})
-
 bridge.register(BrowserEmitter, BrowserView)
 bridge.register(SLOT_VIEW_ID, SlotView)
 bridge.register(RootEmitter, RootView)
@@ -55,8 +49,17 @@ bridge.register(PurchasesPanelEmitter, PurchasesPanel)
 bridge.register(ConfirmEmitter, ConfirmView)
 bridge.register(AlertEmitter, AlertView)
 
-const domContainer = document.querySelector("#root") as HTMLElement | null
-if (domContainer) {
+// the shell's language first: its texts are in a file of their own
+LANGUAGE_LOADED.then(start)
+
+function start() {
+  bridge.configure("~rr:", {
+    outdatedMessage: t("connection.outdatedPage"),
+    takenOverMessage: t("connection.replacedPage"),
+    insecureMessage: t("connection.insecurePage"),
+  })
+  const domContainer = document.querySelector("#root") as HTMLElement | null
+  if (!domContainer) return
   domContainer.style.height = "100%"
   const root = ReactDOM.createRoot(domContainer)
   root.render(

@@ -2,6 +2,7 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 import '../utils/format_utils.dart' show formatDatePattern;
+import 'messages_pt_br.dart' deferred as pt_br;
 
 /// The languages of the catalog, the default first.
 const List<String> languages = ['en-US', 'pt-BR'];
@@ -151,8 +152,8 @@ abstract final class MessageKeys {
   static const String vaadinQuantity = 'vaadin.quantity';
 }
 
-const Map<String, Map<String, String>> _texts = {
-  'en-US': {
+final Map<String, Map<String, String>> _texts = {
+  'en-US': const {
     'alert.ok': 'OK',
     'alert.title': 'Warning!',
     'apiError.api.forbidden': 'You may not do this.',
@@ -293,148 +294,21 @@ const Map<String, Map<String, String>> _texts = {
     'vaadin.productList': 'PRODUCT LIST',
     'vaadin.quantity': 'Quantity',
   },
-  'pt-BR': {
-    'alert.ok': 'OK',
-    'alert.title': 'Atenção!',
-    'apiError.api.forbidden': 'Você não tem permissão para isso.',
-    'apiError.api.inProgress': 'Esta requisição ainda está sendo executada. Tente de novo em um instante.',
-    'apiError.api.internal': 'Algo deu errado no servidor.',
-    'apiError.api.invalidInput': 'A requisição tem um valor inválido.',
-    'apiError.api.methodNotAllowed': 'O servidor não atende esta requisição desta forma.',
-    'apiError.api.notFound': 'O servidor não conhece esta requisição.',
-    'apiError.api.sessionExpired': 'Sua sessão terminou. Entre de novo para continuar.',
-    'apiError.api.tooManyRequests': 'Muitas requisições. Aguarde um instante e tente de novo.',
-    'apiError.api.unavailable': 'O serviço está indisponível agora. Tente de novo em instantes.',
-    'apiError.product.invalidImage': 'A imagem deve ser um PNG ou um JPEG de até 2 MB.',
-    'apiError.product.invalidPrice': 'O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.',
-    'apiError.product.notFound': 'Este produto não existe.',
-    'apiError.purchase.invalidItem': 'Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.',
-    'apiError.purchase.notFound': 'Esta compra não foi encontrada.',
-    'apiError.purchase.productNotFound': 'Um produto da compra não existe.',
-    'apiError.session.invalidCredentials': 'O usuário ou a senha está errado.',
-    'app.byWedocode': 'Por WeDoCode',
-    'app.name': 'WDC Store',
-    'app.store': 'Loja',
-    'app.tagline': 'Sua loja online de confiança.',
-    'cart.checkout': 'Finalizar compra',
-    'cart.continueShopping': 'Continuar comprando',
-    'cart.empty': 'Seu carrinho está vazio',
-    'cart.emptyHint': 'Adicione produtos para começar',
-    'cart.quantity': 'Qtd.:',
-    'cart.remove': 'Remover',
-    'cart.removeQuestion': 'Remover {product} do carrinho?',
-    'cart.subtitle': 'Os produtos que você escolheu',
-    'cart.title': 'Carrinho',
-    'cart.total': 'Total:',
-    'cart.viewProducts': 'Ver produtos',
-    'cn1.connecting': 'Conectando ao servidor...',
-    'cn1.connectionLost': 'Conexão perdida. Reconectando...',
-    'cn1.renderError': 'Erro ao exibir a tela.',
-    'connection.insecurePage': 'Esta página precisa de uma conexão segura (HTTPS) para funcionar.',
-    'connection.notConnected': 'Sem conexão.',
-    'connection.outdatedApp': 'Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.',
-    'connection.outdatedPage': 'Esta página está desatualizada. Recarregue-a para continuar.',
-    'connection.reconnectingInMinutes': 'Reconectando em {minutes,number}min {seconds,number}s...',
-    'connection.reconnectingInSeconds': 'Reconectando em {seconds,number}s...',
-    'connection.reconnectingNow': 'Reconectando agora...',
-    'connection.replacedApp': 'Esta sessão foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.',
-    'connection.replacedPage': 'Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.',
-    'connection.retryNow': 'Tentar agora',
-    'dialog.alertTitleError': 'Algo deu errado',
-    'dialog.alertTitleInfo': 'Informação',
-    'dialog.alertTitleSuccess': 'Pronto',
-    'dialog.alertTitleWarning': 'Atenção',
-    'dialog.close': 'OK',
-    'dialog.confirmTitle': 'Confirme',
-    'dialog.no': 'Não',
-    'dialog.yes': 'Sim',
-    'error.accessDenied': 'Acesso negado: {reason}',
-    'error.cart.emptyPurchase': 'O carrinho precisa ter pelo menos um item para concluir a compra.',
-    'error.cart.pricesChanged': 'Os preços mudaram. Confira o novo total e compre de novo para confirmar.',
-    'error.cart.productNotFound': 'Produto não encontrado no banco de dados.',
-    'error.cart.quantityAboveMaximum': 'Um carrinho leva no máximo {max,number} de cada produto: a quantidade ficou nesse valor.',
-    'error.cart.quantityAtLeastOne': 'A quantidade de itens no carrinho deve ser de pelo menos 1 (um).',
-    'error.cart.quantityBelowOne': 'Alguns produtos têm quantidade menor que um item. Não é possível comprar.',
-    'error.cart.quantityMalformed': 'O valor da quantidade está mal formado.',
-    'error.cart.unavailable': 'Carrinho indisponível. Aguarde um momento e tente de novo.',
-    'error.connection': 'Não foi possível falar com o servidor. Verifique sua conexão.',
-    'error.databaseOffline': 'O banco de dados está fora do ar. Aguarde um momento e tente de novo.',
-    'error.home.productNotFound': 'Código de produto não encontrado.',
-    'error.home.productRequired': 'O código do produto é obrigatório.',
-    'error.home.receiptNotFound': 'Código de recibo não encontrado.',
-    'error.home.receiptRequired': 'O código do recibo é obrigatório.',
-    'error.notANumber': 'O valor informado não é um número!',
-    'error.product.imageInvalid': 'Escolha uma imagem PNG ou JPEG de até 2 MB.',
-    'error.product.priceMalformed': 'Informe o preço como número, por exemplo 19.99.',
-    'error.signin.sessionEnded': 'Sua sessão terminou. Entre de novo para continuar.',
-    'error.signin.tooMany': 'Muitas tentativas de entrada sem sucesso. Tente mais tarde.',
-    'error.signin.tooManySeconds': 'Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.',
-    'error.signin.unrecognized': 'Usuário ou senha não reconhecidos!',
-    'error.unexpected': 'Ocorreu um erro inesperado',
-    'error.unexpectedWithCause': 'Ocorreu um erro inesperado: {cause}',
-    'format.date': 'dd/MM/yyyy',
-    'format.dateTime': 'dd/MM/yyyy HH:mm',
-    'format.dateUnavailable': 'Data indisponível',
-    'format.decimalSeparator': ',',
-    'format.groupSeparator': '.',
-    'home.history': 'Histórico',
-    'home.historyHint': 'Toque para ver os detalhes',
-    'home.missingContent': 'Falta o conteúdo da página inicial',
-    'home.noProducts': 'Nenhum produto disponível',
-    'home.products': 'Produtos',
-    'home.signOut': 'Sair',
-    'home.signOutQuestion': 'Sair? Seu carrinho será esvaziado.',
-    'home.welcome': 'Olá,',
-    'landing.intro': 'Esta página apresenta tecnologias de renderização voltadas ao navegador. São experimentos e provas de conceito que exploram abordagens diferentes para a camada de apresentação remota do framework Cube MVP.',
-    'landing.listError': 'Erro ao listar os contextos de frontend.',
-    'landing.noContexts': 'Nenhum contexto de frontend disponível.',
-    'landing.noDescription': 'Sem descrição.',
-    'landing.title': 'WeDoCode — Frontends experimentais',
-    'login.demoAccess': 'Acesso de demonstração:',
-    'login.featureFastDelivery': 'Entrega rápida',
-    'login.featureReturns': 'Devolução sem complicação',
-    'login.featureSecureCheckout': 'Pagamento seguro',
-    'login.password': 'Senha',
-    'login.passwordPlaceholder': 'Digite sua senha',
-    'login.signIn': 'Entrar',
-    'login.signingIn': 'Entrando...',
-    'login.subtitle': 'Entre com suas credenciais para continuar',
-    'login.username': 'Usuário',
-    'login.usernamePlaceholder': 'Digite seu usuário',
-    'login.welcome': 'Boas-vindas',
-    'product.addToCart': 'Adicionar ao carrinho',
-    'product.back': 'Voltar',
-    'product.changeImage': 'Trocar imagem',
-    'product.changePrice': 'Alterar preço',
-    'product.changePriceQuestion': 'Mudar o preço de {product} de {from} para {to}?',
-    'product.imageChanged': 'A imagem de {product} foi trocada.',
-    'product.imageChecking': 'Conferindo a imagem...',
-    'product.imageReading': 'Lendo a imagem...',
-    'product.imageSaving': 'Salvando a imagem...',
-    'product.newPrice': 'Novo preço',
-    'product.noDescription': 'Sem descrição.',
-    'product.priceChanged': 'O preço de {product} agora é {price}.',
-    'receipt.backToProducts': 'Voltar aos produtos',
-    'receipt.completed': 'Compra concluída com sucesso!',
-    'receipt.date': 'Data:',
-    'receipt.download': 'Baixar recibo',
-    'receipt.fileTitle': 'Recibo da compra {id,number}',
-    'receipt.item': 'ITEM',
-    'receipt.price': 'PREÇO',
-    'receipt.quantity': 'QTD.',
-    'receipt.title': 'Recibo da compra',
-    'receipt.total': 'TOTAL:',
-    'swt.remoteWindowTitle': '{name} (Remoto)',
-    'vaadin.accountAccess': 'Acesso à conta',
-    'vaadin.description': 'Descrição',
-    'vaadin.goShopping': 'Vamos às compras!',
-    'vaadin.nextPage': 'Próxima página',
-    'vaadin.previousPage': 'Página anterior',
-    'vaadin.printReceipt': 'IMPRIMA SEU RECIBO:',
-    'vaadin.productList': 'LISTA DE PRODUTOS',
-    'vaadin.quantity': 'Quantidade',
-  },
 };
+
+/// Loads the texts of a language, once: until they come, its keys show in the default language. A client
+/// loads its language before it draws.
+Future<void> loadLanguage(String language) async {
+  if (_texts.containsKey(language)) return;
+  switch (language) {
+    case 'pt-BR':
+      await pt_br.loadLibrary();
+      _texts[language] = pt_br.texts;
+  }
+}
+
+/// Whether the texts of a language are here.
+bool isLoaded(String language) => _texts.containsKey(language);
 
 /// The catalog's language for a tag: the exact one, else the first with the same language, else the default.
 String languageOf(String? tag) {
