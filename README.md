@@ -43,43 +43,45 @@ In the remote frontends, each scope goes to the client over a WebSocket, first w
 
 ## Architecture Overview
 
+The presentation (presenters, scopes, navigation) is plain Java, and it runs where the application needs it: in the server's process, with views that draw remotely or in the same process, or on the client, reaching the server through the actions.
+
 ```mermaid
-graph TD
-    subgraph Views["View Layer"]
-        R["React 19 + Spectrum WC<br/><small>Browser / WebSocket</small>"]
-        FL["Flutter 3 + Material<br/><small>iOS / Android / Desktop / Web<br/>WebSocket</small>"]
-        V["Vaadin 25 + Lumo<br/><small>Browser / Server Push</small>"]
-        SW["Eclipse SWT<br/><small>Native Desktop / macOS</small>"]
-        TVM["TeaVM + Tauri<br/><small>Web / Desktop / Android / iOS</small>"]
+graph LR
+    subgraph Client["Client process (browser, device)"]
+        RV["Remote view<br/><small>any UI that speaks the scope protocol:<br/>a web SPA, a mobile or desktop app</small>"]
+        CP["Presentation on the client<br/><small>the same presenters, compiled for it,<br/>and a view of its own</small>"]
     end
 
-    subgraph Core["Shared Layers"]
-        P["Presentation<br/><small>Presenters + Scopes + Navigation</small>"]
-        SEC["Actions · RBAC<br/><small>SCRAM + JWT + authorization per action</small>"]
-        PER["Persistence<br/><small>Repositories + jOOQ (type-safe SQL)</small>"]
-        DOM["Domain<br/><small>Models + Contracts + Config</small>"]
-        DB[("Relational database<br/><small>through jOOQ</small>")]
+    subgraph Java["Java process (server or desktop)"]
+        LV["Local view<br/><small>a server-side web UI<br/>or a desktop toolkit</small>"]
+        P["Presentation<br/><small>presenters · scopes · navigation</small>"]
+        A["Actions<br/><small>contract · authorization per action</small>"]
+        D["Domain + persistence<br/><small>repositories · criteria · transactions</small>"]
+        DB[("Relational database")]
     end
 
-    R --> P
-    FL --> P
-    V --> P
-    SW --> P
-    TVM --> P
-    P --> SEC --> PER --> DOM --> DB
+    RV <-->|"scopes and events<br/>(WebSocket)"| P
+    LV <-->|"in memory"| P
+    P -->|"in the process"| A
+    CP -->|"REST"| A
+    A --> D --> DB
 ```
 
-| Frontend | Technology | Transport | Module |
-|----------|-----------|------------|--------|
-| **Web (SPA)** | React 19 + TypeScript + Spectrum Web Components | WebSocket (JSON delta) | `view.remote` |
-| **Mobile/Desktop/Web** | Flutter 3 + Material Design | WebSocket (JSON delta) | `view.remote` |
-| **Web (SSR)** | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
-| **Native Desktop** | Eclipse SWT 3.136.0 | Direct, in memory | `view.swt` |
-| **Multiplatform (TeaVM)** | TeaVM 0.17 + Tauri 2 + Spectrum Web Components | REST (the actions, `HttpActionRunner`) | `view.teavm` |
+The views never reach the server themselves: they read a scope and fire its events. Whichever box they sit in, the presenters run the same actions, and each action's implementation decides who may do it.
+
+The Store shows each shape with technologies of its own:
+
+| Shape | The Store's frontend | Transport | Module |
+|-------|----------------------|-----------|--------|
+| Remote view | React 19 + TypeScript + Spectrum Web Components (web SPA) | WebSocket (JSON delta) | `view.remote` |
+| Remote view | Flutter 3 + Material (mobile, desktop, web) | WebSocket (JSON delta) | `view.remote` |
+| Local view, server-side web | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
+| Local view, desktop | Eclipse SWT 3.136.0 | Direct, in memory | `view.swt` |
+| Presentation on the client | TeaVM 0.17 + Tauri 2 + Spectrum Web Components (web, desktop, Android, iOS) | REST (the actions, `HttpActionRunner`) | `view.teavm` |
 
 **Key features:**
 
-- **View independence** — the same Presenters/Scopes feed React (web), Flutter (mobile/desktop/web), Vaadin (server-side web), SWT (native desktop) and TeaVM (web/desktop/Android/iOS)
+- **View independence** — the same presenters and scopes feed every view; the Store draws them with five technologies (table above)
 - **No DI frameworks** — injection via `AtomicReference<T> BEAN` (static service locator); services receive their dependencies in the constructor
 - **Virtual Threads** (Java 21+) — WebSocket connections with minimal memory consumption
 - **RBAC security** — SCRAM-SHA-256 sign-in with JWT, failed sign-ins slowed down per account, roles (ADMIN, CUSTOMER, MANAGER) checked by each action's implementation, wherever its presenter runs
