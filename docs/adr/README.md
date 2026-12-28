@@ -126,5 +126,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0118](0118-a-socket-proves-its-session-in-the-handshake-and-the-host-guards-the-upgrade.md) | A socket proves its session in the handshake, and the host guards the upgrade | Accepted |
 | [0119](0119-an-action-lists-its-members-from-what-it-is-to-how-it-travels.md) | An action lists its members from what it is to how it travels | Accepted |
 | [0120](0120-an-implementations-shared-code-has-one-role-per-class-grouped-by-a-prefix.md) | An implementation's shared code has one role per class, grouped by a prefix | Accepted |
+| [0121](0121-a-page-takes-no-event-while-its-connection-is-down.md) | A page takes no event while its connection is down | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

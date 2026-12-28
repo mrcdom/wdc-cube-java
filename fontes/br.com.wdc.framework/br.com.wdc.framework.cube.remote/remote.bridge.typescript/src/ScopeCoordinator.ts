@@ -105,6 +105,11 @@ export class ScopeCoordinator {
    * the page was opened at) instead of adding one.
    */
   firstAddressDue = true
+  /**
+   * Whether the browser's address changed while the page was not connected (a Back or Forward): the host was told
+   * nothing, and the next address it gives takes the place of the entry the browser is at, so the two agree again.
+   */
+  addressMovedWhileDown = false
 
   readonly dataSecurity: DataSecurity
   readonly contextExchanger: FlushRequestContext
@@ -246,9 +251,15 @@ export class ScopeCoordinator {
         }
         const hash = globalThis.location.hash
         const newPath = hash && hash.length > 1 ? hash.substring(1) : "/"
-        if (this.path !== newPath) {
-          this.onHistoryChange(newPath)
+        if (this.path === newPath) {
+          return
         }
+        if (this.contextExchanger.down) {
+          // not connected: the Back goes nowhere, and the host's address, once it answers, takes the entry back
+          this.addressMovedWhileDown = true
+          return
+        }
+        this.onHistoryChange(newPath)
       }
       globalThis.addEventListener("popstate", this.popStateHandler)
 
@@ -301,26 +312,40 @@ export class ScopeCoordinator {
     }
   }
 
-  submit(vsid: string, eventId: number) {
+  /**
+   * Sends a view's event, with the form fields set since the last one. Refused while the page is not connected (from a
+   * drop until a handshake is answered): no request is made, nothing waits for the connection, and the fields set for
+   * it are dropped, so nothing the user did meanwhile runs later; the page shows the connection's state from the
+   * browser's scope (`error`). The bridge's own requests (the start, the keep-alive) are not refused. Whether it went.
+   */
+  submit(vsid: string, eventId: number): boolean {
     if (this.contextExchanger.outdated) {
       if (vsid === BROWSER_VSID && eventId === ON_ALERT_OK) {
         this.reloadPage()
       }
-      return
+      return false
     }
-    const oldFormMap = this.formMap
-    this.formMap = {}
     const silent = vsid === BROWSER_VSID
-    this.contextExchanger.submit(oldFormMap, vsid, eventId, silent)
+    return this.send(vsid, eventId, silent)
   }
 
-  submitSilent(vsid: string, eventId: number) {
+  /** As {@link submit}, without the page's activity indicator. Whether it went. */
+  submitSilent(vsid: string, eventId: number): boolean {
     if (this.contextExchanger.outdated) {
-      return
+      return false
     }
+    return this.send(vsid, eventId, true)
+  }
+
+  private send(vsid: string, eventId: number, silent: boolean): boolean {
+    const own = vsid === BROWSER_VSID && (eventId === ON_START || eventId === ON_KEEP_ALIVE)
     const oldFormMap = this.formMap
     this.formMap = {}
-    this.contextExchanger.submit(oldFormMap, vsid, eventId, true)
+    if (this.contextExchanger.down && !own) {
+      return false
+    }
+    this.contextExchanger.submit(oldFormMap, vsid, eventId, silent)
+    return true
   }
 
   /** A value that goes out ciphered with the key of the connection it goes on (a password). */
@@ -328,7 +353,11 @@ export class ScopeCoordinator {
     this.setFormField(vsid, fieldName, new SecretValue(fieldValue))
   }
 
+  /** Sets a form field for the next event; while the page is not connected, none is kept (see {@link submit}). */
   setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
+    if (this.contextExchanger.down) {
+      return
+    }
     let formData = this.formMap[vsid] as Record<string, unknown>
     if (!formData) {
       formData = {}

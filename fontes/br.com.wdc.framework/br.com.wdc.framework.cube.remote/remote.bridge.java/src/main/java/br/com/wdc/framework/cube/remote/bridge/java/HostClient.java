@@ -306,12 +306,13 @@ public final class HostClient implements AutoCloseable {
      * One it did not sign is refused, and the host stays where it is. To go somewhere new, fire the action that goes
      * there, as a user's click does.
      *
-     * @return the host's answer
+     * @return the host's answer; {@code null} when the page stopped or is not connected (from a drop until a
+     *         handshake is answered), and the history did not move
      */
     public HostResponse navigate(String path) throws InterruptedException, TimeoutException {
         long reqId = session.navigate(path);
         LOG.debug("history -> requestId={}, path={}", reqId, path);
-        return awaitResponseFor(reqId);
+        return reqId < 0 ? null : awaitResponseFor(reqId);
     }
 
     /** The last address the host sent, signed: where its history is; {@code null} before the first. */
@@ -371,7 +372,7 @@ public final class HostClient implements AutoCloseable {
      * @param eventCode   the numeric event code defined on the presenter
      * @param formData    field values for the event (may be empty); a {@link SecretValue} goes ciphered
      * @return the requestId used for this submission (use with {@link #awaitResponseFor}); {@code -1} when the page
-     *         stopped and nothing went out
+     *         stopped or is not connected (from a drop until a handshake is answered), and nothing went out
      */
     public long submit(String instanceId, int eventCode, Map<String, Object> formData) {
         long reqId = session.submit(instanceId, eventCode, formData);

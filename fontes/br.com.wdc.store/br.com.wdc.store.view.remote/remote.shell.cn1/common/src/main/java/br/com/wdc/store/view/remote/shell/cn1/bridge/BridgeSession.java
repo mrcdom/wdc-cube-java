@@ -154,6 +154,12 @@ public final class BridgeSession {
     /** Whether the handshake went out on the current connection, and whether the host answered it (EDT). */
     private boolean helloSent;
     private boolean helloAnswered;
+    /**
+     * Whether the page is not connected (EDT): from the moment its connection drops until a handshake is answered.
+     * Meanwhile the page takes no event of its views: nothing the user did then runs later. A page that never connected
+     * yet is not down: its start waits for the first connection.
+     */
+    private boolean down;
     /** Whether the next message goes with the client storage: the first after an answered handshake (EDT). */
     private boolean storageDue;
     /** The language and time zone the last message told on this connection, as {@code language|timeZone}. */
@@ -288,6 +294,7 @@ public final class BridgeSession {
             return;
         }
         ws = null; // first: from here on, what is submitted waits for the next connection
+        down = true;
         crypto = null;
         handshake = null;
         helloSent = false;
@@ -383,6 +390,7 @@ public final class BridgeSession {
         long requestId = resp.get("requestId") instanceof Number ? ((Number) resp.get("requestId")).longValue() : -1;
         if (helloSent && !helloAnswered) {
             helloAnswered = true;
+            down = false;
             reloadedForSession = false;
             queue.handshakeAnswered(requestId);
             startPinging();
@@ -736,14 +744,30 @@ public final class BridgeSession {
 
     /**
      * Submits an event to the server (on the EDT): it waits in the queue until a connection takes it, and until the host
-     * says it ran it.
+     * says it ran it. Refused while the page is not connected (from a drop until a handshake is answered): nothing is
+     * queued, so nothing the user did meanwhile runs later; the page's own requests (its start, the keep-alive) are not
+     * refused.
+     *
+     * @return whether it went
      */
-    public void submit(String vsid, int eventCode, Map<String, Object> form) {
+    public boolean submit(String vsid, int eventCode, Map<String, Object> form) {
         if (outdated) {
-            return;
+            return false;
+        }
+        if (!takes(down, vsid, eventCode)) {
+            return false;
         }
         queue.add(vsid, eventCode, form);
         flush(ws);
+        return true;
+    }
+
+    /**
+     * Whether the page takes an event: always while connected; while not connected, only its own requests (its start,
+     * the keep-alive), never one of a view's.
+     */
+    static boolean takes(boolean down, String vsid, int eventCode) {
+        return !down || BROWSER_VSID.equals(vsid) && (eventCode == START || eventCode == KEEP_ALIVE);
     }
 
     /** Sends a message on {@code w}, its secrets ciphered with {@code key}; {@code false} when it did not go out. */

@@ -146,6 +146,12 @@ final class HostClientSession {
     private Long historyRequestId;
     /** Whether the host answered a handshake of this page, on any of its sockets. */
     private boolean pageAnswered;
+    /**
+     * Whether the page is not connected: from the moment its socket drops until a handshake is answered. Meanwhile
+     * the page takes no event of its views, and no Back: nothing the user did then runs later. A page that never
+     * connected yet is not down: its start waits for the first connection.
+     */
+    private boolean down;
     /** Whether the page stopped: nothing more goes out. */
     private volatile boolean outdated;
     private volatile boolean closed;
@@ -209,6 +215,7 @@ final class HostClientSession {
             lastProcessedId = -1;
             historyRequestId = null;
             pageAnswered = false;
+            down = false;
             outdated = false;
             uri = null;
             id = null;
@@ -368,6 +375,7 @@ final class HostClientSession {
     private void disconnected() {
         drawHeld();
         dropSocket();
+        down = true;
         if (outdated || closed) {
             return;
         }
@@ -483,6 +491,7 @@ final class HostClientSession {
         if (answersHello) {
             helloAnswered = true;
             pageAnswered = true;
+            down = false;
             config.sessionStore()
                     .remove(RELOADED_KEY);
             startKeepAlive();
@@ -535,16 +544,22 @@ final class HostClientSession {
         }
     }
 
+    /** Sets a form field for the next event; while the page is not connected, none is kept. */
     private void setFormFieldLocked(String vsid, String name, Object value) {
+        if (down) {
+            return;
+        }
         formMap.computeIfAbsent(vsid, any -> new LinkedHashMap<>())
                 .put(name, value);
     }
 
     /**
      * Queues the event {@code <vsid>:<code>} with what the user typed since the last one ({@code form} joins it) and
-     * sends what the socket allows.
+     * sends what the socket allows. Refused while the page is not connected (from a drop until a handshake is
+     * answered): no request is made, and what was typed for it is dropped, so nothing the user did meanwhile runs
+     * later. The page's own requests (its start, the keep-alive) are not refused.
      *
-     * @return the request's id; {@code -1} when the page stopped and nothing goes out
+     * @return the request's id; {@code -1} when the page stopped or is not connected, and nothing goes out
      */
     long submit(String vsid, int code, Map<String, Object> form) {
         synchronized (lock) {
@@ -552,9 +567,15 @@ final class HostClientSession {
         }
     }
 
-    /** Moves the history to {@code path} (the browser's event {@code -2}); its answer gives the entry it is at. */
+    /**
+     * Moves the history to {@code path} (the browser's event {@code -2}); its answer gives the entry it is at. Refused
+     * while the page is not connected: the page stays at the host's address.
+     */
     long navigate(String path) {
         synchronized (lock) {
+            if (down) {
+                return -1;
+            }
             this.path = path;
             setFormFieldLocked(BROWSER_VSID, "p.path", path);
             long requestId = submitLocked(BROWSER_VSID, HISTORY, null);
@@ -571,6 +592,10 @@ final class HostClientSession {
             if (outdated && !closed && BROWSER_VSID.equals(vsid) && code == ALERT_OK) {
                 reload();
             }
+            return -1;
+        }
+        if (down && !(BROWSER_VSID.equals(vsid) && (code == START || code == KEEP_ALIVE))) {
+            formMap = new LinkedHashMap<>();
             return -1;
         }
         if (form != null && !form.isEmpty()) {

@@ -52,6 +52,12 @@ export class FlushRequestContext {
   private pageAnswered = false
   /** The request of the last Back or Forward whose answer has not been drawn; `null` when none waits. */
   historyRequestId: number | null = null
+  /**
+   * Whether the page is not connected: from the moment its socket drops until a handshake is answered. Meanwhile the
+   * page takes no event of its views (see `ScopeCoordinator.submit`). A page that never connected yet is not down: its
+   * start waits for the first connection.
+   */
+  down = false
   requestMap = new Map<number, FormMapType>()
   lastSentRequestId = -1
   requestCount = 0
@@ -276,6 +282,7 @@ export class FlushRequestContext {
       this.socket = null
       this.handshaking = false
       this.firstMessageDue = false
+      this.down = true
       app.isConnected = false
       // what is held came on this connection, which the host counts as delivered: it is applied, its storage and
       // its answered requests included (§15.3: a reattached session then sends every scope whole again)
@@ -352,6 +359,7 @@ export class FlushRequestContext {
         this.socket = null
         this.handshaking = false
         this.firstMessageDue = false
+        this.down = true
         app.isConnected = false
         this.releaseHeldLater(this.held)
         this.stopKeepAliveChecks()
@@ -397,6 +405,7 @@ export class FlushRequestContext {
     }
     app.sessionAccepted()
     this.handshaking = false
+    this.down = false
     this.pageAnswered = true
 
     const answered = answer.requestId
@@ -559,13 +568,20 @@ export class FlushRequestContext {
       // of a step after the one that made its entry (an action's progress, and then its answer): one entry per step
       // and so does an address the application said replaces the entry, and the entries before it under the places it
       // names, which goes back to the entry before them when it is that address (a dialog opened from a list and closed)
+      // and the host's address after a Back or Forward made while the page was not connected, which the host never saw
       const asked =
         response.uriReplace === true && back === null ? new Set<string>(response.uriReplaceUnder ?? []) : null
-      const replace = asked !== null || back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
+      const replace =
+        asked !== null ||
+        back !== null ||
+        app.firstAddressDue ||
+        app.addressMovedWhileDown ||
+        (step !== undefined && this.stepAddressShown)
       if (showAddress(response.uri, replace, asked) && step !== undefined) {
         this.stepAddressShown = true
       }
       app.firstAddressDue = false
+      app.addressMovedWhileDown = false
       this.historyRequestId = null
     }
     if (step === "ends") {
