@@ -2,13 +2,11 @@
  * CSS selectors of the dialog module (confirmations and alerts).
  * Imported by the dialog views — do not reference dialog.scss directly from the views.
  */
-import GlobalSel from "@root/global-sel"
+import { moduleSel } from "@root/global-sel"
 
 import "./dialog.scss"
 
-const DialogSel = {
-  ...GlobalSel,
-
+const DialogSel = moduleSel({
   // :: Frame
 
   backdrop: "wdc-dialog__backdrop",
@@ -27,6 +25,6 @@ const DialogSel = {
   success: "wdc-dialog--success",
   warning: "wdc-dialog--warning",
   error: "wdc-dialog--error",
-} as const
+})
 
 export default DialogSel

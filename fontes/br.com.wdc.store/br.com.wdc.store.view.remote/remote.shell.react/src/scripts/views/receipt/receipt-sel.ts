@@ -2,13 +2,11 @@
  * CSS selectors of the receipt module.
  * Imported by ReceiptView.tsx — do not reference receipt.scss directly from the views.
  */
-import GlobalSel from "@root/global-sel"
+import { moduleSel } from "@root/global-sel"
 
 import "./receipt.scss"
 
-const ReceiptSel = {
-  ...GlobalSel,
-
+const ReceiptSel = moduleSel({
   // :: Receipt
 
   headerTitle: "wdc-receipt__header-title",
@@ -28,7 +26,6 @@ const ReceiptSel = {
   totalLabel: "wdc-receipt__total-label",
   totalValue: "wdc-receipt__total-value",
   buttonsRow: "wdc-receipt__buttons-row",
-  backBtn: "wdc-receipt__back-btn",
-} as const
+})
 
 export default ReceiptSel

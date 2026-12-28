@@ -474,7 +474,9 @@ format):
 ```
 
 The React stylesheet of the product page reads them from the generated Sass file:
-`@use "../../../scss/generated/tokens" as *;`, then `$color-surface-muted`.
+`@use "../../../scss/generated/tokens" as *;`, then `$color-surface-muted`. The view never writes a class in a
+string: it takes each one from the module's sel, `product-sel.ts`, which loads `product.scss` and adds its classes to
+the page's (`moduleSel`, ADR 0122), so `className={Sel.descText}` is checked by the compiler.
 
 **What you write:** new keys in every language of the catalog; tokens in `tokens.json`.
 

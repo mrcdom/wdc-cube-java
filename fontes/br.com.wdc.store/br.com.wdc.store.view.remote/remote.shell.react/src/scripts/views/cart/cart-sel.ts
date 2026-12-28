@@ -2,13 +2,11 @@
  * CSS selectors of the cart module.
  * Imported by CartView.tsx — do not reference cart.scss directly from the views.
  */
-import GlobalSel from "@root/global-sel"
+import { moduleSel } from "@root/global-sel"
 
 import "./cart.scss"
 
-const CartSel = {
-  ...GlobalSel,
-
+const CartSel = moduleSel({
   // :: Empty state
 
   emptyIconBox: "wdc-cart__empty-icon-box",
@@ -32,6 +30,6 @@ const CartSel = {
   stepperValue: "wdc-cart__stepper-value",
   itemSubtotal: "wdc-cart__item-subtotal",
   removeIcon: "wdc-cart__remove-icon",
-} as const
+})
 
 export default CartSel

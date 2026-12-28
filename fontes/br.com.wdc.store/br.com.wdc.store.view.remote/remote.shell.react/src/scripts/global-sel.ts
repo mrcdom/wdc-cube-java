@@ -1,12 +1,10 @@
 /**
- * Global CSS selectors — typed wrappers for the WDC Store utility classes.
+ * The page's classes, typed: the utilities (_utilities.scss) and the Store's shared components (_components.scss).
+ * A view takes every class from a sel, never from a string; a module's sel (moduleSel) adds the module's own.
  *
- * Autocomplete, compile errors instead of silent bugs, safe refactoring.
- *
- * Uso:
  * ```tsx
- * import clsx from 'clsx'
- * import GlobalSel from '@root/global-sel'
+ * import clsx from "clsx"
+ * import GlobalSel from "@root/global-sel"
  *
  * <div className={clsx(GlobalSel.flexCol, GlobalSel.flexGrow, GlobalSel.gap16)}>
  * ```
@@ -204,9 +202,6 @@ const GlobalSel = {
   textSecondary: "text-secondary",
   textAccent: "text-accent",
   textWhite: "text-white",
-  textWhite70: "text-white-70",
-  textWhite65: "text-white-65",
-  textWhite80: "text-white-80",
 
   textSmSecondary: "text-sm-secondary",
   textXsSecondary: "text-xs-secondary",
@@ -220,7 +215,6 @@ const GlobalSel = {
   borderB: "border-b",
   borderL: "border-l",
   borderNone: "border-none",
-  borderWhite20: "border-white-20",
   borderDashed: "border-dashed",
   borderDotted: "border-dotted",
   borderTAccent: "border-t-accent",
@@ -243,19 +237,9 @@ const GlobalSel = {
   bgNone: "bg-none",
   bgTransparent: "bg-transparent",
 
-  bgGradientPrimary: "bg-gradient-primary",
-  bgGradientPrimaryExtended: "bg-gradient-primary-extended",
-
-  bgWhite04: "bg-white-04",
-  bgWhite05: "bg-white-05",
-  bgWhite06: "bg-white-06",
-  bgWhite12: "bg-white-12",
-  bgWhite15: "bg-white-15",
-
   shadowSm: "shadow-sm",
   shadowMd: "shadow-md",
   shadowLg: "shadow-lg",
-  shadowBlue: "shadow-blue",
 
   backdropBlurSm: "backdrop-blur-sm",
   backdropBlurMd: "backdrop-blur-md",
@@ -308,17 +292,8 @@ const GlobalSel = {
   mdGrow0: "md-grow-0",
 
   // =========================================================================
-  // :: Shared component selectors (navbar, tabs, empty-state, etc.)
+  // :: The Store's components (_components.scss)
   // =========================================================================
-
-  navbar: "wdc-navbar",
-  navGroup: "wdc-navbar__group",
-
-  tabNav: "wdc-tab-nav",
-  tabItem: "wdc-tab-nav__item",
-  tabItemActive: "wdc-tab-nav__item--active",
-  tabItemInactive: "wdc-tab-nav__item--inactive",
-  tabIndicator: "wdc-tab-nav__indicator",
 
   emptyState: "wdc-empty-state",
 
@@ -327,13 +302,13 @@ const GlobalSel = {
 
   cartBadge: "wdc-cart-badge",
 
-  alertError: "wdc-alert--error",
-  alertErrorIcon: "wdc-alert--error__icon",
-  alertErrorText: "wdc-alert--error__text",
+  alertError: "wdc-alert-error",
+  alertErrorIcon: "wdc-alert-error__icon",
+  alertErrorText: "wdc-alert-error__text",
 
-  alertSuccess: "wdc-alert--success",
-  alertSuccessIcon: "wdc-alert--success__icon",
-  alertSuccessText: "wdc-alert--success__text",
+  alertSuccess: "wdc-alert-success",
+  alertSuccessIcon: "wdc-alert-success__icon",
+  alertSuccessText: "wdc-alert-success__text",
 
   pageScrollRoot: "wdc-page__scroll-root",
   pageWrapper: "wdc-page__wrapper",
@@ -346,12 +321,24 @@ const GlobalSel = {
   cardHeaderTitle: "wdc-card__header-title",
   cardHeaderSubtitle: "wdc-card__header-subtitle",
 
-  totalRow: "wdc-total-row",
-
   decoCircle: "wdc-deco-circle",
   decoCircle1: "wdc-deco-circle--1",
   decoCircle2: "wdc-deco-circle--2",
   decoCircle3: "wdc-deco-circle--3",
+
+  // white text over the brand's gradient
+  textWhite70: "text-white-70",
+  textWhite65: "text-white-65",
 } as const
 
 export default GlobalSel
+
+/**
+ * A module's sel: GlobalSel and the module's own classes. A module's key that GlobalSel already has is a type error,
+ * so a module never hides a global class; such a key takes the module's block (`receiptTotalRow`).
+ */
+export function moduleSel<const M extends Record<string, string> & { readonly [K in keyof typeof GlobalSel]?: never }>(
+  module: M,
+): typeof GlobalSel & M {
+  return { ...GlobalSel, ...module }
+}

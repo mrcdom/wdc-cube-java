@@ -1,8 +1,9 @@
 // =============================================================================
-// UTILITY CLASSES
-// Generated from common inline style patterns found across TeaVM views
+// UTILITIES
+// The generic utility classes: display, flex, spacing, sizing, typography, borders, background, position, cursor,
+// transitions and the responsive ones. Unprefixed, over the app's custom properties (app.scss). The Store's own
+// components and brand classes are in _components.scss.
 // =============================================================================
-
 @use "generated/tokens" as *;
 
 // -----------------------------------------------------------------------------
@@ -420,15 +421,6 @@
 .text-white {
   color: $color-on-primary;
 }
-.text-white-70 {
-  color: rgba(255, 255, 255, 0.7);
-}
-.text-white-65 {
-  color: rgba(255, 255, 255, 0.65);
-}
-.text-white-80 {
-  color: rgba(255, 255, 255, 0.8);
-}
 
 // Semantic text combinations
 .text-sm-secondary {
@@ -497,29 +489,6 @@
   background: transparent;
 }
 
-.bg-gradient-primary {
-  background: linear-gradient(135deg, $color-primary 0%, $color-accent 100%);
-}
-.bg-gradient-primary-extended {
-  background: linear-gradient(160deg, $color-primary 0%, $color-accent 40%, $color-accent-soft 100%);
-}
-
-.bg-white-04 {
-  background: rgba(255, 255, 255, 0.04);
-}
-.bg-white-05 {
-  background: rgba(255, 255, 255, 0.05);
-}
-.bg-white-06 {
-  background: rgba(255, 255, 255, 0.06);
-}
-.bg-white-12 {
-  background: rgba(255, 255, 255, 0.12);
-}
-.bg-white-15 {
-  background: rgba(255, 255, 255, 0.15);
-}
-
 .shadow-sm {
   box-shadow: var(--app-shadow-sm);
 }
@@ -528,9 +497,6 @@
 }
 .shadow-lg {
   box-shadow: var(--app-shadow-lg);
-}
-.shadow-blue {
-  box-shadow: 0 2px 8px rgba($color-primary, 0.3);
 }
 
 .backdrop-blur-sm {
@@ -582,202 +548,7 @@
 }
 
 // -----------------------------------------------------------------------------
-// -----------------------------------------------------------------------------
-// 11. ERROR/ALERT SEMANTIC COMPONENTS
-// -----------------------------------------------------------------------------
-:root {
-  --app-error-bg: #{$color-error-background};
-  --app-error-border: #{$color-error-border};
-  --app-error-text: #{$color-error-text};
-  --app-error-icon: #{$color-error};
-}
-
-.wdc-alert--error {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  margin: 8px 16px;
-  background: var(--app-error-bg);
-  border: 1px solid var(--app-error-border);
-  border-radius: var(--app-radius-sm);
-}
-
-.wdc-alert--error__icon {
-  color: var(--app-error-icon);
-  font-size: 1rem;
-  flex-shrink: 0;
-}
-
-.wdc-alert--error__text {
-  font-size: 0.85rem;
-  color: var(--app-error-text);
-  font-weight: 500;
-}
-
-// -----------------------------------------------------------------------------
-// 12. NAVBAR COMPONENT
-// -----------------------------------------------------------------------------
-.wdc-navbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: linear-gradient(135deg, $color-primary 0%, $color-accent 100%);
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba($color-primary, 0.3);
-}
-
-.wdc-navbar__group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-// -----------------------------------------------------------------------------
-// 13. EMPTY STATE
-// -----------------------------------------------------------------------------
-.wdc-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
-  text-align: center;
-}
-
-// -----------------------------------------------------------------------------
-// 14. TAB NAVIGATION
-// -----------------------------------------------------------------------------
-.wdc-tab-nav {
-  display: flex;
-  background: var(--app-surface);
-  flex-shrink: 0;
-  box-shadow: 0 1px 0 var(--app-border);
-}
-
-.wdc-tab-nav__item {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 0;
-  font-size: 0.8rem;
-  cursor: pointer;
-  border: none;
-  background: none;
-  position: relative;
-  transition: color 0.2s;
-}
-
-.wdc-tab-nav__item--active {
-  font-weight: 600;
-  color: var(--app-accent);
-}
-
-.wdc-tab-nav__item--inactive {
-  font-weight: 500;
-  color: var(--app-text-secondary);
-}
-
-.wdc-tab-nav__indicator {
-  position: absolute;
-  bottom: 0;
-  left: 16px;
-  right: 16px;
-  height: 2.5px;
-  background: var(--app-accent);
-  border-radius: 2px;
-}
-
-// -----------------------------------------------------------------------------
-// 15. LOGO / BRANDING
-// -----------------------------------------------------------------------------
-.wdc-logo-box {
-  width: 36px;
-  height: 36px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(4px);
-}
-
-.wdc-logo-box--lg {
-  width: 80px;
-  height: 80px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-// -----------------------------------------------------------------------------
-// 16. CART BADGE
-// -----------------------------------------------------------------------------
-.wdc-cart-badge {
-  background: $color-on-primary;
-  color: var(--app-accent);
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 10px;
-  min-width: 18px;
-  text-align: center;
-  margin-left: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-}
-
-// -----------------------------------------------------------------------------
-// 17. DECORATION CIRCLES (Login panel)
-// -----------------------------------------------------------------------------
-.wdc-deco-circle {
-  position: absolute;
-  border-radius: 50%;
-}
-
-.wdc-deco-circle--1 {
-  top: -60px;
-  right: -60px;
-  width: 200px;
-  height: 200px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.wdc-deco-circle--2 {
-  bottom: -40px;
-  left: -40px;
-  width: 160px;
-  height: 160px;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.wdc-deco-circle--3 {
-  top: 40%;
-  left: 20%;
-  width: 80px;
-  height: 80px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-// -----------------------------------------------------------------------------
-// 18. TOTAL / SUMMARY ROWS
-// -----------------------------------------------------------------------------
-.wdc-total-row {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  padding: 16px 20px;
-  border-top: 1px solid var(--app-border);
-}
-
-// -----------------------------------------------------------------------------
-// 19. ADDITIONAL UTILITIES
+// 11. MORE TEXT, SPACING, SIZING AND BORDERS
 // -----------------------------------------------------------------------------
 .whitespace-nowrap {
   white-space: nowrap;
@@ -820,18 +591,6 @@
 }
 .mt-auto {
   margin-top: auto;
-}
-.pt-10 {
-  padding-top: 10px;
-}
-.pt-12 {
-  padding-top: 12px;
-}
-.pb-6 {
-  padding-bottom: 6px;
-}
-.pb-10 {
-  padding-bottom: 10px;
 }
 
 // Additional sizing
@@ -879,9 +638,6 @@
 }
 
 // Additional borders
-.border-white-20 {
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
 .border-dashed {
   border-bottom: 1px dashed var(--app-border);
 }
@@ -901,99 +657,7 @@
 }
 
 // -----------------------------------------------------------------------------
-// 20. SHARED PAGE / CARD COMPONENTS
-// -----------------------------------------------------------------------------
-.wdc-page__scroll-root {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  background: var(--app-bg);
-}
-
-.wdc-page__wrapper {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 20px;
-}
-
-.wdc-card {
-  background: var(--app-surface);
-  border-radius: var(--app-radius);
-  border: 1px solid var(--app-border);
-  padding: 24px;
-  box-shadow: var(--app-shadow-sm);
-}
-
-.wdc-card--lg {
-  background: var(--app-surface);
-  border-radius: var(--app-radius);
-  border: 1px solid var(--app-border);
-  padding: 28px;
-  box-shadow: var(--app-shadow-sm);
-}
-
-.wdc-card__header-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
-.wdc-card__header-icon-box {
-  width: 40px;
-  height: 40px;
-  background: var(--app-accent-light);
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.wdc-card__header-icon {
-  color: var(--app-accent);
-  font-size: 1.1rem;
-}
-
-.wdc-card__header-title {
-  margin: 0;
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--app-text);
-}
-
-.wdc-card__header-subtitle {
-  font-size: 0.75rem;
-  color: var(--app-text-secondary);
-}
-
-// -----------------------------------------------------------------------------
-// 21. ALERT SUCCESS
-// -----------------------------------------------------------------------------
-.wdc-alert--success {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  background: $color-success-background;
-  border: 1px solid $color-success-border;
-  border-radius: var(--app-radius-sm);
-  margin-bottom: 16px;
-}
-
-.wdc-alert--success__icon {
-  color: $color-success;
-  font-size: 1.2rem;
-  flex-shrink: 0;
-}
-
-.wdc-alert--success__text {
-  font-size: 0.9rem;
-  color: $color-success-text;
-  font-weight: 600;
-}
-
-// -----------------------------------------------------------------------------
-// RESPONSIVE UTILITIES
+// 12. RESPONSIVE
 // -----------------------------------------------------------------------------
 .sm-show {
   display: none;
@@ -1008,9 +672,6 @@
 @media (min-width: 576px) {
   .sm-show {
     display: inline;
-  }
-  .sm-row {
-    flex-direction: row;
   }
 }
 @media (min-width: 768px) {
