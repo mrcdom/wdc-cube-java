@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.Test;
@@ -14,11 +16,13 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.server.sample.ItemCreate;
 import br.com.wdc.framework.api.server.sample.ItemDelete;
 import br.com.wdc.framework.api.server.sample.ItemError;
+import br.com.wdc.framework.api.server.sample.ItemImageQuery;
 import br.com.wdc.framework.api.server.sample.ItemImport;
 import br.com.wdc.framework.api.server.sample.ItemQuery;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Schema;
 
 /** The failures each operation of the document lists. */
 public class OpenApiWriterTest {
@@ -94,6 +98,71 @@ public class OpenApiWriterTest {
                 .getGet()
                 .getResponses()
                 .get("202"));
+    }
+
+    /**
+     * What a standard linter asks of the document (Redocly's recommended rules): every operation says its security, an
+     * empty list for one that runs without a user; {@code nullable} goes only next to a {@code type}; and the answer
+     * of a running task is no {@code oneOf} of shapes that cannot be told apart.
+     */
+    @Test
+    public void theDocument_followsTheLintersRules() {
+        var document = OpenApiWriter.document(List.of(ItemQuery.CONTRACT, ItemCreate.CONTRACT, ItemImageQuery.CONTRACT,
+                ItemImport.CONTRACT), new Info().title("Items")
+                        .version("1"), "/api");
+        document.getPaths()
+                .forEach((route, item) -> item.readOperationsMap()
+                        .forEach((method, operation) -> assertNotNull(method + " " + route + " says its security",
+                                operation.getSecurity())));
+        assertEquals("a public action needs no authentication", List.of(), document.getPaths()
+                .get(ItemImageQuery.CONTRACT.route())
+                .getGet()
+                .getSecurity());
+        assertFalse("an action of a user needs a token", document.getPaths()
+                .get("/items/{itemId}")
+                .getGet()
+                .getSecurity()
+                .isEmpty());
+
+        var schemas = new ArrayList<Schema<?>>();
+        document.getComponents()
+                .getSchemas()
+                .values()
+                .forEach(schema -> collect(schema, schemas));
+        for (var schema : schemas) {
+            if (Boolean.TRUE.equals(schema.getNullable())) {
+                assertNotNull("nullable next to a type: " + schema, schema.getType());
+            }
+        }
+
+        var running = document.getPaths()
+                .get(Api.TASKS_ROUTE + "/{task}")
+                .getGet()
+                .getResponses()
+                .get("202")
+                .getContent()
+                .get("application/json")
+                .getSchema();
+        assertNull("no oneOf of one task", running.getOneOf());
+        assertEquals("#/components/schemas/ItemImportTask", running.get$ref());
+    }
+
+    private static void collect(Schema<?> schema, List<Schema<?>> into) {
+        if (schema == null) {
+            return;
+        }
+        into.add(schema);
+        if (schema.getProperties() != null) {
+            schema.getProperties()
+                    .values()
+                    .forEach(property -> collect(property, into));
+        }
+        for (var parts : Arrays.asList(schema.getAllOf(), schema.getAnyOf(), schema.getOneOf())) {
+            if (parts != null) {
+                parts.forEach(part -> collect(part, into));
+            }
+        }
+        collect(schema.getItems(), into);
     }
 
     @Test

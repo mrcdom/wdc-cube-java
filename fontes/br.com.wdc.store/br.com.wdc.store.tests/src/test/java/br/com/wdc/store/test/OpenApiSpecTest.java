@@ -125,9 +125,13 @@ public class OpenApiSpecTest {
             var operation = operationOf(model);
             var responses = operation.getAsJsonObject("responses");
             if (model.isPublic()) {
-                assertFalse(describe(model) + " is public: it asks for no session", operation.has("security"));
+                assertTrue(describe(model) + " is public: it says it asks for no session", operation.has("security")
+                        && operation.getAsJsonArray("security")
+                                .isEmpty());
             } else {
-                assertTrue(describe(model) + " asks for the bearer token", operation.has("security"));
+                assertTrue(describe(model) + " asks for the bearer token", operation.has("security")
+                        && !operation.getAsJsonArray("security")
+                                .isEmpty());
                 assertTrue(describe(model) + " documents the expired session",
                         responses.getAsJsonObject("401").get("description").getAsString()
                                 .contains("`api.SESSION_EXPIRED`"));

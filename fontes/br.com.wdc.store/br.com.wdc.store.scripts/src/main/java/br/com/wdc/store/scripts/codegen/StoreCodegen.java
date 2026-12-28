@@ -1,6 +1,7 @@
 package br.com.wdc.store.scripts.codegen;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,7 @@ import br.com.wdc.store.scripts.sgbd.DBCreate;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
@@ -235,7 +237,9 @@ public final class StoreCodegen {
                                 .content(failure))
                         .addApiResponse("503", new ApiResponse().description("`api.UNAVAILABLE`: the database is out of "
                                 + "reach")
-                                .content(failure)));
+                                .content(failure)))
+                // public: no authentication
+                .security(new ArrayList<>());
         return new PathItem().get(operation)
                 .addServersItem(new Server().url(root));
     }
@@ -243,6 +247,9 @@ public final class StoreCodegen {
     private static final Info INFO = new Info()
             .title("WDC Store API")
             .version("1.0.0")
+            .license(new License()
+                    .name("MIT")
+                    .url("https://opensource.org/license/mit"))
             .description("""
                     The WDC Store's actions: each a use case, at a route of its own under `/api` \
                     (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every \
