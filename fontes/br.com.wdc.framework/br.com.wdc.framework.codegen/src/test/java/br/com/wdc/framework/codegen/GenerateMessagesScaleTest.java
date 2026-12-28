@@ -108,6 +108,35 @@ public class GenerateMessagesScaleTest {
     }
 
     @Test
+    public void theLanguagesAreAnEnum_theDefaultFirst() throws Exception {
+        var language = loader.loadClass("app.AppTexts$Language");
+        var constants = language.getEnumConstants();
+        var tag = language.getMethod("tag");
+        var names = new ArrayList<String>();
+        for (var constant : constants) {
+            names.add(((Enum<?>) constant).name() + "=" + tag.invoke(constant));
+        }
+        assertEquals(List.of("EN_US=en-US", "IT_IT=it-IT", "PT_BR=pt-BR"), names);
+        assertEquals(constants[0], language.getField("DEFAULT")
+                .get(null));
+        var of = language.getMethod("of", String.class);
+        assertEquals(constants[2], of.invoke(null, "pt-BR"));
+        assertEquals("of is exact", null, of.invoke(null, "pt"));
+        assertEquals(null, of.invoke(null, "fr-FR"));
+        var match = language.getMethod("match", String.class);
+        assertEquals(constants[2], match.invoke(null, "pt"));
+        assertEquals(constants[1], match.invoke(null, "it_IT"));
+        assertEquals("the default for one it does not have", constants[0], match.invoke(null, "fr-FR"));
+        assertEquals(constants[0], match.invoke(null, (Object) null));
+
+        var ts = Files.readString(base.resolve("ts/messages.ts"));
+        assertTrue(ts.contains("export const Language = {\n  EN_US: \"en-US\",\n  IT_IT: \"it-IT\",\n  PT_BR: \"pt-BR\",\n} as const"));
+        assertTrue(ts.contains("export const DEFAULT_LANGUAGE: Language = Language.EN_US"));
+        var dart = Files.readString(base.resolve("dart/messages.dart"));
+        assertTrue(dart.contains("enum Language {\n  enUs('en-US'),\n  itIt('it-IT'),\n  ptBr('pt-BR');"));
+    }
+
+    @Test
     public void everyKeyIsFoundInEveryLanguage() throws Exception {
         for (int i = 1; i < KEYS; i += 7) {
             if (i % 10 == 0) {

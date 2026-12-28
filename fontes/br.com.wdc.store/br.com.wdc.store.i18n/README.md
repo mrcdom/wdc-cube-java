@@ -37,10 +37,10 @@ A `null` argument shows as nothing; a value that does not read as its type shows
 
 | File | For |
 |------|-----|
-| `src/main/java/br/com/wdc/store/i18n/StoreMessages.java` | Java: a constant per key, `language(tag)`, `text(tag, key)`, `format(tag, key, args)`, `message(tag, wire)`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory(tag, value)` (Java 8 syntax, no `java.time`) |
+| `src/main/java/br/com/wdc/store/i18n/StoreMessages.java` | Java: a constant per key, the `Language` enum (`PT_BR.tag()`, `Language.of(tag)`, `Language.match(tag)`, `Language.DEFAULT`), `language(tag)`, `text(tag, key)`, `format(tag, key, args)`, `message(tag, wire)`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory(tag, value)` (Java 8 syntax, no `java.time`) |
 | `src/main/java/br/com/wdc/store/i18n/Messages.java` | Java: one factory per key with a parameter per placeholder, typed by it (`Messages.errorSigninTooManySeconds(30)`) |
 | `remote.shell.cn1/common/.../cn1/i18n/StoreMessages.java` | Codename One (the same class) |
-| `remote.shell.react/src/scripts/generated/messages.ts` | React: `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKey` |
-| `remote.shell.flutter/flutter.commons/lib/src/generated/messages.dart` | Flutter: `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKeys` |
+| `remote.shell.react/src/scripts/generated/messages.ts` | React: the `Language` const object and type (`Language.PT_BR`), `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKey` |
+| `remote.shell.flutter/flutter.commons/lib/src/generated/messages.dart` | Flutter: the `Language` enum (`Language.ptBr.tag`), `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKeys` |
 
 To add or change a text: edit the JSON of **every** language, run the generator (see the scripts README), rebuild the clients. `MessagesCatalogTest` fails while a language misses a key, a key's placeholders or their types differ between languages, a plural or a select lacks `other`, a text does not parse, or the generated files are stale.
