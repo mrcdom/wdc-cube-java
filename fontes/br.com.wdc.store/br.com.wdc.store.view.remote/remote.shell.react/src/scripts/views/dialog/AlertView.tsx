@@ -6,9 +6,10 @@ import DialogFrame from "./DialogFrame"
 import { t, tm } from "@root/utils/I18n"
 import type { MessageKey } from "@root/generated/messages"
 import { AlertEmitter } from "@root/generated/contract/br/com/wdc/framework/cube/AlertScope"
+import { AlertSeverity } from "@root/generated/contract/br/com/wdc/framework/cube/AlertSeverity"
 
 /** How each severity reads: its accent, its icon and its own title. */
-const SEVERITIES: Record<string, { accent: string; icon: string; title: MessageKey }> = {
+const SEVERITIES: Record<AlertSeverity, { accent: string; icon: string; title: MessageKey }> = {
   INFO: { accent: Sel.info, icon: "bi-info-circle", title: "dialog.alertTitleInfo" },
   SUCCESS: { accent: Sel.success, icon: "bi-check-circle", title: "dialog.alertTitleSuccess" },
   WARNING: { accent: Sel.warning, icon: "bi-exclamation-triangle", title: "dialog.alertTitleWarning" },
@@ -21,7 +22,8 @@ export default class AlertView extends BaseViewClass<AlertEmitter> {
 
   override render() {
     const { scope } = this
-    const severity = SEVERITIES[scope.severity ?? "INFO"] ?? SEVERITIES.INFO
+    // a severity this client does not know reads as information
+    const severity = SEVERITIES[scope.severity ?? AlertSeverity.INFO] ?? SEVERITIES.INFO
     return (
       <DialogFrame
         accent={severity.accent}

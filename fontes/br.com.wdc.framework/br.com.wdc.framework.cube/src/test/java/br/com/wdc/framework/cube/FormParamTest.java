@@ -1,8 +1,10 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.Test;
@@ -29,6 +31,26 @@ public class FormParamTest {
         }
         assertThrows(ClientInputException.class, () -> FormParam.asInt("p.page")
                 .read(Map.of("p.page", 4294967297d), null));
+    }
+
+    @Test
+    public void anEnumIsReadByItsName_andAbsentOrEmptyIsNone() {
+        var severity = FormParam.asEnum("p.severity", AlertSeverity.class);
+        assertEquals(AlertSeverity.WARNING, severity.read(Map.of("p.severity", "WARNING"), null));
+        assertNull(severity.read(Map.of(), null));
+        assertNull(severity.read(Map.of("p.severity", ""), null));
+        var withNull = new HashMap<String, Object>();
+        withNull.put("p.severity", null);
+        assertNull(severity.read(withNull, null));
+    }
+
+    @Test
+    public void aNameTheEnumDoesNotHave_isTheClientsMistake() {
+        var severity = FormParam.asEnum("p.severity", AlertSeverity.class);
+        for (Object value : new Object[] { "warning", "LOUD", " WARNING" }) {
+            assertThrows(String.valueOf(value), ClientInputException.class,
+                    () -> severity.read(Map.of("p.severity", value), null));
+        }
     }
 
     @Test

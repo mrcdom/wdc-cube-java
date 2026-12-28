@@ -123,6 +123,7 @@ public ProductPresenter(StoreApplication app) {
 | `event(code)`, `eventOf(code, p)`, `eventOf2(code, p, q)`, `eventOf3(code, p, q, r)` | `Event`, `EventOf<T>`, `EventOf2<T, U>`, `EventOf3<T, U, V>` |
 | `silentEvent(...)`, `silentEventOf(...)` | An event the view sends without the user (a measured size); the page does not show itself busy |
 | `FormParam.asLong`, `asInt`, `asString` | A plain value from the form data |
+| `FormParam.asEnum(name, Type.class)` | A constant of the enum, by its name; absent, `null` or `""` is none (`null`), another name is the client's mistake |
 | `FormParam.ciphered(name)` | A text the client ciphers with its connection's key (a password) |
 | `FormParam.file(name)`, `FormParam.files(name)` | A `ChosenFile`, or a list of them ([section 10](#10-files)) |
 | `FormParam.of(name, decoder)` | Any other decoding |

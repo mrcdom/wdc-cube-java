@@ -86,6 +86,22 @@ final class SourceDocs {
         return open < 0 ? null : text(before.substring(open, close + 2));
     }
 
+    /** The doc of the enum's constant: the javadoc right before it; {@code null} when none. */
+    String ofConstant(Class<?> type, String constant) {
+        var source = sourceOf(type);
+        if (source == null) {
+            return null;
+        }
+        int from = bodyStart(source, type);
+        if (from < 0) {
+            return null;
+        }
+        var matcher = Pattern.compile("(/\\*\\*(?:(?!\\*/).)*\\*/)\\s*(?:@\\w+(?:\\([^)]*\\))?\\s*)*" + constant
+                + "\\s*[,;({}]", Pattern.DOTALL).matcher(source);
+        // A javadoc cannot hold "*/": the one matched is the one right before the constant
+        return matcher.find(from) ? text(matcher.group(1)) : null;
+    }
+
     private static int bodyStart(String source, Class<?> type) {
         var matcher = Pattern.compile("(?:class|record|interface|enum)\\s+" + type.getSimpleName() + "\\b[^{]*\\{")
                 .matcher(source);

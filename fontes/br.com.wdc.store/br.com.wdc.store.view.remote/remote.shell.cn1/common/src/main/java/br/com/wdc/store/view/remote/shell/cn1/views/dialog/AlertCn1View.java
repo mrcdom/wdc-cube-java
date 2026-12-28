@@ -6,6 +6,7 @@ import com.codename1.ui.FontImage;
 import br.com.wdc.store.view.remote.shell.cn1.StoreCn1RemoteApp;
 import br.com.wdc.store.view.remote.shell.cn1.bridge.BridgeSession;
 import br.com.wdc.store.view.remote.shell.cn1.contract.br.com.wdc.framework.cube.AlertScopeContract;
+import br.com.wdc.store.view.remote.shell.cn1.contract.br.com.wdc.framework.cube.AlertSeverityContract;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.StoreMessages;
 import br.com.wdc.store.view.remote.shell.cn1.i18n.Texts;
 import br.com.wdc.store.view.remote.shell.cn1.theme.Colors;
@@ -39,19 +40,19 @@ public class AlertCn1View extends AbstractDialogCn1View {
     @Override
     public void doUpdate() {
         AlertScopeContract.AlertState state = new AlertScopeContract.AlertState(scope());
-        String severity = state.severity();
+        AlertSeverityContract severity = state.severity();
         char icon;
         int accent;
         String defaultTitle;
-        if ("SUCCESS".equals(severity)) {
+        if (severity == AlertSeverityContract.SUCCESS) {
             icon = FontImage.MATERIAL_CHECK_CIRCLE;
             accent = Colors.SUCCESS;
             defaultTitle = StoreMessages.DIALOG_ALERT_TITLE_SUCCESS;
-        } else if ("WARNING".equals(severity)) {
+        } else if (severity == AlertSeverityContract.WARNING) {
             icon = FontImage.MATERIAL_WARNING;
             accent = Colors.WARNING;
             defaultTitle = StoreMessages.DIALOG_ALERT_TITLE_WARNING;
-        } else if ("ERROR".equals(severity)) {
+        } else if (severity == AlertSeverityContract.ERROR) {
             icon = FontImage.MATERIAL_ERROR;
             accent = Colors.ERROR;
             defaultTitle = StoreMessages.DIALOG_ALERT_TITLE_ERROR;

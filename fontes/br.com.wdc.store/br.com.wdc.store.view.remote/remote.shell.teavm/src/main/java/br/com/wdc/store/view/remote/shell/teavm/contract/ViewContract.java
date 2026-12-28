@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.teavm.contract;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -58,6 +59,18 @@ public final class ViewContract {
         @SuppressWarnings("unchecked")
         public static Map<String, Object> object(Object v) {
             return v instanceof Map ? (Map<String, Object>) v : null;
+        }
+
+        /** What an event sends for a list of an enum's constants: their names. */
+        public static List<String> names(List<? extends Enum<?>> constants) {
+            if (constants == null) {
+                return null;
+            }
+            List<String> out = new ArrayList<String>(constants.size());
+            for (Enum<?> constant : constants) {
+                out.add(constant.name());
+            }
+            return out;
         }
 
         private Wire() {

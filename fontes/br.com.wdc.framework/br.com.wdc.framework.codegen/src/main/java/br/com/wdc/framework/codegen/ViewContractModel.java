@@ -60,6 +60,10 @@ public final class ViewContractModel {
     public record StructRef(String javaName) implements WireType {
     }
 
+    /** A text that names a constant of a known enum, by the name of its Java class. */
+    public record EnumRef(String javaName) implements WireType {
+    }
+
     /**
      * A file the user chose ({@code ChosenFile}), of the client's own kind (a browser's {@code File}, a path): an event
      * value only; the client's bridge keeps the file, and the event sends what the bridge tells of it.
@@ -91,12 +95,28 @@ public final class ViewContractModel {
         }
     }
 
+    /** An enum the scopes carry: its constants in their order, each by the name the wire carries. */
+    public record EnumType(Class<?> type, String doc, List<Constant> constants) {
+
+        /** Its simple name, which the clients give it. */
+        public String name() {
+            return type.getSimpleName();
+        }
+    }
+
+    /** One constant of an enum: its name ({@link Enum#name()}, what the wire carries) and its doc. */
+    public record Constant(String name, String doc) {
+    }
+
     private final SourceDocs docs;
 
     /** The structures met, by the name of their Java class, in the order met. */
     final Map<String, Struct> structs = new LinkedHashMap<>();
 
     private final Map<String, Type> structTypes = new HashMap<>();
+
+    /** The enums met, by the name of their Java class, in the order met. */
+    final Map<String, EnumType> enums = new LinkedHashMap<>();
 
     /** What the type variables of the framework's generic scopes stand for in this application. */
     private final Map<TypeVariable<?>, Type> scopeTypes = new HashMap<>();
@@ -271,7 +291,10 @@ public final class ViewContractModel {
                 || raw == BigDecimal.class || Number.class.isAssignableFrom(raw)) {
             return new Scalar(Kind.DOUBLE);
         }
-        if (raw == String.class || raw == char.class || raw == Character.class || raw.isEnum()
+        if (raw.isEnum()) {
+            return enumOf(raw);
+        }
+        if (raw == String.class || raw == char.class || raw == Character.class
                 || Date.class.isAssignableFrom(raw) || Temporal.class.isAssignableFrom(raw)) {
             return new Scalar(Kind.STRING);
         }
@@ -293,6 +316,20 @@ public final class ViewContractModel {
             return download();
         }
         return struct(type, raw, env);
+    }
+
+    /** An enum goes out by the names of its constants ({@code ScopeSerializer} writes {@link Enum#name()}). */
+    private WireType enumOf(Class<?> type) {
+        var name = type.getName();
+        if (!enums.containsKey(name)) {
+            var constants = new ArrayList<Constant>();
+            for (var constant : type.getEnumConstants()) {
+                var constantName = ((Enum<?>) constant).name();
+                constants.add(new Constant(constantName, docs.ofConstant(type, constantName)));
+            }
+            enums.put(name, new EnumType(type, docOf(type), List.copyOf(constants)));
+        }
+        return new EnumRef(name);
     }
 
     /** A download goes out as what the client fetches it by: its name, its type, its address, and whether inline. */

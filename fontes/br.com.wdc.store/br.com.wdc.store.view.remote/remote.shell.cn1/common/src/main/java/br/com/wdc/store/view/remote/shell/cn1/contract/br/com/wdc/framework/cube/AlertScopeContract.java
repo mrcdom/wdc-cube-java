@@ -44,8 +44,8 @@ public final class AlertScopeContract {
             return json;
         }
 
-        public String severity() {
-            return ViewContract.Wire.string(json.get("severity"));
+        public AlertSeverityContract severity() {
+            return AlertSeverityContract.of(json.get("severity"));
         }
 
         public MessageContract title() {

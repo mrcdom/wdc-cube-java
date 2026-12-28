@@ -35,13 +35,8 @@ class AlertViewSwtRemote extends AlertViewSwt {
 	/** The severity the host named; {@code null} for none or one this shell does not know. */
 	@Override
 	protected AlertSeverity severity() {
-		var name = this.state().severity();
-		for (var severity : AlertSeverity.values()) {
-			if (severity.name().equals(name)) {
-				return severity;
-			}
-		}
-		return null;
+		var severity = this.state().severity();
+		return severity != null ? AlertSeverity.valueOf(severity.name()) : null;
 	}
 
 	@Override
