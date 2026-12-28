@@ -141,7 +141,7 @@ The modules are organized into two groups:
 | Module | Responsibility |
 |---|---|
 | `store.domain` | Domain models, repositories, query criteria |
-| `store.persistence` | H2 + jOOQ (generated classes) |
+| `store.persistence` | jOOQ (generated classes) |
 | `store.api` | The actions the presenters call (`ProductQuery`, `PurchaseCreate`...): in the server's process, or over REST; the session actions (`SignIn`...) are the framework's |
 | `store.api.impl` | One implementation per action, on the server: who may take it, what it reaches |
 | `store.presentation` | Presenters, Scopes, navigation — **technology-agnostic** |

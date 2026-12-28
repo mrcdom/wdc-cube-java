@@ -43,43 +43,45 @@ In the remote frontends, each scope goes to the client over a WebSocket, first w
 
 ## Architecture Overview
 
+The presentation (presenters, scopes, navigation) is plain Java, and it runs where the application needs it: in the server's process, with views that draw remotely or in the same process, or on the client, reaching the server through the actions.
+
 ```mermaid
-graph TD
-    subgraph Views["View Layer"]
-        R["React 19 + Spectrum WC<br/><small>Browser / WebSocket</small>"]
-        FL["Flutter 3 + Material<br/><small>iOS / Android / Desktop / Web<br/>WebSocket</small>"]
-        V["Vaadin 25 + Lumo<br/><small>Browser / Server Push</small>"]
-        SW["Eclipse SWT<br/><small>Native Desktop / macOS</small>"]
-        TVM["TeaVM + Tauri<br/><small>Web / Desktop / Android / iOS</small>"]
+graph LR
+    subgraph Client["Client process (browser, device)"]
+        RV["Remote view<br/><small>any UI that speaks the scope protocol:<br/>a web SPA, a mobile or desktop app</small>"]
+        CP["Presentation on the client<br/><small>the same presenters, compiled for it,<br/>and a view of its own</small>"]
     end
 
-    subgraph Core["Shared Layers"]
-        P["Presentation<br/><small>Presenters + Scopes + Navigation</small>"]
-        SEC["Actions · RBAC<br/><small>SCRAM + JWT + authorization per action</small>"]
-        PER["Persistence<br/><small>Repositories + jOOQ (type-safe SQL)</small>"]
-        DOM["Domain<br/><small>Models + Contracts + Config</small>"]
-        DB[("H2 Database")]
+    subgraph Java["Java process (server or desktop)"]
+        LV["Local view<br/><small>a server-side web UI<br/>or a desktop toolkit</small>"]
+        P["Presentation<br/><small>presenters · scopes · navigation</small>"]
+        A["Actions<br/><small>contract · authorization per action</small>"]
+        D["Domain + persistence<br/><small>repositories · criteria · transactions</small>"]
+        DB[("Relational database")]
     end
 
-    R --> P
-    FL --> P
-    V --> P
-    SW --> P
-    TVM --> P
-    P --> SEC --> PER --> DOM --> DB
+    RV <-->|"scopes and events<br/>(WebSocket)"| P
+    LV <-->|"in memory"| P
+    P -->|"in the process"| A
+    CP -->|"REST"| A
+    A --> D --> DB
 ```
 
-| Frontend | Technology | Transport | Module |
-|----------|-----------|------------|--------|
-| **Web (SPA)** | React 19 + TypeScript + Spectrum Web Components | WebSocket (JSON delta) | `view.remote` |
-| **Mobile/Desktop/Web** | Flutter 3 + Material Design | WebSocket (JSON delta) | `view.remote` |
-| **Web (SSR)** | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
-| **Native Desktop** | Eclipse SWT 3.136.0 | Direct, in memory | `view.swt` |
-| **Multiplatform (TeaVM)** | TeaVM 0.17 + Tauri 2 + Spectrum Web Components | REST (the actions, `HttpActionRunner`) | `view.teavm` |
+The views never reach the server themselves: they read a scope and fire its events. Whichever box they sit in, the presenters run the same actions, and each action's implementation decides who may do it.
+
+The Store shows each shape with technologies of its own:
+
+| Shape | The Store's frontend | Transport | Module |
+|-------|----------------------|-----------|--------|
+| Remote view | React 19 + TypeScript + Spectrum Web Components (web SPA) | WebSocket (JSON delta) | `view.remote` |
+| Remote view | Flutter 3 + Material (mobile, desktop, web) | WebSocket (JSON delta) | `view.remote` |
+| Local view, server-side web | Vaadin 25 + Lumo | Server Push (Atmosphere) | `view.vaadin` |
+| Local view, desktop | Eclipse SWT 3.136.0 | Direct, in memory | `view.swt` |
+| Presentation on the client | TeaVM 0.17 + Tauri 2 + Spectrum Web Components (web, desktop, Android, iOS) | REST (the actions, `HttpActionRunner`) | `view.teavm` |
 
 **Key features:**
 
-- **View independence** — the same Presenters/Scopes feed React (web), Flutter (mobile/desktop/web), Vaadin (server-side web), SWT (native desktop) and TeaVM (web/desktop/Android/iOS)
+- **View independence** — the same presenters and scopes feed every view; the Store draws them with five technologies (table above)
 - **No DI frameworks** — injection via `AtomicReference<T> BEAN` (static service locator); services receive their dependencies in the constructor
 - **Virtual Threads** (Java 21+) — WebSocket connections with minimal memory consumption
 - **RBAC security** — SCRAM-SHA-256 sign-in with JWT, failed sign-ins slowed down per account, roles (ADMIN, CUSTOMER, MANAGER) checked by each action's implementation, wherever its presenter runs
@@ -104,7 +106,7 @@ graph TD
 
     subgraph Store["br.com.wdc.store"]
         domain["domain<br/><small>Models, repositories, criteria</small>"]
-        persistence["persistence<br/><small>H2 + jOOQ + generated classes</small>"]
+        persistence["persistence<br/><small>jOOQ + generated classes</small>"]
         api["api<br/><small>The actions: contract, codecs, OpenAPI annotations</small>"]
         apiImpl["api.impl<br/><small>The actions' implementations (server)</small>"]
         presentation["presentation<br/><small>Presenters, Scopes, navigation</small>"]
@@ -155,7 +157,7 @@ graph TD
 | Module | Description |
 |--------|-----------|
 | **domain** | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the fluent entity, its `Criterion`-based criteria and its repository interface (entities and criteria stay on the server, so they have no codec); `Role` (the list of roles), `StoreConfig`, `StoreTransactions` |
-| **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the H2 schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring. Server-only: nothing outside the server reaches the repositories |
+| **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring. Server-only: nothing outside the server reaches the repositories |
 | **api** | The actions the presenters take, a package per subject (`product`, `purchase`): each one an immutable class with its request fields and a static `CONTRACT` (method, route, parameters, answer, errors), run by the application's runner (`app.actions().run(action)`); the records it answers with their codecs (nested in the action, or in the subject's `XxxStructs` when several actions share them), and an error enum per subject (`ProductStructs.Error`, `PurchaseStructs.Error`). The session actions are the framework's (`api.session`) |
 | **api.impl** | One implementation per action (`XxxImpl`), registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: it decides who may do what for its use and reaches the repositories directly; the per-address limit of the sign-in actions |
 | **design** | The design tokens (W3C `tokens.json`): the palette, spacing, radii and type, generated for every view technology (`GenerateDesignTokens`) — [ADR 0027](docs/adr/0027-design-tokens.md) |
@@ -433,7 +435,7 @@ A configured `jwt.secret` is the one used; one shorter than 32 bytes, or the exa
 | Servlet Container | Jetty | 12 |
 | Desktop UI (native) | Eclipse SWT (Cocoa macOS aarch64) | 3.136.0 |
 | Mobile/Desktop/Web | Flutter + Dart | 3.x |
-| Database | H2 | 2.6.260 |
+| Database (the demo runs on either) | H2 / PostgreSQL | 2.6.260 / 18 (JDBC 42.7.15) |
 | Data access | jOOQ | 3.21.10 |
 | Serialization | Gson | 2.15.0 |
 | Logging | SLF4J + Logback | 2.0.20 / 1.6.10 |
