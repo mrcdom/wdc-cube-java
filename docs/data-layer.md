@@ -564,6 +564,26 @@ SELECT JSON_OBJECT(
 
 **One query. Zero N+1. Regardless of how many purchases are returned.**
 
+### Updates — Only the Columns That Changed
+
+An `update(newBean, oldBean, projection)` writes a field only when the projection marks it and its value differs from the old bean's (`Repository.changed`). `ChangedColumns` makes that a list, one call per column, and sends the UPDATE only when one was set ([ADR 0133](adr/0133-an-update-sets-the-columns-whose-fields-changed.md)):
+
+```java
+var columns = ChangedColumns.of(dsl(), EN_USER, newBean, oldBean, projection);
+var loginChanged = columns.setAll(User::userName, UserRepositoryImpl::loginColumns);   // the login and its key
+var passwordChanged = columns.setIf(User::password, Objects::nonNull, EN_USER.PASSWORD,
+        UserRepositoryImpl::requireVerifier);
+columns.set(User::name, EN_USER.NAME);
+var rolesChanged = columns.set(User::roles, EN_USER.ROLES);
+
+var updated = columns.execute(EN_USER.ID.eq(newBean.id()));     // false, and no UPDATE, when none was set
+if (updated && (loginChanged || passwordChanged || rolesChanged)) {
+    endSessionsOf(newBean.id());
+}
+```
+
+A getter may derive its value (a related entity's id), a conversion runs only for a column that is set, and each `set` answers whether it set its column, for what the update does after it; `changed(getter)` asks the same of a field no column holds, and `put(column, value)` sets one for a rule that reads more than one field (`PurchaseItemRepositoryImpl`: the price, recomputed when the product or the price changes).
+
 ---
 
 ## RBAC Security — Roles, and Authorization per Action

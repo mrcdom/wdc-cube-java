@@ -1,6 +1,5 @@
 package br.com.wdc.store.persistence.impl.repository;
 
-import static br.com.wdc.framework.domain.repository.Repository.changed;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_PURCHASEITEM;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnProduct.EN_PRODUCT;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnPurchase.EN_PURCHASE;
@@ -18,6 +17,7 @@ import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.repository.RowCap;
+import br.com.wdc.framework.jooq.ChangedColumns;
 import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
@@ -205,43 +205,22 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
             }
         }
 
-        if (changed(newBean, oldBean, projection, PurchaseItem::price)) {
+        var columns = ChangedColumns.of(dsl(), EN_PURCHASEITEM, newBean, oldBean, projection);
+        var priceChanged = columns.changed(PurchaseItem::price);
+        if (priceChanged) {
             decimal(newBean.price()); // not written, but a price asked for that no column holds is refused
         }
-
-        var dsl = dsl();
-        var step = dsl.update(EN_PURCHASEITEM).set(EN_PURCHASEITEM.ID, newBean.id());
-
-        boolean hasChanges = false;
-
-        if (changed(newBean, oldBean, projection, PurchaseItem::purchaseId)) {
-            step.set(EN_PURCHASEITEM.PURCHASEID, newBean.purchaseId());
-            hasChanges = true;
-        }
-        var productChanged = changed(newBean, oldBean, projection, PurchaseItem::productId);
-        if (productChanged) {
-            step.set(EN_PURCHASEITEM.PRODUCTID, newBean.productId());
-            hasChanges = true;
-        }
-        if (changed(newBean, oldBean, projection, pi -> pi.amount())) {
-            requireAtLeastOne(newBean.amount());
-            step.set(EN_PURCHASEITEM.AMOUNT, newBean.amount());
-            hasChanges = true;
-        }
+        columns.set(PurchaseItem::purchaseId, EN_PURCHASEITEM.PURCHASEID);
+        var productChanged = columns.set(PurchaseItem::productId, EN_PURCHASEITEM.PRODUCTID);
+        columns.set(PurchaseItem::amount, EN_PURCHASEITEM.AMOUNT, PurchaseItemRepositoryImpl::requireAtLeastOne);
         // The price is the product's, here too: an update that touches the price or the product recomputes it from
         // the product the row ends up with, and the value sent is not used.
-        if (productChanged || changed(newBean, oldBean, projection, pi -> pi.price())) {
-            step.set(EN_PURCHASEITEM.PRICE, productPrice(productChanged
+        if (productChanged || priceChanged) {
+            columns.put(EN_PURCHASEITEM.PRICE, productPrice(productChanged
                     ? DSL.val(newBean.productId())
                     : EN_PURCHASEITEM.PRODUCTID));
-            hasChanges = true;
         }
-
-        if (!hasChanges) {
-            return false;
-        }
-
-        return step.where(EN_PURCHASEITEM.ID.eq(newBean.id())).execute() > 0;
+        return columns.execute(EN_PURCHASEITEM.ID.eq(newBean.id()));
     }
 
     @Override
@@ -284,10 +263,11 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
     // :: Internal
 
     /** A line of a purchase has at least one unit: zero or fewer is no purchase (and would make a negative total). */
-    private static void requireAtLeastOne(Integer amount) {
+    private static Integer requireAtLeastOne(Integer amount) {
         if (amount != null && amount < 1) {
             throw new InvalidRequestException("the item quantity must be greater than zero");
         }
+        return amount;
     }
 
     private PurchaseItem projectionFrom(PurchaseItemCriteria criteria) {

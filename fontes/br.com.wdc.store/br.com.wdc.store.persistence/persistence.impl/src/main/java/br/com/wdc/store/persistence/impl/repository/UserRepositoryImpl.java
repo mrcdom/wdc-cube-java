@@ -1,16 +1,19 @@
 package br.com.wdc.store.persistence.impl.repository;
 
-import static br.com.wdc.framework.domain.repository.Repository.changed;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_USER;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnPersistentLogin.EN_PERSISTENT_LOGIN;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUserSession.EN_USER_SESSION;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 
 import org.jooq.Condition;
+import org.jooq.Field;
 import org.jooq.SortField;
 import org.jooq.impl.DSL;
 
@@ -21,6 +24,7 @@ import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
 import br.com.wdc.framework.api.security.ScramVerifier;
 import br.com.wdc.framework.auth.AuthUsers;
+import br.com.wdc.framework.jooq.ChangedColumns;
 import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
@@ -149,14 +153,24 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         }
     }
 
+    /** The columns a login is written in: the login as it is typed, and its key, which a sign-in finds it by. */
+    private static Map<Field<?>, Object> loginColumns(String userName) {
+        requireLoginThatSignsIn(userName);
+        var columns = new LinkedHashMap<Field<?>, Object>();
+        columns.put(EN_USER.USERNAME, userName);
+        columns.put(EN_USER.USERNAME_KEY, userName == null ? null : LoginKey.of(userName));
+        return columns;
+    }
+
     /**
      * {@code EN_USER.PASSWORD} holds verifiers ({@link PasswordVerifiers}), never a password: whoever writes one here
      * has already turned the password into its verifier (the REST API does it for its clients).
      */
-    private static void requireVerifier(String password) {
+    private static String requireVerifier(String password) {
         if (password != null && ScramVerifier.parse(password) == null) {
             throw new InvalidRequestException("The password is stored as its SCRAM verifier, never as it is typed");
         }
+        return password;
     }
 
     @Override
@@ -178,45 +192,19 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
             }
         }
 
-        var dsl = dsl();
-        var step = dsl.update(EN_USER).set(EN_USER.ID, newBean.id());
-
-        boolean hasChanges = false;
-        // what the user's sessions were made from: the login, the password they were opened with, the roles they
-        // decide with
-        boolean sessionsStale = false;
-
-        if (changed(newBean, oldBean, projection, u -> u.userName())) {
-            requireLoginThatSignsIn(newBean.userName());
-            step.set(EN_USER.USERNAME, newBean.userName());
-            step.set(EN_USER.USERNAME_KEY, newBean.userName() == null ? null : LoginKey.of(newBean.userName()));
-            hasChanges = true;
-            sessionsStale = true;
-        }
+        var columns = ChangedColumns.of(dsl(), EN_USER, newBean, oldBean, projection);
+        var loginChanged = columns.setAll(User::userName, UserRepositoryImpl::loginColumns);
         // The column is required: a password without a value is never written, whatever the old state says. One read
         // here carries the verifier, one read through the API never does — the same update means the same in both.
-        if (newBean.password() != null && changed(newBean, oldBean, projection, u -> u.password())) {
-            requireVerifier(newBean.password());
-            step.set(EN_USER.PASSWORD, newBean.password());
-            hasChanges = true;
-            sessionsStale = true;
-        }
-        if (changed(newBean, oldBean, projection, u -> u.name())) {
-            step.set(EN_USER.NAME, newBean.name());
-            hasChanges = true;
-        }
-        if (changed(newBean, oldBean, projection, u -> u.roles())) {
-            step.set(EN_USER.ROLES, newBean.roles());
-            hasChanges = true;
-            sessionsStale = true;
-        }
+        var passwordChanged = columns.setIf(User::password, Objects::nonNull, EN_USER.PASSWORD,
+                UserRepositoryImpl::requireVerifier);
+        columns.set(User::name, EN_USER.NAME);
+        var rolesChanged = columns.set(User::roles, EN_USER.ROLES);
 
-        if (!hasChanges) {
-            return false;
-        }
-
-        var updated = step.where(EN_USER.ID.eq(newBean.id())).execute() > 0;
-        if (updated && sessionsStale) {
+        var updated = columns.execute(EN_USER.ID.eq(newBean.id()));
+        // what the user's sessions were made from: the login, the password they were opened with, the roles they
+        // decide with
+        if (updated && (loginChanged || passwordChanged || rolesChanged)) {
             // they end, and a new sign-in carries what the user is now
             endSessionsOf(newBean.id());
         }

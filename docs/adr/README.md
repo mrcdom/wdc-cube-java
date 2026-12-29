@@ -138,5 +138,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md) | A list's page is counted from one, in the address and in the presenter | Accepted |
 | [0131](0131-a-day-a-moment-and-a-time-are-iso-text-typed-in-every-client.md) | A day, a moment and a time are ISO text, typed in every client | Accepted |
 | [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md) | A field's mark goes beside it, and a form's checks run as one | Accepted |
+| [0133](0133-an-update-sets-the-columns-whose-fields-changed.md) | An update sets the columns whose fields changed, in a list with no condition per column | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
