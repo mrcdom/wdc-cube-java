@@ -2,7 +2,7 @@ package br.com.wdc.store.api.impl.product;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
-import br.com.wdc.framework.api.server.ApiImpl;
+import br.com.wdc.framework.api.server.ApiCall;
 import br.com.wdc.store.api.product.ProductImageUpdate;
 import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.domain.product.ProductRepository;
@@ -12,19 +12,27 @@ import br.com.wdc.store.domain.product.ProductRepository;
  * a user who may not change images learns nothing about the product either. The image is checked by its bytes, never
  * by the name or the type the client gives: a PNG or a JPEG signature, and the size.
  */
-public final class ProductImageUpdateImpl implements ApiImpl<ProductImageUpdate, Void> {
+public final class ProductImageUpdateImpl implements ApiCall<ProductImageUpdate, Void> {
+
+    private final ApiContext context;
+
+    private final ProductRepository products;
+
+    public ProductImageUpdateImpl(ApiContext context) {
+        this.context = context;
+        this.products = ProductRepository.BEAN.get();
+    }
 
     @Override
-    public Void run(ProductImageUpdate action, ApiContext context) {
-        context.requireRole(ProductImageUpdate.ROLES);
-        var progress = context.progress(action);
+    public Void run(ProductImageUpdate action) {
+        this.context.requireRole(ProductImageUpdate.ROLES);
+        var progress = this.context.progress(action);
         progress.report(ProductImageUpdate.Step.CHECKING);
         if (!isValid(action.image())) {
             throw new ApiException(ProductStructs.Error.INVALID_IMAGE);
         }
         progress.report(ProductImageUpdate.Step.SAVING);
-        if (!ProductRepository.BEAN.get()
-                .updateImage(action.productId(), action.image())) {
+        if (!this.products.updateImage(action.productId(), action.image())) {
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
         return null;

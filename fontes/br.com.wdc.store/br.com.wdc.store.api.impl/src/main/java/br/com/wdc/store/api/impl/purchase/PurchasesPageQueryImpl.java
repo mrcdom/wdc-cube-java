@@ -9,7 +9,7 @@ import java.util.Optional;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
-import br.com.wdc.framework.api.server.ApiImpl;
+import br.com.wdc.framework.api.server.ApiCall;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchasePage;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchaseSummary;
@@ -23,22 +23,30 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
 
 /** A signed-in user sees their own purchases, and no one else's. */
-public final class PurchasesPageQueryImpl implements ApiImpl<PurchasesPageQuery, PurchasePage> {
+public final class PurchasesPageQueryImpl implements ApiCall<PurchasesPageQuery, PurchasePage> {
+
+    private final ApiContext context;
+
+    private final PurchaseRepository purchases;
+
+    public PurchasesPageQueryImpl(ApiContext context) {
+        this.context = context;
+        this.purchases = PurchaseRepository.BEAN.get();
+    }
 
     @Override
-    public PurchasePage run(PurchasesPageQuery action, ApiContext context) {
-        var userId = context.requireUser().userId();
+    public PurchasePage run(PurchasesPageQuery action) {
+        var userId = this.context.requireUser().userId();
         var page = action.page() == null ? 0 : action.page();
         var pageSize = action.pageSize() == null ? 10 : action.pageSize();
         if (page < 0 || pageSize < 1 || pageSize > RowCap.MAX_ROWS) {
             throw new ApiException(Api.Error.INVALID_INPUT, "page from 0, pageSize from 1 to " + RowCap.MAX_ROWS,
                     Map.of());
         }
-        var result = PurchaseRepository.BEAN.get()
-                .fetchPage(new PurchaseCriteria()
-                        .withUserId(userId)
-                        .withProjection(projection())
-                        .withOrderBy(OrderBy.MOST_RECENT_PURCHASE_FIRST), page, pageSize);
+        var result = this.purchases.fetchPage(new PurchaseCriteria()
+                .withUserId(userId)
+                .withProjection(projection())
+                .withOrderBy(OrderBy.MOST_RECENT_PURCHASE_FIRST), page, pageSize);
         var items = result.items()
                 .stream()
                 .map(PurchasesPageQueryImpl::summaryOf)

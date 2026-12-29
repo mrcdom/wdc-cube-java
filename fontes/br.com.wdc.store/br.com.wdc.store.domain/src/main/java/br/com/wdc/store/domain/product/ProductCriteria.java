@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import br.com.wdc.framework.domain.criteria.ComparableCriterion;
 import br.com.wdc.framework.domain.criteria.Criteria;
@@ -53,6 +54,11 @@ public class ProductCriteria implements Criteria {
         return value == null ? this : productId().eq(value);
     }
 
+    /** A condition on {@code productId}; two conditions are two calls. */
+    public ProductCriteria withProductId(Consumer<ComparableCriterion<ProductCriteria, Long>> condition) {
+        return Criteria.with(this, productId, condition);
+    }
+
     private final TextCriterion<ProductCriteria> name = new TextCriterion<>(this, "name");
 
     public TextCriterion<ProductCriteria> name() {
@@ -67,6 +73,11 @@ public class ProductCriteria implements Criteria {
     /** Shortcut for {@code name().eq(value)}; {@code null} does not filter. */
     public ProductCriteria withName(String value) {
         return value == null ? this : name().eq(value);
+    }
+
+    /** A condition on {@code name}; two conditions are two calls. */
+    public ProductCriteria withName(Consumer<TextCriterion<ProductCriteria>> condition) {
+        return Criteria.with(this, name, condition);
     }
 
     /** The value is converted to {@code BigDecimal} before it reaches the column. */
@@ -86,6 +97,11 @@ public class ProductCriteria implements Criteria {
         return value == null ? this : price().eq(value);
     }
 
+    /** A condition on {@code price}; two conditions are two calls. */
+    public ProductCriteria withPrice(Consumer<ComparableCriterion<ProductCriteria, Double>> condition) {
+        return Criteria.with(this, price, condition);
+    }
+
     private final TextCriterion<ProductCriteria> description = new TextCriterion<>(this, "description");
 
     public TextCriterion<ProductCriteria> description() {
@@ -100,6 +116,11 @@ public class ProductCriteria implements Criteria {
     /** Shortcut for {@code description().eq(value)}; {@code null} does not filter. */
     public ProductCriteria withDescription(String value) {
         return value == null ? this : description().eq(value);
+    }
+
+    /** A condition on {@code description}; two conditions are two calls. */
+    public ProductCriteria withDescription(Consumer<TextCriterion<ProductCriteria>> condition) {
+        return Criteria.with(this, description, condition);
     }
 
     @Override

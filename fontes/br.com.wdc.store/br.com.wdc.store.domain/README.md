@@ -104,14 +104,14 @@ Each field of an `XxxCriteria` is a `Criterion` created with the criteria:
 - `ComparableCriterion` — adds `gt`, `ge`, `lt`, `le`, `between`
 - `TextCriterion` — adds `like`, `ilike`, `containing`, `startingWith`
 
-Requests on a field accumulate with `AND`; `or()` makes the field disjunctive. A disjunction across fields goes in alternative groups, `withAnyOf(group, ...)`: each group is a criteria of the same entity, and at least one must match besides the outer fields. The groups are server-side only: criteria do not travel. A field is **never `null`** — test it with `hasXxx()`. `withXxx(value)` is a shortcut for `xxx().eq(value)`, and `null` does not filter.
+Requests on a field accumulate with `AND`; `or()` makes the field disjunctive. A disjunction across fields goes in alternative groups, `withAnyOf(group, ...)`: each group is a criteria of the same entity, and at least one must match besides the outer fields. The groups are server-side only: criteria do not travel. A field is **never `null`** — test it with `hasXxx()`. A fluent declaration sets every field by its `withXxx`: `withXxx(value)` is a shortcut for equality, and `null` does not filter; `withXxx(condition)` takes any other, one per call (`Criteria.with(this, field, condition)`; ADR 0136).
 
 ```java
 var criteria = new ProductCriteria()
         .withProjection(projection)
+        .withName(name -> name.containing("phone"))
+        .withPrice(price -> price.between(10.0, 100.0))
         .withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z);
-criteria.name().containing("phone");
-criteria.price().between(10.0, 100.0);
 
 var page = ProductRepository.BEAN.get().fetch(criteria, 0, 20);
 ```

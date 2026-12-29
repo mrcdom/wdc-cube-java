@@ -496,7 +496,8 @@ public abstract class AbstractPurchaseRepositoryTest {
 		var from = OffsetDateTime.parse("2010-01-01T00:00:00Z");
 		var to = OffsetDateTime.parse("2011-12-31T23:59:59Z");
 
-		var purchases = repo().fetch(new PurchaseCriteria().buyDate().between(from, to));
+		var purchases = repo().fetch(new PurchaseCriteria()
+				.withBuyDate(buyDate -> buyDate.between(from, to)));
 
 		assertEquals("both seed purchases fall within this range", 2, purchases.size());
 	}
@@ -504,7 +505,8 @@ public abstract class AbstractPurchaseRepositoryTest {
 	@Test
 	public void filterByBuyDate_before() {
 		var cutoff = OffsetDateTime.parse("2011-01-01T00:00:00Z");
-		var purchases = repo().fetch(new PurchaseCriteria().buyDate().lt(cutoff));
+		var purchases = repo().fetch(new PurchaseCriteria()
+				.withBuyDate(buyDate -> buyDate.lt(cutoff)));
 
 		assertEquals(1, purchases.size());
 		assertEquals(DBReset.ADMIN_FIRST_PURCHASE_ID, purchases.get(0).id());

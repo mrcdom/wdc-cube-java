@@ -17,9 +17,10 @@ It depends on `framework-api`, `framework-domain` (transactions, `SecurityContex
 
 | Class | Responsibility |
 |-------|----------------|
-| `ApiImpl<A, B>` | The implementation of an action: `run(action, context)` answers the body alone. `ApiImpl.OwnTransactions` marks one that keeps its own transactions |
+| `ApiCall<A, B>` | The implementation of an action made for each call, from its context, by the factory it is registered with (`register(contract, XxxImpl::new)`): the call's state in final fields, `run(action)` answers the body alone |
+| `ApiImpl<A, B>` | The implementation of an action, one instance for every call: `run(action, context)` answers the body alone. `ApiImpl.OwnTransactions` marks one, of either kind, that keeps its own transactions |
 | `ApiContext` | One call's context: `user()`, `requireUser()`, `requireRole(roles)`, `clientAddress()`, `language()`, `zone()`, `clock()`, `today()`, `header(name, value)`, `progress(action)` |
-| `ApiRegistry` | One implementation per contract (`register`); `requireExactly(contracts)` validates them and starts it, refusing an action without an implementation, one not declared, a route taken twice, a reporting mismatch and a route under `/tasks` |
+| `ApiRegistry` | One implementation per contract (`register`, by an instance or by a factory); `requireExactly(contracts)` validates them and starts it, refusing an action without an implementation, one not declared, a route taken twice, a reporting mismatch and a route under `/tasks` |
 | `ApiInvoker` | Runs an implementation: refuses an action that is not public without a user, runs a write in the module's transaction (`TransactionService.requiredCall`), translates the domain's exceptions and answers `api.INTERNAL` for anything the action does not declare. `setLocales` gives it the server's languages |
 | `ApiAuthenticator` | Tells the user (`SecurityContext`) of an access token |
 | `LocalActionRunner` | The `ActionRunner` of a presentation in the process: the user resolved from the session's token at each call, renewed once when expired; `throughCodecs` sends the action and the answer through the codecs, as over REST |

@@ -375,16 +375,23 @@ opened for it. No transaction crosses the network.
 
 This section makes the action do its work on the server, and decides who may do it.
 
-Each action has one stateless implementation in `xxx.api.impl`. It receives the action and an `ApiContext` and answers
-the body alone.
+Each action has one implementation in `xxx.api.impl`, made for each call from the call's `ApiContext`: what belongs to
+the call (the context, the repositories) goes in its final fields, made in the constructor, and `run` takes the action
+and answers the body alone.
 
 ```java
 /** The catalog is for every signed-in user. */
-public final class ProductQueryImpl implements ApiImpl<ProductQuery, ProductItem> {
+public final class ProductQueryImpl implements ApiCall<ProductQuery, ProductItem> {
+
+    private final ProductRepository products;
+
+    public ProductQueryImpl(ApiContext context) {
+        this.products = ProductRepository.BEAN.get();
+    }
 
     @Override
-    public ProductItem run(ProductQuery action, ApiContext context) {
-        var product = ProductRepository.BEAN.get().fetchById(action.productId(), AuxProductRows.projection());
+    public ProductItem run(ProductQuery action) {
+        var product = this.products.fetchById(action.productId(), AuxProductRows.projection());
         if (product == null) {
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
@@ -395,19 +402,21 @@ public final class ProductQueryImpl implements ApiImpl<ProductQuery, ProductItem
 
 `ApiContext` gives the user (`requireUser()`, `requireRole(roles)`), the client's address, `language()`, `zone()`,
 `today()`, and `header(name, value)` for a header of the answer. Authorization lives here: an action for some roles
-starts with `context.requireRole(...)`.
+starts with `context.requireRole(...)`. The constructor runs before the call's transaction opens, so it only keeps what
+it makes of the context and reads nothing. An implementation with nothing per call may instead be one instance for
+every call, an `ApiImpl` whose `run(action, context)` takes the context too.
 
-Register the implementation in its subject's class:
+Register the implementation's constructor in its subject's class:
 
 ```java
 public final class ProductApiImpls {
 
     public static ApiRegistry register(ApiRegistry registry) {
         return registry
-                .register(br.com.wdc.store.api.product.ProductListQuery.CONTRACT, new ProductListQueryImpl())
-                .register(br.com.wdc.store.api.product.ProductQuery.CONTRACT, new ProductQueryImpl())
+                .register(br.com.wdc.store.api.product.ProductListQuery.CONTRACT, ProductListQueryImpl::new)
+                .register(br.com.wdc.store.api.product.ProductQuery.CONTRACT, ProductQueryImpl::new)
                 // ...
-                .register(br.com.wdc.store.api.product.ProductImageUpdate.CONTRACT, new ProductImageUpdateImpl());
+                .register(br.com.wdc.store.api.product.ProductImageUpdate.CONTRACT, ProductImageUpdateImpl::new);
     }
 }
 ```

@@ -10,7 +10,7 @@ import java.util.Map;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
-import br.com.wdc.framework.api.server.ApiImpl;
+import br.com.wdc.framework.api.server.ApiCall;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.store.api.product.ProductPricesQuery.ProductPrice;
 import br.com.wdc.store.api.product.ProductPricesQuery;
@@ -19,10 +19,14 @@ import br.com.wdc.store.domain.product.ProductCriteria;
 import br.com.wdc.store.domain.product.ProductRepository;
 
 /** The catalog is for every signed-in user. */
-public final class ProductPricesQueryImpl implements ApiImpl<ProductPricesQuery, List<ProductPrice>> {
+public final class ProductPricesQueryImpl implements ApiCall<ProductPricesQuery, List<ProductPrice>> {
+
+    public ProductPricesQueryImpl(ApiContext context) {
+        // nothing of the call to keep: the prices are the same for every user
+    }
 
     @Override
-    public List<ProductPrice> run(ProductPricesQuery action, ApiContext context) {
+    public List<ProductPrice> run(ProductPricesQuery action) {
         var ids = new LinkedHashSet<Long>();
         for (var id : action.productId()) {
             if (id != null) {
@@ -44,8 +48,8 @@ public final class ProductPricesQueryImpl implements ApiImpl<ProductPricesQuery,
         var criteria = new ProductCriteria()
                 .withProjection(new Product()
                         .withId(PV.i64)
-                        .withPrice(PV.f64));
-        criteria.productId().in(List.copyOf(ids));
+                        .withPrice(PV.f64))
+                .withProductId(productId -> productId.in(List.copyOf(ids)));
         for (var product : ProductRepository.BEAN.get().fetch(criteria, 0, ids.size())) {
             if (product.id() != null && product.price() != null) {
                 prices.add(new ProductPrice(product.id(), product.price()));

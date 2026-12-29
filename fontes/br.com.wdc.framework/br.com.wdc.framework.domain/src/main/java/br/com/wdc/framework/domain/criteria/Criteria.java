@@ -1,6 +1,7 @@
 package br.com.wdc.framework.domain.criteria;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Contract shared by every {@code XxxCriteria}: exposes the filterable fields as a list.
@@ -79,6 +80,25 @@ public interface Criteria {
      * @throws IllegalArgumentException if a name is not one of the criteria's fields, or the criteria has no
      *         constructor without arguments
      */
+    /**
+     * Runs a condition on one of a criteria's fields and answers the criteria: the body of a field's
+     * {@code withXxx(condition)}, so a fluent declaration sets every field by its {@code withXxx}.
+     *
+     * <pre>{@code
+     * public PurchaseCriteria withBuyDate(Consumer<ComparableCriterion<PurchaseCriteria, OffsetDateTime>> condition) {
+     *     return Criteria.with(this, buyDate, condition);
+     * }
+     *
+     * new PurchaseCriteria()
+     *         .withBuyDate(buyDate -> buyDate.ge(start))
+     *         .withBuyDate(buyDate -> buyDate.lt(end))
+     * }</pre>
+     */
+    static <C, X> C with(C criteria, X criterion, Consumer<? super X> condition) {
+        condition.accept(criterion);
+        return criteria;
+    }
+
     static <C extends Criteria> C without(C criteria, String... names) {
         return CriteriaCopy.without(criteria, names);
     }

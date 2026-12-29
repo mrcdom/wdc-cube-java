@@ -387,8 +387,10 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 	public void filterByAmount() {
 		// Every seed item has amount 1: the pair below shows the filter on both sides of the cutoff,
 		// which is what tells "filtered" apart from "returned everything".
-		var all = repo().fetch(new PurchaseItemCriteria().amount().ge(1));
-		var none = repo().fetch(new PurchaseItemCriteria().amount().ge(2));
+		var all = repo().fetch(new PurchaseItemCriteria()
+				.withAmount(amount -> amount.ge(1)));
+		var none = repo().fetch(new PurchaseItemCriteria()
+				.withAmount(amount -> amount.ge(2)));
 
 		assertEquals(3, all.size());
 		assertEquals(0, none.size());
@@ -396,7 +398,8 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 
 	@Test
 	public void filterByPrice_range() {
-		var items = repo().fetch(new PurchaseItemCriteria().price().between(2.0, 50.0));
+		var items = repo().fetch(new PurchaseItemCriteria()
+				.withPrice(price -> price.between(2.0, 50.0)));
 
 		for (var item : items) {
 			assertTrue("price outside the range: " + item.price(), item.price() >= 2.0 && item.price() <= 50.0);
@@ -405,9 +408,9 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 
 	@Test
 	public void filterByPrice_and_amount_combineWithAnd() {
-		var criteria = new PurchaseItemCriteria();
-		criteria.price().gt(1.0);
-		criteria.amount().eq(1);
+		var criteria = new PurchaseItemCriteria()
+				.withPrice(price -> price.gt(1.0))
+				.withAmount(amount -> amount.eq(1));
 
 		for (var item : repo().fetch(criteria)) {
 			assertTrue(item.price() > 1.0);

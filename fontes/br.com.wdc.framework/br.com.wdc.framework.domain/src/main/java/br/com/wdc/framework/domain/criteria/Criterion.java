@@ -152,6 +152,12 @@ public class Criterion<C, T> {
      * <p>
      * It applies to the whole field, not just to the next request — calling it once is enough, at any point.
      * </p>
+     *
+     * <p>
+     * A subclass overrides {@code or()} and {@code and()} with its own return type, as {@link ComparableCriterion} and
+     * {@link TextCriterion} do, so a condition goes on with the subclass's operators:
+     * {@code withName(name -> name.or().matchingWords(text))}.
+     * </p>
      */
     public Criterion<C, T> or() {
         this.disjunctive = true;

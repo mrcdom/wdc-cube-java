@@ -264,8 +264,8 @@ public abstract class AbstractUserRepositoryTest {
 				.withName("Throwaway")));
 		assertEquals(4, repo().count(new UserCriteria()));
 
-		var criteria = new UserCriteria();
-		criteria.userName().eq("throwaway");
+		var criteria = new UserCriteria()
+				.withUserName(userName -> userName.eq("throwaway"));
 		assertEquals(1, repo().delete(criteria));
 		assertEquals(3, repo().count(new UserCriteria()));
 	}
@@ -281,7 +281,8 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void startingWith_anchorsAtTheBeginning() {
-		var users = repo().fetch(new UserCriteria().userName().startingWith("adm"));
+		var users = repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.startingWith("adm")));
 
 		assertEquals(1, users.size());
 		assertEquals("admin", users.get(0).userName());
@@ -290,12 +291,14 @@ public abstract class AbstractUserRepositoryTest {
 	@Test
 	public void startingWith_doesNotMatchInTheMiddle() {
 		// What sets startingWith apart from containing: "dmi" occurs in "admin", but not at the start.
-		assertEquals(0, repo().fetch(new UserCriteria().userName().startingWith("dmi")).size());
+		assertEquals(0, repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.startingWith("dmi"))).size());
 	}
 
 	@Test
 	public void containing_matchesAnywhere() {
-		var users = repo().fetch(new UserCriteria().userName().containing("doe"));
+		var users = repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.containing("doe")));
 
 		assertEquals(1, users.size());
 		assertEquals("jdoe", users.get(0).userName());
@@ -303,7 +306,8 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void ilike_ignoresCase() {
-		var users = repo().fetch(new UserCriteria().userName().ilike("ADMIN"));
+		var users = repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.ilike("ADMIN")));
 
 		assertEquals(1, users.size());
 	}
@@ -311,30 +315,34 @@ public abstract class AbstractUserRepositoryTest {
 	@Test
 	public void like_doesNotIgnoreCase() {
 		// This pair is why there are two operators instead of one.
-		assertEquals(0, repo().fetch(new UserCriteria().userName().like("ADMIN")).size());
-		assertEquals(1, repo().fetch(new UserCriteria().userName().like("admin")).size());
+		assertEquals(0, repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.like("ADMIN"))).size());
+		assertEquals(1, repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.like("admin"))).size());
 	}
 
 	@Test
 	public void wildcardsBelongToTheValue() {
 		// like("admin") is not like("%admin%"): the wildcards are part of the value, as in SQL.
-		assertEquals(0, repo().fetch(new UserCriteria().userName().like("dmi")).size());
-		assertEquals(1, repo().fetch(new UserCriteria().userName().like("%dmi%")).size());
+		assertEquals(0, repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.like("dmi"))).size());
+		assertEquals(1, repo().fetch(new UserCriteria()
+				.withUserName(userName -> userName.like("%dmi%"))).size());
 	}
 
 	@Test
 	public void or_acrossTextRequests() {
-		var criteria = new UserCriteria();
-		criteria.userName().or().eq("admin");
-		criteria.userName().eq("jdoe");
+		var criteria = new UserCriteria()
+				.withUserName(userName -> userName.or().eq("admin"))
+				.withUserName(userName -> userName.eq("jdoe"));
 
 		assertEquals(2, repo().fetch(criteria).size());
 	}
 
 	@Test
 	public void emptyText_doesNotFilter() {
-		var criteria = new UserCriteria();
-		criteria.userName().startingWith("");
+		var criteria = new UserCriteria()
+				.withUserName(userName -> userName.startingWith(""));
 
 		assertEquals("empty text adds no request", 3, repo().fetch(criteria).size());
 	}
@@ -343,7 +351,8 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void filterByName_text() {
-		var users = repo().fetch(new UserCriteria().name().containing("Smith"));
+		var users = repo().fetch(new UserCriteria()
+				.withName(name -> name.containing("Smith")));
 
 		assertEquals(1, users.size());
 		assertEquals("admin", users.get(0).userName());
@@ -351,14 +360,17 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void filterByRoles() {
-		assertEquals(1, repo().fetch(new UserCriteria().roles().eq("ADMIN")).size());
-		assertEquals(2, repo().fetch(new UserCriteria().roles().eq("CUSTOMER")).size());
+		assertEquals(1, repo().fetch(new UserCriteria()
+				.withRoles(roles -> roles.eq("ADMIN"))).size());
+		assertEquals(2, repo().fetch(new UserCriteria()
+				.withRoles(roles -> roles.eq("CUSTOMER"))).size());
 	}
 
 	@Test
 	public void filterByRoles_containing() {
 		// Roles are comma-separated in the column; containing is the filter that answers "has this role".
-		assertEquals(1, repo().fetch(new UserCriteria().roles().containing("ADMIN")).size());
+		assertEquals(1, repo().fetch(new UserCriteria()
+				.withRoles(roles -> roles.containing("ADMIN"))).size());
 	}
 
 	// :: Provisioned orderings

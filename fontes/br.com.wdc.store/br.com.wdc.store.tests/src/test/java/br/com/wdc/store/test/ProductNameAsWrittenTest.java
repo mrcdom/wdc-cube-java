@@ -36,16 +36,16 @@ public class ProductNameAsWrittenTest {
 
     @Test
     public void equalityAndPatterns_seeTheCase_andASearchThatIgnoresItSaysSo() {
-        assertEquals(1, count(new ProductCriteria().name()
-                .eq("Wilson Ball")));
-        assertEquals(0, count(new ProductCriteria().name()
-                .eq("wilson ball")));
-        assertEquals(0, count(new ProductCriteria().name()
-                .like("WIL%")));
-        assertEquals(1, count(new ProductCriteria().name()
-                .ilike("WIL%")));
-        assertEquals(1, count(new ProductCriteria().name()
-                .containing("wilson")));
+        assertEquals(1, count(new ProductCriteria()
+                .withName(name -> name.eq("Wilson Ball"))));
+        assertEquals(0, count(new ProductCriteria()
+                .withName(name -> name.eq("wilson ball"))));
+        assertEquals(0, count(new ProductCriteria()
+                .withName(name -> name.like("WIL%"))));
+        assertEquals(1, count(new ProductCriteria()
+                .withName(name -> name.ilike("WIL%"))));
+        assertEquals(1, count(new ProductCriteria()
+                .withName(name -> name.containing("wilson"))));
     }
 
     @Test

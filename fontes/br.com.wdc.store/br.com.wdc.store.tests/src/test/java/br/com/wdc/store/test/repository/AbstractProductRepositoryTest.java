@@ -358,7 +358,7 @@ public abstract class AbstractProductRepositoryTest {
 	@Test
 	public void in_bringsOnlyTheListedOnes() {
 		var products = repo().fetch(new ProductCriteria()
-				.productId().in(DBReset.COFFEE_MAKER_ID, DBReset.FLASH_DRIVE_2GB_ID));
+				.withProductId(productId -> productId.in(DBReset.COFFEE_MAKER_ID, DBReset.FLASH_DRIVE_2GB_ID)));
 
 		assertEquals(2, products.size());
 	}
@@ -366,7 +366,7 @@ public abstract class AbstractProductRepositoryTest {
 	@Test
 	public void inEmpty_matchesNoRow() {
 		var criteria = new ProductCriteria()
-				.productId().in(List.of());
+				.withProductId(productId -> productId.in(List.of()));
 
 		assertEquals(0, repo().fetch(criteria).size());
 		assertEquals(0, repo().count(criteria));
@@ -377,7 +377,7 @@ public abstract class AbstractProductRepositoryTest {
 	@Test
 	public void inNull_addsNoRequest() {
 		var criteria = new ProductCriteria()
-				.productId().in((List<Long>) null);
+				.withProductId(productId -> productId.in((List<Long>) null));
 
 		assertEquals(4, repo().fetch(criteria).size());
 	}
@@ -386,14 +386,15 @@ public abstract class AbstractProductRepositoryTest {
 	public void between_isInclusiveOnBothEnds() {
 		// ids 1..3 of the four products
 		var products = repo().fetch(new ProductCriteria()
-				.productId().between(DBReset.WILSON_BALL_ID, DBReset.FLASH_DRIVE_2GB_ID));
+				.withProductId(productId -> productId.between(DBReset.WILSON_BALL_ID, DBReset.FLASH_DRIVE_2GB_ID)));
 
 		assertEquals(3, products.size());
 	}
 
 	@Test
 	public void ne_excludesTheOne() {
-		var products = repo().fetch(new ProductCriteria().productId().ne(DBReset.COFFEE_MAKER_ID));
+		var products = repo().fetch(new ProductCriteria()
+				.withProductId(productId -> productId.ne(DBReset.COFFEE_MAKER_ID)));
 
 		assertEquals(3, products.size());
 	}
@@ -402,18 +403,18 @@ public abstract class AbstractProductRepositoryTest {
 	public void twoNe_excludeBoth() {
 		// Two requests on the same field apply together: AND is the default. With OR, every row would satisfy one of
 		// them and the query would return all four.
-		var criteria = new ProductCriteria();
-		criteria.productId().ne(DBReset.COFFEE_MAKER_ID);
-		criteria.productId().ne(DBReset.WILSON_BALL_ID);
+		var criteria = new ProductCriteria()
+				.withProductId(productId -> productId.ne(DBReset.COFFEE_MAKER_ID))
+				.withProductId(productId -> productId.ne(DBReset.WILSON_BALL_ID));
 
 		assertEquals(2, repo().fetch(criteria).size());
 	}
 
 	@Test
 	public void or_turnsRequestsIntoAlternatives() {
-		var criteria = new ProductCriteria();
-		criteria.productId().or().eq(DBReset.COFFEE_MAKER_ID);
-		criteria.productId().eq(DBReset.WILSON_BALL_ID);
+		var criteria = new ProductCriteria()
+				.withProductId(productId -> productId.or().eq(DBReset.COFFEE_MAKER_ID))
+				.withProductId(productId -> productId.eq(DBReset.WILSON_BALL_ID));
 
 		// With AND it would be zero: no id is both at once.
 		assertEquals(2, repo().fetch(criteria).size());
@@ -421,7 +422,8 @@ public abstract class AbstractProductRepositoryTest {
 
 	@Test
 	public void gt_comparesByOrder() {
-		var products = repo().fetch(new ProductCriteria().productId().gt(DBReset.WILSON_BALL_ID));
+		var products = repo().fetch(new ProductCriteria()
+				.withProductId(productId -> productId.gt(DBReset.WILSON_BALL_ID)));
 
 		assertEquals(2, products.size());
 	}
@@ -430,15 +432,15 @@ public abstract class AbstractProductRepositoryTest {
 	public void betweenWithOpenEnd_becomesASingleBound() {
 		// Only the given start becomes >=; it is the screen filter with just one field filled in.
 		var products = repo().fetch(new ProductCriteria()
-				.productId().between(DBReset.THREAD_SEAL_TAPE_ID, null));
+				.withProductId(productId -> productId.between(DBReset.THREAD_SEAL_TAPE_ID, null)));
 
 		assertEquals(2, products.size());
 	}
 
 	@Test
 	public void emptyCriterion_doesNotFilter() {
-		var criteria = new ProductCriteria();
-		criteria.productId().eq(null);
+		var criteria = new ProductCriteria()
+				.withProductId(productId -> productId.eq(null));
 
 		assertEquals("null value adds no request", 4, repo().fetch(criteria).size());
 	}
@@ -494,8 +496,8 @@ public abstract class AbstractProductRepositoryTest {
 		assertTrue(repo().insert(product));
 		assertEquals(5, repo().count(new ProductCriteria()));
 
-		var criteria = new ProductCriteria();
-		criteria.name().eq("Throwaway");
+		var criteria = new ProductCriteria()
+				.withName(name -> name.eq("Throwaway"));
 		assertEquals(1, repo().delete(criteria));
 		assertEquals(4, repo().count(new ProductCriteria()));
 		assertEquals(0, repo().count(criteria));
@@ -505,7 +507,8 @@ public abstract class AbstractProductRepositoryTest {
 
 	@Test
 	public void filterByName_text() {
-		var products = repo().fetch(new ProductCriteria().name().containing("Wilson"));
+		var products = repo().fetch(new ProductCriteria()
+				.withName(name -> name.containing("Wilson")));
 
 		assertEquals(1, products.size());
 		assertEquals(DBReset.WILSON_BALL_ID, products.get(0).id());
@@ -515,7 +518,8 @@ public abstract class AbstractProductRepositoryTest {
 	public void filterByPrice_range() {
 		// Price is NUMERIC in the column and Double in the domain: the conversion belongs to the field, and applies to between too.
 		// Of the four prices — 199.99, 45.30, 2.67 and 16.00 — three fall within the range.
-		var products = repo().fetch(new ProductCriteria().price().between(2.0, 50.0));
+		var products = repo().fetch(new ProductCriteria()
+				.withPrice(price -> price.between(2.0, 50.0)));
 
 		assertEquals(3, products.size());
 		for (var p : products) {
@@ -525,7 +529,8 @@ public abstract class AbstractProductRepositoryTest {
 
 	@Test
 	public void filterByPrice_greaterThan() {
-		var products = repo().fetch(new ProductCriteria().price().gt(100.0));
+		var products = repo().fetch(new ProductCriteria()
+				.withPrice(price -> price.gt(100.0)));
 
 		assertEquals(1, products.size());
 		assertEquals(DBReset.COFFEE_MAKER_ID, products.get(0).id());
@@ -533,7 +538,8 @@ public abstract class AbstractProductRepositoryTest {
 
 	@Test
 	public void filterByDescription_text() {
-		var products = repo().fetch(new ProductCriteria().description().containing("Teflon"));
+		var products = repo().fetch(new ProductCriteria()
+				.withDescription(description -> description.containing("Teflon")));
 
 		assertEquals(1, products.size());
 		assertEquals(DBReset.THREAD_SEAL_TAPE_ID, products.get(0).id());
@@ -542,9 +548,9 @@ public abstract class AbstractProductRepositoryTest {
 	@Test
 	public void filterByTwoDifferentFields_combinesWithAnd() {
 		// Across fields the join is always AND, even when each of them is disjunctive inside.
-		var criteria = new ProductCriteria();
-		criteria.name().containing("a");
-		criteria.price().lt(50.0);
+		var criteria = new ProductCriteria()
+				.withName(name -> name.containing("a"))
+				.withPrice(price -> price.lt(50.0));
 
 		var products = repo().fetch(criteria);
 		for (var p : products) {

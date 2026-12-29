@@ -182,11 +182,17 @@ public static final class Contract extends ActionContract<SignInChallenge, Chall
 The implementation gets the action and an `ApiContext`: the user (`null` only for a public action) and the client's address. Take the user from the context, never from the request:
 
 ```java
-public final class PurchaseCreateImpl implements ApiImpl<PurchaseCreate, Long> {
+public final class PurchaseCreateImpl implements ApiCall<PurchaseCreate, Long> {
+
+    private final ApiContext context;
+
+    public PurchaseCreateImpl(ApiContext context) {
+        this.context = context;
+    }
 
     @Override
-    public Long run(PurchaseCreate action, ApiContext context) {
-        var userId = context.requireUser().userId();     // the buyer is the session's user
+    public Long run(PurchaseCreate action) {
+        var userId = this.context.requireUser().userId();     // the buyer is the session's user
         // ... check the lines; a bad one is new ApiException(PurchaseStructs.Error.INVALID_ITEM)
         // ... insert the purchase for userId, with no date and no price from the client
     }

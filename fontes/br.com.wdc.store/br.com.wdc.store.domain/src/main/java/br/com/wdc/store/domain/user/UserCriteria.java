@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import br.com.wdc.framework.domain.criteria.ComparableCriterion;
 import br.com.wdc.framework.domain.criteria.Criteria;
@@ -52,6 +53,11 @@ public class UserCriteria implements Criteria {
         return value == null ? this : userId().eq(value);
     }
 
+    /** A condition on {@code userId}; two conditions are two calls. */
+    public UserCriteria withUserId(Consumer<ComparableCriterion<UserCriteria, Long>> condition) {
+        return Criteria.with(this, userId, condition);
+    }
+
     private final TextCriterion<UserCriteria> userName = new TextCriterion<>(this, "userName");
 
     public TextCriterion<UserCriteria> userName() {
@@ -66,6 +72,11 @@ public class UserCriteria implements Criteria {
     /** Shortcut for {@code userName().eq(value)}; {@code null} does not filter. */
     public UserCriteria withUserName(String value) {
         return value == null ? this : userName().eq(value);
+    }
+
+    /** A condition on {@code userName}; two conditions are two calls. */
+    public UserCriteria withUserName(Consumer<TextCriterion<UserCriteria>> condition) {
+        return Criteria.with(this, userName, condition);
     }
 
     private final TextCriterion<UserCriteria> name = new TextCriterion<>(this, "name");
@@ -84,6 +95,11 @@ public class UserCriteria implements Criteria {
         return value == null ? this : name().eq(value);
     }
 
+    /** A condition on {@code name}; two conditions are two calls. */
+    public UserCriteria withName(Consumer<TextCriterion<UserCriteria>> condition) {
+        return Criteria.with(this, name, condition);
+    }
+
     /** Comma-separated roles in the column; {@code containing("ADMIN")} is the usual filter. */
     private final TextCriterion<UserCriteria> roles = new TextCriterion<>(this, "roles");
 
@@ -99,6 +115,11 @@ public class UserCriteria implements Criteria {
     /** Shortcut for {@code roles().eq(value)}; {@code null} does not filter. */
     public UserCriteria withRoles(String value) {
         return value == null ? this : roles().eq(value);
+    }
+
+    /** A condition on {@code roles}; two conditions are two calls. */
+    public UserCriteria withRoles(Consumer<TextCriterion<UserCriteria>> condition) {
+        return Criteria.with(this, roles, condition);
     }
 
     @Override

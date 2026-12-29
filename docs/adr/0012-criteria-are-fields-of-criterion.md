@@ -1,7 +1,7 @@
 # 0012. Criteria are fields of `Criterion`; requests accumulate with AND; alternative groups are server-side only; an empty `in` matches no row
 
 - **Date:** 2026-09-08 (`Criterion` fields); 2026-11-24 (alternative groups); 2026-11-26 (empty `in`)
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0136](0136-every-field-of-a-criteria-is-set-by-its-with.md) (a fluent declaration sets every field by its `withXxx`)
 
 ## Context
 
