@@ -8,11 +8,10 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
+import br.com.wdc.framework.api.JsonField;
+import br.com.wdc.framework.api.JsonRecord;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -62,39 +61,12 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
      * @param userName the user's login
      */
     @Schema(description = "Who a sign-in is for, in a request body")
+    @JsonRecord(what = "who signs in")
     public record UserName(
+            @JsonField(required = true)
             @Schema(description = "The user's login") String userName) {
 
-        public static final JsonCodec<UserName> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, UserName value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("userName");
-                Codecs.STRING.write(out, Codecs.required(value.userName, "userName", "who signs in"));
-                out.endObject();
-            }
-
-            @Override
-            public UserName read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                String userName = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "userName" -> userName = Codecs.STRING.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new UserName(Codecs.required(userName, "userName", "who signs in"));
-            }
-        };
+        public static final JsonCodec<UserName> CODEC = SignInChallengeUserNameCodec.INSTANCE;
 
     }
 
@@ -111,54 +83,14 @@ public final class SignInChallenge implements ApiAction<SignInChallenge.Outcome>
     @Schema(description = "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the "
             + "parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up "
             + "parameters, the same every time")
+    @JsonRecord
     public record Challenge(
             @Schema(description = "The nonce of this attempt, good once and for a minute") String nonce,
             @Schema(description = "The salt of the user's verifier (Base64)") String salt,
             @Schema(description = "The PBKDF2 iterations of the user's verifier") Integer iterations,
             @Schema(description = "When the nonce expires (ISO-8601, UTC)") String expiresAt) {
 
-        public static final JsonCodec<Challenge> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, Challenge value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("nonce");
-                Codecs.STRING.write(out, value.nonce);
-                out.name("salt");
-                Codecs.STRING.write(out, value.salt);
-                out.name("iterations");
-                Codecs.INT.write(out, value.iterations);
-                out.name("expiresAt");
-                Codecs.STRING.write(out, value.expiresAt);
-                out.endObject();
-            }
-
-            @Override
-            public Challenge read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                String nonce = null;
-                String salt = null;
-                Integer iterations = null;
-                String expiresAt = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "nonce" -> nonce = Codecs.STRING.read(in);
-                        case "salt" -> salt = Codecs.STRING.read(in);
-                        case "iterations" -> iterations = Codecs.INT.read(in);
-                        case "expiresAt" -> expiresAt = Codecs.STRING.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new Challenge(nonce, salt, iterations, expiresAt);
-            }
-        };
+        public static final JsonCodec<Challenge> CODEC = SignInChallengeChallengeCodec.INSTANCE;
 
     }
 

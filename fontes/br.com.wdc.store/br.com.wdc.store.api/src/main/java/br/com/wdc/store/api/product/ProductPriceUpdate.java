@@ -11,12 +11,10 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.JsonRecord;
 import br.com.wdc.framework.api.ParamType;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -85,40 +83,12 @@ public final class ProductPriceUpdate implements ApiAction<ProductPriceUpdate.Ou
      * @param price in US dollars: more than zero, at most {@link ProductPriceUpdate#MAX_PRICE}, in whole cents
      */
     @Schema(description = "A product's new price")
+    @JsonRecord
     public record NewPrice(
             @Schema(description = "In US dollars: more than zero, at most 1000000, in whole cents", minimum = "0.01",
                     maximum = "1000000") Double price) {
 
-        public static final JsonCodec<NewPrice> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, NewPrice value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("price");
-                Codecs.DOUBLE.write(out, value.price);
-                out.endObject();
-            }
-
-            @Override
-            public NewPrice read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                Double price = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "price" -> price = Codecs.DOUBLE.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new NewPrice(price);
-            }
-        };
+        public static final JsonCodec<NewPrice> CODEC = ProductPriceUpdateNewPriceCodec.INSTANCE;
 
     }
 

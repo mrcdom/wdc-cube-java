@@ -43,6 +43,8 @@
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+		<!-- the IDE (m2e) runs the annotation processors, the codecs' (ADR 0134), as the build does -->
+		<m2e.apt.activation>jdt_apt</m2e.apt.activation>
 
 		<!-- Demos and backend; the framework (published to Central) stays at 21 in its own pom -->
 		<maven.compiler.release>25</maven.compiler.release>

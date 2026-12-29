@@ -8,11 +8,10 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
+import br.com.wdc.framework.api.JsonField;
+import br.com.wdc.framework.api.JsonRecord;
 import io.swagger.v3.oas.annotations.media.Schema;
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
 
@@ -67,51 +66,16 @@ public final class SignIn implements ApiAction<SignIn.Outcome> {
      */
     @Schema(description = "A user's answer to the challenge: the proof that they know the password, which itself never "
             + "leaves the client")
+    @JsonRecord(what = "the credentials")
     public record Credentials(
+            @JsonField(required = true)
             @Schema(description = "Who signs in: the login, as sent to the challenge") String userName,
+            @JsonField(required = true)
             @Schema(description = "The SCRAM client proof (Base64)") String proof,
+            @JsonField(required = true)
             @Schema(description = "The nonce of the challenge made for `userName`") String nonce) {
 
-        public static final JsonCodec<Credentials> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, Credentials value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("userName");
-                Codecs.STRING.write(out, Codecs.required(value.userName, "userName", "the credentials"));
-                out.name("proof");
-                Codecs.STRING.write(out, Codecs.required(value.proof, "proof", "the credentials"));
-                out.name("nonce");
-                Codecs.STRING.write(out, Codecs.required(value.nonce, "nonce", "the credentials"));
-                out.endObject();
-            }
-
-            @Override
-            public Credentials read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                String userName = null;
-                String proof = null;
-                String nonce = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "userName" -> userName = Codecs.STRING.read(in);
-                        case "proof" -> proof = Codecs.STRING.read(in);
-                        case "nonce" -> nonce = Codecs.STRING.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new Credentials(Codecs.required(userName, "userName", "the credentials"),
-                        Codecs.required(proof, "proof", "the credentials"),
-                        Codecs.required(nonce, "nonce", "the credentials"));
-            }
-        };
+        public static final JsonCodec<Credentials> CODEC = SignInCredentialsCodec.INSTANCE;
 
     }
 

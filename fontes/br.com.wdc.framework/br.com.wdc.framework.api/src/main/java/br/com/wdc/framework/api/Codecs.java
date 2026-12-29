@@ -1,6 +1,11 @@
 package br.com.wdc.framework.api;
 
+import br.com.wdc.framework.commons.lang.IsoText;
+import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.commons.lang.Spaces;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -129,6 +134,106 @@ public final class Codecs {
             return isNull(in) ? null : in.nextDouble();
         }
     };
+
+    /** A day, as ISO text ({@link IsoText}: {@code 2026-12-29}); a text that is no day reads as {@code null}. */
+    public static final JsonCodec<LocalDate> DATE = new JsonCodec<>() {
+        @Override
+        public void write(ExtensibleObjectOutput out, LocalDate value) {
+            STRING.write(out, IsoText.of(value));
+        }
+
+        @Override
+        public LocalDate read(ExtensibleObjectInput in) {
+            return IsoText.date(STRING.read(in));
+        }
+    };
+
+    /**
+     * A moment of a day, as ISO text ({@link IsoText}: {@code 2026-12-29T09:30:00}); a text that is no moment reads as
+     * {@code null}.
+     */
+    public static final JsonCodec<LocalDateTime> DATE_TIME = new JsonCodec<>() {
+        @Override
+        public void write(ExtensibleObjectOutput out, LocalDateTime value) {
+            STRING.write(out, IsoText.of(value));
+        }
+
+        @Override
+        public LocalDateTime read(ExtensibleObjectInput in) {
+            return IsoText.dateTime(STRING.read(in));
+        }
+    };
+
+    /** A time of day, as ISO text ({@link IsoText}: {@code 09:30:00}); a text that is no time reads as {@code null}. */
+    public static final JsonCodec<LocalTime> TIME = new JsonCodec<>() {
+        @Override
+        public void write(ExtensibleObjectOutput out, LocalTime value) {
+            STRING.write(out, IsoText.of(value));
+        }
+
+        @Override
+        public LocalTime read(ExtensibleObjectInput in) {
+            return IsoText.time(STRING.read(in));
+        }
+    };
+
+    /**
+     * A term of a list's order, as a request writes it ({@link SortTerm#wire()}: {@code NAME}, {@code NAME:desc}), its
+     * field one of {@code fields}; a text that names none of them reads as {@code null}.
+     */
+    public static <F extends Enum<F>> JsonCodec<SortTerm<F>> sortTermOf(F[] fields) {
+        return new JsonCodec<>() {
+            @Override
+            public void write(ExtensibleObjectOutput out, SortTerm<F> value) {
+                STRING.write(out, value == null ? null : value.wire());
+            }
+
+            @Override
+            public SortTerm<F> read(ExtensibleObjectInput in) {
+                var text = STRING.read(in);
+                return text == null ? null : SortTerm.ofWire(text, fields);
+            }
+        };
+    }
+
+    /**
+     * A list of a {@link JsonRecord}'s field: a list of values of {@code item} that never holds {@code null}, read as
+     * an unmodifiable list, and {@code null} as {@code null}. A {@code null} item is the field missing, written or
+     * read ({@link #required}).
+     *
+     * @param name the name of the field
+     * @param what what the field belongs to, for the message
+     */
+    public static <T> JsonCodec<List<T>> listOf(JsonCodec<T> item, String name, String what) {
+        return new JsonCodec<>() {
+            @Override
+            public void write(ExtensibleObjectOutput out, List<T> value) {
+                if (value == null) {
+                    out.nullValue();
+                    return;
+                }
+                out.beginArray();
+                for (var element : value) {
+                    item.write(out, required(element, name, what));
+                }
+                out.endArray();
+            }
+
+            @Override
+            public List<T> read(ExtensibleObjectInput in) {
+                if (isNull(in)) {
+                    return null;
+                }
+                var list = new ArrayList<T>();
+                in.beginArray();
+                while (in.hasNext()) {
+                    list.add(required(item.read(in), name, what));
+                }
+                in.endArray();
+                return Collections.unmodifiableList(list);
+            }
+        };
+    }
 
     /** A list of values of {@code item}; read as an unmodifiable list, {@code null} as {@code null}. */
     public static <T> JsonCodec<List<T>> listOf(JsonCodec<T> item) {

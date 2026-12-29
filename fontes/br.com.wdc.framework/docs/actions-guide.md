@@ -130,7 +130,36 @@ A subject's package holds its actions and one `XxxStructs` class, nothing else (
 | The subject's failures | the enum `XxxStructs.Error` | `ProductStructs.Error`, `PurchaseStructs.Error` |
 | Every subject | the framework's `Api` | `Api.Error` |
 
-Each record carries its own `JsonCodec`, written by hand (`public static final JsonCodec<ProductItem> CODEC`). The contract compiles to the browser with TeaVM, so nothing on the client reads classes by reflection.
+Each record carries its own `JsonCodec` (`public static final JsonCodec<ProductItem> CODEC`). The contract compiles to the browser with TeaVM, so nothing on the client reads classes by reflection: the codec is generated at compile time from the record's components ([ADR 0134](../../../docs/adr/0134-a-records-codec-is-generated-from-its-components.md)). Mark the record `@JsonRecord`, and hand out the codec the annotation processor writes for it, named after the record's enclosing types and its own name:
+
+```java
+@Schema(description = "A product as a screen shows it")
+@JsonRecord
+public record ProductItem(
+        @Schema(description = "The product's id") Long id,
+        @Schema(description = "The product's name") String name,
+        @Schema(description = "What one unit costs now, in US dollars") Double price,
+        @JsonField(omitNull = true)
+        @Schema(description = "The product's description; absent in a list, and when it has none")
+        String description) {
+
+    public static final JsonCodec<ProductItem> CODEC = ProductStructsProductItemCodec.INSTANCE;
+
+}
+```
+
+The JSON name is the component's; `null` writes `null`; a name the record has no component for is skipped; a list absent or `null` reads as empty, and a `null` item of a list is refused. A component that does not follow these takes `@JsonField`: `required = true` (refused with `api.INVALID_INPUT`, written or read, when missing, `null` or blank), `name = "..."` (another name in the JSON), `omitNull = true` (a `null` left out). `@JsonRecord(what = "the credentials")` names the record in the refusal ("The field 'proof' of the credentials is required"). The OpenAPI document follows the same annotations.
+
+A component is a text, `Long`, `Integer`, `Boolean`, `Double`, `byte[]`, `LocalDate`, `LocalDateTime`, `LocalTime` (ISO text), `SortTerm<F>`, an enum, a type with a static `CODEC` (another record), or a `List` of them; anything else is a compile error on the component. A record that needs another type keeps a codec written by hand (`ApiErrorBody`, whose `params` is a map). The module that declares the records takes the processor:
+
+```xml
+<dependency>
+    <groupId>io.github.mrcdom.wdc.java</groupId>
+    <artifactId>framework-api-processor</artifactId>
+    <scope>provided</scope>
+</dependency>
+<!-- and in maven-compiler-plugin's configuration: <proc>full</proc> -->
+```
 
 **Rules**
 
@@ -144,7 +173,7 @@ Each record carries its own `JsonCodec`, written by hand (`public static final J
   5. the `Contract`, always last.
 - The `Outcome` is a nested record: the body first (when there is one), header values next, `ApiTiming` last.
 - An action that holds a list keeps an unmodifiable copy (`List.copyOf`), as `ItemSearch` does.
-- Every record that travels has a `JsonCodec` and `@Schema` annotations (section 9).
+- Every record that travels is a `@JsonRecord` with its generated `CODEC`, and has `@Schema` annotations (section 9).
 
 ## 3. The contract
 
