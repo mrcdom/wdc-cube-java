@@ -3,20 +3,16 @@ package br.com.wdc.store.api.purchase;
 import java.util.List;
 
 import br.com.wdc.framework.api.ActionAnswer;
-import br.com.wdc.framework.api.ActionBody;
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.ActionParam;
 import br.com.wdc.framework.api.ActionRequest;
-import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.JsonRecord;
 import br.com.wdc.framework.api.ParamType;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import io.swagger.v3.oas.annotations.media.Schema;
 import br.com.wdc.store.api.StoreApi;
 
@@ -81,54 +77,14 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
      * @param totalItems how many purchases there are
      */
     @Schema(description = "One page of the caller's purchases, from the most recent to the oldest")
+    @JsonRecord
     public record PurchasePage(
             @Schema(description = "The purchases of the page") List<PurchaseSummary> items,
             @Schema(description = "The page, from 0") Integer page,
             @Schema(description = "How many pages there are") Integer totalPages,
             @Schema(description = "How many purchases there are") Integer totalItems) {
 
-        public static final JsonCodec<PurchasePage> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, PurchasePage value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("items");
-                Codecs.listOf(PurchaseSummary.CODEC).write(out, value.items);
-                out.name("page");
-                Codecs.INT.write(out, value.page);
-                out.name("totalPages");
-                Codecs.INT.write(out, value.totalPages);
-                out.name("totalItems");
-                Codecs.INT.write(out, value.totalItems);
-                out.endObject();
-            }
-
-            @Override
-            public PurchasePage read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                List<PurchaseSummary> items = null;
-                Integer page = null;
-                Integer totalPages = null;
-                Integer totalItems = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "items" -> items = Codecs.listOf(PurchaseSummary.CODEC).read(in);
-                        case "page" -> page = Codecs.INT.read(in);
-                        case "totalPages" -> totalPages = Codecs.INT.read(in);
-                        case "totalItems" -> totalItems = Codecs.INT.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new PurchasePage(items, page, totalPages, totalItems);
-            }
-        };
+        public static final JsonCodec<PurchasePage> CODEC = PurchasesPageQueryPurchasePageCodec.INSTANCE;
 
     }
 
@@ -141,54 +97,14 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
      * @param productNames the names of its products
      */
     @Schema(description = "A purchase as the statement shows it")
+    @JsonRecord
     public record PurchaseSummary(
             @Schema(description = "The purchase's id") Long id,
             @Schema(description = "When it was made, in milliseconds since the epoch (UTC)") Long purchasedAt,
             @Schema(description = "What it cost, in US dollars") Double total,
             @Schema(description = "The names of its products") List<String> productNames) {
 
-        public static final JsonCodec<PurchaseSummary> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, PurchaseSummary value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("id");
-                Codecs.LONG.write(out, value.id);
-                out.name("purchasedAt");
-                Codecs.LONG.write(out, value.purchasedAt);
-                out.name("total");
-                Codecs.DOUBLE.write(out, value.total);
-                out.name("productNames");
-                Codecs.listOf(Codecs.STRING).write(out, value.productNames);
-                out.endObject();
-            }
-
-            @Override
-            public PurchaseSummary read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                Long id = null;
-                Long purchasedAt = null;
-                Double total = null;
-                List<String> productNames = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "id" -> id = Codecs.LONG.read(in);
-                        case "purchasedAt" -> purchasedAt = Codecs.LONG.read(in);
-                        case "total" -> total = Codecs.DOUBLE.read(in);
-                        case "productNames" -> productNames = Codecs.listOf(Codecs.STRING).read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new PurchaseSummary(id, purchasedAt, total, productNames);
-            }
-        };
+        public static final JsonCodec<PurchaseSummary> CODEC = PurchasesPageQueryPurchaseSummaryCodec.INSTANCE;
 
     }
 

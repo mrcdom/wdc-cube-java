@@ -1559,6 +1559,7 @@
         "description" : "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time"
       },
       "Checkout" : {
+        "required" : [ "checkoutId" ],
         "type" : "object",
         "properties" : {
           "checkoutId" : {
@@ -1577,6 +1578,7 @@
         "description" : "A checkout: the lines to buy, under an id the client chose for this attempt"
       },
       "Credentials" : {
+        "required" : [ "nonce", "proof", "userName" ],
         "type" : "object",
         "properties" : {
           "userName" : {
@@ -1676,6 +1678,7 @@
         "description" : "What one product costs now"
       },
       "PurchaseLine" : {
+        "required" : [ "productId", "quantity" ],
         "type" : "object",
         "properties" : {
           "productId" : {
@@ -1802,6 +1805,7 @@
         "description" : "A line of a receipt: what was bought, at what it cost then"
       },
       "SessionToken" : {
+        "required" : [ "token" ],
         "type" : "object",
         "properties" : {
           "token" : {
@@ -1880,6 +1884,7 @@
         "description" : "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token"
       },
       "UserName" : {
+        "required" : [ "userName" ],
         "type" : "object",
         "properties" : {
           "userName" : {

@@ -14,9 +14,8 @@ import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.JsonRecord;
 import br.com.wdc.framework.api.ParamType;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Replaces the image of a product (roles ADMIN or MANAGER). */
@@ -81,39 +80,11 @@ public final class ProductImageUpdate
      * @param image a PNG or a JPEG, of at most {@link ProductImageUpdate#MAX_IMAGE} bytes
      */
     @Schema(description = "A product's new image")
+    @JsonRecord
     public record NewImage(
             @Schema(description = "A PNG or a JPEG of at most 2 MB (Base64)", format = "byte") byte[] image) {
 
-        public static final JsonCodec<NewImage> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, NewImage value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("image");
-                Codecs.BYTES.write(out, value.image);
-                out.endObject();
-            }
-
-            @Override
-            public NewImage read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                byte[] image = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "image" -> image = Codecs.BYTES.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new NewImage(image);
-            }
-        };
+        public static final JsonCodec<NewImage> CODEC = ProductImageUpdateNewImageCodec.INSTANCE;
 
     }
 

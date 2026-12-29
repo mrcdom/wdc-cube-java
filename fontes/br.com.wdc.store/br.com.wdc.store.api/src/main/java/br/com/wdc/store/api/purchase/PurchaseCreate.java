@@ -5,18 +5,15 @@ import java.util.List;
 import br.com.wdc.framework.api.ActionAnswer;
 import br.com.wdc.framework.api.ActionBody;
 import br.com.wdc.framework.api.ActionContract;
-import br.com.wdc.framework.api.ActionParam;
 import br.com.wdc.framework.api.ActionRequest;
-import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
-import br.com.wdc.framework.api.ParamType;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
+import br.com.wdc.framework.api.JsonField;
+import br.com.wdc.framework.api.JsonRecord;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -83,7 +80,9 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
      * @param lines      what to buy
      */
     @Schema(description = "A checkout: the lines to buy, under an id the client chose for this attempt")
+    @JsonRecord(what = "the checkout")
     public record Checkout(
+            @JsonField(required = true)
             @Schema(description = "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id "
                     + "is the same purchase", pattern = Checkout.ID) String checkoutId,
             @Schema(description = "What to buy") List<PurchaseLine> lines) {
@@ -91,44 +90,7 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
         /** What a checkout id may be. */
         public static final String ID = "^[A-Za-z0-9_-]{1,64}$";
 
-        private static final String WHAT = "the checkout";
-
-        private static final JsonCodec<List<PurchaseLine>> LINES = Codecs.listOf(PurchaseLine.CODEC);
-
-        public static final JsonCodec<Checkout> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, Checkout value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("checkoutId");
-                Codecs.STRING.write(out, Codecs.required(value.checkoutId, "checkoutId", WHAT));
-                out.name("lines");
-                LINES.write(out, value.lines);
-                out.endObject();
-            }
-
-            @Override
-            public Checkout read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                String checkoutId = null;
-                List<PurchaseLine> lines = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "checkoutId" -> checkoutId = Codecs.STRING.read(in);
-                        case "lines" -> lines = LINES.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new Checkout(Codecs.required(checkoutId, "checkoutId", WHAT), lines);
-            }
-        };
+        public static final JsonCodec<Checkout> CODEC = PurchaseCreateCheckoutCodec.INSTANCE;
 
     }
 
@@ -141,49 +103,17 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
      */
     @Schema(description = "A line of a purchase to record: a product and how many of it. The price is not sent: a product "
             + "costs what it costs when the purchase is recorded")
+    @JsonRecord(what = PurchaseLine.WHAT)
     public record PurchaseLine(
+            @JsonField(required = true)
             @Schema(description = "The product") Long productId,
+            @JsonField(required = true)
             @Schema(description = "How many, at least 1", minimum = "1") Integer quantity) {
 
         /** How a refusal names a line. */
         public static final String WHAT = "a line of the checkout";
 
-        public static final JsonCodec<PurchaseLine> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, PurchaseLine value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("productId");
-                Codecs.LONG.write(out, value.productId);
-                out.name("quantity");
-                Codecs.INT.write(out, value.quantity);
-                out.endObject();
-            }
-
-            @Override
-            public PurchaseLine read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    // a line that is no line is a request malformed, as a line without its fields
-                    return Codecs.required(null, "lines", "the checkout");
-                }
-                Long productId = null;
-                Integer quantity = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "productId" -> productId = Codecs.LONG.read(in);
-                        case "quantity" -> quantity = Codecs.INT.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new PurchaseLine(Codecs.required(productId, "productId", WHAT),
-                        Codecs.required(quantity, "quantity", WHAT));
-            }
-        };
+        public static final JsonCodec<PurchaseLine> CODEC = PurchaseCreatePurchaseLineCodec.INSTANCE;
 
     }
 

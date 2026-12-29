@@ -54,11 +54,14 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 		<maven.compiler.release>21</maven.compiler.release>
+		<!-- the IDE (m2e) runs the annotation processors, the codecs' (ADR 0134), as the build does -->
+		<m2e.apt.activation>jdt_apt</m2e.apt.activation>
 	</properties>
 
 	<modules>
 		<module>br.com.wdc.framework.dependencies</module>
 		<module>br.com.wdc.framework.commons</module>
+		<module>br.com.wdc.framework.api.processor</module>
 		<module>br.com.wdc.framework.api</module>
 		<module>br.com.wdc.framework.domain</module>
 		<module>br.com.wdc.framework.jooq</module>

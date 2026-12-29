@@ -3,6 +3,9 @@ package br.com.wdc.framework.api.server;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -16,7 +19,9 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiError;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.ApiType;
+import br.com.wdc.framework.api.JsonField;
 import br.com.wdc.framework.api.ParamType;
+import br.com.wdc.framework.commons.lang.SortTerm;
 import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -428,6 +433,25 @@ public final class OpenApiWriter {
         if (type == Boolean.class || type == boolean.class) {
             return new BooleanSchema();
         }
+        if (type == LocalDate.class) {
+            return new StringSchema().format("date"); // ISO text, as Codecs.DATE writes it
+        }
+        if (type == LocalDateTime.class) {
+            return new StringSchema().pattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$")
+                    .description("A moment of a day, ISO text with no offset: 2026-12-29T09:30:00");
+        }
+        if (type == LocalTime.class) {
+            return new StringSchema().pattern("^\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$")
+                    .description("A time of day, ISO text: 09:30:00");
+        }
+        if (type instanceof ParameterizedType parameterized && parameterized.getRawType() == SortTerm.class
+                && parameterized.getActualTypeArguments()[0] instanceof Class<?> fields && fields.isEnum()) {
+            var names = new ArrayList<String>();
+            for (var constant : fields.getEnumConstants()) {
+                names.add(((Enum<?>) constant).name());
+            }
+            return new StringSchema().pattern("^(" + String.join("|", names) + ")(:(asc|desc))?$");
+        }
         if (type instanceof Class<?> enumType && enumType.isEnum()) {
             var schema = new StringSchema();
             for (var constant : enumType.getEnumConstants()) {
@@ -459,7 +483,12 @@ public final class OpenApiWriter {
                     if (described != null) {
                         bounds(property, described);
                     }
-                    schema.addProperty(component.getName(), property);
+                    var field = component.getAnnotation(JsonField.class);
+                    var jsonName = field == null || field.name().isBlank() ? component.getName() : field.name();
+                    schema.addProperty(jsonName, property);
+                    if (field != null && field.required()) {
+                        schema.addRequiredItem(jsonName);
+                    }
                 }
             }
             return new Schema<>().$ref(name);

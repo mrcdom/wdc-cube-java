@@ -139,5 +139,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0131](0131-a-day-a-moment-and-a-time-are-iso-text-typed-in-every-client.md) | A day, a moment and a time are ISO text, typed in every client | Accepted |
 | [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md) | A field's mark goes beside it, and a form's checks run as one | Accepted |
 | [0133](0133-an-update-sets-the-columns-whose-fields-changed.md) | An update sets the columns whose fields changed, in a list with no condition per column | Accepted |
+| [0134](0134-a-records-codec-is-generated-from-its-components.md) | A record's codec is generated from its components, at compile time | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

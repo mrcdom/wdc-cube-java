@@ -3,20 +3,17 @@ package br.com.wdc.store.api.purchase;
 import java.util.List;
 
 import br.com.wdc.framework.api.ActionAnswer;
-import br.com.wdc.framework.api.ActionBody;
 import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.ActionParam;
 import br.com.wdc.framework.api.ActionRequest;
-import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
-import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.JsonField;
+import br.com.wdc.framework.api.JsonRecord;
 import br.com.wdc.framework.api.ParamType;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -69,6 +66,7 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
      * @param total its total, in US dollars
      */
     @Schema(description = "The receipt of a purchase of the signed-in user")
+    @JsonRecord
     public record Receipt(
             @Schema(description = "The purchase's id") Long purchaseId,
             @Schema(description = "When it was made, in milliseconds since the epoch (UTC)") Long purchasedAt,
@@ -76,48 +74,7 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
             @Schema(description = "What it cost, in US dollars: the sum over its lines of price times quantity")
             Double total) {
 
-        public static final JsonCodec<Receipt> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, Receipt value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("purchaseId");
-                Codecs.LONG.write(out, value.purchaseId);
-                out.name("purchasedAt");
-                Codecs.LONG.write(out, value.purchasedAt);
-                out.name("lines");
-                Codecs.listOf(ReceiptLine.CODEC).write(out, value.lines);
-                out.name("total");
-                Codecs.DOUBLE.write(out, value.total);
-                out.endObject();
-            }
-
-            @Override
-            public Receipt read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                Long purchaseId = null;
-                Long purchasedAt = null;
-                List<ReceiptLine> lines = null;
-                Double total = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "purchaseId" -> purchaseId = Codecs.LONG.read(in);
-                        case "purchasedAt" -> purchasedAt = Codecs.LONG.read(in);
-                        case "lines" -> lines = Codecs.listOf(ReceiptLine.CODEC).read(in);
-                        case "total" -> total = Codecs.DOUBLE.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new Receipt(purchaseId, purchasedAt, lines, total);
-            }
-        };
+        public static final JsonCodec<Receipt> CODEC = ReceiptQueryReceiptCodec.INSTANCE;
 
     }
 
@@ -130,56 +87,15 @@ public final class ReceiptQuery implements ApiAction<ReceiptQuery.Outcome> {
      * @param quantity how many
      */
     @Schema(description = "A line of a receipt: what was bought, at what it cost then")
+    @JsonRecord
     public record ReceiptLine(
             @Schema(description = "The line's id") Long id,
+            @JsonField(omitNull = true)
             @Schema(description = "The product's name; absent when it has none") String productName,
             @Schema(description = "What one unit cost, in US dollars") Double price,
             @Schema(description = "How many units") Integer quantity) {
 
-        public static final JsonCodec<ReceiptLine> CODEC = new JsonCodec<>() {
-            @Override
-            public void write(ExtensibleObjectOutput out, ReceiptLine value) {
-                if (value == null) {
-                    out.nullValue();
-                    return;
-                }
-                out.beginObject();
-                out.name("id");
-                Codecs.LONG.write(out, value.id);
-                if (value.productName != null) {
-                    out.name("productName");
-                    Codecs.STRING.write(out, value.productName);
-                }
-                out.name("price");
-                Codecs.DOUBLE.write(out, value.price);
-                out.name("quantity");
-                Codecs.INT.write(out, value.quantity);
-                out.endObject();
-            }
-
-            @Override
-            public ReceiptLine read(ExtensibleObjectInput in) {
-                if (Codecs.isNull(in)) {
-                    return null;
-                }
-                Long id = null;
-                String productName = null;
-                Double price = null;
-                Integer quantity = null;
-                in.beginObject();
-                while (in.hasNext()) {
-                    switch (in.nextName()) {
-                        case "id" -> id = Codecs.LONG.read(in);
-                        case "productName" -> productName = Codecs.STRING.read(in);
-                        case "price" -> price = Codecs.DOUBLE.read(in);
-                        case "quantity" -> quantity = Codecs.INT.read(in);
-                        default -> in.skipValue();
-                    }
-                }
-                in.endObject();
-                return new ReceiptLine(id, productName, price, quantity);
-            }
-        };
+        public static final JsonCodec<ReceiptLine> CODEC = ReceiptQueryReceiptLineCodec.INSTANCE;
 
     }
 

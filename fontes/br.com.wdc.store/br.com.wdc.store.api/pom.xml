@@ -23,9 +23,25 @@
             <groupId>io.github.mrcdom.wdc.java</groupId>
             <artifactId>framework-api</artifactId>
         </dependency>
+        <dependency>
+            <!-- writes the codec of each @JsonRecord while this module compiles -->
+            <groupId>io.github.mrcdom.wdc.java</groupId>
+            <artifactId>framework-api-processor</artifactId>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- runs the processors of the classpath: the codecs' -->
+                    <proc>full</proc>
+                </configuration>
+            </plugin>
+        </plugins>
         <resources>
             <resource>
                 <directory>src/main/java</directory>

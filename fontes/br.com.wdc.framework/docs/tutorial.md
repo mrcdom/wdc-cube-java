@@ -356,8 +356,8 @@ public final class ProductQuery implements ApiAction<ProductQuery.Outcome> {
 | `write` / `read` | Turn the action into a request and back. |
 | `outcome` | Makes the `Outcome` from the reply: the body first, then the timing. |
 
-Answers are records with a hand-written `JsonCodec` (`ProductItem.CODEC`), because the contract also compiles to TeaVM,
-where there is no reflection. A record used by more than one action of the subject, and the subject's error enum, go in
+Answers are records with a `JsonCodec` (`ProductItem.CODEC`) that an annotation processor writes from the record's
+components at compile time (`@JsonRecord`), because the contract also compiles to TeaVM, where there is no reflection. A record used by more than one action of the subject, and the subject's error enum, go in
 `ProductStructs`.
 
 `ProductStructs.Error` is an enum implementing `ApiError`: each item has an HTTP status and a message
