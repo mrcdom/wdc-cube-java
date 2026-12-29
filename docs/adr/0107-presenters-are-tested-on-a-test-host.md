@@ -1,7 +1,7 @@
 # 0107. Presenters are tested on a test host
 
 - **Date:** 2026-12-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0128](0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md)
 
 ## Context
 

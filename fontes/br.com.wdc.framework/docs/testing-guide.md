@@ -166,7 +166,7 @@ assertEquals(List.of(new Change(Step.PUSH, noteAddress(1)), new Change(Step.PUSH
 
 ### Clock and locale
 
-`TestHost` fixes the application's clock at `TestHost.NOW` (2026-01-15T12:00:00Z) and its client at `TestHost.LOCALE` (`en-US`, UTC). The actions read the same values through their `ApiContext`. A test that needs others sets them on the application: `app.setClock(clock)` (the Store's `MutableClock` moves by hand) and `app.setClientLocale(new ClientLocale("pt-BR", "America/Sao_Paulo"))`.
+`TestHost` fixes the application's clock at `TestHost.NOW` (2026-01-15T12:00:00Z) and its client at `TestHost.LOCALE` (`en-US`, UTC). The actions run in the process read the same values through their `ApiContext`: they run at the application's clock ([ADR 0128](../../../docs/adr/0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md)). A test whose data are anchored on the real day sets `app.setClock(null)`. A test that needs others sets them on the application: `app.setClock(clock)` (the Store's `MutableClock` moves by hand) and `app.setClientLocale(new ClientLocale("pt-BR", "America/Sao_Paulo"))`.
 
 Rules:
 

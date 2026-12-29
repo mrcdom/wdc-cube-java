@@ -62,7 +62,7 @@ Each host gives its `ActionsOf`: `StoreApiImpls::actions` where the presenters r
 | Member | Responsibility |
 |--------|----------------|
 | `SessionApplication` | `extends CubeApplication`: holds the `UserSession`, the user (`user()`), the token key |
-| `ActionsOf` | Makes the runner of actions for the session, the client's address and its locale, each asked at every call |
+| `ActionsOf` | Makes the runner of actions for the session, the client's address, its locale and the application's clock, each asked at every call; a runner in the process runs each action at that clock, one over REST leaves it to the server |
 | `SessionEnd` | How a session ended: `UNDONE`, `SIGNED_OUT`, `LOST` |
 | `actions()` | The runner of the presenters' actions, with the session |
 | `sessionStarted(user)`, `sessionEnded(how)`, `userRenewed(user)` | The hooks; nothing unless overridden. `userRenewed` runs in a turn of the actions when a renewal answers new roles |

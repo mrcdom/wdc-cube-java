@@ -4,8 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import org.junit.Test;
 
@@ -65,7 +70,14 @@ public class SessionApplicationTest {
         final List<String> hooks = new ArrayList<>();
 
         App(Server server) {
-            super(List.of(ROOT), TOKEN_KEY, (api, address, locale) -> server);
+            this(server, new AtomicReference<>());
+        }
+
+        App(Server server, AtomicReference<Supplier<Clock>> clockGiven) {
+            super(List.of(ROOT), TOKEN_KEY, (api, address, locale, clock) -> {
+                clockGiven.set(clock);
+                return server;
+            });
         }
 
         @Override
@@ -92,6 +104,18 @@ public class SessionApplicationTest {
             return clientPersistentStore().secure()
                     .get(TOKEN_KEY);
         }
+    }
+
+    @Test
+    public void theRunnerOfTheActions_getsTheApplicationsClock() {
+        var given = new AtomicReference<Supplier<Clock>>();
+        var app = new App(new Server(), given);
+        var fixed = Clock.fixed(Instant.parse("2026-01-15T12:00:00Z"), ZoneOffset.UTC);
+
+        app.setClock(fixed);
+
+        assertSame("asked at each call: the clock fixed after the runner was made", fixed, given.get()
+                .get());
     }
 
     @Test

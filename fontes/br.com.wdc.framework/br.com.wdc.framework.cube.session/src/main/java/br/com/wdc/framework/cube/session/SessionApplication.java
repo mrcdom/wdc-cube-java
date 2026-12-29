@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.session;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -46,12 +47,15 @@ public abstract class SessionApplication extends CubeApplication {
 	/**
 	 * What makes the runner of the application's actions: for its session, the address of its client, asked at each
 	 * call ({@link #getClientAddress}), for what an action counts per address, and the client's language and time zone,
-	 * asked at each call too ({@link #clientLocale}), for what an action shows.
+	 * asked at each call too ({@link #clientLocale}), for what an action shows, and the application's clock
+	 * ({@link #clock}), for the moment an action runs at when it runs in the process: the presentation and its actions
+	 * agree on "now", a test's fixed clock included. A runner over REST leaves the clock to the server.
 	 */
 	@FunctionalInterface
 	public interface ActionsOf {
 
-		ActionRunner of(ApiSession session, Supplier<String> clientAddress, Supplier<ClientLocale> locale);
+		ActionRunner of(ApiSession session, Supplier<String> clientAddress, Supplier<ClientLocale> locale,
+				Supplier<Clock> clock);
 	}
 
 	private final UserSession session;
@@ -71,7 +75,7 @@ public abstract class SessionApplication extends CubeApplication {
 		super(places);
 		this.tokenKey = Objects.requireNonNull(tokenKey, "tokenKey");
 		Objects.requireNonNull(actionsOf, "actionsOf");
-		this.session = new UserSession(api -> actionsOf.of(api, this::getClientAddress, this::clientLocale));
+		this.session = new UserSession(api -> actionsOf.of(api, this::getClientAddress, this::clientLocale, this::clock));
 		this.session.onRenewed(this::renewed);
 	}
 

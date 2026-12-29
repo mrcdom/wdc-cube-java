@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.impl;
 
+import java.time.Clock;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicReference;
@@ -90,6 +91,16 @@ public final class StoreApiImpls {
      */
     public static ActionRunner actions(ApiSession session, Supplier<String> clientAddress,
             Supplier<ClientLocale> locale) {
+        return actions(session, clientAddress, locale, () -> null);
+    }
+
+    /**
+     * {@link #actions(ApiSession, Supplier, Supplier)}, at the application's clock, asked at each call: an action's
+     * "now" and "today" ({@code ApiContext.clock()}) are the presentation's, a test's fixed moment included;
+     * {@code null} for the server's.
+     */
+    public static ActionRunner actions(ApiSession session, Supplier<String> clientAddress,
+            Supplier<ClientLocale> locale, Supplier<Clock> clock) {
         return new ActionRunner() {
             @Override
             public <O> O run(ApiAction<O> action) {
@@ -103,7 +114,7 @@ public final class StoreApiImpls {
 
             private LocalActionRunner runner() {
                 var registry = Objects.requireNonNull(REGISTRY.get(), "The store's actions have not started");
-                return new LocalActionRunner(registry.invoker(), session, false, clientAddress, locale);
+                return new LocalActionRunner(registry.invoker(), session, false, clientAddress, locale, clock);
             }
         };
     }
