@@ -56,6 +56,25 @@ public abstract class AbstractPurchaseRepositoryTest {
 	}
 
 	@Test
+	public void fetchPage_pastTheLast_isTheLast() {
+		// two purchases, one a page: the page after the second is the second
+		var page = repo().fetchPage(new PurchaseCriteria(), 5, 1);
+		assertEquals(1, page.page());
+		assertEquals(1, page.items().size());
+		assertEquals(2, page.totalPages());
+		assertEquals(2, page.totalItems());
+	}
+
+	@Test
+	public void fetchPage_ofAnEmptyList_isTheFirst() {
+		var page = repo().fetchPage(new PurchaseCriteria()
+				.withUserId(-1L), 3, 10);
+		assertEquals(0, page.page());
+		assertEquals(0, page.items().size());
+		assertEquals(0, page.totalItems());
+	}
+
+	@Test
 	public void fetchPage_ofNoRows_isRefused() {
 		// a page of 0 rows would be the whole table, and a negative page a negative offset
 		assertThrows(InvalidRequestException.class, () -> repo().fetchPage(new PurchaseCriteria(), 0, 0));

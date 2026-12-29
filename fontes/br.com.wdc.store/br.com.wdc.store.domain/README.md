@@ -89,7 +89,8 @@ The generic contract:
 | `int delete(C criteria)` | |
 | `int count(C criteria)` | |
 | `List<E> fetch(C criteria, int offset, int limit)` | Overloads `fetch(criteria)` and `fetch(criteria, limit)` |
-| `Page<E> fetchPage(C criteria, int page, int pageSize)` | Default: `count` + `fetch` |
+| `Counted<E> fetchAndCount(C criteria, int offset, int limit)` | Default: `fetch` + `count`; over a `JsonQuery`, one statement |
+| `Page<E> fetchPage(C criteria, int page, int pageSize)` | Default: over `fetchAndCount`; past the last page, the last (with no row, the first) |
 | `E fetchById(K id, E projection)` | Default in each entity repository: a criteria with equality on the key |
 | `E newProjection()` | Projection with all the entity's shallow fields |
 

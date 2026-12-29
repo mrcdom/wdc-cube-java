@@ -500,7 +500,7 @@ A table a few fields read is a `JsonJoin`: its name and how it joins (`new JsonJ
 
 #### A page and its total in one statement
 
-`ReadOnlyRepository.fetchAndCount(criteria, offset, limit)` answers `Counted(items, totalItems)`, and `fetchPage` is made of it. A repository over a `JsonQuery` answers it in one statement, `QUERY.fetchAndCount(prj, where, order, offset, limit)`: the total is a column of each row, and only a slice past the end asks the count again (the Store's purchases).
+`ReadOnlyRepository.fetchAndCount(criteria, offset, limit)` answers `Counted(items, totalItems)`, and `fetchPage` is made of it. A repository over a `JsonQuery` answers it in one statement, `QUERY.fetchAndCount(prj, where, order, offset, limit)`: the total is a column of each row, and only a slice past the end asks the count again (the Store's purchases). `fetchPage` answers a page past the last as the last one (and with no row the first, empty), asking it again from the total only then: `Page.page()` is the page shown.
 
 #### Aggregates and distinct values
 

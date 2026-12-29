@@ -36,7 +36,7 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
         this.pageSize = pageSize;
     }
 
-    /** The page, from 0. */
+    /** The page, from 0; past the last, the last is answered. */
     public PurchasesPageQuery withPage(Integer page) {
         return new PurchasesPageQuery(page, pageSize);
     }
@@ -72,7 +72,7 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
      * A page of the signed-in user's purchases, the most recent first.
      *
      * @param items the purchases of the page
-     * @param page the page, from 0
+     * @param page the page, from 0: the one asked, or the last when it was past it
      * @param totalPages how many pages there are
      * @param totalItems how many purchases there are
      */
@@ -80,7 +80,7 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
     @JsonRecord
     public record PurchasePage(
             @Schema(description = "The purchases of the page") List<PurchaseSummary> items,
-            @Schema(description = "The page, from 0") Integer page,
+            @Schema(description = "The page, from 0: the one asked, or the last when it was past it") Integer page,
             @Schema(description = "How many pages there are") Integer totalPages,
             @Schema(description = "How many purchases there are") Integer totalItems) {
 
@@ -111,7 +111,7 @@ public final class PurchasesPageQuery implements ApiAction<PurchasesPageQuery.Ou
     /** {@code GET /purchases?page=0&pageSize=10}. */
     public static final class Contract extends ActionContract<PurchasesPageQuery, PurchasePage, Outcome> {
 
-        private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent")
+        private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent, the last past it")
                 .atLeast(0);
         private final ActionParam<Integer> pageSize = query("pageSize", ParamType.INT,
                 "How many purchases a page has, 1 to " + StoreApi.MAX_ROWS + "; 10 when absent").atLeast(1)

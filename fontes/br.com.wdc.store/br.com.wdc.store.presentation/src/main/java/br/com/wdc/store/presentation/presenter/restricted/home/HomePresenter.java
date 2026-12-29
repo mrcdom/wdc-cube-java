@@ -352,18 +352,10 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
                 .withPage(panel.page.get())
                 .withPageSize(panel.pageSize.get());
         var actions = this.app.actions();
-        this.purchasesLoad.start(() -> {
-            var result = actions.run(call)
-                    .page();
-            // A page past the last one (the panel's capacity changed, or purchases went): the count says which page
-            // is the last, and that one is shown; with no purchase at all, the first
-            var last = Math.max(result.totalPages() - 1, 0);
-            if (call.page() > last) {
-                result = actions.run(call.withPage(last))
-                        .page();
-            }
-            return result;
-        });
+        // a page past the last one (the panel's capacity changed, or purchases went) comes back as the last one, and
+        // with no purchase at all as the first: the page shown is the one answered
+        this.purchasesLoad.start(() -> actions.run(call)
+                .page());
     }
 
     private void showPurchases(PurchasePage result) {
