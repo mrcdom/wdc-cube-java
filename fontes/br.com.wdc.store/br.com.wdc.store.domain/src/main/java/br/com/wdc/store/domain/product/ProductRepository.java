@@ -1,8 +1,9 @@
 package br.com.wdc.store.domain.product;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import java.util.concurrent.atomic.AtomicReference;
 
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.Repository;
 
 public interface ProductRepository extends Repository<Product, ProductCriteria, Long> {
@@ -11,13 +12,11 @@ public interface ProductRepository extends Repository<Product, ProductCriteria, 
     
     @Override
     default Product newProjection() {
-        var pv = ProjectionValues.INSTANCE;
-
         return new Product()
-                .withId(pv.i64)
-                .withName(pv.str)
-                .withPrice(pv.f64)
-                .withDescription(pv.str)
+                .withId(PV.i64)
+                .withName(PV.str)
+                .withPrice(PV.f64)
+                .withDescription(PV.str)
                 .withImage(null);
     }
 

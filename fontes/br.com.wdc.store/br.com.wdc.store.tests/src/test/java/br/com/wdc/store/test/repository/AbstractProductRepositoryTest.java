@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -10,7 +11,6 @@ import org.junit.Test;
 import br.com.wdc.framework.domain.exception.BusinessException;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.exception.NotFoundException;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.product.ProductCriteria;
 import br.com.wdc.store.domain.product.ProductRepository;
@@ -91,10 +91,9 @@ public abstract class AbstractProductRepositoryTest {
 
 	@Test
 	public void fetchWithProjection_onlyRequestedFields() {
-		var pv = ProjectionValues.INSTANCE;
 		var projection = new Product()
-				.withId(pv.i64)
-				.withName(pv.str);
+				.withId(PV.i64)
+				.withName(PV.str);
 
 		var product = repo().fetchById(DBReset.FLASH_DRIVE_2GB_ID, projection);
 		assertNotNull(product);
@@ -248,10 +247,9 @@ public abstract class AbstractProductRepositoryTest {
 		var originalPrice = original.price();
 
 		// partial projection: only id and name
-		var pv = ProjectionValues.INSTANCE;
 		var projection = new Product()
-				.withId(pv.i64)
-				.withName(pv.str);
+				.withId(PV.i64)
+				.withName(PV.str);
 
 		var updated = new Product()
 				.withId(original.id())
@@ -274,10 +272,9 @@ public abstract class AbstractProductRepositoryTest {
 		assertNotNull(original);
 
 		// projection with only id and price — description is NOT in the projection
-		var pv = ProjectionValues.INSTANCE;
 		var projection = new Product()
-				.withId(pv.i64)
-				.withPrice(pv.f64);
+				.withId(PV.i64)
+				.withPrice(PV.f64);
 
 		var updated = new Product()
 				.withId(original.id())

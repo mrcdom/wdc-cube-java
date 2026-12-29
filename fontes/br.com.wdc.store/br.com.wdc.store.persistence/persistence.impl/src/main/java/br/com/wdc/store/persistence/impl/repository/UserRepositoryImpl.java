@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.impl.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_USER;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnPersistentLogin.EN_PERSISTENT_LOGIN;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnUser.EN_USER;
@@ -18,7 +19,6 @@ import org.jooq.SortField;
 import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.PasswordVerifiers;
@@ -186,7 +186,7 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
         if (projection == null) {
             // the password too: a read's default leaves it out, but an update that carries one means to write it
             projection = this.newProjection()
-                    .withPassword(ProjectionValues.INSTANCE.str);
+                    .withPassword(PV.str);
             if (oldBean == null) {
                 oldBean = new User(); // neither a projection nor the old state: the fields with a value
             }

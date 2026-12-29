@@ -1,5 +1,7 @@
 package br.com.wdc.store.api.impl.product;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -9,7 +11,6 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.store.api.product.ProductPricesQuery.ProductPrice;
 import br.com.wdc.store.api.product.ProductPricesQuery;
@@ -40,11 +41,10 @@ public final class ProductPricesQueryImpl implements ApiImpl<ProductPricesQuery,
         if (ids.isEmpty()) {
             return prices;
         }
-        var pv = ProjectionValues.INSTANCE;
         var criteria = new ProductCriteria()
                 .withProjection(new Product()
-                        .withId(pv.i64)
-                        .withPrice(pv.f64));
+                        .withId(PV.i64)
+                        .withPrice(PV.f64));
         criteria.productId().in(List.copyOf(ids));
         for (var product : ProductRepository.BEAN.get().fetch(criteria, 0, ids.size())) {
             if (product.id() != null && product.price() != null) {

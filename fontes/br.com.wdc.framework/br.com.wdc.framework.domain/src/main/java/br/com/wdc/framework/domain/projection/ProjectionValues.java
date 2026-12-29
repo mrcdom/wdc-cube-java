@@ -11,6 +11,12 @@ public class ProjectionValues {
     public static final ProjectionValues INSTANCE = new ProjectionValues() {
     };
 
+    /**
+     * {@link #INSTANCE} by a short name, for a static import: a projection reads
+     * {@code new Pet().withId(PV.i64).withName(PV.str)}, with no declaration of its own.
+     */
+    public static final ProjectionValues PV = INSTANCE;
+
     private ProjectionValues() {
         super();
     }

@@ -120,7 +120,7 @@ var page = ProductRepository.BEAN.get().fetch(criteria, 0, 20);
 
 ## Projection
 
-A projection is an entity instance whose non-null fields mark the columns to load. `ProjectionValues` (framework) provides sentinel values for each type; each repository's `newProjection()` returns the projection of all shallow fields.
+A projection is an entity instance whose non-null fields mark the columns to load. `ProjectionValues` (framework) provides sentinel values for each type, read by a static import of its short name, `PV` (`new Product().withId(PV.i64).withName(PV.str)`); each repository's `newProjection()` returns the projection of all shallow fields.
 
 ## Configuration and transactions
 

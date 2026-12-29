@@ -1,5 +1,6 @@
 package br.com.wdc.store.test;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -10,7 +11,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
@@ -97,7 +97,7 @@ public class RelationKeyProjectionTest {
     public void projectionBeyondKey_goesBackToSubselect() {
         PurchaseItem prj = env.purchaseItemRepo().newProjection();
         prj.product()
-                .withName(ProjectionValues.INSTANCE.str);
+                .withName(PV.str);
 
         String sql = sqlFor(prj);
 
@@ -111,7 +111,7 @@ public class RelationKeyProjectionTest {
     public void projectionBeyondKey_bringsTheRequestedField() {
         PurchaseItem prj = env.purchaseItemRepo().newProjection();
         prj.product()
-                .withName(ProjectionValues.INSTANCE.str);
+                .withName(PV.str);
 
         PurchaseItem item = env.purchaseItemRepo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID, prj);
 
@@ -125,8 +125,8 @@ public class RelationKeyProjectionTest {
     public void unrelatedProjection_isUnaffected() {
         // A projection that asks for no association is left exactly as it is.
         var prj = new PurchaseItem()
-                .withId(ProjectionValues.INSTANCE.i64)
-                .withAmount(ProjectionValues.INSTANCE.i32);
+                .withId(PV.i64)
+                .withAmount(PV.i32);
 
         String sql = sqlFor(prj);
 

@@ -140,5 +140,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md) | A field's mark goes beside it, and a form's checks run as one | Accepted |
 | [0133](0133-an-update-sets-the-columns-whose-fields-changed.md) | An update sets the columns whose fields changed, in a list with no condition per column | Accepted |
 | [0134](0134-a-records-codec-is-generated-from-its-components.md) | A record's codec is generated from its components, at compile time | Accepted |
+| [0135](0135-a-projection-reads-its-values-by-a-short-name.md) | A projection reads its values by a short name | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

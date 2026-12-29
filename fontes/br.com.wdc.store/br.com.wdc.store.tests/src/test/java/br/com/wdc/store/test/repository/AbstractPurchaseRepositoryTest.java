@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.*;
 
 import java.time.OffsetDateTime;
@@ -9,7 +10,6 @@ import org.junit.Test;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.projection.ProjectionList;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
 import br.com.wdc.store.domain.purchase.PurchaseCriteria;
@@ -27,12 +27,11 @@ public abstract class AbstractPurchaseRepositoryTest {
 	protected abstract PurchaseItemRepository purchaseItemRepo();
 
 	private Purchase purchaseProjectionWithUser() {
-		var pv = ProjectionValues.INSTANCE;
 		var prj = new Purchase()
-				.withId(pv.i64)
-				.withBuyDate(pv.offsetDateTime)
+				.withId(PV.i64)
+				.withBuyDate(PV.offsetDateTime)
 				.withUser(new User()
-						.withId(pv.i64));
+						.withId(PV.i64));
 		return prj;
 	}
 
@@ -98,10 +97,9 @@ public abstract class AbstractPurchaseRepositoryTest {
 
 	@Test
 	public void fetchWithProjection_onlyRequestedFields() {
-		var pv = ProjectionValues.INSTANCE;
 		var projection = new Purchase()
-				.withId(pv.i64)
-				.withBuyDate(pv.offsetDateTime);
+				.withId(PV.i64)
+				.withBuyDate(PV.offsetDateTime);
 
 		var purchase = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, projection);
 		assertNotNull(purchase);
@@ -380,23 +378,21 @@ public abstract class AbstractPurchaseRepositoryTest {
 	//    of the ProjectionList survive serialization, not just the shape.
 
 	private PurchaseItem itemProjection() {
-		var pv = ProjectionValues.INSTANCE;
 		return new PurchaseItem()
-				.withId(pv.i64)
-				.withAmount(pv.i32)
+				.withId(PV.i64)
+				.withAmount(PV.i32)
 				.withProduct(new Product()
-						.withId(pv.i64));
+						.withId(PV.i64));
 	}
 
 	/** The items of the purchase as the projection slices them; with no limit of its own, the most a projection asks. */
 	private List<PurchaseItem> itemsOf(ProjectionList<PurchaseItem> items) {
-		var pv = ProjectionValues.INSTANCE;
 		if (items.getLimit() == null) {
 			items.withLimit(PurchaseRepository.MAX_ITEMS);
 		}
 		var purchase = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID,
 				new Purchase()
-						.withId(pv.i64)
+						.withId(PV.i64)
 						.withItems(items));
 		assertNotNull(purchase);
 		assertNotNull(purchase.items());
@@ -410,12 +406,12 @@ public abstract class AbstractPurchaseRepositoryTest {
 	private ProjectionList<PurchaseItem> items(PurchaseItemCriteria.OrderBy order) {
 		var criteria = new PurchaseItemCriteria()
 				.withOrderBy(order);
-		return ProjectionValues.INSTANCE.singletonList(itemProjection(), criteria);
+		return PV.singletonList(itemProjection(), criteria);
 	}
 
 	@Test
 	public void collection_withoutOrder_bringsEveryItemWithinTheLimit() {
-		var items = ProjectionValues.INSTANCE.singletonList(itemProjection(), new PurchaseItemCriteria());
+		var items = PV.singletonList(itemProjection(), new PurchaseItemCriteria());
 		assertEquals(2, itemsOf(items).size());
 	}
 
@@ -471,7 +467,7 @@ public abstract class AbstractPurchaseRepositoryTest {
 	public void collection_filtersBySubCriteria() {
 		var criteria = new PurchaseItemCriteria()
 				.withProductId(DBReset.WILSON_BALL_ID);
-		var items = ProjectionValues.INSTANCE.singletonList(itemProjection(), criteria);
+		var items = PV.singletonList(itemProjection(), criteria);
 
 		var result = itemsOf(items);
 		assertEquals(1, result.size());
@@ -484,7 +480,7 @@ public abstract class AbstractPurchaseRepositoryTest {
 		var criteria = new PurchaseItemCriteria()
 				.withProductId(DBReset.WILSON_BALL_ID)
 				.withOrderBy(PurchaseItemCriteria.OrderBy.OLDEST_FIRST);
-		var items = ProjectionValues.INSTANCE.singletonList(itemProjection(), criteria)
+		var items = PV.singletonList(itemProjection(), criteria)
 				.withLimit(5);
 
 		var result = itemsOf(items);

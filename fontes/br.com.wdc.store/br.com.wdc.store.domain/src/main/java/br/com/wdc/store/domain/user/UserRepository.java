@@ -1,8 +1,9 @@
 package br.com.wdc.store.domain.user;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import java.util.concurrent.atomic.AtomicReference;
 
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.Repository;
 
 public interface UserRepository extends Repository<User, UserCriteria, Long> {
@@ -15,13 +16,11 @@ public interface UserRepository extends Repository<User, UserCriteria, Long> {
      */
     @Override
     default User newProjection() {
-        var pv = ProjectionValues.INSTANCE;
-
         return new User()
-                .withId(pv.i64)
-                .withUserName(pv.str)
-                .withName(pv.str)
-                .withRoles(pv.str);
+                .withId(PV.i64)
+                .withUserName(PV.str)
+                .withName(PV.str)
+                .withRoles(PV.str);
     }
 
     /**
