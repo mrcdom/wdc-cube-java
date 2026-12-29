@@ -75,7 +75,7 @@ graph TD
     ROOT --> OPEN["OPEN (open)<br/><small>guard: if authenticated → RESTRICTED</small>"]
     ROOT --> RESTRICTED["RESTRICTED (restricted)<br/><small>guard: if not authenticated → OPEN</small>"]
     OPEN --> LOGIN["LOGIN (login)<br/><small>public area</small>"]
-    RESTRICTED --> HOME["HOME (home)<br/><small>restricted area (requires Subject)<br/>?hm-page=N</small>"]
+    RESTRICTED --> HOME["HOME (home)<br/><small>restricted area (requires Subject)<br/>?hm-page=N (from 2)</small>"]
     HOME --> PRODUCT["PRODUCT (product)<br/><small>?pr-id=N</small>"]
     HOME --> CART["CART (cart)"]
     HOME --> RECEIPT["RECEIPT (receipt)<br/><small>?rc-id=N</small>"]

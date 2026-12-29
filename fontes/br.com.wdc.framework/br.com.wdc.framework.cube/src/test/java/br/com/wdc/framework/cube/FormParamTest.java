@@ -4,6 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +37,22 @@ public class FormParamTest {
         }
         assertThrows(ClientInputException.class, () -> FormParam.asInt("p.page")
                 .read(Map.of("p.page", 4294967297d), null));
+    }
+
+    @Test
+    public void aDayAMomentAndATime_areRead_andATextThatIsNoneIsNull() {
+        assertEquals(LocalDate.of(2026, 12, 29), FormParam.asDate("day")
+                .read(Map.of("day", "2026-12-29"), null));
+        assertEquals(LocalDateTime.of(2026, 12, 29, 9, 30), FormParam.asDateTime("at")
+                .read(Map.of("at", "2026-12-29T09:30"), null));
+        assertEquals(LocalTime.of(9, 30), FormParam.asTime("opens")
+                .read(Map.of("opens", "09:30:00"), null));
+        for (Object wrong : new Object[] { "2026-13-45", "", "x" }) {
+            assertNull(String.valueOf(wrong), FormParam.asDate("day")
+                    .read(Map.of("day", wrong), null));
+        }
+        assertNull(FormParam.asDate("day")
+                .read(Map.of(), null));
     }
 
     @Test

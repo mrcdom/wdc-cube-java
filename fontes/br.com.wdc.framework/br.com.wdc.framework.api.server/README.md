@@ -64,8 +64,10 @@ JavalinApiRoutes.document(config, prefix + "/openapi.json", document);
 A presentation that runs in the server's process gets a `LocalActionRunner` over the same invoker:
 
 ```java
-new LocalActionRunner(registry.invoker(), session, false, clientAddress, locale)
+new LocalActionRunner(registry.invoker(), session, false, clientAddress, locale, clock)
 ```
+
+Each action then runs at the application's clock (`clock` asks `app.clock()`), in the call's time zone; without one, at the server's.
 
 ## See also
 

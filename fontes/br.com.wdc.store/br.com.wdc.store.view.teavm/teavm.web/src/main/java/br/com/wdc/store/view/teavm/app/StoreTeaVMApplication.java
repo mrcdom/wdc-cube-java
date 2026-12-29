@@ -89,7 +89,7 @@ public class StoreTeaVMApplication extends StoreApplication {
      * reload resumes the session with the token the sign-in left in the secure storage.
      */
     public StoreTeaVMApplication(String apiBaseUrl, String shellId) {
-        super((session, clientAddress, locale) -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"),
+        super((session, clientAddress, locale, clock) -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"),
                 session, locale));
         this.apiBaseUrl = apiBaseUrl;
         // the browser's language and time zone, which every action is told

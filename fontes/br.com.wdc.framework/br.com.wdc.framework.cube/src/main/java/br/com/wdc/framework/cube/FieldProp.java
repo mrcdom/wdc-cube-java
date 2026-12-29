@@ -1,7 +1,9 @@
 package br.com.wdc.framework.cube;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import br.com.wdc.framework.commons.function.ThrowingConsumer;
 
@@ -35,10 +37,13 @@ import br.com.wdc.framework.commons.function.ThrowingConsumer;
  * goes to the client whole the first time and after a reconnection. A secret goes as the value of the event that uses
  * it.
  * </p>
+ * <p>
+ * A field that shows what is wrong with it is a {@link MarkedField}, whose checks a {@link FormChecks} runs.
+ * </p>
  *
  * @param <T> the type of the value
  */
-public final class FieldProp<T> extends Prop<T> {
+public class FieldProp<T> extends Prop<T> {
 
     private final FormParam<T> param;
 
@@ -47,6 +52,9 @@ public final class FieldProp<T> extends Prop<T> {
 
     /** What the presenter does when the value changes; {@code null} while none is bound. */
     private volatile ThrowingConsumer<T> reaction;
+
+    /** What runs after the reaction, once the value changed ({@link FormChecks}). */
+    private final List<Runnable> afterInput = new CopyOnWriteArrayList<>();
 
     FieldProp(Scope owner, int code, FormParam<T> param, T initial, boolean live) {
         super(owner, initial, false);
@@ -101,6 +109,9 @@ public final class FieldProp<T> extends Prop<T> {
             if (current != null) {
                 current.acceptThrows(value);
             }
+            for (var next : this.afterInput) {
+                next.run();
+            }
         });
     }
 
@@ -112,8 +123,14 @@ public final class FieldProp<T> extends Prop<T> {
     }
 
     /** The presenter that bound the reaction was released. */
+    /** {@code next} runs after the reaction, in the same action, each time an input changes the value. */
+    final void afterInput(Runnable next) {
+        this.afterInput.add(Objects.requireNonNull(next, "next"));
+    }
+
     synchronized void unbind() {
         this.reaction = null;
+        this.afterInput.clear();
     }
 
     /** The event a live field goes as: bound to the field for good, and named in the contract by the field. */

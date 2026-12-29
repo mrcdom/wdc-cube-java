@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -143,6 +144,17 @@ public final class ApiInvoker {
      */
     public Answer invoke(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
             String clientAddress, ClientLocale told, ProgressSink<Object> progress) {
+        return invoke(contract, action, caller, clientAddress, told, null, progress);
+    }
+
+    /**
+     * Runs the action at {@code clock}'s moment, in the call's time zone: the clock of the application that runs it in
+     * the process ({@link LocalActionRunner}); {@code null} for the server's ({@link ApiLocales#clockOf}).
+     *
+     * @see #invoke(ActionContract, Object, SecurityContext, String, ClientLocale, ProgressSink)
+     */
+    public Answer invoke(ActionContract<?, ?, ?> contract, Object action, SecurityContext caller,
+            String clientAddress, ClientLocale told, Clock clock, ProgressSink<Object> progress) {
         if (caller == null && !contract.isPublic()) {
             throw new ApiException(Api.Error.SESSION_EXPIRED);
         }
@@ -151,8 +163,12 @@ public final class ApiInvoker {
             throw new IllegalStateException(contract + " has no implementation");
         }
         var resolved = locales.resolve(told);
-        var context = new ApiContext(contract.isPublic() ? null : caller, clientAddress, resolved,
-                locales.clockOf(resolved), new LinkedHashMap<>(), progress);
+        var callClock = locales.clockOf(resolved);
+        if (clock != null) {
+            callClock = clock.withZone(callClock.getZone());
+        }
+        var context = new ApiContext(contract.isPublic() ? null : caller, clientAddress, resolved, callClock,
+                new LinkedHashMap<>(), progress);
         var started = System.nanoTime();
         try {
             Object body;

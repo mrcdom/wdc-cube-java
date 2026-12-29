@@ -3,6 +3,7 @@ package br.com.wdc.framework.api.server;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -444,6 +445,25 @@ public class ApiRoundTripTest {
 
         query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale(null, "Asia/Tokyo")));
         assertEquals("already the 1st in Tokyo", LocalDate.of(2027, 1, 1), lastContext.today());
+    }
+
+    @Test
+    public void theApplicationsClock_isTheContextsInTheProcess_inTheCallsZone() {
+        var instant = Instant.parse("2026-12-31T23:30:00Z");
+        var told = new ClientLocale(null, "Asia/Tokyo");
+
+        query(new LocalActionRunner(registry.invoker(), ApiSession.bearer(TOKEN), false, () -> null, () -> told,
+                () -> Clock.fixed(instant, ZoneOffset.UTC)));
+        assertEquals("the application's moment", instant, lastContext.clock()
+                .instant());
+        assertEquals("in the call's zone", ZoneId.of("Asia/Tokyo"), lastContext.clock()
+                .getZone());
+        assertEquals(LocalDate.of(2027, 1, 1), lastContext.today());
+
+        query(new LocalActionRunner(registry.invoker(), ApiSession.bearer(TOKEN), false, () -> null, () -> told,
+                () -> null));
+        assertNotEquals("no clock given: the server's", instant, lastContext.clock()
+                .instant());
     }
 
     private static ActionRunner over(ApiTransport http, ApiSession session) {

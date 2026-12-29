@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -34,6 +35,10 @@ import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
  * An action that reports how far it got, run with {@link #run(ApiAction.Reporting, ProgressSink)}, hands each report to
  * the sink as the implementation gives it, in the implementation's thread (with {@code throughCodecs}, through the
  * contract's codec of a report); the implementation's {@code wanted()} is the sink's.
+ * <p>
+ * Given the application's clock, an action runs at it ({@code ApiContext.clock()}, {@code today()}): the presentation
+ * and the actions it runs in its process agree on "now", a test's fixed moment included. Without one, the server's
+ * ({@link ApiLocales#clockOf}).
  */
 public final class LocalActionRunner implements ActionRunner {
 
@@ -42,6 +47,7 @@ public final class LocalActionRunner implements ActionRunner {
     private final boolean throughCodecs;
     private final Supplier<String> clientAddress;
     private final Supplier<ClientLocale> locale;
+    private final Supplier<Clock> clock;
 
     /** A runner that hands each action to its implementation as it is. */
     public LocalActionRunner(ApiInvoker invoker, ApiSession session) {
@@ -76,7 +82,18 @@ public final class LocalActionRunner implements ActionRunner {
      */
     public LocalActionRunner(ApiInvoker invoker, ApiSession session, boolean throughCodecs,
             Supplier<String> clientAddress, Supplier<ClientLocale> locale) {
+        this(invoker, session, throughCodecs, clientAddress, locale, () -> null);
+    }
+
+    /**
+     * The runner of an application whose client is elsewhere, at the application's clock: each action runs at the
+     * moment {@code clock} gives, asked at each call, in the time zone of the call ({@code null} for the server's
+     * clock).
+     */
+    public LocalActionRunner(ApiInvoker invoker, ApiSession session, boolean throughCodecs,
+            Supplier<String> clientAddress, Supplier<ClientLocale> locale, Supplier<Clock> clock) {
         this.locale = Objects.requireNonNull(locale, "locale");
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.invoker = Objects.requireNonNull(invoker, "invoker");
         this.session = Objects.requireNonNull(session, "session");
         this.throughCodecs = throughCodecs;
@@ -116,13 +133,14 @@ public final class LocalActionRunner implements ActionRunner {
         var token = contract.isPublic() ? null : session.accessToken();
         var address = clientAddress.get();
         var told = locale.get();
+        var now = clock.get();
         ApiInvoker.Answer answer;
         try {
-            answer = invoker.invoke(contract, received, invoker.callerOf(token), address, told, progress);
+            answer = invoker.invoke(contract, received, invoker.callerOf(token), address, told, now, progress);
         } catch (ApiException failure) {
             if (failure.is(Api.Error.SESSION_EXPIRED) && token != null && session.renew(token)) {
                 answer = invoker.invoke(contract, received, invoker.callerOf(session.accessToken()), address, told,
-                        progress);
+                        now, progress);
             } else {
                 throw failure;
             }

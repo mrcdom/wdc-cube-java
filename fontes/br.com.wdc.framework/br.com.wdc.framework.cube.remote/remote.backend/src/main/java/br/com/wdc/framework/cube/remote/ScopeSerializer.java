@@ -12,12 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.cube.Action;
 import br.com.wdc.framework.cube.ActionOf;
 import br.com.wdc.framework.cube.ActionOf2;
 import br.com.wdc.framework.cube.ActionOf3;
 import br.com.wdc.framework.cube.Download;
+import br.com.wdc.framework.cube.MarkedField;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopesProp;
@@ -104,11 +106,19 @@ public final class ScopeSerializer {
         try {
             var fields = new ArrayList<Field>();
             var values = new ArrayList<Object>();
+            var marked = new ArrayList<Field>();
+            var marks = new ArrayList<Object>();
             for (Field field : scope.getClass().getFields()) {
                 if (Modifier.isTransient(field.getModifiers()) || Modifier.isStatic(field.getModifiers()))
                     continue;
 
                 Object value = field.get(scope);
+                // a field's mark goes beside it, as a prop of its own: "<field>Error"
+                if (value instanceof MarkedField<?, ?> markedField
+                        && (since < 0 || markedField.error.changedAt() > since)) {
+                    marked.add(field);
+                    marks.add(markedField.error.get());
+                }
                 if (isAction(value) || since >= 0 && value instanceof Prop<?> prop && prop.changedAt() <= since)
                     continue;
 
@@ -117,7 +127,7 @@ public final class ScopeSerializer {
             }
 
             this.patch = since >= 0;
-            if (this.patch && fields.isEmpty()) {
+            if (this.patch && fields.isEmpty() && marked.isEmpty()) {
                 return fields;
             }
 
@@ -128,6 +138,9 @@ public final class ScopeSerializer {
             }
             for (int i = 0; i < fields.size(); i++) {
                 writeField(fields.get(i), values.get(i));
+            }
+            for (int i = 0; i < marked.size(); i++) {
+                writeMark(marked.get(i), marks.get(i));
             }
             json.endObject();
             return fields;
@@ -233,6 +246,17 @@ public final class ScopeSerializer {
      * name the value would have gone by. A field whose declared type does not tell whether it holds a scope gives up
      * every name it could have.
      */
+    /** The mark of a {@link MarkedField}, {@code "<field>Error"}; none goes as a removal, only in a patch. */
+    private void writeMark(Field field, Object mark) {
+        var name = field.getName() + "Error";
+        if (mark != null) {
+            json.name(name);
+            writeValue(mark);
+        } else if (patch) {
+            json.name(name).nullValue();
+        }
+    }
+
     private void writeRemoval(Field field) {
         if (!patch) {
             return;
@@ -341,6 +365,24 @@ public final class ScopeSerializer {
 
         if (value instanceof Enum<?> constant) {
             json.value(constant.name());
+            return;
+        }
+
+        // a day, a moment and a time: one ISO text each, the seconds always written (IsoText)
+        if (value instanceof java.time.LocalDate day) {
+            json.value(IsoText.of(day));
+            return;
+        }
+        if (value instanceof java.time.LocalDateTime moment) {
+            json.value(IsoText.of(moment));
+            return;
+        }
+        if (value instanceof java.time.LocalTime time) {
+            json.value(IsoText.of(time));
+            return;
+        }
+        if (value instanceof java.time.OffsetDateTime moment) {
+            json.value(IsoText.of(moment));
             return;
         }
 

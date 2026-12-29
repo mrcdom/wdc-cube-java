@@ -37,7 +37,9 @@ import br.com.wdc.framework.cube.CubeApplication;
  * <li>The history records each address the application publishes ({@link #history()}).</li>
  * <li>The client's storages are in memory; the client's address is {@code null} unless the test sets it.</li>
  * <li>The clock is fixed at {@link #NOW} and the client is {@link #LOCALE}, for the application's {@code clock()} and
- * its actions; a test sets others on the application.</li>
+ * the actions it runs in the process, which run at the application's clock ({@code SessionApplication.ActionsOf}):
+ * the presentation and its actions share one "now". A test sets others on the application
+ * ({@code app.setClock(null)} gives back the system's).</li>
  * </ul>
  * A file the user chose is one the test keeps on the application ({@code app.keepClientFile(...)}).
  */

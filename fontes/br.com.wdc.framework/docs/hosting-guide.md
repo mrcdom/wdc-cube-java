@@ -556,7 +556,7 @@ teavm.web runs the presenters in the browser, so nothing of the server is in it.
 
 ```java
 public StoreTeaVMApplication(String apiBaseUrl, String shellId) {
-    super((session, clientAddress, locale) -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"),
+    super((session, clientAddress, locale, clock) -> new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"),
             session, locale));
     this.setClientLocale(new ClientLocale(browserLanguage(), browserTimeZone()));
     // ...

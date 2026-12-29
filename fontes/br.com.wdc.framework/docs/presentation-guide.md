@@ -186,7 +186,43 @@ private void onText(String text) {
 }
 ```
 
-The view writes through the emitter's writer named by the field, `send.title(value)` and `send.text(value)`; a local view calls `scope.text.input(value)`. The writer keeps the view's state of the field too, so a view binds the field directly (`value={scope.text}`, `onInput={(e) => send.text(e.currentTarget.value)}`) and a value the presenter writes back reaches it (ADR 0127). A field holds a text, a number, a boolean or an enum, and goes in the form data under its own name: `field(FormParam.asString("title"), "")` on the field `title` (the prefix `p.` is an event's parameters'). What the user typed is held without a redraw; what the presenter writes back (a value normalized) goes out as any prop's change, and a value equal to what was typed does not. A ciphered value is no field: a password goes as the value of the event that uses it, since a field goes back to the client with its scope.
+The view writes through the emitter's writer named by the field, `send.title(value)` and `send.text(value)`; a local view calls `scope.text.input(value)`. The writer keeps the view's state of the field too, so a view binds the field directly (`value={scope.text}`, `onInput={(e) => send.text(e.currentTarget.value)}`) and a value the presenter writes back reaches it (ADR 0127). A field holds a text, a number, a boolean, an enum, a day, a moment or a time, and goes in the form data under its own name: `field(FormParam.asString("title"), "")` on the field `title` (the prefix `p.` is an event's parameters'). What the user typed is held without a redraw; what the presenter writes back (a value normalized) goes out as any prop's change, and a value equal to what was typed does not. A ciphered value is no field: a password goes as the value of the event that uses it, since a field goes back to the client with its scope.
+
+### What is wrong with a field: marks and checks
+
+A field that shows what is wrong with it is a `MarkedField<T, M>`, made with `markedField` or `markedLiveField`. Its mark, `error`, is a `Prop<M>` of the application's message, `null` for nothing, and goes to the client beside the field as `"<field>Error"`. The presenter runs a form's checks as one, in a `FormChecks<M>` over its scope. Each field's checks are declared in order: `atOnce(field, rule)` marks a wrong value as soon as it is typed, and `onSubmit(field, rule)` marks only once the form was submitted (a required field). A field's mark is the first check that finds something wrong. Each input that changes a checked field, or one the form `tracks`, runs the checks after the field's reaction and makes the form changed. The form's `submitted` and `changed` are props of its scope, so a failed navigation takes them back (ADR 0132). Example on an imaginary application:
+
+```java
+public final MarkedField<String, Message> title = markedLiveField(2, FormParam.asString("title"), "");
+public final Prop<Boolean> dirty = prop(false);
+
+private final FormChecks<Message> form = new FormChecks<Message>(this.scope)
+        .onSubmit(this.scope.title, Checks::required)
+        .atOnce(this.scope.title, Checks::shortest3)
+        .changedIn(this.scope.dirty);
+
+private void onSave() {
+    if (!this.form.submit()) {
+        return;                                  // every field marked
+    }
+    ...
+}
+```
+
+The view draws the mark next to the field, `scope.titleError`. After loading a record into the fields, the presenter calls `form.reset()` (a new draft, neither submitted nor changed) or `form.check()`; `valid()` answers whether the form may be saved without marking anything.
+
+### Days, moments and times
+
+A `LocalDate`, `LocalDateTime` or `LocalTime` travels as one ISO text, the seconds always written: `2026-12-29`, `2026-12-29T09:30:00`, `09:30:00` (`IsoText` of `framework-commons`). The form data reads one with `FormParam.asDate(name)`, `asDateTime`, `asTime`, and the address with `getParameterAsDate/DateTime/Time(name, byDefault)`; a text that is no real day or time (`2026-02-29`, `24:00`) reads as `null`, or the default. The generated contract types them: in TypeScript `IsoDate`, `IsoDateTime` and `IsoTime`, branded strings a view makes with `of(text)` (`null` for none); in Dart extension types of the same names; in the Java clients a `String` (ADR 0131).
+
+```java
+public final FieldProp<LocalDate> startsOn = field(FormParam.asDate("startsOn"), null);
+```
+
+```tsx
+<input type="date" value={scope.startsOn ?? ""}
+       onInput={(e) => send.startsOn(IsoDate.of(e.currentTarget.value))} />
+```
 
 ### Plain actions no client fires
 
@@ -302,7 +338,7 @@ public void publishParameters(CubeIntent intent) {
 
 `publishParameters` writes what the presenter shows back into the address. It runs after every action, not only after a navigation.
 
-The address is the user's to read, type and keep: an enum's constant goes there by its code, its name in lower camel case (`MEDICAL_NOTES` → `medicalNotes`), or the code an enum that implements `Coded` gives it (`DAYS7("7d")`); a list's order by its terms' codes (`petCount:desc,name`). What the address says that no constant has reads as none, and the keys' default applies ([ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)):
+The address is the user's to read, type and keep: an enum's constant goes there by its code, its name in lower camel case (`MEDICAL_NOTES` → `medicalNotes`), or the code an enum that implements `Coded` gives it (`DAYS7("7d")`); a list's order by its terms' codes (`petCount:desc,name`); a list's page counted from 1, the first left out ([ADR 0130](../../../docs/adr/0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md)). What the address says that no constant has reads as none, and the keys' default applies ([ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)):
 
 ```java
 public PetTab tab() {
@@ -322,7 +358,18 @@ public CustomersKeys withSort(List<SortTerm<CustomerSort>> sort) {
     intent().setSortParameter(P.SORT, sort);
     return this;
 }
+
+public int page() {
+    return intent().getParameterAsPage(P.PAGE);     // 1 for none, or what is no page
+}
+
+public CustomersKeys withPage(int page) {
+    intent().setPageParameter(P.PAGE, page);       // the first page leaves the address
+    return this;
+}
 ```
+
+The presenter keeps the page asked within the list's pages with `PageCount` (`framework-commons`): `new PageCount(total, PAGE_SIZE)` gives `pages()`, `clamp(page)` and `offsetOf(page)`, the row the page starts at.
 
 ### Which call for the history
 

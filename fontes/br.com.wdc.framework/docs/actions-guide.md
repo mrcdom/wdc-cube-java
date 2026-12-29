@@ -525,7 +525,7 @@ The call blocks until the answer comes. A load the screen need not wait for runs
 
 `LocalActionRunner` writes the request through the contract on every call, so a request the network would refuse (a required value missing) is refused in the process too. With `throughCodecs` set to `true`, the action and the answer also go through the codecs, as over REST; tests use it.
 
-The Store's server-side presenters get theirs from `StoreApiImpls.actions(session, clientAddress, locale)`. teavm.web makes an `HttpActionRunner` over the browser's transport:
+The Store's server-side presenters get theirs from `StoreApiImpls.actions(session, clientAddress, locale, clock)`: each action runs at the application's clock, so the presentation and its actions agree on "now" ([ADR 0128](../../../docs/adr/0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md)). teavm.web makes an `HttpActionRunner` over the browser's transport:
 
 ```java
 new HttpActionRunner(new FetchApiTransport(apiBaseUrl + "/api"), session, locale)

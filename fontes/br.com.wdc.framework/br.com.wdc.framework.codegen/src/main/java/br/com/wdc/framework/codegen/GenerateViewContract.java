@@ -33,6 +33,7 @@ import br.com.wdc.framework.codegen.ViewContractModel.EnumRef;
 import br.com.wdc.framework.codegen.ViewContractModel.SortOf;
 import br.com.wdc.framework.codegen.ViewContractModel.EnumType;
 import br.com.wdc.framework.codegen.ViewContractModel.FileRef;
+import br.com.wdc.framework.codegen.ViewContractModel.Kind;
 import br.com.wdc.framework.codegen.ViewContractModel.ListOf;
 import br.com.wdc.framework.codegen.ViewContractModel.MapOf;
 import br.com.wdc.framework.codegen.ViewContractModel.Scalar;
@@ -332,6 +333,7 @@ public final class GenerateViewContract {
         var tsRoot = config.typeScript();
         if (tsRoot != null) {
             roots.add(tsRoot);
+            put(files, tsRoot.resolve("iso.ts"), typeScriptIso());
             for (var unit : units.entrySet()) {
                 put(files, tsRoot.resolve(tsFile(unit.getKey())), typeScriptUnit(unit.getKey(), unit.getValue()));
             }
@@ -707,6 +709,12 @@ public final class GenerateViewContract {
             out.append("import bridge from \"").append(config.bridgeImport()).append("\"\n");
         }
         tsImports(out, folders(top), names.imports(null));
+        var iso = new java.util.TreeSet<String>();
+        for (var scope : scopes) {
+            scope.state().forEach(field -> isoOf(field.type(), iso));
+            scope.events().forEach(event -> event.values().forEach(value -> isoOf(value.type(), iso)));
+        }
+        tsIsoImport(out, folders(top), iso);
         for (var scope : scopes) {
             out.append("\n");
             tsDoc(out, "", scope.doc());
@@ -760,6 +768,9 @@ public final class GenerateViewContract {
         var out = new StringBuilder();
         out.append("// ").append(GENERATED).append("\n");
         tsImports(out, folders(struct.type()), names.imports(struct.type().getName()));
+        var iso = new java.util.TreeSet<String>();
+        struct.fields().forEach(field -> isoOf(field.type(), iso));
+        tsIsoImport(out, folders(struct.type()), iso);
         out.append("\n");
         tsDoc(out, "", struct.doc());
         out.append("export type ").append(struct.name()).append(" = {\n");
@@ -783,6 +794,14 @@ public final class GenerateViewContract {
         return out.toString();
     }
 
+    /** The import of the ISO types the file refers to, from {@code iso.ts} at the root. */
+    private static void tsIsoImport(StringBuilder out, List<String> from, Set<String> iso) {
+        if (!iso.isEmpty()) {
+            out.append("import type { ").append(String.join(", ", iso)).append(" } from \"")
+                    .append(relative(from, List.of(), "iso")).append("\"\n");
+        }
+    }
+
     private void tsImports(StringBuilder out, List<String> from, Map<String, String> imports) {
         for (var ref : imports.entrySet()) {
             var type = classOf(ref.getKey());
@@ -803,7 +822,7 @@ public final class GenerateViewContract {
 
     /** An event value's type: a file the user chose is the browser's own; an enum's may be none. */
     private String tsParamType(WireType type, LocalNames names) {
-        if (type instanceof EnumRef) {
+        if (type instanceof EnumRef || isIso(type)) {
             return tsType(type, names) + " | null";
         }
         if (type instanceof FileRef) {
@@ -838,6 +857,9 @@ public final class GenerateViewContract {
                 case BOOLEAN -> "boolean";
                 case INT, LONG, DOUBLE -> "number";
                 case STRING -> "string";
+                case DATE -> "IsoDate";
+                case DATE_TIME -> "IsoDateTime";
+                case TIME -> "IsoTime";
             };
             case ListOf list -> {
                 var item = tsType(list.item(), names);
@@ -909,6 +931,113 @@ public final class GenerateViewContract {
                 /// What an event sends for a list's order: each term by its field's wire name, comma-separated.
                 String wireSortText<F extends Enum>(List<SortTerm<F>> terms, String Function(F) name) =>
                     [for (final t in terms) t.descending ? '${name(t.field)}:desc' : name(t.field)].join(',');
+
+                /// A day, ISO 8601: `2026-12-29`.
+                extension type const IsoDate._(String text) implements String {
+                  /// The day a text names, or null for one that is no real day (`2026-13-45`).
+                  static IsoDate? of(Object? v) {
+                    final day = v is String ? _isoDay(v) : null;
+                    return day == null ? null : IsoDate._(day);
+                  }
+                }
+
+                /// A moment of a day, with its seconds: `2026-12-29T09:30:00`.
+                extension type const IsoDateTime._(String text) implements String {
+                  /// The moment a text names, its seconds optional (`2026-12-29T09:30`), or null for one that is none.
+                  static IsoDateTime? of(Object? v) {
+                    if (v is! String) return null;
+                    final at = v.indexOf('T');
+                    if (at < 0) return null;
+                    final day = _isoDay(v.substring(0, at));
+                    final time = _isoTime(v.substring(at + 1));
+                    return day == null || time == null ? null : IsoDateTime._('${day}T$time');
+                  }
+                }
+
+                /// A time of day, with its seconds: `09:30:00`.
+                extension type const IsoTime._(String text) implements String {
+                  /// The time a text names, its seconds optional (`09:30`), or null for one that is no time.
+                  static IsoTime? of(Object? v) {
+                    final time = v is String ? _isoTime(v) : null;
+                    return time == null ? null : IsoTime._(time);
+                  }
+                }
+
+                String? _isoDay(String text) {
+                  final m = RegExp(r'^(\\d{4})-(\\d{2})-(\\d{2})$').firstMatch(text);
+                  if (m == null) return null;
+                  final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
+                  final day = DateTime.utc(y, mo, d);
+                  return day.year == y && day.month == mo && day.day == d ? text : null;
+                }
+
+                String? _isoTime(String text) {
+                  final m = RegExp(r'^(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?$').firstMatch(text);
+                  if (m == null) return null;
+                  final h = int.parse(m[1]!), mi = int.parse(m[2]!), s = int.parse(m[3] ?? '0');
+                  if (h > 23 || mi > 59 || s > 59) return null;
+                  final fraction = (m[4] ?? '').replaceFirst(RegExp(r'0+$'), '');
+                  return '${m[1]}:${m[2]}:${m[3] ?? '00'}${fraction.isEmpty ? '' : '.$fraction'}';
+                }
+                """;
+    }
+
+    /** The ISO types of the TypeScript contract, written at its root: a branded string each, and how to make one. */
+    String typeScriptIso() {
+        return "// " + GENERATED + "\n" + """
+                // A day, a moment and a time as the scopes carry them: ISO 8601, the seconds always written.
+
+                /** A day, ISO 8601: `2026-12-29`. */
+                export type IsoDate = string & { readonly __iso: "date" }
+
+                /** A moment of a day, with its seconds: `2026-12-29T09:30:00`. */
+                export type IsoDateTime = string & { readonly __iso: "dateTime" }
+
+                /** A time of day, with its seconds: `09:30:00`. */
+                export type IsoTime = string & { readonly __iso: "time" }
+
+                export const IsoDate = {
+                  /** The day a text names (an `<input type="date">`'s), or null for one that is no real day. */
+                  of(text: string | null | undefined): IsoDate | null {
+                    return text == null ? null : (isoDay(text) as IsoDate | null)
+                  },
+                }
+
+                export const IsoDateTime = {
+                  /** The moment a text names, its seconds optional (an `<input type="datetime-local">`'s), or null. */
+                  of(text: string | null | undefined): IsoDateTime | null {
+                    if (text == null) return null
+                    const at = text.indexOf("T")
+                    if (at < 0) return null
+                    const day = isoDay(text.substring(0, at))
+                    const time = isoTime(text.substring(at + 1))
+                    return day == null || time == null ? null : (`${day}T${time}` as IsoDateTime)
+                  },
+                }
+
+                export const IsoTime = {
+                  /** The time a text names, its seconds optional (an `<input type="time">`'s), or null. */
+                  of(text: string | null | undefined): IsoTime | null {
+                    return text == null ? null : (isoTime(text) as IsoTime | null)
+                  },
+                }
+
+                function isoDay(text: string): string | null {
+                  const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text)
+                  if (!m) return null
+                  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3])
+                  const day = new Date(Date.UTC(y, mo - 1, d))
+                  day.setUTCFullYear(y)
+                  return day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d ? text : null
+                }
+
+                function isoTime(text: string): string | null {
+                  const m = /^(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?$/.exec(text)
+                  if (!m) return null
+                  if (Number(m[1]) > 23 || Number(m[2]) > 59 || Number(m[3] ?? "0") > 59) return null
+                  const fraction = (m[4] ?? "").replace(/0+$/, "")
+                  return `${m[1]}:${m[2]}:${m[3] ?? "00"}${fraction ? "." + fraction : ""}`
+                }
                 """;
     }
 
@@ -1053,7 +1182,7 @@ public final class GenerateViewContract {
                 body.append(line).append('\n');
             }
         }
-        if (Pattern.compile("\\bwire[A-Z]").matcher(body).find()) {
+        if (Pattern.compile("\\bwire[A-Z]|\\bIso(Date|DateTime|Time)\\b").matcher(body).find()) {
             return dart;
         }
         return Pattern.compile("(?m)^import '[^']*wire\\.dart';\n").matcher(dart).replaceFirst("");
@@ -1093,7 +1222,7 @@ public final class GenerateViewContract {
                     case BOOLEAN -> "false";
                     case INT, LONG -> "0";
                     case DOUBLE -> "0.0";
-                    case STRING -> "''";
+                    case STRING, DATE, DATE_TIME, TIME -> "''";
                 };
                 out.append("  ").append(type).append(" get ").append(dartName(field.name())).append(" => ").append(read)
                         .append(" ?? ").append(fallback).append(";\n");
@@ -1120,6 +1249,9 @@ public final class GenerateViewContract {
                 case INT, LONG -> "wireInt(" + expr + ")";
                 case DOUBLE -> "wireDouble(" + expr + ")";
                 case STRING -> "wireString(" + expr + ")";
+                case DATE -> "IsoDate.of(" + expr + ")";
+                case DATE_TIME -> "IsoDateTime.of(" + expr + ")";
+                case TIME -> "IsoTime.of(" + expr + ")";
             };
             case ListOf list -> "wireList(" + expr + ", (e) => " + dartRead(list.item(), "e", names) + ")";
             case MapOf map -> "wireMap(" + expr + ", (e) => " + dartRead(map.value(), "e", names) + ")";
@@ -1137,6 +1269,9 @@ public final class GenerateViewContract {
                 case INT, LONG -> "int";
                 case DOUBLE -> "double";
                 case STRING -> "String";
+                case DATE -> "IsoDate";
+                case DATE_TIME -> "IsoDateTime";
+                case TIME -> "IsoTime";
             };
             case ListOf list -> "List<" + dartType(list.item(), names) + ">";
             case MapOf map -> "Map<String, " + dartType(map.value(), names) + ">";
@@ -1178,7 +1313,27 @@ public final class GenerateViewContract {
             return "List<ClientFile>";
         }
         var base = dartType(type, names);
-        return base.equals("Object") || type instanceof EnumRef ? base + "?" : base;
+        return base.equals("Object") || type instanceof EnumRef || isIso(type) ? base + "?" : base;
+    }
+
+    /** Whether the type is a day, a moment or a time: an ISO text, which an event may send as none. */
+    private static boolean isIso(WireType type) {
+        return type instanceof Scalar scalar
+                && (scalar.kind() == Kind.DATE || scalar.kind() == Kind.DATE_TIME || scalar.kind() == Kind.TIME);
+    }
+
+    /** The ISO types a file refers to ({@code IsoDate}, {@code IsoDateTime}, {@code IsoTime}), in their order. */
+    private static void isoOf(WireType type, Set<String> out) {
+        switch (type) {
+            case Scalar scalar when scalar.kind() == Kind.DATE -> out.add("IsoDate");
+            case Scalar scalar when scalar.kind() == Kind.DATE_TIME -> out.add("IsoDateTime");
+            case Scalar scalar when scalar.kind() == Kind.TIME -> out.add("IsoTime");
+            case ListOf list -> isoOf(list.item(), out);
+            case MapOf map -> isoOf(map.value(), out);
+            default -> {
+                // no ISO type
+            }
+        }
     }
 
     private void dartDoc(StringBuilder out, String indent, String doc) {
@@ -1565,14 +1720,14 @@ public final class GenerateViewContract {
                     case INT -> "int";
                     case LONG -> "long";
                     case DOUBLE -> "double";
-                    case STRING -> "String";
+                    case STRING, DATE, DATE_TIME, TIME -> "String";
                 };
                 var fallback = switch (scalar.kind()) {
                     case BOOLEAN -> "false";
                     case INT -> "0";
                     case LONG -> "0L";
                     case DOUBLE -> "0.0";
-                    case STRING -> "\"\"";
+                    case STRING, DATE, DATE_TIME, TIME -> "\"\"";
                 };
                 out.append(indent).append("public ").append(primitive).append(' ').append(field.name())
                         .append("() {\n");
@@ -1631,7 +1786,7 @@ public final class GenerateViewContract {
                 case INT -> "ViewContract.Wire.integer(" + expr + ")";
                 case LONG -> "ViewContract.Wire.longValue(" + expr + ")";
                 case DOUBLE -> "ViewContract.Wire.doubleValue(" + expr + ")";
-                case STRING -> "ViewContract.Wire.string(" + expr + ")";
+                case STRING, DATE, DATE_TIME, TIME -> "ViewContract.Wire.string(" + expr + ")";
             };
             case StructRef struct -> names.get(struct.javaName()) + ".of(" + expr + ")";
             case EnumRef enumType -> names.get(enumType.javaName()) + ".of(" + expr + ")";
@@ -1686,7 +1841,7 @@ public final class GenerateViewContract {
                 case INT -> "Integer";
                 case LONG -> "Long";
                 case DOUBLE -> "Double";
-                case STRING -> "String";
+                case STRING, DATE, DATE_TIME, TIME -> "String";
             };
             case StructRef struct -> names.get(struct.javaName());
             case EnumRef enumType -> names.get(enumType.javaName());

@@ -1,7 +1,7 @@
 # 0101. The client tells its language and time zone, and the application has a clock
 
 - **Date:** 2026-12-25
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0128](0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md)
 
 ## Context
 

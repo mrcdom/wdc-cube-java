@@ -1,5 +1,8 @@
 package br.com.wdc.framework.cube;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +10,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.lang.SortTerm;
 
 /**
@@ -25,6 +29,30 @@ public final class FormParam<T> {
 
     public static FormParam<String> asString(String name) {
         return of(name, CoerceUtils::asString);
+    }
+
+    /**
+     * A day, as the view contract sends it ({@code 2026-12-29}; {@link IsoText}). An absent value, {@code ""} and a
+     * text that is no real day read as {@code null}.
+     */
+    public static FormParam<LocalDate> asDate(String name) {
+        return of(name, value -> IsoText.date(CoerceUtils.asString(value)));
+    }
+
+    /**
+     * A moment of a day ({@code 2026-12-29T09:30:00}, its seconds optional). An absent value, {@code ""} and a text that
+     * is no moment read as {@code null}.
+     */
+    public static FormParam<LocalDateTime> asDateTime(String name) {
+        return of(name, value -> IsoText.dateTime(CoerceUtils.asString(value)));
+    }
+
+    /**
+     * A time of day ({@code 09:30:00}, its seconds optional). An absent value, {@code ""} and a text that is no time read
+     * as {@code null}.
+     */
+    public static FormParam<LocalTime> asTime(String name) {
+        return of(name, value -> IsoText.time(CoerceUtils.asString(value)));
     }
 
     /**

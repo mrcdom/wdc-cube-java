@@ -16,6 +16,8 @@ import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor;
+import br.com.wdc.framework.commons.lang.Words;
+import br.com.wdc.framework.domain.criteria.NormalizerDecomposer;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.domain.security.AuthenticationService;
@@ -74,6 +76,8 @@ public class BusinessContext {
             CryptoProvider.BEAN.set(new JceCryptoProvider());
             cleanUp.push(() -> CryptoProvider.BEAN.set(null));
 
+            // the folding of text takes the marks off with the JVM's Normalizer (a presentation's search, the criteria)
+            Words.useDecomposer(NormalizerDecomposer.INSTANCE);
             // The background work: the remote sessions' flush and expiry, the notices to the remote views, the eviction
             // of expired sessions, and the presenters' timers (ScheduledExecutor.BEAN)
             var scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks");

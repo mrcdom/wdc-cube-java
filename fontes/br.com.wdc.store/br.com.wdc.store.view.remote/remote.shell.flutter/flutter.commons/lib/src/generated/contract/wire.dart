@@ -43,3 +43,51 @@ SortTerm<F>? wireSortTerm<F extends Enum>(Object? v, F? Function(Object?) field)
 /// What an event sends for a list's order: each term by its field's wire name, comma-separated.
 String wireSortText<F extends Enum>(List<SortTerm<F>> terms, String Function(F) name) =>
     [for (final t in terms) t.descending ? '${name(t.field)}:desc' : name(t.field)].join(',');
+
+/// A day, ISO 8601: `2026-12-29`.
+extension type const IsoDate._(String text) implements String {
+  /// The day a text names, or null for one that is no real day (`2026-13-45`).
+  static IsoDate? of(Object? v) {
+    final day = v is String ? _isoDay(v) : null;
+    return day == null ? null : IsoDate._(day);
+  }
+}
+
+/// A moment of a day, with its seconds: `2026-12-29T09:30:00`.
+extension type const IsoDateTime._(String text) implements String {
+  /// The moment a text names, its seconds optional (`2026-12-29T09:30`), or null for one that is none.
+  static IsoDateTime? of(Object? v) {
+    if (v is! String) return null;
+    final at = v.indexOf('T');
+    if (at < 0) return null;
+    final day = _isoDay(v.substring(0, at));
+    final time = _isoTime(v.substring(at + 1));
+    return day == null || time == null ? null : IsoDateTime._('${day}T$time');
+  }
+}
+
+/// A time of day, with its seconds: `09:30:00`.
+extension type const IsoTime._(String text) implements String {
+  /// The time a text names, its seconds optional (`09:30`), or null for one that is no time.
+  static IsoTime? of(Object? v) {
+    final time = v is String ? _isoTime(v) : null;
+    return time == null ? null : IsoTime._(time);
+  }
+}
+
+String? _isoDay(String text) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text);
+  if (m == null) return null;
+  final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
+  final day = DateTime.utc(y, mo, d);
+  return day.year == y && day.month == mo && day.day == d ? text : null;
+}
+
+String? _isoTime(String text) {
+  final m = RegExp(r'^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$').firstMatch(text);
+  if (m == null) return null;
+  final h = int.parse(m[1]!), mi = int.parse(m[2]!), s = int.parse(m[3] ?? '0');
+  if (h > 23 || mi > 59 || s > 59) return null;
+  final fraction = (m[4] ?? '').replaceFirst(RegExp(r'0+$'), '');
+  return '${m[1]}:${m[2]}:${m[3] ?? '00'}${fraction.isEmpty ? '' : '.$fraction'}';
+}

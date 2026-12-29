@@ -1,9 +1,13 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.junit.Test;
@@ -54,6 +58,49 @@ public class CubeIntentTest {
         assertEquals(Tab.DATA, new CubeIntent().getParameterAsEnum("t", Tab.class, Tab.DATA));
         intent.setParameter("t", (Tab) null);
         assertEquals(null, intent.getParameterAsString("t", null));
+    }
+
+    @Test
+    public void aDayAMomentAndATime_goInTheAddressAsIso_andATextThatIsNoneIsTheDefault() {
+        var intent = new CubeIntent();
+        intent.setParameter("d", LocalDate.of(2026, 12, 29));
+        intent.setParameter("m", LocalDateTime.of(2026, 12, 29, 9, 30));
+        intent.setParameter("t", LocalTime.of(9, 30));
+        assertEquals("2026-12-29", intent.getParameterAsString("d", null));
+        assertEquals("with its seconds", "2026-12-29T09:30:00", intent.getParameterAsString("m", null));
+        assertEquals("09:30:00", intent.getParameterAsString("t", null));
+        var back = CubeIntent.parse(intent.toString());
+        assertEquals(LocalDate.of(2026, 12, 29), back.getParameterAsDate("d", null));
+        assertEquals(LocalDateTime.of(2026, 12, 29, 9, 30), back.getParameterAsDateTime("m", null));
+        assertEquals(LocalTime.of(9, 30), back.getParameterAsTime("t", null));
+        var typed = CubeIntent.parse("home?d=2026-13-45&m=2026-12-29T09:30&t=25:00");
+        var today = LocalDate.of(2026, 1, 15);
+        assertEquals("no real day: the default", today, typed.getParameterAsDate("d", today));
+        assertEquals("a moment without its seconds", LocalDateTime.of(2026, 12, 29, 9, 30), typed
+                .getParameterAsDateTime("m", null));
+        assertNull(typed.getParameterAsTime("t", null));
+        intent.setParameter("d", (LocalDate) null);
+        assertNull(intent.getParameterAsString("d", null));
+    }
+
+    @Test
+    public void aListsPage_goesInTheAddressCountedFromOne_andTheFirstIsLeftOut() {
+        var intent = new CubeIntent();
+        intent.setPageParameter("p", 3);
+        assertEquals("3", intent.getParameterAsString("p", null));
+        assertEquals(3, CubeIntent.parse(intent.toString())
+                .getParameterAsPage("p"));
+        intent.setPageParameter("p", 1);
+        assertEquals("the first page names none", null, intent.getParameterAsString("p", null));
+        intent.setPageParameter("p", 0);
+        assertEquals(null, intent.getParameterAsString("p", null));
+        assertEquals(1, new CubeIntent().getParameterAsPage("p"));
+        for (var typed : new String[] { "0", "-2", "x", "99999999999" }) {
+            assertEquals(typed, 1, CubeIntent.parse("home?p=" + typed)
+                    .getParameterAsPage("p"));
+        }
+        assertEquals("past the last: the list keeps it within its pages", 9999, CubeIntent.parse("home?p=9999")
+                .getParameterAsPage("p"));
     }
 
     @Test

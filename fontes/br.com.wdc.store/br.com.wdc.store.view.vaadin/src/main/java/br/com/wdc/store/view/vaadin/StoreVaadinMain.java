@@ -15,6 +15,8 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.lang.Words;
+import br.com.wdc.framework.domain.criteria.NormalizerDecomposer;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.net.TrustedProxies;
@@ -79,6 +81,8 @@ public class StoreVaadinMain {
                 command.run();
             }
 
+            // the folding of text takes the marks off with the JVM's Normalizer (a presentation's search, the criteria)
+            Words.useDecomposer(NormalizerDecomposer.INSTANCE);
             // One executor for every page: a task runs in the UI that scheduled it (ScheduledExecutorVaadinAdapter)
             var executorService = Executors.newScheduledThreadPool(2, Thread.ofVirtual().factory());
             var scheduler = new ScheduledExecutorVaadinAdapter(executorService);
