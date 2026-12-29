@@ -768,6 +768,26 @@ public final class BridgeSession {
     }
 
     /**
+     * Holds what the user typed in a field of a view's form as its scope's value of it ({@code null} none), on the EDT:
+     * a value the host writes back that differs from it is then a change. While the page is not connected none is
+     * kept, and none for a view the session does not have.
+     */
+    public void setScopeField(String vsid, String name, Object value) {
+        Map<String, Object> scope = scopes.get(vsid);
+        if (outdated || down || scope == null) {
+            return;
+        }
+        // a copy, as a scope the host sends is: what a view holds of the one before stays as it was
+        Map<String, Object> after = new HashMap<String, Object>(scope);
+        if (value == null) {
+            after.remove(name);
+        } else {
+            after.put(name, value);
+        }
+        scopes.put(vsid, after);
+    }
+
+    /**
      * Keeps form data of a view for the page's next event, of any view (on the EDT): a field that goes with the next
      * event. While the page is not connected none is kept, as no event is.
      */

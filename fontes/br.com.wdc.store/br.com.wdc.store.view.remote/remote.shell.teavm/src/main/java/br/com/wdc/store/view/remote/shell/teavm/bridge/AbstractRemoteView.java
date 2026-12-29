@@ -159,6 +159,12 @@ public abstract class AbstractRemoteView implements RemoteView {
             ScopeCoordinator.INSTANCE.submitSilent(vsid, code);
         }
 
+        /** In this view's scope, with no redraw: the component shows it already. */
+        @Override
+        public void state(String field, Object value) {
+            ScopeCoordinator.INSTANCE.setScopeField(vsid, field, value);
+        }
+
         /** Kept by the coordinator, with this view's form, for the page's next event. */
         @Override
         public void keep(Map<String, Object> form) {

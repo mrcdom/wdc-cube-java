@@ -125,6 +125,11 @@ public final class DeclaredEvents {
                 throw new IllegalStateException(scopeClass.getSimpleName() + ": the form field "
                         + formField.param().name() + " is held by no field");
             }
+            if (!field.equals(formField.param().name())) {
+                // the form data and the view's state hold it under one name; "p." names an event's parameter
+                throw new IllegalStateException(scopeClass.getSimpleName() + "." + field + ": a form field goes in the "
+                        + "form data under its own name, " + field + ", not " + formField.param().name());
+            }
             fields.add(new DeclaredField(field, formField.param().name(), formField.param().ciphered(),
                     formField.isLive(), formField.code()));
         }

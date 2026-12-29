@@ -517,6 +517,23 @@ public class ScopeCoordinator {
     }
 
     /**
+     * Holds what the user typed in a field of a form as the view's scope's value of it ({@code null} none), with no
+     * redraw: a value the host writes back that differs from it is then a change. While the page is not connected none
+     * is kept, as no form field is.
+     */
+    public void setScopeField(String vsid, String name, Object value) {
+        var view = viewMap.get(vsid);
+        if (contextExchanger.down || view == null) {
+            return;
+        }
+        if (value == null) {
+            view.getValues().remove(name);
+        } else {
+            view.getValues().put(name, value);
+        }
+    }
+
+    /**
      * Sends a view's event, with the form fields set since the last one. Refused while the page is not connected (from
      * a drop until a handshake is answered): no request is made, nothing waits for the connection, and the fields set
      * for it are dropped, so nothing the user did meanwhile runs later; the page shows the connection's state from the

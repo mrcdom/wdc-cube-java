@@ -54,6 +54,12 @@ public abstract class AbstractCn1View {
             session.keep(vsid, form);
         }
 
+        /** In this view's scope, with no redraw: the component shows it already. */
+        @Override
+        public void state(String field, Object value) {
+            session.setScopeField(vsid, field, value);
+        }
+
         @Override
         public Object secret(String clearText) {
             return new SecretValue(clearText);

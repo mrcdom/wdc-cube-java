@@ -62,6 +62,13 @@ abstract class BaseViewState<T extends BaseView> extends State<T> {
     coordinator.setFormField(widget.vsid, fieldName, value);
   }
 
+  /// What the user typed in a field of the form (the generated emitters'
+  /// writers call it): it goes in the form data and the view's scope holds
+  /// it, so a view binds the field directly.
+  void setField(String name, dynamic value) {
+    coordinator.setField(widget.vsid, name, value);
+  }
+
   /// Keeps the files the user chose and tells what an event sends of them
   /// (the generated emitters call it).
   List<Map<String, Object>> chooseFiles(List<ClientFile> files) =>

@@ -340,6 +340,14 @@ public final class HostClient implements AutoCloseable {
     }
 
     /**
+     * Holds what the user typed in a field of a view's form as its scope's value of it ({@code null} none), so a value
+     * the host writes back that differs from it is a change ({@code EventSink.state} of the generated contract).
+     */
+    public void setScopeField(String instanceId, String name, Object value) {
+        session.setScopeField(instanceId, name, value);
+    }
+
+    /**
      * Keeps the files the user chose — each a {@link java.nio.file.Path} or a {@link java.io.File} — until the host
      * reads them, and tells what an event sends of each (its id, name, size and type): a generated emitter's
      * {@code EventSink.chooseFiles} calls it.

@@ -22,8 +22,8 @@ import br.com.wdc.framework.cube.remote.UnexpectedErrorAlertTest.FakeApp;
 public class FormFieldsTest {
 
     public static class AddressScope extends Scope {
-        public final FieldProp<String> street = field(FormParam.asString("p.street"), "");
-        public final FieldProp<String> cep = liveField(2, FormParam.asString("p.cep"), "");
+        public final FieldProp<String> street = field(FormParam.asString("street"), "");
+        public final FieldProp<String> cep = liveField(2, FormParam.asString("cep"), "");
     }
 
     static final class AddressPresenter extends AbstractCubePresenter<FakeApp, AddressScope> {
@@ -61,7 +61,7 @@ public class FormFieldsTest {
         };
         support.putView(other);
 
-        support.sendResponse(Map.of("requestId", 1.0, form.instanceId(), Map.of("p.street", "Main St"), "event",
+        support.sendResponse(Map.of("requestId", 1.0, form.instanceId(), Map.of("street", "Main St"), "event",
                 List.of(other.instanceId() + ":1")));
 
         assertEquals(List.of("street Main St", "save with Main St"), presenter.calls);
@@ -75,7 +75,7 @@ public class FormFieldsTest {
         var form = new RemoteViewImpl(app, presenter.scope, "form");
         support.putView(form);
 
-        support.sendResponse(Map.of("requestId", 1.0, form.instanceId(), Map.of("p.cep", "01310-100"), "event",
+        support.sendResponse(Map.of("requestId", 1.0, form.instanceId(), Map.of("cep", "01310-100"), "event",
                 List.of(form.instanceId() + ":2")));
 
         assertEquals(List.of("cep 01310-100"), presenter.calls);

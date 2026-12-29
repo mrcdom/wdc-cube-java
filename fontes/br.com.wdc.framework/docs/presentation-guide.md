@@ -165,10 +165,10 @@ public class NoteScope extends Scope {
     public static final String CLASS_ID = "0a1b2c3d4e5f";
 
     /** The note's title, read when it is saved. */
-    public final FieldProp<String> title = field(FormParam.asString("p.title"), "");
+    public final FieldProp<String> title = field(FormParam.asString("title"), "");
 
     /** The note's text, whose count of letters follows the typing. */
-    public final FieldProp<String> text = liveField(2, FormParam.asString("p.text"), "");
+    public final FieldProp<String> text = liveField(2, FormParam.asString("text"), "");
 
     public final Prop<Integer> letters = prop(0);
 
@@ -186,7 +186,7 @@ private void onText(String text) {
 }
 ```
 
-The view writes through the emitter's writer named by the field, `send.title(value)` and `send.text(value)`; a local view calls `scope.text.input(value)`. What the user typed is held without a redraw; what the presenter writes back (a value normalized) goes out as any prop's change, and a value equal to what was typed does not. A ciphered value is no field: a password goes as the value of the event that uses it, since a field goes back to the client with its scope.
+The view writes through the emitter's writer named by the field, `send.title(value)` and `send.text(value)`; a local view calls `scope.text.input(value)`. The writer keeps the view's state of the field too, so a view binds the field directly (`value={scope.text}`, `onInput={(e) => send.text(e.currentTarget.value)}`) and a value the presenter writes back reaches it (ADR 0127). A field holds a text, a number, a boolean or an enum, and goes in the form data under its own name: `field(FormParam.asString("title"), "")` on the field `title` (the prefix `p.` is an event's parameters'). What the user typed is held without a redraw; what the presenter writes back (a value normalized) goes out as any prop's change, and a value equal to what was typed does not. A ciphered value is no field: a password goes as the value of the event that uses it, since a field goes back to the client with its scope.
 
 ### Plain actions no client fires
 

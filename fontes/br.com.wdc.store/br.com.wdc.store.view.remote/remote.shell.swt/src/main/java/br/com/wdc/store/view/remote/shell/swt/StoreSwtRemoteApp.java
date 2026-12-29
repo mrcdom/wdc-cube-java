@@ -356,6 +356,12 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 				send(code, form);
 			}
 
+			/** In this view's scope, with no redraw: the widget shows it already. */
+			@Override
+			public void state(String field, Object value) {
+				hostClient.setScopeField(vsid, field, value);
+			}
+
 			/** Kept by the client, in this view's form, for the next event. */
 			@Override
 			public void keep(Map<String, Object> form) {

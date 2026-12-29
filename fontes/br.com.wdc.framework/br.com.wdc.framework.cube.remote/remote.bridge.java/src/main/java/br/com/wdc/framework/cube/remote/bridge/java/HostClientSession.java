@@ -544,6 +544,19 @@ final class HostClientSession {
         }
     }
 
+    /**
+     * Holds what the user typed in a field of a form as the view's scope's value of it ({@code null} none): a value the
+     * host writes back that differs from it is then a change. While the page is not connected none is kept, and none
+     * for a view the client does not have.
+     */
+    void setScopeField(String vsid, String name, Object value) {
+        synchronized (lock) {
+            if (!down && scopeMap.get(vsid) != null) {
+                scopeMap.setField(vsid, name, value);
+            }
+        }
+    }
+
     /** Sets a form field for the next event; while the page is not connected, none is kept. */
     private void setFormFieldLocked(String vsid, String name, Object value) {
         if (down) {

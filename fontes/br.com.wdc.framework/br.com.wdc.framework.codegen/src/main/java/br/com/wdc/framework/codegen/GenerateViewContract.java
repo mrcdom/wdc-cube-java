@@ -267,11 +267,11 @@ public final class GenerateViewContract {
     /**
      * One event: the field that holds it, its code, its doc, the values it sends, and whether the view fires it without
      * the user ({@code silent}: it goes without showing the page busy). A field of a form is written as one, named by
-     * the field: a live one as a silent event, one that goes with the next event as values kept ({@code keeps}), with no
-     * code.
+     * the field ({@code isField}: its writer keeps the view's state of it too): a live one as a silent event, one that
+     * goes with the next event as values kept ({@code keeps}), with no code.
      */
     public record EventContract(String field, int code, String doc, List<WireParam> values, boolean silent,
-            boolean keeps) {
+            boolean keeps, boolean isField) {
 
         /** The form data names it reads, in order. */
         public List<String> params() {
@@ -418,14 +418,14 @@ public final class GenerateViewContract {
                 var field = fieldOf(type, declared.field());
                 events.add(new EventContract(declared.field(), declared.code(),
                         model.docOf(field.getDeclaringClass(), field.getName()),
-                        model.paramsOf(field, declared.params(), declared.ciphered()), declared.silent(), false));
+                        model.paramsOf(field, declared.params(), declared.ciphered()), declared.silent(), false, false));
             }
             for (var declared : DeclaredEvents.fieldsOf(type)) {
                 var field = fieldOf(type, declared.field());
                 events.add(new EventContract(declared.field(), declared.code(),
                         model.docOf(field.getDeclaringClass(), field.getName()),
                         List.of(model.fieldParamOf(field, declared.name(), declared.ciphered())), declared.live(),
-                        !declared.live()));
+                        !declared.live(), true));
             }
             // the events by code, the live fields among them; then the fields kept for the next event, as declared
             events.sort(Comparator.comparing(EventContract::keeps)
@@ -733,6 +733,12 @@ public final class GenerateViewContract {
                 out.append("): void => {\n");
                 out.append("    const { vsid } = this.view\n");
                 for (var value : event.values()) {
+                    if (event.isField()) {
+                        // a field's writer keeps the view's state of it too
+                        out.append("    bridge.setField(vsid, \"").append(value.name()).append("\", ")
+                                .append(tsFormValue(value.type(), value.argument())).append(")\n");
+                        continue;
+                    }
                     out.append("    bridge.").append(value.ciphered() ? "setSecretFormField" : "setFormField")
                             .append("(vsid, \"").append(value.name()).append("\", ")
                             .append(tsFormValue(value.type(), value.argument())).append(")\n");
@@ -940,6 +946,11 @@ public final class GenerateViewContract {
                 }
                 out.append(") {\n");
                 for (var value : event.values()) {
+                    if (event.isField()) {
+                        out.append("    view.setField('").append(value.name()).append("', ")
+                                .append(dartFormValue(value.type(), value.argument())).append(");\n");
+                        continue;
+                    }
                     out.append("    view.").append(value.ciphered() ? "setSecretFormField" : "setFormField")
                             .append("('").append(value.name()).append("', ")
                             .append(dartFormValue(value.type(), value.argument())).append(");\n");
@@ -1218,6 +1229,13 @@ public final class GenerateViewContract {
                          */
                         void keep(Map<String, Object> form);
 
+                        /**
+                         * Holds what the user typed in a field of the form as the view's scope's value of it
+                         * ({@code null} none), with no redraw: the component shows it already, and a value the host
+                         * writes back that differs from it is a change.
+                         */
+                        void state(String field, Object value);
+
                         /** What goes in the form data for a text the client ciphers with the key of its connection. */
                         Object secret(String clearText);
 
@@ -1422,6 +1440,11 @@ public final class GenerateViewContract {
                         .append(value.ciphered() ? "sink.secret(" + value.argument() + ")"
                                 : javaFormValue(value.type(), value.argument()))
                         .append(");\n");
+            }
+            if (event.isField()) {
+                var value = event.values().get(0);
+                out.append(indent).append("    sink.state(\"").append(value.name()).append("\", form.get(\"")
+                        .append(value.name()).append("\"));\n");
             }
             if (event.keeps()) {
                 out.append(indent).append("    sink.keep(form);\n");

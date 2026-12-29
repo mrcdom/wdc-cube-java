@@ -25,6 +25,19 @@ export class ViewBinding {
   }
 
   /**
+   * Holds what the user typed in a field of the form, as the scope's value of it (`null` none), and draws the view
+   * again: a value the host writes back that differs from what was typed is then a change the view sees.
+   */
+  setField(name: string, value: unknown) {
+    if (value === null || value === undefined) {
+      delete this.__scope[name]
+    } else {
+      this.__scope[name] = value
+    }
+    this.forceUpdate()
+  }
+
+  /**
    * Takes a scope from the host: a whole one replaces what the view had; a patch (`"~": true`) is merged field by
    * field — each field it carries replaces the one before, a `null` removes it, and the fields it does not carry stay.
    */

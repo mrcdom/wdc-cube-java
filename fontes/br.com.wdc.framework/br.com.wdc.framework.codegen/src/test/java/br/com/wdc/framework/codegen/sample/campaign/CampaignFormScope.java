@@ -11,13 +11,13 @@ public class CampaignFormScope extends Scope {
     public static final String CLASS_ID = "c0ffee00e003";
 
     /** The campaign's name, read when it is saved. */
-    public final FieldProp<String> name = field(FormParam.asString("p.name"), "");
+    public final FieldProp<String> name = field(FormParam.asString("name"), "");
 
     /** The budget, which the total follows as it is typed. */
-    public final FieldProp<Integer> budget = liveField(2, FormParam.asInt("p.budget"), null);
+    public final FieldProp<Integer> budget = liveField(2, FormParam.asInt("budget"), null);
 
     /** Its status. */
-    public final FieldProp<CampaignStatus> status = field(FormParam.asEnum("p.status", CampaignStatus.class), null);
+    public final FieldProp<CampaignStatus> status = field(FormParam.asEnum("status", CampaignStatus.class), null);
 
     /** Saves the campaign. */
     public final Event onSave = event(1);
