@@ -27,9 +27,30 @@ final class RequestQueue {
 
     /** Queues the event {@code <vsid>:<code>} with its form (none when empty); returns the request's id. */
     long add(String vsid, int code, Map<String, Object> form) {
+        return add(vsid, code, form, null);
+    }
+
+    /**
+     * Queues the event {@code <vsid>:<code>} with its form and the form data the views kept for it ({@code kept}, by
+     * view; the event's own form wins a name both have); returns the request's id.
+     */
+    long add(String vsid, int code, Map<String, Object> form, Map<String, Map<String, Object>> kept) {
         Map<String, Object> request = new HashMap<String, Object>();
+        if (kept != null) {
+            for (Map.Entry<String, Map<String, Object>> view : kept.entrySet()) {
+                if (!view.getValue().isEmpty()) {
+                    request.put(view.getKey(), new HashMap<String, Object>(view.getValue()));
+                }
+            }
+        }
         if (form != null && !form.isEmpty()) {
-            request.put(vsid, new HashMap<String, Object>(form));
+            @SuppressWarnings("unchecked")
+            Map<String, Object> mine = (Map<String, Object>) request.get(vsid);
+            if (mine == null) {
+                mine = new HashMap<String, Object>();
+                request.put(vsid, mine);
+            }
+            mine.putAll(form);
         }
         List<String> events = new ArrayList<String>();
         events.add(vsid + ":" + code);

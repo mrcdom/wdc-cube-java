@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -25,7 +26,17 @@ public final class DeclaredEvents {
     public record Declared(String field, int code, List<String> params, Set<String> ciphered, boolean silent) {
     }
 
-    private static final Map<Class<?>, Map<Integer, Declared>> BY_CLASS = new ConcurrentHashMap<>();
+    /**
+     * One declared field of a form ({@link FieldProp}): the field that holds it, its form data name, whether the client
+     * ciphers it, and, for a live one, the code of the event it goes as ({@code live}).
+     */
+    public record DeclaredField(String field, String name, boolean ciphered, boolean live, int code) {
+    }
+
+    private record Read(Map<Integer, Declared> events, List<DeclaredField> fields) {
+    }
+
+    private static final Map<Class<?>, Read> BY_CLASS = new ConcurrentHashMap<>();
 
     private DeclaredEvents() {
     }
@@ -37,10 +48,20 @@ public final class DeclaredEvents {
      *                               final, or if an event the scope declares is held by no field
      */
     public static Map<Integer, Declared> of(Class<? extends Scope> scopeClass) {
-        return BY_CLASS.computeIfAbsent(scopeClass, DeclaredEvents::read);
+        return BY_CLASS.computeIfAbsent(scopeClass, DeclaredEvents::read).events();
     }
 
-    private static Map<Integer, Declared> read(Class<?> scopeClass) {
+    /**
+     * The fields of a form the scope class declares, in the order of its fields (the superclasses' first). A live
+     * field's event is here, not among {@link #of the events}.
+     *
+     * @throws IllegalStateException as {@link #of}, and if a field holding a form field is not final
+     */
+    public static List<DeclaredField> fieldsOf(Class<? extends Scope> scopeClass) {
+        return BY_CLASS.computeIfAbsent(scopeClass, DeclaredEvents::read).fields();
+    }
+
+    private static Read read(Class<?> scopeClass) {
         Scope scope;
         try {
             var constructor = scopeClass.getDeclaredConstructor();
@@ -50,6 +71,7 @@ public final class DeclaredEvents {
             throw new IllegalStateException(scopeClass.getSimpleName() + " cannot be made with no arguments", e);
         }
         var fieldOf = new IdentityHashMap<ScopeEvent, String>();
+        var formFieldOf = new IdentityHashMap<FieldProp<?>, String>();
         for (var type = scopeClass; type != Scope.class && type != null; type = type.getSuperclass()) {
             for (Field field : type.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers())) {
@@ -68,11 +90,20 @@ public final class DeclaredEvents {
                                 + " holds an event: declare it final");
                     }
                     fieldOf.put(event, field.getName());
+                } else if (value instanceof FieldProp<?> formField) {
+                    if (!Modifier.isFinal(field.getModifiers())) {
+                        throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName()
+                                + " holds a form field: declare it final");
+                    }
+                    formFieldOf.put(formField, field.getName());
                 }
             }
         }
         var out = new LinkedHashMap<Integer, Declared>();
         for (var event : scope.events()) {
+            if (event instanceof FieldProp.FieldEvent) {
+                continue;
+            }
             var field = fieldOf.get(event);
             if (field == null) {
                 throw new IllegalStateException(scopeClass.getSimpleName() + ": event code " + event.code()
@@ -87,6 +118,16 @@ public final class DeclaredEvents {
             out.put(event.code(), new Declared(field, event.code(), event.params(), Collections.unmodifiableSet(ciphered),
                     event.isSilent()));
         }
-        return Collections.unmodifiableMap(out);
+        var fields = new ArrayList<DeclaredField>();
+        for (var formField : scope.fields()) {
+            var field = formFieldOf.get(formField);
+            if (field == null) {
+                throw new IllegalStateException(scopeClass.getSimpleName() + ": the form field "
+                        + formField.param().name() + " is held by no field");
+            }
+            fields.add(new DeclaredField(field, formField.param().name(), formField.param().ciphered(),
+                    formField.isLive(), formField.code()));
+        }
+        return new Read(Collections.unmodifiableMap(out), List.copyOf(fields));
     }
 }

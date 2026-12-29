@@ -1,0 +1,91 @@
+package br.com.wdc.framework.codegen;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.tools.ToolProvider;
+
+import org.junit.ClassRule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import br.com.wdc.framework.cube.Scope;
+
+/** A form's fields: each one a writer of the emitter, one kept for the next event, one live as a silent event. */
+public class ViewContractFieldTest {
+
+    @ClassRule
+    public static final TemporaryFolder TEMP = new TemporaryFolder();
+
+    private static final GeneratedFiles FILES = GenerateViewContract.render(new GenerateViewContract.Config(Path.of(""))
+            .withPresentation("br.com.wdc.framework.codegen.sample")
+            .withClassLoader(ViewContractFieldTest.class.getClassLoader())
+            .withFrameworkScopes(List.<Class<? extends Scope>> of())
+            .withSources(Path.of("src/test/java"))
+            .withTypeScript(Path.of("ts"))
+            .withDart(Path.of("dart"))
+            .withJava("client", Path.of("java")));
+
+    @Test
+    public void typeScript_aFieldIsReadInTheState_andWrittenByItsEmitter() {
+        var scope = FILES.content("ts/campaign/CampaignFormScope.ts");
+        assertTrue(scope, scope.contains("  name?: string\n"));
+        assertTrue(scope, scope.contains("  budget?: number\n"));
+        var name = section(scope, "readonly name = ", "  }\n");
+        assertTrue(name, name.contains("bridge.setFormField(vsid, \"p.name\", name)"));
+        assertFalse("A field kept for the next event sends nothing of its own", name.contains("submit"));
+        var budget = section(scope, "readonly budget = ", "  }\n");
+        assertTrue(budget, budget.contains("bridge.setFormField(vsid, \"p.budget\", budget)"));
+        assertTrue(budget, budget.contains("bridge.submitSilent(vsid, 2)"));
+        assertTrue("The events by code, then the fields kept", scope.indexOf("readonly onSave") < scope.indexOf(
+                "readonly budget") && scope.indexOf("readonly budget") < scope.indexOf("readonly name"));
+    }
+
+    @Test
+    public void dart_aFieldIsWrittenByItsEmitter() {
+        var scope = FILES.content("dart/campaign/campaign_form_scope.dart");
+        var name = section(scope, "  void name(", "  }\n");
+        assertTrue(name, name.contains("view.setFormField('p.name', name);"));
+        assertFalse(name, name.contains("submit"));
+        var budget = section(scope, "  void budget(", "  }\n");
+        assertTrue(budget, budget.contains("view.submitSilent(2);"));
+        assertTrue(scope, section(scope, "  void status(", "  }\n").contains("status?.wire"));
+    }
+
+    @Test
+    public void java_aKeptFieldGoesToTheSinksKeep_andTheClientsCompile() throws IOException {
+        var root = TEMP.newFolder("java").toPath();
+        var sources = new ArrayList<String>(List.of("--release", "8", "-Xlint:-options", "-d", TEMP.newFolder(
+                "classes")
+                .toString()));
+        for (var file : FILES.files()
+                .entrySet()) {
+            if (file.getKey()
+                    .startsWith("java")) {
+                var target = root.resolve(file.getKey()
+                        .toString());
+                Files.createDirectories(target.getParent());
+                Files.writeString(target, file.getValue());
+                sources.add(target.toString());
+            }
+        }
+        assertEquals("the generated Java compiles", 0, ToolProvider.getSystemJavaCompiler()
+                .run(null, null, null, sources.toArray(String[]::new)));
+        var scope = FILES.content("java/client/contract/campaign/CampaignFormScopeContract.java");
+        assertTrue(scope, section(scope, "public void name(", "}\n").contains("sink.keep(form);"));
+        assertTrue(scope, section(scope, "public void budget(", "}\n").contains("sink.sendSilent(2, form);"));
+    }
+
+    private static String section(String text, String start, String end) {
+        var from = text.indexOf(start);
+        assertTrue(start + " in\n" + text, from >= 0);
+        return text.substring(from, text.indexOf(end, from) + end.length());
+    }
+}

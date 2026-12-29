@@ -1,7 +1,7 @@
 # 0080. A scope dispatches its events, and only who publishes the address writes it
 
 - **Date:** 2026-12-24
-- **Status:** Accepted (amends [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md))
+- **Status:** Accepted (amends [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md)); the sync the presenter bound (`Scope.onSync`) is superseded by [0126](0126-a-form-field-is-one-declaration-of-the-scope.md): `Scope.sync` applies the scope's form fields
 
 ## Context
 

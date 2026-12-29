@@ -119,10 +119,17 @@ public abstract class ScopeEvent {
             Log.getLogger(ScopeEvent.class).debug("{}: event code {} not bound", owner.getClass().getSimpleName(), code);
             return;
         }
+        guarded(owner, owner.getClass().getSimpleName() + ": event code " + code, call);
+    }
+
+    /**
+     * Runs {@code call} in a turn of the actions of {@code owner}'s application, guarded as an action of the presenter
+     * that holds it; {@code what} names it in a message (an event, a field).
+     */
+    static void guarded(Scope owner, String what, ThrowingRunnable call) {
         var app = owner.application();
         if (app == null) {
-            throw new IllegalStateException(owner.getClass().getSimpleName() + ": event code " + code
-                    + " ran in a scope no presenter holds");
+            throw new IllegalStateException(what + " ran in a scope no presenter holds");
         }
         var presenter = owner.presenter();
         app.runAction(() -> {
@@ -135,8 +142,7 @@ public abstract class ScopeEvent {
             try {
                 call.runThrows();
             } catch (Exception caught) {
-                app.alertUnexpectedError(Log.getLogger(owner.getClass()), "During the event " + code + " of " + owner.getClass().getSimpleName(),
-                        caught);
+                app.alertUnexpectedError(Log.getLogger(owner.getClass()), "During " + what, caught);
             } finally {
                 app.updateHistory();
             }

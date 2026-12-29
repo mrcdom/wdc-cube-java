@@ -19,6 +19,12 @@ public final class ViewContract {
          */
         void sendSilent(int code, Map<String, Object> form);
 
+        /**
+         * Keeps form data for the page's next event, of any of its views, with no message of its own:
+         * what the user types in a field that goes with the next event.
+         */
+        void keep(Map<String, Object> form);
+
         /** What goes in the form data for a text the client ciphers with the key of its connection. */
         Object secret(String clearText);
 

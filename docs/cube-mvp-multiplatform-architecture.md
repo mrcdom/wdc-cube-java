@@ -469,7 +469,8 @@ classDiagram
         +clearUpdater(updater)
         +dispatch(eventCode, formData)
         +sync(formData)
-        +onSync(syncScope)
+        #field(param, initial) FieldProp
+        #liveField(code, param, initial) FieldProp
     }
 
     class Prop {

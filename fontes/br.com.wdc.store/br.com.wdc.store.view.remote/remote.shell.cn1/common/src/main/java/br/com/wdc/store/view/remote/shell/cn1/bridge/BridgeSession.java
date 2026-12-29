@@ -144,6 +144,9 @@ public final class BridgeSession {
     private final Cn1ClientFiles clientFiles = new Cn1ClientFiles();
     /** The page's requests (EDT). */
     private final RequestQueue queue = new RequestQueue();
+
+    /** The form data kept for the next event, by view ({@link #keep}). */
+    private final Map<String, Map<String, Object>> kept = new HashMap<String, Map<String, Object>>();
     /** The current connection; {@code null} between a drop and the next attempt. */
     private volatile WebSocket ws;
     private volatile String appId;
@@ -755,11 +758,29 @@ public final class BridgeSession {
             return false;
         }
         if (!takes(down, vsid, eventCode)) {
+            kept.clear(); // what was typed for an event that does not go does not wait for the next one
             return false;
         }
-        queue.add(vsid, eventCode, form);
+        queue.add(vsid, eventCode, form, kept);
+        kept.clear();
         flush(ws);
         return true;
+    }
+
+    /**
+     * Keeps form data of a view for the page's next event, of any view (on the EDT): a field that goes with the next
+     * event. While the page is not connected none is kept, as no event is.
+     */
+    public void keep(String vsid, Map<String, Object> form) {
+        if (outdated || down) {
+            return;
+        }
+        Map<String, Object> mine = kept.get(vsid);
+        if (mine == null) {
+            mine = new HashMap<String, Object>();
+            kept.put(vsid, mine);
+        }
+        mine.putAll(form);
     }
 
     /**

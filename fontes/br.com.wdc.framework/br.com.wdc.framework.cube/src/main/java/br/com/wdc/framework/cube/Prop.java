@@ -23,7 +23,8 @@ import java.util.Set;
  * time it is set, since its rows would neither belong to the application nor go as views.
  * </p>
  * <p>
- * Only the framework extends it ({@link ErrorProp}, {@link ScopesProp}): its constructor is not public.
+ * Only the framework extends it ({@link ErrorProp}, {@link ScopesProp}, {@link FieldProp}): its constructor is not
+ * public.
  * </p>
  */
 public class Prop<T> {
@@ -63,6 +64,11 @@ public class Prop<T> {
         this.value = frozen(checked(initial));
         this.heldScope = holdsScope(this.value);
         owner.register(this);
+    }
+
+    /** The scope it belongs to. */
+    final Scope owner() {
+        return owner;
     }
 
     /** Whether it is declared to hold a list of scopes ({@link Scope#scopes()}). */

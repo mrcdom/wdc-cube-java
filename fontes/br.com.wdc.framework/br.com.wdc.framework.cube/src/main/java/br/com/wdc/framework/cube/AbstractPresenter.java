@@ -109,7 +109,12 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     final void markReleased() {
         this.released = true;
         for (var event : this.scope.events()) {
-            event.unbind();
+            if (!(event instanceof FieldProp.FieldEvent)) {
+                event.unbind();
+            }
+        }
+        for (var field : this.scope.fields()) {
+            field.unbind();
         }
     }
 

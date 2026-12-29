@@ -27,8 +27,12 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
     protected HostResponse send(Consumer<EventSink> sender) throws InterruptedException, TimeoutException {
         var sink = new FormSink(client);
         sender.accept(sink);
+        sink.kept.forEach(this::field);
         if (sink.code == null) {
-            throw new IllegalStateException("The emitter sent no event");
+            if (sink.kept.isEmpty()) {
+                throw new IllegalStateException("The emitter sent no event");
+            }
+            return null; // a field kept for the next event: it goes with it
         }
         sink.form.forEach(this::field);
         return submit(sink.code);
@@ -46,6 +50,7 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
         private final HostClient client;
         private Integer code;
         private Map<String, Object> form;
+        private final Map<String, Object> kept = new java.util.HashMap<>();
 
         FormSink(HostClient client) {
             this.client = client;
@@ -61,6 +66,11 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
         @Override
         public void sendSilent(int code, Map<String, Object> form) {
             send(code, form);
+        }
+
+        @Override
+        public void keep(Map<String, Object> form) {
+            kept.putAll(form);
         }
 
         @Override

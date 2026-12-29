@@ -57,7 +57,8 @@ public class CartScope extends Scope {
 |---|---|---|
 | Show a new value | `prop.set(value)` | Redraws only when the value is not `equals` to the old one |
 | Show the same value again (a message repeated) | `prop.touch()` | Redraws that prop; remotely, that field alone goes out |
-| Mirror what the user types, without a redraw | `prop.setSilently(value)` | No redraw, no journal; a failed navigation leaves it |
+| What the user types | a `FieldProp` (`field(...)`, `liveField(...)`) | Held with no redraw and no journal; `onInput` reacts to a change |
+| Consume a one-time message while drawing | `prop.setSilently(value)` | No redraw, no journal; a failed navigation leaves it |
 | Redraw what no prop holds | `scope.changed()` | The whole scope goes out again |
 | Tell the user something a failed navigation must not take back | a `keptProp(initial)` | Set as any prop, never undone |
 | Show an error | `error.set(code, message)` / `error.clear()` | One prop holds code and message together |
@@ -154,17 +155,22 @@ private final class RowEvents {
 }
 ```
 
-### What the client writes back: `@FormField` and `onSync`
+### What the user types: form fields
 
-A prop the client writes back before an event runs (a text field) is marked `@FormField`. The presenter reads the form data in the scope's sync. Example on an imaginary application:
+A field of a form is one declaration, a `FieldProp<T>`: the value, its form data name and decoding, and when a change reaches the host. `field(param, initial)` goes with the page's next event, with no message of its own; `liveField(code, param, initial)` goes at once, as a silent event with that code. The presenter binds a reaction only where it has one, `onInput`, by method reference named like the field: it runs as an action of the presenter, only when the value changed. Example on an imaginary application:
 
 ```java
 public class NoteScope extends Scope {
 
     public static final String CLASS_ID = "0a1b2c3d4e5f";
 
-    @FormField
-    public final Prop<String> text = prop();
+    /** The note's title, read when it is saved. */
+    public final FieldProp<String> title = field(FormParam.asString("p.title"), "");
+
+    /** The note's text, whose count of letters follows the typing. */
+    public final FieldProp<String> text = liveField(2, FormParam.asString("p.text"), "");
+
+    public final Prop<Integer> letters = prop(0);
 
     public final Event onSave = event(1);
 }
@@ -172,13 +178,15 @@ public class NoteScope extends Scope {
 public NotePresenter(NotesApplication app) {
     super(app, new NoteScope());
     this.scope.onSave.bind(this::onSave);
-    this.scope.onSync(this::onSync);
+    this.scope.text.onInput(this::onText);
 }
 
-private void onSync(Map<String, Object> formData) {
-    this.scope.text.setSilently(CoerceUtils.asString(formData.get("text")));
+private void onText(String text) {
+    this.scope.letters.set(text.length());
 }
 ```
+
+The view writes through the emitter's writer named by the field, `send.title(value)` and `send.text(value)`; a local view calls `scope.text.input(value)`. What the user typed is held without a redraw; what the presenter writes back (a value normalized) goes out as any prop's change, and a value equal to what was typed does not. A ciphered value is no field: a password goes as the value of the event that uses it, since a field goes back to the client with its scope.
 
 ### Plain actions no client fires
 
@@ -193,10 +201,10 @@ private final Action refresh = action(this::refresh);
 - **Bind by method reference, named like the field, never a lambda** (`scope.onX.bind(this::onX)`). Binding the same event twice fails.
 - **A code is unique within its scope.** A code declared twice fails when the scope is made.
 - **The view never sees a code or a form data name.** It sends through the emitter generated for its scope (`send.onAddToCart(quantity)`); `GenerateViewContract` writes it, and `ViewContractTest` fails when it is stale.
-- **The presenter never dispatches the client's events.** The host calls `scope.dispatch(code, formData)` and `scope.sync(formData)`. A code not declared, an event not bound or a value that does not decode is a `ClientInputException`, the client's mistake.
+- **The presenter never dispatches the client's events.** The host calls `scope.dispatch(code, formData)` and `scope.sync(formData)` (which applies the fields that go with the next event). A code not declared, an event not bound or a value that does not decode is a `ClientInputException`, the client's mistake.
 - **An event decodes, it does not validate.** A value the client sends is input: check it in the handler (`if (quantity == null) ...`).
 
-**See:** [ADR 0043](../../../docs/adr/0043-the-scope-declares-its-remote-contract.md), [ADR 0045](../../../docs/adr/0045-a-remote-event-is-a-final-field-of-the-scope.md), [ADR 0051](../../../docs/adr/0051-the-generated-contract-sends-the-events-and-types-the-state.md), [ADR 0080](../../../docs/adr/0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md). Classes: `Event`, `EventOf`, `EventOf2`, `EventOf3`, `ScopeEvent`, `FormParam`, `FormField`, `Action`, `ActionOf`, `DeclaredEvents`.
+**See:** [ADR 0043](../../../docs/adr/0043-the-scope-declares-its-remote-contract.md), [ADR 0045](../../../docs/adr/0045-a-remote-event-is-a-final-field-of-the-scope.md), [ADR 0051](../../../docs/adr/0051-the-generated-contract-sends-the-events-and-types-the-state.md), [ADR 0080](../../../docs/adr/0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md), [ADR 0126](../../../docs/adr/0126-a-form-field-is-one-declaration-of-the-scope.md). Classes: `Event`, `EventOf`, `EventOf2`, `EventOf3`, `ScopeEvent`, `FormParam`, `FieldProp`, `Action`, `ActionOf`, `DeclaredEvents`.
 
 ---
 
