@@ -23,7 +23,7 @@ import java.lang.annotation.Target;
  * <p>
  * Each component goes under its name, unless {@link JsonField#name()} gives another; {@code null} writes
  * {@code null}, unless {@link JsonField#omitNull()}; a name the record has no component for is skipped; a list absent
- * or {@code null} reads as an empty list, and a list never holds {@code null}: a {@code null} item is the field
+ * or {@code null} reads as an empty list (as {@code null} when it is {@link JsonField#nullable()}), and a list never holds {@code null}: a {@code null} item is the field
  * missing ({@link Api.Error#INVALID_INPUT}). A component is a text, a {@code Long}, an {@code Integer}, a
  * {@code Boolean}, a {@code Double}, {@code byte[]}, a {@code LocalDate}, a {@code LocalDateTime}, a
  * {@code LocalTime} (ISO text, {@link Codecs#DATE}), a {@code SortTerm}, an enum (its own {@code CODEC} when it has

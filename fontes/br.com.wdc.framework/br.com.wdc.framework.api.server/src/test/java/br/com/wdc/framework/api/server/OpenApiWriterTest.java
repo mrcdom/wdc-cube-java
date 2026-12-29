@@ -187,6 +187,21 @@ public class OpenApiWriterTest {
     }
 
     @Test
+    public void aNullableField_isANullableProperty_andAnotherIsNot() {
+        var item = DOCUMENT.getComponents()
+                .getSchemas()
+                .get("Item");
+        Schema<?> tags = (Schema<?>) item.getProperties()
+                .get("tags");
+        Schema<?> name = (Schema<?>) item.getProperties()
+                .get("name");
+
+        assertEquals(Boolean.TRUE, tags.getNullable());
+        assertEquals("array", tags.getType());
+        assertNull(name.getNullable());
+    }
+
+    @Test
     public void withoutAnActionThatReports_thereIsNoTasksPath() {
         assertNull(DOCUMENT.getPaths()
                 .get(Api.TASKS_ROUTE + "/{task}"));

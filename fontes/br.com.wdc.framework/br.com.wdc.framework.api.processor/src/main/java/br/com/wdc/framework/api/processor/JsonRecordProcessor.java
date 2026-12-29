@@ -102,7 +102,7 @@ public final class JsonRecordProcessor extends AbstractProcessor {
                 .append(recordType).append("> {\n\n");
         out.append("    static final ").append(codecName).append(" INSTANCE = new ").append(codecName)
                 .append("();\n\n");
-        if (fields.stream().anyMatch(field -> field.required || field.list)) {
+        if (fields.stream().anyMatch(field -> field.required || field.codec.endsWith(", WHAT)"))) {
             out.append("    private static final String WHAT = ").append(literal(what)).append(";\n\n");
         }
         out.append("    private ").append(codecName).append("() {\n    }\n\n");
@@ -152,7 +152,7 @@ public final class JsonRecordProcessor extends AbstractProcessor {
             var field = fields.get(i);
             out.append(i == 0 ? "\n                " : ",\n                ");
             var value = field.local;
-            if (field.list) {
+            if (field.emptyWhenAbsent) {
                 value = "(" + value + " == null ? java.util.List.of() : " + value + ")";
             }
             if (field.required) {
@@ -187,6 +187,7 @@ public final class JsonRecordProcessor extends AbstractProcessor {
         var jsonName = name;
         var required = false;
         var omitNull = false;
+        var nullable = false;
         var mirror = annotation(component, JSON_FIELD);
         if (mirror != null) {
             var given = (String) value(mirror, "name", "");
@@ -195,6 +196,10 @@ public final class JsonRecordProcessor extends AbstractProcessor {
             }
             required = (Boolean) value(mirror, "required", Boolean.FALSE);
             omitNull = (Boolean) value(mirror, "omitNull", Boolean.FALSE);
+            nullable = (Boolean) value(mirror, "nullable", Boolean.FALSE);
+        }
+        if (required && nullable) {
+            throw new Refused(component, "A component is either required or nullable");
         }
         if (type.getKind().isPrimitive()) {
             throw new Refused(component, "A @JsonRecord's component is a boxed type (" + boxed(type)
@@ -208,7 +213,7 @@ public final class JsonRecordProcessor extends AbstractProcessor {
         } else {
             codec = codecOf(type, component);
         }
-        return new Field(name, jsonName, "_" + name, typeName(type), codec, list, required, omitNull);
+        return new Field(name, jsonName, "_" + name, typeName(type), codec, list && !nullable, required, omitNull);
     }
 
     /** The expression of the codec of a value of {@code type}. */
@@ -389,8 +394,8 @@ public final class JsonRecordProcessor extends AbstractProcessor {
     }
 
     /** A component, as the codec writes and reads it. */
-    private record Field(String component, String name, String local, String type, String codec, boolean list,
-            boolean required, boolean omitNull) {
+    private record Field(String component, String name, String local, String type, String codec,
+            boolean emptyWhenAbsent, boolean required, boolean omitNull) {
     }
 
     /** What the processor refuses, on the element that causes it. */

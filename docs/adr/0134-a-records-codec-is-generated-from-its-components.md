@@ -1,7 +1,7 @@
 # 0134. A record's codec is generated from its components, at compile time
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; amends [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) (the records an action carries no longer write their codecs by hand)
+- **Status:** Accepted (with a list's `nullable`, the same day); amends [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) (the records an action carries no longer write their codecs by hand)
 
 ## Context
 
@@ -25,7 +25,7 @@ Nearly every one of them only copies field by field. The JSON name is the compon
 
 - **The defaults are those of the codecs written so far.** The JSON name is the component's; `null` writes `null`; a name the record has no component for is skipped; a list absent or `null` reads as an empty list. A list never holds `null`: a `null` item, written or read, is the field missing (`api.INVALID_INPUT`), as a checkout's line that is no line was.
 
-- **A component's rule, when it is not the default, is `@JsonField` on it.** `required = true` refuses a value that is missing, `null` or a blank text, when the codec writes and when it reads, through `Codecs.required`. `name` is another name in the JSON. `omitNull = true` leaves a `null` out rather than writing it. `@JsonRecord(what = "the credentials")` says what the record is in the refusal ("The field 'proof' of the credentials is required"); by default it is the record's name in words (`PurchaseLine` → "the purchase line"). Both annotations are kept at run time, and the OpenAPI writer reads them: a field goes under its JSON name, and a required one is listed in its schema's `required`.
+- **A component's rule, when it is not the default, is `@JsonField` on it.** `required = true` refuses a value that is missing, `null` or a blank text, when the codec writes and when it reads, through `Codecs.required`. `name` is another name in the JSON. `omitNull = true` leaves a `null` out rather than writing it. `nullable = true` makes `null` a value of its own: a list absent or `null` reads as `null`, and `[]` as an empty list. A change whose list may be left out ("`null`: the items stay as they are") declares it, since the default reads a list left out as empty, which would mean "no items now". A component is not both required and nullable. `@JsonRecord(what = "the credentials")` says what the record is in the refusal ("The field 'proof' of the credentials is required"); by default it is the record's name in words (`PurchaseLine` → "the purchase line"). Both annotations are kept at run time, and the OpenAPI writer reads them: a field goes under its JSON name, a required one is listed in its schema's `required`, and a nullable one is a nullable property.
 
 - **The types are the ones the contracts carry.** A text, `Long`, `Integer`, `Boolean` and `Double`; `byte[]`; `LocalDate`, `LocalDateTime` and `LocalTime` as ISO text (`Codecs.DATE`, `DATE_TIME`, `TIME`, through `IsoText`); a `SortTerm<F>` as a request writes it (`Codecs.sortTermOf(F.values())`, `NAME:desc`); an enum, through its own `CODEC` when it has one, or else by name; any type with a static `CODEC`, which is how a record reaches another record, generated or written by hand; and a `List` of any of them. A primitive is refused, because a value of the JSON may be absent. Any other type is a compile error on the component, and so is a record without its `CODEC` field, a generic record, or a private one.
 

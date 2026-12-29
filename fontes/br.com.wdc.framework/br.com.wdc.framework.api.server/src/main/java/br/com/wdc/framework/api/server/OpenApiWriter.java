@@ -484,6 +484,11 @@ public final class OpenApiWriter {
                         bounds(property, described);
                     }
                     var field = component.getAnnotation(JsonField.class);
+                    if (field != null && field.nullable()) {
+                        // in OpenAPI 3.0 nullable counts only next to a type: a reference is an object over it
+                        property = property.getAllOf() != null ? property.type("object").nullable(true)
+                                : nullable(property);
+                    }
                     var jsonName = field == null || field.name().isBlank() ? component.getName() : field.name();
                     schema.addProperty(jsonName, property);
                     if (field != null && field.required()) {

@@ -73,6 +73,15 @@ public class JsonRecordTest {
     }
 
     @JsonRecord
+    public record Change(
+            String status,
+            @JsonField(nullable = true) List<Part> parts) {
+
+        public static final JsonCodec<Change> CODEC = JsonRecordTestChangeCodec.INSTANCE;
+
+    }
+
+    @JsonRecord
     public record NoteLine(@JsonField(required = true) String text) {
 
         public static final JsonCodec<NoteLine> CODEC = JsonRecordTestNoteLineCodec.INSTANCE;
@@ -180,6 +189,18 @@ public class JsonRecordTest {
         assertRefused("The field 'names' of the everything is required",
                 () -> write(Everything.CODEC, new Everything(null, null, null, null, null, null, null, null, null,
                         null, null, null, null, null, java.util.Arrays.asList("a", null), null)));
+    }
+
+    @Test
+    public void aNullableList_absentOrNull_readsAsNull_andAnEmptyOneAsEmpty() {
+        assertNull(read(Change.CODEC, "{\"status\":\"SENT\"}").parts());
+        assertNull(read(Change.CODEC, "{\"status\":\"SENT\",\"parts\":null}").parts());
+        assertEquals(List.of(), read(Change.CODEC, "{\"parts\":[]}").parts());
+        assertEquals(List.of(new Part("a", 1)), read(Change.CODEC, "{\"parts\":[{\"code\":\"a\",\"count\":1}]}")
+                .parts());
+        assertEquals("{\"status\":\"SENT\",\"parts\":null}", write(Change.CODEC, new Change("SENT", null)));
+        assertRefused("The field 'parts' of the change is required",
+                () -> read(Change.CODEC, "{\"parts\":[null]}"));
     }
 
     private static void assertRefused(String message, org.junit.function.ThrowingRunnable call) {
