@@ -76,6 +76,14 @@ public class ScopePatchTest {
         public final Prop<Size> size = prop(Size.LARGE);
     }
 
+    /** A scope that carries a day, a moment and a time. */
+    public static class DayScope extends Scope {
+        public static final String CLASS_ID = "day";
+        public final Prop<java.time.LocalDate> day = prop(java.time.LocalDate.of(2026, 12, 29));
+        public final Prop<java.time.LocalDateTime> at = prop(java.time.LocalDateTime.of(2026, 12, 29, 9, 30));
+        public final Prop<java.time.LocalTime> opens = prop(java.time.LocalTime.of(8, 0));
+    }
+
     /** Writes the view of {@code scope}; {@code null} when nothing was written. */
     private static JsonObject write(RemoteViewImpl view) {
         var json = new JsonStreamWriter();
@@ -310,6 +318,19 @@ public class ScopePatchTest {
         var view = app.viewOf(new SizeScope());
 
         assertEquals("LARGE", write(view).get("size")
+                .getAsString());
+    }
+
+    @Test
+    public void aDayAMomentAndATime_goAsOneIsoTextEach_withTheirSeconds() {
+        var app = new FakeApp();
+        var json = write(app.viewOf(new DayScope()));
+
+        assertEquals("2026-12-29", json.get("day")
+                .getAsString());
+        assertEquals("2026-12-29T09:30:00", json.get("at")
+                .getAsString());
+        assertEquals("08:00:00", json.get("opens")
                 .getAsString());
     }
 }

@@ -45,8 +45,12 @@ public final class ViewContractModel {
     public record Scalar(Kind kind) implements WireType {
     }
 
+    /**
+     * The kinds of scalar. {@code DATE}, {@code DATE_TIME} and {@code TIME} go as an ISO text with its seconds
+     * ({@code IsoText}): a branded string in TypeScript and Dart, a {@code String} in Java.
+     */
     public enum Kind {
-        BOOLEAN, INT, LONG, DOUBLE, STRING
+        BOOLEAN, INT, LONG, DOUBLE, STRING, DATE, DATE_TIME, TIME
     }
 
     /** A JSON array. */
@@ -302,6 +306,15 @@ public final class ViewContractModel {
         if (raw.isEnum()) {
             return enumOf(raw);
         }
+        if (raw == java.time.LocalDate.class) {
+            return new Scalar(Kind.DATE);
+        }
+        if (raw == java.time.LocalDateTime.class) {
+            return new Scalar(Kind.DATE_TIME);
+        }
+        if (raw == java.time.LocalTime.class) {
+            return new Scalar(Kind.TIME);
+        }
         if (raw == String.class || raw == char.class || raw == Character.class
                 || Date.class.isAssignableFrom(raw) || Temporal.class.isAssignableFrom(raw)) {
             return new Scalar(Kind.STRING);
@@ -458,7 +471,7 @@ public final class ViewContractModel {
         // the writer keeps the view's state of the field with the value it sends: the same only for these
         if (!(type instanceof Scalar || type instanceof EnumRef)) {
             throw new IllegalStateException(formField.getDeclaringClass().getSimpleName() + "." + formField.getName()
-                    + ": a form field holds a text, a number, a boolean or an enum");
+                    + ": a form field holds a text, a number, a boolean, an enum, a day, a moment or a time");
         }
         return new WireParam(name, argumentName(name, List.of()), type, ciphered);
     }

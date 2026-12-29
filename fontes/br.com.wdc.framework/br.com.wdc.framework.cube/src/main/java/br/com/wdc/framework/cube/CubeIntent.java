@@ -2,6 +2,9 @@ package br.com.wdc.framework.cube;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,8 +14,9 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 
-import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.commons.lang.Coded;
+import br.com.wdc.framework.commons.lang.CoerceUtils;
+import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.util.QueryStringBuilder;
@@ -515,6 +519,42 @@ public class CubeIntent {
     public <E extends Enum<E>> E getParameterAsEnum(final String name, final Class<E> type, final E defaultValue) {
         var constant = Coded.of(type.getEnumConstants(), getParameterAsString(name, null));
         return constant == null ? defaultValue : constant;
+    }
+
+    /** Sets a day, ISO 8601 ({@code 2026-12-29}; {@link IsoText}); {@code null} takes the parameter away. */
+    public void setParameter(final String name, final LocalDate value) {
+        setParameter(name, IsoText.of(value));
+    }
+
+    /** Sets a moment of a day, with its seconds ({@code 2026-12-29T09:30:00}); {@code null} takes the parameter away. */
+    public void setParameter(final String name, final LocalDateTime value) {
+        setParameter(name, IsoText.of(value));
+    }
+
+    /** Sets a time of day, with its seconds ({@code 09:30:00}); {@code null} takes the parameter away. */
+    public void setParameter(final String name, final LocalTime value) {
+        setParameter(name, IsoText.of(value));
+    }
+
+    /**
+     * The day the parameter holds ({@code 2026-12-29}); {@code defaultValue} when there is none, or a text that is no
+     * real day ({@code 2026-13-45}): an address is the user's to type.
+     */
+    public LocalDate getParameterAsDate(final String name, final LocalDate defaultValue) {
+        var value = IsoText.date(getParameterAsString(name, null));
+        return value == null ? defaultValue : value;
+    }
+
+    /** The moment the parameter holds, its seconds optional; {@code defaultValue} for none or one that is no moment. */
+    public LocalDateTime getParameterAsDateTime(final String name, final LocalDateTime defaultValue) {
+        var value = IsoText.dateTime(getParameterAsString(name, null));
+        return value == null ? defaultValue : value;
+    }
+
+    /** The time the parameter holds, its seconds optional; {@code defaultValue} for none or one that is no time. */
+    public LocalTime getParameterAsTime(final String name, final LocalTime defaultValue) {
+        var value = IsoText.time(getParameterAsString(name, null));
+        return value == null ? defaultValue : value;
     }
 
     /**

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.cube.Action;
 import br.com.wdc.framework.cube.ActionOf;
@@ -341,6 +342,24 @@ public final class ScopeSerializer {
 
         if (value instanceof Enum<?> constant) {
             json.value(constant.name());
+            return;
+        }
+
+        // a day, a moment and a time: one ISO text each, the seconds always written (IsoText)
+        if (value instanceof java.time.LocalDate day) {
+            json.value(IsoText.of(day));
+            return;
+        }
+        if (value instanceof java.time.LocalDateTime moment) {
+            json.value(IsoText.of(moment));
+            return;
+        }
+        if (value instanceof java.time.LocalTime time) {
+            json.value(IsoText.of(time));
+            return;
+        }
+        if (value instanceof java.time.OffsetDateTime moment) {
+            json.value(IsoText.of(moment));
             return;
         }
 

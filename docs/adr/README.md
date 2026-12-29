@@ -136,5 +136,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0128](0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md) | The actions a presentation runs in its process run at its clock | Accepted |
 | [0129](0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md) | The folding of text is one rule for the database, the actions and the presentations | Accepted |
 | [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md) | A list's page is counted from one, in the address and in the presenter | Accepted |
+| [0131](0131-a-day-a-moment-and-a-time-are-iso-text-typed-in-every-client.md) | A day, a moment and a time are ISO text, typed in every client | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

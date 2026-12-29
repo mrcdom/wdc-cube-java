@@ -1,7 +1,7 @@
 # 0123. A scope's enum keeps its constants in the view contract
 
 - **Date:** 2026-12-28
-- **Status:** Accepted; amends [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) (what the contract types)
+- **Status:** Accepted; amends [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) (what the contract types); amended by [0131](0131-a-day-a-moment-and-a-time-are-iso-text-typed-in-every-client.md)
 
 ## Context
 

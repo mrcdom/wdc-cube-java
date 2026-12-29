@@ -186,7 +186,20 @@ private void onText(String text) {
 }
 ```
 
-The view writes through the emitter's writer named by the field, `send.title(value)` and `send.text(value)`; a local view calls `scope.text.input(value)`. The writer keeps the view's state of the field too, so a view binds the field directly (`value={scope.text}`, `onInput={(e) => send.text(e.currentTarget.value)}`) and a value the presenter writes back reaches it (ADR 0127). A field holds a text, a number, a boolean or an enum, and goes in the form data under its own name: `field(FormParam.asString("title"), "")` on the field `title` (the prefix `p.` is an event's parameters'). What the user typed is held without a redraw; what the presenter writes back (a value normalized) goes out as any prop's change, and a value equal to what was typed does not. A ciphered value is no field: a password goes as the value of the event that uses it, since a field goes back to the client with its scope.
+The view writes through the emitter's writer named by the field, `send.title(value)` and `send.text(value)`; a local view calls `scope.text.input(value)`. The writer keeps the view's state of the field too, so a view binds the field directly (`value={scope.text}`, `onInput={(e) => send.text(e.currentTarget.value)}`) and a value the presenter writes back reaches it (ADR 0127). A field holds a text, a number, a boolean, an enum, a day, a moment or a time, and goes in the form data under its own name: `field(FormParam.asString("title"), "")` on the field `title` (the prefix `p.` is an event's parameters'). What the user typed is held without a redraw; what the presenter writes back (a value normalized) goes out as any prop's change, and a value equal to what was typed does not. A ciphered value is no field: a password goes as the value of the event that uses it, since a field goes back to the client with its scope.
+
+### Days, moments and times
+
+A `LocalDate`, `LocalDateTime` or `LocalTime` travels as one ISO text, the seconds always written: `2026-12-29`, `2026-12-29T09:30:00`, `09:30:00` (`IsoText` of `framework-commons`). The form data reads one with `FormParam.asDate(name)`, `asDateTime`, `asTime`, and the address with `getParameterAsDate/DateTime/Time(name, byDefault)`; a text that is no real day or time (`2026-02-29`, `24:00`) reads as `null`, or the default. The generated contract types them: in TypeScript `IsoDate`, `IsoDateTime` and `IsoTime`, branded strings a view makes with `of(text)` (`null` for none); in Dart extension types of the same names; in the Java clients a `String` (ADR 0131).
+
+```java
+public final FieldProp<LocalDate> startsOn = field(FormParam.asDate("startsOn"), null);
+```
+
+```tsx
+<input type="date" value={scope.startsOn ?? ""}
+       onInput={(e) => send.startsOn(IsoDate.of(e.currentTarget.value))} />
+```
 
 ### Plain actions no client fires
 
