@@ -23,6 +23,7 @@ Enables SELECT queries with type-safe bean ↔ table mapping, where the result i
 | `JsonFieldEntry` | (name, Field) pair for JSON projection |
 | `JsonFieldType` | Enum of supported field types |
 | `RelationKey` | Key of an associated entity mapped to this table's foreign-key column — an association projected by its key only needs no subselect |
+| `ChangedColumns<E>` | The columns of an update, each set only when its field changed (`Repository.changed`), and the UPDATE they make, which goes out only when one was set (ADR 0133) |
 | `CriterionTranslator` | Translates the domain's `Criterion` fields (`framework.domain.criteria`) into jOOQ `Condition`s |
 | `TransactionAwareConnectionProvider` | jOOQ `ConnectionProvider` bound to `TransactionScope`: inside a transaction it hands out the scope's connection, outside it a standalone one |
 

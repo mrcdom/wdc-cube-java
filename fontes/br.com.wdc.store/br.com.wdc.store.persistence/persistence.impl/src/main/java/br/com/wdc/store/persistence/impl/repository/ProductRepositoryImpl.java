@@ -1,6 +1,5 @@
 package br.com.wdc.store.persistence.impl.repository;
 
-import static br.com.wdc.framework.domain.repository.Repository.changed;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_PRODUCT;
 import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_PRODUCT;
 
@@ -16,6 +15,7 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.exception.NotFoundException;
 import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
+import br.com.wdc.framework.jooq.ChangedColumns;
 import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
@@ -145,34 +145,13 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
             }
         }
 
-        var dsl = dsl();
-        var step = dsl.update(EN_PRODUCT).set(EN_PRODUCT.ID, newBean.id());
+        var columns = ChangedColumns.of(dsl(), EN_PRODUCT, newBean, oldBean, projection);
+        columns.set(Product::name, EN_PRODUCT.NAME);
+        columns.set(Product::price, EN_PRODUCT.PRICE, BaseRepositoryImpl::decimal);
+        columns.set(Product::description, EN_PRODUCT.DESCRIPTION, ProductDescriptions::sanitized);
+        var imageChanged = columns.set(Product::image, EN_PRODUCT.IMAGE, ProductRepositoryImpl::imageOrNull);
 
-        boolean hasChanges = false;
-
-        if (changed(newBean, oldBean, projection, p -> p.name())) {
-            step.set(EN_PRODUCT.NAME, newBean.name());
-            hasChanges = true;
-        }
-        if (changed(newBean, oldBean, projection, p -> p.price())) {
-            step.set(EN_PRODUCT.PRICE, decimal(newBean.price()));
-            hasChanges = true;
-        }
-        if (changed(newBean, oldBean, projection, p -> p.description())) {
-            step.set(EN_PRODUCT.DESCRIPTION, ProductDescriptions.sanitized(newBean.description()));
-            hasChanges = true;
-        }
-        var imageChanged = changed(newBean, oldBean, projection, p -> p.image());
-        if (imageChanged) {
-            step.set(EN_PRODUCT.IMAGE, imageOrNull(newBean.image()));
-            hasChanges = true;
-        }
-
-        if (!hasChanges) {
-            return false;
-        }
-
-        var updated = step.where(EN_PRODUCT.ID.eq(newBean.id())).execute() > 0;
+        var updated = columns.execute(EN_PRODUCT.ID.eq(newBean.id()));
         if (imageChanged) {
             afterCommit(() -> ProductImageCache.changed(newBean.id()));
         }

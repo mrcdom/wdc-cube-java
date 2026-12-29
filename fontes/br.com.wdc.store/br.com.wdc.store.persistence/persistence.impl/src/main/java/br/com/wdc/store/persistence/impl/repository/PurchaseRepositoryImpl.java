@@ -1,6 +1,5 @@
 package br.com.wdc.store.persistence.impl.repository;
 
-import static br.com.wdc.framework.domain.repository.Repository.changed;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_PURCHASE;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnPurchase.EN_PURCHASE;
 import static br.com.wdc.store.persistence.impl.scheme.tables.EnPurchaseitem.EN_PURCHASEITEM;
@@ -19,6 +18,7 @@ import br.com.wdc.framework.domain.exception.ConstraintViolationException;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.pagination.Counted;
 import br.com.wdc.framework.domain.repository.RowCap;
+import br.com.wdc.framework.jooq.ChangedColumns;
 import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
@@ -241,25 +241,10 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
             }
         }
 
-        var dsl = dsl();
-        var step = dsl.update(EN_PURCHASE).set(EN_PURCHASE.ID, newBean.id());
-
-        boolean hasChanges = false;
-
-        if (changed(newBean, oldBean, projection, Purchase::userId)) {
-            step.set(EN_PURCHASE.USERID, newBean.userId());
-            hasChanges = true;
-        }
-        if (changed(newBean, oldBean, projection, p -> p.buyDate())) {
-            step.set(EN_PURCHASE.BUYDATE, JsonQueryBuilder.toUtcLdt(newBean.buyDate()));
-            hasChanges = true;
-        }
-
-        if (!hasChanges) {
-            return false;
-        }
-
-        return step.where(EN_PURCHASE.ID.eq(newBean.id())).execute() > 0;
+        var columns = ChangedColumns.of(dsl(), EN_PURCHASE, newBean, oldBean, projection);
+        columns.set(Purchase::userId, EN_PURCHASE.USERID);
+        columns.set(Purchase::buyDate, EN_PURCHASE.BUYDATE, JsonQueryBuilder::toUtcLdt);
+        return columns.execute(EN_PURCHASE.ID.eq(newBean.id()));
     }
 
     @Override
