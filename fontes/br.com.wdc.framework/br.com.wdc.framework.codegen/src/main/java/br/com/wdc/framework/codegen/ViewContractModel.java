@@ -454,8 +454,13 @@ public final class ViewContractModel {
 
     /** The value a field of a form writes ({@code FieldProp<T>} → {@code T}), under its form data name. */
     WireParam fieldParamOf(Field formField, String name, boolean ciphered) {
-        var type = propValueType(formField.getGenericType());
-        return new WireParam(name, argumentName(name, List.of()), wireType(type, scopeTypes), ciphered);
+        var type = wireType(propValueType(formField.getGenericType()), scopeTypes);
+        // the writer keeps the view's state of the field with the value it sends: the same only for these
+        if (!(type instanceof Scalar || type instanceof EnumRef)) {
+            throw new IllegalStateException(formField.getDeclaringClass().getSimpleName() + "." + formField.getName()
+                    + ": a form field holds a text, a number, a boolean or an enum");
+        }
+        return new WireParam(name, argumentName(name, List.of()), type, ciphered);
     }
 
     /** {@code p.productId} → {@code productId}; one already taken gets a number. */

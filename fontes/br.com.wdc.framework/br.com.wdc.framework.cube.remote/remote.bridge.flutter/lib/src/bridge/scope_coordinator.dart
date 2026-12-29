@@ -441,6 +441,23 @@ class ScopeCoordinator {
     formData[fieldName] = fieldValue;
   }
 
+  /// What the user typed in a field of a form (a generated emitter's
+  /// writer): the value goes in the view's form data and the view's scope
+  /// holds it, both under the field's [name], so the view shows what was
+  /// typed and a value the host writes back is a change it sees. While the
+  /// page is not connected neither is kept (see [submit]).
+  void setField(String vsid, String name, dynamic value) {
+    if (contextExchanger.down) return;
+    setFormField(vsid, name, value);
+    final view = viewMap[vsid];
+    if (view == null) return;
+    if (value == null) {
+      view.removeField(name);
+    } else {
+      view.patchField(name, value);
+    }
+  }
+
   /// Keeps the files the user chose, until the host reads them, and tells
   /// what an event sends of each (its id, name, size and type); a generated
   /// emitter sends them so.

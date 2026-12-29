@@ -244,7 +244,7 @@ The code goes in the event's declaration in the scope (Step 1.2), along with how
 
 The presenter does not dispatch the client's events: the scope does. `scope.dispatch(code, formData)` runs the event the scope declares with that code — the remote view is the one that calls it.
 
-What the user types in a form is a field of the scope (`FieldProp`, ADR 0126): `field(FormParam.asString("p.note"), "")` goes with the next event, and `scope.sync(formData)` applies it before that event runs; `liveField(3, FormParam.asString("p.cep"), "")` goes at once, as a silent event. Bind a reaction only where the presenter has one, in the constructor:
+What the user types in a form is a field of the scope (`FieldProp`, ADR 0126): `field(FormParam.asString("note"), "")` goes with the next event, and `scope.sync(formData)` applies it before that event runs; `liveField(3, FormParam.asString("cep"), "")` goes at once, as a silent event. Bind a reaction only where the presenter has one, in the constructor:
 
 ```java
 this.scope.cep.onInput(this::onCep);

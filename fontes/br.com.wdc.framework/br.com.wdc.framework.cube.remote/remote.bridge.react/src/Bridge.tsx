@@ -87,6 +87,14 @@ const publicApp = new (class {
     coordinator().setFormField(vsid, fieldName, fieldValue)
   }
 
+  /**
+   * What the user typed in a field of a form (the generated emitters' writers call it): it goes in the form data and
+   * the view's scope holds it, so a view binds the field directly (`value={scope.street}`).
+   */
+  setField(vsid: string, name: string, value: unknown) {
+    coordinator().setField(vsid, name, value)
+  }
+
   /** Keeps the files the user chose and tells what an event sends of them (the generated emitters call it). */
   chooseFiles(files: Iterable<Blob & { name?: string }> | ArrayLike<Blob & { name?: string }>): ChosenFile[] {
     return coordinator().chooseFiles(files)

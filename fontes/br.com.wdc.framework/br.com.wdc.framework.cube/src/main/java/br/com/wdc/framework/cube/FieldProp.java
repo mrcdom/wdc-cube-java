@@ -10,8 +10,8 @@ import br.com.wdc.framework.commons.function.ThrowingConsumer;
  * name and the decoding of its value ({@link FormParam}), and says when what the user types reaches the host:
  *
  * <pre>
- * public final FieldProp&lt;String&gt; street = field(FormParam.asString("p.street"), "");      // with the next event
- * public final FieldProp&lt;String&gt; cep = liveField(5, FormParam.asString("p.cep"), "");     // at once
+ * public final FieldProp&lt;String&gt; street = field(FormParam.asString("street"), "");      // with the next event
+ * public final FieldProp&lt;String&gt; cep = liveField(5, FormParam.asString("cep"), "");     // at once
  * </pre>
  *
  * A {@link Scope#field field} goes with the page's next event, of any of its views: the value travels in that event's

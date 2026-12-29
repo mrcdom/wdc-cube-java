@@ -74,6 +74,11 @@ public abstract class StorePresenterClient extends AbstractPresenterClient {
         }
 
         @Override
+        public void state(String field, Object value) {
+            // the probe reads the scope only as the host sends it
+        }
+
+        @Override
         public Object secret(String clearText) {
             return HostClient.secret(clearText);
         }

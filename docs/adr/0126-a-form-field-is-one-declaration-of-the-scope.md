@@ -1,7 +1,7 @@
 # 0126. A form field is one declaration of the scope
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; supersedes the point of [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) on what a remote client writes back (`@FormField`), and the sync of [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) that the presenter bound (`Scope.onSync`)
+- **Status:** Accepted; supersedes the point of [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) on what a remote client writes back (`@FormField`), and the sync of [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) that the presenter bound (`Scope.onSync`); amended by [0127](0127-a-fields-writer-keeps-the-views-state-of-the-field.md): a field's writer keeps the view's state of the field, which holds a text, a number, a boolean or an enum
 
 ## Context
 
@@ -17,8 +17,8 @@ What a field needs, measured over those fifty: most react at once (a postal code
 **A form field is one declaration of the scope, a `FieldProp<T>`: the value, its form data name and decoding (a `FormParam`), and when a change reaches the host.**
 
 ```java
-public final FieldProp<String> street = field(FormParam.asString("p.street"), "");   // with the next event
-public final FieldProp<String> cep = liveField(5, FormParam.asString("p.cep"), "");  // at once
+public final FieldProp<String> street = field(FormParam.asString("street"), "");   // with the next event
+public final FieldProp<String> cep = liveField(5, FormParam.asString("cep"), "");  // at once
 ```
 
 - **`field(param, initial)` goes with the page's next event**, of any of its views: the view keeps the value in its form data and nothing goes on its own; the host applies it (`Scope.sync`) before it runs the events of that message. For what matters only when the form is used.

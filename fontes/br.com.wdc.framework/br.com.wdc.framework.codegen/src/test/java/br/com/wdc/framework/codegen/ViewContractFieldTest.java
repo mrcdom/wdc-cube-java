@@ -2,6 +2,7 @@ package br.com.wdc.framework.codegen;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -39,10 +40,10 @@ public class ViewContractFieldTest {
         assertTrue(scope, scope.contains("  name?: string\n"));
         assertTrue(scope, scope.contains("  budget?: number\n"));
         var name = section(scope, "readonly name = ", "  }\n");
-        assertTrue(name, name.contains("bridge.setFormField(vsid, \"p.name\", name)"));
+        assertTrue(name, name.contains("bridge.setField(vsid, \"name\", name)"));
         assertFalse("A field kept for the next event sends nothing of its own", name.contains("submit"));
         var budget = section(scope, "readonly budget = ", "  }\n");
-        assertTrue(budget, budget.contains("bridge.setFormField(vsid, \"p.budget\", budget)"));
+        assertTrue(budget, budget.contains("bridge.setField(vsid, \"budget\", budget)"));
         assertTrue(budget, budget.contains("bridge.submitSilent(vsid, 2)"));
         assertTrue("The events by code, then the fields kept", scope.indexOf("readonly onSave") < scope.indexOf(
                 "readonly budget") && scope.indexOf("readonly budget") < scope.indexOf("readonly name"));
@@ -52,7 +53,7 @@ public class ViewContractFieldTest {
     public void dart_aFieldIsWrittenByItsEmitter() {
         var scope = FILES.content("dart/campaign/campaign_form_scope.dart");
         var name = section(scope, "  void name(", "  }\n");
-        assertTrue(name, name.contains("view.setFormField('p.name', name);"));
+        assertTrue(name, name.contains("view.setField('name', name);"));
         assertFalse(name, name.contains("submit"));
         var budget = section(scope, "  void budget(", "  }\n");
         assertTrue(budget, budget.contains("view.submitSilent(2);"));
@@ -79,8 +80,22 @@ public class ViewContractFieldTest {
         assertEquals("the generated Java compiles", 0, ToolProvider.getSystemJavaCompiler()
                 .run(null, null, null, sources.toArray(String[]::new)));
         var scope = FILES.content("java/client/contract/campaign/CampaignFormScopeContract.java");
-        assertTrue(scope, section(scope, "public void name(", "}\n").contains("sink.keep(form);"));
+        var name = section(scope, "public void name(", "}\n");
+        assertTrue(name, name.contains("sink.state(\"name\", form.get(\"name\"));"));
+        assertTrue(name, name.contains("sink.keep(form);"));
         assertTrue(scope, section(scope, "public void budget(", "}\n").contains("sink.sendSilent(2, form);"));
+    }
+
+    @Test
+    public void aFormFieldHoldsAScalarOrAnEnum_sinceItsWriterKeepsTheStateWithTheValueItSends() {
+        var failure = assertThrows(IllegalStateException.class, () -> GenerateViewContract.render(
+                new GenerateViewContract.Config(Path.of(""))
+                        .withPresentation("br.com.wdc.framework.codegen.badfield")
+                        .withClassLoader(ViewContractFieldTest.class.getClassLoader())
+                        .withFrameworkScopes(List.<Class<? extends Scope>> of())
+                        .withSources(Path.of("src/test/java"))
+                        .withTypeScript(Path.of("ts"))));
+        assertTrue(failure.getMessage(), failure.getMessage().contains("TagsScope.tags: a form field holds"));
     }
 
     private static String section(String text, String start, String end) {

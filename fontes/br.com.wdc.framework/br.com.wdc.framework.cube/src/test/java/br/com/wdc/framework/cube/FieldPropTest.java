@@ -16,9 +16,9 @@ public class FieldPropTest {
 
     public static class AddressScope extends Scope {
         public final Event onSave = event(1);
-        public final FieldProp<String> street = field(FormParam.asString("p.street"), "");
-        public final FieldProp<String> cep = liveField(2, FormParam.asString("p.cep"), "");
-        public final FieldProp<Integer> number = field(FormParam.asInt("p.number"), null);
+        public final FieldProp<String> street = field(FormParam.asString("street"), "");
+        public final FieldProp<String> cep = liveField(2, FormParam.asString("cep"), "");
+        public final FieldProp<Integer> number = field(FormParam.asInt("number"), null);
     }
 
     static class AddressPresenter extends AbstractCubePresenter<GuardedActionTest.RecordingApp, AddressScope> {
@@ -63,14 +63,14 @@ public class FieldPropTest {
         var p = new AddressPresenter(app, new AddressScope());
         var scope = p.scope;
 
-        scope.sync(Map.of("p.street", "Main St", "p.number", "7"));
+        scope.sync(Map.of("street", "Main St", "number", "7"));
         scope.dispatch(1, Map.of());
 
         assertEquals(List.of("street Main St", "save Main St 7"), p.calls);
         assertEquals("What the user typed is not drawn again: the view shows it", 0, scope.street.changedAt());
         assertEquals(0, scope.number.changedAt());
 
-        scope.sync(Map.of("p.street", "Main St"));
+        scope.sync(Map.of("street", "Main St"));
         scope.sync(Map.of());
         assertEquals("The same value, or none, runs no reaction", 2, p.calls.size());
         assertEquals(Integer.valueOf(7), scope.number.get());
@@ -88,18 +88,18 @@ public class FieldPropTest {
                 .findFirst()
                 .orElseThrow();
         assertTrue(event.isSilent());
-        assertEquals(List.of("p.cep"), event.params());
+        assertEquals(List.of("cep"), event.params());
 
-        scope.sync(Map.of("p.cep", "123"));
+        scope.sync(Map.of("cep", "123"));
         assertEquals("A live field is not read with the next event", List.of(), p.calls);
 
-        scope.dispatch(2, Map.of("p.cep", "01310-100"));
+        scope.dispatch(2, Map.of("cep", "01310-100"));
         assertEquals(List.of("cep 01310-100"), p.calls);
         assertEquals("01310100", scope.cep.get());
         assertTrue("A value normalized goes out as a prop's change", scope.cep.changedAt() > 0);
 
         var stamped = scope.cep.changedAt();
-        scope.dispatch(2, Map.of("p.cep", "01310100"));
+        scope.dispatch(2, Map.of("cep", "01310100"));
         assertEquals("The value the host holds already runs no reaction", 1, p.calls.size());
         assertEquals(stamped, scope.cep.changedAt());
     }
@@ -123,7 +123,7 @@ public class FieldPropTest {
         first.letGo();
 
         var second = new AddressPresenter(app, scope);
-        scope.dispatch(2, Map.of("p.cep", "1-2"));
+        scope.dispatch(2, Map.of("cep", "1-2"));
 
         assertEquals(List.of(), first.calls);
         assertEquals(List.of("cep 1-2"), second.calls);
@@ -136,7 +136,7 @@ public class FieldPropTest {
 
         assertThrows(IllegalStateException.class, () -> p.scope.cep.onInput(v -> {
         }));
-        assertThrows(ClientInputException.class, () -> p.scope.sync(Map.of("p.number", "seven")));
+        assertThrows(ClientInputException.class, () -> p.scope.sync(Map.of("number", "seven")));
         assertNull(p.scope.number.get());
     }
 
@@ -144,9 +144,19 @@ public class FieldPropTest {
     public void aLiveFieldsCodeIsTheScopes_asAnEventsIs() {
         class Twice extends Scope {
             final Event onSave = event(1);
-            final FieldProp<String> cep = liveField(1, FormParam.asString("p.cep"), "");
+            final FieldProp<String> cep = liveField(1, FormParam.asString("cep"), "");
         }
         assertThrows(IllegalStateException.class, Twice::new);
+    }
+
+    public static class Prefixed extends Scope {
+        public final FieldProp<String> street = field(FormParam.asString("p.street"), "");
+    }
+
+    @Test
+    public void aFieldGoesInTheFormDataUnderItsOwnName_notAsAnEventsParameter() {
+        var failure = assertThrows(IllegalStateException.class, () -> DeclaredEvents.fieldsOf(Prefixed.class));
+        assertTrue(failure.getMessage(), failure.getMessage().contains("under its own name, street, not p.street"));
     }
 
     @Test
@@ -161,9 +171,9 @@ public class FieldPropTest {
     public void theDeclaredFieldsAreRead_inTheOrderOfTheScope_andALiveOnesEventIsNoneOfTheEvents() {
         var fields = DeclaredEvents.fieldsOf(AddressScope.class);
 
-        assertEquals(List.of(new DeclaredEvents.DeclaredField("street", "p.street", false, false, 0),
-                new DeclaredEvents.DeclaredField("cep", "p.cep", false, true, 2),
-                new DeclaredEvents.DeclaredField("number", "p.number", false, false, 0)), fields);
+        assertEquals(List.of(new DeclaredEvents.DeclaredField("street", "street", false, false, 0),
+                new DeclaredEvents.DeclaredField("cep", "cep", false, true, 2),
+                new DeclaredEvents.DeclaredField("number", "number", false, false, 0)), fields);
         assertEquals(List.of(1), List.copyOf(DeclaredEvents.of(AddressScope.class).keySet()));
         assertFalse(new AddressScope().fields().isEmpty());
     }

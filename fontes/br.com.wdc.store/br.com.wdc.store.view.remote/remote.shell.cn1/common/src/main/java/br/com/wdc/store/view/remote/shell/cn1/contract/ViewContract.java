@@ -25,6 +25,13 @@ public final class ViewContract {
          */
         void keep(Map<String, Object> form);
 
+        /**
+         * Holds what the user typed in a field of the form as the view's scope's value of it
+         * ({@code null} none), with no redraw: the component shows it already, and a value the host
+         * writes back that differs from it is a change.
+         */
+        void state(String field, Object value);
+
         /** What goes in the form data for a text the client ciphers with the key of its connection. */
         Object secret(String clearText);
 

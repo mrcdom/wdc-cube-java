@@ -132,7 +132,7 @@ public abstract class Scope {
 
     /**
      * A field of the form that goes with the page's next event ({@link FieldProp}):
-     * {@code public final FieldProp<String> street = field(FormParam.asString("p.street"), "");}. The view keeps what the
+     * {@code public final FieldProp<String> street = field(FormParam.asString("street"), "");}. The view keeps what the
      * user types and it goes in the next event's form data, with no message of its own: for what matters only when
      * the form is used (a save).
      */
@@ -142,7 +142,7 @@ public abstract class Scope {
 
     /**
      * A field of the form that goes at once ({@link FieldProp}), as an event its view fires without the user, with
-     * {@code code} and the value: {@code public final FieldProp<String> cep = liveField(5, FormParam.asString("p.cep"), "");}.
+     * {@code code} and the value: {@code public final FieldProp<String> cep = liveField(5, FormParam.asString("cep"), "");}.
      * For what the presenter follows as it is typed (a lookup, a total, a Save to enable).
      */
     protected final <T> FieldProp<T> liveField(int code, FormParam<T> param, T initial) {
