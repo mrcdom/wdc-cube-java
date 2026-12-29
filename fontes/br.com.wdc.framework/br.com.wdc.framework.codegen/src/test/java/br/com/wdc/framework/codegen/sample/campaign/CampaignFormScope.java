@@ -8,6 +8,7 @@ import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.FieldProp;
 import br.com.wdc.framework.cube.FormParam;
+import br.com.wdc.framework.cube.MarkedField;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 
@@ -17,7 +18,7 @@ public class CampaignFormScope extends Scope {
     public static final String CLASS_ID = "c0ffee00e003";
 
     /** The campaign's name, read when it is saved. */
-    public final FieldProp<String> name = field(FormParam.asString("name"), "");
+    public final MarkedField<String, CampaignNote> name = markedField(FormParam.asString("name"), "");
 
     /** The budget, which the total follows as it is typed. */
     public final FieldProp<Integer> budget = liveField(2, FormParam.asInt("budget"), null);

@@ -15,6 +15,8 @@ import com.google.gson.JsonParser;
 
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.cube.ErrorProp;
+import br.com.wdc.framework.cube.FormParam;
+import br.com.wdc.framework.cube.MarkedField;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.ScopesProp;
 import br.com.wdc.framework.cube.Scope;
@@ -82,6 +84,11 @@ public class ScopePatchTest {
         public final Prop<java.time.LocalDate> day = prop(java.time.LocalDate.of(2026, 12, 29));
         public final Prop<java.time.LocalDateTime> at = prop(java.time.LocalDateTime.of(2026, 12, 29, 9, 30));
         public final Prop<java.time.LocalTime> opens = prop(java.time.LocalTime.of(8, 0));
+    }
+
+    public static class MarkedScope extends Scope {
+        public static final String CLASS_ID = "marked";
+        public final MarkedField<String, String> cpf = markedField(FormParam.asString("cpf"), "");
     }
 
     /** Writes the view of {@code scope}; {@code null} when nothing was written. */
@@ -332,5 +339,27 @@ public class ScopePatchTest {
                 .getAsString());
         assertEquals("08:00:00", json.get("opens")
                 .getAsString());
+    }
+
+    @Test
+    public void aFieldsMark_goesBesideIt_andAloneInAPatchWhenOnlyItChanged() {
+        var app = new FakeApp();
+        var scope = new MarkedScope();
+        var view = app.viewOf(scope);
+
+        var whole = write(view);
+        assertFalse("No mark, nothing in the whole scope", whole.has("cpfError"));
+
+        scope.cpf.error.set("wrong digit");
+        var patch = write(view);
+        assertTrue(patch.has("~"));
+        assertEquals(Set.of("#", "~", "cpfError"), fieldsOf(patch));
+        assertEquals("wrong digit", patch.get("cpfError")
+                .getAsString());
+
+        scope.cpf.error.set(null);
+        var cleared = write(view);
+        assertTrue("A mark taken away goes as none", cleared.get("cpfError")
+                .isJsonNull());
     }
 }

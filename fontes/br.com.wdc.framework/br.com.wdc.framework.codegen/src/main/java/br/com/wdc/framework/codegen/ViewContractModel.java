@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.EventOf2;
 import br.com.wdc.framework.cube.EventOf3;
+import br.com.wdc.framework.cube.MarkedField;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopesProp;
@@ -167,9 +169,30 @@ public final class ViewContractModel {
                     continue;
                 }
                 out.add(wireField(type, field));
+                if (MarkedField.class.isAssignableFrom(field.getType())) {
+                    out.add(markOf(type, field));
+                }
+            }
+        }
+        var names = new HashSet<String>();
+        for (var wire : out) {
+            if (!names.add(wire.name())) {
+                throw new IllegalStateException(scopeClass.getSimpleName() + "." + wire.name()
+                        + " goes on the wire twice: a field's mark is named after it (\"<field>Error\")");
             }
         }
         return out;
+    }
+
+    /** A marked field's mark, {@code MarkedField<T, M>} → {@code "<field>Error"} of type {@code M}. */
+    private WireField markOf(Class<?> owner, Field field) {
+        if (!(field.getGenericType() instanceof ParameterizedType marked)) {
+            throw new IllegalStateException(owner.getSimpleName() + "." + field.getName()
+                    + ": a marked field declares the type of its mark (MarkedField<T, M>)");
+        }
+        var doc = "What is wrong with " + field.getName() + ", none when nothing is.";
+        return new WireField(field.getName() + "Error", wireType(marked.getActualTypeArguments()[1], scopeTypes), false,
+                doc);
     }
 
     private WireField wireField(Class<?> owner, Field field) {

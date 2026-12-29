@@ -109,6 +109,29 @@ public class ViewContractFieldTest {
     }
 
     @Test
+    public void aMarkedFieldsMark_isAPropOfTheStateBesideIt_typedByTheMark() {
+        var ts = FILES.content("ts/campaign/CampaignFormScope.ts");
+        assertTrue(ts, ts.contains("  nameError?: CampaignNote\n"));
+        assertFalse("A field with no mark has none", ts.contains("budgetError"));
+        var dart = FILES.content("dart/campaign/campaign_form_scope.dart");
+        assertTrue(dart, dart.contains("CampaignNote? get nameError"));
+        var java = FILES.content("java/client/contract/campaign/CampaignFormScopeContract.java");
+        assertTrue(java, java.contains("nameError"));
+    }
+
+    @Test
+    public void aMarkNamedLikeAnotherField_isRefused() {
+        var failure = assertThrows(IllegalStateException.class, () -> GenerateViewContract.render(
+                new GenerateViewContract.Config(Path.of(""))
+                        .withPresentation("br.com.wdc.framework.codegen.badmark")
+                        .withClassLoader(ViewContractFieldTest.class.getClassLoader())
+                        .withFrameworkScopes(List.<Class<? extends Scope>> of())
+                        .withSources(Path.of("src/test/java"))
+                        .withTypeScript(Path.of("ts"))));
+        assertTrue(failure.getMessage(), failure.getMessage().contains("NoteScope.titleError goes on the wire twice"));
+    }
+
+    @Test
     public void aFormFieldHoldsAScalarOrAnEnum_sinceItsWriterKeepsTheStateWithTheValueItSends() {
         var failure = assertThrows(IllegalStateException.class, () -> GenerateViewContract.render(
                 new GenerateViewContract.Config(Path.of(""))

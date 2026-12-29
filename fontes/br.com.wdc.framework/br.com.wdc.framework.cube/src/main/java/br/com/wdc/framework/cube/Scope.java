@@ -76,8 +76,12 @@ public abstract class Scope {
                 for (var field : c.getDeclaredFields()) {
                     if (Prop.class.isAssignableFrom(field.getType())) {
                         field.setAccessible(true);
-                        if (field.get(this) == prop) {
+                        var value = field.get(this);
+                        if (value == prop) {
                             return type.getSimpleName() + "." + field.getName();
+                        }
+                        if (value instanceof MarkedField<?, ?> marked && marked.error == prop) {
+                            return type.getSimpleName() + "." + field.getName() + "Error";
                         }
                     }
                 }
@@ -149,7 +153,23 @@ public abstract class Scope {
         return addField(new FieldProp<>(this, code, param, initial, true));
     }
 
-    private <T> FieldProp<T> addField(FieldProp<T> field) {
+    /**
+     * A field of the form that goes with the page's next event and shows what is wrong with it ({@link MarkedField}):
+     * {@code public final MarkedField<String, Message> name = markedField(FormParam.asString("name"), "");}.
+     */
+    protected final <T, M> MarkedField<T, M> markedField(FormParam<T> param, T initial) {
+        return addField(new MarkedField<>(this, 0, param, initial, false));
+    }
+
+    /**
+     * A field of the form that goes at once and shows what is wrong with it ({@link MarkedField}):
+     * {@code public final MarkedField<String, Message> cpf = markedLiveField(2, FormParam.asString("cpf"), "");}.
+     */
+    protected final <T, M> MarkedField<T, M> markedLiveField(int code, FormParam<T> param, T initial) {
+        return addField(new MarkedField<>(this, code, param, initial, true));
+    }
+
+    private <F extends FieldProp<?>> F addField(F field) {
         this.fields.add(field);
         return field;
     }
