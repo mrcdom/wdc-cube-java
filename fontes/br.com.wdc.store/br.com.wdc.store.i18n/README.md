@@ -42,5 +42,8 @@ A `null` argument shows as nothing; a value that does not read as its type shows
 | `remote.shell.cn1/common/.../cn1/i18n/StoreMessages.java` | Codename One (the same class) |
 | `remote.shell.react/src/scripts/generated/messages.ts` | React: the `Language` const object and type (`Language.PT_BR`), `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKey` |
 | `remote.shell.flutter/flutter.commons/lib/src/generated/messages.dart` | Flutter: the `Language` enum (`Language.ptBr.tag`), `languageOf`, `text`, `translate`, `numberText`/`dateText`/`dateTimeText`, `pluralCategory`, `MessageKeys` |
+| `remote.shell.react/src/scripts/generated/messages.pt-BR.ts`, `remote.shell.flutter/flutter.commons/lib/src/generated/messages_pt_br.dart` | Each language but the default, in a file of its own, loaded by `loadLanguage(language)` before the client draws (React: `LANGUAGE_LOADED`; Flutter: `await StoreI18n.init()`) |
+
+The Java keeps each language's texts in nested classes of about 256 keys, loaded when asked. A catalog takes at most 10,000 keys; a larger application splits its texts into module catalogs and adds each one at start (`StoreMessages.add(FinanceTexts.CATALOG)`; ADR 0117). Code that decides by language compares the `Language` constants, never the tag (ADR 0124).
 
 To add or change a text: edit the JSON of **every** language, run the generator (see the scripts README), rebuild the clients. `MessagesCatalogTest` fails while a language misses a key, a key's placeholders or their types differ between languages, a plural or a select lacks `other`, a text does not parse, or the generated files are stale.

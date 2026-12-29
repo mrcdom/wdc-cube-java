@@ -20,9 +20,9 @@ rendering layer changes.
   (`ws://host/dispatcher/{route}`), `JSONParser`. See `bridge/BridgeSession`.
 - **Channel crypto, remote protocol 3** (`bridge/Cn1Crypto`, `bridge/P256`, spec in
   `docs/bridge-skeleton-protocol.md` §6): `/api/session/init` gives only the `appId`. On every
-  WebSocket open, the first and only message is `{"protocol":3,"appId":…,"clientKey":…}` (Base64
+  WebSocket open, the first and only message is `{"requestId":…,"newPage":…,"protocol":3,"appId":…,"clientKey":…,"path":…}` (Base64
   SubjectPublicKeyInfo of an ephemeral P-256 key); nothing else goes out — no keep-alive, no request —
-  until the host answers `{"protocol": 3,"serverKey":…}`. Both ends derive the connection key with
+  until the host answers `{"requestId":…,"protocol": 3,"serverKey":…}`. Both ends derive the connection key with
   HKDF-SHA256 (ECDH x-coordinate, salt = `appId`, info = `wdc-cube-remote/aes-256-gcm/v1`). Then the
   bootstrap message (`{"event":[]}` + storage), the requests that waited, and the 15 s keep-alive.
   Storage values and the password travel as `Base64(IV ‖ AES-256-GCM ciphertext ‖ tag)`, a random

@@ -44,6 +44,8 @@ new MigrationRunner(connection, dsl).run(List.of(
 - One runner at a time: a lock in the JVM, and on PostgreSQL a lock on the log table until the step commits, so the second instance to start finds the step recorded.
 - `executedSteps(migrationName)` gives the steps of a migration its log holds.
 
+The framework brings migrations of its own, which an application lists with its own: `FoldedText.migration(dsl)` (`framework-jooq`) makes the database's `wdc_fold`, the function the folded criteria compare with ([ADR 0129](../../../docs/adr/0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md)), and `AuthTables.DEFAULT.migration(dsl)` (`framework-auth`) the session tables.
+
 ## The log
 
 `MigrationLog.DEFAULT` is `EN_MIGRATION_LOG` (`ID`, `SCRIPT_NAME`, `STEP_NAME`, `EXECUTED_AT` in UTC; `PK_MIGRATION_LOG`, a step recorded once by `UK_MIGRATION_LOG_STEP`) with the sequence `SQ_MIGRATION_LOG`. An application that names its own passes it to the runner:

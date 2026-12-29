@@ -128,7 +128,9 @@ public ProductPresenter(StoreApplication app) {
 | `FormParam.asSort(name, Fields.class)` | A list's order, `List<SortTerm<Fields>>`: its terms by name, comma-separated (`BALANCE:desc,NAME`); absent or `""` is no terms |
 | `FormParam.ciphered(name)` | A text the client ciphers with its connection's key (a password) |
 | `FormParam.file(name)`, `FormParam.files(name)` | A `ChosenFile`, or a list of them ([section 10](#10-files)) |
-| `FormParam.of(name, decoder)` | Any other decoding |
+| `FormParam.of(name, decoder)` | Any other decoding (a boolean: `FormParam.of(name, Boolean.TRUE::equals)`) |
+
+What a view reads of the scope is typed by the same generated contract: a scope's enum is a type of it, in TypeScript a `const` object and a type of one name (`AlertSeverity.ERROR`), in Dart an enum (`AlertSeverity.error`), in Java `AlertSeverityContract`; an event's sender takes `Type | null` ([ADR 0123](../../../docs/adr/0123-a-scopes-enum-keeps-its-constants-in-the-view-contract.md)).
 
 ### Rows: bind the methods of a small object
 
@@ -239,6 +241,7 @@ private final Action refresh = action(this::refresh);
 - **The view never sees a code or a form data name.** It sends through the emitter generated for its scope (`send.onAddToCart(quantity)`); `GenerateViewContract` writes it, and `ViewContractTest` fails when it is stale.
 - **The presenter never dispatches the client's events.** The host calls `scope.dispatch(code, formData)` and `scope.sync(formData)` (which applies the fields that go with the next event). A code not declared, an event not bound or a value that does not decode is a `ClientInputException`, the client's mistake.
 - **An event decodes, it does not validate.** A value the client sends is input: check it in the handler (`if (quantity == null) ...`).
+- **While the page's connection is down, the bridge refuses a view's event**, and the fields set for it are dropped; the page shows the state from the browser scope's `error` ([ADR 0121](../../../docs/adr/0121-a-page-takes-no-event-while-its-connection-is-down.md)).
 
 **See:** [ADR 0043](../../../docs/adr/0043-the-scope-declares-its-remote-contract.md), [ADR 0045](../../../docs/adr/0045-a-remote-event-is-a-final-field-of-the-scope.md), [ADR 0051](../../../docs/adr/0051-the-generated-contract-sends-the-events-and-types-the-state.md), [ADR 0080](../../../docs/adr/0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md), [ADR 0126](../../../docs/adr/0126-a-form-field-is-one-declaration-of-the-scope.md). Classes: `Event`, `EventOf`, `EventOf2`, `EventOf3`, `ScopeEvent`, `FormParam`, `FieldProp`, `Action`, `ActionOf`, `DeclaredEvents`.
 
@@ -717,6 +720,7 @@ private void imageProgressed(Message step) {
 - **A released presenter gets no answer and no report.** Long calls check `progress.wanted()` and stop early.
 - **Reports that come faster than their turns are merged; the newest wins.** No report is applied after the answer.
 - **A failure handler decides what is expected.** Rethrow what is not (an expired session, in `HomePresenter.loadFailed`), and it goes to `onActionFailure`.
+- **A list the presenter already holds is searched on the turn, with the database's rule**: `var asked = Words.split(scope.search.get());` then `Words.matches(item.name(), asked)` (`Words`, `framework-commons`; [ADR 0129](../../../docs/adr/0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md)), no load.
 
 **See:** [ADR 0044](../../../docs/adr/0044-a-load-runs-off-the-turn-of-the-actions.md), [ADR 0053](../../../docs/adr/0053-a-load-the-screen-does-not-need-is-complementary.md), [ADR 0088](../../../docs/adr/0088-a-release-settles-every-delivery-and-the-core-keeps-its-public-api.md), [ADR 0104](../../../docs/adr/0104-a-load-reports-its-progress-while-it-runs.md), [ADR 0116](../../../docs/adr/0116-a-long-action-reports-how-far-it-got-to-its-caller.md). Classes: `Delivery`, `Delivery.Reporting`, `Delivery.Progress`, `ProgressSink` (`framework-commons`), `CubeApplication.MAX_DELIVERIES_RUNNING`.
 
@@ -861,7 +865,7 @@ In a test, fix the clock: `app.setClock(Clock.fixed(instant, zone))`; `setClock(
 
 ### How it reaches the actions
 
-The application's runner reads the locale at every call. Over REST, the `HttpActionRunner` sends `Accept-Language` and `X-Time-Zone`; in the process, the `LocalActionRunner` passes them to the invoker. The action's implementation reads them resolved in `ApiContext` (`language()`, `zone()`, `clock()`, `today()`).
+The application's runner reads the locale at every call. Over REST, the `HttpActionRunner` sends `Accept-Language` and `X-Time-Zone`; in the process, the `LocalActionRunner` passes them to the invoker. The action's implementation reads them resolved in `ApiContext` (`language()`, `zone()`, `clock()`, `today()`). In the process the `LocalActionRunner` also runs the call at the application's clock, so a test that fixes `app.setClock(...)` fixes the actions' day too; over REST the server's clock applies ([ADR 0128](../../../docs/adr/0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md)).
 
 ### Rules
 
@@ -894,7 +898,7 @@ The catalog entry, in `br.com.wdc.store.i18n/src/main/catalog/en-US/common.json`
 
 `GenerateMessages` (run by `StoreCodegen`) writes `Messages.errorSigninTooManySeconds(Number seconds)` from it.
 
-A catalog takes up to 10,000 keys. A larger application gives each module a catalog of its own, its keys under the module's namespace (`finance.*`), and adds each module's texts to the application's at start (`AppMessages.add(FinanceMessages.CATALOG)`); a client loads its language before it draws (`loadLanguage`). See the [codegen README](../br.com.wdc.framework.codegen/README.md#the-texts) and [ADR 0117](../../../docs/adr/0117-a-catalog-of-any-size-compiles-and-a-large-application-splits-it-into-modules.md).
+A catalog takes up to 10,000 keys. A larger application gives each module a catalog of its own, its keys under the module's namespace (`finance.*`), and adds each module's texts to the application's at start (`AppMessages.add(FinanceTexts.CATALOG)`); a client loads its language before it draws (`loadLanguage`). See the [codegen README](../br.com.wdc.framework.codegen/README.md#the-texts) and [ADR 0117](../../../docs/adr/0117-a-catalog-of-any-size-compiles-and-a-large-application-splits-it-into-modules.md).
 
 ### Placeholders
 
@@ -919,6 +923,7 @@ A catalog takes up to 10,000 keys. A larger application gives each module a cata
 - **Colors, spacing, radii and type come from the design tokens** (`br.com.wdc.store.design/src/main/tokens/tokens.json`), never literals in a view.
 - **A count or a choice is one text** with `plural` or `select`; `other` is required in both.
 - **An action's failure is shown by its code's text.** `ApiErrorMessages.of(caught)` maps `purchase.INVALID_ITEM` to `apiError.purchase.invalidItem`, with the failure's params as arguments.
+- **Code that decides by language compares the catalog's `Language` constants** (`Language.match(app.clientLocale().language()) == Language.PT_BR`), never tag strings; the texts travel and are formatted by tag ([ADR 0124](../../../docs/adr/0124-the-catalogs-languages-are-an-enum.md)).
 - **Generated code is committed.** `MessagesCatalogTest` and `DesignTokensTest` fail when it is stale.
 
 **See:** [ADR 0027](../../../docs/adr/0027-design-tokens.md), [ADR 0028](../../../docs/adr/0028-ui-texts-in-one-catalog.md), [ADR 0042](../../../docs/adr/0042-message-arguments-are-typed.md), [ADR 0100](../../../docs/adr/0100-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-message-has-plural-and-select.md). Classes: `Message`, `Messages`, `ApiErrorMessages`, `RootScope` (the Store's); `GenerateMessages`, `GenerateDesignTokens` (`framework-codegen`).

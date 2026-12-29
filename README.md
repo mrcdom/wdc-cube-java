@@ -85,7 +85,7 @@ The Store shows each shape with technologies of its own:
 - **No DI frameworks** — injection via `AtomicReference<T> BEAN` (static service locator); services receive their dependencies in the constructor
 - **Virtual Threads** (Java 21+) — WebSocket connections with minimal memory consumption
 - **RBAC security** — SCRAM-SHA-256 sign-in with JWT, failed sign-ins slowed down per account, roles (ADMIN, CUSTOMER, MANAGER) checked by each action's implementation, wherever its presenter runs
-- **Remote channel security** — each connection agrees on its own key (ECDH P-256 + HKDF-SHA256); sensitive values travel AES-256-GCM encrypted with an IV of their own; session ids and addresses are signed with HMAC-SHA256
+- **Remote channel security** — each connection agrees on its own key (ECDH P-256 + HKDF-SHA256); sensitive values travel AES-256-GCM encrypted with an IV of their own; session ids and addresses are signed with HMAC-SHA256; the host refuses an origin it does not know, limits the sessions and inits per client address, and can require TLS ([ADR 0118](docs/adr/0118-a-socket-proves-its-session-in-the-handshake-and-the-host-guards-the-upgrade.md))
 - **Real-time communication** — bidirectional WebSocket with automatic keep-alive
 - **External configuration** — TOML for every implementation
 
@@ -98,7 +98,7 @@ graph TD
     subgraph Framework["br.com.wdc.framework"]
         commons["commons<br/><small>Utilities, serialization, crypto, log, scheduler</small>"]
         data["domain · persistence · jooq · migration<br/><small>Repositories, criteria, transactions, queries, schema</small>"]
-        apiFw["api · api.server · auth<br/><small>The actions, their server side, sign-in</small>"]
+        apiFw["api · api.processor · api.server · auth<br/><small>The actions, their codecs, their server side, sign-in</small>"]
         cube["cube · cube.session · cube.test<br/><small>Cube MVP: presenters, scopes, navigation; sessions; tests</small>"]
         remote["cube.remote<br/><small>Remote protocol: host and client bridges</small>"]
         tools["codegen · dependencies<br/><small>Generators; BOM</small>"]
@@ -138,13 +138,14 @@ graph TD
 | Module | Description |
 |--------|-----------|
 | **framework.dependencies** | The BOM: the versions of the framework modules and of their dependencies |
-| **framework.commons** | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), utilities |
-| **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts, `AppConfig`, `TransactionService` |
+| **framework.commons** | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), the folding of text (`Words`), ISO texts (`IsoText`), sort terms (`SortTerm`), page counts (`PageCount`), utilities |
+| **framework.domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*` (values by `PV`), base exceptions, security contracts, `AppConfig`, `TransactionService` |
 | **framework.persistence** | CMT-style transactions over a `DataSource`, JTA or plain JDBC (`TransactionServiceImpl`, `TransactionScope`) |
-| **framework.jooq** | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
+| **framework.jooq** | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`: `fetchAndCount`, `aggregate`, `distinctValues`), `CriterionTranslator`, `ChangedColumns` (an UPDATE of what changed), `TransactionAwareConnectionProvider` |
 | **framework.migration** | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
-| **framework.api** | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`; the session actions and the client session (`api.session`); compiles to TeaVM |
-| **framework.api.server** | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| **framework.api** | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`, `@JsonRecord`/`@JsonField`; the session actions and the client session (`api.session`); compiles to TeaVM |
+| **framework.api.processor** | The annotation processor that writes each `@JsonRecord`'s codec while its module compiles: plain Java, no reflection ([ADR 0134](docs/adr/0134-a-records-codec-is-generated-from-its-components.md)); a `provided` dependency of the contract's module |
+| **framework.api.server** | Runs the actions on the server: `ApiCall`/`ApiImpl`, `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
 | **framework.auth** | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
 | **framework.cube** | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
 | **framework.cube.session** | `SessionApplication`: an application with a signed-in user and the cycle of its session |
@@ -158,8 +159,8 @@ graph TD
 |--------|-----------|
 | **domain** | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the fluent entity, its `Criterion`-based criteria and its repository interface (entities and criteria stay on the server, so they have no codec); `Role` (the list of roles), `StoreConfig`, `StoreTransactions` |
 | **persistence** | Groups `persistence.impl` — **jOOQ** implementation (type-safe DSL, classes generated in `br.com.wdc.store.persistence.impl.scheme.*` from the schema), `*RepositoryImpl` classes that obtain the `DSLContext` via `StoreDSLContext.BEAN`, the framework's JSON query helpers, `StoreRepositoryBootstrap` for wiring. Server-only: nothing outside the server reaches the repositories |
-| **api** | The actions the presenters take, a package per subject (`product`, `purchase`): each one an immutable class with its request fields and a static `CONTRACT` (method, route, parameters, answer, errors), run by the application's runner (`app.actions().run(action)`); the records it answers with their codecs (nested in the action, or in the subject's `XxxStructs` when several actions share them), and an error enum per subject (`ProductStructs.Error`, `PurchaseStructs.Error`). The session actions are the framework's (`api.session`) |
-| **api.impl** | One implementation per action (`XxxImpl`), registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: it decides who may do what for its use and reaches the repositories directly; the per-address limit of the sign-in actions |
+| **api** | The actions the presenters take, a package per subject (`product`, `purchase`): each one an immutable class with its request fields and a static `CONTRACT` (method, route, parameters, answer, errors), run by the application's runner (`app.actions().run(action)`); the records it answers, `@JsonRecord`, whose codecs are generated at compile time (nested in the action, or in the subject's `XxxStructs` when several actions share them), and an error enum per subject (`ProductStructs.Error`, `PurchaseStructs.Error`). The session actions are the framework's (`api.session`) |
+| **api.impl** | One implementation per action (`XxxImpl implements ApiCall`, made for each call from its `ApiContext`, `register(Xxx.CONTRACT, XxxImpl::new)`), registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers, with the code several share in `Aux` classes (`AuxProductRows`): it decides who may do what for its use and reaches the repositories directly; the per-address limit of the sign-in actions |
 | **design** | The design tokens (W3C `tokens.json`): the palette, spacing, radii and type, generated for every view technology (`GenerateDesignTokens`) — [ADR 0027](docs/adr/0027-design-tokens.md) |
 | **i18n** | The UI texts, one catalog per language (en-US, pt-BR); presenters put a `Message` (key + args) in the scopes and each view translates it — [ADR 0028](docs/adr/0028-ui-texts-in-one-catalog.md) |
 | **presentation** | `StoreApplication` (subject, cart, `PLACES`), presenter hierarchy (Root → Open/Restricted guards → Login \| Home → Product/Cart/Receipt, with the Products/Purchases panels as segments of Home), scopes with observed `Prop`s, the `UserSession` the presenters call the actions with (`SessionApplication`), `CartManager`, places with `XxxKeys` and navigation by intents |
@@ -174,6 +175,9 @@ graph TD
 | **view.remote / remote.shell.react** | SPA in React 19 + TypeScript + Spectrum Web Components (`@swc-react`), bundled with Vite. Bidirectional WebSocket communication, reconnection management, client-side security |
 | **view.remote / remote.shell.flutter** | Flutter 3 + Material Design for iOS, Android, Desktop (macOS) and Web. Bidirectional WebSocket communication, same protocol as React — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.flutter/README.md) |
 | **view.remote / remote.shell.teavm** | TeaVM frontend that communicates with the server over WebSocket |
+| **view.remote / remote.shell.swt** | Native SWT desktop shell over the same WebSocket: the presenters stay on the server |
+| **view.remote / remote.shell.cn1** | Codename One thin shell (Android, iOS, JavaScript) over the same WebSocket |
+| **view.remote / remote.shell.probe** | Java probe that runs scenarios against the remote host (load and protocol checks) |
 | **backend** | Javalin 7 server with Virtual Threads, WebSocket dispatcher, the actions under `/api`; database H2 (TCP or file) or PostgreSQL. Produces a fat JAR (~50 MB) |
 | **view.remote / remote.host** | `StoreApplicationImpl`, whose views come from `framework.cube.remote` (a `RemoteViewImpl` for any scope, found by its `CLASS_ID`), and `RemoteHostBootstrap`, which signs the remote session ids with a key derived from the JWT secret (`RemoteSigningKey`). The channel security (`RemoteAppSecurity`, `RemoteDataSecurity` — HMAC signatures, a key per connection by ECDH + HKDF, AES-GCM) comes from `framework.cube.remote` |
 | **view.vaadin** | Server-side web view with Vaadin 25 + Lumo theme + embedded Jetty 12 — [details](fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin/README.md) |
@@ -378,8 +382,8 @@ Client                                     Server
   │                                          │
   │──── POST /api/auth/login ──────────────→│  Checks the proof against the stored
   │     { userName, proof, nonce }           │  SCRAM verifier; creates session + JWT
-  │←─── { accessToken, refreshToken,        │
-  │       publicKey, serverSignature } ─────│
+  │←─── { user, accessToken, refreshToken,  │
+  │       expiresAt, serverSignature } ─────│
   │                                          │
   │  checks serverSignature: the server      │
   │  holds the user's verifier               │
@@ -391,7 +395,7 @@ The password never travels, and the database holds only SCRAM-SHA-256 verifiers,
 
 ### Authorization — per action
 
-Each action decides who may take it, for its one use, in its implementation ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md)): no action is open without a session but the sign-in ones and the product images; a purchase is recorded for the user of the session, whatever the request says; a receipt and the list of purchases are only the signed-in user's own. The same rule holds wherever the presenter runs, since the server runs the same implementation for a presenter in the process and for a call over REST. The repositories are not reachable from outside the server.
+Each action decides who may take it, for its one use, in its implementation ([ADR 0041](docs/adr/0041-presenters-reach-the-server-through-actions.md)): no action is open without a session but the session ones (the challenge, the sign-in, its resumption and renewal, the sign-out), and the product images are a route of their own, not an action; a purchase is recorded for the user of the session, whatever the request says; a receipt and the list of purchases are only the signed-in user's own. The same rule holds wherever the presenter runs, since the server runs the same implementation for a presenter in the process and for a call over REST. The repositories are not reachable from outside the server.
 
 A change of a user's login, password or roles, or the user's deletion, ends the user's sessions on every instance; the next action of a presentation signed in as that user answers `SESSION_EXPIRED`, and it signs out. Roles: ADMIN, CUSTOMER, MANAGER. Details: [docs/security-architecture.md](docs/security-architecture.md).
 

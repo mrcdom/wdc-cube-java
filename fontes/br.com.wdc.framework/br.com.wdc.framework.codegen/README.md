@@ -158,7 +158,7 @@ GenerateJooqSchema.run(new GenerateJooqSchema.Config(base())
 
 - The database comes from the URL (`jdbc:postgresql:` → `PostgresDatabase`, `jdbc:h2:` → `H2Database`), or `withDatabase(jooqMetaClass)`. The PostgreSQL driver is the application's dependency.
 - `withPrepare(connection -> ...)` runs on the connection first: on a throwaway H2 (`jdbc:h2:mem:...;DB_CLOSE_DELAY=-1`), the application's own schema script.
-- `withIncludes(regex)` takes only what it names. The classes carry no keys, and each file starts with `// @formatter:off`.
+- `withIncludes(regex)` takes only what it names. The classes carry each table's primary key, inline, and no `Keys` class, foreign keys, indexes or records; each file starts with `// @formatter:off`.
 
 ## In an application's tests
 

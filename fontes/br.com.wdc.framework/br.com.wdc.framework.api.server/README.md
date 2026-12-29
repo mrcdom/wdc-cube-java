@@ -29,7 +29,7 @@ It depends on `framework-api`, `framework-domain` (transactions, `SecurityContex
 | `ApiTasks` | The tasks of the actions that report, for a request with `Prefer: respond-async`: `202` at once, followed with `GET`/`DELETE /tasks/<id>` by its owner; kept 2 minutes, 4 running per owner. Runs on the server's scheduler; `close()` on clean-up |
 | `ApiLocales` | The languages the server answers in and its default zone and clock: `of(default, others...)`, `withTimeZone`, `withClock`; resolves what the client told (`Accept-Language`, `X-Time-Zone`) |
 | `DatabaseOutage` | Whether a failure is the database out of reach: `api.UNAVAILABLE` instead of `api.INTERNAL` |
-| `OpenApiWriter` | The OpenAPI 3.0.3 document of a list of contracts (`toJson`, `document`), with the `@Schema` of their records |
+| `OpenApiWriter` | The OpenAPI 3.0.3 document of a list of contracts (`toJson`, `document`), with the `@Schema` and `@JsonField` (required, nullable) of their records; `security: []` on a public operation, the task routes (`TaskFollow`, `TaskStop`) and an `<Action>Task` schema for an action that reports |
 | `javalin.JavalinApiRoutes` | Publishes the dispatcher at `<prefix>/api` (`configure`), one route per contract, with the security, cache and `Server-Timing` headers; `document` serves the OpenAPI JSON; `answerFailure` answers an unhandled failure with the API's body |
 | `javalin.ClientAddress` | Makes `ctx.ip()` the client's address, believing `X-Real-IP` only from the `TrustedProxies` |
 
@@ -73,4 +73,4 @@ Each action then runs at the application's clock (`clock` asks `app.clock()`), i
 ## See also
 
 - [Writing an action](../docs/actions-guide.md), [the security guide](../docs/security-guide.md).
-- ADRs: [0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md) (roles), [0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md) (what the API refuses), [0101](../../../docs/adr/0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md) (language and time zone), [0116](../../../docs/adr/0116-a-long-action-reports-how-far-it-got-to-its-caller.md) (tasks).
+- ADRs: [0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md) (roles), [0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md) (what the API refuses), [0101](../../../docs/adr/0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md) (language and time zone), [0116](../../../docs/adr/0116-a-long-action-reports-how-far-it-got-to-its-caller.md) (tasks), [0128](../../../docs/adr/0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md) (the application's clock), [0137](../../../docs/adr/0137-an-implementation-is-made-for-each-call.md) (an implementation made per call).

@@ -65,6 +65,8 @@ The session id travels in the handshake, and only its route in the socket's path
 
 A host may keep a limit to its sessions alive at once. At it, the request for an id answers `503 {"error":"capacity_exceeded"}`, and a socket that would make a session — its first message after the handshake, under an id the host has no session of — is closed with code **4003**, after the handshake's answer and with no answer to that message. Neither is the page's fault: it asks for an id again, and connects again, later, as after any drop (waiting longer each time).
 
+A host may also limit what one client address takes: its sessions alive at once (past them, the same `4003`) and its requests for an id a minute (past them, `429 {"error":"too_many_requests"}` with `Retry-After`). Before the upgrade it may refuse (`403`) a socket from an `Origin` it does not know, or one that did not come over TLS, and a socket that sends no handshake in 10 s is closed with `1008`; the client reconnects as after any drop.
+
 A session has one connection. A new socket of the same id takes the session over, and the host closes the one it replaces with code **4004** — to a page that reconnected, a socket it had already given up; to another page with the same id (a browser that duplicates a tab copies what the tab kept), the news that it lost the session. That page sends nothing more, does not reconnect and does not reload (which would take the session back, and so on), and tells the user (the browser's alert, `{"id": -1, "args": ["This page was opened in another tab or window. Reload it to continue here."]}`; an application may supply its own text).
 
 ### A secure connection

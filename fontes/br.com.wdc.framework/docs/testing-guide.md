@@ -130,6 +130,8 @@ public class ProductImageProgressTest extends BasePresentationTest {
 
 A file the user chose is kept on the application with `app.keepClientFile(name, type, size, content)`; the presenter reads it as from any client.
 
+A form field is typed as a view types it, `scope.title.input("x")`: the field's reaction and the form's checks run in that turn, and the test reads the mark, `scope.title.error.get()` (the framework's `FieldPropTest` and `FormChecksTest` are the model).
+
 ### Making an action fail or wait
 
 `ActionIntercepts` (Store test code) puts a stand-in around the actions of one class; every other action runs as the environment runs it:
@@ -346,7 +348,7 @@ Rules:
 
 ## 6. Conformance of the remote protocol
 
-The remote protocol has fixtures any host or client runs to show it speaks version 2: JSON scripts of messages in [`br.com.wdc.framework.cube.remote/conformance`](../br.com.wdc.framework.cube.remote/conformance/README.md), `host/` for a host and `client/` for a client. The framework runs them on its host (`HostConformanceTest`, over a `ConformanceApplication`) and on every client bridge (TypeScript, Solid, Flutter, Java, TeaVM). An application that only uses the framework's bridges needs none of its own; a new client or host runs both folders.
+The remote protocol has fixtures any host or client runs to show it speaks version 3: JSON scripts of messages in [`br.com.wdc.framework.cube.remote/conformance`](../br.com.wdc.framework.cube.remote/conformance/README.md), `host/` for a host and `client/` for a client. The framework runs them on its host (`HostConformanceTest`, over a `ConformanceApplication`) and on every client bridge (TypeScript, Solid, Flutter, Java, TeaVM). An application that only uses the framework's bridges needs none of its own; a new client or host runs both folders.
 
 ---
 
@@ -403,5 +405,6 @@ Rules:
 - A view's logic goes in the pure component; the binding stays one line.
 - The test state is the generated `XxxState` type, never `any`.
 - A view's texts come from the catalog; the Store's React shell tests the generated texts and formats in `test/i18n.test.mjs` (`pnpm test`, Node's test runner).
+- A view's classes come from its module's sel; `test/selectors.test.mjs` checks that each Sass sheet and its sel name the same classes and that no source writes a class in a string.
 
 See also: [the hosting guide](hosting-guide.md) (what the test environment mirrors), [the security guide](security-guide.md#35-test-both-ways) (testing authorization both ways), [the `cube.test` README](../br.com.wdc.framework.cube.test/README.md).

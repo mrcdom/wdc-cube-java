@@ -172,6 +172,7 @@ public class ProductScope extends Scope {
 | `Prop<T>` | A value the view draws. `set` with a different value (by `equals`) requests the redraw. |
 | `ErrorProp<Message>` | The one error the screen shows: a code and a message, set with `error.set(code, message)`, removed with `clear()`. |
 | `Event`, `EventOf<T>` | An action a client fires: a code and the form data values it reads (`FormParam.asInt`, `asString`, `file`, ...). |
+| `FieldProp<T>` | What the user types: `field(FormParam.asString("street"), "")` goes with the next event, `liveField(code, ...)` at once; the view writes it with `send.street(value)`, and a field that shows what is wrong with it is a `MarkedField` (`markedField`, its mark `scope.street.error`). |
 
 Values a scope carries are equal by value: `ProductInfo` overrides `equals` and `hashCode`, so the same product loaded
 again is no change and does not travel. Presentation structures such as `ProductInfo` keep public fields.

@@ -24,7 +24,12 @@ graph TD
     root --> SignIn["LoginSecurityRestTest, LoginThrottleTest,<br/>PasswordMigrationTest, SessionsAcrossInstancesTest,<br/>SessionRenewalRestTest, AuthAddressLimitRestTest,<br/>RemoteViewFollowsTheUserTest<br/><small>SCRAM sign-in, limits, sessions in the database across instances, a remote view following its user</small>"]
     root --> Images["ProductImageUpdateTest, ProductImageTaskRestTest,<br/>ProductImageProgressTest, ProductImageChangesTest<br/><small>Product images: the update and its steps, in the process and over REST; changes told after the commit</small>"]
     root --> Generated["MessagesCatalogTest, DesignTokensTest<br/><small>The UI texts and the design tokens: catalogs and generated code in step</small>"]
+    root --> Sql["CollectionSliceSqlTest, CollectionCapTest,<br/>DefaultOrderingTest, OptionalFieldsTest,<br/>SignInStatementsTest<br/><small>The SQL the repositories send: slices, caps, orderings, the statements of a sign-in</small>"]
+    root --> Schema["SchemaMigrationTest, SeedOverConnectionTest,<br/>DatabaseResetTablesTest<br/><small>The schema's migrations and the seed</small>"]
     root --> Misc["ApiResponseHeadersTest, StoreConfigTest<br/><small>REST headers, the work directory</small>"]
+
+    root --> contract["contract/ — ActionContractProperties<br/><small>Local × REST agreement of the actions</small>"]
+    root --> util["util/ — bases and helpers<br/><small>ResetDatabaseRule, RestSession, Statements (counts the statements of a unit of work), MutableClock</small>"]
 
     root --> hostile["hostile/ — hostile input properties"]
     root --> fault["fault/ — fault injection properties<br/><small>FaultProxy, FaultyDataSource</small>"]
@@ -55,19 +60,19 @@ The repository tests follow an **Abstract → Concrete** hierarchy:
 
 Covered scenarios:
 
-- **Projections** (`ProjectionValues`) to verify that only the requested fields are returned
+- **Projections** (`PV`, by static import of `ProjectionValues.PV`) to verify that only the requested fields are returned
 - **Filter criteria** (`Criterion` operators by ID, by specific fields, by FK)
-- **Pagination** (`fetch(criteria, offset, limit)`, `fetchPage`) and **ordering** (the `OrderBy` entries, e.g.: `NEWEST_FIRST`, `NAME_A_TO_Z`)
+- **Pagination** (`fetch(criteria, offset, limit)`, `fetchPage`, which answers the last page for one past it, `fetchAndCount` in one statement) and **ordering** (the `OrderBy` entries, e.g.: `NEWEST_FIRST`, `NAME_A_TO_Z`)
 - **Edge cases**: nonexistent IDs, delete with no results, FK constraints
 
 Each test starts from a clean database with seed data (`ResetDatabaseRule` → `DBCreate` with reset), guaranteeing determinism.
 
 | Base class | Repository | Tests | Implementations |
 |---|---|---|---|
-| `AbstractUserRepositoryTest` | `UserRepository` | 28 | jOOQ |
-| `AbstractProductRepositoryTest` | `ProductRepository` + `fetchImage` | 38 | jOOQ |
-| `AbstractPurchaseRepositoryTest` | `PurchaseRepository` | 34 | jOOQ |
-| `AbstractPurchaseItemRepositoryTest` | `PurchaseItemRepository` | 26 | jOOQ |
+| `AbstractUserRepositoryTest` | `UserRepository` | 32 | jOOQ |
+| `AbstractProductRepositoryTest` | `ProductRepository` + `fetchImage` | 50 | jOOQ |
+| `AbstractPurchaseRepositoryTest` | `PurchaseRepository` | 44 | jOOQ |
+| `AbstractPurchaseItemRepositoryTest` | `PurchaseItemRepository` | 35 | jOOQ |
 
 ### Hostile input (`hostile/`)
 

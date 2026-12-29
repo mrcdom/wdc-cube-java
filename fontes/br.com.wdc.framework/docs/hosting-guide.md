@@ -27,7 +27,7 @@ The presenters and their scopes are the same everywhere. A host decides three th
 
 | Host | Presenters run in | Views drawn by | An action runs through | Between client and server |
 |---|---|---|---|---|
-| Remote host (React, Flutter, TeaVM shell, Codename One, SWT remote shell) | the server, one `StoreApplicationImpl` per browser tab | the client, from the scopes it receives | `LocalActionRunner`, in the server's process | WebSocket, the remote protocol (`/dispatcher/<appId>`) |
+| Remote host (React, Flutter, TeaVM shell, Codename One, SWT remote shell) | the server, one `StoreApplicationImpl` per browser tab | the client, from the scopes it receives | `LocalActionRunner`, in the server's process | WebSocket, the remote protocol (`/dispatcher/<route>`, the session id's part before the dot; the whole id goes in the handshake) |
 | Vaadin | the Vaadin server, one `StoreVaadinApplication` per UI | Vaadin components on the server | `LocalActionRunner`, in the Vaadin process | Vaadin's own push |
 | SWT desktop | the desktop process | SWT widgets | `LocalActionRunner`, in the desktop process | none: the process holds the database |
 | teavm.web | the browser, compiled to JavaScript | the DOM, in the browser | `HttpActionRunner`, over REST | HTTP, `/api` |

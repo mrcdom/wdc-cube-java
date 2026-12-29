@@ -63,7 +63,7 @@ graph TD
     java["java/.../shell/teavm/"]
     main["Main.java<br/><small>Entry point (registers view factories)</small>"]
     bridge["bridge/"]
-    arv["AbstractRemoteView.java<br/><small>VDom base (render/diff/useCallback, scope/submit/setFormField)</small>"]
+    arv["AbstractRemoteView.java<br/><small>VDom base (render/diff/useCallback, scope, the sink the generated emitters send through)</small>"]
     views["views/<br/><small>BrowserView · RootView · LoginView · HomeView · ProductsPanelView<br/>PurchasesPanelView · ProductView · CartView · CartItemView · ReceiptView<br/>dialog/: ConfirmView · AlertView (over DialogSharedView, drawn by RootView over the content)</small>"]
     scss["scss/<br/><small>app.scss (+ browser/_browser.scss)</small>"]
     jsSrc["js/<br/><small>crypto-compat.mjs (crypto fallback source), swc-elements.mjs (the Spectrum Web Components)</small>"]
@@ -205,7 +205,7 @@ graph TD
 
 ### Crypto fallback (plain HTTP)
 
-Each connection agrees on its own key with the host (remote protocol version 3: P-256 ECDH, HKDF-SHA256, AES-256-GCM; see the [bridge README](../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.teavm/README.md#protocol-version-2)). Over plain HTTP outside `localhost` the browser has no `crypto.subtle`, so `index.html` loads `js/crypto-compat.js`, which defines `wdcCryptoFallback` with the same primitives from @noble. The bundle is committed; the Maven build only copies it. To rebuild or check it (Node, from this module):
+Each connection agrees on its own key with the host (remote protocol version 3: P-256 ECDH, HKDF-SHA256, AES-256-GCM; see the [bridge README](../../../br.com.wdc.framework/br.com.wdc.framework.cube.remote/remote.bridge.teavm/README.md#protocol-version-3)). Over plain HTTP outside `localhost` the browser has no `crypto.subtle`, so `index.html` loads `js/crypto-compat.js`, which defines `wdcCryptoFallback` with the same primitives from @noble. The bundle is committed; the Maven build only copies it. To rebuild or check it (Node, from this module):
 
 ```bash
 pnpm install

@@ -39,9 +39,8 @@ lib/
       SlotView                      # View that renders the child the server assigned to the slot
 test/
   channel_crypto_test.dart          # Primitives: RFC 5869 HKDF vector, JDK interop vector, SPKI, GCM
-  conformance_test.dart             # Runs ../conformance/client/*.json over a fake WebSocket and a
-                                    # fake browser history (05, a page without Web Crypto, is
-                                    # skipped: the bridge's cryptography is pure Dart)
+  conformance_test.dart             # Runs every fixture of ../conformance/client/*.json over a fake
+                                    # WebSocket and a fake browser history
   channel_lifecycle_test.dart       # Secret fields, reconnection with a new key, close 4002/4004/4001,
                                     # the hold of a pending navigation (its time limit, a drop),
                                     # the alert's OK once stopped, the address without a history
@@ -101,10 +100,12 @@ class _LoginViewState extends BaseViewState<LoginView> {
   void _emitLogin() {
     setFormField('p.userName', userName);
     setSecretFormField('p.password', password); // ciphered when the request goes out
-    submit(1);
+    submit(1); // false while the connection is down: the event is refused (ADR 0121)
   }
 }
 ```
+
+This is the bridge's own surface. An application does not name codes or form data: it reads its scope through the state and sends through the emitter the view contract generates (`LoginState(scope)`, `LoginEmitter(this).onEnter(userName, password)`), and a form field's writer goes through `setField(name, value)`, which keeps the value in the form data and in the view's state of the scope.
 
 ## Requests
 

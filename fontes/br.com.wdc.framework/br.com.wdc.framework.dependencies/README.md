@@ -27,67 +27,29 @@ The versions themselves are in [`pom.xml`](pom.xml), the one place they are kept
 
 ### Internal (`io.github.mrcdom.wdc.java`)
 
-Every module of the framework, at the framework's version: `framework-commons`, `framework-domain`, `framework-persistence`, `framework-jooq`, `framework-migration`, `framework-api`, `framework-api-server`, `framework-auth`, `framework-cube`, `framework-cube-session`, `framework-cube-test`, `framework-codegen`, and the remote modules (`framework-cube-remote-backend`, `framework-cube-remote-backend-javalin`, `framework-cube-remote-bridge-java`, `framework-cube-remote-bridge-teavm`).
-
-----------|---------|
-| `junit` | 4.13.2 |
-| `slf4j-api` | 2.0.20 |
-| `jcl-over-slf4j` | 2.0.20 |
-| `jakarta.servlet-api` | 6.1.0 |
-| `jakarta.websocket-api` | 2.2.0 |
-| `jakarta.websocket-client-api` | 2.2.0 |
-| `logback-classic` | 1.6.10 |
-| `gson` | 2.15.0 |
-| `agroal-api` | 3.3 |
-| `agroal-pool` | 3.3 |
-| `agroal-narayana` | 3.3 |
-| `narayana-jta` | 7.3.4.Final |
-| `jboss-logging` | 3.6.3.Final |
-| `postgresql` | 42.7.15 |
-| `h2` | 2.6.260 |
-| `commons-lang3` | 3.22.0 |
-| `commons-text` | 1.15.0 |
-| `commons-codec` | 1.23.0 |
-| `commons-io` | 2.22.0 |
-| `jooq` | 3.21.10 |
-| `jakarta.xml.bind-api` | 4.0.6 |
-| `jooq-codegen` | 3.21.10 |
-| `jackson-databind` | 2.23.1 |
-| `jakarta.transaction-api` | 2.0.1 |
-
-### Internal (`io.github.mrcdom.wdc.java`)
-
-| Artifact | Version |
-|----------|---------|
-| `framework-commons` | 2.0.0 (the framework's) |
-| `framework-domain` | 2.0.0 (the framework's) |
-| `framework-persistence` | 2.0.0 (the framework's) |
-| `framework-jooq` | 2.0.0 (the framework's) |
-| `framework-cube` | 2.0.0 (the framework's) |
-| `framework-cube-remote-backend` | 2.0.0 (the framework's) |
-| `framework-cube-remote-backend-javalin` | 2.0.0 (the framework's) |
-| `framework-cube-remote-bridge-java` | 2.0.0 (the framework's) |
-| `framework-cube-remote-bridge-teavm` | 2.0.0 (the framework's) |
+Every module of the framework, at the framework's version: `framework-commons`, `framework-domain`, `framework-persistence`, `framework-jooq`, `framework-migration`, `framework-api`, `framework-api-processor`, `framework-api-server`, `framework-auth`, `framework-cube`, `framework-cube-session`, `framework-cube-test`, `framework-codegen`, and the remote modules (`framework-cube-remote-backend`, `framework-cube-remote-backend-javalin`, `framework-cube-remote-bridge-java`, `framework-cube-remote-bridge-teavm`).
 
 ---
 
 ## Managed Plugins
 
-- `maven-shade-plugin` 3.6.2
-- `maven-jar-plugin` 3.5.1
-- `maven-resources-plugin` 3.5.0
-- `maven-compiler-plugin` 3.16.0 (release = 21)
-- `maven-source-plugin` 3.4.0
-- `build-helper-maven-plugin` 3.8.0
-- `exec-maven-plugin` 3.7.0
-- `maven-surefire-plugin` 3.6.1
-- `maven-assembly-plugin` 3.8.0
-- `maven-antrun-plugin` 3.2.0
-- `maven-clean-plugin` 3.5.0
-- `maven-war-plugin` 3.5.1
-- `maven-ear-plugin` 3.4.0
-- `wildfly-maven-plugin` 6.2.0.Final
-- `proguard-maven-plugin` 2.7.0
+Their versions are in [`pom.xml`](pom.xml) too.
+
+- `maven-shade-plugin`
+- `maven-jar-plugin`
+- `maven-resources-plugin`
+- `maven-compiler-plugin` (release = 21)
+- `maven-source-plugin`
+- `build-helper-maven-plugin`
+- `exec-maven-plugin`
+- `maven-surefire-plugin`
+- `maven-assembly-plugin`
+- `maven-antrun-plugin`
+- `maven-clean-plugin`
+- `maven-war-plugin`
+- `maven-ear-plugin`
+- `wildfly-maven-plugin`
+- `proguard-maven-plugin`
 
 ## Usage
 

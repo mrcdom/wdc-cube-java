@@ -12,7 +12,7 @@
 2. [Terminology and Identifiers](#2-terminology-and-identifiers)
 3. [Session Identity — the `appId`](#3-session-identity--the-appid)
 4. [Server Cryptographic Material](#4-server-cryptographic-material)
-5. [Entry Modes (Session Bootstrap)](#5-entry-modes-session-bootstrap)
+5. [Obtaining the `appId` (`GET /api/session/init`)](#5-obtaining-the-appid-get-apisessioninit)
 6. [Security Handshake — the Connection Key (Protocol Version 3)](#6-security-handshake--the-connection-key-protocol-version-3)
 7. [WebSocket Channel — Lifecycle](#7-websocket-channel--lifecycle)
 8. [Message Format — Client → Server](#8-message-format--client--server)
@@ -253,7 +253,7 @@ Phases:
 
 1. **Bootstrap** — obtains the `appId` (§5).
 2. **Connecting** — opens the WebSocket.
-3. **Handshake** — sends its key, waits for the server's, derives the connection key (§6). Requests made meanwhile wait.
+3. **Handshake** — sends its key, waits for the server's, derives the connection key (§6). On the first connection, requests made meanwhile wait; after a drop, a view's events are refused until the answer (§15.4).
 4. **Connected** — sends its first message at once (the requests that waited from the first not answered, or a keep-alive), with the bootstrap `storage`; receives the push; operates.
 5. **Reconnecting** — on a drop, applies backoff and reconnects (§15).
 
@@ -466,7 +466,9 @@ A scope is the view state a presenter publishes for its view; it travels as a JS
 - Actions (`Action`, `ActionOf`, `ActionOf2`, `ActionOf3`) do not appear on the wire: the client fires them by event code.
 - Top-level strings are included **only if they are not empty/blank** (blank strings are omitted at this level).
 - Numeric fields are always included.
-- Dates are serialized in **ISO-8601**: date (`YYYY-MM-DD`), time (`HH:MM:SS[.sss]`), or date-time with an offset in **UTC**, depending on the type.
+- A day, a moment and a time are one **ISO-8601** text each, the seconds always written (`IsoText`): `2026-12-29`, `2026-12-29T09:30:00`, `09:30:00`; the fraction only when it is not zero, and a moment with an offset carries it (`Z` for UTC). The generated contract types them (`IsoDate`, `IsoDateTime`, `IsoTime`).
+- An enum is its constant's name (`"ERROR"`); the generated contract types it by its constants.
+- A marked field's mark goes beside it as a prop of its own, `"<name>Error"` (a `Message`), absent when there is none.
 - Nested values (inside objects and arrays): objects → JSON object; lists → JSON array; scalars → direct values; nested strings are **not** filtered for emptiness.
 - Fields marked as non-serializable or derived/transient do **not** appear on the wire.
 
@@ -675,7 +677,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 - WebSocket path `/dispatcher/{route}`, the route being `part1` of the `appId`, and (optional) `wdc` subprotocol.
 - Message fields in both directions (§8, §9), including `"#"` in the scope and `"<vsid>:<eventCode>"` in `event`, parsed on the **last** `:`.
 - Whole scopes and patches (§11.1): `"~": true` marks a patch, merged field by field, `null` removing the field.
-- Reserved event codes (`-1`, `-2`, `1`, `2`) and close codes (`1011`, `4001`, `4002`, `4003`, `4004`).
+- Reserved event codes (`-1`, `-2`, `1`, `2`) and close codes (`1008`, `1011`, `4001`, `4002`, `4003`, `4004`).
 - Three storage scopes (`session`, `persistent`, `persistent-secure`), with in-transit encryption for **all** of them and `secure` as an at-rest hint.
 - URL fragment signature (`sign`) — the client must **never** try to navigate to unsigned paths; it only echoes the `p.path` it received.
 
@@ -689,7 +691,7 @@ This protocol was designed for multiple client platforms: **web browser, desktop
 - **Desktop/mobile:** use the platform's secret vault for `persistent-secure`; persist `appId`/request counter for transparent reconnection.
 
 **Known pitfalls:**
-- Nothing but the handshake may go out before the handshake answer: not a keep-alive, not a request. Queue them.
+- Nothing but the handshake may go out before the handshake answer: not a keep-alive, not a request. On the first connection they wait for it; after a drop a view's events are refused instead (§15.4, ADR 0121).
 - The first message on a connection is the handshake answer: one that is not (no `serverKey`, another `protocol`, no `requestId`) closes the connection, and the client connects again.
 - The ECDH shared secret is the raw 32-byte x-coordinate (what Web Crypto's `deriveBits(…, 256)` and JCA's `KeyAgreement` give), not a hash of it.
 - The HKDF salt is the full `appId`, both parts and the dot, as UTF-8.

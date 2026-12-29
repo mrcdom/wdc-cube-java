@@ -74,7 +74,7 @@ graph LR
 | Module | External dependencies | Responsibility |
 |--------|-----------------------|-----------------|
 | `domain` | framework.commons, framework.domain, Commons IO | Models, interfaces, criteria, roles |
-| `persistence.impl` | jOOQ, H2, Gson, framework.jooq | SQL implementation of the repositories |
+| `persistence.impl` | jOOQ, Gson, jsoup, framework.jooq, framework.auth (the H2 and PostgreSQL drivers optional) | SQL implementation of the repositories |
 | `api` | framework.api (swagger annotations) | The actions the presenters call: requests, answers, codecs, errors; compiles to TeaVM |
 | `api.impl` | framework.api.server, domain | Runs each action on the server: who may take it, what it reaches |
 
@@ -109,7 +109,7 @@ This rules out, at compile time, a `between` on a field with no useful ordering:
 
 **`containing` and `startingWith` take the text literally**: a `%` or `_` in it is searched for, not taken as a wildcard (`TextCriterion.escape`; the translation declares the escape, `ESCAPE '\'`). `like` and `ilike` take a pattern, wildcards included; one that ends in an escape left alone, which escapes nothing, is refused (400) — PostgreSQL would fail on it and H2 match nothing.
 
-**A folded request ignores accents and case** on both sides: `containingFolded("sao")` finds "São Paulo" and "SAO". The rule is `Words.fold` of `framework-commons`, one rule for the database, the actions and the presentations ([ADR 0129](adr/0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md)) (decomposed, marks removed, ß → ss, æ → ae, ø → o, ł → l and a few more, lower case), and the database runs the same one, `wdc_fold`, which a migration step makes (`FoldedText.migration(dsl)`: SQL on PostgreSQL, an alias to the Java rule on H2). On PostgreSQL, `FoldedText.foldIndex(dsl, index, table, column)` makes a trigram index over `wdc_fold(column)`, which a `LIKE '%…%'` uses. `matchingWords("sao paul")` asks every word at the start of a word of the column, through `wdc_words` (with `FoldedText.wordsIndex` on PostgreSQL).
+**A folded request ignores accents and case** on both sides: `containingFolded("sao")` finds "São Paulo" and "SAO". The rule is `Words.fold` of `framework-commons`, one rule for the database, the actions and the presentations ([ADR 0129](adr/0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md)) (decomposed, marks removed, ß → ss, æ → ae, ø → o, ł → l and a few more, lower case); where the JVM's `Normalizer` is, a JVM host installs it, `Words.useDecomposer(NormalizerDecomposer.INSTANCE)` (the backend, Vaadin, SWT), and elsewhere, in TeaVM, a table generated from it gives the same text), and the database runs the same one, `wdc_fold`, which a migration step makes (`FoldedText.migration(dsl)`: SQL on PostgreSQL, an alias to the Java rule on H2). On PostgreSQL, `FoldedText.foldIndex(dsl, index, table, column)` makes a trigram index over `wdc_fold(column)`, which a `LIKE '%…%'` uses. `matchingWords("sao paul")` asks every word at the start of a word of the column, through `wdc_words` (with `FoldedText.wordsIndex` on PostgreSQL).
 
 **Successive requests accumulate, and by default they hold together (`AND`).** That is what makes `ge(start)` followed by `le(end)` — as they come from two screen fields — mean a range, and `ne(1)` with `ne(2)` exclude both. Were `OR` the default, these cases would return almost the whole table with nothing pointing to the error. An alternative is requested with `or()`, and the disjunction applies **within** the field; across fields it is always `AND`:
 
@@ -136,7 +136,7 @@ Each entity's `ApplyConditions` translates the groups with the same `apply`, thr
 
 **A null value adds no request**, instead of erasing the previous ones — this preserves the habit of building a filter from a screen, where empty means "do not filter by this". To erase, `clear()`; to compare against null, `isNull()`. The `withXxx(value)` shortcuts are `withXxx(xxx -> xxx.eq(value))`.
 
-**An empty set in `in` matches no row**: a search finds nothing, a count is 0 and a delete deletes nothing. A list of ids that came out empty (no item selected, nothing left to process) is a filter by none, never a filter by all; only `null` leaves the field out. Read the other way round, `delete(criteria.productId().in(selected))` with nothing selected would wipe the table.
+**An empty set in `in` matches no row**: a search finds nothing, a count is 0 and a delete deletes nothing. A list of ids that came out empty (no item selected, nothing left to process) is a filter by none, never a filter by all; only `null` leaves the field out. Read the other way round, `delete(new ProductCriteria().withProductId(productId -> productId.in(selected)))` with nothing selected would wipe the table.
 
 The translation to jOOQ is written **once**, in `CriterionTranslator`. What remains for each entity is to say which column corresponds to each field and, when the domain type differs from the column type, how to convert the value:
 
@@ -151,7 +151,7 @@ return CriterionTranslator.and(Arrays.asList(
 
 A field that is not a column of the table — `PurchaseCriteria.productId`, which lives in the items — comes out as `EXISTS`, but the inner condition also comes from the translator, so `in`, `between` and the disjunction work there the same way.
 
-> **Careful when migrating:** `criteria.productId()` is never `null` — the field always exists, whether set or not. Testing `criteria.productId() == null` compiles and is always false. What decides is `hasProductId()`. That is how two `delete` guards — the ones that prevent wiping the whole table — silently stopped working during the migration, without the compiler saying a thing.
+> **Careful:** `criteria.productId()` is never `null` — the field always exists, whether set or not. Testing `criteria.productId() == null` compiles and is always false. What decides is `hasProductId()`: a `delete` guard written with `== null` never stops a delete of the whole table, and the compiler says nothing.
 
 **Criteria do not travel**: a client asks through an action, and the action's implementation makes the criteria on the server from its request ([ADR 0109](adr/0109-entities-and-criteria-have-no-codec.md)).
 
@@ -406,8 +406,8 @@ An uncommon and very powerful feature: the caller controls which fields are load
 ```java
 // I only need id and name — no price, description or image
 var projection = new Product()
-        .withId(0L)
-        .withName("");
+        .withId(PV.i64)
+        .withName(PV.str);        // import static ...ProjectionValues.PV
 
 var product = ProductRepository.BEAN.get().fetchById(42L, projection);
 // Generated SQL: SELECT JSON_OBJECT('id', p.ID, 'name', p.NAME) FROM EN_PRODUCT p WHERE p.ID = 42
@@ -605,7 +605,7 @@ graph TD
         AuthSvc["AuthenticationService.BEAN"]
     end
 
-    subgraph Persistence["persistence — Implementations"]
+    subgraph Persistence["framework-auth — sign-in and sessions (server)"]
         AuthImpl["AuthenticationServiceImpl<br/><small>SCRAM-SHA-256 + JWT</small>"]
         AccessCtx["AccessContext<br/><small>Concrete SecurityContext: the session, its user and roles</small>"]
     end
@@ -721,7 +721,7 @@ public final class PurchaseCreate implements ApiAction<PurchaseCreate.Outcome> {
 }
 ```
 
-The contract checks itself (`validate()`: the route's variables are its path parameters, a `GET` has no body, no error is declared twice), and a field the request needs and does not carry is refused by it or by its codec (`Codecs.required`) with `api.INVALID_INPUT`. Requests and answers are records with `JsonCodec`s written by hand, not read by reflection, so the contract compiles to the browser with TeaVM. Every action is listed in `StoreApi.ALL`.
+The contract checks itself (`validate()`: the route's variables are its path parameters, a `GET` has no body, no error is declared twice), and a field the request needs and does not carry is refused by it or by its codec (`Codecs.required`) with `api.INVALID_INPUT`. Requests and answers are `@JsonRecord` records whose `JsonCodec` is generated at compile time from their components (ADR 0134), never read by reflection, so the contract compiles to the browser with TeaVM. Every action is listed in `StoreApi.ALL`.
 
 - **On the server** (the backend, Vaadin, SWT, the remote views): `StoreApiImpls.start(...)` builds the `ApiRegistry` with one implementation per contract (`XxxImpl implements ApiCall<Xxx, Body>`, in `br.com.wdc.store.api.impl`, registered by its constructor and made for each call) and starts it with `requireExactly(StoreApi.ALL)`, which refuses an action without an implementation, an implementation not declared, an unsound contract, and two contracts with the same method and route. A presenter there runs its actions through `StoreApiImpls.actions(session)`, a `LocalActionRunner`: it writes the request from the contract, as over the network, and runs the implementation in the process, with the session's user resolved for that call. It gets the same `Outcome` and never leaves the process.
 - **In the browser** (teavm.web): the application's runner is an `HttpActionRunner` over the browser's transport (the remote SWT shell reads the product images the same way, with `JdkApiTransport`). Its transport sends the access token on an action that is not public, renews it once when the server refuses it as expired, and sends `X-Client-Id` on every call and `X-Request-Id` on a write. The backend publishes the actions under `/api` (`JavalinApiRoutes` → `ApiDispatcher`), which reads the action back from the request with the same contract and runs the same implementation.
