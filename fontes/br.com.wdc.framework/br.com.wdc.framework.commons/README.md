@@ -14,7 +14,7 @@ Utility library shared by all the other framework modules and by the WDC Store a
 | `function` | Functional interfaces with exceptions: `ThrowingConsumer`, `ThrowingFunction`, `ThrowingRunnable`, `ThrowingSupplier` |
 | `gson` | JSON serialization/deserialization utilities (Gson) |
 | `http` | `HttpTransport` — HTTP transport abstraction |
-| `lang` | `CoerceUtils` — coercive conversion of primitive types |
+| `lang` | `CoerceUtils` — coercive conversion of primitive types; `Coded`, `SortTerm`, `Spaces`; `Words` — the folding of text and its words, one rule for the database, the actions and the presentations (`fold`, `split`, `matches`, `matchesText`), its marks taken off by a table made from the `Normalizer` or, installed by a JVM host, the `Normalizer` itself (ADR 0129) |
 | `log` | Cross-platform logging facade (`Log`, `JulLogFactory`, `Slf4jLogFactory`) |
 | `security` | `ChannelCrypto` — the remote channel's primitives: ECDH P-256, HKDF-SHA256, AES-256-GCM, HMAC-SHA256 |
 | `serialization` | Extensible binary serialization: `Externalizable`, `EntityGraph`, `ExtensibleObjectInput/Output`, `JsonStream*`, `MapOrList*`, `KeyedEntity`, `SerializationToken` |

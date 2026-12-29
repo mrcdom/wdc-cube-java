@@ -1,7 +1,7 @@
 # 0111. Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand
 
 - **Date:** 2026-12-27
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0129](0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md)
 
 ## Context
 

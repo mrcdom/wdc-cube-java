@@ -17,6 +17,8 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.lang.Words;
+import br.com.wdc.framework.domain.criteria.NormalizerDecomposer;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
 import br.com.wdc.framework.commons.util.Defer;
@@ -197,6 +199,8 @@ public class StoreSwtMain {
                 task.run();
             }
         });
+        // the folding of text takes the marks off with the JVM's Normalizer (a presentation's search, the criteria)
+        Words.useDecomposer(NormalizerDecomposer.INSTANCE);
         ScheduledExecutor.BEAN.set(scheduler);
         cleanUp.push(() -> ScheduledExecutor.BEAN.set(null));
 
