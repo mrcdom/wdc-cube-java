@@ -96,11 +96,14 @@ Each filterable field of an `XxxCriteria` is a `Criterion`, and the field's type
 | `TextCriterion` | `like` `ilike` `containing` `startingWith`, folded: `flike` `containingFolded` `startingWithFolded`, and `matchingWords` | text |
 
 ```java
-var criteria = new ProductCriteria();
-criteria.productId().in(1L, 2L, 3L);
+new ProductCriteria()
+        .withProductId(productId -> productId.in(1L, 2L, 3L));
 
-new UserCriteria().userName().startingWith("adm");
+new UserCriteria()
+        .withUserName(userName -> userName.startingWith("adm"));
 ```
+
+**Every field of a fluent declaration is set by its `withXxx`** ([ADR 0136](adr/0136-every-field-of-a-criteria-is-set-by-its-with.md)). Beside its value's shortcut, `withXxx(value)`, each field has a `withXxx(condition)` that runs a condition on the field and answers the criteria, one condition per call; its body is `Criteria.with(this, field, condition)`. A test with no value reads as a method reference, `withNote(Criterion::isNull)`. The getters stay, for the repositories to read the fields.
 
 This rules out, at compile time, a `between` on a field with no useful ordering: whoever declares the field knows the column type and picks the class.
 
@@ -111,9 +114,12 @@ This rules out, at compile time, a `between` on a field with no useful ordering:
 **Successive requests accumulate, and by default they hold together (`AND`).** That is what makes `ge(start)` followed by `le(end)` — as they come from two screen fields — mean a range, and `ne(1)` with `ne(2)` exclude both. Were `OR` the default, these cases would return almost the whole table with nothing pointing to the error. An alternative is requested with `or()`, and the disjunction applies **within** the field; across fields it is always `AND`:
 
 ```java
-criteria.userName().or().eq("admin");
-criteria.userName().eq("jdoe");       // (userName = 'admin' OR userName = 'jdoe')
+new UserCriteria()
+        .withUserName(userName -> userName.or().eq("admin"))
+        .withUserName(userName -> userName.eq("jdoe"));   // (userName = 'admin' OR userName = 'jdoe')
 ```
+
+`or()` and `and()` answer the criterion's own class, so the condition goes on with its operators; an application's subclass of `Criterion` overrides both with its own return type, as `ComparableCriterion` and `TextCriterion` do.
 
 On the server, a disjunction **across** fields goes in **alternative groups**: each group is a criteria of the same entity, its fields in `AND`, and the criteria requires its own fields and at least one group. A group may have groups of its own; a group with no field matches every row.
 
@@ -122,12 +128,13 @@ new UserCriteria()
         .withAnyOf(
                 new UserCriteria()
                         .withUserName("admin"),
-                new UserCriteria().name().containing("Roe"));   // userName = 'admin' OR name LIKE '%Roe%'
+                new UserCriteria()
+                        .withName(name -> name.containing("Roe")));   // userName = 'admin' OR name LIKE '%Roe%'
 ```
 
 Each entity's `ApplyConditions` translates the groups with the same `apply`, through `CriterionTranslator.anyOf`; server code uses them to restrict rows by several scopes. **They are for server code**: criteria do not travel, so no client can send any tree of `OR`s over any columns. A search of one term in several columns is a criteria field of its own, which the repository translates with `CriterionTranslator.translateAny(columns, criterion)` — a provisioned disjunction, like the orderings ([Securing an Application → Criteria](../fontes/br.com.wdc.framework/docs/security-guide.md#4-criteria-alternative-groups-and-searches)).
 
-**A null value adds no request**, instead of erasing the previous ones — this preserves the habit of building a filter from a screen, where empty means "do not filter by this". To erase, `clear()`; to compare against null, `isNull()`. The `withXxx(value)` shortcuts exist too, and are `xxx().eq(value)`.
+**A null value adds no request**, instead of erasing the previous ones — this preserves the habit of building a filter from a screen, where empty means "do not filter by this". To erase, `clear()`; to compare against null, `isNull()`. The `withXxx(value)` shortcuts are `withXxx(xxx -> xxx.eq(value))`.
 
 **An empty set in `in` matches no row**: a search finds nothing, a count is 0 and a delete deletes nothing. A list of ids that came out empty (no item selected, nothing left to process) is a filter by none, never a filter by all; only `null` leaves the field out. Read the other way round, `delete(criteria.productId().in(selected))` with nothing selected would wipe the table.
 

@@ -43,7 +43,8 @@ public class UserRepositoryTest extends AbstractUserRepositoryTest {
 				.withAnyOf(
 						new UserCriteria()
 								.withUserName("admin"),
-						new UserCriteria().name().containing("Roe"));
+						new UserCriteria()
+								.withName(name -> name.containing("Roe")));
 
 		var logins = repo().fetch(criteria).stream().map(User::userName).sorted().toList();
 
@@ -52,7 +53,8 @@ public class UserRepositoryTest extends AbstractUserRepositoryTest {
 
 	@Test
 	public void anyOf_holdsBesidesTheOuterFields() {
-		var criteria = new UserCriteria().roles().eq("CUSTOMER")
+		var criteria = new UserCriteria()
+				.withRoles(roles -> roles.eq("CUSTOMER"))
 				.withAnyOf(
 						new UserCriteria()
 								.withUserName("jdoe"),
@@ -80,7 +82,8 @@ public class UserRepositoryTest extends AbstractUserRepositoryTest {
 	@Test
 	public void anyOf_groupsNest() {
 		// CUSTOMER and (jdoe or jroe), or admin
-		var customers = new UserCriteria().roles().eq("CUSTOMER")
+		var customers = new UserCriteria()
+				.withRoles(roles -> roles.eq("CUSTOMER"))
 				.withAnyOf(
 						new UserCriteria()
 								.withUserName("jdoe"),
@@ -102,7 +105,8 @@ public class UserRepositoryTest extends AbstractUserRepositoryTest {
 				.withAnyOf(
 						new UserCriteria()
 								.withUserName("nobody"),
-						new UserCriteria().name().containing("Nobody"));
+						new UserCriteria()
+								.withName(name -> name.containing("Nobody")));
 
 		assertTrue(repo().fetch(criteria).isEmpty());
 	}

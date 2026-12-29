@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import br.com.wdc.framework.domain.criteria.ComparableCriterion;
 import br.com.wdc.framework.domain.criteria.Criteria;
@@ -52,6 +53,11 @@ public class PurchaseCriteria implements Criteria {
         return value == null ? this : purchaseId().eq(value);
     }
 
+    /** A condition on {@code purchaseId}; two conditions are two calls. */
+    public PurchaseCriteria withPurchaseId(Consumer<ComparableCriterion<PurchaseCriteria, Long>> condition) {
+        return Criteria.with(this, purchaseId, condition);
+    }
+
     private final ComparableCriterion<PurchaseCriteria, Long> userId = new ComparableCriterion<>(this, "userId");
 
     public ComparableCriterion<PurchaseCriteria, Long> userId() {
@@ -66,6 +72,11 @@ public class PurchaseCriteria implements Criteria {
     /** Shortcut for {@code userId().eq(value)}; {@code null} does not filter. */
     public PurchaseCriteria withUserId(Long value) {
         return value == null ? this : userId().eq(value);
+    }
+
+    /** A condition on {@code userId}; two conditions are two calls. */
+    public PurchaseCriteria withUserId(Consumer<ComparableCriterion<PurchaseCriteria, Long>> condition) {
+        return Criteria.with(this, userId, condition);
     }
 
     /** The column stores no time zone: the value is converted to {@code LocalDateTime} before the comparison. */
@@ -85,6 +96,11 @@ public class PurchaseCriteria implements Criteria {
         return value == null ? this : buyDate().eq(value);
     }
 
+    /** A condition on {@code buyDate}; two conditions are two calls. */
+    public PurchaseCriteria withBuyDate(Consumer<ComparableCriterion<PurchaseCriteria, OffsetDateTime>> condition) {
+        return Criteria.with(this, buyDate, condition);
+    }
+
     /** Purchases that contain the product — resolved by {@code EXISTS} over the items. */
     private final ComparableCriterion<PurchaseCriteria, Long> productId = new ComparableCriterion<>(this, "productId");
 
@@ -100,6 +116,11 @@ public class PurchaseCriteria implements Criteria {
     /** Shortcut for {@code productId().eq(value)}; {@code null} does not filter. */
     public PurchaseCriteria withProductId(Long value) {
         return value == null ? this : productId().eq(value);
+    }
+
+    /** A condition on {@code productId}; two conditions are two calls. */
+    public PurchaseCriteria withProductId(Consumer<ComparableCriterion<PurchaseCriteria, Long>> condition) {
+        return Criteria.with(this, productId, condition);
     }
 
     @Override

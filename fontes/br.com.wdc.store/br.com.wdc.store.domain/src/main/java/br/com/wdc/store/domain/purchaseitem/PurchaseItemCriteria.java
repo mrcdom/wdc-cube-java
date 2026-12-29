@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import br.com.wdc.framework.domain.criteria.ComparableCriterion;
 import br.com.wdc.framework.domain.criteria.Criteria;
@@ -50,6 +51,12 @@ public class PurchaseItemCriteria implements Criteria {
         return value == null ? this : purchaseItemId().eq(value);
     }
 
+    /** A condition on {@code purchaseItemId}; two conditions are two calls. */
+    public PurchaseItemCriteria withPurchaseItemId(
+            Consumer<ComparableCriterion<PurchaseItemCriteria, Long>> condition) {
+        return Criteria.with(this, purchaseItemId, condition);
+    }
+
     private final ComparableCriterion<PurchaseItemCriteria, Long> purchaseId = new ComparableCriterion<>(this, "purchaseId");
 
     public ComparableCriterion<PurchaseItemCriteria, Long> purchaseId() {
@@ -64,6 +71,11 @@ public class PurchaseItemCriteria implements Criteria {
     /** Shortcut for {@code purchaseId().eq(value)}; {@code null} does not filter. */
     public PurchaseItemCriteria withPurchaseId(Long value) {
         return value == null ? this : purchaseId().eq(value);
+    }
+
+    /** A condition on {@code purchaseId}; two conditions are two calls. */
+    public PurchaseItemCriteria withPurchaseId(Consumer<ComparableCriterion<PurchaseItemCriteria, Long>> condition) {
+        return Criteria.with(this, purchaseId, condition);
     }
 
     private final ComparableCriterion<PurchaseItemCriteria, Long> productId = new ComparableCriterion<>(this, "productId");
@@ -82,6 +94,11 @@ public class PurchaseItemCriteria implements Criteria {
         return value == null ? this : productId().eq(value);
     }
 
+    /** A condition on {@code productId}; two conditions are two calls. */
+    public PurchaseItemCriteria withProductId(Consumer<ComparableCriterion<PurchaseItemCriteria, Long>> condition) {
+        return Criteria.with(this, productId, condition);
+    }
+
     private final ComparableCriterion<PurchaseItemCriteria, Integer> amount = new ComparableCriterion<>(this, "amount");
 
     public ComparableCriterion<PurchaseItemCriteria, Integer> amount() {
@@ -96,6 +113,11 @@ public class PurchaseItemCriteria implements Criteria {
     /** Shortcut for {@code amount().eq(value)}; {@code null} does not filter. */
     public PurchaseItemCriteria withAmount(Integer value) {
         return value == null ? this : amount().eq(value);
+    }
+
+    /** A condition on {@code amount}; two conditions are two calls. */
+    public PurchaseItemCriteria withAmount(Consumer<ComparableCriterion<PurchaseItemCriteria, Integer>> condition) {
+        return Criteria.with(this, amount, condition);
     }
 
     /** The value is converted to {@code BigDecimal} before it reaches the column. */
@@ -115,6 +137,11 @@ public class PurchaseItemCriteria implements Criteria {
         return value == null ? this : price().eq(value);
     }
 
+    /** A condition on {@code price}; two conditions are two calls. */
+    public PurchaseItemCriteria withPrice(Consumer<ComparableCriterion<PurchaseItemCriteria, Double>> condition) {
+        return Criteria.with(this, price, condition);
+    }
+
     /** Items of the user's purchases — resolved by {@code EXISTS} over the purchase. */
     private final ComparableCriterion<PurchaseItemCriteria, Long> userId = new ComparableCriterion<>(this, "userId");
 
@@ -130,6 +157,11 @@ public class PurchaseItemCriteria implements Criteria {
     /** Shortcut for {@code userId().eq(value)}; {@code null} does not filter. */
     public PurchaseItemCriteria withUserId(Long value) {
         return value == null ? this : userId().eq(value);
+    }
+
+    /** A condition on {@code userId}; two conditions are two calls. */
+    public PurchaseItemCriteria withUserId(Consumer<ComparableCriterion<PurchaseItemCriteria, Long>> condition) {
+        return Criteria.with(this, userId, condition);
     }
 
     @Override

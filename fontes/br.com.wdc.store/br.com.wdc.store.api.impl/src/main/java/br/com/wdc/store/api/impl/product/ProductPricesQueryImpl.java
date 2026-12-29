@@ -44,8 +44,8 @@ public final class ProductPricesQueryImpl implements ApiImpl<ProductPricesQuery,
         var criteria = new ProductCriteria()
                 .withProjection(new Product()
                         .withId(PV.i64)
-                        .withPrice(PV.f64));
-        criteria.productId().in(List.copyOf(ids));
+                        .withPrice(PV.f64))
+                .withProductId(productId -> productId.in(List.copyOf(ids)));
         for (var product : ProductRepository.BEAN.get().fetch(criteria, 0, ids.size())) {
             if (product.id() != null && product.price() != null) {
                 prices.add(new ProductPrice(product.id(), product.price()));
