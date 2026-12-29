@@ -356,6 +356,12 @@ public class StoreSwtRemoteApp implements SwtApp, RemoteViewContext {
 				send(code, form);
 			}
 
+			/** Kept by the client, in this view's form, for the next event. */
+			@Override
+			public void keep(Map<String, Object> form) {
+				form.forEach((name, value) -> hostClient.setFormField(vsid, name, value));
+			}
+
 			/** The text, ciphered with the key of the socket its request goes on. */
 			@Override
 			public Object secret(String clearText) {

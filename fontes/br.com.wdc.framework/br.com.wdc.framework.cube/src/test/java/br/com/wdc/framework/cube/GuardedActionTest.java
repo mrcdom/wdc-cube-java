@@ -91,8 +91,7 @@ public class GuardedActionTest {
         public final EventOf3<Long, Integer, String> onNote = eventOf3(5, FormParam.asLong("p.id"),
                 FormParam.asInt("p.qty"), FormParam.asString("p.note"));
 
-        @FormField
-        public final Prop<String> name = prop();
+        public final FieldProp<String> name = field(FormParam.asString("name"), null);
     }
 
     /** Deciphers by reversing the text: the store's remote host deciphers with the key of the connection. */
@@ -106,7 +105,6 @@ public class GuardedActionTest {
     static class RemotePresenter extends AbstractCubePresenter<RecordingApp, FormScope> {
 
         final List<String> calls = new ArrayList<>();
-        String synced;
 
         RemotePresenter(RecordingApp app) {
             super(app, new FormScope());
@@ -115,7 +113,6 @@ public class GuardedActionTest {
             scope.onModify.bind((id, qty) -> calls.add("modify " + id + "=" + qty));
             scope.onSecret.bind(v -> calls.add("secret " + v));
             scope.onNote.bind((id, qty, note) -> calls.add("note " + id + "=" + qty + " " + note));
-            scope.onSync(formData -> synced = String.valueOf(formData.get("name")));
         }
 
     }
@@ -134,8 +131,8 @@ public class GuardedActionTest {
         scope.sync(Map.of("name", "admin"));
 
         assertEquals(List.of("buy", "remove 7", "modify 7=2", "secret abc", "note 7=3 gift"), p.calls);
-        assertEquals("admin", p.synced);
-        assertEquals("Fired by code, the actions are still guarded", 5, app.historyUpdates);
+        assertEquals("admin", scope.name.get());
+        assertEquals("Fired by code, the actions are still guarded", 6, app.historyUpdates);
     }
 
     @Test

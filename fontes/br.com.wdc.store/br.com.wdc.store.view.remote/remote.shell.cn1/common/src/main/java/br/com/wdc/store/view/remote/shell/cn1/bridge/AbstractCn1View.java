@@ -50,6 +50,11 @@ public abstract class AbstractCn1View {
         }
 
         @Override
+        public void keep(Map<String, Object> form) {
+            session.keep(vsid, form);
+        }
+
+        @Override
         public Object secret(String clearText) {
             return new SecretValue(clearText);
         }

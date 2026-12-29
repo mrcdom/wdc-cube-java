@@ -159,6 +159,12 @@ public abstract class AbstractRemoteView implements RemoteView {
             ScopeCoordinator.INSTANCE.submitSilent(vsid, code);
         }
 
+        /** Kept by the coordinator, with this view's form, for the page's next event. */
+        @Override
+        public void keep(Map<String, Object> form) {
+            putForm(form);
+        }
+
         private void putForm(Map<String, Object> form) {
             for (var entry : form.entrySet()) {
                 ScopeCoordinator.INSTANCE.setFormField(vsid, entry.getKey(), entry.getValue());

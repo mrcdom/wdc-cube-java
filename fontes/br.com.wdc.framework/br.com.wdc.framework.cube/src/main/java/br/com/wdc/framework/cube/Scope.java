@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Consumer;
 
 /**
  * The state of a piece of screen: what is drawn. Observed fields are {@link Prop}s made with {@link #prop}; actions are
@@ -63,7 +62,8 @@ public abstract class Scope {
     /** The actions a remote client fires on this scope, by event code, in the order the scope declares them. */
     private final Map<Integer, ScopeEvent> events = new LinkedHashMap<>();
 
-    private Consumer<Map<String, Object>> syncScope;
+    /** The form's fields ({@link FieldProp}), in the order the scope declares them. */
+    private final List<FieldProp<?>> fields = new ArrayList<>();
 
     /**
      * The name of {@code prop}'s field in this scope's class, for a message: {@code "CartScope.rows"}. Where the field
@@ -128,6 +128,40 @@ public abstract class Scope {
      */
     protected final <T> Prop<T> keptProp(T initial) {
         return new Prop<>(this, initial, true);
+    }
+
+    /**
+     * A field of the form that goes with the page's next event ({@link FieldProp}):
+     * {@code public final FieldProp<String> street = field(FormParam.asString("p.street"), "");}. The view keeps what the
+     * user types and it goes in the next event's form data, with no message of its own: for what matters only when
+     * the form is used (a save).
+     */
+    protected final <T> FieldProp<T> field(FormParam<T> param, T initial) {
+        return addField(new FieldProp<>(this, 0, param, initial, false));
+    }
+
+    /**
+     * A field of the form that goes at once ({@link FieldProp}), as an event its view fires without the user, with
+     * {@code code} and the value: {@code public final FieldProp<String> cep = liveField(5, FormParam.asString("p.cep"), "");}.
+     * For what the presenter follows as it is typed (a lookup, a total, a Save to enable).
+     */
+    protected final <T> FieldProp<T> liveField(int code, FormParam<T> param, T initial) {
+        return addField(new FieldProp<>(this, code, param, initial, true));
+    }
+
+    private <T> FieldProp<T> addField(FieldProp<T> field) {
+        this.fields.add(field);
+        return field;
+    }
+
+    /** The event a live field goes as, declared as any other. */
+    final <E extends ScopeEvent> E declareField(E event) {
+        return declare(event);
+    }
+
+    /** The form's fields, in the order the scope declares them. */
+    public final List<FieldProp<?>> fields() {
+        return Collections.unmodifiableList(fields);
     }
 
     /** Who is told when a prop changes: what draws this scope. {@code null} tells no one. */
@@ -240,11 +274,6 @@ public abstract class Scope {
         return Collections.unmodifiableCollection(events.values());
     }
 
-    /** What a remote client syncs into this scope before its events (a typed field, for instance). */
-    public final void onSync(Consumer<Map<String, Object>> syncScope) {
-        this.syncScope = syncScope;
-    }
-
     /** A prop made for this scope: a scope it starts with belongs to this scope's application once it has one. */
     final void register(Prop<?> prop) {
         this.props.add(prop);
@@ -335,11 +364,16 @@ public abstract class Scope {
         event.dispatch(formData);
     }
 
-    /** Copies into the scope the form data a remote view sends before each event (what the user typed; {@link #onSync}). */
+    /**
+     * Takes from the form data a remote view sends before its events the values of the fields that go with the next
+     * event ({@link #field}): each one the form data holds is {@link FieldProp#input input}, as the user typed it. A
+     * live field goes as its own event, and is not read here.
+     *
+     * @throws ClientInputException when a value does not decode
+     */
     public final void sync(Map<String, Object> formData) {
-        var syncs = syncScope;
-        if (syncs != null) {
-            syncs.accept(formData);
+        for (var field : fields) {
+            field.sync(formData);
         }
     }
 

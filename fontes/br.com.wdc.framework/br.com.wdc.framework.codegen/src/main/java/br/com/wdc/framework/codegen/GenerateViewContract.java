@@ -266,9 +266,12 @@ public final class GenerateViewContract {
 
     /**
      * One event: the field that holds it, its code, its doc, the values it sends, and whether the view fires it without
-     * the user ({@code silent}: it goes without showing the page busy).
+     * the user ({@code silent}: it goes without showing the page busy). A field of a form is written as one, named by
+     * the field: a live one as a silent event, one that goes with the next event as values kept ({@code keeps}), with no
+     * code.
      */
-    public record EventContract(String field, int code, String doc, List<WireParam> values, boolean silent) {
+    public record EventContract(String field, int code, String doc, List<WireParam> values, boolean silent,
+            boolean keeps) {
 
         /** The form data names it reads, in order. */
         public List<String> params() {
@@ -415,9 +418,18 @@ public final class GenerateViewContract {
                 var field = fieldOf(type, declared.field());
                 events.add(new EventContract(declared.field(), declared.code(),
                         model.docOf(field.getDeclaringClass(), field.getName()),
-                        model.paramsOf(field, declared.params(), declared.ciphered()), declared.silent()));
+                        model.paramsOf(field, declared.params(), declared.ciphered()), declared.silent(), false));
             }
-            events.sort(Comparator.comparingInt(EventContract::code));
+            for (var declared : DeclaredEvents.fieldsOf(type)) {
+                var field = fieldOf(type, declared.field());
+                events.add(new EventContract(declared.field(), declared.code(),
+                        model.docOf(field.getDeclaringClass(), field.getName()),
+                        List.of(model.fieldParamOf(field, declared.name(), declared.ciphered())), declared.live(),
+                        !declared.live()));
+            }
+            // the events by code, the live fields among them; then the fields kept for the next event, as declared
+            events.sort(Comparator.comparing(EventContract::keeps)
+                    .thenComparingInt(event -> event.keeps() ? 0 : event.code()));
             out.add(new ScopeContract(type, classId, model.docOf(type), List.copyOf(events), model.stateOf(type)));
         }
         out.sort(Comparator.comparing((ScopeContract s) -> s.type().getName()));
@@ -725,8 +737,10 @@ public final class GenerateViewContract {
                             .append("(vsid, \"").append(value.name()).append("\", ")
                             .append(tsFormValue(value.type(), value.argument())).append(")\n");
                 }
-                out.append("    bridge.").append(event.silent() ? "submitSilent" : "submit").append("(vsid, ")
-                        .append(event.code()).append(")\n");
+                if (!event.keeps()) {
+                    out.append("    bridge.").append(event.silent() ? "submitSilent" : "submit").append("(vsid, ")
+                            .append(event.code()).append(")\n");
+                }
                 out.append("  }\n");
             }
             out.append("}\n");
@@ -930,8 +944,10 @@ public final class GenerateViewContract {
                             .append("('").append(value.name()).append("', ")
                             .append(dartFormValue(value.type(), value.argument())).append(");\n");
                 }
-                out.append("    view.").append(event.silent() ? "submitSilent" : "submit").append('(')
-                        .append(event.code()).append(");\n");
+                if (!event.keeps()) {
+                    out.append("    view.").append(event.silent() ? "submitSilent" : "submit").append('(')
+                            .append(event.code()).append(");\n");
+                }
                 out.append("  }\n");
             }
             out.append("}\n");
@@ -1196,6 +1212,12 @@ public final class GenerateViewContract {
                          */
                         void sendSilent(int code, Map<String, Object> form);
 
+                        /**
+                         * Keeps form data for the page's next event, of any of its views, with no message of its own:
+                         * what the user types in a field that goes with the next event.
+                         */
+                        void keep(Map<String, Object> form);
+
                         /** What goes in the form data for a text the client ciphers with the key of its connection. */
                         Object secret(String clearText);
 
@@ -1401,8 +1423,12 @@ public final class GenerateViewContract {
                                 : javaFormValue(value.type(), value.argument()))
                         .append(");\n");
             }
-            out.append(indent).append("    sink.").append(event.silent() ? "sendSilent" : "send").append('(')
-                    .append(event.code()).append(", form);\n");
+            if (event.keeps()) {
+                out.append(indent).append("    sink.keep(form);\n");
+            } else {
+                out.append(indent).append("    sink.").append(event.silent() ? "sendSilent" : "send").append('(')
+                        .append(event.code()).append(", form);\n");
+            }
             out.append(indent).append("}\n");
         }
         out.append("    }\n");

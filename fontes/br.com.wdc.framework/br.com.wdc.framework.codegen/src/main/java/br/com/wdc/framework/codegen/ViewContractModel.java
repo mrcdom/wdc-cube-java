@@ -452,6 +452,12 @@ public final class ViewContractModel {
         return out;
     }
 
+    /** The value a field of a form writes ({@code FieldProp<T>} → {@code T}), under its form data name. */
+    WireParam fieldParamOf(Field formField, String name, boolean ciphered) {
+        var type = propValueType(formField.getGenericType());
+        return new WireParam(name, argumentName(name, List.of()), wireType(type, scopeTypes), ciphered);
+    }
+
     /** {@code p.productId} → {@code productId}; one already taken gets a number. */
     private static String argumentName(String formName, List<String> taken) {
         var dot = formName.lastIndexOf('.');

@@ -244,14 +244,10 @@ The code goes in the event's declaration in the scope (Step 1.2), along with how
 
 The presenter does not dispatch the client's events: the scope does. `scope.dispatch(code, formData)` runs the event the scope declares with that code — the remote view is the one that calls it.
 
-If the client also syncs fields before the events, register what `scope.sync(formData)` runs in the presenter's constructor with `onSync` (as the login does with the user name; `setSilently` because the client already shows what it sent):
+What the user types in a form is a field of the scope (`FieldProp`, ADR 0126): `field(FormParam.asString("p.note"), "")` goes with the next event, and `scope.sync(formData)` applies it before that event runs; `liveField(3, FormParam.asString("p.cep"), "")` goes at once, as a silent event. Bind a reaction only where the presenter has one, in the constructor:
 
 ```java
-this.scope.onSync(formData -> {
-    if (formData.containsKey("userName")) {
-        scope.userName.setSilently(CoerceUtils.asString(formData.get("userName")));
-    }
-});
+this.scope.cep.onInput(this::onCep);
 ```
 
 ### 3.4 The remote host
@@ -362,7 +358,7 @@ And in the frontend, add a button or link that emits the corresponding event.
 - [ ] **Skeleton**
   - [ ] Declare a unique `public static final String CLASS_ID` (12 hex chars) in `WishlistScope`
   - [ ] Declare each action a client fires as a final event field with its code (`event(1)`, `eventOf(2, FormParam...)`) and bind it in the presenter (`scope.onX.bind(...)`)
-  - [ ] `scope.onSync(...)` in the constructor, if the client syncs fields
+  - [ ] `field.onInput(this::onField)` in the constructor, for each form field the presenter reacts to
   - [ ] In each local host, add the view to the host's view catalog (in `StoreVaadinApplication.VIEWS`: `WishlistScope.class, (app, s) -> new WishlistViewVaadin(app, (WishlistScope) s)`); the remote host registers nothing
 
 - [ ] **React Client**
