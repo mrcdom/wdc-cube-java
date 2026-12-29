@@ -28,4 +28,11 @@ public @interface JsonField {
     /** Whether a {@code null} is left out when written, rather than written as {@code null}. */
     boolean omitNull() default false;
 
+    /**
+     * Whether {@code null} is a value of its own: a list absent or {@code null} reads as {@code null}, not as an empty
+     * list, and {@code []} as an empty list. A change whose list may be left out declares it ("{@code null}: the items
+     * stay as they are"). The OpenAPI property is nullable. Not with {@link #required()}.
+     */
+    boolean nullable() default false;
+
 }

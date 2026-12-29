@@ -59,6 +59,19 @@ public class JsonRecordProcessorTest {
     }
 
     @Test
+    public void aComponentBothRequiredAndNullable_isRefused() throws IOException {
+        var errors = errorsOf("""
+                @JsonRecord
+                public record Item(@br.com.wdc.framework.api.JsonField(required = true, nullable = true)
+                        java.util.List<Long> ids) {
+                    public static final JsonCodec<Item> CODEC = ItemCodec.INSTANCE;
+                }
+                """);
+
+        assertEquals(List.of("A component is either required or nullable"), errors);
+    }
+
+    @Test
     public void aRecordWithoutItsCodecField_isToldWhatToDeclare() throws IOException {
         var errors = errorsOf("""
                 @JsonRecord

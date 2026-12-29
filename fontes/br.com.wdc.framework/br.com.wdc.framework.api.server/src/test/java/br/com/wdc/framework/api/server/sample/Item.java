@@ -4,10 +4,11 @@ import java.util.List;
 
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.JsonCodec;
+import br.com.wdc.framework.api.JsonField;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 
-public record Item(Long id, String name, List<String> tags) {
+public record Item(Long id, String name, @JsonField(nullable = true) List<String> tags) {
 
     public static final JsonCodec<Item> CODEC = new JsonCodec<>() {
         @Override

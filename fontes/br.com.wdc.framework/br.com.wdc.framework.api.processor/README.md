@@ -20,4 +20,4 @@ A module that declares records takes it as a `provided` dependency, and has java
 </plugin>
 ```
 
-What the codec writes and reads, and a component's rules (`@JsonField`: `required`, `name`, `omitNull`), are in the javadoc of `JsonRecord` and in [Writing an action](../docs/actions-guide.md). It depends on nothing beyond the JDK. Its tests are in framework-api (`JsonRecordTest`, `JsonRecordProcessorTest`), which uses it.
+What the codec writes and reads, and a component's rules (`@JsonField`: `required`, `name`, `omitNull`, `nullable`), are in the javadoc of `JsonRecord` and in [Writing an action](../docs/actions-guide.md). It depends on nothing beyond the JDK. Its tests are in framework-api (`JsonRecordTest`, `JsonRecordProcessorTest`), which uses it.
