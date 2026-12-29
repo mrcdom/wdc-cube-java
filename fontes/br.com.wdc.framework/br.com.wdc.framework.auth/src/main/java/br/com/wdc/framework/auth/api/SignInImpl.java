@@ -29,7 +29,7 @@ public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnT
         Codecs.required(credentials.nonce(), "nonce", "the credentials");
         // the client keeps the user signed in: the persistent token is made for what the proof was checked against
         return Sessions.signedIn(Sessions.service()
-                .login(credentials.userName(), credentials.proof(), credentials.nonce(), true));
+                .signIn(credentials.userName(), credentials.proof(), credentials.nonce(), true));
     }
 
 }

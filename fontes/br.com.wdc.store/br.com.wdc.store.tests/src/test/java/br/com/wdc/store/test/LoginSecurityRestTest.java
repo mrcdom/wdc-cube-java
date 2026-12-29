@@ -1,5 +1,6 @@
 package br.com.wdc.store.test;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -26,7 +27,6 @@ import org.junit.rules.ExternalResource;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.domain.security.ChallengeResult;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
@@ -64,7 +64,7 @@ public class LoginSecurityRestTest {
     @Test
     public void theSeedStoresVerifiers_andTheClientSignsIn_checkingTheServer() {
         var stored = UserRepository.BEAN.get().fetchById(DBReset.JOHN_DOE_ID, new User()
-                .withPassword(ProjectionValues.INSTANCE.str)).password();
+                .withPassword(PV.str)).password();
         var verifier = ScramVerifier.parse(stored);
         assertNotNull(stored, verifier);
         assertEquals(ScramVerifier.DEFAULT_ITERATIONS, verifier.iterations());
@@ -77,7 +77,7 @@ public class LoginSecurityRestTest {
     @Test
     public void theChallengeCarriesTheUsersSaltAndIterations() {
         var stored = ScramVerifier.parse(UserRepository.BEAN.get().fetchById(DBReset.JOHN_DOE_ID, new User()
-                .withPassword(ProjectionValues.INSTANCE.str)).password());
+                .withPassword(PV.str)).password());
 
         var challenge = challenge("jdoe");
         assertArrayEquals(stored.salt(), Base64.getDecoder().decode(challenge.salt()));

@@ -89,7 +89,8 @@ The generic contract:
 | `int delete(C criteria)` | |
 | `int count(C criteria)` | |
 | `List<E> fetch(C criteria, int offset, int limit)` | Overloads `fetch(criteria)` and `fetch(criteria, limit)` |
-| `Page<E> fetchPage(C criteria, int page, int pageSize)` | Default: `count` + `fetch` |
+| `Counted<E> fetchAndCount(C criteria, int offset, int limit)` | Default: `fetch` + `count`; over a `JsonQuery`, one statement |
+| `Page<E> fetchPage(C criteria, int page, int pageSize)` | Default: over `fetchAndCount`; past the last page, the last (with no row, the first) |
 | `E fetchById(K id, E projection)` | Default in each entity repository: a criteria with equality on the key |
 | `E newProjection()` | Projection with all the entity's shallow fields |
 
@@ -119,7 +120,7 @@ var page = ProductRepository.BEAN.get().fetch(criteria, 0, 20);
 
 ## Projection
 
-A projection is an entity instance whose non-null fields mark the columns to load. `ProjectionValues` (framework) provides sentinel values for each type; each repository's `newProjection()` returns the projection of all shallow fields.
+A projection is an entity instance whose non-null fields mark the columns to load. `ProjectionValues` (framework) provides sentinel values for each type, read by a static import of its short name, `PV` (`new Product().withId(PV.i64).withName(PV.str)`); each repository's `newProjection()` returns the projection of all shallow fields.
 
 ## Configuration and transactions
 

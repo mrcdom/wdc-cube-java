@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.*;
 
 import org.junit.ClassRule;
@@ -66,7 +67,7 @@ public class PurchaseItemRepositoryTest extends AbstractPurchaseItemRepositoryTe
 
 		assertEquals("RETURNING puts the recorded price on the item", 16.0, item.price(), 0.001);
 		var fetched = repo().fetchById(item.id(), new br.com.wdc.store.domain.purchaseitem.PurchaseItem()
-				.withPrice(br.com.wdc.framework.domain.projection.ProjectionValues.INSTANCE.f64));
+				.withPrice(PV.f64));
 		assertEquals(16.0, fetched.price(), 0.001);
 	}
 

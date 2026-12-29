@@ -1,12 +1,13 @@
 package br.com.wdc.store.api.impl.purchase;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.api.purchase.ReceiptQuery.Receipt;
 import br.com.wdc.store.api.purchase.ReceiptQuery.ReceiptLine;
@@ -51,15 +52,14 @@ public final class ReceiptQueryImpl implements ApiImpl<ReceiptQuery, Receipt> {
     }
 
     private static Purchase projection() {
-        var pv = ProjectionValues.INSTANCE;
         return new Purchase()
-                .withBuyDate(pv.offsetDateTime)
-                .withItems(pv.singletonList(new PurchaseItem()
-                        .withId(pv.i64)
-                        .withPrice(pv.f64)
-                        .withAmount(pv.i32)
+                .withBuyDate(PV.offsetDateTime)
+                .withItems(PV.singletonList(new PurchaseItem()
+                        .withId(PV.i64)
+                        .withPrice(PV.f64)
+                        .withAmount(PV.i32)
                         .withProduct(new Product()
-                                .withName(pv.str)), new PurchaseItemCriteria())
+                                .withName(PV.str)), new PurchaseItemCriteria())
                         .withLimit(PurchaseRepository.MAX_ITEMS));
     }
 

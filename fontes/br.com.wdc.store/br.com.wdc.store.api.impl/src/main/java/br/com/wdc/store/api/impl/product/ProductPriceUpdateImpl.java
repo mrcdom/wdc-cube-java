@@ -1,11 +1,12 @@
 package br.com.wdc.store.api.impl.product;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import java.math.BigDecimal;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
 import br.com.wdc.store.api.product.ProductStructs;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
@@ -30,7 +31,7 @@ public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate,
         var changed = repository.update(new Product()
                 .withId(action.productId())
                 .withPrice(action.price()), null, new Product()
-                        .withPrice(ProjectionValues.INSTANCE.f64));
+                        .withPrice(PV.f64));
         if (!changed) {
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }

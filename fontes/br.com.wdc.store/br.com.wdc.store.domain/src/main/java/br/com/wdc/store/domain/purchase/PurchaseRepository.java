@@ -1,8 +1,9 @@
 package br.com.wdc.store.domain.purchase;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import java.util.concurrent.atomic.AtomicReference;
 
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.Repository;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.store.domain.user.User;
@@ -20,13 +21,11 @@ public interface PurchaseRepository extends Repository<Purchase, PurchaseCriteri
     
     @Override
     default Purchase newProjection() {
-        var pv = ProjectionValues.INSTANCE;
-
         return new Purchase()
-                .withId(pv.i64)
-                .withBuyDate(pv.offsetDateTime)
+                .withId(PV.i64)
+                .withBuyDate(PV.offsetDateTime)
                 .withUser(new User()
-                        .withId(pv.i64));
+                        .withId(PV.i64));
     }
 
     /**

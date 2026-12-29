@@ -45,18 +45,27 @@ public interface ReadOnlyRepository<E, C, K> {
     }
 
     /**
-     * The page {@code page} (from 0) of {@code pageSize} rows, with the total ({@link #fetchAndCount}). A page whose
-     * first row lies past what an offset can say — beyond any table this holds — is empty, with the real total, instead
-     * of wrapping round to another page.
+     * The page {@code page} (from 0) of {@code pageSize} rows, with the total ({@link #fetchAndCount}): one query when
+     * the page is there. Past the last page it answers the last one, and with no row at all the first, empty —
+     * {@link Page#page()} says which page it is: an address kept from before, or rows gone since, still show a page.
+     * Only then is it asked again, from the total.
      */
     default Page<E> fetchPage(C criteria, int page, int pageSize) {
         RowCap.checkPage(page, pageSize);
         var offset = (long) page * pageSize;
-        if (offset > Integer.MAX_VALUE) {
-            return Page.of(List.of(), page, pageSize, count(criteria));
+        var counted = offset > Integer.MAX_VALUE
+                ? new Counted<E>(List.of(), count(criteria))
+                : fetchAndCount(criteria, (int) offset, pageSize);
+        if (!counted.items().isEmpty() || page == 0) {
+            return Page.of(counted.items(), page, pageSize, counted.totalItems());
         }
-        var counted = fetchAndCount(criteria, (int) offset, pageSize);
-        return Page.of(counted.items(), page, pageSize, counted.totalItems());
+        if (counted.totalItems() == 0) {
+            return Page.of(List.of(), 0, pageSize, 0);
+        }
+        // past the last page: the last one, as the total says; rows gone meanwhile leave it as it comes
+        var last = (counted.totalItems() - 1) / pageSize;
+        var lastPage = fetchAndCount(criteria, last * pageSize, pageSize);
+        return Page.of(lastPage.items(), last, pageSize, lastPage.totalItems());
     }
 
     /**

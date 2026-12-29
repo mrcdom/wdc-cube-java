@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -7,7 +8,6 @@ import java.util.List;
 import org.junit.Test;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
 import br.com.wdc.store.domain.user.UserRepository;
@@ -50,10 +50,9 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void fetchWithProjection_onlyRequestedFields() {
-		var pv = ProjectionValues.INSTANCE;
 		var projection = new User()
-				.withId(pv.i64)
-				.withUserName(pv.str);
+				.withId(PV.i64)
+				.withUserName(PV.str);
 
 		var user = repo().fetchById(DBReset.ADMIN_ID, projection);
 		assertNotNull(user);
@@ -135,12 +134,11 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void update_existingUser() {
-		var pv = ProjectionValues.INSTANCE;
 		var fullProjection = new User()
-				.withId(pv.i64)
-				.withUserName(pv.str)
-				.withPassword(pv.str)
-				.withName(pv.str);
+				.withId(PV.i64)
+				.withUserName(PV.str)
+				.withPassword(PV.str)
+				.withName(PV.str);
 
 		var original = repo().fetchById(DBReset.ADMIN_ID, fullProjection);
 		assertNotNull(original);
@@ -160,13 +158,12 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void update_partialFields_onlyChangesSpecifiedFields() {
-		var pv = ProjectionValues.INSTANCE;
 		var fullProjection = new User()
-				.withId(pv.i64)
-				.withUserName(pv.str)
-				.withPassword(pv.str)
-				.withName(pv.str)
-				.withRoles(pv.str);
+				.withId(PV.i64)
+				.withUserName(PV.str)
+				.withPassword(PV.str)
+				.withName(PV.str)
+				.withRoles(PV.str);
 
 		var original = repo().fetchById(DBReset.ADMIN_ID, fullProjection);
 		assertNotNull(original);
@@ -175,8 +172,8 @@ public abstract class AbstractUserRepositoryTest {
 
 		// partial projection: only id and name
 		var projection = new User()
-				.withId(pv.i64)
-				.withName(pv.str);
+				.withId(PV.i64)
+				.withName(PV.str);
 
 		var updated = new User()
 				.withId(original.id())
@@ -193,13 +190,12 @@ public abstract class AbstractUserRepositoryTest {
 
 	@Test
 	public void update_setFieldToNull_clearsValue() {
-		var pv = ProjectionValues.INSTANCE;
 		var fullProjection = new User()
-				.withId(pv.i64)
-				.withUserName(pv.str)
-				.withPassword(pv.str)
-				.withName(pv.str)
-				.withRoles(pv.str);
+				.withId(PV.i64)
+				.withUserName(PV.str)
+				.withPassword(PV.str)
+				.withName(PV.str)
+				.withRoles(PV.str);
 
 		// Ensures admin has roles filled in
 		var original = repo().fetchById(DBReset.ADMIN_ID, fullProjection);
@@ -208,8 +204,8 @@ public abstract class AbstractUserRepositoryTest {
 
 		// the projection includes roles — the value is null to clear it
 		var projection = new User()
-				.withId(pv.i64)
-				.withRoles(pv.str);
+				.withId(PV.i64)
+				.withRoles(PV.str);
 
 		var updated = new User()
 				.withId(original.id());

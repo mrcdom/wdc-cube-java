@@ -21,7 +21,7 @@ public final class SessionResumeImpl implements ApiImpl<SessionResume, SignedIn>
         // what the wire's codec refuses, refused for a caller in the process too
         var given = Codecs.required(action.persistentToken(), "persistentToken", "the resume");
         return Sessions.signedIn(Sessions.service()
-                .loginWithPersistentToken(Codecs.required(given.token(), "token", "the token")));
+                .resume(Codecs.required(given.token(), "token", "the token")));
     }
 
 }

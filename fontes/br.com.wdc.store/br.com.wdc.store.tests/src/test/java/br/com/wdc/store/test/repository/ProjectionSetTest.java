@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_PURCHASE;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -15,7 +16,6 @@ import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.domain.projection.ProjectionSet;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
 import br.com.wdc.store.domain.product.Product;
@@ -90,16 +90,15 @@ public class ProjectionSetTest {
     // @formatter:on
 
     private static PurchaseItem itemProjection() {
-        var pv = ProjectionValues.INSTANCE;
         return new PurchaseItem()
-                .withId(pv.i64)
-                .withAmount(pv.i32)
+                .withId(PV.i64)
+                .withAmount(PV.i32)
                 .withProduct(new Product()
-                        .withId(pv.i64));
+                        .withId(PV.i64));
     }
 
     private static ProjectionSet<PurchaseItem> items(PurchaseItemCriteria criteria) {
-        return ProjectionValues.INSTANCE.singletonSet(itemProjection(), criteria);
+        return PV.singletonSet(itemProjection(), criteria);
     }
 
     private static ProjectionSet<PurchaseItem> items(PurchaseItemCriteria.OrderBy order) {
@@ -108,9 +107,8 @@ public class ProjectionSetTest {
     }
 
     private static List<Long> idsOf(ProjectionSet<PurchaseItem> items) {
-        var pv = ProjectionValues.INSTANCE;
         var found = QUERY.fetchToList(new SetPurchase()
-                .withId(pv.i64)
+                .withId(PV.i64)
                 .withItems(items), (t, q) -> q.where(t.ID.eq(DBReset.ADMIN_SECOND_PURCHASE_ID)));
         assertEquals(1, found.size());
         var purchase = found.get(0);

@@ -1,5 +1,6 @@
 package br.com.wdc.store.test;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -11,7 +12,6 @@ import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.projection.ProjectionList;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
@@ -35,8 +35,6 @@ public class CollectionCapTest {
 
     @Rule
     public ExternalResource resetDb = new ResetDatabaseRule(env);
-
-    private static final ProjectionValues PV = ProjectionValues.INSTANCE;
 
     private static Purchase withItems(ProjectionList<PurchaseItem> items) {
         return new Purchase()

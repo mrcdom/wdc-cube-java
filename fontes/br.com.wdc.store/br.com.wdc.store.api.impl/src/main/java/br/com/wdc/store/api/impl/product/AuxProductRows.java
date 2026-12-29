@@ -1,6 +1,7 @@
 package br.com.wdc.store.api.impl.product;
 
-import br.com.wdc.framework.domain.projection.ProjectionValues;
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.domain.product.Product;
 
@@ -13,12 +14,11 @@ final class AuxProductRows {
 
     /** The fields a {@link ProductItem} takes. */
     static Product projection() {
-        var pv = ProjectionValues.INSTANCE;
         return new Product()
-                .withId(pv.i64)
-                .withName(pv.str)
-                .withPrice(pv.f64)
-                .withDescription(pv.str);
+                .withId(PV.i64)
+                .withName(PV.str)
+                .withPrice(PV.f64)
+                .withDescription(PV.str);
     }
 
     static ProductItem of(Product product) {

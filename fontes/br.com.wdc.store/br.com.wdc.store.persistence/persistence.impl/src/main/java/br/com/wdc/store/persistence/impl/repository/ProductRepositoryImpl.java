@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.impl.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static br.com.wdc.store.persistence.impl.scheme.Sequences.SQ_PRODUCT;
 import static br.com.wdc.store.persistence.impl.scheme.Tables.EN_PRODUCT;
 
@@ -13,7 +14,6 @@ import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.exception.NotFoundException;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.framework.jooq.ChangedColumns;
 import br.com.wdc.framework.jooq.CriterionTranslator;
@@ -139,7 +139,7 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
         if (projection == null) {
             // the image too: a field with a value is written, as through the API
             projection = this.newProjection()
-                    .withImage(ProjectionValues.INSTANCE.bin);
+                    .withImage(PV.bin);
             if (oldBean == null) {
                 oldBean = new Product(); // neither a projection nor the old state: the fields with a value
             }

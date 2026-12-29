@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongConsumer;
 
 import javax.crypto.Mac;
@@ -92,8 +93,20 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 				issued.expiresAt());
 	}
 
+	/**
+	 * A sign-in, a renewal or a sign-in by persistent token that succeeded, with the user as it was read last: what the
+	 * answer greets, with no read of its own. A change of the user committed after that read ends the session.
+	 */
+	public record Started(AuthResult result, AuthUser user) {
+	}
+
 	@Override
 	public AuthResult login(String userName, String proof, String nonce, boolean persistent) {
+		return resultOf(signIn(userName, proof, nonce, persistent));
+	}
+
+	/** {@link #login}, with the user it was checked against; {@code null} when refused. */
+	public Started signIn(String userName, String proof, String nonce, boolean persistent) {
 		if (userName == null || proof == null || nonce == null) {
 			return null;
 		}
@@ -126,7 +139,8 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 		throttle.succeeded(userName);
 
 		var session = cache.createSession(user.id(), user.login(), Set.copyOf(user.roles()));
-		if (!user.sameAs(findUser(userName))) {
+		var now = findUser(userName);
+		if (!user.sameAs(now)) {
 			// the user changed between the read and the session (a new role, login or password, ending its sessions):
 			// the session carries what it was, and is ended; signing in again takes what it is
 			cache.endSession(session.sessionId());
@@ -140,17 +154,27 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 		var serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey(), authMessage));
 		// what the user was when the proof was checked: a change committed since makes it worthless at once
 		var persistentToken = persistent ? persistentLogins.create(user.id(), user.stamp()) : null;
-		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
-				serverSignature, persistentToken);
+		return new Started(new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
+				serverSignature, persistentToken), now);
 	}
 
 	@Override
 	public AuthResult refresh(String refreshToken) {
+		return resultOf(renew(refreshToken));
+	}
+
+	/** {@link #refresh}, with the user the renewal read; {@code null} when refused. */
+	public Started renew(String refreshToken) {
 		if (refreshToken == null) {
 			return null;
 		}
 
-		var session = cache.refresh(refreshToken, users::byId);
+		var read = new AtomicReference<AuthUser>();
+		var session = cache.refresh(refreshToken, userId -> {
+			var user = users.byId(userId);
+			read.set(user);
+			return user;
+		});
 		if (session == null) {
 			return null;
 		}
@@ -160,8 +184,8 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 				cache.jwtSecret());
 
 		// a refresh proves nothing about the password: no server signature
-		return new AuthResult(session.userId(), accessToken, session.refreshToken(), session.expiresAt(),
-				null, null);
+		return new Started(new AuthResult(session.userId(), accessToken, session.refreshToken(), session.expiresAt(),
+				null, null), read.get());
 	}
 
 	@Override
@@ -255,6 +279,11 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 
 	@Override
 	public AuthResult loginWithPersistentToken(String persistentToken) {
+		return resultOf(resume(persistentToken));
+	}
+
+	/** {@link #loginWithPersistentToken}, with the user it was checked against; {@code null} when refused. */
+	public Started resume(String persistentToken) {
 		if (persistentToken == null || persistentToken.isBlank()) {
 			return null;
 		}
@@ -275,7 +304,8 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 		}
 
 		var session = cache.createSession(user.id(), user.login(), Set.copyOf(user.roles()));
-		if (!user.sameAs(users.byId(entry.userId()))) {
+		var now = users.byId(entry.userId());
+		if (!user.sameAs(now)) {
 			cache.endSession(session.sessionId()); // changed meanwhile: the session carries what it was
 			return null;
 		}
@@ -283,8 +313,8 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 				cache.jwtSecret());
 
 		LOG.info("Auto-login via persistent token for user: {} ({})", user.login(), user.id());
-		return new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
-				null, null);
+		return new Started(new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
+				null, null), now);
 	}
 
 	/** The application's users, as the settings gave them. */
@@ -314,6 +344,10 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 	/** The user whose login this is ({@link AuthUsers#byLogin}); {@code null} when there is none. */
 	private AuthUser findUser(String userName) {
 		return users.byLogin(userName);
+	}
+
+	private static AuthResult resultOf(Started started) {
+		return started == null ? null : started.result();
 	}
 
 	private static String verifierOf(AuthUser user) {

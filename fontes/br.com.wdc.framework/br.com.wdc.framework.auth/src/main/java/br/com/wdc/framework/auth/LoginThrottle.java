@@ -71,10 +71,23 @@ public final class LoginThrottle {
 	 * seconds left), counted as a failure otherwise — until it succeeds ({@link #succeeded}), which clears the count.
 	 * The check and the count are one step: an {@code UPDATE} conditioned on the count and the instant read, so attempts
 	 * that come together — on one instance or several — are counted one after the other, and those past the free ones
-	 * wait, instead of all passing the check before any failure is counted.
+	 * wait, instead of all passing the check before any failure is counted. An account with no failure kept has its
+	 * first counted by one {@code INSERT … ON CONFLICT DO NOTHING}, with nothing to check: a sign-in that succeeds
+	 * writes that row and deletes it, two statements.
 	 */
 	public void attempt(String userName) {
 		var key = key(userName);
+		// an account with no failure kept: its first is counted in one statement, with nothing to wait for
+		var first = dsl().insertInto(t.table)
+				.set(t.userName, key)
+				.set(t.failures, 1)
+				.set(t.lastFailure, utc(Instant.now(clock)))
+				.onConflict(t.key)
+				.doNothing()
+				.execute();
+		if (first == 1) {
+			return;
+		}
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			var row = dsl().select(t.failures, t.lastFailure)
 					.from(t.table)

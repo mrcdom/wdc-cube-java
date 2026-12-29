@@ -21,7 +21,7 @@ public final class SessionRenewImpl implements ApiImpl<SessionRenew, SignedIn>, 
         // what the wire's codec refuses, refused for a caller in the process too
         var given = Codecs.required(action.refreshToken(), "refreshToken", "the renewal");
         return Sessions.signedIn(Sessions.service()
-                .refresh(Codecs.required(given.token(), "token", "the token")));
+                .renew(Codecs.required(given.token(), "token", "the token")));
     }
 
 }

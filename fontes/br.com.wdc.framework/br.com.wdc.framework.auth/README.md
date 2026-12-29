@@ -61,7 +61,7 @@ registry.requireExactly(StoreApi.ALL);       // includes SessionApi.ALL
 | `AuthUsers` | The application's users: `byLogin(login)` (matched by `LoginKey`) and `byId(id)`; `stamp(parts...)` digests what the sessions stand on |
 | `AuthUser` | A user as the sign-in sees it: id, login, name, verifier, roles, stamp |
 | `AuthSettings` | What the service is made of: the users, the JWT secret, the module's `DSLContext` supplier and the scheduler; optional `withTables`, `withRefreshTokenTtl` (7 days), `withEvents`, `withMeters`, `withThrottle` |
-| `AuthenticationServiceImpl` | The `AuthenticationService`: challenge, sign-in, renewal, sign-out, persistent sign-in, `resolveToken`, `endSessionsOf(userId)`; evicts expired rows every hour; `close()` cancels that |
+| `AuthenticationServiceImpl` | The `AuthenticationService`: challenge, sign-in, renewal, sign-out, persistent sign-in, `resolveToken`, `endSessionsOf(userId)`; `signIn`, `renew` and `resume` answer with the user read last (`Started`), which the session actions greet with no read of their own; evicts expired rows every hour; `close()` cancels that |
 | `AuthTables` | The four tables (`<prefix>USER_SESSION`, `AUTH_NONCE`, `LOGIN_FAILURE`, `PERSISTENT_LOGIN`) and their `migration(dsl)`; `DEFAULT` is prefix `EN_` over `EN_USER.ID`, `prefixed(...)` and `withUsers(...)` name others |
 | `SessionEvents` | How the instances tell each other a session changed; `NONE` for one instance |
 | `AuthMeters` | What the host counts, for its metrics; `NONE` counts nothing |

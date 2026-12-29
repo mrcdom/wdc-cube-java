@@ -138,9 +138,15 @@ public final class AuthTables {
         public final Field<String> userName = field(unquotedName("USERNAME"), SQLDataType.VARCHAR(LoginKey.MAX_LENGTH));
         public final Field<Integer> failures = field(unquotedName("FAILURES"), SQLDataType.INTEGER);
         public final Field<LocalDateTime> lastFailure = field(unquotedName("LAST_FAILURE"), SQLDataType.LOCALDATETIME);
+        /**
+         * {@link #userName} named with its table: the key of an {@code INSERT … ON CONFLICT}, which H2 writes as a
+         * {@code MERGE} whose condition must tell the table's column from the row's.
+         */
+        public final Field<String> key;
 
         LoginFailure(String name) {
             this.table = DSL.table(unquotedName(name));
+            this.key = field(unquotedName(name, "USERNAME"), SQLDataType.VARCHAR(LoginKey.MAX_LENGTH));
         }
     }
 

@@ -416,7 +416,7 @@ public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate,
         var changed = repository.update(new Product()
                 .withId(action.productId())
                 .withPrice(action.price()), null, new Product()
-                        .withPrice(ProjectionValues.INSTANCE.f64));
+                        .withPrice(PV.f64));
         if (!changed) {
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }

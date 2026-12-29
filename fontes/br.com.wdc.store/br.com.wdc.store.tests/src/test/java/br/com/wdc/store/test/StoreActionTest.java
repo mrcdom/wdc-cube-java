@@ -1,5 +1,6 @@
 package br.com.wdc.store.test;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -30,7 +31,6 @@ import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.server.ApiRegistry;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductListQuery;
 import br.com.wdc.store.api.product.ProductQuery;
@@ -102,26 +102,24 @@ public class StoreActionTest extends BaseBusinessTest {
 
     @Test
     public void aProjectionThroughTheRelations_readsTheUsersItems() {
-        var pv = ProjectionValues.INSTANCE;
-
         var usrPrj = new User()
-                .withId(pv.i64)
-                .withUserName(pv.str);
+                .withId(PV.i64)
+                .withUserName(PV.str);
 
         var prdPrj = new Product()
-                .withId(pv.i64)
-                .withName(pv.str);
+                .withId(PV.i64)
+                .withName(PV.str);
 
         var pchPrj = new Purchase()
-                .withId(pv.i64)
+                .withId(PV.i64)
                 .withUser(usrPrj)
-                .withBuyDate(pv.offsetDateTime);
+                .withBuyDate(PV.offsetDateTime);
 
         var itemPrj = new PurchaseItem()
-                .withId(pv.i64)
-                .withAmount(pv.i32)
+                .withId(PV.i64)
+                .withAmount(PV.i32)
                 .withProduct(prdPrj)
-                .withPrice(pv.f64)
+                .withPrice(PV.f64)
                 .withPurchase(pchPrj);
 
         var purchaseItemList = PurchaseItemRepository.BEAN.get()

@@ -1,5 +1,6 @@
 package br.com.wdc.store.test;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -13,7 +14,6 @@ import org.jooq.impl.DSL;
 import org.junit.ClassRule;
 import org.junit.Test;
 
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.purchase.Purchase;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
@@ -34,13 +34,12 @@ public class CollectionSliceSqlTest {
 
     /** The SQL of purchases with a slice of their items, as the dialect renders it. */
     private static String slicedItemsSql(SQLDialect dialect) {
-        var pv = ProjectionValues.INSTANCE;
         var before = StoreDSLContext.BEAN.getAndSet(DSL.using(dialect));
         try {
             return PurchaseRepositoryImpl.QUERY.select(new Purchase()
-                    .withId(pv.i64)
-                    .withItems(pv.singletonList(new PurchaseItem()
-                            .withId(pv.i64), new PurchaseItemCriteria()
+                    .withId(PV.i64)
+                    .withItems(PV.singletonList(new PurchaseItem()
+                            .withId(PV.i64), new PurchaseItemCriteria()
                                     .withOrderBy(PurchaseItemCriteria.OrderBy.MOST_EXPENSIVE_FIRST))
                             .withLimit(5)
                             .withOffset(1)), (t, q) -> q.where(t.ID.eq(1L)))

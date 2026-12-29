@@ -1,5 +1,7 @@
 package br.com.wdc.store.api.impl.purchase;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
+
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
@@ -8,7 +10,6 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiImpl;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.framework.domain.repository.RowCap;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchasePage;
 import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchaseSummary;
@@ -46,15 +47,14 @@ public final class PurchasesPageQueryImpl implements ApiImpl<PurchasesPageQuery,
     }
 
     private static Purchase projection() {
-        var pv = ProjectionValues.INSTANCE;
         return new Purchase()
-                .withId(pv.i64)
-                .withBuyDate(pv.offsetDateTime)
-                .withItems(pv.singletonList(new PurchaseItem()
-                        .withPrice(pv.f64)
-                        .withAmount(pv.i32)
+                .withId(PV.i64)
+                .withBuyDate(PV.offsetDateTime)
+                .withItems(PV.singletonList(new PurchaseItem()
+                        .withPrice(PV.f64)
+                        .withAmount(PV.i32)
                         .withProduct(new Product()
-                                .withName(pv.str)), new PurchaseItemCriteria())
+                                .withName(PV.str)), new PurchaseItemCriteria())
                         .withLimit(PurchaseRepository.MAX_ITEMS));
     }
 

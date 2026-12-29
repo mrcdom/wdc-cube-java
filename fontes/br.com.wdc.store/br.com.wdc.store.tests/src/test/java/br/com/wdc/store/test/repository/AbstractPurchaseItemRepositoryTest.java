@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository;
 
+import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -7,7 +8,6 @@ import java.util.List;
 import org.junit.Test;
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
-import br.com.wdc.framework.domain.projection.ProjectionValues;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
@@ -20,15 +20,14 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 	protected abstract PurchaseItemRepository repo();
 
 	protected PurchaseItem projectionWithRelations() {
-		var pv = ProjectionValues.INSTANCE;
 		var prj = new PurchaseItem()
-				.withId(pv.i64)
-				.withAmount(pv.i32)
-				.withPrice(pv.f64)
+				.withId(PV.i64)
+				.withAmount(PV.i32)
+				.withPrice(PV.f64)
 				.withPurchase(new Purchase()
-						.withId(pv.i64))
+						.withId(PV.i64))
 				.withProduct(new Product()
-						.withId(pv.i64));
+						.withId(PV.i64));
 		return prj;
 	}
 
@@ -37,13 +36,12 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 	/** The purchase of an item, asked with its own fields: in-process and through the API alike, not just its key. */
 	@Test
 	public void fetch_withThePurchasesFields_bringsThem() {
-		var pv = ProjectionValues.INSTANCE;
 		var items = repo().fetch(new PurchaseItemCriteria()
 				.withPurchaseItemId(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID)
 				.withProjection(new PurchaseItem()
-						.withAmount(pv.i32)
+						.withAmount(PV.i32)
 						.withPurchase(new Purchase()
-								.withBuyDate(pv.offsetDateTime))));
+								.withBuyDate(PV.offsetDateTime))));
 		assertEquals(1, items.size());
 		var purchase = items.getFirst()
 				.purchase();
@@ -74,11 +72,10 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 
 	@Test
 	public void fetchWithProjection_onlyRequestedFields() {
-		var pv = ProjectionValues.INSTANCE;
 		var projection = new PurchaseItem()
-				.withId(pv.i64)
-				.withAmount(pv.i32)
-				.withPrice(pv.f64);
+				.withId(PV.i64)
+				.withAmount(PV.i32)
+				.withPrice(PV.f64);
 
 		var item = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID, projection);
 		assertNotNull(item);
@@ -295,14 +292,13 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 
 	@Test
 	public void update_withoutProjectionNorOldState_writesOnlyTheFieldsWithAValue() {
-		var pv = ProjectionValues.INSTANCE;
 		var projection = new PurchaseItem()
-				.withAmount(pv.i32)
-				.withPrice(pv.f64)
+				.withAmount(PV.i32)
+				.withPrice(PV.f64)
 				.withProduct(new Product()
-						.withId(pv.i64))
+						.withId(PV.i64))
 				.withPurchase(new Purchase()
-						.withId(pv.i64));
+						.withId(PV.i64));
 		var before = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID, projection);
 
 		assertTrue(repo().update(new PurchaseItem()
@@ -323,16 +319,15 @@ public abstract class AbstractPurchaseItemRepositoryTest {
 	/** An item's price is its product's: changing the product changes it. */
 	@Test
 	public void update_toAnotherProduct_takesThatProductsPrice() {
-		var pv = ProjectionValues.INSTANCE;
 		assertTrue(repo().update(new PurchaseItem()
 				.withId(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID)
 				.withProduct(new Product()
 						.withId(DBReset.WILSON_BALL_ID))));
 
 		var after = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID, new PurchaseItem()
-				.withPrice(pv.f64)
+				.withPrice(PV.f64)
 				.withProduct(new Product()
-						.withId(pv.i64)));
+						.withId(PV.i64)));
 		assertEquals(DBReset.WILSON_BALL_ID, after.product()
 				.id());
 		assertEquals("the Wilson ball's price, not the coffee maker's", 45.30, after.price(), 0.001);

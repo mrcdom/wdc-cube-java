@@ -186,16 +186,16 @@ as a provisioned ordering's: each one is an order the database is ready for.
 
 **With no order asked for, rows come by key** — at the top of a query and inside a collection: a slice of rows in no order is no page, and PostgreSQL changes the order of rows it does not sort when one is updated.
 
-A 1:N collection declared with `addBeanListField` can be ordered and sliced by the projection itself. The order comes from the `OrderBy` of the criterion the collection carries; the slice, from `withLimit`/`withOffset`:
+A 1:N collection declared with `addBeanListField` can be ordered and sliced by the projection itself (the projection values come by a static import, `import static br.com.wdc.framework.domain.projection.ProjectionValues.PV;`). The order comes from the `OrderBy` of the criterion the collection carries; the slice, from `withLimit`/`withOffset`:
 
 ```java
-var items = pv.singletonList(itemPrj, new PurchaseItemCriteria()
+var items = PV.singletonList(itemPrj, new PurchaseItemCriteria()
                 .withOrderBy(PurchaseItemCriteria.OrderBy.MOST_EXPENSIVE_FIRST))
         .withOffset(1)
         .withLimit(2);
 
 var prj = new Purchase()
-        .withId(pv.i64)
+        .withId(PV.i64)
         .withItems(items);
 ```
 
@@ -312,10 +312,10 @@ This keeps construction readable in a single expression, including relations:
 
 ```java
 var prj = new PurchaseItem()
-        .withId(pv.i64)
-        .withAmount(pv.i32)
+        .withId(PV.i64)
+        .withAmount(PV.i32)
         .withPurchase(new Purchase()
-                .withId(pv.i64));
+                .withId(PV.i64));
 ```
 
 No `@Entity`, `@Column`, `@JsonProperty`. The model is pure Java. The one that knows how to map it to the database is the `persistence` module.
@@ -500,7 +500,7 @@ A table a few fields read is a `JsonJoin`: its name and how it joins (`new JsonJ
 
 #### A page and its total in one statement
 
-`ReadOnlyRepository.fetchAndCount(criteria, offset, limit)` answers `Counted(items, totalItems)`, and `fetchPage` is made of it. A repository over a `JsonQuery` answers it in one statement, `QUERY.fetchAndCount(prj, where, order, offset, limit)`: the total is a column of each row, and only a slice past the end asks the count again (the Store's purchases).
+`ReadOnlyRepository.fetchAndCount(criteria, offset, limit)` answers `Counted(items, totalItems)`, and `fetchPage` is made of it. A repository over a `JsonQuery` answers it in one statement, `QUERY.fetchAndCount(prj, where, order, offset, limit)`: the total is a column of each row, and only a slice past the end asks the count again (the Store's purchases). `fetchPage` answers a page past the last as the last one (and with no row the first, empty), asking it again from the total only then: `Page.page()` is the page shown.
 
 #### Aggregates and distinct values
 

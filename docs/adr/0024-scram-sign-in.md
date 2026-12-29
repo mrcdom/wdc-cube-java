@@ -1,7 +1,7 @@
 # 0024. Sign-in with SCRAM-SHA-256; failed sign-ins slow the account down
 
 - **Date:** 2026-11-26
-- **Status:** Accepted; amended by [0046](0046-the-client-side-holds-no-server-code.md) (`Scram` and `ScramVerifier` live in `framework.api.security`)
+- **Status:** Accepted; amended by [0046](0046-the-client-side-holds-no-server-code.md) (`Scram` and `ScramVerifier` live in `framework.api.security`), and on 2026-12-29 by the statements a sign-in takes (see the end of the decision)
 
 ## Context
 
@@ -23,6 +23,7 @@ Fixing it also exposed that an access token was resolved by its **user**, not by
 - **An unknown user** gets a made-up salt, stable for that name (derived from the JWT secret), and the server checks the proof against a decoy verifier: the answers and the work do not tell whether the user exists.
 - **The user API** turns the password it receives into a verifier. With security on, that password must come encrypted with the session's RSA key; one that does not decrypt is refused (400), never stored as it came.
 - **Failed sign-ins of one account make it wait** (`LoginThrottle`): five free failures, then 30 seconds doubling up to 15 minutes; a success clears the count, and failures older than an hour are forgotten. A wait, not a lock. It is counted in the database (`EN_LOGIN_FAILURE`: the login, the failures in a row, the last one in UTC), so attempts spread over several instances count as one; the wait is worked out when an attempt is checked, and the only write instances can race on is one `UPDATE` that adds one. It applies whichever way the sign-in comes in — the REST API or a view whose presenters run on the server.
+- **What a sign-in asks the database** (2026-12-29): the challenge, the user and its nonce; the sign-in, seven statements. The failure is counted ahead, so attempts sent together are counted one after the other; an account with no failure kept has its first counted by one `INSERT … ON CONFLICT DO NOTHING`, and a success clears it. The user is read for the proof, and once more after the session is made: a change of the user committed between the two would otherwise leave a session with what the user was, which its end, run before the session existed, did not reach. The nonce is taken and read in one `DELETE … RETURNING`. The answer greets the user read last, with no read of its own, and so do a renewal and a sign-in by persistent token.
 - **`/api/auth` is limited per client address** (`AuthRateLimit`, `[security] auth.requestsPerMinute`, default 60, `0` = no limit): a fixed window per minute, in each instance's memory.
 - **Both limits answer 429** (`TooManyRequestsException`, with `Retry-After` and `retryAfter` in the body); the REST client throws the same exception back, and the login screen says how long to wait.
 - **An access token carries its session** (`sid`), and the server resolves it to that session: each session has its own RSA key, and the persistent "remember me" token, which has no session, does not open the API.
@@ -33,6 +34,7 @@ Fixing it also exposed that an access token was resolved by its **user**, not by
 - Existing databases convert on the first start, and every user keeps signing in with the same password.
 - Every client derives the key on the user's device: 4096 iterations took about 15 ms in the browser (teavm.web, and the API explorer on Web Crypto) and less on the JVM.
 - Someone who knows a login can make its owner wait, never lock them out.
+- A sign-in kept signed in takes nine statements, the challenge's two included (`SignInStatementsTest`); counting a failure only once the proof is wrong would save two, and let guesses sent together all pass the check before any is counted.
 - With N instances, the per-address limit is up to N times the configured one; behind a proxy every client is the proxy's address, so deployments limit per address at the proxy.
 - The client of `/api/auth` changed: `challenge` is a `POST` with the user, and `login` takes a proof instead of a digest.
 

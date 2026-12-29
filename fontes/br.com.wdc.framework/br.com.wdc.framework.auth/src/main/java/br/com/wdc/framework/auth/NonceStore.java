@@ -58,23 +58,18 @@ public final class NonceStore {
 
 	/**
 	 * Consumes the nonce (single use, even when refused): {@code true} when it exists, has not expired and was made for
-	 * {@code userName}. Of two consuming it at once, only the one whose delete took it says {@code true}.
+	 * {@code userName}. It is taken and read in one statement, a {@code DELETE … RETURNING}: of two consuming it at
+	 * once, only the one whose delete took it reads it.
 	 */
 	public boolean consume(String nonce, String userName) {
 		if (nonce == null) {
 			return false;
 		}
-		var row = dsl().select(t.userName, t.expiresAt)
-				.from(t.table)
+		var row = dsl().deleteFrom(t.table)
 				.where(t.nonce.eq(nonce))
+				.returningResult(t.userName, t.expiresAt)
 				.fetchOne();
-		if (row == null) {
-			return false;
-		}
-		var taken = dsl().deleteFrom(t.table)
-				.where(t.nonce.eq(nonce))
-				.execute() == 1;
-		return taken
+		return row != null
 				&& Instant.now().isBefore(row.value2().toInstant(ZoneOffset.UTC))
 				&& userName != null
 				&& row.value1().equals(LoginThrottle.key(userName));
