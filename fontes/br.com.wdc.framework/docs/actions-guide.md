@@ -399,21 +399,29 @@ On the client, `HttpActionRunner` throws the declared item or the `Api.Error` of
 
 This section shows how to write the server side of an action, decide who may run it, and register it.
 
-Each action has one implementation in the server-only module (`br.com.wdc.store.api.impl`, a package per subject). It implements `ApiImpl<Action, Body>` and answers the body alone. The contract makes the `Outcome`. It keeps no state: one instance serves every call.
+Each action has one implementation in the server-only module (`br.com.wdc.store.api.impl`, a package per subject). It is made for each call from the call's `ApiContext` (ADR 0137): an `ApiCall<Action, Body>`, whose constructor keeps what belongs to the call in final fields (the context, the repositories, what it makes of them) and whose `run(action)` answers the body alone. The contract makes the `Outcome`. Its steps are instance methods that read the fields, with no parameter to hand them on.
 
 ```java
-public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate, ProductItem> {
+public final class ProductPriceUpdateImpl implements ApiCall<ProductPriceUpdate, ProductItem> {
+
+    private final ApiContext context;
+
+    private final ProductRepository products;
+
+    public ProductPriceUpdateImpl(ApiContext context) {
+        this.context = context;
+        this.products = ProductRepository.BEAN.get();
+    }
 
     @Override
-    public ProductItem run(ProductPriceUpdate action, ApiContext context) {
-        context.requireRole(ProductPriceUpdate.ROLES);
+    public ProductItem run(ProductPriceUpdate action) {
+        this.context.requireRole(ProductPriceUpdate.ROLES);
         if (!isValid(action.price())) {
             throw new ApiException(ProductStructs.Error.INVALID_PRICE);
         }
 
-        var repository = ProductRepository.BEAN.get();
         // one statement: no row changed is a product that does not exist
-        var changed = repository.update(new Product()
+        var changed = this.products.update(new Product()
                 .withId(action.productId())
                 .withPrice(action.price()), null, new Product()
                         .withPrice(PV.f64));
@@ -421,10 +429,12 @@ public final class ProductPriceUpdateImpl implements ApiImpl<ProductPriceUpdate,
             throw new ApiException(ProductStructs.Error.NOT_FOUND);
         }
 
-        return AuxProductRows.of(repository.fetchById(action.productId(), AuxProductRows.projection()));
+        return AuxProductRows.of(this.products.fetchById(action.productId(), AuxProductRows.projection()));
     }
 }
 ```
+
+The constructor runs before the call's transaction opens: it keeps what it makes of the context and reads nothing, and the reads are `run`'s. An implementation with nothing per call may be one instance for every call instead, an `ApiImpl<Action, Body>` whose `run(action, context)` takes the context too; the framework's session actions are.
 
 ### The context
 
@@ -488,11 +498,11 @@ Each subject registers its implementations in an `XxxApiImpls` class:
 ```java
 public static ApiRegistry register(ApiRegistry registry) {
     return registry
-            .register(ProductListQuery.CONTRACT, new ProductListQueryImpl())
-            .register(ProductQuery.CONTRACT, new ProductQueryImpl())
-            .register(ProductPricesQuery.CONTRACT, new ProductPricesQueryImpl())
-            .register(ProductPriceUpdate.CONTRACT, new ProductPriceUpdateImpl())
-            .register(ProductImageUpdate.CONTRACT, new ProductImageUpdateImpl());
+            .register(ProductListQuery.CONTRACT, ProductListQueryImpl::new)
+            .register(ProductQuery.CONTRACT, ProductQueryImpl::new)
+            .register(ProductPricesQuery.CONTRACT, ProductPricesQueryImpl::new)
+            .register(ProductPriceUpdate.CONTRACT, ProductPriceUpdateImpl::new)
+            .register(ProductImageUpdate.CONTRACT, ProductImageUpdateImpl::new);
 }
 ```
 
@@ -520,7 +530,8 @@ After it, the registry takes no more implementations.
 
 **Rules**
 
-- One stateless `XxxImpl implements ApiImpl<Xxx, Body>` per action, answering the body alone (`null` for none).
+- One `XxxImpl implements ApiCall<Xxx, Body>` per action, registered by its constructor (`XxxImpl::new`), made for each call: the call's state in final fields, `run(action)` answering the body alone (`null` for none). One with nothing per call may be an `ApiImpl`, registered by an instance.
+- The constructor keeps what it makes of the context and reads nothing: it runs before the transaction opens.
 - Decide who may do it in the implementation, from `context.user()`; check `ROLES` first.
 - Reach repositories through `BEAN`; never demarcate transactions.
 - What several implementations share goes in package-private `AuxXxx...` classes, one role each.

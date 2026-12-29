@@ -1,7 +1,7 @@
 # 0120. An implementation's shared code has one role per class, grouped by a prefix
 
 - **Date:** 2026-12-28
-- **Status:** Accepted; amends [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) (the implementation of an action)
+- **Status:** Accepted; amends [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) (the implementation of an action); amended by [0137](0137-an-implementation-is-made-for-each-call.md) (the implementation is made for each call)
 
 ## Context
 

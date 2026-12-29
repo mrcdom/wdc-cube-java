@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import br.com.wdc.framework.api.ActionContract;
@@ -22,11 +23,13 @@ import br.com.wdc.framework.domain.transaction.TransactionService;
  * <pre>
  * var registry = new ApiRegistry(StoreTransactions.BEAN::get, authenticator)
  *         .register(ProductQuery.CONTRACT, new ProductQueryImpl())
- *         .register(PurchaseCreate.CONTRACT, new PurchaseCreateImpl());
+ *         .register(PurchaseCreate.CONTRACT, PurchaseCreateImpl::new);
  * registry.requireExactly(StoreApi.ALL);
  * </pre>
  *
- * {@link #requireExactly} starts it: from then on it takes no more implementations.
+ * An implementation is registered by an instance, an {@link ApiImpl} that serves every call, or by a factory, which
+ * makes an {@link ApiCall} for each call from its context. {@link #requireExactly} starts it: from then on it takes no
+ * more implementations.
  */
 public final class ApiRegistry {
 
@@ -34,7 +37,8 @@ public final class ApiRegistry {
 
     private final Supplier<TransactionService> transactions;
     private final ApiAuthenticator authenticator;
-    private final Map<ActionContract<?, ?, ?>, ApiImpl<Object, Object>> implementations = new LinkedHashMap<>();
+    private final Map<ActionContract<?, ?, ?>, Function<ApiContext, ApiCall<Object, Object>>> implementations =
+            new LinkedHashMap<>();
     private volatile ApiInvoker invoker;
 
     /**
@@ -51,18 +55,49 @@ public final class ApiRegistry {
      *
      * @throws IllegalStateException when the contract already has one, or the registry has started
      */
+    /** Registers the implementation of {@code contract} by an instance, which serves every call. */
     @SuppressWarnings("unchecked")
-    public synchronized <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
+    public <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
             ApiImpl<A, B> implementation) {
-        Objects.requireNonNull(contract, "contract");
         Objects.requireNonNull(implementation, "implementation");
+        var shared = (ApiImpl<Object, Object>) (ApiImpl<?, ?>) implementation;
+        return put(contract, implementation instanceof ApiImpl.OwnTransactions
+                ? context -> new OwnCall(shared, context)
+                : context -> action -> shared.run(action, context));
+    }
+
+    /**
+     * Registers the implementation of {@code contract} by a factory, which makes one for each call from its context:
+     * {@code register(ReceiptQuery.CONTRACT, ReceiptQueryImpl::new)}.
+     */
+    @SuppressWarnings("unchecked")
+    public <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
+            Function<ApiContext, ? extends ApiCall<A, B>> factory) {
+        Objects.requireNonNull(factory, "factory");
+        return put(contract, context -> (ApiCall<Object, Object>) (ApiCall<?, ?>) Objects.requireNonNull(
+                factory.apply(context), () -> contract + ": the factory made no implementation"));
+    }
+
+    private synchronized ApiRegistry put(ActionContract<?, ?, ?> contract,
+            Function<ApiContext, ApiCall<Object, Object>> factory) {
+        Objects.requireNonNull(contract, "contract");
         if (invoker != null) {
             throw new IllegalStateException("The registry has started: " + contract + " came too late");
         }
-        if (implementations.putIfAbsent(contract, (ApiImpl<Object, Object>) (ApiImpl<?, ?>) implementation) != null) {
+        if (implementations.putIfAbsent(contract, factory) != null) {
             throw new IllegalStateException(contract + " already has an implementation");
         }
         return this;
+    }
+
+    /** An instance that keeps its own transactions, bound to one call: still known as one by the invoker. */
+    private record OwnCall(ApiImpl<Object, Object> shared, ApiContext context)
+            implements ApiCall<Object, Object>, ApiImpl.OwnTransactions {
+
+        @Override
+        public Object run(Object action) {
+            return shared.run(action, context);
+        }
     }
 
     /**

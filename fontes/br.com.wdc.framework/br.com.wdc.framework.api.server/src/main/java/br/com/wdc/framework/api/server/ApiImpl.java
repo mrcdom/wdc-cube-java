@@ -1,8 +1,9 @@
 package br.com.wdc.framework.api.server;
 
 /**
- * The implementation of an action on the server. It keeps no state: one instance serves every call, and each call
- * brings the action, with the values of its request, and its context. It decides who may do what — for this use — and
+ * The implementation of an action on the server, one instance for every call: it keeps no state, and each call brings
+ * the action, with the values of its request, and its context. An implementation that keeps what belongs to the call
+ * in its fields is an {@link ApiCall}, made for each call from its context by the factory it is registered with. It decides who may do what — for this use — and
  * reaches the repositories and services itself. A write (an action called with {@code POST}, {@code PUT},
  * {@code PATCH} or {@code DELETE}) runs inside the module's transaction, opened by whoever runs the implementation.
  *

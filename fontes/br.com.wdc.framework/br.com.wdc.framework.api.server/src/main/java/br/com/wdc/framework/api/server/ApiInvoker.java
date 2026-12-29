@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import br.com.wdc.framework.api.ActionContract;
@@ -46,11 +47,11 @@ public final class ApiInvoker {
 
     private final Supplier<TransactionService> transactions;
     private final ApiAuthenticator authenticator;
-    private final Map<ActionContract<?, ?, ?>, ApiImpl<Object, Object>> implementations;
+    private final Map<ActionContract<?, ?, ?>, Function<ApiContext, ApiCall<Object, Object>>> implementations;
     private volatile ApiLocales locales = ApiLocales.DEFAULT;
 
     ApiInvoker(Supplier<TransactionService> transactions, ApiAuthenticator authenticator,
-            Map<ActionContract<?, ?, ?>, ApiImpl<Object, Object>> implementations) {
+            Map<ActionContract<?, ?, ?>, Function<ApiContext, ApiCall<Object, Object>>> implementations) {
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.authenticator = Objects.requireNonNull(authenticator, "authenticator");
         this.implementations = implementations;
@@ -158,8 +159,8 @@ public final class ApiInvoker {
         if (caller == null && !contract.isPublic()) {
             throw new ApiException(Api.Error.SESSION_EXPIRED);
         }
-        var implementation = implementations.get(contract);
-        if (implementation == null) {
+        var factory = implementations.get(contract);
+        if (factory == null) {
             throw new IllegalStateException(contract + " has no implementation");
         }
         var resolved = locales.resolve(told);
@@ -171,11 +172,13 @@ public final class ApiInvoker {
                 new LinkedHashMap<>(), progress);
         var started = System.nanoTime();
         try {
+            // made before the transaction is opened: what it is decides whether one is
+            var implementation = factory.apply(context);
             Object body;
             if (contract.isWrite() && !(implementation instanceof ApiImpl.OwnTransactions)) {
-                body = transactions.get().requiredCall(tx -> implementation.run(action, context));
+                body = transactions.get().requiredCall(tx -> implementation.run(action));
             } else {
-                body = implementation.run(action, context);
+                body = implementation.run(action);
             }
             return new Answer(body, Map.copyOf(context.answerHeaders()), Duration.ofNanos(System.nanoTime() - started));
         } catch (RuntimeException | Error failure) {

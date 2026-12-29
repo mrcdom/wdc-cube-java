@@ -7,7 +7,7 @@ import java.util.Comparator;
 
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.ApiContext;
-import br.com.wdc.framework.api.server.ApiImpl;
+import br.com.wdc.framework.api.server.ApiCall;
 import br.com.wdc.store.api.purchase.PurchaseStructs;
 import br.com.wdc.store.api.purchase.ReceiptQuery.Receipt;
 import br.com.wdc.store.api.purchase.ReceiptQuery.ReceiptLine;
@@ -20,16 +20,24 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
 
 /** A signed-in user reads the receipts of their own purchases: another's is as if it did not exist. */
-public final class ReceiptQueryImpl implements ApiImpl<ReceiptQuery, Receipt> {
+public final class ReceiptQueryImpl implements ApiCall<ReceiptQuery, Receipt> {
+
+    private final ApiContext context;
+
+    private final PurchaseRepository purchases;
+
+    public ReceiptQueryImpl(ApiContext context) {
+        this.context = context;
+        this.purchases = PurchaseRepository.BEAN.get();
+    }
 
     @Override
-    public Receipt run(ReceiptQuery action, ApiContext context) {
-        var userId = context.requireUser().userId();
-        var found = PurchaseRepository.BEAN.get()
-                .fetch(new PurchaseCriteria()
-                        .withPurchaseId(action.purchaseId())
-                        .withUserId(userId)
-                        .withProjection(projection()), 0, 1);
+    public Receipt run(ReceiptQuery action) {
+        var userId = this.context.requireUser().userId();
+        var found = this.purchases.fetch(new PurchaseCriteria()
+                .withPurchaseId(action.purchaseId())
+                .withUserId(userId)
+                .withProjection(projection()), 0, 1);
         if (found.isEmpty()) {
             throw new ApiException(PurchaseStructs.Error.NOT_FOUND);
         }
