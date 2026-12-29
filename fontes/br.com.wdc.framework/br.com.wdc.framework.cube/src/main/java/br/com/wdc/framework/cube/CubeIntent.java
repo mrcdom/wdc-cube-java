@@ -518,6 +518,24 @@ public class CubeIntent {
     }
 
     /**
+     * Sets a list's page, counted from 1 as a person counts: the first page (and any before it) takes the parameter
+     * away, so the address of the first page names none.
+     */
+    public void setPageParameter(final String name, final int page) {
+        setParameter(name, page > 1 ? Integer.valueOf(page) : null);
+    }
+
+    /**
+     * The page the parameter holds, counted from 1: 1 when there is none, or a text that is no page ({@code 0},
+     * {@code -2}, {@code x}). A page past the list's last is the list's to keep within its pages
+     * ({@code PageCount.clamp}): an address is the user's to type.
+     */
+    public int getParameterAsPage(final String name) {
+        var page = getParameterAsInteger(name, null);
+        return page == null || page < 1 ? 1 : page;
+    }
+
+    /**
      * Sets a list's order by its terms' codes, comma-separated ({@code petCount:desc,name}; {@link SortTerm#code()});
      * no terms take the parameter away.
      */

@@ -21,7 +21,7 @@ public class HomeKeys extends RestrictedKeys {
     public static final int MAX_PURCHASES_PAGE = 1_000_000;
 
     private static final class P {
-        /** The page of the purchases panel (0 is the first). */
+        /** The page of the purchases panel, counted from 1 as a person counts; the first is left out. */
         static final String PURCHASES_PAGE = PREFIX + "-page";
     }
 
@@ -37,15 +37,17 @@ public class HomeKeys extends RestrictedKeys {
         super(app, intent, place);
     }
 
-    /** The page of the purchases panel: 0 to {@link #MAX_PURCHASES_PAGE}; 0 when the address carries none it can use. */
+    /**
+     * The page of the purchases panel, as the panel counts it (0 is the first): 0 to {@link #MAX_PURCHASES_PAGE}; 0
+     * when the address carries none it can use. The address counts from 1 ({@code hm-page=2} is the second page).
+     */
     public int purchasesPage() {
-        var page = intent().getParameterAsInteger(P.PURCHASES_PAGE, null);
-        return page != null && page > 0 ? Math.min(page, MAX_PURCHASES_PAGE) : 0;
+        return Math.min(intent().getParameterAsPage(P.PURCHASES_PAGE) - 1, MAX_PURCHASES_PAGE);
     }
 
-    /** The first page (the default) leaves the address. */
+    /** The page of the purchases panel, as the panel counts it (0 is the first, the default, which leaves the address). */
     public HomeKeys withPurchasesPage(int page) {
-        intent().setParameter(P.PURCHASES_PAGE, page > 0 ? Integer.valueOf(Math.min(page, MAX_PURCHASES_PAGE)) : null);
+        intent().setPageParameter(P.PURCHASES_PAGE, Math.min(page, MAX_PURCHASES_PAGE) + 1);
         return this;
     }
 }

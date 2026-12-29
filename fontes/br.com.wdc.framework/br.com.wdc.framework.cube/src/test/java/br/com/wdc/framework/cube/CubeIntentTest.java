@@ -57,6 +57,26 @@ public class CubeIntentTest {
     }
 
     @Test
+    public void aListsPage_goesInTheAddressCountedFromOne_andTheFirstIsLeftOut() {
+        var intent = new CubeIntent();
+        intent.setPageParameter("p", 3);
+        assertEquals("3", intent.getParameterAsString("p", null));
+        assertEquals(3, CubeIntent.parse(intent.toString())
+                .getParameterAsPage("p"));
+        intent.setPageParameter("p", 1);
+        assertEquals("the first page names none", null, intent.getParameterAsString("p", null));
+        intent.setPageParameter("p", 0);
+        assertEquals(null, intent.getParameterAsString("p", null));
+        assertEquals(1, new CubeIntent().getParameterAsPage("p"));
+        for (var typed : new String[] { "0", "-2", "x", "99999999999" }) {
+            assertEquals(typed, 1, CubeIntent.parse("home?p=" + typed)
+                    .getParameterAsPage("p"));
+        }
+        assertEquals("past the last: the list keeps it within its pages", 9999, CubeIntent.parse("home?p=9999")
+                .getParameterAsPage("p"));
+    }
+
+    @Test
     public void aListsOrder_goesInTheAddressByItsCodes_andWhatDoesNotReadIsDropped() {
         var intent = new CubeIntent();
         intent.setSortParameter("s", List.of(SortTerm.desc(Sort.PET_COUNT), SortTerm.asc(Sort.NAME)));

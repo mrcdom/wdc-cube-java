@@ -302,7 +302,7 @@ public void publishParameters(CubeIntent intent) {
 
 `publishParameters` writes what the presenter shows back into the address. It runs after every action, not only after a navigation.
 
-The address is the user's to read, type and keep: an enum's constant goes there by its code, its name in lower camel case (`MEDICAL_NOTES` → `medicalNotes`), or the code an enum that implements `Coded` gives it (`DAYS7("7d")`); a list's order by its terms' codes (`petCount:desc,name`). What the address says that no constant has reads as none, and the keys' default applies ([ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)):
+The address is the user's to read, type and keep: an enum's constant goes there by its code, its name in lower camel case (`MEDICAL_NOTES` → `medicalNotes`), or the code an enum that implements `Coded` gives it (`DAYS7("7d")`); a list's order by its terms' codes (`petCount:desc,name`); a list's page counted from 1, the first left out ([ADR 0130](../../../docs/adr/0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md)). What the address says that no constant has reads as none, and the keys' default applies ([ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)):
 
 ```java
 public PetTab tab() {
@@ -322,7 +322,18 @@ public CustomersKeys withSort(List<SortTerm<CustomerSort>> sort) {
     intent().setSortParameter(P.SORT, sort);
     return this;
 }
+
+public int page() {
+    return intent().getParameterAsPage(P.PAGE);     // 1 for none, or what is no page
+}
+
+public CustomersKeys withPage(int page) {
+    intent().setPageParameter(P.PAGE, page);       // the first page leaves the address
+    return this;
+}
 ```
+
+The presenter keeps the page asked within the list's pages with `PageCount` (`framework-commons`): `new PageCount(total, PAGE_SIZE)` gives `pages()`, `clamp(page)` and `offsetOf(page)`, the row the page starts at.
 
 ### Which call for the history
 

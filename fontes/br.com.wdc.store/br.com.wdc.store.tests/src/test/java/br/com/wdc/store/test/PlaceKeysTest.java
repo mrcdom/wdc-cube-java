@@ -112,7 +112,9 @@ public class PlaceKeysTest extends BasePresentationTest {
                 .intent()
                 .toString());
 
-        Assert.assertEquals(3, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=3")).purchasesPage());
+        Assert.assertEquals("the address counts from 1", 2, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=3"))
+                .purchasesPage());
+        Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=1")).purchasesPage());
         Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=-1")).purchasesPage());
         Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=x")).purchasesPage());
         Assert.assertEquals(HomeKeys.MAX_PURCHASES_PAGE,
@@ -168,11 +170,11 @@ public class PlaceKeysTest extends BasePresentationTest {
         Assert.assertFalse("the first page is not named", this.app.newIntent().toString().contains("hm-page"));
 
         panel.onPageChange.run(1);
-        Assert.assertTrue(this.app.newIntent().toString(), this.app.newIntent().toString().contains("hm-page=1"));
+        Assert.assertTrue(this.app.newIntent().toString(), this.app.newIntent().toString().contains("hm-page=2"));
         Assert.assertEquals((long) DBReset.ADMIN_FIRST_PURCHASE_ID, panel.purchases.get().get(0).id);
 
         panel.onPageChange.run(0);
-        this.app.flip("home?hm-page=1");
+        this.app.flip("home?hm-page=2");
         Assert.assertEquals(Integer.valueOf(1), panel.page.get());
         Assert.assertEquals("the page the address named", (long) DBReset.ADMIN_FIRST_PURCHASE_ID,
                 panel.purchases.get().get(0).id);
@@ -183,11 +185,11 @@ public class PlaceKeysTest extends BasePresentationTest {
         signIn();
         var reloaded = new br.com.wdc.store.test.mock.StoreApplicationMock();
         try {
-            reloaded.flip("home?hm-page=1");
+            reloaded.flip("home?hm-page=2");
             new LoginKeys(reloaded).flip();
             var loginView = LoginViewMock.cast(reloaded.viewOf(reloaded.getRootView().scope.content.get()));
             loginView.scope.onEnter.run("admin", "admin");
-            reloaded.flip("home?hm-page=1");
+            reloaded.flip("home?hm-page=2");
             var panel = HomeViewMock.cast(reloaded.viewOf(reloaded.getRootView().scope.content.get()))
                     .getPurchasesPanelScope();
             Assert.assertTrue("nothing loads before the view measures", panel.purchases.get().isEmpty());
