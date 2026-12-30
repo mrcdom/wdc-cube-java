@@ -1,7 +1,7 @@
 # 0142. A value is written as the database keeps it, and read back as it was
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0129](0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md) and [0133](0133-an-update-sets-the-columns-whose-fields-changed.md)
+- **Status:** Accepted; amends [0129](0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md) and [0133](0133-an-update-sets-the-columns-whose-fields-changed.md); amended by [0145](0145-a-moment-is-cut-at-what-its-column-keeps.md)
 
 ## Context
 

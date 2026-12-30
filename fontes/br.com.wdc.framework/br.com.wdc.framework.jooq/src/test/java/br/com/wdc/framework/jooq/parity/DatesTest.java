@@ -260,6 +260,43 @@ public class DatesTest {
     }
 
     @Test
+    public void aMomentAndATime_areCutAtTheirColumnsDigits_neverRoundedIntoTheNextDay() {
+        // the types a generated TIMESTAMP(0) and TIME(3) column has
+        var at = DSL.field(unquotedName("at"), SQLDataType.LOCALDATETIME(0)
+                .asConvertedDataType(new Zoneless.WallClockBinding()));
+        var closes = DSL.field(unquotedName("closes"), SQLDataType.LOCALTIME(3));
+        var id = DSL.field(unquotedName("id"), SQLDataType.BIGINT);
+        var visit = DSL.table(unquotedName("visit_at"));
+        var guarded = DSL.using(db.dsl.configuration()
+                .derive(new DataGuardListener()));
+        guarded.dropTableIfExists(visit)
+                .execute();
+        guarded.createTable(visit)
+                .column(id)
+                .column(at)
+                .column(closes)
+                .execute();
+        try {
+            var lastSecond = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 700_000_000);
+            guarded.insertInto(visit)
+                    .columns(id, at, closes)
+                    .values(1L, lastSecond, LocalTime.MAX)
+                    .execute();
+            var row = guarded.select(at, closes)
+                    .from(visit)
+                    .where(id.eq(1L))
+                    .fetchOne();
+            assertEquals("the same day, at its last second", LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1());
+            assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2());
+            // a condition over the column cuts its value the same way, so it finds what was written
+            assertEquals(1, guarded.fetchCount(visit, at.eq(lastSecond)));
+        } finally {
+            guarded.dropTable(visit)
+                    .execute();
+        }
+    }
+
+    @Test
     public void aDayOrAMomentOutsideTheYears1To9999_isRefused() {
         assertThrows(InvalidRequestException.class, () -> writePet(8, null, LocalDateTime.of(10_000, 1, 1, 0, 0),
                 null));

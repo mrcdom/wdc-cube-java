@@ -7,9 +7,9 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.jooq.DataType;
 import org.jooq.ExecuteContext;
 import org.jooq.ExecuteListener;
 import org.jooq.Param;
@@ -26,10 +26,12 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
  * of a surrogate pair, which a database may store and then fail to read back (every listing of the table would fail
  * with it), a NaN or infinite number, and a day or a moment outside the years 1 to 9999, which a reader of the row
  * could not parse back;</li>
- * <li>a moment or a time of day is cut at the microsecond, what a column keeps, before the statement is written: the
- * database would round it, and round {@code 9999-12-31T23:59:59.9999999} into the year 10000 and
- * {@code 23:59:59.9999999} into {@code 24:00:00}; a value cut is one the statement reads back as it was written
- * (the values of a batch are checked, not cut);</li>
+ * <li>a moment or a time of day is cut at what its column keeps before the statement is written: the fractional digits
+ * its data type declares ({@code TIMESTAMP(0)}: the second; {@code TIME(3)}: the millisecond), or the microsecond
+ * when it declares none (a value with no column). The database would round it, and round
+ * {@code 2026-12-30T23:59:59.7} in a {@code TIMESTAMP(0)} into the next day, {@code 9999-12-31T23:59:59.9999999} into
+ * the year 10000 and {@code 23:59:59.9999999} into {@code 24:00:00}; a value cut is one the statement reads back as it
+ * was written (the values of a batch are checked, not cut);</li>
  * <li>a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without
  * a value, a value already taken) becomes a {@link ConstraintViolationException}: the request is wrong, not the
  * server;</li>
@@ -53,24 +55,48 @@ public class DataGuardListener implements ExecuteListener {
                 .toArray(new Param<?>[0]);
         for (int i = 0; i < params.length; i++) {
             var value = params[i].getValue();
-            var cut = cut(value);
+            var cut = cut(value, digitsOf(params[i].getDataType()));
             if (cut != value) {
                 query.bind(i + 1, cut);
             }
         }
     }
 
+    /** The microsecond: what a moment's column keeps at most, and what one that declares nothing is cut at. */
+    static final int MICROSECOND_DIGITS = 6;
+
+    /** The fractional digits of a second that {@code type} keeps: those it declares, at most six; else six. */
+    static int digitsOf(DataType<?> type) {
+        if (type == null || !type.precisionDefined()) {
+            return MICROSECOND_DIGITS;
+        }
+        return Math.clamp(type.precision(), 0, MICROSECOND_DIGITS);
+    }
+
     /** A moment or a time of day cut at the microsecond; any other value as it is. */
     static Object cut(Object value) {
+        return cut(value, MICROSECOND_DIGITS);
+    }
+
+    /**
+     * A moment or a time of day cut at {@code digits} fractional digits of a second (0 to 6), never rounded; any other
+     * value as it is.
+     */
+    static Object cut(Object value, int digits) {
+        var step = STEP_NANOS[digits];
         return switch (value) {
-            case LocalDateTime t -> t.truncatedTo(ChronoUnit.MICROS);
-            case OffsetDateTime t -> t.truncatedTo(ChronoUnit.MICROS);
-            case Instant t -> t.truncatedTo(ChronoUnit.MICROS);
-            case LocalTime t -> t.truncatedTo(ChronoUnit.MICROS);
-            case OffsetTime t -> t.truncatedTo(ChronoUnit.MICROS);
+            case LocalDateTime t -> t.minusNanos(t.getNano() % step);
+            case OffsetDateTime t -> t.minusNanos(t.getNano() % step);
+            case Instant t -> t.minusNanos(t.getNano() % step);
+            case LocalTime t -> t.minusNanos(t.getNano() % step);
+            case OffsetTime t -> t.minusNanos(t.getNano() % step);
             case null, default -> value;
         };
     }
+
+    /** The nanoseconds of the last fractional digit kept, by the digits kept. */
+    private static final int[] STEP_NANOS = { 1_000_000_000, 100_000_000, 10_000_000, 1_000_000, 100_000, 10_000,
+            1_000 };
 
     @Override
     public void executeStart(ExecuteContext ctx) {
