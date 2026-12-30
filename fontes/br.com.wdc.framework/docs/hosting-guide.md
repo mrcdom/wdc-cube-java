@@ -139,7 +139,7 @@ This section shows the one scheduler a server makes, and who gets it.
 
 Three parts of the framework work in the background: the remote sessions' registry (its flush and the expiry of sessions), the sign-in (the hourly eviction of expired rows) and the tasks of actions that report. Each receives a `ScheduledExecutor` and refuses to start without one ([ADR 0110](../../../docs/adr/0110-the-background-work-gets-its-scheduler.md)).
 
-A server makes one `ThreadScheduledExecutor` (`framework-commons`), each task on a virtual thread, and closes it on the clean-up:
+A server makes one `ThreadScheduledExecutor` (`framework-commons`), over four virtual threads, so a slow task holds up none of the others ([ADR 0140](../../../docs/adr/0140-the-background-work-runs-on-a-few-threads-and-a-cancel-does-not-interrupt.md)), and closes it on the clean-up:
 
 ```java
 var scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks");

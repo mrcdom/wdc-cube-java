@@ -30,7 +30,7 @@ Every REST request and every WebSocket message (`DispatcherController`, `/dispat
 
 ### 2. Background work — `BusinessContext` and the scheduler
 
-`BusinessContext.configure` makes one scheduler, the framework's `ThreadScheduledExecutor`: one scheduling thread, each task on a new virtual thread named `ScheduledTasks-<n>`. It hands it to what runs background work, and publishes it as the application's `ScheduledExecutor.BEAN` for the presenters:
+`BusinessContext.configure` makes one scheduler, the framework's `ThreadScheduledExecutor`: four virtual threads named `ScheduledTasks-<n>`, so a slow task holds up none of the others (ADR 0140). It hands it to what runs background work, and publishes it as the application's `ScheduledExecutor.BEAN` for the presenters:
 
 ```java
 var scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks");

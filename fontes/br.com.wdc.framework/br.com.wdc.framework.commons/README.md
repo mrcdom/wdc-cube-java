@@ -9,7 +9,7 @@ Utility library shared by all the other framework modules and by the WDC Store a
 | Package | Description |
 |---------|-------------|
 | `codec` | **Base62** encoding |
-| `concurrent` | `ScheduledExecutor` — scheduled execution wrapper; `ThreadScheduledExecutor` — a server's, over a `ScheduledExecutorService` on virtual threads (`ofVirtualThreads(name)`, `close()`; ADR 0110); `PerMinuteLimit` — at most so many a minute per key; `ProgressSink` — where a long call reports how far it got (`report`, `wanted`; ADR 0116) |
+| `concurrent` | `ScheduledExecutor` — scheduled execution wrapper; `ThreadScheduledExecutor` — a server's, over a `ScheduledExecutorService`, four virtual threads with `ofVirtualThreads(name)`; removing a registration does not interrupt a run, and `close()` runs nothing more (ADRs 0110, 0140); `PerMinuteLimit` — at most so many a minute per key; `ProgressSink` — where a long call reports how far it got (`report`, `wanted`; ADR 0116) |
 | `convert` | `DateUtil` — date conversion/formatting |
 | `function` | Functional interfaces with exceptions: `ThrowingConsumer`, `ThrowingFunction`, `ThrowingRunnable`, `ThrowingSupplier` |
 | `gson` | JSON serialization/deserialization utilities (Gson) |

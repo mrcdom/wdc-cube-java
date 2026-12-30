@@ -145,5 +145,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0137](0137-an-implementation-is-made-for-each-call.md) | An implementation is made for each call | Accepted |
 | [0138](0138-a-session-the-server-lost-is-seen-by-the-runner-of-the-actions.md) | A session the server lost is seen by the runner of the actions | Accepted |
 | [0139](0139-every-implementation-is-made-for-each-call.md) | Every implementation is made for each call | Accepted |
+| [0140](0140-the-background-work-runs-on-a-few-threads-and-a-cancel-does-not-interrupt.md) | The background work runs on a few threads, and a cancel does not interrupt | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

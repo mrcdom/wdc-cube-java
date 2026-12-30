@@ -59,14 +59,14 @@ public class ScheduledExecutorVaadinAdapter implements ScheduledExecutor {
     public Registration execute(ThrowingRunnable command) {
         var task = this.bind(command);
         var future = this.service.schedule(task, 0, TimeUnit.MILLISECONDS);
-        return () -> future.cancel(true);
+        return () -> future.cancel(false);
     }
 
     @Override
     public Registration schedule(ThrowingRunnable command, Duration delay) {
         var task = this.bind(command);
         var future = this.service.schedule(task, delay.toMillis(), TimeUnit.MILLISECONDS);
-        return () -> future.cancel(true);
+        return () -> future.cancel(false);
     }
 
     @Override
@@ -74,7 +74,7 @@ public class ScheduledExecutorVaadinAdapter implements ScheduledExecutor {
         var task = this.bind(command);
         var future = this.service.scheduleAtFixedRate(task, initialDelay.toMillis(), period.toMillis(),
                 TimeUnit.MILLISECONDS);
-        return () -> future.cancel(true);
+        return () -> future.cancel(false);
     }
 
     @Override
@@ -82,7 +82,7 @@ public class ScheduledExecutorVaadinAdapter implements ScheduledExecutor {
         var task = this.bind(command);
         var future = this.service.scheduleWithFixedDelay(task, initialDelay.toMillis(), delay.toMillis(),
                 TimeUnit.MILLISECONDS);
-        return () -> future.cancel(true);
+        return () -> future.cancel(false);
     }
 
     /** The command bound to where it runs, captured on the scheduling thread. */

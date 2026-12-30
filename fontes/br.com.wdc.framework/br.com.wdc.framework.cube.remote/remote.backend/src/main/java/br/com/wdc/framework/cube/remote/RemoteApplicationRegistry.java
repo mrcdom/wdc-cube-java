@@ -41,9 +41,7 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     private final ConcurrentLinkedQueue<T> dirtyAppQueue = new ConcurrentLinkedQueue<>();
 
     /** What runs the background work, from {@link #init} until it stops; {@code null} outside. */
-    private final AtomicReference<ScheduledExecutor> scheduler = new AtomicReference<>();
-    private final AtomicReference<Registration> flushRegistration = new AtomicReference<>(Registration.noop());
-    private final AtomicReference<Registration> expiryRegistration = new AtomicReference<>(Registration.noop());
+    private final AtomicReference<Start> started = new AtomicReference<>();
 
     private final RemoteAppSecurity security;
     /** Makes the check against the limit and the making one step, when there is a limit. */
@@ -221,36 +219,42 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     /**
      * Starts the background work on {@code scheduler}: the flush of the views changed off a message, and the release of
      * the expired sessions. Without them a page draws what its last answer carried and never what changed after it, so
-     * the scheduler is required. {@code cleanUp} stops both; a second call while started does nothing.
+     * the scheduler is required. {@code cleanUp} stops both; a second call while started does nothing. A start that
+     * fails halfway undoes what it scheduled and leaves the registry not started; the clean-up of a start stops only
+     * that start, never a later one.
      */
     public void init(ScheduledExecutor scheduler, Defer cleanUp) {
         Objects.requireNonNull(scheduler, "scheduler: the registry flushes the views and releases the sessions on it");
         Objects.requireNonNull(cleanUp, "cleanUp");
-        if (!this.scheduler.compareAndSet(null, scheduler)) {
+        var start = new Start(scheduler);
+        if (!this.started.compareAndSet(null, start)) {
             return;
         }
-
-        expiryRegistration.set(scheduler.scheduleAtFixedRate(
-                this::removeExpireds,
-                EXPIRY_CHECK_INTERVAL,
-                EXPIRY_CHECK_INTERVAL));
+        Registration expiry = null;
+        Registration flush;
+        try {
+            expiry = scheduler.scheduleAtFixedRate(
+                    this::removeExpireds,
+                    EXPIRY_CHECK_INTERVAL,
+                    EXPIRY_CHECK_INTERVAL);
+            flush = scheduler.scheduleAtFixedRate(
+                    this::executeBackgroundFlush,
+                    FLUSH_INTERVAL,
+                    FLUSH_INTERVAL);
+        } catch (RuntimeException | Error failed) {
+            if (expiry != null) {
+                expiry.remove();
+            }
+            this.started.compareAndSet(start, null);
+            throw failed;
+        }
+        var expiryOfThisStart = expiry;
         cleanUp.push(() -> {
-            expiryRegistration.get().remove();
-            expiryRegistration.set(Registration.noop());
-        });
-
-        flushRegistration.set(scheduler.scheduleAtFixedRate(
-                this::executeBackgroundFlush,
-                FLUSH_INTERVAL,
-                FLUSH_INTERVAL));
-        cleanUp.push(() -> {
-            flushRegistration.get().remove();
-            flushRegistration.set(Registration.noop());
-        });
-
-        cleanUp.push(() -> {
-            this.scheduler.set(null);
-            LOG.info("RemoteApplicationRegistry stopped");
+            expiryOfThisStart.remove();
+            flush.remove();
+            if (this.started.compareAndSet(start, null)) {
+                LOG.info("RemoteApplicationRegistry stopped");
+            }
         });
         LOG.info("RemoteApplicationRegistry initialized");
     }
@@ -261,11 +265,11 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
      * @throws IllegalStateException when the registry is not started
      */
     public ScheduledExecutor scheduler() {
-        var started = this.scheduler.get();
-        if (started == null) {
+        var start = this.started.get();
+        if (start == null) {
             throw new IllegalStateException("the registry is not started: init(scheduler, cleanUp) starts it");
         }
-        return started;
+        return start.scheduler();
     }
 
     public T get(String appId) {
@@ -435,10 +439,11 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         }
         app.setLastWakeupNanos(now);
 
-        var scheduler = this.scheduler.get();
-        if (scheduler == null) {
+        var start = this.started.get();
+        if (start == null) {
             return; // not started, or stopped: no page is served
         }
+        var scheduler = start.scheduler();
 
         scheduler.execute(() -> {
             try {
@@ -507,4 +512,9 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
             busy.forEach(this::enqueueDirty);
         }
     }
+
+    /** One start of the background work: its clean-up stops it only while it is the registry's. */
+    private record Start(ScheduledExecutor scheduler) {
+    }
+
 }

@@ -7,6 +7,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
+import br.com.wdc.framework.commons.function.Registration;
+import br.com.wdc.framework.commons.function.ThrowingRunnable;
+import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.PresenterBase;
 
 
@@ -104,6 +109,87 @@ public class RemoteApplicationRegistryTest {
         app.registry = this.registry;
         return app;
     });
+
+    /** Keeps what is scheduled on it, never runs it; the {@code failAt}-th periodic schedule fails. */
+    static final class CountingScheduler implements ScheduledExecutor {
+
+        final List<String> live = new ArrayList<>();
+        int failAt;
+        int periodic;
+
+        private Registration keep(String name) {
+            live.add(name);
+            return () -> live.remove(name);
+        }
+
+        @Override
+        public Registration execute(ThrowingRunnable command) {
+            return keep("once");
+        }
+
+        @Override
+        public Registration schedule(ThrowingRunnable command, Duration delay) {
+            return keep("delayed");
+        }
+
+        @Override
+        public Registration scheduleAtFixedRate(ThrowingRunnable command, Duration initialDelay, Duration period) {
+            if (++periodic == failAt) {
+                throw new IllegalStateException("the scheduler is full");
+            }
+            return keep("periodic-" + periodic);
+        }
+
+        @Override
+        public Registration scheduleWithFixedDelay(ThrowingRunnable command, Duration initialDelay, Duration delay) {
+            return keep("delayed-periodic");
+        }
+    }
+
+    @Test
+    public void aStartThatFailsHalfway_undoesWhatItScheduled_andCanStartAgain() {
+        var scheduler = new CountingScheduler();
+        scheduler.failAt = 2;
+        var cleanUp = new Defer();
+
+        var failure = assertThrows(IllegalStateException.class, () -> registry.init(scheduler, cleanUp));
+
+        assertEquals("the scheduler is full", failure.getMessage());
+        assertEquals("the first schedule is taken back", List.of(), scheduler.live);
+        assertThrows("not started", IllegalStateException.class, registry::scheduler);
+
+        registry.init(scheduler, cleanUp);
+        assertSame(scheduler, registry.scheduler());
+        assertEquals(2, scheduler.live.size());
+        cleanUp.run();
+        assertEquals(List.of(), scheduler.live);
+    }
+
+    @Test
+    public void theCleanUpOfAnEarlierStart_runLate_leavesALaterOneRunning() {
+        var scheduler = new CountingScheduler();
+        var firstsCleanUp = new ArrayList<ThrowingRunnable>();
+        var first = new Defer() {
+            @Override
+            public void push(ThrowingRunnable action) {
+                firstsCleanUp.add(action);
+                super.push(action);
+            }
+        };
+        registry.init(scheduler, first);
+        first.run();
+        var second = new Defer();
+        registry.init(scheduler, second);
+
+        for (var action : firstsCleanUp) {
+            action.run(); // the earlier start's clean-up, run again late
+        }
+
+        assertSame("still started", scheduler, registry.scheduler());
+        assertEquals("the later start's two tasks", List.of("periodic-3", "periodic-4"), scheduler.live);
+        second.run();
+        assertEquals(List.of(), scheduler.live);
+    }
 
     @Test
     public void eachSessionMadeHere_isTold_once() {
