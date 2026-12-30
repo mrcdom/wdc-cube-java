@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -110,6 +111,8 @@ public class ChangedColumnsTest {
     private static final Field<String> CITY = field(name("CITY"), SQLDataType.VARCHAR(40));
     private static final Field<Integer> GOAL = field(name("GOAL"), SQLDataType.INTEGER);
     private static final Field<Long> OWNER_ID = field(name("OWNER_ID"), SQLDataType.BIGINT);
+    private static final Field<LocalDateTime> OPENED = field(name("OPENED"), SQLDataType.LOCALDATETIME(0)
+            .asConvertedDataType(new Zoneless.WallClockBinding()));
 
     private Connection connection;
     private SQLDialect dialect;
@@ -130,7 +133,7 @@ public class ChangedColumnsTest {
         plain.dropTableIfExists(UNIT)
                 .execute();
         plain.createTable(UNIT)
-                .columns(ID, NAME, NAME_KEY, CITY, GOAL, OWNER_ID)
+                .columns(ID, NAME, NAME_KEY, CITY, GOAL, OWNER_ID, OPENED)
                 .execute();
         plain.insertInto(UNIT, ID, NAME, NAME_KEY, CITY, GOAL, OWNER_ID)
                 .values(1L, "Downtown", "downtown", "Springfield", 10, 7L)
@@ -310,6 +313,19 @@ public class ChangedColumnsTest {
         assertTrue(columns.execute(ID.eq(1L)));
         assertEquals("nowhere", row().get(CITY));
         assertNull(row().get(NAME_KEY));
+    }
+
+    @Test
+    public void aMoment_isWrittenCutAtItsColumnsDigits_neverRoundedIntoTheNextDay() {
+        var columns = ChangedColumns.of(this.dsl, UNIT, stored(), stored(), all());
+
+        columns.put(OPENED, LocalDateTime.of(2026, 12, 30, 23, 59, 59, 700_000_000));
+        assertTrue(columns.execute(ID.eq(1L)));
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), DSL.using(this.connection, this.dialect)
+                .select(OPENED)
+                .from(UNIT)
+                .where(ID.eq(1L))
+                .fetchOne(OPENED));
     }
 
     @Test

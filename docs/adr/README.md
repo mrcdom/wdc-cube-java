@@ -153,5 +153,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0145](0145-a-moment-is-cut-at-what-its-column-keeps.md) | A moment is cut at what its column keeps | Accepted |
 | [0146](0146-a-hosting-hands-itself-to-the-applications-it-makes.md) | A hosting hands itself to the applications it makes | Accepted |
 | [0147](0147-a-task-past-its-time-counts-for-no-one.md) | A task past its time counts for no one | Accepted |
+| [0148](0148-only-a-value-written-is-cut-at-its-columns-digits.md) | Only a value written is cut at its column's digits | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

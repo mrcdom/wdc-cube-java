@@ -1,7 +1,7 @@
 # 0145. A moment is cut at what its column keeps
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md)
+- **Status:** Accepted; amends [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md); amended by [0148](0148-only-a-value-written-is-cut-at-its-columns-digits.md)
 
 ## Context
 

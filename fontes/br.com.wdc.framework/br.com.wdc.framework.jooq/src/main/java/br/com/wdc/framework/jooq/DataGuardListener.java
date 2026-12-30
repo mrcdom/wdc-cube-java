@@ -12,6 +12,7 @@ import java.util.List;
 import org.jooq.DataType;
 import org.jooq.ExecuteContext;
 import org.jooq.ExecuteListener;
+import org.jooq.Field;
 import org.jooq.Param;
 import org.jooq.Query;
 
@@ -26,12 +27,12 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
  * of a surrogate pair, which a database may store and then fail to read back (every listing of the table would fail
  * with it), a NaN or infinite number, and a day or a moment outside the years 1 to 9999, which a reader of the row
  * could not parse back;</li>
- * <li>a moment or a time of day is cut at what its column keeps before the statement is written: the fractional digits
- * its data type declares ({@code TIMESTAMP(0)}: the second; {@code TIME(3)}: the millisecond), or the microsecond
- * when it declares none (a value with no column). The database would round it, and round
- * {@code 2026-12-30T23:59:59.7} in a {@code TIMESTAMP(0)} into the next day, {@code 9999-12-31T23:59:59.9999999} into
- * the year 10000 and {@code 23:59:59.9999999} into {@code 24:00:00}; a value cut is one the statement reads back as it
- * was written (the values of a batch are checked, not cut);</li>
+ * <li>a moment or a time of day is cut at the microsecond before the statement is written, the most any column keeps
+ * and any parameter carries: the database would round it, {@code 9999-12-31T23:59:59.9999999} into the year 10000 and
+ * {@code 23:59:59.9999999} into {@code 24:00:00} (the values of a batch are checked, not cut). A value written is cut
+ * further, at the digits its column declares, by what writes it: {@link ChangedColumns}, and a statement written by
+ * hand through {@link #cut(Object, Field)}; a value compared is not, since the database compares it whole
+ * ({@code at >= 10:00:00.5} over a {@code TIMESTAMP(0)} must not find {@code 10:00:00});</li>
  * <li>a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without
  * a value, a value already taken) becomes a {@link ConstraintViolationException}: the request is wrong, not the
  * server;</li>
@@ -55,7 +56,7 @@ public class DataGuardListener implements ExecuteListener {
                 .toArray(new Param<?>[0]);
         for (int i = 0; i < params.length; i++) {
             var value = params[i].getValue();
-            var cut = cut(value, digitsOf(params[i].getDataType()));
+            var cut = cut(value);
             if (cut != value) {
                 query.bind(i + 1, cut);
             }
@@ -71,6 +72,18 @@ public class DataGuardListener implements ExecuteListener {
             return MICROSECOND_DIGITS;
         }
         return Math.clamp(type.precision(), 0, MICROSECOND_DIGITS);
+    }
+
+    /**
+     * {@code value} as {@code column} keeps it: a moment or a time of day cut at the fractional digits of a second the
+     * column's type declares ({@code TIMESTAMP(0)}: the second; {@code TIME(3)}: the millisecond), never rounded, so
+     * the database does not round {@code 2026-12-30T23:59:59.7} into the next day; any other value as it is. What
+     * writes a value by hand ({@code insertInto(...).set(column, cut(value, column))}) cuts it here; a condition never
+     * does.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T cut(T value, Field<T> column) {
+        return (T) cut(value, digitsOf(column.getDataType()));
     }
 
     /** A moment or a time of day cut at the microsecond; any other value as it is. */

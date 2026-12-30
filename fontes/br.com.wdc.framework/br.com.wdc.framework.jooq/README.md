@@ -27,7 +27,7 @@ Enables SELECT queries with type-safe bean ↔ table mapping, where the result i
 | `JsonJoin` | A join a query takes only when a field reads it (`ctx.join(t, JOIN)`) |
 | `AggregateSpec`, `Measure`, `AggregateRow` | A grouping with its measures, `QUERY.aggregate(spec)` |
 | `FoldedText` | The migration that makes the database's `wdc_fold`/`wdc_words` (`FoldedText.migration(dsl)`), and the trigram and words indexes on PostgreSQL (`foldIndex`, `wordsIndex`; ADR 0129) |
-| `DataGuardListener` | Refuses a value no column holds (a day outside the years 1 to 9999 included), cuts a moment or a time at the digits its column keeps (the microsecond when it declares none), and turns SQLState 23 into `ConstraintViolationException` |
+| `DataGuardListener` | Refuses a value no column holds (a day outside the years 1 to 9999 included), cuts a moment or a time at the microsecond (a value written, at the digits its column declares: `ChangedColumns` does it, a statement written by hand calls `DataGuardListener.cut(value, column)`; a value compared stays whole), and turns SQLState 23 into `ConstraintViolationException` |
 | `Zoneless` | A day and a wall-clock time bound and read as they are, with no zone (`DAY`, `WALL_CLOCK`, `value`, `of`): the types `GenerateJooqSchema` gives every `DATE` and `TIMESTAMP` column (ADR 0142) |
 | `CriterionTranslator` | Translates the domain's `Criterion` fields (`framework.domain.criteria`) into jOOQ `Condition`s |
 | `TransactionAwareConnectionProvider` | jOOQ `ConnectionProvider` bound to `TransactionScope`: inside a transaction it hands out the scope's connection, outside it a standalone one |

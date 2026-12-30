@@ -34,7 +34,8 @@ import br.com.wdc.framework.domain.repository.Repository;
  * to the projection, the new bean and the old one alike. A conversion runs only for a column that is set, so a check
  * of the value it makes is a check of what is written. Each {@code set} answers whether it set its column, for what
  * the update does after it (a cache, the rows the entity owns); {@link #changed} asks the same of a field no column
- * holds.
+ * holds. A moment or a time of day is written as its column keeps it, cut at the digits the column declares
+ * ({@link DataGuardListener#cut(Object, Field)}).
  *
  * @param <E> the entity
  */
@@ -82,7 +83,7 @@ public final class ChangedColumns<E> {
         if (!changed(getter)) {
             return false;
         }
-        this.values.put(column, convert.apply(getter.apply(this.newBean)));
+        keep(column, convert.apply(getter.apply(this.newBean)));
         return true;
     }
 
@@ -107,7 +108,7 @@ public final class ChangedColumns<E> {
         if (!accepts.test(value)) {
             return false;
         }
-        this.values.put(column, convert.apply(value));
+        keep(column, convert.apply(value));
         return true;
     }
 
@@ -120,13 +121,20 @@ public final class ChangedColumns<E> {
         if (!changed(getter)) {
             return false;
         }
-        this.values.putAll(columns.apply(getter.apply(this.newBean)));
+        columns.apply(getter.apply(this.newBean))
+                .forEach(this::keep);
         return true;
     }
 
     /** Sets {@code column} to {@code value}, for a rule of its own (one that reads more than one field). */
     public <C> void put(Field<C> column, C value) {
-        this.values.put(column, value);
+        keep(column, value);
+    }
+
+    /** Keeps {@code value} for {@code column} as the column keeps it: a moment cut at the digits the column declares. */
+    private void keep(Field<?> column, Object value) {
+        this.values.put(column, value instanceof Field<?> ? value
+                : DataGuardListener.cut(value, DataGuardListener.digitsOf(column.getDataType())));
     }
 
     /**

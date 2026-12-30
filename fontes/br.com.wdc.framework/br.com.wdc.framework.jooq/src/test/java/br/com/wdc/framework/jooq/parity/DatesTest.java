@@ -11,6 +11,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
+import org.jooq.Condition;
+import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.jooq.Record;
 import org.jooq.Table;
 import org.jooq.impl.SQLDataType;
@@ -260,7 +263,7 @@ public class DatesTest {
     }
 
     @Test
-    public void aMomentAndATime_areCutAtTheirColumnsDigits_neverRoundedIntoTheNextDay() {
+    public void aMomentAndATimeWritten_areCutAtTheirColumnsDigits_neverRoundedIntoTheNextDay() {
         // the types a generated TIMESTAMP(0) and TIME(3) column has
         var at = DSL.field(unquotedName("at"), SQLDataType.LOCALDATETIME(0)
                 .asConvertedDataType(new Zoneless.WallClockBinding()));
@@ -279,8 +282,9 @@ public class DatesTest {
         try {
             var lastSecond = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 700_000_000);
             guarded.insertInto(visit)
-                    .columns(id, at, closes)
-                    .values(1L, lastSecond, LocalTime.MAX)
+                    .set(id, 1L)
+                    .set(at, DataGuardListener.cut(lastSecond, at))
+                    .set(closes, DataGuardListener.cut(LocalTime.MAX, closes))
                     .execute();
             var row = guarded.select(at, closes)
                     .from(visit)
@@ -288,12 +292,51 @@ public class DatesTest {
                     .fetchOne();
             assertEquals("the same day, at its last second", LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1());
             assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2());
-            // a condition over the column cuts its value the same way, so it finds what was written
-            assertEquals(1, guarded.fetchCount(visit, at.eq(lastSecond)));
         } finally {
             guarded.dropTable(visit)
                     .execute();
         }
+    }
+
+    @Test
+    public void aComparison_isMadeWithTheWholeValue_notCutAtTheColumnsDigits() {
+        var at = DSL.field(unquotedName("at"), SQLDataType.LOCALDATETIME(0)
+                .asConvertedDataType(new Zoneless.WallClockBinding()));
+        var id = DSL.field(unquotedName("id"), SQLDataType.BIGINT);
+        var visit = DSL.table(unquotedName("visit_cmp"));
+        var guarded = DSL.using(db.dsl.configuration()
+                .derive(new DataGuardListener()));
+        guarded.dropTableIfExists(visit)
+                .execute();
+        guarded.createTable(visit)
+                .column(id)
+                .column(at)
+                .execute();
+        try {
+            var ten = LocalDateTime.of(2026, 12, 30, 10, 0, 0);
+            guarded.insertInto(visit)
+                    .columns(id, at)
+                    .values(1L, ten)
+                    .values(2L, ten.plusSeconds(1))
+                    .execute();
+            var half = ten.plusNanos(500_000_000);
+            assertEquals("10:00:00 is before 10:00:00.5", List.of(2L), ids(guarded, visit, id, at.ge(half)));
+            assertEquals(List.of(1L), ids(guarded, visit, id, at.lt(half)));
+            assertEquals(List.of(), ids(guarded, visit, id, at.eq(half)));
+            assertEquals(List.of(1L, 2L), ids(guarded, visit, id, at.ne(half)));
+            assertEquals(List.of(), ids(guarded, visit, id, at.in(half)));
+        } finally {
+            guarded.dropTable(visit)
+                    .execute();
+        }
+    }
+
+    private static List<Long> ids(DSLContext dsl, Table<?> table, Field<Long> id, Condition where) {
+        return dsl.select(id)
+                .from(table)
+                .where(where)
+                .orderBy(id)
+                .fetch(id);
     }
 
     @Test
