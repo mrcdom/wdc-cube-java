@@ -53,9 +53,9 @@ Each host gives its `ActionsOf`: `StoreApiImpls::actions` where the presenters r
 | `getSession().signIn(login, password)` | the login presenter | SCRAM sign-in; answers the user and the persistent token |
 | `startSession(user, persistentToken)` | the login presenter, after the sign-in | keeps the user and the token, then `sessionStarted` |
 | `resumeSession()` | the root presenter, on its first navigation | signs in again with the kept token, once per run, only without a user |
-| `undoSignIn()` | the login presenter, when the first screen could not open | forgets the user, `sessionEnded(UNDONE)`, ends the session on the server |
+| `undoSignIn()` | the login presenter, when the session could not start or the first screen could not open | forgets the user, `sessionEnded(UNDONE)`, ends the session on the server; after the release, only forgets the user |
 | `endSession()` | the presenter the user signs out from (the Home) | forgets the user, `sessionEnded(SIGNED_OUT)`, ends the session and the persistent sign-in |
-| `sessionLost()` | `endedTheSession(caught)`, on a `SESSION_EXPIRED` refusal | forgets the user and the token, then `sessionEnded(LOST)` |
+| `sessionLost()` | the runner of `actions()`, when an action that needs the session is refused with `SESSION_EXPIRED` | forgets the user and the token, then `sessionEnded(LOST)` |
 
 ## Classes and members
 
@@ -64,9 +64,9 @@ Each host gives its `ActionsOf`: `StoreApiImpls::actions` where the presenters r
 | `SessionApplication` | `extends CubeApplication`: holds the `UserSession`, the user (`user()`), the token key |
 | `ActionsOf` | Makes the runner of actions for the session, the client's address, its locale and the application's clock, each asked at every call; a runner in the process runs each action at that clock, one over REST leaves it to the server |
 | `SessionEnd` | How a session ended: `UNDONE`, `SIGNED_OUT`, `LOST` |
-| `actions()` | The runner of the presenters' actions, with the session |
+| `actions()` | The runner of the presenters' actions, with the session; an action that needs it refused with `SESSION_EXPIRED` loses it before the presenter gets the refusal ([ADR 0138](../../../docs/adr/0138-a-session-the-server-lost-is-seen-by-the-runner-of-the-actions.md)) |
 | `sessionStarted(user)`, `sessionEnded(how)`, `userRenewed(user)` | The hooks; nothing unless overridden. `userRenewed` runs in a turn of the actions when a renewal answers new roles |
-| `endedTheSession(caught)` | For `alertUnexpectedError`: whether `caught` is a `SESSION_EXPIRED` refusal, and if so the session is lost |
+| `endedTheSession(caught)` | For `alertUnexpectedError`: whether `caught` is a `SESSION_EXPIRED` refusal (the session is lost already), so it shows nothing else |
 | `release()` | Releases the presenters, then closes the API session; the persistent sign-in stays |
 
 ## Rules

@@ -150,7 +150,7 @@ public abstract class PetShopApplication extends SessionApplication {
 }
 ```
 
-The login presenter signs in with `app.getSession().signIn(login, password)`, then calls `app.startSession(signedIn.user(), signedIn.persistentToken())`. The root presenter calls `app.resumeSession()` on its first navigation. Signing out is `app.endSession()`. In `alertUnexpectedError`, `endedTheSession(caught)` turns a refusal with `SESSION_EXPIRED` into a lost session.
+The login presenter signs in with `app.getSession().signIn(login, password)`, then calls `app.startSession(signedIn.user(), signedIn.persistentToken())` inside the `try` that undoes the sign-in when the session cannot start or the first screen cannot open. The root presenter calls `app.resumeSession()` on its first navigation. Signing out is `app.endSession()`. An action that needs the session, refused with `SESSION_EXPIRED`, loses it in the runner `app.actions()` hands out; in `alertUnexpectedError`, `endedTheSession(caught)` tells such a refusal, so the alert shows nothing else.
 
 ---
 

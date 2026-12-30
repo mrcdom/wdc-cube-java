@@ -71,13 +71,16 @@ public class LoginPresenter extends AbstractCubePresenter<StoreApplication, Logi
             throw broken;
         }
 
-        app.startSession(signedIn.user(), signedIn.persistentToken());
         // the fields stay disabled (loading) until the Home opened or the sign-in was undone
         try {
+            // in the try that undoes it: a session that could not start (the application's hook, the client's secure
+            // storage) leaves no token kept nor a session open on the server
+            app.startSession(signedIn.user(), signedIn.persistentToken());
             new HomeKeys(app).flip();
         } catch (RuntimeException homeFailed) {
-            // The credentials were right, but the Home could not open: the login stays as it was (the failed
-            // navigation was undone), so the sign-in is undone too, and the login says so where it says the rest
+            // The credentials were right, but the session could not start or the Home could not open: the login stays
+            // as it was (a failed navigation was undone), so the sign-in is undone too, and the login says so where it
+            // says the rest
             this.undoSignIn(homeFailed);
             this.alertSignInFailed(homeFailed);
         } catch (Error broken) {

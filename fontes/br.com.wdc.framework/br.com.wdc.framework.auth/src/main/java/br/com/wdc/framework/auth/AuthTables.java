@@ -31,6 +31,7 @@ import br.com.wdc.framework.migration.Migration;
  * The names are unquoted: each database folds them as its DDL does (PostgreSQL to lower case, H2 to upper case). The
  * constraints and indexes are named after the table without the prefix {@code EN_}, which is the default
  * ({@link #DEFAULT}): {@code PK_USER_SESSION}, {@code IX_AUTH_NONCE_EXPIRES}; another prefix stays in their names.
+ * A prefix is never empty: its constraints would take the default's names, which a database holds for its whole schema.
  * </p>
  */
 public final class AuthTables {
@@ -52,14 +53,14 @@ public final class AuthTables {
     public final PersistentLogin persistentLogin;
 
     /**
-     * @param prefix     what each table's name starts with
+     * @param prefix     what each table's name starts with: letters, digits and {@code _}, not empty
      * @param usersTable the application's users table, which a session and a persistent sign-in refer to
      * @param usersId    its key column
      */
     public AuthTables(String prefix, String usersTable, String usersId) {
-        this.prefix = requireName(prefix, true);
-        this.usersTable = requireName(usersTable, false);
-        this.usersId = requireName(usersId, false);
+        this.prefix = requireName(prefix);
+        this.usersTable = requireName(usersTable);
+        this.usersId = requireName(usersId);
         this.userSession = new UserSession(prefix + "USER_SESSION");
         this.authNonce = new AuthNonce(prefix + "AUTH_NONCE");
         this.loginFailure = new LoginFailure(prefix + "LOGIN_FAILURE");
@@ -89,7 +90,8 @@ public final class AuthTables {
         return new Migration() {
             @Override
             public String name() {
-                return "AuthTables";
+                // a prefix of its own is a migration of its own: two prefixes in one database each make their tables
+                return prefix.equals(DEFAULT.prefix) ? "AuthTables" : "AuthTables_" + prefix;
             }
 
             @Override
@@ -239,8 +241,8 @@ public final class AuthTables {
         dsl.execute("CREATE INDEX IF NOT EXISTS IX_%s_EXPIRES ON %s (EXPIRES_AT)".formatted(stem, name));
     }
 
-    private static String requireName(String name, boolean prefix) {
-        if (name == null || !name.matches(prefix ? "[A-Za-z_][A-Za-z0-9_]*|" : "[A-Za-z_][A-Za-z0-9_]*")) {
+    private static String requireName(String name) {
+        if (name == null || !name.matches("[A-Za-z_][A-Za-z0-9_]*")) {
             throw new IllegalArgumentException("A name of the auth tables is letters, digits and _: " + name);
         }
         return name;

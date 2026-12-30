@@ -144,6 +144,28 @@ public class AuthTablesTest {
         assertThrows(IllegalArgumentException.class, () -> AuthTables.DEFAULT.withUsers("EN_USER", "ID)"));
     }
 
+    /** An empty prefix would name its constraints and indexes as the default does, and the schema holds those once. */
+    @Test
+    public void anEmptyPrefix_isRefused() {
+        assertThrows(IllegalArgumentException.class, () -> AuthTables.prefixed(""));
+    }
+
+    /** The default keeps the migration's name a database has recorded; another prefix is a migration of its own. */
+    @Test
+    public void twoPrefixesInOneDatabase_areTwoMigrations_eachWithItsTables() throws SQLException {
+        dsl.execute("CREATE TABLE EN_USER (ID BIGINT PRIMARY KEY)");
+        var runner = new MigrationRunner(connection, dsl);
+
+        runner.run(AuthTables.DEFAULT.migration(dsl));
+        runner.run(AuthTables.prefixed("PS_")
+                .migration(dsl));
+
+        assertEquals("AuthTables", AuthTables.DEFAULT.migration(dsl)
+                .name());
+        assertTrue(tables().containsAll(Set.of("EN_USER_SESSION", "EN_AUTH_NONCE", "EN_LOGIN_FAILURE",
+                "EN_PERSISTENT_LOGIN", "PS_USER_SESSION", "PS_AUTH_NONCE", "PS_LOGIN_FAILURE", "PS_PERSISTENT_LOGIN")));
+    }
+
     @Test
     public void theStamp_isTheStoresDigest_partByPart() {
         // each part with its length: parts that run into one another give another digest

@@ -969,15 +969,15 @@ protected void userRenewed(SessionUser user) {
 |---|---|---|
 | `startSession(user, persistentToken)` | The sign-in presenter, after `app.getSession().signIn(...)` | `sessionStarted(user)` |
 | `resumeSession()` | The root presenter, on initialization | Signs in with the kept persistent token, once per run; `sessionStarted` |
-| `undoSignIn()` | The sign-in, when the first screen failed to open | `sessionEnded(UNDONE)` |
+| `undoSignIn()` | The sign-in, when the session could not start or the first screen failed to open | `sessionEnded(UNDONE)`; nothing after the release |
 | `endSession()` | The user signs out | `sessionEnded(SIGNED_OUT)` |
-| `sessionLost()` | The framework, when the server refuses the session (`SESSION_EXPIRED`) | `sessionEnded(LOST)` |
+| `sessionLost()` | The runner of `app.actions()`, when the server refuses the session (`SESSION_EXPIRED`) to an action that needs it | `sessionEnded(LOST)` |
 | (a renewal of the access token) | The framework | `userRenewed(user)`, with the roles the user holds now |
 
 ### Rules
 
 - **`app.user()` is already `null` in `sessionEnded`.** Clear what the application keeps of the user there.
-- **A lost session goes to the login, which says why**; it is not a toast. `alertUnexpectedError` checks `endedTheSession(caught)` first.
+- **A lost session goes to the login, which says why**; it is not a toast. The runner loses it before the presenter gets the refusal, so a presenter that shows its own failures needs nothing more; `alertUnexpectedError` checks `endedTheSession(caught)` first, to show nothing else.
 - **Roles in the presentation decide what a screen offers**; the server checks every action again. Refresh what a screen offers in `userRenewed` or on a `FORBIDDEN` answer.
 - **What the application keeps on the client** goes in `clientSessionStore()` (gone when the client closes) or `clientPersistentStore()` (across runs).
 

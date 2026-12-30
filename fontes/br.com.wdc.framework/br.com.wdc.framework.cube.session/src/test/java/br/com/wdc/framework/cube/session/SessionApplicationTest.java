@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.session;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.api.session.SessionQuery;
 import br.com.wdc.framework.api.session.SessionResume;
 import br.com.wdc.framework.api.session.SessionStructs;
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
@@ -45,6 +47,8 @@ public class SessionApplicationTest {
     /** The server: answers a resume with the user, or refuses it; counts the sign-outs. */
     static final class Server implements ActionRunner {
         boolean tokenGood = true;
+        /** Whether the server no longer takes the session: every action is refused as expired. */
+        boolean expired;
         final List<String> calls = new ArrayList<>();
 
         @SuppressWarnings("unchecked")
@@ -52,6 +56,9 @@ public class SessionApplicationTest {
         public <O> O run(ApiAction<O> action) {
             calls.add(action.getClass()
                     .getSimpleName());
+            if (expired) {
+                throw new ApiException(Api.Error.SESSION_EXPIRED);
+            }
             if (action instanceof SessionResume) {
                 if (!tokenGood) {
                     throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
@@ -216,6 +223,38 @@ public class SessionApplicationTest {
 
         assertNull(app.user());
         assertEquals("persistent", app.token());
-        assertEquals(List.of("started John Doe", "ended UNDONE"), app.hooks);
+        assertEquals("the application ended: no one hears of it", List.of("started John Doe"), app.hooks);
+    }
+
+    /** No presenter has to remember it: the runner the application hands out loses the session itself. */
+    @Test
+    public void anActionRefusedAsExpired_losesTheSession_beforeThePresenterSeesTheRefusal() {
+        var server = new Server();
+        var app = new App(server);
+        app.startSession(JDOE, "persistent");
+        server.expired = true;
+
+        var refused = assertThrows(ApiException.class, () -> app.actions()
+                .run(new SessionQuery()));
+
+        assertEquals(true, refused.is(Api.Error.SESSION_EXPIRED));
+        assertNull(app.user());
+        assertNull(app.token());
+        assertEquals(List.of("started John Doe", "ended LOST"), app.hooks);
+    }
+
+    /** A public action goes without the session: its refusal says nothing of it. */
+    @Test
+    public void aPublicActionRefusedAsExpired_leavesTheSession() {
+        var server = new Server();
+        var app = new App(server);
+        app.startSession(JDOE, "persistent");
+        server.expired = true;
+
+        assertThrows(ApiException.class, () -> app.actions()
+                .run(new SessionResume()));
+
+        assertEquals(JDOE, app.user());
+        assertEquals(List.of("started John Doe"), app.hooks);
     }
 }

@@ -143,5 +143,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0135](0135-a-projection-reads-its-values-by-a-short-name.md) | A projection reads its values by a short name | Accepted |
 | [0136](0136-every-field-of-a-criteria-is-set-by-its-with.md) | Every field of a criteria is set by its `withXxx` | Accepted |
 | [0137](0137-an-implementation-is-made-for-each-call.md) | An implementation is made for each call | Accepted |
+| [0138](0138-a-session-the-server-lost-is-seen-by-the-runner-of-the-actions.md) | A session the server lost is seen by the runner of the actions | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

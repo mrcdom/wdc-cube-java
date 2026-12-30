@@ -1,7 +1,7 @@
 # 0105. Sign-in and sessions are modules of the framework
 
 - **Date:** 2026-12-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0138](0138-a-session-the-server-lost-is-seen-by-the-runner-of-the-actions.md)
 
 ## Context
 
@@ -34,7 +34,7 @@ All of this lived in the Store's modules, bound to its user repository, its gene
      - the wait policy (`LoginThrottle.Policy`).
    - The host installs `new AuthenticationServiceImpl(settings)` in `AuthenticationService.BEAN`. It registers the actions with `SessionApiImpls.register(registry, signInsPerMinute)`; they read the users from that service.
    - The tables are reached by name through jOOQ, with no generated code.
-   - `AuthTables.migration(dsl)` creates the tables. A prefix names them (`EN_` unless set), and the users table and its id column are the target of the foreign keys. A step creates only what is missing, so on a database that already has the tables it is only recorded.
+   - `AuthTables.migration(dsl)` creates the tables. A prefix names them (`EN_` unless set; never empty, and another one is a migration of its own, [0138](0138-a-session-the-server-lost-is-seen-by-the-runner-of-the-actions.md)), and the users table and its id column are the target of the foreign keys. A step creates only what is missing, so on a database that already has the tables it is only recorded.
    - The framework takes no metrics library: `AuthMeters` is the hook the host counts with.
 3. **`framework-cube-session`: the cycle of a session, on top of the cube.**
    - `SessionApplication extends CubeApplication` holds the `UserSession` and the user signed in (`user()`).

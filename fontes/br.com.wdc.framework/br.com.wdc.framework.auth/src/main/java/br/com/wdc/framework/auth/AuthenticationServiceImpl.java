@@ -139,23 +139,29 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 		throttle.succeeded(userName);
 
 		var session = cache.createSession(user.id(), user.login(), Set.copyOf(user.roles()));
-		var now = findUser(userName);
-		if (!user.sameAs(now)) {
-			// the user changed between the read and the session (a new role, login or password, ending its sessions):
-			// the session carries what it was, and is ended; signing in again takes what it is
-			cache.endSession(session.sessionId());
-			meters.refused();
-			LOG.warn("Login refused: the user changed while signing in");
-			return null;
+		try {
+			var now = findUser(userName);
+			if (!user.sameAs(now)) {
+				// the user changed between the read and the session (a new role, login or password, ending its
+				// sessions): the session carries what it was, and is ended; signing in again takes what it is
+				cache.endSession(session.sessionId());
+				meters.refused();
+				LOG.warn("Login refused: the user changed while signing in");
+				return null;
+			}
+			meters.signedIn();
+			var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.login(), session.expiresAt(),
+					cache.jwtSecret());
+			var serverSignature = Base64.getEncoder()
+					.encodeToString(scram.serverSignature(verifier.serverKey(), authMessage));
+			// what the user was when the proof was checked: a change committed since makes it worthless at once
+			var persistentToken = persistent ? persistentLogins.create(user.id(), user.stamp()) : null;
+			return new Started(new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
+					serverSignature, persistentToken), now);
+		} catch (RuntimeException | Error failed) {
+			this.end(session, failed);
+			throw failed;
 		}
-		meters.signedIn();
-		var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.login(), session.expiresAt(),
-				cache.jwtSecret());
-		var serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey(), authMessage));
-		// what the user was when the proof was checked: a change committed since makes it worthless at once
-		var persistentToken = persistent ? persistentLogins.create(user.id(), user.stamp()) : null;
-		return new Started(new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
-				serverSignature, persistentToken), now);
 	}
 
 	@Override
@@ -304,17 +310,35 @@ public final class AuthenticationServiceImpl implements AuthenticationService, A
 		}
 
 		var session = cache.createSession(user.id(), user.login(), Set.copyOf(user.roles()));
-		var now = users.byId(entry.userId());
-		if (!user.sameAs(now)) {
-			cache.endSession(session.sessionId()); // changed meanwhile: the session carries what it was
-			return null;
-		}
-		var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.login(), session.expiresAt(),
-				cache.jwtSecret());
+		try {
+			var now = users.byId(entry.userId());
+			if (!user.sameAs(now)) {
+				cache.endSession(session.sessionId()); // changed meanwhile: the session carries what it was
+				return null;
+			}
+			var accessToken = JwtUtil.create(session.sessionId(), user.id(), user.login(), session.expiresAt(),
+					cache.jwtSecret());
 
-		LOG.info("Auto-login via persistent token for user: {} ({})", user.login(), user.id());
-		return new Started(new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
-				null, null), now);
+			LOG.info("Auto-login via persistent token for user: {} ({})", user.login(), user.id());
+			return new Started(new AuthResult(user.id(), accessToken, session.refreshToken(), session.expiresAt(),
+					null, null), now);
+		} catch (RuntimeException | Error failed) {
+			this.end(session, failed);
+			throw failed;
+		}
+	}
+
+	/**
+	 * Ends a session just opened that a later step of its sign-in could not finish (the user read again, the token,
+	 * the persistent sign-in): no one holds it, and it would stay open until it expired. A failure of the ending is
+	 * kept in {@code failed}.
+	 */
+	private void end(AccessContext session, Throwable failed) {
+		try {
+			cache.endSession(session.sessionId());
+		} catch (RuntimeException endFailed) {
+			failed.addSuppressed(endFailed);
+		}
 	}
 
 	/** The application's users, as the settings gave them. */
