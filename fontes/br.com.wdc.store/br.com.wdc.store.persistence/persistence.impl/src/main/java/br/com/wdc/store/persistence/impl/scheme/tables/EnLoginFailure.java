@@ -5,6 +5,7 @@
 package br.com.wdc.store.persistence.impl.scheme.tables;
 
 
+import br.com.wdc.framework.jooq.Zoneless.WallClockBinding;
 import br.com.wdc.store.persistence.impl.scheme.Public;
 
 import java.time.LocalDateTime;
@@ -26,6 +27,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -46,14 +48,14 @@ public class EnLoginFailure extends TableImpl<Record> {
 
     public final TableField<Record, Integer> FAILURES = createField(DSL.name("FAILURES"), SQLDataType.INTEGER.nullable(false), this, "");
 
-    public final TableField<Record, LocalDateTime> LAST_FAILURE = createField(DSL.name("LAST_FAILURE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "");
+    public final TableField<Record, LocalDateTime> LAST_FAILURE = createField(DSL.name("LAST_FAILURE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "", new WallClockBinding());
 
     private EnLoginFailure(Name alias, Table<Record> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
 
     private EnLoginFailure(Name alias, Table<Record> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("PUBLIC"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     public EnLoginFailure(String alias) {
@@ -90,7 +92,7 @@ public class EnLoginFailure extends TableImpl<Record> {
 
     @Override
     public EnLoginFailure as(Table<?> alias) {
-        return new EnLoginFailure(alias.getQualifiedName(), this);
+        return new EnLoginFailure(alias.getUnqualifiedName(), this);
     }
 
     @Override

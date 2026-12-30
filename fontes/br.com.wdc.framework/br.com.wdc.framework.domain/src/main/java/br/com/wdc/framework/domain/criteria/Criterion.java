@@ -243,8 +243,7 @@ public class Criterion<C, T> {
                 || operator == Operator.WORDS) && !(this instanceof TextCriterion)) {
             throw new InvalidRequestException("criterion '" + name + "': " + operator + " only applies to text");
         }
-        if (operator == Operator.WORDS && list.get(0) instanceof String text && Words.split(text)
-                .isEmpty()) {
+        if (operator == Operator.WORDS && list.get(0) instanceof String text && !Words.hasWord(text)) {
             throw new InvalidRequestException("criterion '" + name + "': WORDS needs a text with a word in it");
         }
         predicates.add(new Predicate<>(operator, list));

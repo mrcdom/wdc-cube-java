@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import org.jooq.codegen.GenerationTool;
 import org.jooq.meta.jaxb.Configuration;
 import org.jooq.meta.jaxb.Database;
+import org.jooq.meta.jaxb.ForcedType;
 import org.jooq.meta.jaxb.Generate;
 import org.jooq.meta.jaxb.Generator;
 import org.jooq.meta.jaxb.Target;
@@ -21,6 +22,8 @@ import br.com.wdc.framework.commons.log.Log;
  * Generates an application's jOOQ classes from a database: PostgreSQL, the database it runs on, or H2, made in
  * memory for the occasion. The classes hold what the application reads: fields, tables and sequences, without
  * records, keys or indexes, each file starting with {@code // @formatter:off} so the IDE leaves it as jOOQ wrote it.
+ * A {@code DATE} column and a {@code TIMESTAMP} without time zone are bound as they are, through the types of
+ * {@code br.com.wdc.framework.jooq.Zoneless}, so no value passes through the JVM's zone.
  *
  * <p>
  * The database is reached with a JDBC URL; a {@linkplain Config#withPrepare preparation} runs on the same connection
@@ -160,7 +163,20 @@ public final class GenerateJooqSchema {
                                     .withExcludes(config.excludes)
                                     // the functions a dialect registers (TO_BASE64 in H2) are SQL's, not the schema's
                                     .withIncludeRoutines(false)
-                                    .withIncludeForeignKeys(false))
+                                    .withIncludeForeignKeys(false)
+                                    // a day and a wall-clock time bound with no zone (framework-jooq's Zoneless)
+                                    .withForcedTypes(new ForcedType()
+                                            .withUserType("java.time.LocalDateTime")
+                                            .withBinding("br.com.wdc.framework.jooq.Zoneless.WallClockBinding")
+                                            .withIncludeTypes("(?i)TIMESTAMP(\\s*\\(\\d+\\))?"
+                                                    + "|TIMESTAMP(\\s*\\(\\d+\\))? WITHOUT TIME ZONE")
+                                            // a schema may have none of them
+                                            .withIgnoreUnused(true),
+                                            new ForcedType()
+                                                    .withUserType("java.time.LocalDate")
+                                                    .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
+                                                    .withIncludeTypes("(?i)DATE")
+                                                    .withIgnoreUnused(true)))
                             .withGenerate(new Generate()
                                     .withDeprecated(false)
                                     .withRecords(false)

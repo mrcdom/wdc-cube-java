@@ -22,8 +22,8 @@ import br.com.wdc.framework.migration.Migration.Step;
  * </p>
  *
  * <p>
- * <b>PostgreSQL</b> gets three SQL functions written from the rule of {@link Words} — the classes of marks and of word
- * characters generated from the same regular expressions, so the two rules cannot drift:
+ * <b>PostgreSQL</b> gets three SQL functions written from the rule of {@link Words}, the classes of marks and of word
+ * characters generated from the same regular expressions:
  * </p>
  * <ul>
  * <li>{@code wdc_fold(text) → text}: the text without accents and in lower case, what the folded patterns compare;</li>
@@ -40,6 +40,12 @@ import br.com.wdc.framework.migration.Migration.Step;
  * of 512 characters or more (a hash, a base64 with no separator) is neither indexed nor asked for, since a lexeme takes
  * at most 2047 bytes.
  * </p>
+ * <p>
+ * The functions are written once, by the JVM that runs the migration, and an index keeps what they gave. A later
+ * version of the rule, or a JVM whose Unicode tables differ, folds some text in another way than the database does.
+ * The remedy is a new step of the application's migrations that writes the functions again
+ * ({@link #functionsDdl}, made of {@code CREATE OR REPLACE}) and rebuilds the indexes over them ({@code REINDEX}).
+ * </p>
  *
  * <p>
  * <b>H2</b> gets {@code wdc_fold} and {@code wdc_words_match} as aliases of {@link Words#fold} and
@@ -48,8 +54,11 @@ import br.com.wdc.framework.migration.Migration.Step;
  */
 public final class FoldedText {
 
-    /** The words of this many characters or more are left out of {@code wdc_words} and {@code wdc_words_query}. */
-    private static final int MAX_WORD = 512;
+    /**
+     * The words of this many characters or more are left out of {@code wdc_words} and {@code wdc_words_query}, as
+     * {@link Words#split} leaves them out: {@link Words#MAX_WORD}.
+     */
+    private static final int MAX_WORD = Words.MAX_WORD;
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 

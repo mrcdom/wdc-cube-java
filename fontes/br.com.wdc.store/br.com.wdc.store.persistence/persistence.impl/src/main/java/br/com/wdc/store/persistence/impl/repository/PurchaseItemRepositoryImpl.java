@@ -216,7 +216,7 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
         // The price is the product's, here too: an update that touches the price or the product recomputes it from
         // the product the row ends up with, and the value sent is not used.
         if (productChanged || priceChanged) {
-            columns.put(EN_PURCHASEITEM.PRICE, productPrice(productChanged
+            columns.putExpression(EN_PURCHASEITEM.PRICE, productPrice(productChanged
                     ? DSL.val(newBean.productId())
                     : EN_PURCHASEITEM.PRODUCTID));
         }

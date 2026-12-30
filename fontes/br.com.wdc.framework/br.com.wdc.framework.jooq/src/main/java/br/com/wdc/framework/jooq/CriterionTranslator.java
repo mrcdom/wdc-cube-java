@@ -184,6 +184,8 @@ public final class CriterionTranslator {
     private static <A, B> Condition condition(Field<B> column, Criterion.Predicate<A> predicate,
             Function<A, B> converter) {
 
+        // a day or a wall-clock time bound as it is (Zoneless): jOOQ's own binding passes it through the JVM's zone
+        column = Zoneless.of(column);
         var op = predicate.operator();
 
         if (op == Operator.IS_NULL) {
@@ -254,8 +256,7 @@ public final class CriterionTranslator {
         if (!(value instanceof String text)) {
             throw new InvalidRequestException("criterion: " + op + " only applies to text");
         }
-        if (Words.split(text)
-                .isEmpty()) {
+        if (!Words.hasWord(text)) {
             throw new InvalidRequestException("criterion: " + op + " needs a text with a word in it");
         }
         return text;

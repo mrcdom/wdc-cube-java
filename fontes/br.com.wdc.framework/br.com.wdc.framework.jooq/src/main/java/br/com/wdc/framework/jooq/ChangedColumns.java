@@ -75,7 +75,8 @@ public final class ChangedColumns<E> {
 
     /**
      * Sets {@code column} to the field's new value made by {@code convert} when the field changed; answers whether it
-     * did. {@code convert} runs only then.
+     * did. {@code convert} runs only then, and gets a {@code null} too: it may give the column's own value for none
+     * ({@code v -> Boolean.TRUE.equals(v)} for a required flag).
      */
     public <V, C> boolean set(Function<E, V> getter, Field<C> column, Function<? super V, ? extends C> convert) {
         if (!changed(getter)) {
@@ -128,8 +129,11 @@ public final class ChangedColumns<E> {
         this.values.put(column, value);
     }
 
-    /** Sets {@code column} to the expression {@code value}, for a rule of its own (one that reads more than one field). */
-    public <C> void put(Field<C> column, Field<C> value) {
+    /**
+     * Sets {@code column} to the expression {@code value} ({@code GOAL.plus(5)}), for a rule of its own; a name of its
+     * own, so {@code put(column, null)} is a value.
+     */
+    public <C> void putExpression(Field<C> column, Field<C> value) {
         this.values.put(column, value);
     }
 

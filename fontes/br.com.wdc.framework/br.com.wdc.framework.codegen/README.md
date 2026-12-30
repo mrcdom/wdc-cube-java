@@ -8,7 +8,7 @@
 | `GenerateMessages` | A catalog, `<catalog>/<language>/*.json` | The texts and the typed factories in Java, TypeScript and Dart |
 | `GenerateDesignTokens` | A W3C `tokens.json`, and `tokens.<mode>.json` beside it | Java, Sass, Dart and CSS (with the modes) |
 | `GenerateOpenApi` | The action contracts | The OpenAPI document |
-| `GenerateJooqSchema` | A PostgreSQL or H2 database | The jOOQ classes |
+| `GenerateJooqSchema` | A PostgreSQL or H2 database | The jOOQ classes; a `DATE` and a `TIMESTAMP` column bound with no zone (`Zoneless`, ADR 0142) |
 
 Each generator is configured with a `Config` built with `withXxx(...)`, made over the base folder the paths are read from. The first four answer a `GeneratedFiles`:
 

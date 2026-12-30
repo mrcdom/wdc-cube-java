@@ -5,6 +5,8 @@ import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.table;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.sql.Connection;
@@ -27,7 +29,12 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-/** An update sets only the columns whose fields changed, and goes out only when it sets one. */
+import br.com.wdc.framework.domain.exception.InvalidRequestException;
+
+/**
+ * An update sets only the columns whose fields changed, and goes out only when it sets one; on H2, and on PostgreSQL
+ * when {@code WDC_TEST_PG_URL} names one.
+ */
 public class ChangedColumnsTest {
 
     static final class Unit {
@@ -105,21 +112,32 @@ public class ChangedColumnsTest {
     private static final Field<Long> OWNER_ID = field(name("OWNER_ID"), SQLDataType.BIGINT);
 
     private Connection connection;
+    private SQLDialect dialect;
     private DSLContext dsl;
     private final List<String> updates = new ArrayList<>();
 
     @Before
     public void setUp() throws Exception {
-        this.connection = DriverManager.getConnection("jdbc:h2:mem:changed-columns");
-        var plain = DSL.using(this.connection, SQLDialect.H2);
+        var pg = System.getenv("WDC_TEST_PG_URL");
+        if (pg != null && !pg.isEmpty()) {
+            this.connection = DriverManager.getConnection(pg);
+            this.dialect = SQLDialect.POSTGRES;
+        } else {
+            this.connection = DriverManager.getConnection("jdbc:h2:mem:changed-columns");
+            this.dialect = SQLDialect.H2;
+        }
+        var plain = DSL.using(this.connection, this.dialect);
+        plain.dropTableIfExists(UNIT)
+                .execute();
         plain.createTable(UNIT)
                 .columns(ID, NAME, NAME_KEY, CITY, GOAL, OWNER_ID)
                 .execute();
         plain.insertInto(UNIT, ID, NAME, NAME_KEY, CITY, GOAL, OWNER_ID)
                 .values(1L, "Downtown", "downtown", "Springfield", 10, 7L)
                 .execute();
+        // as a repository writes: through the guard
         this.dsl = plain.configuration()
-                .derive(new DefaultExecuteListener() {
+                .derive(new DataGuardListener(), new DefaultExecuteListener() {
                     @Override
                     public void executeStart(ExecuteContext ctx) {
                         if (ctx.sql().startsWith("update")) {
@@ -132,7 +150,7 @@ public class ChangedColumnsTest {
 
     @After
     public void tearDown() throws Exception {
-        DSL.using(this.connection, SQLDialect.H2)
+        DSL.using(this.connection, this.dialect)
                 .dropTable(UNIT)
                 .execute();
         this.connection.close();
@@ -163,7 +181,7 @@ public class ChangedColumnsTest {
     }
 
     private Record row() {
-        return DSL.using(this.connection, SQLDialect.H2)
+        return DSL.using(this.connection, this.dialect)
                 .selectFrom(UNIT)
                 .where(ID.eq(1L))
                 .fetchOne();
@@ -276,11 +294,30 @@ public class ChangedColumnsTest {
     public void aRuleOfItsOwn_putsAnExpression() {
         var columns = ChangedColumns.of(this.dsl, UNIT, stored(), stored(), all());
 
-        columns.put(GOAL, GOAL.plus(5));
+        columns.putExpression(GOAL, GOAL.plus(5));
         columns.put(CITY, "Ogdenville");
         assertTrue(columns.execute(ID.eq(1L)));
         assertEquals(Integer.valueOf(15), row().get(GOAL));
         assertEquals("Ogdenville", row().get(CITY));
+    }
+
+    @Test
+    public void aConversion_receivesANullToo_andMayGiveTheColumnsDefault() {
+        var columns = ChangedColumns.of(this.dsl, UNIT, stored().withCity(null), stored(), all());
+
+        assertTrue(columns.set(Unit::city, CITY, city -> city == null ? "nowhere" : city));
+        columns.put(NAME_KEY, null);
+        assertTrue(columns.execute(ID.eq(1L)));
+        assertEquals("nowhere", row().get(CITY));
+        assertNull(row().get(NAME_KEY));
+    }
+
+    @Test
+    public void aValueNoColumnHolds_isRefusedByTheGuard() {
+        var columns = columnsOf(stored().withName("half \uD800 a pair"), stored(), all());
+
+        assertThrows(InvalidRequestException.class, () -> columns.execute(ID.eq(1L)));
+        assertEquals("Downtown", row().get(NAME));
     }
 
     @Test

@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.jooq.Condition;
 import org.jooq.Field;
@@ -114,11 +115,22 @@ public final class AggregateSpec<T> {
         return this;
     }
 
+    /** The names the query gives its own steps (the grouped table, the rank and the ranked table). */
+    private static final List<String> RESERVED = List.of("agg_g", "agg_n", "agg_r");
+
     private void declare(String name) {
         if (name == null || name.isEmpty()) {
             throw new InvalidRequestException("aggregate: a key or a measure needs a name");
         }
-        if (groups.containsKey(name) || measures.containsKey(name)) {
+        if (RESERVED.stream()
+                .anyMatch(name::equalsIgnoreCase)) {
+            throw new InvalidRequestException("aggregate: the name is the query's own: " + name);
+        }
+        // a database folds an unquoted name's case, so two names that differ only in it are one column
+        if (Stream.concat(groups.keySet()
+                .stream(), measures.keySet()
+                        .stream())
+                .anyMatch(name::equalsIgnoreCase)) {
             throw new InvalidRequestException("aggregate: a name is declared twice: " + name);
         }
     }

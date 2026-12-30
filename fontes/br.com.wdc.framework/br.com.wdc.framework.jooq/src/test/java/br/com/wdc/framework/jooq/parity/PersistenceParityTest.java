@@ -201,6 +201,12 @@ public class PersistenceParityTest {
         var empty = new PetCriteria();
         empty.name.matchingWords(" .. ");
         assertFalse(empty.name.isSet());
+        // a text of words too long to be words asks something, and finds nothing
+        var tooLong = new PetCriteria();
+        tooLong.name.matchingWords("f".repeat(Words.MAX_WORD));
+        assertTrue(tooLong.name.isSet());
+        assertTrue(db.query.fetchToList(null, (t, q, ctx) -> q.where(tooLong.apply(t)))
+                .isEmpty());
     }
 
     // :: D. Aggregates
@@ -298,6 +304,29 @@ public class PersistenceParityTest {
                 .groupBy("s", "species")
                 .measure("n", Measure.count())
                 .per("s")));
+        // the query's own names, and a name twice in another case, would be one column
+        for (var own : List.of("agg_g", "AGG_N", "agg_r")) {
+            assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>().measure(own,
+                    Measure.count()));
+        }
+        assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>().groupBy("Species",
+                "species")
+                .measure("species", Measure.count()));
+    }
+
+    @Test
+    public void aggregate_overAKeyWithParameters_leavesTheSharedSettingsAsTheyWere() {
+        var before = db.dsl.settings()
+                .getStatementType();
+        var rows = db.query.aggregate(new AggregateSpec<Table<Record>>()
+                .groupBy("heavy", (t, ctx) -> DSL.when(col(t, "weight", BigDecimal.class).ge(DSL.val(
+                        new BigDecimal("10"))), DSL.val("heavy"))
+                        .otherwise(DSL.val("light")))
+                .measure("pets", Measure.count())
+                .orderBy("heavy"));
+        assertEquals(2, rows.size());
+        assertEquals(before, db.dsl.settings()
+                .getStatementType());
     }
 
     // :: B. A field's values

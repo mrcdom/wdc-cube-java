@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 import org.jooq.DSLContext;
 import org.jooq.SQLDialect;
+import org.jooq.impl.DSL;
 
 import br.com.wdc.framework.commons.log.Log;
 
@@ -125,7 +127,12 @@ public final class MigrationRunner {
     private void record(String scriptName, String stepName) {
         dsl.insertInto(log.tableRef())
                 .columns(ID, SCRIPT_NAME, STEP_NAME, EXECUTED_AT)
-                .values(dsl.nextval(log.sequenceRef()), scriptName, stepName, LocalDateTime.now(ZoneOffset.UTC))
+                .values(DSL.val(dsl.nextval(log.sequenceRef()), ID), DSL.val(scriptName, SCRIPT_NAME), DSL.val(stepName, STEP_NAME),
+                        // the time as a text the database reads: jOOQ binds a LocalDateTime through the JVM's zone
+                        DSL.cast(DSL.inline(LocalDateTime.now(ZoneOffset.UTC)
+                                .truncatedTo(ChronoUnit.MICROS)
+                                .toString()
+                                .replace('T', ' ')), EXECUTED_AT.getDataType()))
                 .execute();
     }
 

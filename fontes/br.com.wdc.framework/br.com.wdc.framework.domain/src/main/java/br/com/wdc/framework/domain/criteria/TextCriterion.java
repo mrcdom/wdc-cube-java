@@ -75,7 +75,8 @@ public class TextCriterion<C> extends ComparableCriterion<C, String> {
      * Each word of the text starts some word of the field, accents and case aside: {@code matchingWords("farm sao")}
      * matches {@code Farmácia São José}. It is the search a person types into a box — the words in any order, each one
      * cut short. A word is a run of letters and digits ({@link Words}), so {@code "s.a."} asks for {@code s} and
-     * {@code a}, and a text with no word in it (null, empty, only punctuation) adds no request.
+     * {@code a}, and a text with no word in it (null, empty, only punctuation) adds no request. A word of
+     * {@link Words#MAX_WORD} characters or more is no word: a text of such words alone asks, and matches nothing.
      *
      * <p>
      * Unlike {@link #containing}, it does not scan the text: PostgreSQL answers it from an index of the words
@@ -83,8 +84,7 @@ public class TextCriterion<C> extends ComparableCriterion<C, String> {
      * </p>
      */
     public C matchingWords(String text) {
-        return Words.split(text)
-                .isEmpty() ? owner() : add(Operator.WORDS, text);
+        return Words.hasWord(text) ? add(Operator.WORDS, text) : owner();
     }
 
     /**

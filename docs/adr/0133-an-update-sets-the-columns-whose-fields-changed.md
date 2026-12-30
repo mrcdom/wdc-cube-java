@@ -1,7 +1,7 @@
 # 0133. An update sets the columns whose fields changed, in a list with no condition per column
 
 - **Date:** 2026-12-29
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md) (`putExpression`; a conversion gets the `null` too)
 
 ## Context
 
@@ -38,8 +38,8 @@ var updated = columns.execute(EN_PRODUCT.ID.eq(newBean.id()));   // false, and n
 
 - `set(getter, column)` and `set(getter, column, convert)`: the column, when the field changed. The getter may be any function of the entity, a derived value too; it is applied to the projection, the new bean and the old one alike. The conversion runs only for a column that is set, so a check it makes (`requireAtLeastOne`) checks what is written.
 - `setIf(getter, accepts, column)` and its form with `convert`: the column, when the field changed and `accepts` takes its value (`Objects::nonNull` for a required column).
-- `setAll(getter, value -> Map<Field<?>, ?>)`: the columns one field is written in (the login and its key; the pet shop's translated text).
-- `put(column, value)` and `put(column, expression)`: a column for a rule of its own, which reads more than one field.
+- `setAll(getter, value -> Map<Field<?>, ?>)`: the columns one field is written in (the login and its key; a text kept in one column per language).
+- `put(column, value)` and `putExpression(column, expression)`: a column for a rule of its own, which reads more than one field.
 - Each `set` answers whether it set its column; `changed(getter)` asks the same of a field no column holds (the rows the entity owns). What the update does after it reads those answers.
 - `execute(where)` answers whether a row changed; with no column set it runs nothing and answers `false`. `isEmpty()` says whether one was set.
 

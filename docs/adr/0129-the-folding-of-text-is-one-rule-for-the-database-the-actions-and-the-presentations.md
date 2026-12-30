@@ -1,7 +1,7 @@
 # 0129. The folding of text is one rule for the database, the actions and the presentations
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; amends [0111](0111-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md)
+- **Status:** Accepted; amended by [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md) (a word's length, the same everywhere; the functions written again by a step of their own); amends [0111](0111-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md)
 
 ## Context
 

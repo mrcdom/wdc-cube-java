@@ -1,9 +1,18 @@
 package br.com.wdc.framework.jooq;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.jooq.ExecuteContext;
 import org.jooq.ExecuteListener;
+import org.jooq.Param;
 import org.jooq.Query;
 
 import br.com.wdc.framework.domain.exception.ConstraintViolationException;
@@ -15,7 +24,12 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
  * <ul>
  * <li>a value no column can hold is refused before the statement runs ({@link InvalidRequestException}): text with half
  * of a surrogate pair, which a database may store and then fail to read back (every listing of the table would fail
- * with it), and a NaN or infinite number;</li>
+ * with it), a NaN or infinite number, and a day or a moment outside the years 1 to 9999, which a reader of the row
+ * could not parse back;</li>
+ * <li>a moment or a time of day is cut at the microsecond, what a column keeps, before the statement is written: the
+ * database would round it, and round {@code 9999-12-31T23:59:59.9999999} into the year 10000 and
+ * {@code 23:59:59.9999999} into {@code 24:00:00}; a value cut is one the statement reads back as it was written
+ * (the values of a batch are checked, not cut);</li>
  * <li>a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without
  * a value, a value already taken) becomes a {@link ConstraintViolationException}: the request is wrong, not the
  * server;</li>
@@ -27,6 +41,36 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
 public class DataGuardListener implements ExecuteListener {
 
     private static final long serialVersionUID = 1L;
+
+    @Override
+    public void renderStart(ExecuteContext ctx) {
+        var query = ctx.query();
+        if (query == null) {
+            return;
+        }
+        var params = query.getParams()
+                .values()
+                .toArray(new Param<?>[0]);
+        for (int i = 0; i < params.length; i++) {
+            var value = params[i].getValue();
+            var cut = cut(value);
+            if (cut != value) {
+                query.bind(i + 1, cut);
+            }
+        }
+    }
+
+    /** A moment or a time of day cut at the microsecond; any other value as it is. */
+    static Object cut(Object value) {
+        return switch (value) {
+            case LocalDateTime t -> t.truncatedTo(ChronoUnit.MICROS);
+            case OffsetDateTime t -> t.truncatedTo(ChronoUnit.MICROS);
+            case Instant t -> t.truncatedTo(ChronoUnit.MICROS);
+            case LocalTime t -> t.truncatedTo(ChronoUnit.MICROS);
+            case OffsetTime t -> t.truncatedTo(ChronoUnit.MICROS);
+            case null, default -> value;
+        };
+    }
 
     @Override
     public void executeStart(ExecuteContext ctx) {
@@ -54,7 +98,29 @@ public class DataGuardListener implements ExecuteListener {
             if (value instanceof Double d && !Double.isFinite(d) || value instanceof Float f && !Float.isFinite(f)) {
                 throw new InvalidRequestException("A number must be finite: " + value);
             }
+            var year = yearOf(value);
+            if (year != null && (year < 1 || year > 9999)) {
+                throw new InvalidRequestException("A date is out of the years 1 to 9999: " + value);
+            }
         }
+    }
+
+    private static final Instant FIRST = LocalDate.of(1, 1, 1)
+            .atStartOfDay()
+            .toInstant(ZoneOffset.UTC);
+
+    private static final Instant PAST_LAST = LocalDate.of(10_000, 1, 1)
+            .atStartOfDay()
+            .toInstant(ZoneOffset.UTC);
+
+    private static Integer yearOf(Object value) {
+        return switch (value) {
+            case LocalDate d -> d.getYear();
+            case LocalDateTime t -> t.getYear();
+            case OffsetDateTime t -> t.getYear();
+            case Instant t -> t.isBefore(FIRST) ? 0 : t.isBefore(PAST_LAST) ? 1 : 10_000;
+            case null, default -> null;
+        };
     }
 
     static boolean wellFormed(String text) {

@@ -3,6 +3,8 @@ package br.com.wdc.framework.jooq.parity;
 import static br.com.wdc.framework.jooq.parity.PetDatabase.col;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.jooq.impl.DSL.unquotedName;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -11,6 +13,7 @@ import java.util.List;
 
 import org.jooq.Record;
 import org.jooq.Table;
+import org.jooq.impl.SQLDataType;
 import org.jooq.impl.DSL;
 import org.junit.After;
 import org.junit.Before;
@@ -19,9 +22,12 @@ import org.junit.Test;
 import br.com.wdc.framework.domain.criteria.ComparableCriterion;
 import br.com.wdc.framework.domain.criteria.Criteria;
 import br.com.wdc.framework.domain.criteria.Criterion;
+import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.repository.DistinctValues;
 import br.com.wdc.framework.jooq.AggregateSpec;
 import br.com.wdc.framework.jooq.CriterionTranslator;
+import br.com.wdc.framework.jooq.DataGuardListener;
+import br.com.wdc.framework.jooq.Zoneless;
 import br.com.wdc.framework.jooq.Measure;
 import br.com.wdc.framework.jooq.parity.PetDatabase.Pet;
 
@@ -223,5 +229,59 @@ public class DatesTest {
                 .stream()
                 .map(DistinctValues.Value::value)
                 .toList());
+    }
+
+    // :: What a statement writes
+
+    /** A pet written through the guard and the generated columns' types, as every repository writes. */
+    private void writePet(long id, LocalDate born, LocalDateTime seen, LocalTime fed) {
+        DSL.using(db.dsl.configuration()
+                .derive(new DataGuardListener()))
+                .insertInto(DSL.table(unquotedName("pet")))
+                .columns(DSL.field(unquotedName("id"), SQLDataType.BIGINT),
+                        DSL.field(unquotedName("born"), Zoneless.DAY),
+                        DSL.field(unquotedName("seen"), Zoneless.WALL_CLOCK),
+                        DSL.field(unquotedName("fed"), SQLDataType.LOCALTIME(6)))
+                .values(id, born, seen, fed)
+                .execute();
+    }
+
+    private Pet pet(long id) {
+        return db.query.fetchToList(null, (t, q, ctx) -> q.where(col(t, "id", Long.class).eq(id)))
+                .get(0);
+    }
+
+    @Test
+    public void aMomentAndATime_areCutAtTheMicrosecond_neverRoundedUp() {
+        writePet(7, null, LocalDateTime.of(9999, 12, 31, 23, 59, 59, 999_999_999), LocalTime.MAX);
+        var pet = pet(7);
+        assertEquals(LocalDateTime.of(9999, 12, 31, 23, 59, 59, 999_999_000), pet.seen());
+        assertEquals(LocalTime.of(23, 59, 59, 999_999_000), pet.fed());
+    }
+
+    @Test
+    public void aDayOrAMomentOutsideTheYears1To9999_isRefused() {
+        assertThrows(InvalidRequestException.class, () -> writePet(8, null, LocalDateTime.of(10_000, 1, 1, 0, 0),
+                null));
+        assertThrows(InvalidRequestException.class, () -> writePet(8, LocalDate.of(0, 12, 31), null, null));
+        writePet(8, LocalDate.of(1, 1, 1), LocalDateTime.of(9999, 12, 31, 23, 59), null);
+        assertEquals(LocalDate.of(1, 1, 1), pet(8).born());
+    }
+
+    /** Run it with {@code -Duser.timezone=Europe/Berlin}: 02:30 of that day does not exist there. */
+    @Test
+    public void aWallClockTimeInADaylightSavingGap_isWrittenAsItIs() {
+        var gap = LocalDateTime.of(2026, 3, 29, 2, 30);
+        writePet(9, null, gap, null);
+        assertEquals(gap, pet(9).seen());
+        // a condition over a column made by hand, through Zoneless.of, and a value of its own, through Zoneless.value
+        var found = db.query.fetchToList(null, (t, q, ctx) -> q.where(Zoneless.of(col(t, "seen", LocalDateTime.class))
+                .eq(gap)));
+        assertEquals(List.of(9L), found.stream()
+                .map(Pet::id)
+                .toList());
+        var byValue = db.query.fetchToList(null, (t, q, ctx) -> q.where(col(t, "seen", LocalDateTime.class).eq(Zoneless
+                .value(gap))));
+        assertEquals(1, byValue.size());
     }
 }

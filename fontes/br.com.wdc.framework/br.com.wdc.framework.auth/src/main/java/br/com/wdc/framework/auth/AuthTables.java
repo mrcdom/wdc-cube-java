@@ -14,6 +14,7 @@ import org.jooq.impl.DSL;
 import org.jooq.impl.SQLDataType;
 
 import br.com.wdc.framework.domain.security.LoginKey;
+import br.com.wdc.framework.jooq.Zoneless;
 import br.com.wdc.framework.migration.Migration;
 
 /**
@@ -115,7 +116,7 @@ public final class AuthTables {
         public final Field<String> userName = field(unquotedName("USERNAME"), SQLDataType.VARCHAR(255));
         public final Field<String> roles = field(unquotedName("ROLES"), SQLDataType.VARCHAR(255));
         public final Field<String> refreshToken = field(unquotedName("REFRESH_TOKEN"), SQLDataType.VARCHAR(36));
-        public final Field<LocalDateTime> expiresAt = field(unquotedName("EXPIRES_AT"), SQLDataType.LOCALDATETIME);
+        public final Field<LocalDateTime> expiresAt = field(unquotedName("EXPIRES_AT"), Zoneless.WALL_CLOCK);
 
         UserSession(String name) {
             this.table = DSL.table(unquotedName(name));
@@ -127,7 +128,7 @@ public final class AuthTables {
         public final Table<Record> table;
         public final Field<String> nonce = field(unquotedName("NONCE"), SQLDataType.VARCHAR(NONCE_WIDTH));
         public final Field<String> userName = field(unquotedName("USERNAME"), SQLDataType.VARCHAR(LoginKey.MAX_LENGTH));
-        public final Field<LocalDateTime> expiresAt = field(unquotedName("EXPIRES_AT"), SQLDataType.LOCALDATETIME);
+        public final Field<LocalDateTime> expiresAt = field(unquotedName("EXPIRES_AT"), Zoneless.WALL_CLOCK);
 
         AuthNonce(String name) {
             this.table = DSL.table(unquotedName(name));
@@ -139,7 +140,7 @@ public final class AuthTables {
         public final Table<Record> table;
         public final Field<String> userName = field(unquotedName("USERNAME"), SQLDataType.VARCHAR(LoginKey.MAX_LENGTH));
         public final Field<Integer> failures = field(unquotedName("FAILURES"), SQLDataType.INTEGER);
-        public final Field<LocalDateTime> lastFailure = field(unquotedName("LAST_FAILURE"), SQLDataType.LOCALDATETIME);
+        public final Field<LocalDateTime> lastFailure = field(unquotedName("LAST_FAILURE"), Zoneless.WALL_CLOCK);
         /**
          * {@link #userName} named with its table: the key of an {@code INSERT … ON CONFLICT}, which H2 writes as a
          * {@code MERGE} whose condition must tell the table's column from the row's.
@@ -158,7 +159,7 @@ public final class AuthTables {
         public final Field<String> tokenHash = field(unquotedName("TOKEN_HASH"), SQLDataType.VARCHAR(64));
         public final Field<Long> userId = field(unquotedName("USERID"), SQLDataType.BIGINT);
         public final Field<String> stamp = field(unquotedName("STAMP"), SQLDataType.VARCHAR(64));
-        public final Field<LocalDateTime> expiresAt = field(unquotedName("EXPIRES_AT"), SQLDataType.LOCALDATETIME);
+        public final Field<LocalDateTime> expiresAt = field(unquotedName("EXPIRES_AT"), Zoneless.WALL_CLOCK);
 
         PersistentLogin(String name) {
             this.table = DSL.table(unquotedName(name));
