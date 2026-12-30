@@ -72,7 +72,7 @@ public class ActionProgressTest {
     public void setUp() {
         scheduler = ThreadScheduledExecutor.ofVirtualThreads("ActionProgressTest");
         registry = new ApiRegistry(this::transactions, token -> validTokens.contains(token) ? user() : null)
-                .register(ItemImport.CONTRACT, (action, context) -> {
+                .register(ItemImport.CONTRACT, context -> action -> {
                     var progress = context.progress(action);
                     var total = action.rows();
                     for (var row = 1; row <= total; row++) {
@@ -116,7 +116,7 @@ public class ActionProgressTest {
         var reports = new ArrayList<ItemImport.Done>();
         var seen = new ArrayList<ItemImport.Done>();
         registry = new ApiRegistry(this::transactions, token -> user())
-                .register(ItemImport.CONTRACT, (action, context) -> {
+                .register(ItemImport.CONTRACT, context -> action -> {
                     var done = new ItemImport.Done(1, 1);
                     seen.add(done);
                     context.progress(action).report(done);
@@ -287,7 +287,7 @@ public class ActionProgressTest {
     @Test
     public void theRegistry_refusesAReportingActionWithoutReports_andARouteUnderTheTasks() {
         var silent = new ApiRegistry(this::transactions, token -> user())
-                .register(Silent.CONTRACT, (action, context) -> null);
+                .register(Silent.CONTRACT, context -> action -> null);
         var refused = assertThrows(IllegalStateException.class, () -> silent.requireExactly(List.of(
                 Silent.CONTRACT)));
         assertTrue(refused.getMessage(), refused.getMessage().contains("ApiAction.Reporting"));

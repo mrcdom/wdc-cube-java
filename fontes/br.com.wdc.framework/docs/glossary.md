@@ -57,7 +57,7 @@ Every concept of the framework has one name ([ADR 0063](../../../docs/adr/0063-o
 | **Action** | One thing a screen asks of the server: an immutable class, named by its subject and a verb. | `ApiAction<Outcome>`, `ProductQuery` |
 | **Contract** | What an *action* is on the wire: its method, route, parameters, body, answer and errors. The route table, the checks at start and the OpenAPI document all read it. | `ActionContract`, `CONTRACT` |
 | **Outcome** | What an *action* answers: the body first, then the timing. | the nested record `Outcome` |
-| **Implementation** | The server code of an *action*, made for each call from its *context*. It decides who may take the action for this use. | `ApiCall`, `XxxImpl`; `ApiImpl` for one with nothing per call |
+| **Implementation** | The server code of an *action*, made for each call from its *context*. It decides who may take the action for this use. | `ApiCall`, `XxxImpl` |
 | **Aux class** | Code several *implementations* of a subject share, one role each: rows, fields read, filters, lookups, a rule. | `AuxProductRows` |
 | **Codec** | How a record travels as JSON. It is generated from the record's components at compile time, with no reflection. | `@JsonRecord`, `@JsonField`, `JsonCodec` |
 | **Criteria** | What a repository's query receives, a `Criterion` per field, set by its `withXxx`. Criteria stay on the server. | `XxxCriteria`, `Criterion`, `Criteria.with` |

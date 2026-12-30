@@ -22,14 +22,13 @@ import br.com.wdc.framework.domain.transaction.TransactionService;
  *
  * <pre>
  * var registry = new ApiRegistry(StoreTransactions.BEAN::get, authenticator)
- *         .register(ProductQuery.CONTRACT, new ProductQueryImpl())
+ *         .register(ProductQuery.CONTRACT, ProductQueryImpl::new)
  *         .register(PurchaseCreate.CONTRACT, PurchaseCreateImpl::new);
  * registry.requireExactly(StoreApi.ALL);
  * </pre>
  *
- * An implementation is registered by an instance, an {@link ApiImpl} that serves every call, or by a factory, which
- * makes an {@link ApiCall} for each call from its context. {@link #requireExactly} starts it: from then on it takes no
- * more implementations.
+ * An implementation is registered by its factory, which makes an {@link ApiCall} for each call from its context.
+ * {@link #requireExactly} starts it: from then on it takes no more implementations.
  */
 public final class ApiRegistry {
 
@@ -51,24 +50,12 @@ public final class ApiRegistry {
     }
 
     /**
-     * Registers what the action of {@code contract} does. One implementation per contract.
+     * Registers what the action of {@code contract} does, by a factory that makes its implementation for each call
+     * from the call's context: {@code register(ReceiptQuery.CONTRACT, ReceiptQueryImpl::new)}. What every call shares
+     * (a limit, a service) goes in the factory: {@code context -> new SignInImpl(limit, context)}. One implementation
+     * per contract.
      *
      * @throws IllegalStateException when the contract already has one, or the registry has started
-     */
-    /** Registers the implementation of {@code contract} by an instance, which serves every call. */
-    @SuppressWarnings("unchecked")
-    public <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
-            ApiImpl<A, B> implementation) {
-        Objects.requireNonNull(implementation, "implementation");
-        var shared = (ApiImpl<Object, Object>) (ApiImpl<?, ?>) implementation;
-        return put(contract, implementation instanceof ApiImpl.OwnTransactions
-                ? context -> new OwnCall(shared, context)
-                : context -> action -> shared.run(action, context));
-    }
-
-    /**
-     * Registers the implementation of {@code contract} by a factory, which makes one for each call from its context:
-     * {@code register(ReceiptQuery.CONTRACT, ReceiptQueryImpl::new)}.
      */
     @SuppressWarnings("unchecked")
     public <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
@@ -88,16 +75,6 @@ public final class ApiRegistry {
             throw new IllegalStateException(contract + " already has an implementation");
         }
         return this;
-    }
-
-    /** An instance that keeps its own transactions, bound to one call: still known as one by the invoker. */
-    private record OwnCall(ApiImpl<Object, Object> shared, ApiContext context)
-            implements ApiCall<Object, Object>, ApiImpl.OwnTransactions {
-
-        @Override
-        public Object run(Object action) {
-            return shared.run(action, context);
-        }
     }
 
     /**

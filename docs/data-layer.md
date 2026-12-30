@@ -784,7 +784,7 @@ sequenceDiagram
     note over Presenter,DB: Presenters on the server (Vaadin, SWT, remote mode)
     Presenter->>Action: new ProductQuery().withProductId(id)
     Presenter->>Invoker: app.actions().run(action) — LocalActionRunner
-    Invoker->>Impl: run(action, context)
+    Invoker->>Impl: new ProductQueryImpl(context).run(action)
     Impl->>Repo: fetchById(id, projection)
     Repo->>DB: SELECT JSON_OBJECT(...) WHERE ...
     DB-->>Repo: JSON rows
@@ -807,7 +807,7 @@ sequenceDiagram
     Presenter->>Http: app.actions().run(action)
     Http->>API: CONTRACT.requestOf(action) + Bearer token
     API->>Invoker: the action, read from the request
-    Invoker->>Impl: run(action, context)
+    Invoker->>Impl: new ProductQueryImpl(context).run(action)
     Impl->>DB: ProductRepository → SELECT JSON_OBJECT(...)
     DB-->>Impl: Product
     Impl-->>API: ProductItem
@@ -876,7 +876,7 @@ The result: wrapping an operation in `required(...)` makes atomic every query th
 The boundary sits in the **write actions**, not in the repositories ([ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)):
 
 - An action whose method is `POST`, `PUT`, `PATCH` or `DELETE` runs its implementation inside one transaction of the module (`StoreTransactions.BEAN`), opened by `ApiInvoker` — the same in the process, where a presenter on the server calls it, and behind the dispatcher, where it arrives over REST. Completing the purchase (`PurchaseCreate`, run by `CartManager.commit`) records the purchase and its items in that one transaction; a `GET` opens none.
-- An implementation that must write in transactions of its own is an `ApiImpl.OwnTransactions`: the sign-in actions, since a refused sign-in still records its failure.
+- An implementation that must write in transactions of its own is an `ApiCall.OwnTransactions`: the sign-in actions, since a refused sign-in still records its failure.
 - No transaction crosses the network: a write that takes several rows is one action, one request and one local transaction. A write sent again with the same `X-Request-Id` is carried out once (`IdempotentWrites`, [ADR 0032](adr/0032-a-call-is-carried-out-once.md)): the answer of one that succeeded is kept for two minutes, in this instance's memory, and the same call again gets it without running.
 
 ### Configuration and neutrality

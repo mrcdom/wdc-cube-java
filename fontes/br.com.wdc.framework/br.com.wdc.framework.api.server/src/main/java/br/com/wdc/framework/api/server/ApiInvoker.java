@@ -175,7 +175,7 @@ public final class ApiInvoker {
             // made before the transaction is opened: what it is decides whether one is
             var implementation = factory.apply(context);
             Object body;
-            if (contract.isWrite() && !(implementation instanceof ApiImpl.OwnTransactions)) {
+            if (contract.isWrite() && !(implementation instanceof ApiCall.OwnTransactions)) {
                 body = transactions.get().requiredCall(tx -> implementation.run(action));
             } else {
                 body = implementation.run(action);

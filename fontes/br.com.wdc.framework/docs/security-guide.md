@@ -156,7 +156,7 @@ The login presenter signs in with `app.getSession().signIn(login, password)`, th
 
 ## 3. Authorizing your actions
 
-Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a contract (`ActionContract`) that says how it goes over REST; the application's `ActionRunner` carries it out, in the server's process or over REST. Each action has one implementation on the server (an `ApiCall<Action, Body>`, made for each call; or an `ApiImpl`, one instance for every call), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
+Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a contract (`ActionContract`) that says how it goes over REST; the application's `ActionRunner` carries it out, in the server's process or over REST. Each action has one implementation on the server (an `ApiCall<Action, Body>`, made for each call), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
 
 ### 3.1 Public or not
 
@@ -219,7 +219,7 @@ An expected failure is an item of an enum implementing `ApiError`, with its HTTP
 
 ### 3.4 Writes and their transaction
 
-A `POST`, `PUT`, `PATCH` or `DELETE` action runs inside one transaction of the module, opened by `ApiInvoker`; one that must keep its own transactions — a refused sign-in still records its failure — implements `ApiImpl.OwnTransactions`. Make a write that takes several rows one action: no transaction crosses the network. What the server decides is not in the request: WDC Store records an item's price from its product, in the `INSERT`, and never takes one from a client.
+A `POST`, `PUT`, `PATCH` or `DELETE` action runs inside one transaction of the module, opened by `ApiInvoker`; one that must keep its own transactions — a refused sign-in still records its failure — implements `ApiCall.OwnTransactions`. Make a write that takes several rows one action: no transaction crosses the network. What the server decides is not in the request: WDC Store records an item's price from its product, in the `INSERT`, and never takes one from a client.
 
 ### 3.5 Test both ways
 

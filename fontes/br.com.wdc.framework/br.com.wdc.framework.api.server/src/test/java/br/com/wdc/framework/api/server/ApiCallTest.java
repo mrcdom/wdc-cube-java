@@ -2,7 +2,6 @@ package br.com.wdc.framework.api.server;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertSame;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -22,7 +21,7 @@ import br.com.wdc.framework.domain.transaction.TransactionService;
 
 /**
  * An implementation registered by its factory is made for each call, from the call's context, and what it is decides
- * whether a write runs in a transaction, as for one registered by an instance.
+ * whether a write runs in a transaction.
  */
 public class ApiCallTest {
 
@@ -60,7 +59,7 @@ public class ApiCallTest {
         }
     }
 
-    private static final class OwnCreate implements ApiCall<ItemCreate, Long>, ApiImpl.OwnTransactions {
+    private static final class OwnCreate implements ApiCall<ItemCreate, Long>, ApiCall.OwnTransactions {
 
         OwnCreate(ApiContext context) {
             // nothing of the call to keep
@@ -110,25 +109,6 @@ public class ApiCallTest {
                 .invoke(ItemCreate.CONTRACT, new ItemCreate(), user(), null);
 
         assertEquals(7L, answer.body());
-        assertEquals(0, transactions.get());
-    }
-
-    @Test
-    public void anInstanceThatKeepsItsOwnTransactions_isStillKnownAsOne() {
-        final class Shared implements ApiImpl<ItemCreate, Long>, ApiImpl.OwnTransactions {
-            @Override
-            public Long run(ItemCreate action, ApiContext context) {
-                return 9L;
-            }
-        }
-        var shared = new Shared();
-        var invoker = new ApiRegistry(() -> counting, token -> user())
-                .register(ItemCreate.CONTRACT, shared)
-                .requireExactly(List.of(ItemCreate.CONTRACT))
-                .invoker();
-
-        assertSame(9L, invoker.invoke(ItemCreate.CONTRACT, new ItemCreate(), user(), null)
-                .body());
         assertEquals(0, transactions.get());
     }
 

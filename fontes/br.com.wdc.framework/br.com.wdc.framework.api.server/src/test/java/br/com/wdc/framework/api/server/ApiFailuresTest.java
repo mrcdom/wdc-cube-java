@@ -53,10 +53,10 @@ public class ApiFailuresTest {
         }
         return user();
     })
-            .register(Declaring.CONTRACT, (action, context) -> {
+            .register(Declaring.CONTRACT, context -> action -> {
                 throw failure;
             })
-            .register(Plain.CONTRACT, (action, context) -> {
+            .register(Plain.CONTRACT, context -> action -> {
                 throw failure;
             })
             .requireExactly(List.of(Declaring.CONTRACT, Plain.CONTRACT));

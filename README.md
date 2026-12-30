@@ -145,7 +145,7 @@ graph TD
 | **framework.migration** | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
 | **framework.api** | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`, `@JsonRecord`/`@JsonField`; the session actions and the client session (`api.session`); compiles to TeaVM |
 | **framework.api.processor** | The annotation processor that writes each `@JsonRecord`'s codec while its module compiles: plain Java, no reflection ([ADR 0134](docs/adr/0134-a-records-codec-is-generated-from-its-components.md)); a `provided` dependency of the contract's module |
-| **framework.api.server** | Runs the actions on the server: `ApiCall`/`ApiImpl`, `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| **framework.api.server** | Runs the actions on the server: `ApiCall`, `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
 | **framework.auth** | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
 | **framework.cube** | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
 | **framework.cube.session** | `SessionApplication`: an application with a signed-in user and the cycle of its session |

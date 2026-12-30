@@ -31,12 +31,12 @@ public final class SessionApiImpls {
     public static ApiRegistry register(ApiRegistry registry, IntSupplier signInsPerMinute) {
         var addressLimit = new AddressRateLimit(signInsPerMinute, Clock.systemUTC());
         return registry
-                .register(SignInChallenge.CONTRACT, new SignInChallengeImpl(addressLimit))
-                .register(SignIn.CONTRACT, new SignInImpl(addressLimit))
-                .register(SessionResume.CONTRACT, new SessionResumeImpl(addressLimit))
-                .register(SessionRenew.CONTRACT, new SessionRenewImpl(addressLimit))
-                .register(SignOut.CONTRACT, new SignOutImpl())
-                .register(SessionQuery.CONTRACT, new SessionQueryImpl());
+                .register(SignInChallenge.CONTRACT, context -> new SignInChallengeImpl(addressLimit, context))
+                .register(SignIn.CONTRACT, context -> new SignInImpl(addressLimit, context))
+                .register(SessionResume.CONTRACT, context -> new SessionResumeImpl(addressLimit, context))
+                .register(SessionRenew.CONTRACT, context -> new SessionRenewImpl(addressLimit, context))
+                .register(SignOut.CONTRACT, context -> new SignOutImpl())
+                .register(SessionQuery.CONTRACT, SessionQueryImpl::new);
     }
 
 }

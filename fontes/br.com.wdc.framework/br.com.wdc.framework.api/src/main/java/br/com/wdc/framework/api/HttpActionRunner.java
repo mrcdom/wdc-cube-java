@@ -110,16 +110,16 @@ public final class HttpActionRunner implements ActionRunner {
             stopUnlessWanted(contract, task.id(), progress);
             pause();
             stopUnlessWanted(contract, task.id(), progress);
-            response = transport.send(new ApiCall(HttpMethod.GET, Api.TASKS_ROUTE + "/" + task.id(), null,
+            response = transport.send(new ActionCall(HttpMethod.GET, Api.TASKS_ROUTE + "/" + task.id(), null,
                     contract.isPublic(), contract.answer().isBytes()));
         }
         return outcomeOf(contract, response, started);
     }
 
-    private static <O> ApiCall callOf(ActionContract<ApiAction<O>, Object, O> contract, ApiAction<O> action,
+    private static <O> ActionCall callOf(ActionContract<ApiAction<O>, Object, O> contract, ApiAction<O> action,
             boolean prefersTask) {
         var request = contract.requestOf(action);
-        return new ApiCall(contract.method(), request.uri(contract.route()), request.bodyBytes(), contract.isPublic(),
+        return new ActionCall(contract.method(), request.uri(contract.route()), request.bodyBytes(), contract.isPublic(),
                 contract.answer().isBytes(), prefersTask);
     }
 
@@ -141,7 +141,7 @@ public final class HttpActionRunner implements ActionRunner {
             return;
         }
         try {
-            transport.send(new ApiCall(HttpMethod.DELETE, Api.TASKS_ROUTE + "/" + task, null, contract.isPublic(),
+            transport.send(new ActionCall(HttpMethod.DELETE, Api.TASKS_ROUTE + "/" + task, null, contract.isPublic(),
                     false));
         } catch (RuntimeException unreachable) {
             // the server drops the task once it is done: nothing else to do

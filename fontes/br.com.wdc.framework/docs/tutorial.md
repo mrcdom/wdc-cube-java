@@ -404,8 +404,8 @@ public final class ProductQueryImpl implements ApiCall<ProductQuery, ProductItem
 `ApiContext` gives the user (`requireUser()`, `requireRole(roles)`), the client's address, `language()`, `zone()`,
 `today()`, and `header(name, value)` for a header of the answer. Authorization lives here: an action for some roles
 starts with `context.requireRole(...)`. The constructor runs before the call's transaction opens, so it only keeps what
-it makes of the context and reads nothing. An implementation with nothing per call may instead be one instance for
-every call, an `ApiImpl` whose `run(action, context)` takes the context too.
+it makes of the context and reads nothing. What every call shares goes in the factory it is registered with:
+`context -> new XxxImpl(shared, context)`.
 
 Register the implementation's constructor in its subject's class:
 

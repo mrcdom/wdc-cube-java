@@ -55,7 +55,7 @@ public final class SessionTransport implements ActionTransport {
     }
 
     @Override
-    public ApiTransport.Response send(ApiCall call) {
+    public ApiTransport.Response send(ActionCall call) {
         var headers = new LinkedHashMap<String, String>();
         headers.put("Accept", call.acceptsBytes() ? "application/octet-stream" : "application/json");
         if (call.body() != null) {
@@ -83,7 +83,7 @@ public final class SessionTransport implements ActionTransport {
         return response;
     }
 
-    private ApiTransport.Response send(ApiCall call, Map<String, String> headers, String token) {
+    private ApiTransport.Response send(ActionCall call, Map<String, String> headers, String token) {
         var sent = new LinkedHashMap<>(headers);
         if (token != null) {
             sent.put("Authorization", "Bearer " + token);

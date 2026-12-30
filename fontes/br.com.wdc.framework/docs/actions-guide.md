@@ -436,7 +436,7 @@ public final class ProductPriceUpdateImpl implements ApiCall<ProductPriceUpdate,
 }
 ```
 
-The constructor runs before the call's transaction opens: it keeps what it makes of the context and reads nothing, and the reads are `run`'s. An implementation with nothing per call may be one instance for every call instead, an `ApiImpl<Action, Body>` whose `run(action, context)` takes the context too; the framework's session actions are.
+The constructor runs before the call's transaction opens: it keeps what it makes of the context and reads nothing, and the reads are `run`'s. What every call shares (a limit, a service) goes in the factory, which hands it to each one: the framework's sign-in is registered as `context -> new SignInImpl(addressLimit, context)`.
 
 ### The context
 
@@ -532,7 +532,7 @@ After it, the registry takes no more implementations.
 
 **Rules**
 
-- One `XxxImpl implements ApiCall<Xxx, Body>` per action, registered by its constructor (`XxxImpl::new`), made for each call: the call's state in final fields, `run(action)` answering the body alone (`null` for none). One with nothing per call may be an `ApiImpl`, registered by an instance.
+- One `XxxImpl implements ApiCall<Xxx, Body>` per action, registered by its constructor (`XxxImpl::new`), made for each call: the call's state in final fields, `run(action)` answering the body alone (`null` for none). What every call shares goes in the factory (`context -> new XxxImpl(shared, context)`).
 - The constructor keeps what it makes of the context and reads nothing: it runs before the transaction opens.
 - Decide who may do it in the implementation, from `context.user()`; check `ROLES` first.
 - Reach repositories through `BEAN`; never demarcate transactions.
@@ -593,10 +593,10 @@ The method says what the action guarantees. A `GET` reads, with no transaction o
 
 No transaction crosses the network. A write that takes several rows is one action: a purchase and all its lines are one `PurchaseCreate`.
 
-An implementation that must keep its own transactions implements `ApiImpl.OwnTransactions` as well. The invoker then opens none around it. The framework's sign-in actions do this: a sign-in refused for a wrong password still counts the failure and spends the nonce, which a transaction around it would take back.
+An implementation that must keep its own transactions implements `ApiCall.OwnTransactions` as well. The invoker reads it from what the factory made, and then opens none around it. The framework's sign-in actions do this: a sign-in refused for a wrong password still counts the failure and spends the nonce, which a transaction around it would take back.
 
 ```java
-public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnTransactions {
+public final class SignInImpl implements ApiCall<SignIn, SignedIn>, ApiCall.OwnTransactions {
 ```
 
 **Rules**
@@ -605,7 +605,7 @@ public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnT
 - Do not block a navigation on a slow call: use a `Delivery`.
 - Pick the method by what the action does: `GET` reads, the others write.
 - Make a write that takes several rows one action.
-- Use `ApiImpl.OwnTransactions` only when a failure must leave records behind.
+- Use `ApiCall.OwnTransactions` only when a failure must leave records behind.
 
 ## 7. A write sent again
 

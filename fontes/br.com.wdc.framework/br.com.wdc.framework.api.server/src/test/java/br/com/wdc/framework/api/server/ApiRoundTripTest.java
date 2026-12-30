@@ -85,7 +85,7 @@ public class ApiRoundTripTest {
     @Before
     public void setUp() {
         registry = new ApiRegistry(this::transactions, this::resolve)
-                .register(ItemQuery.CONTRACT, (action, context) -> {
+                .register(ItemQuery.CONTRACT, context -> action -> {
                     lastContext = context;
                     if (action.itemId() == 7L) {
                         throw new ApiException(ItemError.DUPLICATE); // a failure ItemQuery does not declare
@@ -97,14 +97,14 @@ public class ApiRoundTripTest {
                     context.header(ItemQuery.SOURCE_HEADER, "memory");
                     return item;
                 })
-                .register(ItemSearch.CONTRACT, (action, context) -> items.values()
+                .register(ItemSearch.CONTRACT, context -> action -> items.values()
                         .stream()
                         .filter(i -> action.name() == null || i.name().contains(action.name()))
                         .filter(i -> i.tags().containsAll(action.tag()))
                         .sorted(orderOf(action.sort()))
                         .limit(action.limit() == null ? Long.MAX_VALUE : action.limit())
                         .toList())
-                .register(ItemCreate.CONTRACT, (action, context) -> {
+                .register(ItemCreate.CONTRACT, context -> action -> {
                     assertTrue("a write runs in a transaction", inTransaction.get());
                     creates.incrementAndGet();
                     if (items.values().stream().anyMatch(i -> i.name().equals(action.item().name()))) {
@@ -114,14 +114,14 @@ public class ApiRoundTripTest {
                     items.put(id, new Item(id, action.item().name(), action.item().tags()));
                     return id;
                 })
-                .register(ItemDelete.CONTRACT, (action, context) -> {
+                .register(ItemDelete.CONTRACT, context -> action -> {
                     if (action.itemId() == 13L) {
                         throw new IllegalStateException("boom");
                     }
                     items.remove(action.itemId());
                     return null;
                 })
-                .register(ItemImageQuery.CONTRACT, (action, context) -> {
+                .register(ItemImageQuery.CONTRACT, context -> action -> {
                     lastContext = context;
                     assertNull("a public action called without a session has no user", context.user());
                     return ("image-" + action.itemId()).getBytes(StandardCharsets.UTF_8);
@@ -538,7 +538,7 @@ public class ApiRoundTripTest {
     @Test
     public void aWriteWithoutAUser_isKeptForItsBodyToo() {
         var anonymous = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, (action, context) -> (long) creates.incrementAndGet())
+                .register(PublicCreate.CONTRACT, context -> action -> (long) creates.incrementAndGet())
                 .requireExactly(List.of(PublicCreate.CONTRACT));
         var publicDispatcher = new ApiDispatcher(anonymous);
         publicDispatcher.dispatch(request("POST", "/public", "{\"a\":1}".getBytes(), "id-1", null, "client-1"));
@@ -551,7 +551,7 @@ public class ApiRoundTripTest {
     @Test
     public void aWriteThatKeepsNoAnswer_isCarriedOutEachTime() {
         var signIns = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicSignIn.CONTRACT, (action, context) -> (long) creates.incrementAndGet())
+                .register(PublicSignIn.CONTRACT, context -> action -> (long) creates.incrementAndGet())
                 .requireExactly(List.of(PublicSignIn.CONTRACT));
         var publicDispatcher = new ApiDispatcher(signIns);
         var body = "{}".getBytes(StandardCharsets.UTF_8);
@@ -570,7 +570,7 @@ public class ApiRoundTripTest {
         var started = new java.util.concurrent.CountDownLatch(1);
         var release = new java.util.concurrent.CountDownLatch(1);
         var slow = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, (action, context) -> {
+                .register(PublicCreate.CONTRACT, context -> action -> {
                     started.countDown();
                     try {
                         release.await();
@@ -613,7 +613,7 @@ public class ApiRoundTripTest {
     public void aPublicWritesAnswerIsKeptForItsClient() {
         var body = "{\"name\":\"pen\",\"tags\":[]}".getBytes(StandardCharsets.UTF_8);
         var anonymous = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, (action, context) -> {
+                .register(PublicCreate.CONTRACT, context -> action -> {
                     creates.incrementAndGet();
                     return (long) creates.get();
                 })
@@ -716,21 +716,21 @@ public class ApiRoundTripTest {
     @Test
     public void theRegistryServesExactlyTheDeclaredActions() {
         var missing = assertThrows(IllegalStateException.class, () -> new ApiRegistry(this::transactions, this::resolve)
-                .register(ItemQuery.CONTRACT, (action, context) -> null)
+                .register(ItemQuery.CONTRACT, context -> action -> null)
                 .requireExactly(List.of(ItemQuery.CONTRACT, ItemDelete.CONTRACT)));
         assertTrue(missing.getMessage(), missing.getMessage()
                 .contains("Without an implementation: [DELETE /items/{itemId} (ItemDelete)]"));
 
         var extra = assertThrows(IllegalStateException.class, () -> new ApiRegistry(this::transactions, this::resolve)
-                .register(ItemQuery.CONTRACT, (action, context) -> null)
-                .register(ItemDelete.CONTRACT, (action, context) -> null)
+                .register(ItemQuery.CONTRACT, context -> action -> null)
+                .register(ItemDelete.CONTRACT, context -> action -> null)
                 .requireExactly(List.of(ItemQuery.CONTRACT)));
         assertTrue(extra.getMessage(), extra.getMessage()
                 .contains("Not declared: [DELETE /items/{itemId} (ItemDelete)]"));
 
         var twice = assertThrows(IllegalStateException.class, () -> new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, (action, context) -> null)
-                .register(OtherPublicCreate.CONTRACT, (action, context) -> null)
+                .register(PublicCreate.CONTRACT, context -> action -> null)
+                .register(OtherPublicCreate.CONTRACT, context -> action -> null)
                 .requireExactly(List.of(PublicCreate.CONTRACT, OtherPublicCreate.CONTRACT)));
         assertTrue(twice.getMessage(), twice.getMessage()
                 .contains("The same method and route twice"));

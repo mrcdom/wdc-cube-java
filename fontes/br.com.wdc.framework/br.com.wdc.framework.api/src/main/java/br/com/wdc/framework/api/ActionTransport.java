@@ -13,6 +13,6 @@ public interface ActionTransport {
      *
      * @throws java.io.UncheckedIOException when the server could not be reached
      */
-    ApiTransport.Response send(ApiCall call);
+    ApiTransport.Response send(ActionCall call);
 
 }

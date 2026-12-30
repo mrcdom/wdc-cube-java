@@ -348,7 +348,7 @@ public class StoreActionTest extends BaseBusinessTest {
         var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
 
         var registry = new ApiRegistry(StoreTransactions.BEAN::get, token -> null)
-                .register(FailingWrite.CONTRACT, (action, context) -> {
+                .register(FailingWrite.CONTRACT, context -> action -> {
                     PurchaseRepository.BEAN.get()
                             .insert(new Purchase()
                                     .withUser(new User()
