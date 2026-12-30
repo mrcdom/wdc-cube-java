@@ -304,14 +304,24 @@ public class PersistenceParityTest {
                 .groupBy("s", "species")
                 .measure("n", Measure.count())
                 .per("s")));
-        // the query's own names, and a name twice in another case, would be one column
-        for (var own : List.of("agg_g", "AGG_N", "agg_r")) {
-            assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>().measure(own,
-                    Measure.count()));
+        // the query's own names start with agg_, in any case, and a name twice in another case would be one column
+        for (var own : List.of("agg_g", "AGG_N", "agg_r", "Agg_step", "agg_")) {
+            var refused = assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>()
+                    .measure(own, Measure.count()));
+            assertTrue(refused.getMessage(), refused.getMessage()
+                    .contains("the query's own"));
         }
-        assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>().groupBy("Species",
-                "species")
+        new AggregateSpec<Table<Record>>().measure("aggregate", Measure.count());
+        var inCase = assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>()
+                .groupBy("Species", "species")
                 .measure("species", Measure.count()));
+        assertTrue(inCase.getMessage(), inCase.getMessage()
+                .contains("only in case"));
+        var twice = assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>()
+                .groupBy("species", "species")
+                .measure("species", Measure.count()));
+        assertTrue(twice.getMessage(), twice.getMessage()
+                .contains("declared twice"));
     }
 
     @Test

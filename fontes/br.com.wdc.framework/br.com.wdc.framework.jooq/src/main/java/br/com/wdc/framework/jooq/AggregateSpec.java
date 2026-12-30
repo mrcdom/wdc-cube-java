@@ -115,23 +115,31 @@ public final class AggregateSpec<T> {
         return this;
     }
 
-    /** The names the query gives its own steps (the grouped table, the rank and the ranked table). */
-    private static final List<String> RESERVED = List.of("agg_g", "agg_n", "agg_r");
+    /**
+     * What every name the query gives its own steps (the grouped table, the rank, the ranked table) starts with, in any
+     * case: a key or a measure cannot start with it, so a step added later needs no new list.
+     */
+    static final String RESERVED_PREFIX = "agg_";
 
     private void declare(String name) {
         if (name == null || name.isEmpty()) {
             throw new InvalidRequestException("aggregate: a key or a measure needs a name");
         }
-        if (RESERVED.stream()
-                .anyMatch(name::equalsIgnoreCase)) {
-            throw new InvalidRequestException("aggregate: the name is the query's own: " + name);
+        if (name.regionMatches(true, 0, RESERVED_PREFIX, 0, RESERVED_PREFIX.length())) {
+            throw new InvalidRequestException("aggregate: a name starting with " + RESERVED_PREFIX
+                    + " is the query's own: " + name);
         }
         // a database folds an unquoted name's case, so two names that differ only in it are one column
-        if (Stream.concat(groups.keySet()
+        var same = Stream.concat(groups.keySet()
                 .stream(), measures.keySet()
                         .stream())
-                .anyMatch(name::equalsIgnoreCase)) {
-            throw new InvalidRequestException("aggregate: a name is declared twice: " + name);
+                .filter(name::equalsIgnoreCase)
+                .findFirst();
+        if (same.isPresent()) {
+            throw new InvalidRequestException(same.get()
+                    .equals(name) ? "aggregate: a name is declared twice: " + name
+                            : "aggregate: " + name + " differs from " + same.get()
+                                    + " only in case, which a database does not tell apart");
         }
     }
 
