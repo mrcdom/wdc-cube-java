@@ -318,8 +318,8 @@ public final class RemoteDispatcher {
         /**
          * The first message of a connection: {@code {"requestId": <last answered>, "protocol": 3, "clientKey": "<P-256
          * key>", "appId": "<session id>"}}. The answer carries the host's key and version; both ends derive the connection's key. A session that
-         * already started also answers with the address and every view; one not made yet is made from the message
-         * after it. Whether it was accepted: one refused for its version or its key was not carried out.
+         * already started also answers with the address and every view, and one another connection is making now is
+         * waited for and answered the same way; one not made yet is made from the message after it. Whether it was accepted: one refused for its version or its key was not carried out.
          */
         private boolean handshake(WebSocketConnection from, Map<String, Object> request) {
             var version = RemoteProtocol.versionOf(request.get("protocol"));
@@ -358,6 +358,10 @@ public final class RemoteDispatcher {
                 closeQuietly(from, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
                 return false;
             }
+
+            // A session another connection is making now (the page reloaded meanwhile) is waited for, out of the
+            // connection's lock: its handshake is answered with its screen, as one of a session made already
+            registry.awaitMaking(this.appId, HANDSHAKE_TIMEOUT);
 
             RemoteApplication app;
             RemoteApplicationSupport.HandshakeAnswer accepted = null;

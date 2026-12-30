@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -20,6 +21,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -280,8 +282,9 @@ public class RemoteSessionLifecycleTest {
 
     /**
      * A page is reloaded while its session is still being made: the new connection takes over before the session is
-     * there. Nothing goes out on it ahead of its handshake (the client would take it for the handshake's answer), and
-     * what the session had to say, its changes to the client's storage included, comes after it.
+     * there. Nothing goes out on it ahead of its handshake (the client would take it for the handshake's answer), its
+     * handshake waits for the session and is answered with its screen, and what the session had to say, its changes to
+     * the client's storage included, comes after it.
      */
     @Test
     public void aSessionMadeWhileItsConnectionIsReplaced_waitsForTheNewHandshake() throws Exception {
@@ -316,6 +319,8 @@ public class RemoteSessionLifecycleTest {
             });
             assertEquals("its handshake took over", 4004, first.closed.get(5, TimeUnit.SECONDS)
                     .intValue());
+            assertThrows("the handshake waits for the session", TimeoutException.class,
+                    () -> handshake.get(500, TimeUnit.MILLISECONDS));
             finish.countDown();
             var draw = handshake.get(10, TimeUnit.SECONDS);
             assertTrue("the screen comes with its answer", draw.has("scopes"));
