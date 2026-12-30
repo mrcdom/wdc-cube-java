@@ -91,6 +91,10 @@ public class FormParamTest {
             assertThrows(String.valueOf(value), ClientInputException.class, () -> sort.read(Map.of("p.sort", value),
                     null));
         }
+        assertEquals("an event's terms may have spaces around them", List.of(SortTerm.asc(Sort.NAME), SortTerm.desc(
+                Sort.BALANCE)), sort.read(Map.of("p.sort", " NAME , BALANCE:desc"), null));
+        var tooMany = String.join(",", java.util.Collections.nCopies(FormParam.MAX_SORT_TERMS + 1, "NAME"));
+        assertThrows(ClientInputException.class, () -> sort.read(Map.of("p.sort", tooMany), null));
     }
 
     @Test

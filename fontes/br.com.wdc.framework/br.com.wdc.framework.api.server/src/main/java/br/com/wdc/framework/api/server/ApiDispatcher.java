@@ -175,7 +175,8 @@ public final class ApiDispatcher {
         if (tasks != null && contract.progress() != null && prefersTask(request)) {
             var owner = ownerOf(caller, request);
             if (owner != null) {
-                return tasks.start(owner, contract.progress(),
+                var user = isSignedIn(caller) ? "user:" + caller.userId() : owner;
+                return tasks.start(owner, user, contract.isPublic(), contract.progress(),
                         progress -> answer(contract, action, caller, address, told, progress));
             }
         }
@@ -209,11 +210,15 @@ public final class ApiDispatcher {
             headers.put("Allow", "DELETE, GET");
             return new ApiResponse(refused.status(), refused.contentType(), refused.body(), headers);
         }
-        // a token that no longer holds is refused as expired, so the client renews it and asks again
-        var token = tokenOf(request);
-        var caller = invoker.callerOf(token);
-        if (token != null && caller == null) {
-            throw new ApiException(Api.Error.SESSION_EXPIRED);
+        // a public action's task is its client's, as at its start, whatever token comes; for another, a token that
+        // no longer holds is refused as expired, so the client renews it and asks again
+        SecurityContext caller = null;
+        if (!tasks.isPublic(id)) {
+            var token = tokenOf(request);
+            caller = invoker.callerOf(token);
+            if (token != null && caller == null) {
+                throw new ApiException(Api.Error.SESSION_EXPIRED);
+            }
         }
         var owner = ownerOf(caller, request);
         if (owner == null) {

@@ -12,6 +12,7 @@ import java.util.function.Function;
 import br.com.wdc.framework.commons.lang.CoerceUtils;
 import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.lang.SortTerm;
+import br.com.wdc.framework.commons.lang.Spaces;
 
 /**
  * One value an event reads from the form data a remote client sends with it: the name it goes by and how it decodes.
@@ -89,10 +90,14 @@ public final class FormParam<T> {
         });
     }
 
+    /** The most terms a list's order takes from a client. */
+    public static final int MAX_SORT_TERMS = 16;
+
     /**
      * A list's order, as the view contract sends it: its terms by their fields' names, comma-separated
-     * ({@code BALANCE:desc,NAME}; {@link SortTerm#wire()}). An absent value, {@code null} and {@code ""} read as no
-     * terms; a field the enum does not have, or another direction, does not decode.
+     * ({@code BALANCE:desc,NAME}; {@link SortTerm#wire()}), each with the spaces around it left out. An absent value,
+     * {@code null} and {@code ""} read as no terms; a field the enum does not have, another direction, or more than
+     * {@link #MAX_SORT_TERMS} terms does not decode.
      */
     public static <F extends Enum<F>> FormParam<List<SortTerm<F>>> asSort(String name, Class<F> fields) {
         return of(name, value -> {
@@ -101,8 +106,13 @@ public final class FormParam<T> {
             if (text == null || text.isEmpty()) {
                 return List.copyOf(terms);
             }
-            for (var part : text.split(",", -1)) {
-                var term = SortTerm.ofWire(part, fields.getEnumConstants());
+            var parts = text.split(",", -1);
+            if (parts.length > MAX_SORT_TERMS) {
+                throw new IllegalArgumentException(parts.length + " terms of " + fields.getSimpleName() + ": at most "
+                        + MAX_SORT_TERMS);
+            }
+            for (var part : parts) {
+                var term = SortTerm.ofWire(Spaces.strip(part), fields.getEnumConstants());
                 if (term == null) {
                     throw new IllegalArgumentException("'" + part + "' is no term of " + fields.getSimpleName());
                 }

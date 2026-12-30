@@ -140,6 +140,17 @@ public class FieldPropTest {
         assertNull(p.scope.number.get());
     }
 
+    public static class ClashingScope extends Scope {
+        public final EventOf<String> onSearch = eventOf(1, FormParam.asString("street"));
+        public final FieldProp<String> street = field(FormParam.asString("street"), "");
+    }
+
+    @Test
+    public void aFieldWithTheNameOfAValueAnEventReads_isTheApplicationsMistake() {
+        var scope = new ClashingScope();
+        assertThrows(IllegalStateException.class, () -> scope.sync(Map.of()));
+    }
+
     @Test
     public void aFormIsTakenWhole_orNotAtAll() {
         var app = new GuardedActionTest.RecordingApp();

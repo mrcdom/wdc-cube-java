@@ -1,6 +1,7 @@
 package br.com.wdc.framework.api.server;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
@@ -41,6 +42,7 @@ import br.com.wdc.framework.api.HttpActionRunner;
 import br.com.wdc.framework.api.HttpMethod;
 import br.com.wdc.framework.api.SessionTransport;
 import br.com.wdc.framework.api.server.sample.ItemImport;
+import br.com.wdc.framework.api.server.sample.PublicCount;
 import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor;
 import br.com.wdc.framework.domain.security.SecurityContext;
@@ -56,6 +58,10 @@ public class ActionProgressTest {
 
     private final List<String> requests = new CopyOnWriteArrayList<>();
     private final AtomicInteger rowsDone = new AtomicInteger();
+    /** How many looks at a task the transport refuses for a while ({@code 503}) before it lets them through. */
+    private final AtomicInteger refusedLooks = new AtomicInteger();
+    /** What a server under a context puts before the API's routes in its {@code Location}. */
+    private volatile String locationBase = "";
     /** Whether the implementation waits for {@link #gate} before each row. */
     private volatile boolean gated;
     private final LinkedBlockingQueue<Boolean> gate = new LinkedBlockingQueue<>();
@@ -178,6 +184,18 @@ public class ActionProgressTest {
     }
 
     @Test
+    public void overRest_theRunnerFollowsTheLocation_fromWhereTheTasksRouteBegins() {
+        // a server under a context names it in its Location; the transport already puts it before every call
+        locationBase = "/shop/api";
+        var outcome = rest().run(new ItemImport()
+                .withRows(2), done -> {});
+        assertEquals(2L, (long) outcome.imported());
+        assertTrue(requests.toString(), requests.stream()
+                .skip(1)
+                .allMatch(request -> request.startsWith("GET " + Api.TASKS_ROUTE + "/")));
+    }
+
+    @Test
     public void overRest_aSinkNoLongerWanted_stopsTheTask() throws Exception {
         gated = true;
         var wanted = new AtomicBoolean(true);
@@ -198,6 +216,41 @@ public class ActionProgressTest {
         gate.add(true);
         waitUntil(stoppedUnwanted::get);
         assertEquals("the implementation stopped at the next row", 1, rowsDone.get());
+    }
+
+    @Test
+    public void overRest_aSinkNobodyListensTo_asksForNoTask() {
+        var outcome = rest().run(new ItemImport()
+                .withRows(2), ProgressSink.none());
+        assertEquals(2L, (long) outcome.imported());
+        assertEquals(1, requests.size());
+        assertFalse("no task asked for", requests.get(0)
+                .contains(Api.RESPOND_ASYNC));
+    }
+
+    @Test
+    public void overRest_aLookRefusedForAWhile_isAskedAgain() {
+        refusedLooks.set(2);
+        var outcome = rest().run(new ItemImport()
+                .withRows(1), done -> {
+                });
+        assertEquals(1L, (long) outcome.imported());
+        assertTrue("it looked again after the refusals", requests.stream()
+                .filter(request -> request.startsWith("GET " + Api.TASKS_ROUTE + "/"))
+                .count() >= 3);
+        assertTrue("it got the answer: nothing to forget", requests.stream()
+                .noneMatch(request -> request.startsWith("DELETE ")));
+    }
+
+    @Test
+    public void overRest_aRunnerThatStopsWithoutTheAnswer_forgetsTheTask() {
+        refusedLooks.set(HttpActionRunner.RETRIES + 10);
+        var failure = assertThrows(ApiException.class, () -> rest().run(new ItemImport()
+                .withRows(1), done -> {
+                }));
+        assertSame(Api.Error.UNAVAILABLE, failure.error());
+        assertTrue("it told the server", requests.stream()
+                .anyMatch(request -> request.startsWith("DELETE " + Api.TASKS_ROUTE + "/")));
     }
 
     @Test
@@ -242,17 +295,76 @@ public class ActionProgressTest {
     }
 
     @Test
-    public void overRest_anOwnerRunsAtMostSomeTasksAtATime() {
+    public void overRest_aUserHoldsAtMostSomeTasks_whateverClientIdsItGives() {
         gated = true;
-        for (var i = 0; i < ApiTasks.RUNNING_PER_OWNER; i++) {
+        for (var i = 0; i < ApiTasks.KEPT_PER_USER; i++) {
             assertEquals(202, dispatch("POST", "/items/import?rows=1",
-                    Map.of(Api.PREFER_HEADER, "wait=5, " + Api.RESPOND_ASYNC)).status());
+                    Map.of(Api.PREFER_HEADER, "wait=5, " + Api.RESPOND_ASYNC, Api.CLIENT_ID_HEADER, "client-" + i))
+                    .status());
         }
-        var refused = dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC));
+        var refused = dispatch("POST", "/items/import?rows=1",
+                Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC, Api.CLIENT_ID_HEADER, "client-new"));
         assertEquals(429, refused.status());
-        for (var i = 0; i < ApiTasks.RUNNING_PER_OWNER; i++) {
+        for (var i = 0; i < ApiTasks.KEPT_PER_USER; i++) {
             gate.add(true);
         }
+    }
+
+    @Test
+    public void overRest_aTaskDoneCountsUntilItsAnswerIsRead() {
+        var locations = new ArrayList<String>();
+        for (var i = 0; i < ApiTasks.KEPT_PER_USER; i++) {
+            locations.add(dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC))
+                    .headers()
+                    .get("Location"));
+        }
+        waitUntil(() -> dispatch("GET", locations.get(0), Map.of()).status() == 200);
+        // the first was read just now; the others are done and not read
+        assertEquals(202, dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC))
+                .status());
+        assertEquals("one more than the quota, with answers not read", 429,
+                dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC)).status());
+    }
+
+    @Test
+    public void overRest_aPublicActionsTask_isItsClients_whateverTokenFollowsIt() {
+        var publicRegistry = new ApiRegistry(this::transactions, token -> validTokens.contains(token) ? user() : null)
+                .register(PublicCount.CONTRACT, context -> action -> {
+                    context.progress(action)
+                            .report(new ItemImport.Done(1, 1));
+                    return 1L;
+                });
+        publicRegistry.requireExactly(List.of(PublicCount.CONTRACT));
+        var publicDispatcher = new ApiDispatcher(publicRegistry, new IdempotentWrites(), tasks);
+        var location = publicDispatcher.dispatch(request("POST", "/count", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC)))
+                .headers()
+                .get("Location");
+        assertNotNull(location);
+        validTokens = Set.of();
+        waitUntil(() -> publicDispatcher.dispatch(request("GET", location, Map.of())).status() == 200);
+        assertEquals("another client does not see it", 404, publicDispatcher.dispatch(request("GET", location,
+                Map.of(Api.CLIENT_ID_HEADER, "client-2"))).status());
+    }
+
+    @Test
+    public void overRest_onceClosed_aTaskIsRefused_andOneRunningIsNoLongerWanted() {
+        gated = true;
+        assertEquals(202, dispatch("POST", "/items/import?rows=2", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC))
+                .status());
+        var closing = Thread.ofVirtual()
+                .start(tasks::close);
+        // the close waits for the task: it was told before it waits
+        waitUntil(() -> closing.getState() == Thread.State.TIMED_WAITING);
+        gate.add(true);
+        try {
+            closing.join(10_000);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread()
+                    .interrupt();
+        }
+        assertTrue("the implementation saw it was no longer wanted", stoppedUnwanted.get());
+        assertEquals(503, dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC))
+                .status());
     }
 
     @Test
@@ -409,6 +521,10 @@ public class ActionProgressTest {
             requests.add(method + " " + path + (headers.containsKey(Api.PREFER_HEADER)
                     ? " " + headers.get(Api.PREFER_HEADER)
                     : ""));
+            if (method.equals("GET") && path.startsWith(Api.TASKS_ROUTE + "/") && refusedLooks.getAndDecrement() > 0) {
+                return new Response(503, "application/json", "{}".getBytes(StandardCharsets.UTF_8),
+                        Map.of("Retry-After", "0"));
+            }
             var cut = path.indexOf('?');
             var query = new LinkedHashMap<String, List<String>>();
             if (cut >= 0) {
@@ -419,7 +535,9 @@ public class ActionProgressTest {
             }
             var answer = dispatcher.dispatch(new ApiRequest(method, cut >= 0 ? path.substring(0, cut) : path, query,
                     headers::get, body == null ? new byte[0] : body, "127.0.0.1"));
-            return new Response(answer.status(), answer.contentType(), answer.body(), answer.headers());
+            var answerHeaders = new LinkedHashMap<String, String>(answer.headers());
+            answerHeaders.computeIfPresent("Location", (name, location) -> locationBase + location);
+            return new Response(answer.status(), answer.contentType(), answer.body(), answerHeaders);
         }
     }
 

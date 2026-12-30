@@ -743,9 +743,10 @@ Each report then reaches the presenter in a turn of its own, guarded like the de
 
 | | `LocalActionRunner` | `HttpActionRunner` |
 |---|---|---|
-| Reports | handed to the sink as the implementation gives them, in its thread | the last report, seen every 250 ms (`POLL_INTERVAL`; `pollingEvery(interval)` for another) |
+| Reports | handed to the sink as the implementation gives them, in its thread | the last report, seen 50 ms after the start, then every 250 ms (`POLL_INTERVAL`; `pollingEvery(interval)` for another) |
 | Reports between two looks | none lost | merged: only the newest is seen |
-| Stopping | `wanted()` is the sink's | sends `DELETE /tasks/<id>`, then throws `CancellationException` |
+| Stopping | `wanted()` is the sink's | sends `DELETE /tasks/<id>`, then throws `CancellationException`; it sends the `DELETE` too on any exit without the answer |
+| A sink nobody listens to (`listens()` false) | runs the action | asks for no task: the action answers when it is done |
 
 Over REST the runner asks for a **task**. The request carries `Prefer: respond-async` (RFC 7240), and the server answers at once:
 
@@ -797,8 +798,13 @@ Once done, the task answers what the request would have answered without the pre
 | Another owner, or a task no longer kept | `404 api.NOT_FOUND` |
 | A token that no longer holds | `401 api.SESSION_EXPIRED`, so the client renews and asks again |
 | Answer kept after it is done | 2 minutes (`ApiTasks.KEPT`) |
-| Tasks running at once per owner | 4 (`ApiTasks.RUNNING_PER_OWNER`); one more is `429` with `Retry-After: 1` |
+| Tasks per user | 4 kept, whatever client ids it gives (`ApiTasks.KEPT_PER_USER`): one running, or done with its answer not yet read; one more is `429` with `Retry-After: 1` |
+| A public action's task | its client's, whatever token follows it |
+| Tasks in all | 10,000 (`ApiTasks.MAX_TASKS`); one more is `429` |
+| Once closed | a new task is `503 api.UNAVAILABLE`; one running is no longer wanted, and the close waits for them up to 5 s |
 | `DELETE /tasks/<id>` | `204`; the implementation's `wanted()` turns `false`; a task already done is dropped |
+
+The runner follows the task where the `Location` header says, from where the tasks' route begins (a server under a context answers `/shop/api/tasks/<id>`, and the runner asks for `/tasks/<id>` through its transport, which holds the rest), or else under `/tasks/<id>`. A look refused with `429` or `503` is asked again after its `Retry-After` (at most 30 s), five times in a row at most.
 
 Tasks live in the memory of the instance that runs them. An API client stays on one instance, as for its kept answers, and a task does not survive its instance.
 

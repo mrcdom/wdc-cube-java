@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 import br.com.wdc.framework.api.ActionProgress;
@@ -30,10 +32,13 @@ import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
  * <li>{@code DELETE /tasks/<id>} says it is no longer wanted: the implementation's {@code wanted()} turns
  * {@code false}, and a task already done is dropped.</li>
  * </ul>
- * A task is its owner's, as a write's kept answer is (the user and the client's id, or the client's id alone): another
- * owner, or a task no longer kept, is {@code 404}. An owner runs at most {@link #RUNNING_PER_OWNER} at a time; one more
- * is refused, {@code 429}. The tasks are in this instance's memory: an API client stays on one instance, as for its
- * kept answers, and a task does not survive its instance.
+ * A task is its owner's, as a write's kept answer is (the user and the client's id, or the client's id alone; a public
+ * action's task is its client's, whatever token follows it): another owner, or a task no longer kept, is {@code 404}.
+ * A user (or, signed out, a client) holds at most {@link #KEPT_PER_USER} tasks, running or with an answer not read yet,
+ * whatever client ids it gives, and the instance at most {@link #MAX_TASKS}: one more is refused, {@code 429}, and no
+ * answer not read is dropped for it. Once closed, a new task is refused, {@code 503}, and those running are no longer
+ * wanted, and waited for a while. The tasks are in this instance's memory: an API client stays on one instance, as for
+ * its kept answers, and a task does not survive its instance.
  */
 public final class ApiTasks implements AutoCloseable {
 
@@ -42,8 +47,14 @@ public final class ApiTasks implements AutoCloseable {
     /** How long the answer of a task is kept once it is done. */
     public static final Duration KEPT = Duration.ofMinutes(2);
 
-    /** How many tasks an owner runs at a time. */
-    public static final int RUNNING_PER_OWNER = 4;
+    /** How many tasks a user holds: running, or done with an answer not read yet. */
+    public static final int KEPT_PER_USER = 4;
+
+    /** How many tasks the instance holds. */
+    public static final int MAX_TASKS = 10_000;
+
+    /** How long {@link #close} waits for the tasks running. */
+    static final Duration CLOSING = Duration.ofSeconds(5);
 
     private static final String JSON = "application/json";
     private static final Map<String, String> NO_STORE = Map.of("Cache-Control", "no-store");
@@ -52,6 +63,7 @@ public final class ApiTasks implements AutoCloseable {
     private final Duration kept;
     private final Map<String, Task> tasks = new ConcurrentHashMap<>();
     private final Registration sweep;
+    private boolean closed;
 
     /** @param scheduler where the tasks run, and where those no longer kept are dropped */
     public ApiTasks(ScheduledExecutor scheduler) {
@@ -66,40 +78,78 @@ public final class ApiTasks implements AutoCloseable {
         this.sweep = scheduler.scheduleWithFixedDelay(this::sweep, period, period);
     }
 
-    /** Stops dropping what is no longer kept; the tasks running go on. */
+    /**
+     * Refuses a new task from now on, tells those running they are no longer wanted, and waits for them up to
+     * {@link #CLOSING}; stops dropping what is no longer kept.
+     */
     @Override
     public void close() {
+        synchronized (this) {
+            closed = true;
+        }
         sweep.remove();
+        var until = System.nanoTime() + CLOSING.toNanos();
+        for (var task : tasks.values()) {
+            task.wanted = false;
+        }
+        for (var task : tasks.values()) {
+            var left = until - System.nanoTime();
+            if (left <= 0) {
+                break;
+            }
+            try {
+                task.done.await(left, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread()
+                        .interrupt();
+                return;
+            }
+        }
     }
 
     /**
      * Starts a task: {@code run} carries the action out with the task's sink and answers as the request would.
      *
-     * @return {@code 202} with the task, or {@code 429} when the owner runs too many
+     * @param owner who follows it: as a write's kept answer, or the client's alone for a public action's
+     * @param user whose quota it counts in: the user signed in, or else the client
+     * @param publicTask whether it is a public action's: then its client follows it, whatever token comes
+     * @return {@code 202} with the task; {@code 429} when the user, or the instance, holds too many; {@code 503} once
+     *         closed
      */
-    ApiResponse start(String owner, ActionProgress<?> reports, Function<ProgressSink<Object>, ApiResponse> run) {
+    ApiResponse start(String owner, String user, boolean publicTask, ActionProgress<?> reports,
+            Function<ProgressSink<Object>, ApiResponse> run) {
         Task task;
         synchronized (this) {
-            var running = tasks.values()
+            if (closed) {
+                return ApiDispatcher.failureOf(new ApiException(Api.Error.UNAVAILABLE));
+            }
+            var held = tasks.values()
                     .stream()
-                    .filter(other -> other.owner.equals(owner) && other.answer == null)
+                    .filter(other -> other.user.equals(user) && !other.read)
                     .count();
-            if (running >= RUNNING_PER_OWNER) {
+            if (held >= KEPT_PER_USER || tasks.size() >= MAX_TASKS) {
                 return ApiDispatcher.failureOf(new ApiException(Api.Error.TOO_MANY_REQUESTS, Map.of("seconds", "1")));
             }
-            task = new Task(UUID.randomUUID().toString(), owner, reports);
+            task = new Task(UUID.randomUUID().toString(), owner, user, publicTask, reports);
             tasks.put(task.id, task);
         }
-        scheduler.execute(() -> {
-            ApiResponse answer;
-            try {
-                answer = run.apply(task);
-            } catch (RuntimeException | Error failure) {
-                LOG.error("The task " + task.id + " failed", failure);
-                answer = ApiDispatcher.failureOf(new ApiException(Api.Error.INTERNAL));
-            }
-            task.finish(answer);
-        });
+        try {
+            scheduler.execute(() -> {
+                ApiResponse answer;
+                try {
+                    answer = run.apply(task);
+                } catch (RuntimeException | Error failure) {
+                    LOG.error("The task " + task.id + " failed", failure);
+                    answer = ApiDispatcher.failureOf(new ApiException(Api.Error.INTERNAL));
+                }
+                task.finish(answer);
+            });
+        } catch (RuntimeException refused) {
+            // the scheduler is closed: the task never runs, and is not kept
+            tasks.remove(task.id);
+            task.done.countDown();
+            return ApiDispatcher.failureOf(new ApiException(Api.Error.UNAVAILABLE));
+        }
         var answer = running(task);
         var headers = new LinkedHashMap<>(answer.headers());
         headers.put("Location", Api.TASKS_ROUTE + "/" + task.id);
@@ -107,11 +157,21 @@ public final class ApiTasks implements AutoCloseable {
         return new ApiResponse(202, JSON, answer.body(), headers);
     }
 
-    /** {@code GET /tasks/<id>}: the last report while it runs, then the action's answer. */
+    /** Whether {@code id} is a task of a public action, followed by its client alone; {@code false} for none. */
+    boolean isPublic(String id) {
+        var task = id == null ? null : tasks.get(id);
+        return task != null && task.publicTask;
+    }
+
+    /** {@code GET /tasks/<id>}: the last report while it runs, then the action's answer, read. */
     ApiResponse follow(String owner, String id) {
         var task = taskOf(owner, id);
         var answer = task.answer;
-        return answer != null ? answer : running(task);
+        if (answer == null) {
+            return running(task);
+        }
+        task.read = true;
+        return answer;
     }
 
     /** {@code DELETE /tasks/<id>}: no longer wanted. */
@@ -153,16 +213,22 @@ public final class ApiTasks implements AutoCloseable {
 
         final String id;
         final String owner;
+        final String user;
+        final boolean publicTask;
         final ActionProgress<Object> reports;
+        final CountDownLatch done = new CountDownLatch(1);
         volatile String progressJson;
         volatile boolean wanted = true;
         volatile ApiResponse answer;
+        volatile boolean read;
         volatile long finishedAt;
 
         @SuppressWarnings("unchecked")
-        Task(String id, String owner, ActionProgress<?> reports) {
+        Task(String id, String owner, String user, boolean publicTask, ActionProgress<?> reports) {
             this.id = id;
             this.owner = owner;
+            this.user = user;
+            this.publicTask = publicTask;
             this.reports = (ActionProgress<Object>) reports;
         }
 
@@ -181,6 +247,7 @@ public final class ApiTasks implements AutoCloseable {
         void finish(ApiResponse answer) {
             this.finishedAt = System.nanoTime();
             this.answer = answer;
+            this.done.countDown();
         }
     }
 

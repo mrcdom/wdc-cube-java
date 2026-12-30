@@ -399,8 +399,9 @@ public abstract class Scope {
      *         value does not decode
      */
     public final void sync(Map<String, Object> formData) {
+        var known = formNames();
         for (var name : formData.keySet()) {
-            if (!formNames().contains(name)) {
+            if (!known.contains(name)) {
                 throw new ClientInputException(getClass().getSimpleName() + ": the form name " + name
                         + " is no field and no value an event reads");
             }
@@ -415,17 +416,37 @@ public abstract class Scope {
         taken.forEach(Runnable::run);
     }
 
-    /** The names the form data of this scope's view may hold: its fields', and the values its events read. */
+    /**
+     * The names the form data of this scope's view may hold: its fields', and the values its events read.
+     *
+     * @throws IllegalStateException when a field has the name of a value an event reads: the two would be one form
+     *         value (the generator refuses it too)
+     */
     private Set<String> formNames() {
         var names = this.formNames;
         if (names == null) {
-            names = new HashSet<String>();
+            var fieldNames = new HashSet<String>();
+            var fieldEvents = new HashSet<Integer>();
             for (var field : fields) {
-                names.add(field.param()
+                fieldNames.add(field.param()
                         .name());
+                if (field.isLive()) {
+                    fieldEvents.add(field.code());
+                }
             }
+            names = new HashSet<String>(fieldNames);
             for (var event : events.values()) {
-                names.addAll(event.params());
+                if (fieldEvents.contains(event.code())) {
+                    // a live field's own event reads the field
+                    continue;
+                }
+                for (var param : event.params()) {
+                    if (fieldNames.contains(param)) {
+                        throw new IllegalStateException(getClass().getSimpleName() + ": the field " + param
+                                + " has the name of a value an event reads");
+                    }
+                    names.add(param);
+                }
             }
             this.formNames = names;
         }

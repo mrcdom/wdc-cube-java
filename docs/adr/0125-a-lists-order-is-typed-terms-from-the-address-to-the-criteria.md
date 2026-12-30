@@ -1,7 +1,7 @@
 # 0125. A list's order is typed terms, from the address to the criteria
 
 - **Date:** 2026-12-28
-- **Status:** Accepted; amended by [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md)
+- **Status:** Accepted; amended by [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md); amended by [0144](0144-a-task-is-its-users-and-a-runner-follows-it-where-it-is-told.md)
 
 ## Context
 
