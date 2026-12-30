@@ -798,9 +798,9 @@ Once done, the task answers what the request would have answered without the pre
 | Another owner, or a task no longer kept | `404 api.NOT_FOUND` |
 | A token that no longer holds | `401 api.SESSION_EXPIRED`, so the client renews and asks again |
 | Answer kept after it is done | 2 minutes (`ApiTasks.KEPT`) |
-| Tasks per user | 4 kept, whatever client ids it gives (`ApiTasks.KEPT_PER_USER`): one running, or done with its answer not yet read; one more is `429` with `Retry-After: 1` |
+| Tasks per user | 4 kept, whatever client ids it gives (`ApiTasks.KEPT_PER_USER`): one running, or done with its answer not yet read and still kept (one past its 2 minutes counts for no one, swept or not); one more is `429` with `Retry-After: 1` |
 | A public action's task | its client's, whatever token follows it |
-| Tasks in all | 10,000 (`ApiTasks.MAX_TASKS`); one more is `429` |
+| Tasks in all | 10,000 (`ApiTasks.MAX_TASKS`); when full, the tasks read or past their time are dropped first, and one more is `429` only when none is left |
 | Once closed | a new task is `503 api.UNAVAILABLE`; one running is no longer wanted, and the close waits for them up to 5 s |
 | `DELETE /tasks/<id>` | `204`; the implementation's `wanted()` turns `false`; a task already done is dropped |
 

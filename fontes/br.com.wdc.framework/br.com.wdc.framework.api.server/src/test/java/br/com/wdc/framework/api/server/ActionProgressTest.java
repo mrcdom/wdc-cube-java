@@ -327,6 +327,49 @@ public class ActionProgressTest {
     }
 
     @Test
+    public void overRest_aTaskPastItsTime_countsForNoOne_beforeTheSweepDropsIt() throws InterruptedException {
+        useTasks(new ApiTasks(scheduler, Duration.ofMillis(100), Duration.ofHours(1), ApiTasks.MAX_TASKS));
+        var locations = new ArrayList<String>();
+        for (var i = 0; i < ApiTasks.KEPT_PER_USER; i++) {
+            locations.add(dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC))
+                    .headers()
+                    .get("Location"));
+        }
+        waitUntil(() -> rowsDone.get() == ApiTasks.KEPT_PER_USER);
+        Thread.sleep(200);
+        assertEquals("the four answers are past their time, not read", 202,
+                dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC)).status());
+        assertEquals("one past its time is no longer kept", 404, dispatch("GET", locations.get(0), Map.of()).status());
+    }
+
+    @Test
+    public void overRest_theInstanceFull_dropsTheTasksReadFirst_thenRefuses() {
+        useTasks(new ApiTasks(scheduler, Duration.ofMinutes(1), Duration.ofHours(1), 2));
+        for (var i = 0; i < 2; i++) {
+            var location = dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC))
+                    .headers()
+                    .get("Location");
+            waitUntil(() -> dispatch("GET", location, Map.of()).status() == 200);
+        }
+        assertEquals(2, tasks.size());
+        gated = true;
+        for (var i = 0; i < 2; i++) {
+            assertEquals("a task read makes room", 202,
+                    dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC)).status());
+        }
+        assertEquals("two running, none to drop", 429,
+                dispatch("POST", "/items/import?rows=1", Map.of(Api.PREFER_HEADER, Api.RESPOND_ASYNC)).status());
+        gate.add(true);
+        gate.add(true);
+    }
+
+    private void useTasks(ApiTasks other) {
+        tasks.close();
+        tasks = other;
+        dispatcher = new ApiDispatcher(registry, new IdempotentWrites(), tasks);
+    }
+
+    @Test
     public void overRest_aPublicActionsTask_isItsClients_whateverTokenFollowsIt() {
         var publicRegistry = new ApiRegistry(this::transactions, token -> validTokens.contains(token) ? user() : null)
                 .register(PublicCount.CONTRACT, context -> action -> {

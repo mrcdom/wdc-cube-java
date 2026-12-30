@@ -1,7 +1,7 @@
 # 0144. A task is its user's, and a runner follows it where it is told
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0116](0116-a-long-action-reports-how-far-it-got-to-its-caller.md) and [0125](0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)
+- **Status:** Accepted; amends [0116](0116-a-long-action-reports-how-far-it-got-to-its-caller.md) and [0125](0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md); amended by [0147](0147-a-task-past-its-time-counts-for-no-one.md)
 
 ## Context
 

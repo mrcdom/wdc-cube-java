@@ -35,8 +35,10 @@ import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
  * A task is its owner's, as a write's kept answer is (the user and the client's id, or the client's id alone; a public
  * action's task is its client's, whatever token follows it): another owner, or a task no longer kept, is {@code 404}.
  * A user (or, signed out, a client) holds at most {@link #KEPT_PER_USER} tasks, running or with an answer not read yet,
- * whatever client ids it gives, and the instance at most {@link #MAX_TASKS}: one more is refused, {@code 429}, and no
- * answer not read is dropped for it. Once closed, a new task is refused, {@code 503}, and those running are no longer
+ * whatever client ids it gives, and the instance at most {@link #MAX_TASKS}: a task whose answer is past
+ * {@link #KEPT} counts for no one, whether the sweep has dropped it yet or not; with the instance full, the tasks read
+ * or past their time are dropped first, and one more is refused, {@code 429}, only when none of them is left; no answer
+ * not read and still kept is dropped for it. Once closed, a new task is refused, {@code 503}, and those running are no longer
  * wanted, and waited for a while. The tasks are in this instance's memory: an API client stays on one instance, as for
  * its kept answers, and a task does not survive its instance.
  */
@@ -61,6 +63,7 @@ public final class ApiTasks implements AutoCloseable {
 
     private final ScheduledExecutor scheduler;
     private final Duration kept;
+    private final int maxTasks;
     private final Map<String, Task> tasks = new ConcurrentHashMap<>();
     private final Registration sweep;
     private boolean closed;
@@ -72,10 +75,19 @@ public final class ApiTasks implements AutoCloseable {
 
     /** @param kept how long an answer is kept; a test passes a short one */
     ApiTasks(ScheduledExecutor scheduler, Duration kept) {
+        this(scheduler, kept, kept.dividedBy(2).isZero() ? kept : kept.dividedBy(2), MAX_TASKS);
+    }
+
+    /**
+     * @param kept how long an answer is kept
+     * @param sweepEvery how often those no longer kept are dropped; a test passes a long one, to see them before
+     * @param maxTasks how many tasks the instance holds
+     */
+    ApiTasks(ScheduledExecutor scheduler, Duration kept, Duration sweepEvery, int maxTasks) {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.kept = Objects.requireNonNull(kept, "kept");
-        var period = kept.dividedBy(2).isZero() ? kept : kept.dividedBy(2);
-        this.sweep = scheduler.scheduleWithFixedDelay(this::sweep, period, period);
+        this.maxTasks = maxTasks;
+        this.sweep = scheduler.scheduleWithFixedDelay(this::sweep, sweepEvery, sweepEvery);
     }
 
     /**
@@ -123,11 +135,16 @@ public final class ApiTasks implements AutoCloseable {
             if (closed) {
                 return ApiDispatcher.failureOf(new ApiException(Api.Error.UNAVAILABLE));
             }
+            var now = System.nanoTime();
             var held = tasks.values()
                     .stream()
-                    .filter(other -> other.user.equals(user) && !other.read)
+                    .filter(other -> other.user.equals(user) && isHeld(other, now))
                     .count();
-            if (held >= KEPT_PER_USER || tasks.size() >= MAX_TASKS) {
+            if (tasks.size() >= maxTasks) {
+                tasks.values()
+                        .removeIf(other -> !isHeld(other, now));
+            }
+            if (held >= KEPT_PER_USER || tasks.size() >= maxTasks) {
                 return ApiDispatcher.failureOf(new ApiException(Api.Error.TOO_MANY_REQUESTS, Map.of("seconds", "1")));
             }
             task = new Task(UUID.randomUUID().toString(), owner, user, publicTask, reports);
@@ -191,6 +208,10 @@ public final class ApiTasks implements AutoCloseable {
 
     private Task taskOf(String owner, String id) {
         var task = id == null ? null : tasks.get(id);
+        if (task != null && isPast(task, System.nanoTime())) {
+            tasks.remove(id, task);
+            task = null;
+        }
         if (task == null || !task.owner.equals(owner)) {
             throw new ApiException(Api.Error.NOT_FOUND);
         }
@@ -205,7 +226,18 @@ public final class ApiTasks implements AutoCloseable {
 
     private void sweep() {
         var now = System.nanoTime();
-        tasks.values().removeIf(task -> task.answer != null && now - task.finishedAt > kept.toNanos());
+        tasks.values()
+                .removeIf(task -> isPast(task, now));
+    }
+
+    /** Whether {@code task} still counts: running, or done with an answer not read and still kept. */
+    private boolean isHeld(Task task, long now) {
+        return task.answer == null || !task.read && !isPast(task, now);
+    }
+
+    /** Whether the answer of {@code task} is past the time it is kept. */
+    private boolean isPast(Task task, long now) {
+        return task.answer != null && now - task.finishedAt > kept.toNanos();
     }
 
     /** A task: its owner, its last report, whether it is still wanted, and its answer once it is done. */

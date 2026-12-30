@@ -152,5 +152,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0144](0144-a-task-is-its-users-and-a-runner-follows-it-where-it-is-told.md) | A task is its user's, and a runner follows it where it is told | Accepted |
 | [0145](0145-a-moment-is-cut-at-what-its-column-keeps.md) | A moment is cut at what its column keeps | Accepted |
 | [0146](0146-a-hosting-hands-itself-to-the-applications-it-makes.md) | A hosting hands itself to the applications it makes | Accepted |
+| [0147](0147-a-task-past-its-time-counts-for-no-one.md) | A task past its time counts for no one | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
