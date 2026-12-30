@@ -9,6 +9,8 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -54,6 +56,9 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
     /** The id of the session this thread is making, while the factory runs. */
     private final ThreadLocal<String> creating = new ThreadLocal<>();
+
+    /** The sessions being made now, each opened once it is in the map (or its making failed). */
+    private final ConcurrentHashMap<String, CountDownLatch> making = new ConcurrentHashMap<>();
 
     /** Told after each client message the host handled: how long it took, and whether it failed. */
     @FunctionalInterface
@@ -331,16 +336,49 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     }
 
     private T create(String appId, Map<String, Object> request, boolean[] created) {
-        return instanceMap.computeIfAbsent(appId, id -> {
-            created[0] = true;
-            var outer = creating.get();
-            creating.set(id);
-            try {
-                return factory.apply(id, request);
-            } finally {
-                creating.set(outer);
-            }
-        });
+        var made = new CountDownLatch(1);
+        try {
+            return instanceMap.computeIfAbsent(appId, id -> {
+                created[0] = true;
+                making.put(id, made);
+                var outer = creating.get();
+                creating.set(id);
+                try {
+                    return factory.apply(id, request);
+                } finally {
+                    creating.set(outer);
+                }
+            });
+        } finally {
+            // opened once the map holds it: who waited finds it there
+            making.remove(appId, made);
+            made.countDown();
+        }
+    }
+
+    /**
+     * Waits, at most {@code timeout}, for the session {@code appId} when another thread is making it now: the map holds
+     * it only once its factory returns. A page reloaded while its session is made sends its handshake meanwhile, and
+     * that handshake is answered with the session's screen. Returns at once when no thread is making it, and on the
+     * thread making it.
+     *
+     * @return whether no making of it is under way any more
+     */
+    public boolean awaitMaking(String appId, Duration timeout) {
+        if (appId == null || appId.equals(creating.get())) {
+            return true;
+        }
+        var made = making.get(appId);
+        if (made == null) {
+            return true;
+        }
+        try {
+            return made.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread()
+                    .interrupt();
+            return false;
+        }
     }
 
     /**
