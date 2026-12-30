@@ -62,7 +62,7 @@ class RemoteChannelFaultProperties {
         env.start();
         env.resetDatabase();
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        var registry = StoreApplicationImpl.initialize(security)
+        var registry = StoreApplicationImpl.newHosting(security)
                 .registry();
         var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(env.scheduler(), CLEAN_UP);

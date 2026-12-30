@@ -1,11 +1,12 @@
 package br.com.wdc.store.test.util;
 
 import java.net.URI;
+import java.time.Clock;
 import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import javax.sql.DataSource;
@@ -25,6 +26,8 @@ import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.util.Defer;
+import br.com.wdc.framework.commons.locale.ClientLocale;
+import br.com.wdc.framework.cube.session.SessionApplication;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
@@ -56,7 +59,7 @@ public class TestEnvironment extends ExternalResource {
     }
 
     /** How the clients made in a test run the store's actions: set by the environment that runs. */
-    private static final AtomicReference<Function<ApiSession, ActionRunner>> ACTIONS = new AtomicReference<>();
+    private static final AtomicReference<SessionApplication.ActionsOf> ACTIONS = new AtomicReference<>();
 
     /** The secret the environment signs the sessions with. */
     public static final String JWT_SECRET = "test-jwt-secret-of-the-store-test-environment";
@@ -116,8 +119,18 @@ public class TestEnvironment extends ExternalResource {
      * {@link BaseBusinessTest} starts them.
      */
     public static ActionRunner actions(ApiSession session) {
+        return actions(session, () -> null, () -> ClientLocale.UNKNOWN, () -> null);
+    }
+
+    /**
+     * {@link #actions(ApiSession)}, for a presentation: with its client's address and locale and its clock, asked at
+     * each call, which reach the actions as they would in production.
+     */
+    public static ActionRunner actions(ApiSession session, Supplier<String> clientAddress, Supplier<ClientLocale> locale,
+            Supplier<Clock> clock) {
         var actionsOf = ACTIONS.get();
-        return actionsOf != null ? actionsOf.apply(session) : StoreApiImpls.actions(session);
+        return actionsOf != null ? actionsOf.of(session, clientAddress, locale, clock)
+                : StoreApiImpls.actions(session, clientAddress, locale, clock);
     }
 
     /** A runner over HTTP to this environment's server (REST mode), for {@code session}. */
@@ -235,7 +248,7 @@ public class TestEnvironment extends ExternalResource {
         purchaseRepo = PurchaseRepository.BEAN.get();
         purchaseItemRepo = PurchaseItemRepository.BEAN.get();
 
-        Function<ApiSession, ActionRunner> actionsOf;
+        SessionApplication.ActionsOf actionsOf;
         if (mode == Mode.LOCAL) {
             registry = StoreApiImpls.start(cleanUp);
             actionsOf = StoreApiImpls::actions;
@@ -258,8 +271,9 @@ public class TestEnvironment extends ExternalResource {
                 javalin = null;
             });
 
-            // the client's side: each action called here goes over HTTP
-            actionsOf = this::restActions;
+            // the client's side: each action called here goes over HTTP, with the client's locale (the server's clock)
+            actionsOf = (session, clientAddress, locale, clock) -> new HttpActionRunner(new JdkApiTransport(URI.create(
+                    baseUrl() + "/api")), session, locale);
         }
         var before = ACTIONS.getAndSet(actionsOf);
         cleanUp.push(() -> ACTIONS.set(before));

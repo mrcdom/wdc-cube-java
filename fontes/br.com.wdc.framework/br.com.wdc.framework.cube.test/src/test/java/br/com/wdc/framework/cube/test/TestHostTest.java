@@ -4,11 +4,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.CubeApplication;
@@ -232,6 +233,48 @@ public class TestHostTest {
     }
 
     @Test
+    public void aCallTheTestRanAlready_isNotRunAgain_byRunAllHeld() throws InterruptedException {
+        var app = new NotesApp();
+        app.host.startAt("notes");
+        app.host.hold();
+        var ran = new int[2];
+        app.host.startOffTurn(() -> ran[0]++);
+        app.host.startOffTurn(() -> ran[1]++);
+
+        app.host.runHeldOffTurn(1);
+        app.host.runAllHeld();
+
+        assertEquals("the first ran once", 1, ran[0]);
+        assertEquals("the second ran once", 1, ran[1]);
+    }
+
+    @Test
+    public void aHeldCallThatFails_failsTheTest() {
+        var app = new NotesApp();
+        app.host.startAt("notes");
+        app.host.hold();
+        app.host.startOffTurn(() -> {
+            throw new IllegalStateException("the call failed");
+        });
+
+        var thrown = assertThrows(IllegalStateException.class, () -> app.host.runAllHeld());
+        assertEquals("the call failed", thrown.getMessage());
+    }
+
+    @Test
+    public void theClocksZone_isTheClients() {
+        var app = new NotesApp();
+        app.host.startAt("notes");
+
+        app.setClientLocale(new ClientLocale("ja-JP", "Asia/Tokyo"));
+
+        assertEquals("the instant stays fixed", TestHost.NOW, app.clock()
+                .instant());
+        assertEquals(ZoneId.of("Asia/Tokyo"), app.clock()
+                .getZone());
+    }
+
+    @Test
     public void aDialogNotOnScreen_isAFailureOfTheTest() {
         var app = new NotesApp();
         app.host.startAt("notes");
@@ -249,7 +292,7 @@ public class TestHostTest {
         assertEquals("hello", app.note().scope.text.get());
         assertEquals(TestHost.NOW, app.clock()
                 .instant());
-        assertEquals(ZoneOffset.UTC, app.clock()
+        assertEquals("the client's zone", ZoneId.of("UTC"), app.clock()
                 .getZone());
         assertEquals(TestHost.LOCALE, app.clientLocale());
     }

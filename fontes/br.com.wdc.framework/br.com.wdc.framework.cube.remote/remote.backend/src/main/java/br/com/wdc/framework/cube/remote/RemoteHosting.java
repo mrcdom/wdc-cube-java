@@ -182,8 +182,13 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
                     .start(request);
             this.made.accept(app);
         } catch (Throwable caught) {
-            // a checked failure rethrown as it was too: the session is let go of, and the connection closes
-            app.release();
+            // a checked failure rethrown as it was too: the session is let go of, and the connection closes; a failure
+            // of the release is kept in it, not thrown in its place
+            try {
+                app.release();
+            } catch (Throwable releaseFailed) {
+                caught.addSuppressed(releaseFailed);
+            }
             throw caught;
         }
         return app;

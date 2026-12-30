@@ -861,7 +861,7 @@ private void onShowOverdue() {
 }
 ```
 
-In a test, fix the clock: `app.setClock(Clock.fixed(instant, zone))`; `setClock(null)` gives the system's back. The test host (`TestHost`, `framework-cube-test`) fixes it at `TestHost.NOW` and the client at `TestHost.LOCALE`.
+In a test, fix the clock: `app.setClock(Clock.fixed(instant, zone))` fixes the instant, and `app.clock()` answers it in the client's zone, as it always does; `setClock(null)` gives the system's back. The test host (`TestHost`, `framework-cube-test`) fixes it at `TestHost.NOW` and the client at `TestHost.LOCALE`.
 
 ### How it reaches the actions
 

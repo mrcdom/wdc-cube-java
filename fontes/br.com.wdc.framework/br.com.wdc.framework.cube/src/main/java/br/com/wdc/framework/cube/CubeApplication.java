@@ -1102,18 +1102,20 @@ public abstract class CubeApplication {
 	}
 
 	/**
-	 * The clock of "now" and "today" for the presentation: the one {@link #setClock} fixed, else the system's in the
-	 * client's time zone, or in the system's when the client told none.
+	 * The clock of "now" and "today" for the presentation, in the client's time zone (the system's when the client told
+	 * none): the system's, or the one {@link #setClock} fixed, whose instant it keeps — a test that fixes "now" still
+	 * sees the zone come from the client, as in production.
 	 */
 	public Clock clock() {
+		var zone = this.clientLocale.zoneOr(ZoneId.systemDefault());
 		var fixed = this.fixedClock;
-		if (fixed != null) {
-			return fixed;
-		}
-		return Clock.system(this.clientLocale.zoneOr(ZoneId.systemDefault()));
+		return fixed != null ? fixed.withZone(zone) : Clock.system(zone);
 	}
 
-	/** Fixes the clock (a test's {@code Clock.fixed(...)}); {@code null} gives back the system's. */
+	/**
+	 * Fixes the clock's instant (a test's {@code Clock.fixed(...)}), its zone still the client's; {@code null} gives back
+	 * the system's.
+	 */
 	public void setClock(Clock clock) {
 		this.fixedClock = clock;
 	}

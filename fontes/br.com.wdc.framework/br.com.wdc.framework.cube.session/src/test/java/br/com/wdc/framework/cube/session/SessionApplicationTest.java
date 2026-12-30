@@ -121,8 +121,9 @@ public class SessionApplicationTest {
 
         app.setClock(fixed);
 
-        assertSame("asked at each call: the clock fixed after the runner was made", fixed, given.get()
-                .get());
+        assertEquals("asked at each call: the clock fixed after the runner was made", fixed.instant(), given.get()
+                .get()
+                .instant());
     }
 
     @Test

@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
+import br.com.wdc.framework.cube.remote.RemoteHosting;
 import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.store.domain.StoreConfig;
 import io.javalin.config.JavalinConfig;
@@ -28,6 +29,7 @@ import io.javalin.config.JavalinConfig;
 public final class RemoteHostBootstrap {
 
     private static RemoteHostModule<StoreApplicationImpl> module;
+    private static RemoteHosting<StoreApplicationImpl> hosting;
 
     private RemoteHostBootstrap() {
     }
@@ -43,17 +45,17 @@ public final class RemoteHostBootstrap {
      * the user now: one in the middle of its sign-in answers after it, as whoever it then is.
      */
     public static void signOutUser(long userId) {
-        var hosting = StoreApplicationImpl.hosting();
-        if (hosting != null) {
-            hosting.forEachApplication(app -> app.signOutUser(userId));
+        var current = hosting;
+        if (current != null) {
+            current.forEachApplication(app -> app.signOutUser(userId));
         }
     }
 
     /** Notices of the other instances may have been missed: every remote view checks the user it has. */
     public static void signOutChangedUsers() {
-        var hosting = StoreApplicationImpl.hosting();
-        if (hosting != null) {
-            hosting.forEachApplication(StoreApplicationImpl::signOutUserIfChanged);
+        var current = hosting;
+        if (current != null) {
+            current.forEachApplication(StoreApplicationImpl::signOutUserIfChanged);
         }
     }
 
@@ -79,7 +81,7 @@ public final class RemoteHostBootstrap {
         var appConfig = StoreConfig.getConfig();
         // The key that signs session ids and addresses: derived from the JWT secret, the same on every instance
         var security = RemoteAppSecurity.withKey(RemoteSigningKey.from(StoreConfig.getJwtSecret()));
-        var hosting = StoreApplicationImpl.initialize(security)
+        hosting = StoreApplicationImpl.newHosting(security)
                 .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
                 .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
                         appConfig.getInt("server.sessionInitsPerMinute", 60));

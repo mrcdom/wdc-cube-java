@@ -407,22 +407,23 @@ This section shows how presenters run on the server for a client that only draws
 
 ### The application installs its host
 
-A remote application extends the application's own class and implements `RemoteApplication` ([ADR 0106](../../../docs/adr/0106-a-remote-application-installs-its-host.md)). Its constructor attaches it to the hosting and installs the support's `ClientHost`; what is left is its own:
+A remote application extends the application's own class and implements `RemoteApplication` ([ADR 0106](../../../docs/adr/0106-a-remote-application-installs-its-host.md)). Its constructor gets the hosting that makes it, attaches itself to it and installs the support's `ClientHost`; what is left is its own. Nothing is static: two hostings in one process (the instances of a cluster's test) stay apart.
 
 ```java
 public class StoreApplicationImpl extends StoreApplication implements RemoteApplication {
 
-    private static volatile RemoteHosting<StoreApplicationImpl> hosting;
-
-    public static RemoteHosting<StoreApplicationImpl> initialize(RemoteAppSecurity security) {
-        hosting = new RemoteHosting<>(security, StoreApplicationImpl::new);
-        return hosting;
+    public static RemoteHosting<StoreApplicationImpl> newHosting(RemoteAppSecurity security, ActionsOf actions) {
+        var made = new AtomicReference<RemoteHosting<StoreApplicationImpl>>();
+        made.set(new RemoteHosting<>(security, id -> new StoreApplicationImpl(id, made.get(), actions)));
+        return made.get();
     }
 
+    private final RemoteHosting<StoreApplicationImpl> hosting;
     private final RemoteApplicationSupport support;
 
-    public StoreApplicationImpl(String id) {
-        super(StoreApiImpls::actions);
+    public StoreApplicationImpl(String id, RemoteHosting<StoreApplicationImpl> hosting, ActionsOf actions) {
+        super(actions);
+        this.hosting = hosting;
         this.support = hosting.attach(this, id);
         this.useHost(this.support.clientHost());
     }
@@ -440,7 +441,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
     @Override
     public void release() {
-        hosting.release(this, super::release);
+        this.hosting.release(this, super::release);
     }
 }
 ```
@@ -464,7 +465,7 @@ public static void configure(JavalinConfig config, TrustedProxies proxies, Predi
     var appConfig = StoreConfig.getConfig();
     // the key that signs session ids and addresses: derived from the JWT secret, the same on every instance
     var security = RemoteAppSecurity.withKey(RemoteSigningKey.from(StoreConfig.getJwtSecret()));
-    var hosting = StoreApplicationImpl.initialize(security)
+    var hosting = StoreApplicationImpl.newHosting(security)
             .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
             .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
                     appConfig.getInt("server.sessionInitsPerMinute", 60));
@@ -498,9 +499,9 @@ A notice for every live session (a user whose sessions ended) goes through `forE
 
 ```java
 public static void signOutUser(long userId) {
-    var hosting = StoreApplicationImpl.hosting();
-    if (hosting != null) {
-        hosting.forEachApplication(app -> app.signOutUser(userId));
+    var current = hosting;          // the one configure made
+    if (current != null) {
+        current.forEachApplication(app -> app.signOutUser(userId));
     }
 }
 ```

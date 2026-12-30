@@ -2,12 +2,12 @@ package br.com.wdc.store.test.util;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 
 import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.commons.concurrent.ProgressSink;
+import br.com.wdc.framework.cube.session.SessionApplication;
 
 /**
  * What a test puts around some actions of the clients it makes: an action of a class it intercepts runs through the
@@ -55,7 +55,8 @@ public final class ActionIntercepts {
     }
 
     /** The runners of the test environment ({@link TestEnvironment#actions}), with these intercepts around them. */
-    public Function<ApiSession, ActionRunner> overTheEnvironment() {
-        return session -> over(TestEnvironment.actions(session));
+    public SessionApplication.ActionsOf overTheEnvironment() {
+        return (session, clientAddress, locale, clock) -> over(TestEnvironment.actions(session, clientAddress, locale,
+                clock));
     }
 }

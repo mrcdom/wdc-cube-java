@@ -45,6 +45,8 @@ public class RemoteHostingTest {
         private final RemoteHosting<HostedApp> hosting;
         private final RemoteApplicationSupport support;
         int releases;
+        /** What its release throws, when it fails. */
+        RuntimeException releaseFailure;
 
         HostedApp(String id, RemoteHosting<HostedApp> hosting) {
             super(List.of(ROOT));
@@ -74,6 +76,9 @@ public class RemoteHostingTest {
                 this.releases++;
                 super.release();
             });
+            if (this.releaseFailure != null) {
+                throw this.releaseFailure;
+            }
         }
     }
 
@@ -164,6 +169,22 @@ public class RemoteHostingTest {
         assertEquals(1, made.get().releases);
         assertNull(hosting.registry()
                 .get(id));
+    }
+
+    @Test
+    public void aMakingThatFails_andWhoseReleaseFailsToo_throwsTheMakingsFailure_withTheReleasesKeptInIt() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var releaseFailure = new IllegalStateException("the release failed");
+        var hosting = hosting(security).whenMade(app -> {
+            app.releaseFailure = releaseFailure;
+            throw new IllegalStateException("the first navigation failed");
+        });
+
+        var thrown = assertThrows(IllegalStateException.class, () -> hosting.registry()
+                .getOrCreate(security.newSessionId(), firstMessage()));
+
+        assertEquals("the first navigation failed", thrown.getMessage());
+        assertSame(releaseFailure, thrown.getSuppressed()[0]);
     }
 
     @Test

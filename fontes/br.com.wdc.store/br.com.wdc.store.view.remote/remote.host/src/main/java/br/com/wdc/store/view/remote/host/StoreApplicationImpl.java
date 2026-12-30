@@ -1,8 +1,10 @@
 package br.com.wdc.store.view.remote.host;
 
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
+
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
 import br.com.wdc.framework.cube.remote.RemoteHosting;
 import br.com.wdc.store.api.impl.StoreApiImpls;
@@ -15,41 +17,29 @@ import br.com.wdc.store.presentation.StoreApplication;
  */
 public class StoreApplicationImpl extends StoreApplication implements RemoteApplication {
 
-	private static volatile RemoteHosting<StoreApplicationImpl> hosting;
-	private static volatile ActionsOf actionsOf = StoreApiImpls::actions;
-
 	/**
-	 * Makes the hosting of the remote views, signed and ciphered with {@code security}. Called once during bootstrap.
-	 * The remote views run the store's actions in this process ({@link StoreApiImpls#actions}), counting their
-	 * client's address.
+	 * A new hosting of the remote views, signed and ciphered with {@code security}: each of its sessions is made with
+	 * it. The remote views run the store's actions in this process ({@link StoreApiImpls#actions}), counting their
+	 * client's address. Nothing is kept here: two hostings in one process (the instances of a cluster's test) are apart.
 	 */
-	public static RemoteHosting<StoreApplicationImpl> initialize(RemoteAppSecurity security) {
-		return initialize(security, StoreApiImpls::actions);
+	public static RemoteHosting<StoreApplicationImpl> newHosting(RemoteAppSecurity security) {
+		return newHosting(security, StoreApiImpls::actions);
 	}
 
-	/** {@link #initialize(RemoteAppSecurity)}, with what runs the actions of each remote view's session. */
-	public static RemoteHosting<StoreApplicationImpl> initialize(RemoteAppSecurity security, ActionsOf actions) {
-		actionsOf = actions;
-		hosting = new RemoteHosting<>(security, StoreApplicationImpl::new);
-		return hosting;
+	/** {@link #newHosting(RemoteAppSecurity)}, with what runs the actions of each remote view's session. */
+	public static RemoteHosting<StoreApplicationImpl> newHosting(RemoteAppSecurity security, ActionsOf actions) {
+		var made = new AtomicReference<RemoteHosting<StoreApplicationImpl>>();
+		made.set(new RemoteHosting<>(security, id -> new StoreApplicationImpl(id, made.get(), actions)));
+		return made.get();
 	}
 
-	/** The hosting, once {@link #initialize} ran; {@code null} before. */
-	public static RemoteHosting<StoreApplicationImpl> hosting() {
-		return hosting;
-	}
-
-	/** The remote view sessions, once {@link #initialize} ran; {@code null} before. */
-	public static RemoteApplicationRegistry<StoreApplicationImpl> getRegistry() {
-		var current = hosting;
-		return current == null ? null : current.registry();
-	}
-
+	private final RemoteHosting<StoreApplicationImpl> hosting;
 	private final RemoteApplicationSupport support;
 
-	/** A remote view's presenters run the store's actions as {@link #initialize} was told. */
-	public StoreApplicationImpl(String id) {
-		super(actionsOf);
+	/** A remote view's session in {@code hosting}, whose presenters run the store's actions through {@code actions}. */
+	public StoreApplicationImpl(String id, RemoteHosting<StoreApplicationImpl> hosting, ActionsOf actions) {
+		super(actions);
+		this.hosting = Objects.requireNonNull(hosting, "hosting");
 		this.support = hosting.attach(this, id);
 		this.useHost(this.support.clientHost());
 	}
@@ -74,7 +64,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	/** Once, whatever comes to it first: the presenters, the session with them, then the registry. */
 	@Override
 	public void release() {
-		hosting.release(this, super::release);
+		this.hosting.release(this, super::release);
 	}
 
 	// :: The user changed

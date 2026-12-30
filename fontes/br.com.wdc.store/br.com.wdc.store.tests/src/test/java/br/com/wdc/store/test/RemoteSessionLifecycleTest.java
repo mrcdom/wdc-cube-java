@@ -38,6 +38,7 @@ import br.com.wdc.framework.commons.net.TrustedProxies;
 import br.com.wdc.framework.commons.security.ChannelCrypto;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
+import br.com.wdc.framework.cube.remote.RemoteHosting;
 import br.com.wdc.framework.cube.remote.RemoteDataSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport;
@@ -45,7 +46,6 @@ import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.TestEnvironment;
-import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
 import br.com.wdc.store.view.remote.host.StoreApplicationImpl;
 
 import io.javalin.Javalin;
@@ -67,6 +67,9 @@ public class RemoteSessionLifecycleTest {
     private static RemoteApplicationRegistry<StoreApplicationImpl> registry;
     private static Javalin javalin;
     private static final HttpClient HTTP = HttpClient.newHttpClient();
+    /** The host's sessions, told when a user signed out as the bootstrap tells its own. */
+    private static RemoteHosting<StoreApplicationImpl> hosting;
+
     /** Runs at the end of the making of each session, before the host has it. */
     private static volatile Consumer<StoreApplicationImpl> whenMade = app -> {
     };
@@ -74,9 +77,9 @@ public class RemoteSessionLifecycleTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        registry = StoreApplicationImpl.initialize(security)
-                .whenMade(app -> whenMade.accept(app))
-                .registry();
+        hosting = StoreApplicationImpl.newHosting(security)
+                .whenMade(app -> whenMade.accept(app));
+        registry = hosting.registry();
         // the tabs connect from 127.0.0.1, listed as the proxy in front: its X-Real-IP names the client
         var module = new RemoteHostModule<>(registry, new TrustedProxies(List.of("127.0.0.1")), new String[0]);
         module.start(env.scheduler(), CLEAN_UP);
@@ -499,6 +502,11 @@ public class RemoteSessionLifecycleTest {
         return clientIp;
     }
 
+    /** What the bootstrap does when told that a user's sessions may have ended. */
+    private static void signOutUser(long userId) {
+        hosting.forEachApplication(app -> app.signOutUser(userId));
+    }
+
     /**
      * The sessions of a user ended: the remote view signed in as that user is signed out, as an action of its own, and
      * its page gets the login. A notice about a user whose session still stands leaves the view signed in.
@@ -518,17 +526,17 @@ public class RemoteSessionLifecycleTest {
                     app.startSession(signedIn.user(), null);
                 });
 
-        RemoteHostBootstrap.signOutUser(DBReset.JANE_ROE_ID);
+        signOutUser(DBReset.JANE_ROE_ID);
         Thread.sleep(200);
         assertNotNull("another user's notice leaves it alone", app.getSubject());
 
-        RemoteHostBootstrap.signOutUser(DBReset.JOHN_DOE_ID);
+        signOutUser(DBReset.JOHN_DOE_ID);
         Thread.sleep(200);
         assertNotNull("its session still stands: it stays signed in", app.getSubject());
 
         AuthenticationService.BEAN.get()
                 .endSessionsOf(DBReset.JOHN_DOE_ID);
-        RemoteHostBootstrap.signOutUser(DBReset.JOHN_DOE_ID);
+        signOutUser(DBReset.JOHN_DOE_ID);
         waitUntil("signed out", () -> app.getSubject() == null);
         assertNotNull("the page is told", tab.next(m -> m.has("uri") && m.get("uri")
                 .getAsString()

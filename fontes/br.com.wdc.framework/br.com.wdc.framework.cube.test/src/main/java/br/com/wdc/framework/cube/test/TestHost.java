@@ -7,6 +7,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.locale.ClientLocale;
@@ -36,10 +40,12 @@ import br.com.wdc.framework.cube.CubeApplication;
  * the order they came, for the test to run them: {@link #runHeld}, {@link #runHeldOffTurn}, {@link #runAllHeld}.</li>
  * <li>The history records each address the application publishes ({@link #history()}).</li>
  * <li>The client's storages are in memory; the client's address is {@code null} unless the test sets it.</li>
- * <li>The clock is fixed at {@link #NOW} and the client is {@link #LOCALE}, for the application's {@code clock()} and
- * the actions it runs in the process, which run at the application's clock ({@code SessionApplication.ActionsOf}):
- * the presentation and its actions share one "now". A test sets others on the application
- * ({@code app.setClock(null)} gives back the system's).</li>
+ * <li>The clock's instant is fixed at {@link #NOW}, and the client is {@link #LOCALE}, whose zone is the clock's as in
+ * production: a test that sets another locale sees "today" move with it. The application's {@code clock()} is the one
+ * the actions it runs in the process run at ({@code SessionApplication.ActionsOf}): the presentation and its actions
+ * share one "now". A test sets others on the application ({@code app.setClock(null)} gives back the system's).</li>
+ * <li>A value the client ciphered is deciphered by the function the test gives ({@link #TestHost(CubeApplication,
+ * UnaryOperator)}), so a test proves the presentation deciphers it; with none, values go as they are.</li>
  * </ul>
  * A file the user chose is one the test keeps on the application ({@code app.keepClientFile(...)}).
  */
@@ -55,12 +61,24 @@ public final class TestHost implements ClientHost {
     private final TestHistory history = new TestHistory();
     private final ClientStorage sessionStore = new InMemoryClientStorage();
     private final ClientStorage persistentStore = new InMemoryClientStorage();
+    private final UnaryOperator<String> decipher;
     private volatile String clientAddress;
     private volatile List<Runnable> held;
+    /** The held calls started already, by their index: each runs once, whatever the order the test runs them in. */
+    private final Set<Integer> started = ConcurrentHashMap.newKeySet();
 
-    /** The host of {@code app}, which installs it ({@code useHost}); fixes its clock and its client's locale. */
+    /**
+     * The host of {@code app}, which installs it ({@code useHost}); fixes its clock's instant and its client's locale.
+     * A value the client ciphered goes as it is.
+     */
     public TestHost(CubeApplication app) {
+        this(app, UnaryOperator.identity());
+    }
+
+    /** {@link #TestHost(CubeApplication)}, with what deciphers a value the client ciphered. */
+    public TestHost(CubeApplication app, UnaryOperator<String> decipher) {
         this.app = Objects.requireNonNull(app, "app");
+        this.decipher = Objects.requireNonNull(decipher, "decipher");
         app.setClock(Clock.fixed(NOW, ZoneOffset.UTC));
         app.setClientLocale(LOCALE);
     }
@@ -118,25 +136,54 @@ public final class TestHost implements ClientHost {
                 .run();
     }
 
-    /** Runs the held call at {@code index} on a thread of its own, off the turn of the actions, and waits for it. */
+    /**
+     * Runs the held call at {@code index} on a thread of its own, off the turn of the actions, and waits for it. What
+     * the call threw (an assertion of the test included) is thrown here, to the test.
+     */
     public void runHeldOffTurn(int index) throws InterruptedException {
-        var thread = new Thread(this.heldCall(index), "held-off-turn");
+        var call = this.heldCall(index);
+        var failure = new AtomicReference<Throwable>();
+        var thread = new Thread(() -> {
+            try {
+                call.run();
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        }, "held-off-turn");
         thread.start();
         thread.join();
+        var thrown = failure.get();
+        if (thrown instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (thrown instanceof Error error) {
+            throw error;
+        }
+        if (thrown != null) {
+            throw new IllegalStateException("A held call failed", thrown);
+        }
     }
 
     /**
-     * Runs the calls held and not run yet, in the order they came, each on a thread of its own, and those they hold in
-     * turn, until none is left; the calls go on being held afterwards.
+     * Runs the calls held and not started yet, in the order they came, each on a thread of its own, and those they hold
+     * in turn, until none is left; a call the test ran already, in any order, is not run again. The calls go on being
+     * held afterwards.
      */
     public void runAllHeld() throws InterruptedException {
-        for (int index = this.ran; index < this.heldCount(); index = this.ran) {
+        for (var index = this.nextNotStarted(); index >= 0; index = this.nextNotStarted()) {
             this.runHeldOffTurn(index);
         }
     }
 
-    /** The index after the last call {@link #runAllHeld} ran. */
-    private int ran;
+    /** The first held call not started yet; {@code -1} when every one did. */
+    private int nextNotStarted() {
+        for (int index = 0; index < this.heldCount(); index++) {
+            if (!this.started.contains(index)) {
+                return index;
+            }
+        }
+        return -1;
+    }
 
     private Runnable heldCall(int index) {
         var calls = this.held;
@@ -148,7 +195,7 @@ public final class TestHost implements ClientHost {
         }
         var call = calls.get(index);
         return () -> {
-            this.ran = Math.max(this.ran, index + 1);
+            this.started.add(index);
             call.run();
         };
     }
@@ -178,10 +225,10 @@ public final class TestHost implements ClientHost {
         // NOOP: nothing waits for the deliveries
     }
 
-    /** A test sends values as they are: nothing is ciphered. */
+    /** Deciphered by the test's function; as it is without one. */
     @Override
     public String decipherClientValue(String b64Text) {
-        return b64Text;
+        return this.decipher.apply(b64Text);
     }
 
     @Override

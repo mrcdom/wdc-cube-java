@@ -125,8 +125,8 @@ public class ProductImageProgressTest extends BasePresentationTest {
 | `host.hold()` | from now on, the calls off the turn wait |
 | `host.heldCount()` | how many were held, run or not |
 | `host.runHeld(i)` | runs one on the caller's thread (from inside another held call, too) |
-| `host.runHeldOffTurn(i)` | runs one on a thread of its own and waits for it |
-| `host.runAllHeld()` | runs the rest in order, and those they hold in turn |
+| `host.runHeldOffTurn(i)` | runs one on a thread of its own and waits for it; what it threw is thrown to the test |
+| `host.runAllHeld()` | runs those not started yet, in order, and those they hold in turn; one the test ran already is not run again |
 
 A file the user chose is kept on the application with `app.keepClientFile(name, type, size, content)`; the presenter reads it as from any client.
 
@@ -168,12 +168,12 @@ assertEquals(List.of(new Change(Step.PUSH, noteAddress(1)), new Change(Step.PUSH
 
 ### Clock and locale
 
-`TestHost` fixes the application's clock at `TestHost.NOW` (2026-01-15T12:00:00Z) and its client at `TestHost.LOCALE` (`en-US`, UTC). The actions run in the process read the same values through their `ApiContext`: they run at the application's clock ([ADR 0128](../../../docs/adr/0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md)). A test whose data are anchored on the real day sets `app.setClock(null)`. A test that needs others sets them on the application: `app.setClock(clock)` (the Store's `MutableClock` moves by hand) and `app.setClientLocale(new ClientLocale("pt-BR", "America/Sao_Paulo"))`.
+`TestHost` fixes the application's clock at `TestHost.NOW` (2026-01-15T12:00:00Z) and its client at `TestHost.LOCALE` (`en-US`, UTC). The clock's zone is always the client's: a test that sets another locale keeps the same instant in that locale's zone. The actions run in the process read the same values through their `ApiContext`: they run at the application's clock ([ADR 0128](../../../docs/adr/0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md)). A test whose data are anchored on the real day sets `app.setClock(null)`. A test that needs others sets them on the application: `app.setClock(clock)` (the Store's `MutableClock` moves by hand) and `app.setClientLocale(new ClientLocale("pt-BR", "America/Sao_Paulo"))`.
 
 Rules:
 
 - One test application per application, made with a `TestHost` installed in its constructor.
-- Run events through the scope (`scope.onX.run(...)`), as a view would; never call the presenter's methods.
+- Run events through the scope (`scope.onX.run(...)`), as a view would; never call the presenter's methods. A test that sends an event's form data (`scope.dispatch(code, formData)`) sends a ciphered value (`FormParam.ciphered`) as the host its application installed reads it: the `TestHost` made with a decipher (`new TestHost(app, decipher)`) applies it, the one made without takes the value as it came.
 - Hold the calls off the turn only in tests about their order; otherwise let them run at once.
 - Release the application after each test (`app.release()`).
 

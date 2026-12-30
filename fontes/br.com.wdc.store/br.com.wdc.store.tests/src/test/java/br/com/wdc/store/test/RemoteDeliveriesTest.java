@@ -58,8 +58,7 @@ public class RemoteDeliveriesTest {
     @BeforeClass
     public static void startHost() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        var registry = StoreApplicationImpl.initialize(security, (session, clientAddress, locale, clock) -> INTERCEPTS.overTheEnvironment()
-                .apply(session))
+        var registry = StoreApplicationImpl.newHosting(security, INTERCEPTS.overTheEnvironment())
                 .registry();
         var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(env.scheduler(), CLEAN_UP);
