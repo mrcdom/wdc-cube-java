@@ -610,7 +610,20 @@ var inserted = NewColumns.of(dsl, EN_PRODUCT, product, projection)
         .fetchOne();
 ```
 
-A getter may derive its value, and is applied to the projection too (`Purchase::userId`). A conversion runs for each field the projection marks (every field, with none) and gets a `null` too, as in an update, so it may give a required column its value for none (`v -> Boolean.TRUE.equals(v)`); a `null` it gives leaves the column out ([ADR 0150](adr/0150-an-inserts-conversion-gets-the-null-too.md)). `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
+A getter may derive its value, and is applied to the projection too (`Purchase::userId`). A conversion runs for each field the projection marks (every field, with none) and gets a `null` too, as in an update, so it may give a required column its value for none (`v -> Boolean.TRUE.equals(v)`); a `null` it gives leaves the column out ([ADR 0150](adr/0150-an-inserts-conversion-gets-the-null-too.md)).
+
+Both lists of columns take the same three forms of a field that is not written as it is ([ADR 0151](adr/0151-a-related-key-and-a-code-in-one-line.md)):
+
+```java
+import static br.com.wdc.framework.jooq.Columns.keyOf;
+import static br.com.wdc.framework.jooq.Columns.orNull;
+
+columns.set(keyOf(Pet::breed, Breed::id), EN_PET.BREED_ID);                  // a related key, null when the relation is
+columns.set(Pet::size, EN_PET.SIZE, orNull(Enum::name));                      // a code: a conversion that keeps the null
+columns.set(Pet::neutered, EN_PET.NEUTERED, v -> Boolean.TRUE.equals(v));     // a value for none: a plain lambda
+```
+
+A related key goes in the getter, not in a conversion: an update compares the getter's values, and a related bean has no `equals`. Applied to a projection, `keyOf` gives the nested projection's key when the relation is marked, so the projection still picks the column. An entity that offers the key for other uses keeps it (`Purchase::userId`). `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
 
 ---
 

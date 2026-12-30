@@ -1,5 +1,6 @@
 package br.com.wdc.framework.jooq;
 
+import static br.com.wdc.framework.jooq.Columns.keyOf;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.table;
@@ -83,10 +84,6 @@ public class NewColumnsTest {
         this.connection.close();
     }
 
-    private static Long ownerIdOf(Unit unit) {
-        return unit.owner() == null ? null : unit.owner().id();
-    }
-
     private Unit full() {
         return new Unit()
                 .withId(1L)
@@ -103,7 +100,7 @@ public class NewColumnsTest {
                 .set(Unit::name, NAME)
                 .set(Unit::city, CITY, city -> city == null || city.isBlank() ? null : city.trim())
                 .set(Unit::goal, GOAL)
-                .set(NewColumnsTest::ownerIdOf, OWNER_ID);
+                .set(keyOf(Unit::owner, Owner::id), OWNER_ID);
     }
 
     private Record row() {

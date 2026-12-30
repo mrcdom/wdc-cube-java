@@ -1,5 +1,6 @@
 package br.com.wdc.framework.jooq;
 
+import static br.com.wdc.framework.jooq.Columns.keyOf;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.table;
@@ -159,10 +160,6 @@ public class ChangedColumnsTest {
         this.connection.close();
     }
 
-    private static Long ownerIdOf(Unit unit) {
-        return unit.owner() == null ? null : unit.owner().id();
-    }
-
     private Unit stored() {
         return new Unit()
                 .withId(1L)
@@ -195,7 +192,7 @@ public class ChangedColumnsTest {
         columns.set(Unit::name, NAME);
         columns.set(Unit::city, CITY, city -> city == null ? null : city.trim());
         columns.setIf(Unit::goal, Objects::nonNull, GOAL);
-        columns.set(ChangedColumnsTest::ownerIdOf, OWNER_ID);
+        columns.set(keyOf(Unit::owner, Owner::id), OWNER_ID);
         return columns;
     }
 
@@ -252,6 +249,19 @@ public class ChangedColumnsTest {
 
         assertTrue(columnsOf(newBean, stored(), all()).execute(ID.eq(1L)));
         assertEquals(Long.valueOf(9L), row().get(OWNER_ID));
+    }
+
+    @Test
+    public void aRelatedKey_isComparedByTheKey_andTheProjectionPicksItByTheNestedProjection() {
+        // another owner bean of the same key: no change, though the beans are not equal
+        assertTrue(columnsOf(stored().withOwner(new Owner()
+                .withId(7L)), stored(), all()).isEmpty());
+        // a projection that leaves the relation out, or marks it without its key, leaves the column out
+        assertTrue(columnsOf(stored().withOwner(null), stored(), all().withOwner(null)).isEmpty());
+        assertTrue(columnsOf(stored().withOwner(null), stored(), all().withOwner(new Owner())).isEmpty());
+        // the relation gone is a NULL
+        assertTrue(columnsOf(stored().withOwner(null), stored(), all()).execute(ID.eq(1L)));
+        assertNull(row().get(OWNER_ID));
     }
 
     @Test

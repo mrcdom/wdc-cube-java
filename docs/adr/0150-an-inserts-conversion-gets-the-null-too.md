@@ -1,7 +1,7 @@
 # 0150. An insert's conversion gets the null too
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0149](0149-an-insert-writes-the-fields-it-carries.md)
+- **Status:** Accepted; amends [0149](0149-an-insert-writes-the-fields-it-carries.md); amended by [0151](0151-a-related-key-and-a-code-in-one-line.md) (`keyOf`, `orNull`)
 
 ## Context
 
