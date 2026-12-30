@@ -68,7 +68,7 @@ public class StoreLoginTest extends BasePresentationTest {
         Assert.assertEquals(0, (int) restrictedView.scope.cartItemCount.get());
 
         // Pagination metadata
-        Assert.assertEquals(0, (int) purchasesScope.page.get());
+        Assert.assertEquals("the first page", 1, (int) purchasesScope.page.get());
         Assert.assertEquals(3, (int) purchasesScope.pageSize.get());
         Assert.assertEquals(2, (int) purchasesScope.totalCount.get());
 

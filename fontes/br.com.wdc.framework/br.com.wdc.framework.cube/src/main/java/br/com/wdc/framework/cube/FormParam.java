@@ -32,27 +32,41 @@ public final class FormParam<T> {
     }
 
     /**
-     * A day, as the view contract sends it ({@code 2026-12-29}; {@link IsoText}). An absent value, {@code ""} and a
-     * text that is no real day read as {@code null}.
+     * A day, as the view contract sends it ({@code 2026-12-29}; {@link IsoText}). An absent value, {@code null} and
+     * {@code ""} read as {@code null}: none; a text that is no real day does not decode, since the typed sender sends
+     * only a day or none.
      */
     public static FormParam<LocalDate> asDate(String name) {
-        return of(name, value -> IsoText.date(CoerceUtils.asString(value)));
+        return of(name, value -> iso(value, IsoText::date, "day"));
     }
 
     /**
-     * A moment of a day ({@code 2026-12-29T09:30:00}, its seconds optional). An absent value, {@code ""} and a text that
-     * is no moment read as {@code null}.
+     * A moment of a day ({@code 2026-12-29T09:30:00}, its seconds optional). An absent value, {@code null} and
+     * {@code ""} read as {@code null}; a text that is no moment does not decode.
      */
     public static FormParam<LocalDateTime> asDateTime(String name) {
-        return of(name, value -> IsoText.dateTime(CoerceUtils.asString(value)));
+        return of(name, value -> iso(value, IsoText::dateTime, "moment"));
     }
 
     /**
-     * A time of day ({@code 09:30:00}, its seconds optional). An absent value, {@code ""} and a text that is no time read
-     * as {@code null}.
+     * A time of day ({@code 09:30:00}, its seconds optional). An absent value, {@code null} and {@code ""} read as
+     * {@code null}; a text that is no time does not decode.
      */
     public static FormParam<LocalTime> asTime(String name) {
-        return of(name, value -> IsoText.time(CoerceUtils.asString(value)));
+        return of(name, value -> iso(value, IsoText::time, "time"));
+    }
+
+    /** {@code value} read by {@code parse}: none for no text, and a text it reads as none is no {@code what}. */
+    private static <T> T iso(Object value, Function<String, T> parse, String what) {
+        var text = CoerceUtils.asString(value);
+        if (text == null || text.isEmpty()) {
+            return null;
+        }
+        var read = parse.apply(text);
+        if (read == null) {
+            throw new IllegalArgumentException("'" + text + "' is no " + what);
+        }
+        return read;
     }
 
     /**

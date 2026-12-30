@@ -182,17 +182,21 @@ public class CubeIntentTest {
     }
 
     @Test
-    public void showScope_handsTheScopeToTheSlotOffered_andWithoutOne_failsNamingThePlace() {
+    public void showScope_handsTheScopeToTheSlotOffered_andWithoutOne_failsNamingThePlaceThatAsked() {
+        var root = CubePlace.root("root", app -> null);
+        var middle = root.child("middle", app -> null);
+        var deepest = middle.child("deepest", app -> null);
         var intent = new CubeIntent();
+        intent.setPlace(deepest); // the navigation's target
         var shown = new Scope[1];
         intent.setScopeSlot("content", scope -> shown[0] = scope);
         var scope = new EmptyScope();
 
-        intent.showScope("content", scope);
+        intent.showScope("content", scope, middle);
         assertEquals(scope, shown[0]);
 
         var failure = org.junit.Assert.assertThrows(IllegalStateException.class,
-                () -> intent.showScope("other", scope));
-        assertEquals(true, failure.getMessage().endsWith(": no slot was offered by its parent"));
+                () -> intent.showScope("other", scope, middle));
+        assertEquals("middle: no slot was offered by its parent", failure.getMessage());
     }
 }

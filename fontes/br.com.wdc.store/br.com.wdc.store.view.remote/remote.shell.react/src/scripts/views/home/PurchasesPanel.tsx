@@ -51,7 +51,6 @@ export default class PurchasesPanel extends BaseViewClass<PurchasesPanelEmitter>
     const { scope } = this
     const pageSize = Math.max(1, scope.pageSize || 1)
     const totalCount = scope.totalCount || 0
-    const page = scope.page || 0
     this.totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
     if (initial && !this.resizeHandler) {
@@ -86,22 +85,22 @@ export default class PurchasesPanel extends BaseViewClass<PurchasesPanelEmitter>
   }
 
   #renderPageNavigation(): React.ReactNode {
-    const page = this.scope.page || 0
+    const page = this.scope.page || 1 // counted from 1
     return (
       <div className={Sel.purchasesPagination}>
         <div className={Sel.purchasesPagePill}>
           <div
-            className={clsx(Sel.purchasesPageBtn, page === 0 && Sel.pointerEventsNone)}
-            onClick={page > 0 ? this.emitPreviousPage : undefined}
+            className={clsx(Sel.purchasesPageBtn, page <= 1 && Sel.pointerEventsNone)}
+            onClick={page > 1 ? this.emitPreviousPage : undefined}
           >
             <i className={clsx("bi bi-chevron-left", Sel.purchasesPageBtnIcon)}></i>
           </div>
           <span className={Sel.purchasesPageInfo}>
-            {page + 1} / {this.totalPages}
+            {page} / {this.totalPages}
           </span>
           <div
-            className={clsx(Sel.purchasesPageBtn, page >= this.totalPages - 1 && Sel.pointerEventsNone)}
-            onClick={page < this.totalPages - 1 ? this.emitNextPage : undefined}
+            className={clsx(Sel.purchasesPageBtn, page >= this.totalPages && Sel.pointerEventsNone)}
+            onClick={page < this.totalPages ? this.emitNextPage : undefined}
           >
             <i className={clsx("bi bi-chevron-right", Sel.purchasesPageBtnIcon)}></i>
           </div>
@@ -117,12 +116,12 @@ export default class PurchasesPanel extends BaseViewClass<PurchasesPanelEmitter>
   }
 
   readonly emitNextPage = () => {
-    const page = this.scope.page || 0
+    const page = this.scope.page || 1
     this.emitPageChange(page + 1)
   }
 
   readonly emitPreviousPage = () => {
-    const page = this.scope.page || 0
+    const page = this.scope.page || 1
     this.emitPageChange(page - 1)
   }
 }

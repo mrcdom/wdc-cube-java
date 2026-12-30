@@ -45,7 +45,7 @@ public class PurchasesPanelView extends AbstractRemoteView {
     private HomeScope.PurchasesPanelScope adaptScope() {
         var state = new HomeScopeContract.PurchasesPanelState(scope().getValues());
         adaptedScope.purchases.set(purchases(state.purchases()));
-        adaptedScope.page.set(orZero(state.page()));
+        adaptedScope.page.set(state.page() != null ? state.page() : 1); // counted from 1
         adaptedScope.pageSize.set(orZero(state.pageSize()));
         adaptedScope.totalCount.set(orZero(state.totalCount()));
         return adaptedScope;

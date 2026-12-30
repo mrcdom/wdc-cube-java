@@ -215,7 +215,7 @@ The view draws the mark next to the field, `scope.titleError`. After loading a r
 
 ### Days, moments and times
 
-A `LocalDate`, `LocalDateTime` or `LocalTime` travels as one ISO text, the seconds always written: `2026-12-29`, `2026-12-29T09:30:00`, `09:30:00` (`IsoText` of `framework-commons`). The form data reads one with `FormParam.asDate(name)`, `asDateTime`, `asTime`, and the address with `getParameterAsDate/DateTime/Time(name, byDefault)`; a text that is no real day or time (`2026-02-29`, `24:00`) reads as `null`, or the default. The generated contract types them: in TypeScript `IsoDate`, `IsoDateTime` and `IsoTime`, branded strings a view makes with `of(text)` (`null` for none); in Dart extension types of the same names; in the Java clients a `String` (ADR 0131).
+A `LocalDate`, `LocalDateTime` or `LocalTime` travels as one ISO text, the seconds always written: `2026-12-29`, `2026-12-29T09:30:00`, `09:30:00` (`IsoText` of `framework-commons`). The form data reads one with `FormParam.asDate(name)`, `asDateTime`, `asTime`, and the address with `getParameterAsDate/DateTime/Time(name, byDefault)`; in the form data, absent or `""` is `null`, and a text that is no real day or time (`2026-02-29`, `24:00`) is the client's mistake, since the typed sender sends only a day or none ([ADR 0141](../../../docs/adr/0141-a-form-value-that-is-no-day-is-the-clients-mistake.md)); in the address, it reads as the default. The generated contract types them: in TypeScript `IsoDate`, `IsoDateTime` and `IsoTime`, branded strings a view makes with `of(text)` (`null` for none); in Dart extension types of the same names; in the Java clients a `String` (ADR 0131).
 
 ```java
 public final FieldProp<LocalDate> startsOn = field(FormParam.asDate("startsOn"), null);

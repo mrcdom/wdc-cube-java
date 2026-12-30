@@ -51,7 +51,7 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 		var state = new HomeScopeContract.PurchasesPanelState(s.values());
 		var scope = new HomeScope.PurchasesPanelScope();
 		var pageNum = state.page();
-		scope.page.set(pageNum != null ? pageNum : 0);
+		scope.page.set(pageNum != null ? pageNum : 1);
 		var pageSize = state.pageSize();
 		scope.pageSize.set(pageSize != null ? pageSize : -1);
 		var totalCount = state.totalCount();

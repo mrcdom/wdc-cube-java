@@ -112,16 +112,18 @@ public class PlaceKeysTest extends BasePresentationTest {
                 .intent()
                 .toString());
 
-        Assert.assertEquals("the address counts from 1", 2, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=3"))
+        Assert.assertEquals("the address counts from 1, as the panel does", 3, new HomeKeys(this.app,
+                CubeIntent.parse("home?hm-page=3"))
                 .purchasesPage());
-        Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=1")).purchasesPage());
-        Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=-1")).purchasesPage());
-        Assert.assertEquals(0, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=x")).purchasesPage());
+        Assert.assertEquals(1, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=1")).purchasesPage());
+        Assert.assertEquals(1, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=-1")).purchasesPage());
+        Assert.assertEquals(1, new HomeKeys(this.app, CubeIntent.parse("home?hm-page=x")).purchasesPage());
+        Assert.assertEquals(1, new HomeKeys(this.app, CubeIntent.parse("home")).purchasesPage());
         Assert.assertEquals(HomeKeys.MAX_PURCHASES_PAGE,
                 new HomeKeys(this.app, CubeIntent.parse("home?hm-page=" + Integer.MAX_VALUE)).purchasesPage());
         Assert.assertEquals("the first page leaves the address", "home", new HomeKeys(this.app,
                 CubeIntent.parse("home?hm-page=3"))
-                .withPurchasesPage(0)
+                .withPurchasesPage(1)
                 .intent()
                 .toString());
         Assert.assertFalse("an attribute never comes from the address", receipt.purchaseMade());
@@ -169,13 +171,13 @@ public class PlaceKeysTest extends BasePresentationTest {
         panel.onItemSizeCapacityChanged.run(1);
         Assert.assertFalse("the first page is not named", this.app.newIntent().toString().contains("hm-page"));
 
-        panel.onPageChange.run(1);
+        panel.onPageChange.run(2);
         Assert.assertTrue(this.app.newIntent().toString(), this.app.newIntent().toString().contains("hm-page=2"));
         Assert.assertEquals((long) DBReset.ADMIN_FIRST_PURCHASE_ID, panel.purchases.get().get(0).id);
 
-        panel.onPageChange.run(0);
+        panel.onPageChange.run(1);
         this.app.flip("home?hm-page=2");
-        Assert.assertEquals(Integer.valueOf(1), panel.page.get());
+        Assert.assertEquals(Integer.valueOf(2), panel.page.get());
         Assert.assertEquals("the page the address named", (long) DBReset.ADMIN_FIRST_PURCHASE_ID,
                 panel.purchases.get().get(0).id);
     }
@@ -196,7 +198,7 @@ public class PlaceKeysTest extends BasePresentationTest {
 
             panel.onItemSizeCapacityChanged.run(1);
 
-            Assert.assertEquals(Integer.valueOf(1), panel.page.get());
+            Assert.assertEquals(Integer.valueOf(2), panel.page.get());
             Assert.assertEquals((long) DBReset.ADMIN_FIRST_PURCHASE_ID, panel.purchases.get().get(0).id);
         } finally {
             reloaded.release();

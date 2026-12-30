@@ -251,8 +251,8 @@ Each parameter is a typed field of the contract:
 `ParamType` gives the type of a parameter: `STRING`, `LONG`, `INT`, `DOUBLE`, `BOOLEAN`, or `enumOf(Values.values(), Values::valueOf)`. `sortOf(Fields.values())` is a term of a list's order (`SortTerm`, [ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)): `NAME` or `NAME:desc`, by the enum's names; a list of them is `sortList`, which refuses a field the enum lacks, another direction or more than `max` terms. A list takes a count, `upTo(n)`. A number may take bounds, `atLeast(n)` and `atMost(n)`. They go in the OpenAPI document and a request out of range is refused ([ADR 0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md)):
 
 ```java
-private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent")
-        .atLeast(0);
+private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 1; 1 when absent")
+        .atLeast(1);
 private final ActionParam<List<Long>> productId = queryList("productId", ParamType.LONG,
         "The products, once each: ?productId=1&productId=2");
 ```

@@ -65,7 +65,7 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
   Widget build(BuildContext context) {
     final state = PurchasesPanelState(scope);
     final purchases = state.purchases ?? [];
-    final page = state.page ?? 0;
+    final page = state.page ?? 1; // counted from 1
     final pageSize = state.pageSize?.clamp(1, 100) ?? 1;
     final totalCount = state.totalCount ?? 0;
     final totalPages = (totalCount / pageSize).ceil().clamp(1, 9999);
@@ -141,7 +141,7 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
                       children: [
                         // Prev button
                         GestureDetector(
-                          onTap: page > 0 ? () => _emitPageChange(page - 1) : null,
+                          onTap: page > 1 ? () => _emitPageChange(page - 1) : null,
                           child: Container(
                             width: 28,
                             height: 28,
@@ -151,7 +151,7 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
                                 style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w300,
-                                    color: page > 0 ? appTextSecondary : appTextDisabled)),
+                                    color: page > 1 ? appTextSecondary : appTextDisabled)),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -163,13 +163,13 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
                             borderRadius: BorderRadius.circular(radiusLg),
                             boxShadow: cardShadowSm,
                           ),
-                          child: Text('${page + 1} / $totalPages',
+                          child: Text('$page / $totalPages',
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                         ),
                         const SizedBox(width: 4),
                         // Next button
                         GestureDetector(
-                          onTap: page < totalPages - 1 ? () => _emitPageChange(page + 1) : null,
+                          onTap: page < totalPages ? () => _emitPageChange(page + 1) : null,
                           child: Container(
                             width: 28,
                             height: 28,
@@ -179,7 +179,7 @@ class _PurchasesPanelState extends BaseViewState<PurchasesPanel> {
                                 style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w300,
-                                    color: page < totalPages - 1
+                                    color: page < totalPages
                                         ? appTextSecondary
                                         : appTextDisabled)),
                           ),

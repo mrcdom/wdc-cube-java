@@ -41,7 +41,8 @@ public class HomeScope extends Scope {
         public static final String CLASS_ID = "b3c4d5e6f7a8";
 
         public final Prop<List<PurchaseInfo>> purchases = prop(Collections.emptyList());
-        public final Prop<Integer> page = prop(0);
+        /** The page shown, counted from 1. */
+        public final Prop<Integer> page = prop(1);
         public final Prop<Integer> pageSize = prop(-1);
         public final Prop<Integer> totalCount = prop(0);
 

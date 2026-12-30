@@ -368,7 +368,7 @@ public class StoreActionTest extends BaseBusinessTest {
     /** All of the user's purchases, most recent first: one page large enough to hold them. */
     private static List<PurchaseSummary> purchasesOf(UserSession session) {
         return session.actions().run(new PurchasesPageQuery()
-                .withPage(0)
+                .withPage(1)
                 .withPageSize(100))
                 .page()
                 .items();

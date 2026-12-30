@@ -68,7 +68,7 @@ public class RootKeys extends CubeKeys<StoreApplication> {
      * @throws IllegalStateException when no parent offered one
      */
     public void showInParent(Scope scope) {
-        intent().showScope(A.PARENT_SLOT, scope);
+        intent().showScope(A.PARENT_SLOT, scope, place());
     }
 
     public RootKeys withParentSlot(ScopeSlot slot) {

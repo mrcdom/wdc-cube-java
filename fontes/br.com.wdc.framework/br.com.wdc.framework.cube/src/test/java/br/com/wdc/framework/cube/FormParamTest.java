@@ -40,19 +40,29 @@ public class FormParamTest {
     }
 
     @Test
-    public void aDayAMomentAndATime_areRead_andATextThatIsNoneIsNull() {
+    public void aDayAMomentAndATime_areRead_noneIsNull_andATextThatIsNoneIsTheClientsMistake() {
         assertEquals(LocalDate.of(2026, 12, 29), FormParam.asDate("day")
                 .read(Map.of("day", "2026-12-29"), null));
         assertEquals(LocalDateTime.of(2026, 12, 29, 9, 30), FormParam.asDateTime("at")
                 .read(Map.of("at", "2026-12-29T09:30"), null));
         assertEquals(LocalTime.of(9, 30), FormParam.asTime("opens")
                 .read(Map.of("opens", "09:30:00"), null));
-        for (Object wrong : new Object[] { "2026-13-45", "", "x" }) {
-            assertNull(String.valueOf(wrong), FormParam.asDate("day")
+        for (Object wrong : new Object[] { "2026-13-45", "x", 20261229 }) {
+            assertThrows(String.valueOf(wrong), ClientInputException.class, () -> FormParam.asDate("day")
                     .read(Map.of("day", wrong), null));
         }
+        assertThrows(ClientInputException.class, () -> FormParam.asDateTime("at")
+                .read(Map.of("at", "2026-12-29 09:30"), null));
+        assertThrows(ClientInputException.class, () -> FormParam.asTime("opens")
+                .read(Map.of("opens", "25:00"), null));
+        assertNull(FormParam.asDate("day")
+                .read(Map.of("day", ""), null));
         assertNull(FormParam.asDate("day")
                 .read(Map.of(), null));
+        var withNull = new HashMap<String, Object>();
+        withNull.put("opens", null);
+        assertNull(FormParam.asTime("opens")
+                .read(withNull, null));
     }
 
     @Test

@@ -57,9 +57,9 @@ public class PurchasesPanelViewVaadin extends AbstractViewVaadin<PurchasesPanelS
 
         int pageSize = Math.max(1, this.scope.pageSize.get());
         int totalPages = Math.max(1, (int) Math.ceil((double) this.scope.totalCount.get() / pageSize));
-        this.pageInfoElm.setText((this.scope.page.get() + 1) + " / " + totalPages);
-        this.prevButton.setEnabled(this.scope.page.get() > 0);
-        this.nextButton.setEnabled(this.scope.page.get() < totalPages - 1);
+        this.pageInfoElm.setText(this.scope.page.get() + " / " + totalPages); // the page counts from 1
+        this.prevButton.setEnabled(this.scope.page.get() > 1);
+        this.nextButton.setEnabled(this.scope.page.get() < totalPages);
     }
 
     private void initialRender(VaadinDom dom, VerticalLayout pane0) {

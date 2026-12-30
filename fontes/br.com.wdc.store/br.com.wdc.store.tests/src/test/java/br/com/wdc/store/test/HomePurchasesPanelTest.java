@@ -95,18 +95,18 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
     public void aCapacityThatChangesAfterTheFirst_startsOverOnTheFirstPage() {
         signInAsAdmin();
         new HomeKeys(this.app)
-                .withPurchasesPage(1)
+                .withPurchasesPage(2)
                 .flip();
 
         var panel = panel();
-        assertEquals("the page the address asked for", Integer.valueOf(1), panel.page.get());
+        assertEquals("the page the address asked for", Integer.valueOf(2), panel.page.get());
         assertTrue("how many fit is not known yet", panel.purchases.get()
                 .isEmpty());
 
         panel.onItemSizeCapacityChanged.run(1);
 
         assertEquals(Integer.valueOf(1), panel.pageSize.get());
-        assertEquals("the first capacity does not turn the page", Integer.valueOf(1), panel.page.get());
+        assertEquals("the first capacity does not turn the page", Integer.valueOf(2), panel.page.get());
         assertEquals(Integer.valueOf(2), panel.totalCount.get());
         var onTheSecondPage = panel.purchases.get()
                 .get(0).id;
@@ -115,7 +115,7 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         panel.onItemSizeCapacityChanged.run(2);
 
         assertEquals(Integer.valueOf(2), panel.pageSize.get());
-        assertEquals(Integer.valueOf(0), panel.page.get());
+        assertEquals(Integer.valueOf(1), panel.page.get());
         assertEquals(seededPurchases(), idsOf(panel));
         assertEquals("the same order, cut in pages", onTheSecondPage, panel.purchases.get()
                 .get(1).id);
@@ -129,28 +129,28 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
     public void onceTheCapacityIsKnown_thePageOfAnAddress_isLoaded_evenWhenTheAddressIsOfAPlaceInsideTheHome() {
         signInAsAdmin();
         panel().onItemSizeCapacityChanged.run(1);
-        assertEquals(Integer.valueOf(0), panel().page.get());
+        assertEquals(Integer.valueOf(1), panel().page.get());
         var onTheFirstPage = panel().purchases.get()
                 .get(0).id;
 
         // the address of a product, with the page of the panel behind it
         new ProductKeys(this.app)
                 .withProductId(DBReset.WILSON_BALL_ID)
-                .withPurchasesPage(1)
+                .withPurchasesPage(2)
                 .flip();
 
         assertEquals((long) DBReset.WILSON_BALL_ID,
                 (long) ProductViewMock.cast(this.app.viewOf(home().scope.content.get())).scope.product.get().id);
-        assertEquals(Integer.valueOf(1), panel().page.get());
+        assertEquals(Integer.valueOf(2), panel().page.get());
         var onTheSecondPage = panel().purchases.get()
                 .get(0).id;
         assertEquals(seededPurchases(), Set.of(onTheFirstPage, onTheSecondPage));
 
         new HomeKeys(this.app)
-                .withPurchasesPage(0)
+                .withPurchasesPage(1)
                 .flip();
 
-        assertEquals(Integer.valueOf(0), panel().page.get());
+        assertEquals(Integer.valueOf(1), panel().page.get());
         assertEquals(onTheFirstPage, panel().purchases.get()
                 .get(0).id);
     }
@@ -161,17 +161,17 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         signInAsAdmin();
         var panel = panel();
 
-        // two purchases, one per page: pages 0 and 1
+        // two purchases, one per page: pages 1 and 2
         panel.onItemSizeCapacityChanged.run(1);
-        panel.onPageChange.run(2);
-        assertEquals(Integer.valueOf(1), panel.page.get());
+        panel.onPageChange.run(3);
+        assertEquals(Integer.valueOf(2), panel.page.get());
         assertEquals(1, panel.purchases.get()
                 .size());
 
-        // two purchases, two per page: page 0 alone
+        // two purchases, two per page: page 1 alone
         panel.onItemSizeCapacityChanged.run(2);
-        panel.onPageChange.run(1);
-        assertEquals(Integer.valueOf(0), panel.page.get());
+        panel.onPageChange.run(2);
+        assertEquals(Integer.valueOf(1), panel.page.get());
         assertEquals(2, panel.purchases.get()
                 .size());
         assertEquals(Integer.valueOf(2), panel.totalCount.get());
@@ -187,9 +187,9 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         var panel = panel();
 
         panel.onItemSizeCapacityChanged.run(1);
-        panel.onPageChange.run(3);
+        panel.onPageChange.run(4);
 
-        assertEquals(Integer.valueOf(0), panel.page.get());
+        assertEquals(Integer.valueOf(1), panel.page.get());
         assertTrue(panel.purchases.get()
                 .isEmpty());
         assertEquals(Integer.valueOf(0), panel.totalCount.get());
@@ -206,13 +206,13 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         panel.onItemSizeCapacityChanged.run(null);
         assertEquals("a capacity the view did not name changes nothing", before, panel.pageSize.get());
 
-        panel.onPageChange.run(1);
-        assertEquals(Integer.valueOf(1), panel.page.get());
+        panel.onPageChange.run(2);
+        assertEquals(Integer.valueOf(2), panel.page.get());
         panel.onPageChange.run(null);
-        assertEquals("a page the view did not name changes nothing", Integer.valueOf(1), panel.page.get());
+        assertEquals("a page the view did not name changes nothing", Integer.valueOf(2), panel.page.get());
 
         panel.onPageChange.run(-3);
-        assertEquals(Integer.valueOf(0), panel.page.get());
+        assertEquals(Integer.valueOf(1), panel.page.get());
         assertEquals(1, panel.purchases.get()
                 .size());
 
@@ -256,7 +256,7 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         this.intercepts.around(PurchasesPageQuery.class, (action, next) -> {
             throw new ApiException(Api.Error.UNAVAILABLE);
         });
-        panel.onPageChange.run(1);
+        panel.onPageChange.run(2);
 
         assertEquals(shown, panel.purchases.get());
         assertEquals("no toast", errors, root.errorSeq.get());
@@ -268,8 +268,8 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
     public void afterBuying_thePanelIsBackOnItsFirstPage_withTheNewPurchaseOnTop() {
         signInAsAdmin();
         panel().onItemSizeCapacityChanged.run(1);
-        panel().onPageChange.run(1);
-        assertEquals(Integer.valueOf(1), panel().page.get());
+        panel().onPageChange.run(2);
+        assertEquals(Integer.valueOf(2), panel().page.get());
 
         home().getProductsPanelScope().onOpenProduct.run(DBReset.THREAD_SEAL_TAPE_ID);
         ProductViewMock.cast(this.app.viewOf(home().scope.content.get())).scope.onAddToCart.run(2);
@@ -277,7 +277,7 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         ReceiptViewMock.cast(this.app.viewOf(home().scope.content.get()));
 
         var panel = panel();
-        assertEquals(Integer.valueOf(0), panel.page.get());
+        assertEquals(Integer.valueOf(1), panel.page.get());
         assertEquals(Integer.valueOf(3), panel.totalCount.get());
         assertEquals(1, panel.purchases.get()
                 .size());
@@ -294,14 +294,14 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
         // an address is whatever the user types
         assertTrue(this.app.flip("home?hm-page=" + Integer.MAX_VALUE));
 
-        assertEquals("two purchases, one per page: the second page is the last", Integer.valueOf(1), panel().page
+        assertEquals("two purchases, one per page: the second page is the last", Integer.valueOf(2), panel().page
                 .get());
         assertEquals(1, panel().purchases.get()
                 .size());
         assertEquals(Integer.valueOf(2), panel().totalCount.get());
 
         // and the address the application publishes from now on is one it can open again
-        assertEquals(1, new HomeKeys(this.app, this.app.newIntent()).purchasesPage());
+        assertEquals(2, new HomeKeys(this.app, this.app.newIntent()).purchasesPage());
     }
 
     /** A page or a capacity far beyond any statement, from the view, is brought back to what the panel takes. */
@@ -316,7 +316,7 @@ public class HomePurchasesPanelTest extends BasePresentationTest {
 
         panel().onPageChange.run(Integer.MAX_VALUE);
 
-        assertEquals("both purchases fit the first page: it is the last one", Integer.valueOf(0), panel().page.get());
+        assertEquals("both purchases fit the first page: it is the last one", Integer.valueOf(1), panel().page.get());
         assertEquals(seededPurchases(), idsOf(panel()));
         assertNull(home().scope.error.get());
         assertNull(this.app.getRootView().scope.errorMessage.get());

@@ -37,21 +37,21 @@ public final class PurchasesPageQueryImpl implements ApiCall<PurchasesPageQuery,
     @Override
     public PurchasePage run(PurchasesPageQuery action) {
         var userId = this.context.requireUser().userId();
-        var page = action.page() == null ? 0 : action.page();
+        var page = action.page() == null ? 1 : action.page();
         var pageSize = action.pageSize() == null ? 10 : action.pageSize();
-        if (page < 0 || pageSize < 1 || pageSize > RowCap.MAX_ROWS) {
-            throw new ApiException(Api.Error.INVALID_INPUT, "page from 0, pageSize from 1 to " + RowCap.MAX_ROWS,
+        if (page < 1 || pageSize < 1 || pageSize > RowCap.MAX_ROWS) {
+            throw new ApiException(Api.Error.INVALID_INPUT, "page from 1, pageSize from 1 to " + RowCap.MAX_ROWS,
                     Map.of());
         }
         var result = this.purchases.fetchPage(new PurchaseCriteria()
                 .withUserId(userId)
                 .withProjection(projection())
-                .withOrderBy(OrderBy.MOST_RECENT_PURCHASE_FIRST), page, pageSize);
+                .withOrderBy(OrderBy.MOST_RECENT_PURCHASE_FIRST), page - 1, pageSize); // the repository counts from 0
         var items = result.items()
                 .stream()
                 .map(PurchasesPageQueryImpl::summaryOf)
                 .toList();
-        return new PurchasePage(items, result.page(), result.totalPages(), result.totalItems());
+        return new PurchasePage(items, result.page() + 1, result.totalPages(), result.totalItems());
     }
 
     private static Purchase projection() {

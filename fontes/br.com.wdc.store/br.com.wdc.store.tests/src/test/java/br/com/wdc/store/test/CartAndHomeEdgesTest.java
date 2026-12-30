@@ -312,7 +312,7 @@ public class CartAndHomeEdgesTest extends BasePresentationTest {
         panel.onPageChange.run(Integer.MAX_VALUE);
 
         assertTrue(panel.pageSize.get() <= 1_000);
-        assertTrue(panel.page.get() >= 0);
+        assertTrue(panel.page.get() >= 1);
         assertEquals(0, homeView.scope.error.code());
     }
 }

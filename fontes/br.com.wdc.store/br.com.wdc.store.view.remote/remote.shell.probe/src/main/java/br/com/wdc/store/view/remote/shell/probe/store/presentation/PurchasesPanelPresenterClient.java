@@ -58,9 +58,10 @@ public class PurchasesPanelPresenterClient extends StorePresenterClient {
         return purchases != null ? purchases : Collections.emptyList();
     }
 
+    /** The page shown, counted from 1. */
     public int page() {
         var v = state().page();
-        return v != null ? v : 0;
+        return v != null ? v : 1;
     }
 
     public int pageSize() {

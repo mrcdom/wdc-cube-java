@@ -105,7 +105,7 @@ public class PurchasesPanelSharedView extends SharedVDomView {
         int page = scope.page.get();
         int pageSize = Math.max(1, scope.pageSize.get());
         int totalPages = Math.max(1, (int) Math.ceil((double) scope.totalCount.get() / pageSize));
-        var pageInfo = (page + 1) + " / " + totalPages;
+        var pageInfo = page + " / " + totalPages; // the page counts from 1
 
         // @formatter:off
         return div(Sel.ROOT).children(

@@ -192,14 +192,14 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
         PurchasesPanelState state = new PurchasesPanelState(scope());
         syncList(list, state.purchases(), items, () -> new PurchaseItemCn1View(this::openReceipt));
 
-        int page = Json.intOf(state.page());
+        int page = Math.max(1, Json.intOf(state.page())); // counted from 1
         int pageSize = Math.max(1, Json.intOf(state.pageSize()));
         int totalCount = Json.intOf(state.totalCount());
         totalPages = Math.max(1, (totalCount + pageSize - 1) / pageSize);
 
-        pageInfo.setText((page + 1) + " / " + totalPages);
-        setChevronEnabled(prevBtn, FontImage.MATERIAL_CHEVRON_LEFT, page > 0);
-        setChevronEnabled(nextBtn, FontImage.MATERIAL_CHEVRON_RIGHT, page < totalPages - 1);
+        pageInfo.setText(page + " / " + totalPages);
+        setChevronEnabled(prevBtn, FontImage.MATERIAL_CHEVRON_LEFT, page > 1);
+        setChevronEnabled(nextBtn, FontImage.MATERIAL_CHEVRON_RIGHT, page < totalPages);
         Guard.visible(pagination, totalCount > 0);
 
         capacityRetries = 0; // new update: renews the measurement retry budget
@@ -277,9 +277,9 @@ public class PurchasesPanelCn1View extends AbstractCn1View {
     }
 
     private void changePage(int delta) {
-        int page = Json.intOf(new PurchasesPanelState(scope()).page());
+        int page = Math.max(1, Json.intOf(new PurchasesPanelState(scope()).page()));
         int target = page + delta;
-        if (target < 0 || target > totalPages - 1) {
+        if (target < 1 || target > totalPages) {
             return;
         }
         send.onPageChange(target);

@@ -42,10 +42,10 @@ public class ParameterBoundsRestTest {
         assertRefused(get("/products?limit=" + (StoreApi.MAX_ROWS + 1), token), "limit is at most " + StoreApi.MAX_ROWS);
         assertEquals(200, get("/products?limit=" + StoreApi.MAX_ROWS, token).statusCode());
 
-        assertRefused(get("/purchases?page=-1", token), "page is at least 0");
+        assertRefused(get("/purchases?page=0", token), "page is at least 1");
         assertRefused(get("/purchases?pageSize=0", token), "pageSize is at least 1");
         assertRefused(get("/purchases?pageSize=" + (StoreApi.MAX_ROWS + 1), token), "pageSize is at most");
-        assertEquals(200, get("/purchases?page=0&pageSize=" + StoreApi.MAX_ROWS, token).statusCode());
+        assertEquals(200, get("/purchases?page=1&pageSize=" + StoreApi.MAX_ROWS, token).statusCode());
     }
 
     private static void assertRefused(HttpResponse<String> response, String detail) {

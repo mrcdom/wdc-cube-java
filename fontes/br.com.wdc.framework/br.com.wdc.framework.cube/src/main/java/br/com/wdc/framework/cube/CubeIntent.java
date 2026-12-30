@@ -117,16 +117,18 @@ public class CubeIntent {
     }
 
     /**
-     * Shows {@code scope} in the slot offered under {@code slotName}. A slot never comes from the address: the parent
-     * offers it in the same navigation, so a missing one is a mistake in the parent, and this fails naming the place.
+     * Shows {@code scope}, of the presenter of {@code place}, in the slot offered under {@code slotName}. A slot never
+     * comes from the address: the parent offers it in the same navigation, so a missing one is a mistake in the parent
+     * of {@code place}, and this fails naming it. The intent's own place is the navigation's target, which is the
+     * place that asks only when it is the deepest.
      *
      * @throws IllegalStateException when no slot was offered under {@code slotName}
      */
-    public void showScope(String slotName, Scope scope) {
+    public void showScope(String slotName, Scope scope, CubePlace place) {
         var slot = this.getScopeSlot(slotName);
         if (slot == null) {
-            var place = this.place != null ? this.place.getName() : "?";
-            throw new IllegalStateException(place + ": no slot was offered by its parent");
+            var name = place != null ? place.getName() : "?";
+            throw new IllegalStateException(name + ": no slot was offered by its parent");
         }
         slot.setScope(scope);
     }
