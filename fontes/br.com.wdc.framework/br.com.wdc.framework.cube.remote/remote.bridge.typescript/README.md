@@ -13,7 +13,7 @@ src/
   index.ts                  # Public entry: what a technology binding and a shell use
   ScopeCoordinator.ts       # The session id, the history, the view bindings by vsid, events out, the page's stop
   ViewBinding.ts            # Holds one view's scope: getScope; setScope replaces it, or merges a patch ("~": true)
-  ChannelCrypto.ts          # Protocol version 2 primitives: ECDH P-256, HKDF-SHA256, AES-256-GCM; Web Crypto
+  ChannelCrypto.ts          # Protocol version 3 primitives: ECDH P-256, HKDF-SHA256, AES-256-GCM; Web Crypto
                             # when available, @noble/curves + @noble/hashes + @noble/ciphers on plain HTTP
   DataSecurity.ts           # The current connection's handshake and key; ciphering waits for the key
   ClientStorage.ts          # ClientStorage contract + the Web Storage ones; the bridge's own keys (SESSION_ID_KEY,
@@ -58,9 +58,10 @@ coordinator.findView(vsid) // the binding of a live view; null once the host rel
 coordinator.viewGarbageCollector.mount(vsid) // the view entered the screen
 coordinator.viewGarbageCollector.unmount(vsid) // and left it
 
+coordinator.setField(vsid, "street", street) // a form field (a generated writer): the form data and the view's state
 coordinator.setFormField(vsid, "p.userName", userName)
 coordinator.setSecretFormField(vsid, "p.password", password) // ciphered when its request goes out
-coordinator.submit(vsid, 1)
+coordinator.submit(vsid, 1) // false while the connection is down: the event is refused (ADR 0121)
 coordinator.onStart() // connects, and sends the page's start (event -1)
 ```
 

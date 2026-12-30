@@ -2,11 +2,11 @@
 
 The **pure domain** module of the WDC Store application. It defines the entities, repository contracts, query criteria, the roles and the configuration holders — with no dependency on persistence or presentation frameworks. It is a server-only module: the presenters reach it through the actions (`br.com.wdc.store.api`), whose implementations (`br.com.wdc.store.api.impl`) are its consumers.
 
-The generic abstractions it builds on live in `br.com.wdc.framework.domain` (`framework-domain`): `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, the base exceptions (`BusinessException`, `AccessDeniedException`, `OfflineException`, ...), `AppConfig`, `TransactionService` and the security contracts (`SecurityContext`, `AuthenticationService`, `PasswordUtil`).
+The generic abstractions it builds on live in `br.com.wdc.framework.domain` (`framework-domain`): `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, the base exceptions (`BusinessException`, `AccessDeniedException`, `OfflineException`, ...), `AppConfig`, `TransactionService` and the security contracts (`SecurityContext`, `AuthenticationService`).
 
 ## Structure
 
-The module is organized **by entity**: each entity package holds the four classes of that entity.
+The module is organized **by entity**: each entity package holds the three classes of that entity.
 
 ```mermaid
 graph TD
@@ -102,7 +102,7 @@ Each field of an `XxxCriteria` is a `Criterion` created with the criteria:
 
 - `Criterion` — `eq`, `ne`, `in`, `isNull`, `isNotNull`
 - `ComparableCriterion` — adds `gt`, `ge`, `lt`, `le`, `between`
-- `TextCriterion` — adds `like`, `ilike`, `containing`, `startingWith`
+- `TextCriterion` — adds `like`, `ilike`, `containing`, `startingWith`; folded, ignoring accents and case: `flike`, `containingFolded`, `startingWithFolded`, `matchingWords` (`Words` of `framework-commons`, ADR 0129)
 
 Requests on a field accumulate with `AND`; `or()` makes the field disjunctive. A disjunction across fields goes in alternative groups, `withAnyOf(group, ...)`: each group is a criteria of the same entity, and at least one must match besides the outer fields. The groups are server-side only: criteria do not travel. A field is **never `null`** — test it with `hasXxx()`. A fluent declaration sets every field by its `withXxx`: `withXxx(value)` is a shortcut for equality, and `null` does not filter; `withXxx(condition)` takes any other, one per call (`Criteria.with(this, field, condition)`; ADR 0136).
 
@@ -132,7 +132,7 @@ Every host (backend, Vaadin, SWT) starts from an explicit work directory: `Store
 
 `Role` is the list of roles (ADMIN, CUSTOMER, MANAGER). `Role.parse(...)` reads the user's `roles` column, ignoring unknown names, and `Role.names(...)` is what the security context carries. A role has no permissions of its own: what a user may do is decided by each action's implementation, for its one use ([docs/security-architecture.md](../../../docs/security-architecture.md#authorization-per-action)).
 
-The authentication and context contracts (`AuthenticationService`, `SecurityContext` with its `CURRENT` ThreadLocal, `PasswordUtil`, `AccessDeniedException`) are in `br.com.wdc.framework.domain`.
+The authentication and context contracts (`AuthenticationService`; `SecurityContext`, the user of a call, which the server resolves from the access token and hands to the implementation; `AccessDeniedException`) are in `br.com.wdc.framework.domain`; the SCRAM computation, `PasswordUtil` and `PasswordVerifiers` are in `framework-api`.
 
 ## Dependencies
 

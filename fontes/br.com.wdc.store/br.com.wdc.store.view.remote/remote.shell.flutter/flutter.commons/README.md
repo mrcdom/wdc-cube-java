@@ -13,7 +13,7 @@ graph TD
     src["src/"]
     dt["design_tokens.dart<br/><small>Design system colors, typography, spacing (from the generated tokens)</small>"]
     i18n["i18n.dart<br/><small>StoreI18n: texts and dates in the user's language</small>"]
-    gen["generated/<br/><small>messages.dart, store_tokens.dart (GenerateMessages, GenerateDesignTokens)</small>"]
+    gen["generated/<br/><small>messages.dart, messages_pt_br.dart (loaded by await StoreI18n.init() before the first drawing), store_tokens.dart (GenerateMessages, GenerateDesignTokens)</small>"]
     utils["utils/<br/><small>format_utils, url_utils</small>"]
     views["views/<br/><small>browser, root, login, home, products_panel, purchases_panel,<br/>product, cart, cart_item, receipt,<br/>confirm, alert (dialogs over the content) + view_registry</small>"]
     widgets["widgets/<br/><small>dialog_frame, error_banner, hover_card, html_text, page_card, status_banner, view_header</small>"]

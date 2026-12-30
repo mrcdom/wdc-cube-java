@@ -60,13 +60,14 @@ graph TD
 | Module | Purpose |
 |--------|-----------|
 | **dependencies** | The BOM: the versions of the framework modules and of their dependencies |
-| **commons** | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), utilities |
-| **domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts, `AppConfig`, `TransactionService` |
+| **commons** | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), the folding of text (`Words`), ISO texts (`IsoText`), sort terms (`SortTerm`), page counts (`PageCount`), utilities |
+| **domain** | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*` (values by `PV`), base exceptions, security contracts, `AppConfig`, `TransactionService` |
 | **persistence** | CMT-style transactions over a `DataSource`, JTA or plain JDBC (`TransactionServiceImpl`, `TransactionScope`) |
-| **jooq** | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
+| **jooq** | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`: `fetchAndCount`, `aggregate`, `distinctValues`), `CriterionTranslator`, `ChangedColumns` (an UPDATE of what changed), `TransactionAwareConnectionProvider` |
 | **migration** | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
-| **api** | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`; the session actions and the client session (`api.session`); compiles to TeaVM |
-| **api.server** | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| **api** | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`, `@JsonRecord`/`@JsonField`; the session actions and the client session (`api.session`); compiles to TeaVM |
+| **api.processor** | The annotation processor that writes each `@JsonRecord`'s codec at compile time, with no reflection ([ADR 0134](../docs/adr/0134-a-records-codec-is-generated-from-its-components.md)) |
+| **api.server** | Runs the actions on the server: `ApiCall`/`ApiImpl`, `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
 | **auth** | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
 | **cube** | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
 | **cube.session** | `SessionApplication`: an application with a signed-in user and the cycle of its session |
@@ -82,8 +83,8 @@ graph TD
 | **i18n** | Application | The UI texts, one catalog per language (en-US, pt-BR), generated for every view technology. |
 | **domain** | Domain | One package per entity (`product`, `user`, `purchase`, `purchaseitem`), each with the entity, its criteria and its repository interface. |
 | **persistence.impl** | Infrastructure | Repository implementations with jOOQ (`*RepositoryImpl`) over H2 or PostgreSQL; generated schema classes in `persistence.impl.scheme`. |
-| **api** | Application | The actions the presenters call, a package per subject (`product`, `purchase`): request fields and a static `CONTRACT`, run by the application's runner, answer records with their codecs, an error enum per subject. The session actions are the framework's (`api.session`). |
-| **api.impl** | Server | One implementation per action, registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers: who may take it, and what it reaches in the repositories. |
+| **api** | Application | The actions the presenters call, a package per subject (`product`, `purchase`): request fields and a static `CONTRACT`, run by the application's runner, answer records with their generated codecs, an error enum per subject. The session actions are the framework's (`api.session`). |
+| **api.impl** | Server | One implementation per action (`ApiCall`, made for each call from its `ApiContext`), registered in its subject's `XxxApiImpls` (`ProductApiImpls`...), which `StoreApiImpls` gathers, with what several share in `Aux` classes: who may take it, and what it reaches in the repositories. |
 | **presentation** | Application | Presenters that orchestrate the screens and reach the server through the actions, connected to the views via Cube MVP. |
 | **scripts** | Infrastructure | Table creation DDL, seed data (`DBReset`), test and startup support, the code generators (jOOQ classes, design tokens, UI texts, `docs/openapi.json`). |
 | **backend** (`fontes/br.com.wdc.cube.backend`) | Server | Javalin 7 + Virtual Threads, WebSocket dispatcher; database H2 (TCP or file) or PostgreSQL; health and metrics; the mesh between instances (`cluster`). Fat JAR (~50 MB). |

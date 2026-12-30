@@ -1,6 +1,6 @@
 # Securing an Application with the WDC Framework
 
-A practical guide for developers who build on the framework: how to authenticate users, how to decide who may take each action your presenters call, and what to take care of where the presenters run on the server. You need no knowledge of the framework's internals; the examples come from **WDC Store**, the sample application of this repository.
+A practical guide for developers who build on the framework: how to authenticate users, how to decide who may take each action your presenters call, and what to take care of where the presenters run on the server. You need no knowledge of the framework's internals; the examples come from **WDC Store**, the sample application of this repository, and, where an application brings a users table of its own (section 2), from a pet shop built on the framework.
 
 > Looking for the reasoning behind the design, the threat model and the known limitations? See [Security Architecture](../../../docs/security-architecture.md).
 
@@ -23,7 +23,7 @@ A practical guide for developers who build on the framework: how to authenticate
 | Logging in | `Scram`/`ScramVerifier` (SCRAM-SHA-256), `PasswordUtil`, `CryptoProvider` (`framework-api`, both sides); `PasswordVerifiers` (`framework-api`, the server); the `AuthenticationService` contract (`framework-domain`) | The implementation: users, sessions, tokens, limits on guessing; the sign-in actions |
 | Who may take each action | `markPublic()` in the action's contract, `ApiContext.requireUser()`, `ApiException` with your `ApiError` items; a session required before the request is read | The rule of each action, in its implementation |
 | Disjunctions in queries | `Criteria.anyOf`, `CriterionTranslator.anyOf` / `translateAny` | One line in each repository |
-| Remote presentation channel | Signed session ids, handshake, encryption of sensitive values, signed navigation | Production keys, TLS, and scoping the ids your presenters receive |
+| Remote presentation channel | Signed session ids, handshake, encryption of sensitive values, signed navigation, the `Origin` checked before the upgrade, limits per client address | Production keys, TLS (`requireTls`), the allowed origins, and scoping the ids your presenters receive |
 
 ---
 
@@ -156,7 +156,7 @@ The login presenter signs in with `app.getSession().signIn(login, password)`, th
 
 ## 3. Authorizing your actions
 
-Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a contract (`ActionContract`) that says how it goes over REST; the application's `ActionRunner` carries it out, in the server's process or over REST. Each action has one implementation on the server (`ApiImpl<Action, Body>`), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
+Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a contract (`ActionContract`) that says how it goes over REST; the application's `ActionRunner` carries it out, in the server's process or over REST. Each action has one implementation on the server (an `ApiCall<Action, Body>`, made for each call; or an `ApiImpl`, one instance for every call), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
 
 ### 3.1 Public or not
 
@@ -179,7 +179,7 @@ public static final class Contract extends ActionContract<SignInChallenge, Chall
 
 ### 3.2 Decide in the implementation
 
-The implementation gets the action and an `ApiContext`: the user (`null` only for a public action) and the client's address. Take the user from the context, never from the request:
+Its constructor gets the call's `ApiContext` — the user (`null` only for a public action), the client's address, its language, time zone and clock — and `run(action)` the action. Take the user from the context, never from the request:
 
 ```java
 public final class PurchaseCreateImpl implements ApiCall<PurchaseCreate, Long> {
@@ -202,17 +202,16 @@ public final class PurchaseCreateImpl implements ApiCall<PurchaseCreate, Long> {
 Look up what an id from the request names **and** its owner, so another user's row is simply not found:
 
 ```java
-var found = PurchaseRepository.BEAN.get()
-        .fetch(new PurchaseCriteria()
-                .withPurchaseId(action.purchaseId())
-                .withUserId(context.requireUser().userId())
-                .withProjection(projection()), 0, 1);
+var found = this.purchases.fetch(new PurchaseCriteria()
+        .withPurchaseId(action.purchaseId())
+        .withUserId(this.context.requireUser().userId())
+        .withProjection(projection()), 0, 1);
 if (found.isEmpty()) {
     throw new ApiException(PurchaseStructs.Error.NOT_FOUND);
 }
 ```
 
-A role check reads `context.requireUser().roles()`. Project only what the screen shows: what the implementation does not read cannot leak.
+An action for some roles declares them (`ProductPriceUpdate.ROLES`), and its implementation starts with `this.context.requireRole(ProductPriceUpdate.ROLES)`: 403 `api.FORBIDDEN` to a user holding none. Project only what the screen shows: what the implementation does not read cannot leak.
 
 ### 3.3 Answer by error codes
 
@@ -252,7 +251,7 @@ CriterionTranslator.translateAny(List.of(enProduct.NAME, enProduct.DESCRIPTION),
 
 In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, the presenters run on the server and call the same actions, in the process: the action's implementation decides on the data as it does over REST. The framework protects the channel; the presenter owns two duties.
 
-**Automatic** (`framework-cube-remote`): session ids are signed and cannot be forged; the client's sensitive values (its storage, the access token) are encrypted with AES-GCM under a key agreed per connection in the handshake (ECDH P-256 + HKDF-SHA256, a new key on every reconnection); a navigation URL the server did not sign is replaced by the current state.
+**Automatic** (`framework-cube-remote`): session ids are signed and cannot be forged; the client's sensitive values (its storage, the access token) are encrypted with AES-GCM under a key agreed per connection in the handshake (ECDH P-256 + HKDF-SHA256, a new key on every reconnection); a navigation URL the server did not sign is replaced by the current state. The whole session id goes in the handshake, and the socket's path carries only its route; before the upgrade the host refuses (`403`) an `Origin` that is neither its own host nor an allowed one (`RemoteHostModule.withAllowedOrigins`), and with `requireTls` one that did not come over TLS; a client address has at most 50 live sessions and 60 inits a minute (`RemoteHosting.withAddressLimits`), and a socket 10 s to send its handshake.
 
 **Yours:**
 
@@ -281,4 +280,5 @@ In the remote hosts (React, Flutter, TeaVM shell, Codename One) and in Vaadin, t
 - [ ] Each repository translates `anyOf`; criteria never travel, so a client's search over several columns is a field of the action's request.
 - [ ] Action tests run in the process and over REST, signed in, per user.
 - [ ] Presenters hand every id received in an event to an action that scopes it.
+- [ ] The remote host allows only your sites' origins (`withAllowedOrigins`), requires TLS (`withTlsRequired`), and limits sessions per address (`withAddressLimits`) to what one client needs.
 - [ ] Production: TLS everywhere, production keys, and the hardening items in [Security Architecture → Known Limitations](../../../docs/security-architecture.md#known-limitations-and-hardening).

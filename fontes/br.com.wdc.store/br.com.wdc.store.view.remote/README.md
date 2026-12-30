@@ -113,7 +113,7 @@ Generic pieces, in framework `remote.backend` (`br.com.wdc.framework.cube.remote
 | `RemoteDataSecurity` | The connection's key (agreed by ECDH P-256 + HKDF) and AES-GCM for sensitive data, an IV per value |
 | `ScopeSerializer` | Serialization of the scopes' `Prop` fields to JSON |
 | `RemoteDispatcher` | The protocol's socket side, with no transport (handshake, refusals, session making) |
-| `javalin/DispatcherController` (`remote.backend.javalin`) | WebSocket endpoint `/dispatcher/{id}`, which hands each socket to the `RemoteDispatcher` |
+| `javalin/DispatcherController` (`remote.backend.javalin`) | WebSocket endpoint `/dispatcher/{route}`, which hands each socket to the `RemoteDispatcher` |
 
 ### remote.shell.react (Node.js — Vite)
 
@@ -192,17 +192,17 @@ Runs programmatic scenarios against the remote host — used for throughput benc
 ```
 1. Shell connects: ws://host/dispatcher/{route}   (the session id's part before the dot)
 2. Security handshake (protocol 3), on every connection:
-   - Shell → Host: { protocol: 3, appId, clientKey }   (the session id; an ephemeral P-256 public key)
-   - Host → Shell: { protocol: 3, serverKey }   (both derive the AES-256 key: ECDH + HKDF-SHA256)
+   - Shell → Host: { requestId, newPage, protocol: 3, appId, clientKey, path }   (the last request answered; the session id; an ephemeral P-256 public key; the page's address)
+   - Host → Shell: { requestId, protocol: 3, serverKey }   (the last request it ran)   (both derive the AES-256 key: ECDH + HKDF-SHA256)
 3. Request/response cycle:
-   - Shell → Host: { requestId, eventCode, formData }
+   - Shell → Host: { requestId, event: ["<vsid>:<code>"], "<vsid>": formData }
    - Host:
-     a. syncClientToServer() — updates form data in the views
+     a. syncClientToServer() — applies the scope's form fields (scope.sync)
      b. submit() — dispatches the event to the correct Presenter
      c. Presenter updates the scope → marks views dirty
      d. commitComputedState() — propagates derived state
      e. Serializes only dirty views → JSON delta
-   - Host → Shell: { requestId, uri, scopes: [...] }
+   - Host → Shell: { requestId, uri, scopes: [...] }   (each scope whole the first time, then a patch, "~": true)
 4. Shell applies the delta to the components (React reconciliation)
 ```
 

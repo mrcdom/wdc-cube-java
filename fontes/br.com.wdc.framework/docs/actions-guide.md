@@ -34,7 +34,7 @@ flowchart LR
     R -->|"over REST: HttpActionRunner"| T["SessionTransport"]
     T -->|"HTTP /api/..."| D["JavalinApiRoutes → ApiDispatcher"]
     D --> I
-    I -->|"user, transaction, errors"| X["XxxImpl (ApiImpl)"]
+    I -->|"user, transaction, errors"| X["XxxImpl (ApiCall)"]
     X -->|"Xxx.BEAN.get()"| DB["Repositories"]
 ```
 
@@ -278,11 +278,13 @@ All three are one straight line. A variation (another route, another answer) is 
 
 ### Required fields
 
-A field the request needs is refused by the contract or by its codec, never checked by hand in the implementation. A missing path parameter or body is refused by `ActionRequest`. A required field inside a body is refused by `Codecs.required`, both when the codec writes and when it reads. `PurchaseCreate.Checkout` does it for its id:
+A field the request needs is refused by the contract or by its codec, never checked by hand in the implementation. A missing path parameter or body is refused by `ActionRequest`. A required field inside a body is marked `@JsonField(required = true)`, and its generated codec refuses it when it is missing or `null`, both when it writes and when it reads (a codec written by hand calls `Codecs.required`). `PurchaseCreate.Checkout` does it for its id:
 
 ```java
-out.name("checkoutId");
-Codecs.STRING.write(out, Codecs.required(value.checkoutId, "checkoutId", WHAT));
+@JsonRecord(what = "the checkout")
+public record Checkout(
+        @JsonField(required = true) @Schema(description = "...") String checkoutId,
+        ...) {
 ```
 
 Either way, the caller gets `api.INVALID_INPUT` with a message that names the field.
@@ -385,7 +387,7 @@ The `ApiInvoker` handles what leaves an implementation in two steps ([ADR 0061](
 
 Then it checks the result against the contract (`ActionContract.declares`). An item the action declares, or a common one it need not declare, goes out as it is. Anything else is the server's mistake: it is logged and the caller gets `api.INTERNAL`. That includes `FORBIDDEN`, `NOT_FOUND` and `TOO_MANY_REQUESTS` when the contract does not list them.
 
-On the client, `HttpActionRunner` throws the declared item or the `Api.Error` of the code it got. A code the action does not declare becomes `api.INTERNAL`. A gateway's answer without a failure body (502, 504) becomes `api.UNAVAILABLE`.
+On the client, `HttpActionRunner` throws the declared item or the `Api.Error` of the code it got. A code the action does not declare becomes `api.INTERNAL`. An answer without a failure body is the common error of its status (503 `api.UNAVAILABLE`, 429 `api.TOO_MANY_REQUESTS`…); a gateway's 502 or 504 is `api.UNAVAILABLE`, anything else `api.INTERNAL`.
 
 **Rules**
 
@@ -399,7 +401,7 @@ On the client, `HttpActionRunner` throws the declared item or the `Api.Error` of
 
 This section shows how to write the server side of an action, decide who may run it, and register it.
 
-Each action has one implementation in the server-only module (`br.com.wdc.store.api.impl`, a package per subject). It is made for each call from the call's `ApiContext` (ADR 0137): an `ApiCall<Action, Body>`, whose constructor keeps what belongs to the call in final fields (the context, the repositories, what it makes of them) and whose `run(action)` answers the body alone. The contract makes the `Outcome`. Its steps are instance methods that read the fields, with no parameter to hand them on.
+Each action has one implementation in the server-only module (`br.com.wdc.store.api.impl`, a package per subject). It is made for each call from the call's `ApiContext` ([ADR 0137](../../../docs/adr/0137-an-implementation-is-made-for-each-call.md)): an `ApiCall<Action, Body>`, whose constructor keeps what belongs to the call in final fields (the context, the repositories, what it makes of them) and whose `run(action)` answers the body alone. The contract makes the `Outcome`. Its steps are instance methods that read the fields, with no parameter to hand them on.
 
 ```java
 public final class ProductPriceUpdateImpl implements ApiCall<ProductPriceUpdate, ProductItem> {
@@ -446,7 +448,7 @@ The constructor runs before the call's transaction opens: it keeps what it makes
 | `requireUser()` | the user, or `api.SESSION_EXPIRED` |
 | `requireRole(roles)` | the user, who must hold one of `roles`; `api.FORBIDDEN` otherwise |
 | `clientAddress()` | the caller's address: over REST the client's (behind a trusted proxy, the one it tells); in the process the one the application gives its runner, or `null` |
-| `language()` | the call's language, one of the server's ([ADR 0101](../../../docs/adr/0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md)) |
+| `language()` | the call's language, one of the server's, as its tag ([ADR 0101](../../../docs/adr/0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md)); code that decides by language compares the catalog's `Language` constants (`Language.match(tag)`), never the text |
 | `zone()`, `clock()`, `today()` | the call's time zone, the clock of "now" in it, and today's date there |
 | `header(name, value)` | puts a header in the answer, for the `Outcome` to read |
 | `progress(action)` | where an action that reports sends its reports (section 8) |
@@ -474,7 +476,7 @@ What two or more implementations of a subject share goes in support classes of t
 |---|---|---|
 | Mapping | `AuxXxxRows` | the projections, and an entity into the API's structure |
 | Reading what a write receives | `AuxXxxFieldsReader` | checks and normalizes what a write sends, throwing the errors the action declares |
-| Reading what a query receives | `AuxXxxFilters` | the request's filters as the repository's criteria, and its order |
+| Reading what a query receives | `AuxXxxFilters` | the request's filters as the repository's criteria, and its order: the request's `sortList` terms become the criteria's with `SortTerm.as(terms, Field.class)`, the two enums of the same names, no `switch` |
 | Lookup | `AuxXxxLookup` | finds the entity, or throws the subject's `NOT_FOUND` |
 | A rule | `Aux` + the rule | one rule |
 
@@ -712,8 +714,8 @@ public final class ProductImageUpdate
 `context.progress(action)` gives a `ProgressSink<P>`: `report(value)`, and `wanted()`, which turns `false` once the caller no longer wants the answer.
 
 ```java
-context.requireRole(ProductImageUpdate.ROLES);
-var progress = context.progress(action);
+this.context.requireRole(ProductImageUpdate.ROLES);
+var progress = this.context.progress(action);
 progress.report(ProductImageUpdate.Step.CHECKING);
 if (!isValid(action.image())) {
     throw new ApiException(ProductStructs.Error.INVALID_IMAGE);
@@ -831,15 +833,17 @@ The schemas of bodies and answers come from the `@Schema` annotations (`io.swagg
 
 ```java
 @Schema(description = "A product as a screen shows it")
+@JsonRecord
 public record ProductItem(
         @Schema(description = "The product's id") Long id,
         @Schema(description = "The product's name") String name,
         @Schema(description = "What one unit costs now, in US dollars") Double price,
+        @JsonField(omitNull = true)
         @Schema(description = "The product's description; absent in a list, and when it has none")
         String description) {
 ```
 
-Every failure goes as its status with `ApiErrorBody`. Each status lists the codes that answer with it, the action's own first. A public action needs no token; the others take `Authorization: Bearer`.
+Every failure goes as its status with `ApiErrorBody`. Each status lists the codes that answer with it, the action's own first. A component's `@JsonField` shows there too: `required` lists it as required, `nullable` marks it nullable. A public action's operation declares `security: []` (no token); the others take `Authorization: Bearer`. The task routes are the operations `TaskFollow` and `TaskStop`, and each action that reports has a schema `<Action>Task`.
 
 In the Store:
 
@@ -898,4 +902,4 @@ The Store's `TestEnvironment` runs in `LOCAL` mode (the actions in the process) 
 - [framework-api](../br.com.wdc.framework.api/README.md) and [framework-api-server](../br.com.wdc.framework.api.server/README.md): the types of each module.
 - [security-guide.md](security-guide.md): sign-in, sessions and authorization.
 - [The data layer](../../../docs/data-layer.md#actions--what-the-presenters-ask-of-the-server): actions in the Store's architecture.
-- ADRs: [0041](../../../docs/adr/0041-presenters-reach-the-server-through-actions.md), [0048](../../../docs/adr/0048-an-action-holds-its-own-structures.md), [0049](../../../docs/adr/0049-an-action-answers-its-outcome.md), [0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md), [0060](../../../docs/adr/0060-an-action-declares-its-contract-and-the-application-runs-it.md), [0061](../../../docs/adr/0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md), [0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md), [0101](../../../docs/adr/0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md), [0116](../../../docs/adr/0116-a-long-action-reports-how-far-it-got-to-its-caller.md).
+- ADRs: [0041](../../../docs/adr/0041-presenters-reach-the-server-through-actions.md), [0048](../../../docs/adr/0048-an-action-holds-its-own-structures.md), [0049](../../../docs/adr/0049-an-action-answers-its-outcome.md), [0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md), [0060](../../../docs/adr/0060-an-action-declares-its-contract-and-the-application-runs-it.md), [0061](../../../docs/adr/0061-a-failure-says-only-what-the-action-declares-and-a-write-that-gives-credentials-keeps-no-answer.md), [0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md), [0101](../../../docs/adr/0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md), [0116](../../../docs/adr/0116-a-long-action-reports-how-far-it-got-to-its-caller.md), [0119](../../../docs/adr/0119-an-action-lists-its-members-from-what-it-is-to-how-it-travels.md), [0120](../../../docs/adr/0120-an-implementations-shared-code-has-one-role-per-class-grouped-by-a-prefix.md), [0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md), [0128](../../../docs/adr/0128-the-actions-a-presentation-runs-in-its-process-run-at-its-clock.md), [0134](../../../docs/adr/0134-a-records-codec-is-generated-from-its-components.md), [0137](../../../docs/adr/0137-an-implementation-is-made-for-each-call.md).

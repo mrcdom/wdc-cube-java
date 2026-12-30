@@ -9,18 +9,20 @@ Utility library shared by all the other framework modules and by the WDC Store a
 | Package | Description |
 |---------|-------------|
 | `codec` | **Base62** encoding |
-| `concurrent` | `ScheduledExecutor` — scheduled execution wrapper; `ThreadScheduledExecutor` — a server's, over a `ScheduledExecutorService` on virtual threads (`ofVirtualThreads(name)`, `close()`; ADR 0110) |
+| `concurrent` | `ScheduledExecutor` — scheduled execution wrapper; `ThreadScheduledExecutor` — a server's, over a `ScheduledExecutorService` on virtual threads (`ofVirtualThreads(name)`, `close()`; ADR 0110); `PerMinuteLimit` — at most so many a minute per key; `ProgressSink` — where a long call reports how far it got (`report`, `wanted`; ADR 0116) |
 | `convert` | `DateUtil` — date conversion/formatting |
 | `function` | Functional interfaces with exceptions: `ThrowingConsumer`, `ThrowingFunction`, `ThrowingRunnable`, `ThrowingSupplier` |
 | `gson` | JSON serialization/deserialization utilities (Gson) |
 | `http` | `HttpTransport` — HTTP transport abstraction |
-| `lang` | `CoerceUtils` — coercive conversion of primitive types; `Coded`, `IsoText` — a day, a moment and a time as one ISO text each, the seconds always written, and read back (ADR 0131); `SortTerm`, `Spaces`; `Words` — the folding of text and its words, one rule for the database, the actions and the presentations (`fold`, `split`, `matches`, `matchesText`), its marks taken off by a table made from the `Normalizer` or, installed by a JVM host, the `Normalizer` itself (ADR 0129) |
+| `lang` | `CoerceUtils` — coercive conversion of primitive types; `Coded`, `IsoText` — a day, a moment and a time as one ISO text each, the seconds always written, and read back (ADR 0131); `SortTerm`, `Spaces`; `Words` — the folding of text and its words, one rule for the database, the actions and the presentations (`fold`, `split`, `matches`, `matchesText`), its marks taken off by a table made from the `Normalizer` or, installed by a JVM host, the `Normalizer` itself (ADR 0129); the table, `FoldTable`, is generated, and `FoldTableTest` proves it for every code point |
+| `locale` | `ClientLocale` — the language and time zone a client tells (ADR 0101) |
+| `net` | `TrustedProxies` — the proxies whose `X-Real-IP` is believed (ADR 0073) |
 | `log` | Cross-platform logging facade (`Log`, `JulLogFactory`, `Slf4jLogFactory`) |
 | `security` | `ChannelCrypto` — the remote channel's primitives: ECDH P-256, HKDF-SHA256, AES-256-GCM, HMAC-SHA256 |
 | `serialization` | Extensible binary serialization: `Externalizable`, `EntityGraph`, `ExtensibleObjectInput/Output`, `JsonStream*`, `MapOrList*`, `KeyedEntity`, `SerializationToken` |
 | `sql` | `SqlDataSource`, `SqlDataSourceDelegate` — SQL connection abstraction |
 | `storage` | `ClientStorage`, `InMemoryClientStorage`, `PreferencesClientStorage`, `EncryptedPreferencesClientStorage` — local key-value storage with AES-256-GCM encryption support |
-| `util` | `Defer`, `HasCriteria`, `HasSlice`, `LambdaUtils`, `Rethrow` |
+| `util` | `Defer`, `HasCriteria`, `HasSlice`, `LambdaUtils`, `PageCount` — a list's pages counted from 1 (`pages()`, `clamp(page)`, `offsetOf(page)`; ADR 0130), `Rethrow` |
 
 ---
 

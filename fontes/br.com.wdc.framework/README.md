@@ -18,6 +18,7 @@ graph TD
     persistence["persistence<br/><small>Transactions over DataSource/JTA</small>"]
     jooq["jooq<br/><small>JOOQ query builder + JSON projection</small>"]
     api["api<br/><small>The actions' contract, SCRAM (compiles to TeaVM)</small>"]
+    apiProcessor["api.processor<br/><small>Writes the records' codecs at compile time</small>"]
     apiServer["api.server<br/><small>Runs the actions on the server</small>"]
     auth["auth<br/><small>Sign-in and sessions on the server</small>"]
     cube["cube<br/><small>Cube MVP engine (presenters, scopes, navigation)</small>"]
@@ -33,6 +34,7 @@ graph TD
     fw --> persistence
     fw --> jooq
     fw --> api
+    fw --> apiProcessor
     fw --> apiServer
     fw --> auth
     fw --> cube
@@ -46,6 +48,7 @@ graph TD
     persistence --> domain
     jooq --> persistence
     api --> commons
+    apiProcessor -. writes codecs for .-> api
     apiServer --> api
     apiServer --> domain
     auth --> apiServer
@@ -82,7 +85,7 @@ graph TD
 ## Principles
 
 - **Zero DI frameworks** — injection via `AtomicReference<T> BEAN` (static service locator)
-- **Cross-platform** — commons and cube compile for the JVM, Android (Kotlin/Java) and JavaScript (TeaVM)
+- **Cross-platform** — commons, api, cube and cube.session compile for the JVM (Android included) and for JavaScript (TeaVM)
 - **No heavy transitive dependencies** — each module declares only the bare minimum
 - **Java 21** — records, sealed interfaces, Virtual Threads where applicable. The framework bytecode targets 21 (`maven.compiler.release`) so as not to force a newer version on consumers; the repository's demos and backend compile at 25
 

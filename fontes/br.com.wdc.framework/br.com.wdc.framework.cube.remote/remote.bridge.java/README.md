@@ -1,6 +1,6 @@
 # remote.bridge.java
 
-Java bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol (version 2, specified in [`../conformance/README.md`](../conformance/README.md)) in plain Java — connects to `remote.host` over WebSocket, agrees on each connection's key with the host (ECDH P-256, HKDF-SHA256), navigates the presenter hierarchy, submits events and reads the received scopes (the view state each presenter publishes).
+Java bridge for the **Remote Cube MVP** Host/Shell protocol. Implements the client (shell) side of the protocol (version 3, specified in [`../conformance/README.md`](../conformance/README.md)) in plain Java — connects to `remote.host` over WebSocket, agrees on each connection's key with the host (ECDH P-256, HKDF-SHA256), navigates the presenter hierarchy, submits events and reads the received scopes (the view state each presenter publishes).
 
 It is the Java counterpart of the React (`remote.bridge.react`) and TeaVM (`remote.bridge.teavm`) bridges — same protocol semantics, different technology.
 
@@ -12,7 +12,7 @@ Provide the connectivity infrastructure for any Java client that needs to talk t
 
 | Class | Responsibility |
 |-------|----------------|
-| `HostClient` | Entry point: one page of the remote protocol — `connect()` returns once the page's start is answered, `open()` at once; submits events (`submit()`, `setFormField()`), moves the history (`navigate()`), waits for answers (`awaitResponseFor()`, `awaitUntil()`) and reads the scopes |
+| `HostClient` | Entry point: one page of the remote protocol — `connect()` returns once the page's start is answered, `open()` at once; submits events (`submit()`, which answers `-1` while the connection is down: the event is refused, ADR 0121; `setFormField()`; a form field through `setScopeField()`, which keeps the value in the view's copy of the scope too), moves the history (`navigate()`), waits for answers (`awaitResponseFor()`, `awaitUntil()`) and reads the scopes |
 | `HostClient.Options` | How a page starts: the address (`withPath`), what the tab and the client keep (`withSessionStorage`, `withPersistentStorage`), what a reload does, the reconnection's delays, the texts of the browser's alert |
 | `HostClientSession` | The protocol's state, under one lock: the session id, the handshake of each socket, the queue of requests, the reconnection, the hold of a pending navigation, the storage |
 | `Transport` | How the sockets open: the JDK's WebSocket, or the fake one of `ClientConformanceTest` |
@@ -41,7 +41,7 @@ A navigation's message that says more is coming — `uri` with `"pending": true`
 
 ### Conformance
 
-`ClientConformanceTest` runs every client fixture of `../conformance/client` (`-Dconformance.client=<folder>` runs another copy) against `HostClient`, with a fake socket. `14-history.json` and `15-back-across-a-drop.json` are skipped: they check the browser's history (its entries, a Back of the user's), which a Java client has none of — its address is the last `uri` the host sent, which `navigate()` moves as a Back does.
+`ClientConformanceTest` runs every client fixture of `../conformance/client` (`-Dconformance.client=<folder>` runs another copy) against `HostClient`, with a fake socket. The fixtures that check the browser's history (its entries, a Back of the user's) are skipped — `14-history.json`, `15-back-across-a-drop.json`, `19-progress-address.json`, `20-progress-address-across-a-drop-and-two-steps.json`, `26-history-replace.json`, `28-history-replace-up-to.json` — since a Java client has none: its address is the last `uri` the host sent, which `navigate()` moves as a Back does; so is `22-a-released-view-on-screen.json`, which needs a screen.
 
 ### Models
 

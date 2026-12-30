@@ -38,7 +38,7 @@ This project is the Java realization of the Hierarchical Passive View architectu
 
 The central principle of the architecture is that the presentation layer knows nothing about which technology renders the interface. The view is a pluggable artifact — an implementation of a Java contract that receives a scope and reports actions.
 
-This article describes how this architecture was consolidated, which problems were solved, which innovations emerged (especially the Remote Presentation protocol), and what remains as future work.
+This article describes the architecture, the problems it solves, what it brings of its own (especially the Remote Presentation protocol), and what remains as future work.
 
 ---
 
@@ -90,7 +90,7 @@ The server-side technology stack — where the logic lives — is deliberately m
 | Language | Java (Temurin/Microsoft) | 25 (the framework modules compile with release 21) |
 | Build | Maven | 3.9+ |
 | HTTP server | Javalin | 7.3.0 |
-| Database | H2 | 2.6.260 |
+| Database | H2 2.6.260 (development) or PostgreSQL (the compose setup); the framework is not bound to one | |
 | Data access | jOOQ | 3.21.10 |
 | Serialization | Gson | 2.15.0 |
 | Logging | SLF4J + Logback | 2.0.20 / 1.6.10 |
@@ -122,13 +122,14 @@ The modules are organized into two groups:
 | Module | Responsibility |
 |---|---|
 | `framework.dependencies` | The BOM: the versions of the framework modules and of their dependencies |
-| `framework.commons` | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), utilities |
-| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*`, base exceptions, security contracts, `AppConfig`, `TransactionService` |
+| `framework.commons` | Functional interfaces with checked exceptions, logging (`Log`), serialization, cryptography (`ChannelCrypto`), the client's language and time zone (`ClientLocale`), the scheduler (`ScheduledExecutor`, `ThreadScheduledExecutor`), the folding of text (`Words`), ISO texts (`IsoText`), sort terms (`SortTerm`), page counts (`PageCount`), utilities |
+| `framework.domain` | Generic domain abstractions: `Repository`, `Page`, `Criteria`/`Criterion`, `Projection*` (values by `PV`), base exceptions, security contracts, `AppConfig`, `TransactionService` |
 | `framework.persistence` | CMT-style transactions over a `DataSource`, JTA or plain JDBC (`TransactionServiceImpl`, `TransactionScope`) |
-| `framework.jooq` | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`), `CriterionTranslator`, `TransactionAwareConnectionProvider` |
+| `framework.jooq` | Declarative queries over jOOQ with JSON projection (`JsonQuery`, `JsonQueryBuilder`: `fetchAndCount`, `aggregate`, `distinctValues`), `CriterionTranslator`, `ChangedColumns` (an UPDATE of what changed), `TransactionAwareConnectionProvider` |
 | `framework.migration` | Schema migrations, each step once (`Migration`, `MigrationRunner`) |
-| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`; the session actions and the client session (`api.session`); compiles to TeaVM |
-| `framework.api.server` | Runs the actions on the server: `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
+| `framework.api` | The contract of the actions: `ApiAction`/`ActionContract`, `ActionRunner` and its REST implementation `HttpActionRunner`, `ApiError`/`ApiException`, `JsonCodec`/`Codecs`, `@JsonRecord`/`@JsonField`; the session actions and the client session (`api.session`); compiles to TeaVM |
+| `framework.api.processor` | The annotation processor that writes each `@JsonRecord`'s codec at compile time, with no reflection ([ADR 0134](adr/0134-a-records-codec-is-generated-from-its-components.md)) |
+| `framework.api.server` | Runs the actions on the server: `ApiCall`/`ApiImpl`, `ApiRegistry`, `LocalActionRunner`, `ApiInvoker`, `ApiDispatcher`, `ApiTasks`, `JavalinApiRoutes`, `OpenApiWriter` |
 | `framework.auth` | Sign-in and sessions on the server: `AuthenticationServiceImpl`, the session actions' implementations, the migration of their tables |
 | `framework.cube` | Engine of the Cube MVP pattern: `CubeApplication`, `AbstractCubePresenter`, `Scope`/`Prop`, `CubePlace`, `CubeIntent`, `CubeKeys`, `Delivery`, `Dialogs` — no view concept: drawing a scope is up to each rendering technology |
 | `framework.cube.session` | `SessionApplication`: an application with a signed-in user and the cycle of its session |
@@ -143,7 +144,7 @@ The modules are organized into two groups:
 | `store.domain` | Domain models, repositories, query criteria |
 | `store.persistence` | jOOQ (generated classes) |
 | `store.api` | The actions the presenters call (`ProductQuery`, `PurchaseCreate`...): in the server's process, or over REST; the session actions (`SignIn`...) are the framework's |
-| `store.api.impl` | One implementation per action, on the server: who may take it, what it reaches |
+| `store.api.impl` | One implementation per action, on the server, made for each call (`ApiCall`): who may take it, what it reaches |
 | `store.presentation` | Presenters, Scopes, navigation — **technology-agnostic** |
 | `store.view.*` | Five frontend implementations |
 
@@ -185,7 +186,7 @@ graph TD
     repos --> db
 ```
 
-The separation is structural, not just conceptual: the `store.presentation` module has no dependency on any UI technology. It depends only on `framework.cube`, `framework.domain`, the actions' contract `store.api` and the text catalog `store.i18n` (plus the `jsr305` annotations). Any technology capable of drawing a `Scope` — installing an updater on it and firing its actions — can be plugged in.
+The separation is structural, not just conceptual: the `store.presentation` module has no dependency on any UI technology. It depends only on `framework.cube` and `framework.cube.session`, the actions' contract `store.api` and the text catalog `store.i18n` (plus the `jsr305` annotations); the domain stays on the server. Any technology capable of drawing a `Scope` — installing an updater on it and firing its actions — can be plugged in.
 
 ---
 
@@ -353,7 +354,7 @@ public final class ProductKeys extends HomeKeys {
         static final String PRODUCT_ID = PREFIX + "-id";   // only this class knows the name
     }
 
-    public Long productId() { /* 0 or more, or null: the address comes from outside, the getter never throws */ }
+    public Long productId() { /* above 0, or null: the address comes from outside, the getter never throws */ }
     public ProductKeys withProductId(Long id) { /* null (or the default) removes the name from the address */ }
 }
 ```
@@ -412,7 +413,7 @@ What it asks of the code:
 
 - What a navigation changes in a reused presenter lives in props.
 - What a navigation starts or stops outside the props (a timer, a subscription, a load) goes through `CubeApplication.afterCommit`, which runs it once the navigation is accepted and never when it fails.
-- What the view wrote meanwhile with `setSilently` (what the user typed) stays, and so do kept props (`Scope.keptProp`: a notice).
+- What the user typed meanwhile in a form field (`FieldProp`) stays, and so do kept props (`Scope.keptProp`: a notice).
 - A prop keeps a collection as an unmodifiable copy, and a prop changed on another thread while a navigation runs is refused.
 - In tests, `UndoProbe.install(app)` tries and undoes each navigation before it runs, and reports what did not come back exactly (a private field, a value changed in place).
 
@@ -459,7 +460,7 @@ classDiagram
         +app: A
         +scope: S
         +scope() Scope
-        +update()
+        +isReleased() boolean
     }
 
     class Scope {
@@ -471,6 +472,7 @@ classDiagram
         +sync(formData)
         #field(param, initial) FieldProp
         #liveField(code, param, initial) FieldProp
+        #markedField(param, initial) MarkedField
     }
 
     class Prop {
@@ -490,7 +492,7 @@ classDiagram
         +getParent() CubePlace
         +child(name, factory) CubePlace
         +getPath() List
-        +find(name) CubePlace
+        +getRoot() CubePlace
     }
 
     class CubeIntent {
@@ -734,7 +736,7 @@ sequenceDiagram
     participant Presenters as Presenters + Scopes
 
     Shell->>WS: CONNECT /dispatcher/{route}
-    Shell->>WS: handshake { appId, clientKey }
+    Shell->>WS: handshake { protocol: 3, appId, clientKey, path, requestId, newPage }
     WS->>Host: onMessage (the session proven)
     Host->>Presenters: initialize session
     Host->>WS: { initial dirty views }
@@ -755,7 +757,7 @@ The protocol implements session encryption in two layers:
 1. **A key per connection**: every WebSocket connection starts with a handshake in which the shell and the host exchange ephemeral ECDH P-256 public keys, with the protocol version; both derive the connection's AES-256 key with HKDF-SHA256, salted with the session id. No long-lived ciphering key exists, so a recorded connection cannot be deciphered later. A shell the host does not speak is refused and told it is out of date.
 2. **AES-GCM values**: after the handshake, the sensitive values (client storage, `p.password`) travel encrypted with the connection key, each with a random IV of its own.
 
-Additionally, the session id (`appId`) and the navigation address (the `sign` parameter) are signed with HMAC-SHA256 under a key only the server has (in the WDC Store, derived from `security.jwt.secret`), preventing a client from forging a session or navigating to places it was not granted. See [bridge-skeleton-protocol.md](bridge-skeleton-protocol.md) for the wire-level details.
+Additionally, the session id (`appId`) and the navigation address (the `sign` parameter) are signed with HMAC-SHA256 under a key only the server has (in the WDC Store, derived from `security.jwt.secret`), preventing a client from forging a session or navigating to places it was not granted. Before the upgrade the host refuses an `Origin` it does not know, and, with `[server] requireTls`, one that did not come over TLS; a client address has a limit of live sessions and of inits a minute, and a socket 10 s to send its handshake ([ADR 0118](adr/0118-a-socket-proves-its-session-in-the-handshake-and-the-host-guards-the-upgrade.md)). See [bridge-skeleton-protocol.md](bridge-skeleton-protocol.md) for the wire-level details.
 
 ### Delta Serialization of Scopes
 
@@ -797,6 +799,8 @@ The `Scope` does not implement serialization: its fields are `Prop`s (and the ac
 - Injects `"#": instanceId` as the first field of the JSON object, and `"~": true` after it in a patch
 - In a patch, writes only the props changed since the view's previous write (and every field that is not a prop); a field that went away goes as `null`
 - Serializes a `Scope` field as `"<name>ViewId": vsid` and a list of scopes as `"<name>ViewIds": [vsid, ...]` (reference by ID)
+- Writes a `MarkedField`'s mark beside it, as `"<name>Error"`
+- Writes an enum by its name, a day, a moment and a time as one ISO text each with the seconds always written (`IsoText`), and a `Download` as an address signed for the session
 - Supports primitives, `String`, collections, `Map`, `Record` and POJOs with public fields
 
 The `Scope` itself never implements serialization logic — that is the framework's responsibility, not the application code's.

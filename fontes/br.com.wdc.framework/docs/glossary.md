@@ -15,6 +15,8 @@ Every concept of the framework has one name ([ADR 0063](../../../docs/adr/0063-o
 | **Class id** | The name a remote client gives the view of a *scope*. | `static final String CLASS_ID` |
 | **Segment** | A smaller *scope* inside its owner's scope, with no presenter: the owner fills it and binds its *events*. | an inner `Scope` class |
 | **View** | Whatever a rendering technology draws a *scope* with. The framework has no view type: each technology keeps its own catalog and releases the views nobody asks for. | `viewOf(scope)` in each technology |
+| **Field** | What the user types in a form, declared as one field of the *scope*. It goes with the page's next *event*, or at once as a silent event (a live field); the presenter binds a reaction only where it has one. | `FieldProp`, `field(...)`, `liveField(...)`, `onInput(...)` |
+| **Marked field** | A *field* that shows what is wrong with it: its mark goes beside it as `<field>Error`. A form's checks run together over the scope. | `MarkedField`, `markedField(...)`, `FormChecks` |
 | **Emitter** and **state** | The generated client side of a *scope*: the state types what the view reads, and the emitter sends its *events*. | `XxxEmitter`, `XxxState` |
 
 ## The presenter
@@ -44,6 +46,8 @@ Every concept of the framework has one name ([ADR 0063](../../../docs/adr/0063-o
 | **Slot** | The point where a parent shows its child's *scope*. The parent offers it in the *intent*, and the child hands its scope to it. | `ScopeSlot`, `CubeIntent.setScopeSlot`/`showScope` (the Store's keys wrap them as `withParentSlot`/`showInParent`) |
 | **Journal** | The record of every *prop* a *navigation* changed. If the navigation fails, the journal puts the props back exactly. | `PropJournal` |
 | **After the commit** | Work that a *navigation* starts outside its *props* (a timer, a subscription). It runs only if the navigation is accepted. | `app.afterCommit(...)` |
+| **Sort terms** | A list's order by its fields, each ascending or descending, in the address, an event and an action's parameter alike: `petCount:desc,name`. | `SortTerm`, `setSortParameter`, `sortList(...)` |
+| **Page** | A list's page, counted from 1; the first is left out of the address. | `setPageParameter`, `getParameterAsPage`, `PageCount` |
 | **History entry** | One step of the browser's Back. An address may take the current entry's place, or the place of the entries back to where a *place* began. | `flipReplacing()`, `replaceHistoryEntry()`, `flipReplacing(place)` |
 
 ## The server
@@ -53,7 +57,11 @@ Every concept of the framework has one name ([ADR 0063](../../../docs/adr/0063-o
 | **Action** | One thing a screen asks of the server: an immutable class, named by its subject and a verb. | `ApiAction<Outcome>`, `ProductQuery` |
 | **Contract** | What an *action* is on the wire: its method, route, parameters, body, answer and errors. The route table, the checks at start and the OpenAPI document all read it. | `ActionContract`, `CONTRACT` |
 | **Outcome** | What an *action* answers: the body first, then the timing. | the nested record `Outcome` |
-| **Implementation** | The server code of an *action*. It decides who may take the action for this use. | `ApiImpl`, `XxxImpl` |
+| **Implementation** | The server code of an *action*, made for each call from its *context*. It decides who may take the action for this use. | `ApiCall`, `XxxImpl`; `ApiImpl` for one with nothing per call |
+| **Aux class** | Code several *implementations* of a subject share, one role each: rows, fields read, filters, lookups, a rule. | `AuxProductRows` |
+| **Codec** | How a record travels as JSON. It is generated from the record's components at compile time, with no reflection. | `@JsonRecord`, `@JsonField`, `JsonCodec` |
+| **Criteria** | What a repository's query receives, a `Criterion` per field, set by its `withXxx`. Criteria stay on the server. | `XxxCriteria`, `Criterion`, `Criteria.with` |
+| **Projection** | The fields a read brings, marked on an empty entity. | `ProjectionValues.PV` (`withId(PV.i64)`) |
 | **Context** | What an *implementation* knows about the request: the user, the client's address, language, time zone and clock. | `ApiContext` |
 | **Runner** | What runs an *action* for an *application*: in the server's process, or over REST. | `ActionRunner`, `LocalActionRunner`, `HttpActionRunner` |
 | **Registry** | Every *implementation*, checked at start against the *actions* the application declares. | `ApiRegistry`, `requireExactly` |
@@ -69,12 +77,12 @@ Every concept of the framework has one name ([ADR 0063](../../../docs/adr/0063-o
 |---|---|---|
 | **Host** | What an *application* asks of its client: storage, the history, files, the work off the *turn*. Each host installs one. | `ClientHost`, `useHost(...)` |
 | **Remote host** | The server side of a remote client. It sends each *scope* over a WebSocket and runs the client's *events*. | `RemoteDispatcher`, `RemoteHosting`, `RemoteViewImpl` |
-| **Shell** | A remote client: React, Solid, Flutter, TeaVM, Codename One. It draws the *scopes* it gets and sends *events* back. | `remote.shell.*` |
+| **Shell** | A remote client: React, Flutter, TeaVM, SWT, Codename One. It draws the *scopes* it gets and sends *events* back. | `remote.shell.*` |
 | **Bridge** | The library a *shell* is built on. It speaks the protocol, ciphers values and keeps the views. | `remote.bridge.*` |
 | **Local host** | A host where the *presenters* and their *views* share one process, such as Vaadin, SWT or teavm.web. | `view.vaadin`, `view.swt`, `view.teavm` |
 | **Chosen file** | A file the user picked, as the client describes it. The presenter reads it, up to a limit it sets, inside a *delivery*. | `ChosenFile`, `app.clientFile(file, limit)` |
 | **Download** | A file the presenter offers. It goes out as an address signed for the session. | `Download.of(...)`, `downloadProp()` |
-| **Client locale** | The language and time zone the client tells. The *application*'s clock runs in that zone. | `ClientLocale`, `clientLocale()`, `clock()` |
+| **Client locale** | The language and time zone the client tells. The *application*'s clock runs in that zone, and so do the *actions* it runs in its process. | `ClientLocale`, `clientLocale()`, `clock()` |
 | **Test host** | The host an application under test installs. It holds the calls made off the *turn* until the test runs them, and records the history. | `TestHost`, `TestViews`, `TestDialogs` |
 
 ## Generated code
@@ -83,4 +91,5 @@ Every concept of the framework has one name ([ADR 0063](../../../docs/adr/0063-o
 |---|---|---|
 | **Message** | A text key and its arguments. The presenter puts a message in a *scope*, and the view translates it. | `Message`, `Messages.xxx(...)` |
 | **Design token** | A named color, spacing, radius or type style, generated for every technology. | `tokens.json` |
+| **ISO text** | How a day, a moment and a time travel: one ISO text each, the seconds always written, typed in every client. | `IsoText`, `IsoDate`/`IsoDateTime`/`IsoTime` |
 | **Guard test** | A test that fails when a generated file is stale, missing or left over. | `GeneratedFiles.assertFresh()` |

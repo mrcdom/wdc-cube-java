@@ -34,7 +34,7 @@ graph TD
     scripts --> utils["utils/ — Utilities"]
     utils --> OtherUtils["DateUtils.ts, NumberUtils.ts, EndpointUtils.ts"]
     utils --> I18nUtils["I18n.ts, DatePattern.ts<br/><small>Texts and dates in the user's language</small>"]
-    scripts --> generated["generated/messages.ts<br/><small>The UI text catalog (GenerateMessages)</small>"]
+    scripts --> generated["generated/<br/><small>messages.ts (keys, formatter, en-US), messages.pt-BR.ts (loaded by loadLanguage before the first drawing, LANGUAGE_LOADED), contract/ (GenerateViewContract)</small>"]
 
     scripts --> views["views/ — Components (each with its *-sel.ts and .scss)"]
     views --> RootView["RootView.tsx<br/><small>Auth container; the dialog over the content</small>"]
@@ -78,7 +78,7 @@ To add a class: write the rule in the module's sheet, nested in its block, and i
 1. **Bootstrap** (`index.tsx`): Calls `bridge.configure("~rr:")`, registers each view under its emitter (`bridge.register(LoginEmitter, LoginView)`) and renders `bridge.createBrowserView()` inside the Spectrum `<Theme>`
 2. **Connection** (`BrowserView`): On mount, calls `bridge.onStart()`, which opens the WebSocket
 3. **Receiving scopes**: The backend sends serialized scopes over WebSocket → `applyScopes()` updates the `ViewBinding`s → React re-renders
-4. **Sending events**: User actions call the sender the contract generates for the event, through the view's emitter (`this.send.onEnter(userName, password)`, the `LoginEmitter` from `generated/contract/presenter/open/login/LoginScope.ts`, bound to the view), which sets the form data and calls `bridge.submit(vsid, eventId)`, sending the event to the corresponding presenter on the backend over WebSocket
+4. **Sending events**: User actions call the sender the contract generates for the event, through the view's emitter (`this.send.onEnter(userName, password)`, the `LoginEmitter` from `generated/contract/presenter/open/login/LoginScope.ts`, bound to the view), which sets the form data and calls `bridge.submit(vsid, eventId)`, sending the event to the corresponding presenter on the backend over WebSocket; while the connection is down the bridge refuses it, and nothing the user did then runs later (ADR 0121)
 
 ### View Pattern
 

@@ -7,7 +7,7 @@ Shared library for the TeaVM frontends of the **WeDoCode Store** application. It
 Hold everything about *drawing* a Scope, independently of where the Scope comes from. Each shared view (`XxxSharedView extends SharedVDomView`) receives the presentation Scope through a `Supplier` and reports interactions through plain callbacks; it knows neither presenters nor the remote protocol. Two modules use it:
 
 - **`teavm.web`** — the client-side SPA: its views (`AbstractVDomView<XxxScope>`) hand the in-memory Scope to the shared view and wrap each callback in `safeAction(...)`.
-- **`remote.shell.teavm`** — the thin client: its views (`AbstractRemoteView`) adapt the JSON scope received from the host (`ViewBinding`) into a Scope instance and turn each callback into `setFormField` + `submit`.
+- **`remote.shell.teavm`** — the thin client: its views (`AbstractRemoteView`) adapt the JSON scope received from the host (`ViewBinding`) into a Scope instance and turn each callback into a call of the sender the view contract generates for the event (`HomeScopeContract.HomeEmitter`), which sets the form data and submits the code.
 
 ## Package Structure
 
