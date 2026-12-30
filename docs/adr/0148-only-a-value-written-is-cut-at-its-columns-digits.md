@@ -1,7 +1,7 @@
 # 0148. Only a value written is cut at its column's digits
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0145](0145-a-moment-is-cut-at-what-its-column-keeps.md)
+- **Status:** Accepted; amends [0145](0145-a-moment-is-cut-at-what-its-column-keeps.md); amended by [0149](0149-an-insert-writes-the-fields-it-carries.md)
 
 ## Context
 

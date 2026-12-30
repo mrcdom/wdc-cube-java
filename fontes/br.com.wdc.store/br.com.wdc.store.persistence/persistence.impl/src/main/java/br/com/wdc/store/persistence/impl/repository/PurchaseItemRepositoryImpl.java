@@ -22,6 +22,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
+import br.com.wdc.framework.jooq.NewColumns;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository;
@@ -120,8 +121,8 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
     // :: PurchaseItemRepository implementation
 
     @Override
-    public boolean insert(PurchaseItem item) {
-        return insertRow(dsl(), item);
+    public boolean insert(PurchaseItem item, PurchaseItem projection) {
+        return insertRow(dsl(), item, projection);
     }
 
     /**
@@ -139,32 +140,24 @@ public class PurchaseItemRepositoryImpl extends BaseRepositoryImpl  implements P
      * keeps the row. In a transaction the failure rolls it back.
      * </p>
      */
-    static boolean insertRow(DSLContext dsl, PurchaseItem item) {
+    static boolean insertRow(DSLContext dsl, PurchaseItem item, PurchaseItem projection) {
         decimal(item.price()); // not used, but a price no column holds is refused as everywhere else
         if (item.id() == null) {
             item.withId(dsl.nextval(SQ_PURCHASEITEM));
         }
-
-        var step = dsl.insertInto(EN_PURCHASEITEM)
-                .set(EN_PURCHASEITEM.ID, item.id());
-
-        if (item.purchase() != null && item.purchase().id() != null) {
-            step.set(EN_PURCHASEITEM.PURCHASEID, item.purchase().id());
-        }
         if (item.product() == null || item.product().id() == null) {
             throw new InvalidRequestException("purchase item without the product");
         }
-        step.set(EN_PURCHASEITEM.PRODUCTID, item.product().id());
-        if (item.amount() != null) {
-            requireAtLeastOne(item.amount());
-            step.set(EN_PURCHASEITEM.AMOUNT, item.amount());
-        }
-        var price = priceOf(item);
-        if (price != null) {
-            step.set(EN_PURCHASEITEM.PRICE, price);
-        }
 
-        var inserted = step.returning(EN_PURCHASEITEM.PRICE)
+        // the product, and its price, are what the item is: written whatever the projection says
+        var inserted = NewColumns.of(dsl, EN_PURCHASEITEM, item, projection)
+                .put(EN_PURCHASEITEM.ID, item.id())
+                .set(PurchaseItem::purchaseId, EN_PURCHASEITEM.PURCHASEID)
+                .put(EN_PURCHASEITEM.PRODUCTID, item.product().id())
+                .set(PurchaseItem::amount, EN_PURCHASEITEM.AMOUNT, PurchaseItemRepositoryImpl::requireAtLeastOne)
+                .putExpression(EN_PURCHASEITEM.PRICE, priceOf(item))
+                .insert()
+                .returning(EN_PURCHASEITEM.PRICE)
                 .fetchOne();
         if (inserted == null) {
             return false;

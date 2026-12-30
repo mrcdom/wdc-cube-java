@@ -92,11 +92,11 @@ graph TD
 2. ProductRepositoryImpl.insert():
    - Gets the DSLContext via dsl() (StoreDSLContext.BEAN.get())
    - Generates the ID via sequence (dsl.nextval(SQ_PRODUCT)) if needed
-   - Builds the INSERT with dsl.insertInto(EN_PRODUCT).set(...) for non-null fields only
-   - Executes directly via jOOQ
+   - Lists its columns through NewColumns: the fields the projection marks (none: every field) that have a value
+   - Runs the INSERT, with RETURNING for the price as the column keeps it
 ```
 
-`update(newBean, oldBean, projection)` writes, through `ChangedColumns` (`framework-jooq`, ADR 0133), only the fields the projection marks whose value differs from `oldBean`, and sends no UPDATE when none did; `delete` refuses criteria without the key. `PurchaseRepositoryImpl.fetchAndCount` answers a page and its total in one statement, over `QUERY.fetchAndCount` (ADR 0111).
+`insert(bean, projection)` writes, through `NewColumns` (ADR 0149), the fields the projection marks (none: every field) that have a value, and leaves the others to their columns' defaults; `update(newBean, oldBean, projection)` writes, through `ChangedColumns` (`framework-jooq`, ADR 0133), only the fields the projection marks whose value differs from `oldBean`, and sends no UPDATE when none did; `delete` refuses criteria without the key. `PurchaseRepositoryImpl.fetchAndCount` answers a page and its total in one statement, over `QUERY.fetchAndCount` (ADR 0111).
 
 ### Transactions
 
@@ -254,9 +254,9 @@ enUser.NAME  // TableField<Record, String>
 
 ```java
 // Insert with image
-dsl.insertInto(EN_PRODUCT)
-        .set(EN_PRODUCT.ID, product.id())
-        .set(EN_PRODUCT.IMAGE, product.image())  // byte[] directly via jOOQ
+NewColumns.of(dsl, EN_PRODUCT, product, projection)
+        .put(EN_PRODUCT.ID, product.id())
+        .set(Product::image, EN_PRODUCT.IMAGE, ProductRepositoryImpl::imageOrNull)  // byte[] directly via jOOQ
         .execute();
 
 // Standalone image update

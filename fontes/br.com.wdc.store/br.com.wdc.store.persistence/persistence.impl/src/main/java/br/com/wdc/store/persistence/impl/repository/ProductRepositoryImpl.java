@@ -20,6 +20,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
+import br.com.wdc.framework.jooq.NewColumns;
 import br.com.wdc.framework.persistence.transaction.TransactionScope;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.product.Product;
@@ -88,35 +89,27 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
     // :: ProductRepository implementation
 
     @Override
-    public boolean insert(Product product) {
-        var price = decimal(product.price());
+    public boolean insert(Product product, Product projection) {
         var dsl = dsl();
 
         if (product.id() == null) {
             product.withId(dsl.nextval(SQ_PRODUCT));
         }
-
-        var step = dsl.insertInto(EN_PRODUCT)
-                .set(EN_PRODUCT.ID, product.id());
-
-        if (product.name() != null) {
-            step.set(EN_PRODUCT.NAME, product.name());
-        }
-        if (price != null) {
-            step.set(EN_PRODUCT.PRICE, price);
-        }
         if (product.description() != null) {
             // the bean keeps what is recorded
             product.withDescription(ProductDescriptions.sanitized(product.description()));
-            step.set(EN_PRODUCT.DESCRIPTION, product.description());
-        }
-        if (imageOrNull(product.image()) != null) {
-            step.set(EN_PRODUCT.IMAGE, product.image());
         }
 
         // the price as the column keeps it (2.675 is recorded as 2.68), so the bean holds what a fetch would read; like
         // every write, in a transaction (see PurchaseItemRepositoryImpl.insertRow on RETURNING in H2)
-        var inserted = step.returning(EN_PRODUCT.PRICE)
+        var inserted = NewColumns.of(dsl, EN_PRODUCT, product, projection)
+                .put(EN_PRODUCT.ID, product.id())
+                .set(Product::name, EN_PRODUCT.NAME)
+                .set(Product::price, EN_PRODUCT.PRICE, BaseRepositoryImpl::decimal)
+                .set(Product::description, EN_PRODUCT.DESCRIPTION)
+                .set(Product::image, EN_PRODUCT.IMAGE, ProductRepositoryImpl::imageOrNull)
+                .insert()
+                .returning(EN_PRODUCT.PRICE)
                 .fetchOne();
         if (inserted == null) {
             return false;

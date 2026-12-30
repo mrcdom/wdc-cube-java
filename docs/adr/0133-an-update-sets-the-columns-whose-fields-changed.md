@@ -1,7 +1,7 @@
 # 0133. An update sets the columns whose fields changed, in a list with no condition per column
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; amended by [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md) (`putExpression`; a conversion gets the `null` too)
+- **Status:** Accepted; amended by [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md) (`putExpression`; a conversion gets the `null` too) and [0149](0149-an-insert-writes-the-fields-it-carries.md) (`NewColumns`, its counterpart for an insert)
 
 ## Context
 

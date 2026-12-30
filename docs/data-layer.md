@@ -432,7 +432,7 @@ Every row that names another refers to it: a purchase to its user, an item to it
 Every statement of the store's `DSLContext` goes through `DataGuardListener` (`framework.jooq`), whoever runs it — an action's implementation or a service of the server:
 
 - a value no column can hold is refused before the statement runs (`InvalidRequestException`): text with half of a surrogate pair — H2 stores it and then fails to read the row back, so every listing of the table would fail with it —, a NaN or infinite number, and a day or a moment outside the years 1 to 9999;
-- a moment or a time of day is cut at the microsecond, never rounded: `23:59:59.9999999` would be `24:00:00`, and the last moment of the year 9999 a year no reader parses. A value written is cut further, at the fractional digits its column declares (`TIMESTAMP(0)`: the second; `TIME(3)`: the millisecond), by what writes it: `ChangedColumns`, and a statement written by hand through `DataGuardListener.cut(value, column)` (`insertInto(EN_VISIT).set(EN_VISIT.AT, cut(at, EN_VISIT.AT))`); rounded, `23:59:59.7` in a `TIMESTAMP(0)` would be the next day. A value compared is not cut at the column's digits: the database compares it whole, so `AT >= 10:00:00.5` does not find `10:00:00`;
+- a moment or a time of day is cut at the microsecond, never rounded: `23:59:59.9999999` would be `24:00:00`, and the last moment of the year 9999 a year no reader parses. A value written is cut further, at the fractional digits its column declares (`TIMESTAMP(0)`: the second; `TIME(3)`: the millisecond), by what writes it: `ChangedColumns`, `NewColumns`, and a statement written by hand through `DataGuardListener.cut(value, column)` (`insertInto(EN_VISIT).set(EN_VISIT.AT, cut(at, EN_VISIT.AT))`); rounded, `23:59:59.7` in a `TIMESTAMP(0)` would be the next day. A value compared is not cut at the column's digits: the database compares it whole, so `AT >= 10:00:00.5` does not find `10:00:00`;
 - a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a value, a value already taken) becomes a `ConstraintViolationException`: the request is wrong, not the server.
 
 A day and a wall-clock time are bound as they are, with no zone: jOOQ's own binding passes them through the JVM's zone and calendar, so `2026-03-29T02:30` in Berlin would be written as an hour later, and a day before 1582 as another. `GenerateJooqSchema` gives every `DATE` and `TIMESTAMP` column the types of `Zoneless` (`framework.jooq`), and a field made by hand takes `Zoneless.DAY` or `Zoneless.WALL_CLOCK` ([ADR 0142](adr/0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md)).
@@ -593,6 +593,24 @@ if (updated && (loginChanged || passwordChanged || rolesChanged)) {
 ```
 
 A getter may derive its value (a related entity's id), a conversion runs only for a column that is set and gets a `null` too (it may give a required column its value for none), and each `set` answers whether it set its column, for what the update does after it; `changed(getter)` asks the same of a field no column holds, and `put(column, value)` (`putExpression(column, field)` for an expression) sets one for a rule that reads more than one field (`PurchaseItemRepositoryImpl`: the price, recomputed when the product or the price changes).
+
+### Inserts — The Fields It Carries
+
+An `insert(bean, projection)` writes a field when the projection marks it and the bean gives it a value; `insert(bean)` has no projection, and writes every field with a value. A field left out leaves its column to its default. `NewColumns` makes that a list, one call per column in a chain ([ADR 0149](adr/0149-an-insert-writes-the-fields-it-carries.md)):
+
+```java
+var inserted = NewColumns.of(dsl, EN_PRODUCT, product, projection)
+        .put(EN_PRODUCT.ID, product.id())                                     // the key: the repository's own
+        .set(Product::name, EN_PRODUCT.NAME)
+        .set(Product::price, EN_PRODUCT.PRICE, BaseRepositoryImpl::decimal)    // converted only when it goes in
+        .set(Product::description, EN_PRODUCT.DESCRIPTION)
+        .set(Product::image, EN_PRODUCT.IMAGE, ProductRepositoryImpl::imageOrNull)
+        .insert()
+        .returning(EN_PRODUCT.PRICE)
+        .fetchOne();
+```
+
+A getter may derive its value, and is applied to the projection too (`Purchase::userId`). A conversion that gives `null` leaves the column out. `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
 
 ---
 

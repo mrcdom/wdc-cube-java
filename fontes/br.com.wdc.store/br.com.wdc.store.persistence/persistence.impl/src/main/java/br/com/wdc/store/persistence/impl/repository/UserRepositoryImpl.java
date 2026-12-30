@@ -29,6 +29,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
+import br.com.wdc.framework.jooq.NewColumns;
 import br.com.wdc.framework.domain.security.LoginKey;
 import br.com.wdc.store.domain.user.User;
 import br.com.wdc.store.domain.user.UserCriteria;
@@ -95,33 +96,20 @@ public class UserRepositoryImpl extends BaseRepositoryImpl  implements UserRepos
     // :: UserRepository implementation
 
     @Override
-    public boolean insert(User user) {
-        requireVerifier(user.password());
-        requireLoginThatSignsIn(user.userName());
+    public boolean insert(User user, User projection) {
         var dsl = dsl();
 
         if (user.id() == null) {
             user.withId(dsl.nextval(SQ_USER));
         }
 
-        var step = dsl.insertInto(EN_USER)
-                .set(EN_USER.ID, user.id());
-
-        if (user.userName() != null) {
-            step.set(EN_USER.USERNAME, user.userName());
-            step.set(EN_USER.USERNAME_KEY, LoginKey.of(user.userName()));
-        }
-        if (user.password() != null) {
-            step.set(EN_USER.PASSWORD, user.password());
-        }
-        if (user.name() != null) {
-            step.set(EN_USER.NAME, user.name());
-        }
-        if (user.roles() != null) {
-            step.set(EN_USER.ROLES, user.roles());
-        }
-
-        return step.execute() > 0;
+        return NewColumns.of(dsl, EN_USER, user, projection)
+                .put(EN_USER.ID, user.id())
+                .setAll(User::userName, UserRepositoryImpl::loginColumns)
+                .set(User::password, EN_USER.PASSWORD, UserRepositoryImpl::requireVerifier)
+                .set(User::name, EN_USER.NAME)
+                .set(User::roles, EN_USER.ROLES)
+                .execute() > 0;
     }
 
     /**
