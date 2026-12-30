@@ -314,11 +314,33 @@ public class RemoteApplicationSupport {
     }
 
     /**
+     * Lets go of the application once, whatever comes to it first (a close, the expiry, its client gone elsewhere): no
+     * socket attaches to the session from now on, its browser presenter is released, then {@code releaseApp} releases
+     * the application itself (its presenters), and the session leaves the registry. The application's
+     * {@code release()} calls it: {@code this.support.release(super::release)}.
+     */
+    public void release(Runnable releaseApp) {
+        if (!this.releaseSession()) {
+            return;
+        }
+        try {
+            releaseApp.run();
+        } catch (RuntimeException caught) {
+            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(this.id), caught);
+        } finally {
+            if (this.host.getCubeApp() instanceof RemoteApplication app) {
+                this.host.getRegistry()
+                        .remove(this.id, app);
+            }
+        }
+    }
+
+    /**
      * Lets go of the session: no socket attaches to it from now on, and its browser presenter is released — once.
      *
      * @return {@code true} the first time; {@code false} when it was released already, and the caller has nothing to do
      */
-    public boolean release() {
+    private boolean releaseSession() {
         synchronized (this.wsSessionLock) {
             this.released = true;
         }

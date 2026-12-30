@@ -41,7 +41,7 @@ cleanUp.push(() -> {
 });
 
 StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler, events, cleanUp); // the hourly eviction
-RemoteHostBootstrap.start(scheduler, cleanUp);                                       // the flush and the expiry
+remoteHost.start(scheduler, cleanUp);                                                // the flush and the expiry
 ```
 
 The remote session registry (below), the notices to every remote view (`RemoteHosting.forEachApplication`), the authentication service's hourly eviction of expired sessions and challenges, and the presenters' delayed work (e.g. `CartPresenter` clearing an error message after 3 seconds) all run on it. The framework parts receive it: a registry or an authentication service without one does not start.

@@ -42,7 +42,6 @@ public class RemoteHostingTest {
 
     static final class HostedApp extends CubeApplication implements RemoteApplication {
 
-        private final RemoteHosting<HostedApp> hosting;
         private final RemoteApplicationSupport support;
         int releases;
         /** What its release throws, when it fails. */
@@ -50,7 +49,6 @@ public class RemoteHostingTest {
 
         HostedApp(String id, RemoteHosting<HostedApp> hosting) {
             super(List.of(ROOT));
-            this.hosting = hosting;
             this.support = hosting.attach(this, id);
             this.useHost(this.support.clientHost());
         }
@@ -72,7 +70,7 @@ public class RemoteHostingTest {
 
         @Override
         public void release() {
-            this.hosting.release(this, () -> {
+            this.support.release(() -> {
                 this.releases++;
                 super.release();
             });
@@ -83,11 +81,7 @@ public class RemoteHostingTest {
     }
 
     private static RemoteHosting<HostedApp> hosting(RemoteAppSecurity security) {
-        var holder = new Object() {
-            RemoteHosting<HostedApp> hosting;
-        };
-        holder.hosting = new RemoteHosting<>(security, id -> new HostedApp(id, holder.hosting));
-        return holder.hosting;
+        return new RemoteHosting<>(security, (hosting, id) -> new HostedApp(id, hosting));
     }
 
     /** Runs a command at once, on the caller's thread; schedules nothing else. */

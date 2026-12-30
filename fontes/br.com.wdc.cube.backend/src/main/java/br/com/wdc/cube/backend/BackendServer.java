@@ -107,7 +107,9 @@ public class BackendServer {
     private final int port;
     private final boolean devMode;
     private final CorsSettings corsSettings;
-    private final BusinessContext businessContext = new BusinessContext();
+    /** The remote views' host of this server. */
+    private final RemoteHostBootstrap remoteHost = new RemoteHostBootstrap();
+    private final BusinessContext businessContext = new BusinessContext(remoteHost);
     private final Observability observability;
     /**
      * The proxies in front whose {@code X-Real-IP} names the client ({@code server.trustedProxies}: addresses and CIDR
@@ -128,7 +130,7 @@ public class BackendServer {
         var config = StoreConfig.getConfig();
         this.trustedProxies = new TrustedProxies(config == null ? List.of() : config.getList("server.trustedProxies"));
         this.observability = new Observability(config == null ? null : config.get("management.token"),
-                businessContext::dataSource, RemoteHostBootstrap::registry,
+                businessContext::dataSource, remoteHost::registry,
                 businessContext::cluster);
     }
 
@@ -215,7 +217,7 @@ public class BackendServer {
         // Remote host: WebSocket dispatcher + session cookies. Before the API: its session id route is under /api, and
         // the web server takes the first route that matches, where the API answers every path no action has
         // a page of another site opens a socket only from an origin CORS allows
-        RemoteHostBootstrap.configure(config, trustedProxies,
+        remoteHost.configure(config, trustedProxies,
                 origin -> corsSettings.allowAll() || Cors.allows(origin, corsSettings.allowedHosts()));
 
         // The store's actions over REST (teavm.web, any other client)

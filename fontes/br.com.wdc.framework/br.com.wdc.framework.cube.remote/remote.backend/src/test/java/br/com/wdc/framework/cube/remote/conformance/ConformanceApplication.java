@@ -267,23 +267,18 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     static final CubePlace DIALOG = RECORD.child("dialog", LeafPresenter::new);
     static final CubePlace OTHER = PLACE.child("other", LeafPresenter::new);
 
-    private final RemoteHosting<ConformanceApplication> hosting;
     private final RemoteApplicationSupport support;
 
     private ConformanceApplication(String id, RemoteHosting<ConformanceApplication> hosting) {
         super(List.of(PLACE, RECORD, DIALOG, OTHER));
-        this.hosting = hosting;
         this.support = hosting.attach(this, id);
         this.useHost(this.support.clientHost());
     }
 
     /** The registry's factory: the session made from its first message, as the protocol says. */
     public static RemoteApplicationRegistry<ConformanceApplication> registry(RemoteAppSecurity security) {
-        var holder = new Object() {
-            RemoteHosting<ConformanceApplication> hosting;
-        };
-        holder.hosting = new RemoteHosting<>(security, id -> new ConformanceApplication(id, holder.hosting));
-        return holder.hosting.registry();
+        return new RemoteHosting<ConformanceApplication>(security, (hosting, id) -> new ConformanceApplication(id, hosting))
+                .registry();
     }
 
     /** Runs each time the presenters' computed state is committed, before it: for the tests. */
@@ -323,6 +318,6 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
     @Override
     public void release() {
-        this.hosting.release(this, super::release);
+        this.support.release(super::release);
     }
 }

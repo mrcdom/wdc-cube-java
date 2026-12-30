@@ -389,7 +389,7 @@ The client's address counts for the sign-in's limit per address. Behind a proxy,
 this.trustedProxies = new TrustedProxies(config == null ? List.of() : config.getList("server.trustedProxies"));
 // ...
 ClientAddress.install(config, trustedProxies);              // what ctx.ip() answers, for the REST
-RemoteHostBootstrap.configure(config, trustedProxies);      // and for the remote views' sockets
+remoteHost.configure(config, trustedProxies, allowedOrigins); // and for the remote views' sockets
 ```
 
 Rules:
@@ -407,23 +407,19 @@ This section shows how presenters run on the server for a client that only draws
 
 ### The application installs its host
 
-A remote application extends the application's own class and implements `RemoteApplication` ([ADR 0106](../../../docs/adr/0106-a-remote-application-installs-its-host.md)). Its constructor gets the hosting that makes it, attaches itself to it and installs the support's `ClientHost`; what is left is its own. Nothing is static: two hostings in one process (the instances of a cluster's test) stay apart.
+A remote application extends the application's own class and implements `RemoteApplication` ([ADR 0106](../../../docs/adr/0106-a-remote-application-installs-its-host.md)). The hosting hands itself to the factory that makes each session's application ([ADR 0146](../../../docs/adr/0146-a-hosting-hands-itself-to-the-applications-it-makes.md)): the constructor attaches to it and keeps only the support it gives, installs the support's `ClientHost`, and is let go of through that support; what is left is its own. Nothing is static: whoever makes the hosting keeps it, and two hostings in one process (the instances of a cluster's test) stay apart.
 
 ```java
 public class StoreApplicationImpl extends StoreApplication implements RemoteApplication {
 
     public static RemoteHosting<StoreApplicationImpl> newHosting(RemoteAppSecurity security, ActionsOf actions) {
-        var made = new AtomicReference<RemoteHosting<StoreApplicationImpl>>();
-        made.set(new RemoteHosting<>(security, id -> new StoreApplicationImpl(id, made.get(), actions)));
-        return made.get();
+        return new RemoteHosting<>(security, (hosting, id) -> new StoreApplicationImpl(id, hosting, actions));
     }
 
-    private final RemoteHosting<StoreApplicationImpl> hosting;
     private final RemoteApplicationSupport support;
 
     public StoreApplicationImpl(String id, RemoteHosting<StoreApplicationImpl> hosting, ActionsOf actions) {
         super(actions);
-        this.hosting = hosting;
         this.support = hosting.attach(this, id);
         this.useHost(this.support.clientHost());
     }
@@ -441,15 +437,15 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
     @Override
     public void release() {
-        this.hosting.release(this, super::release);
+        this.support.release(super::release);
     }
 }
 ```
 
 | Piece | Does |
 |---|---|
-| `RemoteHosting<A>` | the registry of sessions, the making of one per new session id, its release once, and `forEachApplication` |
-| `RemoteApplicationSupport` | one session: its connection, its views, its storage, its files, its key |
+| `RemoteHosting<A>` | the registry of sessions, the making of one per new session id (its factory gets the hosting and the id), and `forEachApplication` |
+| `RemoteApplicationSupport` | one session: its connection, its views, its storage, its files, its key; `release(releaseApp)` lets it go once and takes it out of the registry |
 | `clientHost()` | the cube's client hooks for that session (`ClientHost`): loads on virtual threads, the client's files and ciphered values over the socket, the browser's storage, the signed address, the socket's address |
 | `useHost(host)` | installs the hooks, once, in the constructor |
 | `keepsSessionWithoutConnection()` | `false`: a closed socket leaves a short grace (`GRACE_AFTER_DROP`), then the session goes; `true`: it waits for the client until it expires |
@@ -458,10 +454,10 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 ### Configuring and starting the host
 
-`RemoteHostModule` (`remote.backend.javalin`) registers the routes: the WebSocket dispatcher, the session init, the headers of each `index.html` and the downloads. The routes are added while Javalin is configured; the background work starts once the server is built:
+`RemoteHostModule` (`remote.backend.javalin`) registers the routes: the WebSocket dispatcher, the session init, the headers of each `index.html` and the downloads. The routes are added while Javalin is configured; the background work starts once the server is built. The Store's `RemoteHostBootstrap` is an instance the backend makes and keeps (`BackendServer` holds it and hands it to its `BusinessContext`), with the hosting and the module in its fields:
 
 ```java
-public static void configure(JavalinConfig config, TrustedProxies proxies, Predicate<String> allowedOrigins) {
+public void configure(JavalinConfig config, TrustedProxies proxies, Predicate<String> allowedOrigins) {
     var appConfig = StoreConfig.getConfig();
     // the key that signs session ids and addresses: derived from the JWT secret, the same on every instance
     var security = RemoteAppSecurity.withKey(RemoteSigningKey.from(StoreConfig.getJwtSecret()));
@@ -470,14 +466,16 @@ public static void configure(JavalinConfig config, TrustedProxies proxies, Predi
             .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
                     appConfig.getInt("server.sessionInitsPerMinute", 60));
     var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getFrontendDir(), "remote.");
-    module = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths)
+    var routes = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths)
             .withAllowedOrigins(allowedOrigins)          // besides the page's own host
             .withTlsRequired(appConfig.getBoolean("server.requireTls", false));
-    module.configure(config);
+    routes.configure(config);
+    this.hosting = hosting;
+    this.module = routes;
 }
 
-public static void start(ScheduledExecutor scheduler, Defer cleanUp) {
-    module.start(scheduler, cleanUp);       // the flush loop and the expiry checker
+public void start(ScheduledExecutor scheduler, Defer cleanUp) {
+    this.module.start(scheduler, cleanUp);  // the flush loop and the expiry checker
 }
 ```
 
@@ -498,8 +496,8 @@ Before every upgrade the module also checks the `Origin` header: one that names 
 A notice for every live session (a user whose sessions ended) goes through `forEachApplication`, each on the registry's scheduler, and runs inside the session as an action:
 
 ```java
-public static void signOutUser(long userId) {
-    var current = hosting;          // the one configure made
+public void signOutUser(long userId) {
+    var current = this.hosting;     // the one configure made
     if (current != null) {
         current.forEachApplication(app -> app.signOutUser(userId));
     }
@@ -509,7 +507,8 @@ public static void signOutUser(long userId) {
 Rules:
 
 - The constructor calls `attach`, then `useHost`; nothing else of the remote side goes in the application.
-- `release()` goes through `hosting.release(this, super::release)`, so a session is let go once.
+- The application keeps only its support, and `release()` goes through `this.support.release(super::release)`, so a session is let go once.
+- Whoever makes the hosting keeps it in an instance; the listeners of the users' sessions are bound to that instance (`auth.onUserSessionsEnded(remoteHost::signOutUser)`).
 - The host's module starts on the server's scheduler; without it, the start fails.
 - The signing key derives from a secret every instance shares, under a label the application keeps fixed.
 

@@ -1,7 +1,5 @@
 package br.com.wdc.store.view.remote.host;
 
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
 import br.com.wdc.framework.cube.remote.RemoteApplication;
@@ -28,18 +26,14 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 	/** {@link #newHosting(RemoteAppSecurity)}, with what runs the actions of each remote view's session. */
 	public static RemoteHosting<StoreApplicationImpl> newHosting(RemoteAppSecurity security, ActionsOf actions) {
-		var made = new AtomicReference<RemoteHosting<StoreApplicationImpl>>();
-		made.set(new RemoteHosting<>(security, id -> new StoreApplicationImpl(id, made.get(), actions)));
-		return made.get();
+		return new RemoteHosting<>(security, (hosting, id) -> new StoreApplicationImpl(id, hosting, actions));
 	}
 
-	private final RemoteHosting<StoreApplicationImpl> hosting;
 	private final RemoteApplicationSupport support;
 
 	/** A remote view's session in {@code hosting}, whose presenters run the store's actions through {@code actions}. */
 	public StoreApplicationImpl(String id, RemoteHosting<StoreApplicationImpl> hosting, ActionsOf actions) {
 		super(actions);
-		this.hosting = Objects.requireNonNull(hosting, "hosting");
 		this.support = hosting.attach(this, id);
 		this.useHost(this.support.clientHost());
 	}
@@ -64,7 +58,7 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 	/** Once, whatever comes to it first: the presenters, the session with them, then the registry. */
 	@Override
 	public void release() {
-		this.hosting.release(this, super::release);
+		this.support.release(super::release);
 	}
 
 	// :: The user changed

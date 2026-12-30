@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.CubeApplication;
@@ -17,14 +17,15 @@ import br.com.wdc.framework.cube.CubeIntent;
  * <pre>
  * public class PetShopRemoteApplication extends PetShopApplication implements RemoteApplication {
  *
- *     static final RemoteHosting&lt;PetShopRemoteApplication&gt; HOSTING = new RemoteHosting&lt;&gt;(security,
- *             PetShopRemoteApplication::new);
+ *     static RemoteHosting&lt;PetShopRemoteApplication&gt; newHosting(RemoteAppSecurity security) {
+ *         return new RemoteHosting&lt;&gt;(security, PetShopRemoteApplication::new);
+ *     }
  *
  *     private final RemoteApplicationSupport support;
  *
- *     PetShopRemoteApplication(String id) {
+ *     PetShopRemoteApplication(RemoteHosting&lt;PetShopRemoteApplication&gt; hosting, String id) {
  *         super(PetShopApiImpls::actions);
- *         this.support = HOSTING.attach(this, id);
+ *         this.support = hosting.attach(this, id);
  *         this.useHost(this.support.clientHost());
  *     }
  *
@@ -32,9 +33,12 @@ import br.com.wdc.framework.cube.CubeIntent;
  *
  *     public boolean keepsSessionWithoutConnection() { return this.user() != null; }
  *
- *     public void release() { HOSTING.release(this, super::release); }
+ *     public void release() { this.support.release(super::release); }
  * }
  * </pre>
+ *
+ * Whoever makes the hosting keeps it, an instance of the host: nothing of it is static, so two hostings in one process
+ * stay apart.
  *
  * @param <A> the application: a {@link CubeApplication} that is a {@link RemoteApplication}
  */
@@ -43,15 +47,16 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
     private static final Log LOG = Log.getLogger(RemoteHosting.class);
 
     private final RemoteApplicationRegistry<A> registry;
-    private final Function<String, A> make;
+    private final BiFunction<RemoteHosting<A>, String, A> make;
     private volatile Consumer<A> made = app -> {
     };
 
     /**
      * @param security what signs the session ids and ciphers the connections
-     * @param make     makes the application of a new session id; its constructor calls {@link #attach}
+     * @param make     makes the application of a new session id, handed this hosting: its constructor calls
+     *                 {@link #attach}
      */
-    public RemoteHosting(RemoteAppSecurity security, Function<String, A> make) {
+    public RemoteHosting(RemoteAppSecurity security, BiFunction<RemoteHosting<A>, String, A> make) {
         this.make = Objects.requireNonNull(make, "make");
         this.registry = new RemoteApplicationRegistry<>(security, this::create);
     }
@@ -104,8 +109,9 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
 
     /**
      * The support of {@code app}, made in its constructor: it navigates through the application, and its session is in
-     * this registry. The application keeps it ({@link RemoteApplication#getRemote}) and installs
-     * {@link RemoteApplicationSupport#clientHost()}; once it is made, the hosting draws its first view.
+     * this registry. The application keeps it ({@link RemoteApplication#getRemote}), installs
+     * {@link RemoteApplicationSupport#clientHost()} and is let go of through it
+     * ({@link RemoteApplicationSupport#release(Runnable)}); once it is made, the hosting draws its first view.
      */
     public RemoteApplicationSupport attach(A app, String id) {
         var support = new RemoteApplicationSupport(id, new RemoteApplicationSupport.Host() {
@@ -133,24 +139,6 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
     }
 
     /**
-     * Lets go of {@code app} once, whatever comes to it first (a close, the expiry, its client gone elsewhere):
-     * {@code releaseApp} releases the application itself (its presenters), then the session leaves the registry.
-     */
-    public void release(A app, Runnable releaseApp) {
-        if (!app.getRemote()
-                .release()) {
-            return;
-        }
-        try {
-            releaseApp.run();
-        } catch (RuntimeException caught) {
-            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(app.getId()), caught);
-        } finally {
-            this.registry.remove(app.getId(), app);
-        }
-    }
-
-    /**
      * Runs {@code action} for each live application, each off the caller's thread, on the registry's scheduler: each
      * waits for its own action in progress. A failure is logged, and the others still run.
      *
@@ -172,7 +160,7 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
 
     /** Makes the application of a new session for a client: its first view, its life span, then the connection's request. */
     private A create(String appId, Map<String, Object> request) {
-        var app = this.make.apply(appId);
+        var app = this.make.apply(this, appId);
         try {
             app.getRemote()
                     .postConstruct(app);

@@ -1,6 +1,7 @@
 package br.com.wdc.cube.backend;
 
 import java.util.List;
+import java.util.Objects;
 
 import javax.sql.DataSource;
 
@@ -51,6 +52,14 @@ public class BusinessContext {
 
     /** The addresses of {@code cluster.peers}, connected to once the server is up ({@link #startCluster}). */
     private List<String> peers = List.of();
+
+    /** The remote views' host of the server this context belongs to. */
+    private final RemoteHostBootstrap remoteHost;
+
+    /** The context of the server whose remote views {@code remoteHost} hosts. */
+    public BusinessContext(RemoteHostBootstrap remoteHost) {
+        this.remoteHost = Objects.requireNonNull(remoteHost, "remoteHost");
+    }
 
     /** The module's DataSource, once {@link #configure} ran; {@code null} before. */
     public DataSource dataSource() {
@@ -154,10 +163,10 @@ public class BusinessContext {
      * remote views signed in as that user are signed out, if the user changed; when notices may have been missed, every
      * remote view checks its user. A remote view holds no session of the API that could be refused instead.
      */
-    private static void followUsersFromRemoteViews(Defer cleanUp) {
+    private void followUsersFromRemoteViews(Defer cleanUp) {
         if (AuthenticationService.BEAN.get() instanceof AuthenticationServiceImpl auth) {
-            var ended = auth.onUserSessionsEnded(RemoteHostBootstrap::signOutUser);
-            var missed = auth.onNoticesMissed(RemoteHostBootstrap::signOutChangedUsers);
+            var ended = auth.onUserSessionsEnded(this.remoteHost::signOutUser);
+            var missed = auth.onNoticesMissed(this.remoteHost::signOutChangedUsers);
             cleanUp.push(ended::close);
             cleanUp.push(missed::close);
         }
@@ -193,7 +202,7 @@ public class BusinessContext {
             return;
         }
         cluster.mesh().configure(config);
-        var registry = RemoteHostBootstrap.registry();
+        var registry = this.remoteHost.registry();
         if (registry != null) {
             var remoteSessions = cluster.shareRemoteSessions(registry);
             cleanUp.push(remoteSessions::remove);
@@ -201,7 +210,7 @@ public class BusinessContext {
     }
 
     public void start(Defer cleanUp) {
-        RemoteHostBootstrap.start(this.scheduler, cleanUp);
+        this.remoteHost.start(this.scheduler, cleanUp);
     }
 
     /** Connects to the other instances: once this one answers, so that each can reach its own address too. */

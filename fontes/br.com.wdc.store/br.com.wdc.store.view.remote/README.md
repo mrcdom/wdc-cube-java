@@ -99,7 +99,7 @@ Server of the remote presentation protocol — receives events from the shell, d
 | Class | Responsibility |
 |--------|------------------|
 | `StoreApplicationImpl` | Concrete `StoreApplication` + `RemoteApplication`: delegates the protocol to `RemoteApplicationSupport`, which draws every scope with a `RemoteViewImpl` found by its `CLASS_ID` |
-| `RemoteHostBootstrap` | Registers the remote routes on the backend's Javalin configuration and starts the application registry |
+| `RemoteHostBootstrap` | An instance the backend keeps: makes the hosting, registers the remote routes on the backend's Javalin configuration, starts the application registry and tells its sessions when a user's sessions ended |
 
 Generic pieces, in framework `remote.backend` (`br.com.wdc.framework.cube.remote`):
 

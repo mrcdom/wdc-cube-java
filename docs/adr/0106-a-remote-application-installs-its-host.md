@@ -1,7 +1,7 @@
 # 0106. A remote application installs its host
 
 - **Date:** 2026-12-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0146](0146-a-hosting-hands-itself-to-the-applications-it-makes.md)
 
 ## Context
 
