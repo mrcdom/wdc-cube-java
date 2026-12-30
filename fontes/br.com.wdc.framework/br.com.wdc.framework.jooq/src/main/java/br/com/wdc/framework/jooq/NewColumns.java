@@ -31,8 +31,10 @@ import org.jooq.Table;
  *
  * <p>
  * A getter may be any function of the entity, a value derived from it too (the id of a related entity): it is applied
- * to the projection and to the bean alike, as in {@link ChangedColumns}. A conversion runs only for a field that goes
- * in, and a {@code null} it gives leaves the column out too. {@link #put} and {@link #putExpression} are the
+ * to the projection and to the bean alike, as in {@link ChangedColumns}. A conversion runs for each field the projection
+ * marks (or every field, with no projection), and gets a {@code null} too, as in {@link ChangedColumns}: it may give a
+ * required column its value for none ({@code v -> Boolean.TRUE.equals(v)}); a {@code null} it gives leaves the column
+ * out, so a {@code set} with no conversion writes only a value. {@link #put} and {@link #putExpression} are the
  * repository's own (the key, a value from outside the bean): the projection does not pick them. {@link #setNull} writes
  * {@code NULL} into a column that has a default.
  *
@@ -61,22 +63,28 @@ public final class NewColumns<E> {
         return new NewColumns<>(dsl, table, bean, projection);
     }
 
-    /** Whether the field goes in: the projection marks it (or there is none), and the bean gives it a value. */
-    public boolean carries(Function<E, ?> getter) {
-        return (this.projection == null || getter.apply(this.projection) != null) && getter.apply(this.bean) != null;
+    /** Whether the projection marks the field, or there is none: a conversion of it runs, {@code null} included. */
+    public boolean marks(Function<E, ?> getter) {
+        return this.projection == null || getter.apply(this.projection) != null;
     }
 
-    /** Writes the field's value into {@code column} when the field goes in. */
+    /** Whether the field goes in as it is: the projection marks it (or there is none), and the bean gives a value. */
+    public boolean carries(Function<E, ?> getter) {
+        return marks(getter) && getter.apply(this.bean) != null;
+    }
+
+    /** Writes the field's value into {@code column} when the projection marks the field and the bean gives a value. */
     public <V> NewColumns<E> set(Function<E, V> getter, Field<V> column) {
         return set(getter, column, Function.identity());
     }
 
     /**
-     * Writes the field's value made by {@code convert} into {@code column} when the field goes in; {@code convert} runs
-     * only then, and a {@code null} it gives leaves the column out.
+     * Writes the field's value made by {@code convert} into {@code column} when the projection marks the field (or there
+     * is none); {@code convert} runs only then, and gets a {@code null} too, as in {@link ChangedColumns}; a
+     * {@code null} it gives leaves the column out.
      */
     public <V, C> NewColumns<E> set(Function<E, V> getter, Field<C> column, Function<? super V, ? extends C> convert) {
-        if (carries(getter)) {
+        if (marks(getter)) {
             put(column, convert.apply(getter.apply(this.bean)));
         }
         return this;
@@ -84,12 +92,13 @@ public final class NewColumns<E> {
 
     /**
      * Writes the columns {@code columns} makes from the field's value (a value written in more than one column) when
-     * the field goes in; a column given {@code null} is left out, and one given a {@link Field} gets the expression.
+     * the projection marks the field (or there is none); {@code columns} gets a {@code null} too, as in
+     * {@link ChangedColumns}. A column given {@code null} is left out, and one given a {@link Field} gets the expression.
      */
     @SuppressWarnings("unchecked")
     public <V> NewColumns<E> setAll(Function<E, V> getter,
             Function<? super V, ? extends Map<? extends Field<?>, ?>> columns) {
-        if (carries(getter)) {
+        if (marks(getter)) {
             columns.apply(getter.apply(this.bean))
                     .forEach((column, value) -> {
                         if (value instanceof Field<?> expression) {

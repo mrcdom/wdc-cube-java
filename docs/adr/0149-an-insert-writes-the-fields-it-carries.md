@@ -1,7 +1,7 @@
 # 0149. An insert writes the fields it carries
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0133](0133-an-update-sets-the-columns-whose-fields-changed.md) and [0148](0148-only-a-value-written-is-cut-at-its-columns-digits.md)
+- **Status:** Accepted; amends [0133](0133-an-update-sets-the-columns-whose-fields-changed.md) and [0148](0148-only-a-value-written-is-cut-at-its-columns-digits.md); amended by [0150](0150-an-inserts-conversion-gets-the-null-too.md) (a conversion gets the `null` too)
 
 ## Context
 

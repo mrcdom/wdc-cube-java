@@ -101,7 +101,7 @@ public class NewColumnsTest {
         return NewColumns.of(this.dsl, UNIT, bean, projection)
                 .put(ID, bean.id())
                 .set(Unit::name, NAME)
-                .set(Unit::city, CITY, city -> city.isBlank() ? null : city.trim())
+                .set(Unit::city, CITY, city -> city == null || city.isBlank() ? null : city.trim())
                 .set(Unit::goal, GOAL)
                 .set(NewColumnsTest::ownerIdOf, OWNER_ID);
     }
@@ -160,16 +160,33 @@ public class NewColumnsTest {
     }
 
     @Test
-    public void aConversion_runsOnlyForAFieldThatGoesIn_andANullItGivesLeavesTheColumnOut() {
-        columnsOf(full().withCity("   "), null).execute();
-        assertEquals("nowhere", row().get(CITY));
-
-        // a field without a value never reaches the conversion, which would fail on it
-        DSL.using(this.connection, this.dialect)
-                .deleteFrom(UNIT)
+    public void aConversion_getsTheNullToo_asInAnUpdate_andMayGiveTheColumnItsValueForNone() {
+        NewColumns.of(this.dsl, UNIT, full().withGoal(null), null)
+                .put(ID, 1L)
+                .set(Unit::goal, GOAL, goal -> goal == null ? 0 : goal)
                 .execute();
-        columnsOf(full().withCity(null), null).execute();
+
+        assertEquals(Integer.valueOf(0), row().get(GOAL));
+    }
+
+    @Test
+    public void aNullTheConversionGives_leavesTheColumnOut() {
+        columnsOf(full().withCity("   "), null).execute();
+
         assertEquals("nowhere", row().get(CITY));
+    }
+
+    @Test
+    public void aConversion_ofAFieldTheProjectionDoesNotMark_neverRuns() {
+        NewColumns.of(this.dsl, UNIT, full().withGoal(null), new Unit()
+                .withName(""))
+                .put(ID, 1L)
+                .set(Unit::goal, GOAL, goal -> {
+                    throw new AssertionError("not marked");
+                })
+                .execute();
+
+        assertNull(row().get(GOAL));
     }
 
     @Test
@@ -205,6 +222,21 @@ public class NewColumnsTest {
 
         assertFalse(NewColumns.of(this.dsl, UNIT, full(), new Unit())
                 .carries(Unit::name));
+        assertTrue(NewColumns.of(this.dsl, UNIT, full().withName(null), null)
+                .marks(Unit::name));
+        assertFalse(NewColumns.of(this.dsl, UNIT, full().withName(null), null)
+                .carries(Unit::name));
+    }
+
+    @Test
+    public void setAll_getsTheNullToo_forARequiredValueForNone() {
+        NewColumns.of(this.dsl, UNIT, full().withName(null), null)
+                .put(ID, 1L)
+                .setAll(Unit::name, name -> nameColumns(name == null ? "" : name))
+                .execute();
+
+        assertEquals("", row().get(NAME));
+        assertEquals("", row().get(NAME_KEY));
     }
 
     private static Map<Field<?>, Object> nameColumns(String name) {

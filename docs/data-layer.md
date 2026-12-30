@@ -602,7 +602,7 @@ An `insert(bean, projection)` writes a field when the projection marks it and th
 var inserted = NewColumns.of(dsl, EN_PRODUCT, product, projection)
         .put(EN_PRODUCT.ID, product.id())                                     // the key: the repository's own
         .set(Product::name, EN_PRODUCT.NAME)
-        .set(Product::price, EN_PRODUCT.PRICE, BaseRepositoryImpl::decimal)    // converted only when it goes in
+        .set(Product::price, EN_PRODUCT.PRICE, BaseRepositoryImpl::decimal)    // gets the null too, as in an update
         .set(Product::description, EN_PRODUCT.DESCRIPTION)
         .set(Product::image, EN_PRODUCT.IMAGE, ProductRepositoryImpl::imageOrNull)
         .insert()
@@ -610,7 +610,7 @@ var inserted = NewColumns.of(dsl, EN_PRODUCT, product, projection)
         .fetchOne();
 ```
 
-A getter may derive its value, and is applied to the projection too (`Purchase::userId`). A conversion that gives `null` leaves the column out. `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
+A getter may derive its value, and is applied to the projection too (`Purchase::userId`). A conversion runs for each field the projection marks (every field, with none) and gets a `null` too, as in an update, so it may give a required column its value for none (`v -> Boolean.TRUE.equals(v)`); a `null` it gives leaves the column out ([ADR 0150](adr/0150-an-inserts-conversion-gets-the-null-too.md)). `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
 
 ---
 
