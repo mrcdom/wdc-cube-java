@@ -19,6 +19,7 @@ import br.com.wdc.framework.cube.EmptyScope;
 import br.com.wdc.framework.cube.DownloadProp;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
+import br.com.wdc.framework.cube.FieldProp;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Prop;
@@ -38,7 +39,9 @@ import br.com.wdc.framework.cube.remote.RemoteHosting;
  * and time zone in {@code locale}; events {@code 4} and {@code 5} go to the tab {@code p.tab} ({@code ct-tab} in the
  * address), the second in the place of the history's current entry; the tab {@code moved} goes on to {@code there}.
  * Event {@code 9} goes to the tab {@code p.tab} in the place of the entries under the place {@code record}, whose child
- * is {@code dialog}; the place {@code other} is beside {@code record}. No event goes to those three.
+ * is {@code dialog}; the place {@code other} is beside {@code record}. No event goes to those three. Its form field
+ * {@code note} goes with the next event, and event {@code 11} copies it into {@code saved}; its form field
+ * {@code amount} goes at once, as event {@code 10}, kept at most 100, and {@code doubled} is twice it.
  */
 public final class ConformanceApplication extends CubeApplication implements RemoteApplication {
 
@@ -62,6 +65,13 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         public final EventOf<ChosenFile> onReadHead = eventOf(7, FormParam.file("p.file"));
         public final Event onOfferDownload = event(8);
         public final EventOf<String> onReplaceUpToRecord = eventOf(9, FormParam.asString("p.tab"));
+
+        public final FieldProp<String> note = field(FormParam.asString("note"), null);
+        public final Prop<String> saved = prop();
+        public final Event onSaveNote = event(11);
+
+        public final FieldProp<Integer> amount = liveField(10, FormParam.asInt("amount"), null);
+        public final Prop<Integer> doubled = prop();
     }
 
     /** The counter's place and its one name, the tab it shows ({@code ct-tab}). */
@@ -107,6 +117,18 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             this.scope.onReadHead.bind(this::onReadHead);
             this.scope.onOfferDownload.bind(this::onOfferDownload);
             this.scope.onReplaceUpToRecord.bind(this::onReplaceUpToRecord);
+            this.scope.onSaveNote.bind(this::onSaveNote);
+            this.scope.amount.onInput(this::onAmount);
+        }
+
+        private void onSaveNote() {
+            this.scope.saved.set(this.scope.note.get());
+        }
+
+        private void onAmount(Integer amount) {
+            var kept = amount == null ? null : Math.min(amount, 100);
+            this.scope.amount.set(kept);
+            this.scope.doubled.set(kept == null ? null : kept * 2);
         }
 
         /** The files read, as {@code files} shows them. */

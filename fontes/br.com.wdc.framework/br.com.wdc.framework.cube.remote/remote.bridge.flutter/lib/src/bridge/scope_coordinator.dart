@@ -213,7 +213,9 @@ class ScopeCoordinator {
     }
     firstAddressDue = true;
     assureContextExchangerIsConnected();
-    setFormField(browserVsid, 'p.path', path);
+    // Straight into the form: a shell that starts while the page is down still
+    // starts at its address.
+    _formDataOf(browserVsid)['p.path'] = path;
     submit(browserVsid, browserStart);
   }
 
@@ -226,18 +228,24 @@ class ScopeCoordinator {
 
   /// The user went Back or Forward to [address]: the host is asked to go
   /// there, and its answer takes the place of that entry.
-  /// The address a step back over several entries leaves in the entry it
-  /// lands on, once the browser tells it came there.
+  /// Whether a step back the bridge took is on its way: the browser has not
+  /// told yet that it came there.
+  bool _stepping = false;
+
+  /// The address the entry a step back lands on gets, once the browser tells
+  /// it came there: the one the step was for, or the newest the host gave
+  /// meanwhile; `null` when the entry has it already.
   String? _landing;
 
   void _onHistoryPop(String address) {
-    final landing = _landing;
-    if (landing != null) {
+    if (_stepping) {
       // The page's own step back over the entries an address took the place
-      // of: the address goes in the entry it came to, and the host, which
-      // published it, is told nothing.
+      // of: the newest address goes in the entry it came to, and the host,
+      // which published it, is told nothing.
+      final landing = _landing;
+      _stepping = false;
       _landing = null;
-      history?.replace(landing);
+      if (landing != null && landing != address) history?.replace(landing);
       return;
     }
     final target = address.isNotEmpty ? address : '/';
@@ -264,13 +272,19 @@ class ScopeCoordinator {
   /// or goes back to the entry before them when it is that address, so the
   /// same destination is never two entries in a row; the Back that brings
   /// finds the page at its path, or writes the address in the entry it came to
-  /// ([_landing]), and sends nothing. Answers whether the browser's address
-  /// changed.
+  /// ([_landing]), and sends nothing. While that step is on its way, the
+  /// newest address waits for it and takes the place of the entry it lands
+  /// on: the page does not write in the entry it is leaving, and a second
+  /// replace goes no further back than the first. Answers whether the
+  /// browser's address changed.
   bool showAddress(String uri, {required bool replace, Set<String>? asked}) {
     path = uri;
     final history = this.history;
     var changed = false;
-    if (history != null && history.address != uri) {
+    if (history != null && _stepping) {
+      _landing = uri;
+      changed = true;
+    } else if (history != null && history.address != uri) {
       if (asked != null) {
         final trail = history.trail;
         var under = 0;
@@ -279,8 +293,11 @@ class ScopeCoordinator {
           under++;
         }
         if (under < trail.length && trail[trail.length - 1 - under] == uri) {
+          _stepping = true;
+          _landing = null;
           history.go(-(under + 1));
         } else if (under > 0) {
+          _stepping = true;
           _landing = uri;
           history.go(-under);
         } else {
@@ -420,9 +437,21 @@ class ScopeCoordinator {
         (eventId == browserStart || eventId == browserKeepAlive);
     final oldFormMap = formMap;
     formMap = {};
-    if (contextExchanger.down && !own) return false;
+    if (contextExchanger.down && !own) {
+      clientFiles.forgetIn(oldFormMap);
+      return false;
+    }
     contextExchanger.submit(oldFormMap, vsid, eventId, silent: silent);
     return true;
+  }
+
+  /// The page went down: the form fields its views set for an event that has
+  /// not gone are dropped, with the files they name, so nothing the user did
+  /// before the drop goes with an event after it; none is kept until a
+  /// handshake is answered (see [setFormField]).
+  void dropForm() {
+    clientFiles.forgetIn(formMap);
+    formMap = {};
   }
 
   /// The browser's keep-alive: a request of its own, with no form data.
@@ -435,11 +464,13 @@ class ScopeCoordinator {
   /// none is kept (see [submit]).
   void setFormField(String vsid, String fieldName, dynamic fieldValue) {
     if (contextExchanger.down) return;
-    final formData =
-        formMap.putIfAbsent(vsid, () => <String, dynamic>{})
-            as Map<String, dynamic>;
-    formData[fieldName] = fieldValue;
+    _formDataOf(vsid)[fieldName] = fieldValue;
   }
+
+  /// The form data of a view for the next event, made the first time.
+  Map<String, dynamic> _formDataOf(String vsid) =>
+      formMap.putIfAbsent(vsid, () => <String, dynamic>{})
+          as Map<String, dynamic>;
 
   /// What the user typed in a field of a form (a generated emitter's
   /// writer): the value goes in the view's form data and the view's scope
@@ -499,6 +530,7 @@ class ScopeCoordinator {
     isOutdated = true;
     isConnected = false;
     reconnectController.close();
+    clientFiles.clear();
     final browserView = viewMap[browserVsid];
     if (browserView != null) {
       browserView.removeField('error');

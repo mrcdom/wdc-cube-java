@@ -393,6 +393,7 @@ public class FlushRequestContext {
                 }
                 pageAnswered = true;
                 down = false;
+                app.reconnectController.connected();
                 app.sessionAccepted();
                 phase = Phase.KEYING;
                 handshakeAnswered(Handshake.answeredRequestId(answer));
@@ -477,6 +478,7 @@ public class FlushRequestContext {
         keyPair = null;
         heldMessages.clear();
         dropHeldNavigation();
+        app.clientFiles.clear();
         storageForTheHost = null;
         firstMessageDue = false;
         app.dataSecurity.forgetKey();
@@ -536,7 +538,12 @@ public class FlushRequestContext {
     private void disconnected() {
         var closing = socket;
         socket = null;
-        down = true;
+        // a page a handshake answered is down, and what its views set for an event that has not gone is dropped; a page
+        // never answered is not down: its start waits for the first connection
+        if (pageAnswered) {
+            down = true;
+            app.dropForm();
+        }
         if (closing != null && closing.isOpenOrConnecting()) {
             closing.close();
         }
@@ -683,9 +690,12 @@ public class FlushRequestContext {
             Set<String> asked = null;
             if (Boolean.TRUE.equals(response.get("uriReplace")) && historyRequestId < 0) {
                 asked = new HashSet<>();
+                // a list of texts: anything else names no place
                 if (response.get("uriReplaceUnder") instanceof List<?> under) {
                     for (var name : under) {
-                        asked.add(String.valueOf(name));
+                        if (name instanceof String text) {
+                            asked.add(text);
+                        }
                     }
                 }
             }

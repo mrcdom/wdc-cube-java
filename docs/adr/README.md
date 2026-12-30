@@ -148,5 +148,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0140](0140-the-background-work-runs-on-a-few-threads-and-a-cancel-does-not-interrupt.md) | The background work runs on a few threads, and a cancel does not interrupt | Accepted |
 | [0141](0141-a-form-value-that-is-no-day-is-the-clients-mistake.md) | A form value that is no day is the client's mistake | Accepted |
 | [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md) | A value is written as the database keeps it, and read back as it was | Accepted |
+| [0143](0143-a-views-form-is-taken-whole-and-a-page-down-keeps-nothing-of-before.md) | A view's form is taken whole, and a page that went down keeps nothing of before | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

@@ -110,6 +110,26 @@ final class ClientFiles {
         files.clear();
     }
 
+    /**
+     * Forgets the files the form fields of {@code formMap} name (an event's files, a list of them): their event never
+     * went.
+     */
+    void forgetIn(Map<String, ? extends Map<String, Object>> formMap) {
+        for (var form : formMap.values()) {
+            form.values()
+                    .forEach(this::forget);
+        }
+    }
+
+    private void forget(Object value) {
+        if (value instanceof List<?> list) {
+            list.forEach(this::forget);
+        } else if (value instanceof Map<?, ?> told && told.get("id") instanceof String id
+                && told.get("size") instanceof Number) {
+            files.remove(id);
+        }
+    }
+
     private boolean answerOne(Map<?, ?> asked, Predicate<ByteBuffer> send) {
         if (!(asked.get("request") instanceof Number number) || !(asked.get("id") instanceof String id)
                 || !(asked.get("limit") instanceof Number limit)) {

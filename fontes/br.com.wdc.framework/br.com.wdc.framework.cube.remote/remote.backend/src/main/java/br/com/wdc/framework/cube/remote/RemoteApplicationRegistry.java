@@ -9,8 +9,6 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -38,6 +36,12 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     static final long WAKEUP_MIN_GAP_NANOS = Duration.ofMillis(16).toNanos();
 
     private final ConcurrentHashMap<String, T> instanceMap = new ConcurrentHashMap<>();
+
+    /**
+     * The client address each session was made for, written under the capacity's lock in the step that makes it: the
+     * next session asked for in a burst counts it at once, before its connection says where it is.
+     */
+    private final ConcurrentHashMap<String, String> addressOf = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<T> dirtyAppQueue = new ConcurrentLinkedQueue<>();
 
     /** What runs the background work, from {@link #init} until it stops; {@code null} outside. */
@@ -54,9 +58,6 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
     /** The id of the session this thread is making, while the factory runs. */
     private final ThreadLocal<String> creating = new ThreadLocal<>();
-
-    /** The sessions being made now, each opened once it is in the map (or its making failed). */
-    private final ConcurrentHashMap<String, CountDownLatch> making = new ConcurrentHashMap<>();
 
     /** Told after each client message the host handled: how long it took, and whether it failed. */
     @FunctionalInterface
@@ -169,7 +170,9 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         if (!app.claimIfIdle()) {
             return false;
         }
-        instanceMap.remove(app.getId(), app);
+        if (instanceMap.remove(app.getId(), app)) {
+            addressOf.remove(app.getId());
+        }
         app.release();
         return true;
     }
@@ -312,13 +315,21 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
                     return existing;
                 }
                 if (isFull()) {
-                    throw new CapacityExceededException(maxSessions);
+                    throw CapacityExceededException.server(maxSessions);
                 }
                 if (perAddress > 0 && this.aliveAt(address) >= perAddress) {
                     LOG.warn("Session refused: {} has {} sessions alive", address, perAddress);
-                    throw new CapacityExceededException(perAddress);
+                    throw CapacityExceededException.perAddress(address, perAddress);
                 }
-                app = this.create(appId, request, created);
+                if (address != null) {
+                    addressOf.put(appId, address);
+                }
+                try {
+                    app = this.create(appId, request, created);
+                } catch (RuntimeException | Error failed) {
+                    addressOf.remove(appId);
+                    throw failed;
+                }
             }
         }
         if (created[0]) {
@@ -327,12 +338,12 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         return app;
     }
 
-    /** The sessions alive now whose client is at {@code address}. */
+    /** The sessions alive now that were made for a client at {@code address}. */
     private int aliveAt(String address) {
         int count = 0;
-        for (var app : instanceMap.values()) {
-            if (!app.isReleased() && address.equals(app.getRemote()
-                    .getClientAddress())) {
+        for (var entry : addressOf.entrySet()) {
+            var app = instanceMap.get(entry.getKey());
+            if (app != null && !app.isReleased() && address.equals(entry.getValue())) {
                 count++;
             }
         }
@@ -340,49 +351,16 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     }
 
     private T create(String appId, Map<String, Object> request, boolean[] created) {
-        var made = new CountDownLatch(1);
-        try {
-            return instanceMap.computeIfAbsent(appId, id -> {
-                created[0] = true;
-                making.put(id, made);
-                var outer = creating.get();
-                creating.set(id);
-                try {
-                    return factory.apply(id, request);
-                } finally {
-                    creating.set(outer);
-                }
-            });
-        } finally {
-            // opened once the map holds it: who waited finds it there
-            making.remove(appId, made);
-            made.countDown();
-        }
-    }
-
-    /**
-     * Waits, at most {@code timeout}, for the session {@code appId} when another thread is making it now: the map holds
-     * it only once its factory returns. A page reloaded while its session is made sends its handshake meanwhile, and
-     * that handshake is answered with the session's screen. Returns at once when no thread is making it, and on the
-     * thread making it.
-     *
-     * @return whether no making of it is under way any more
-     */
-    public boolean awaitMaking(String appId, Duration timeout) {
-        if (appId == null || appId.equals(creating.get())) {
-            return true;
-        }
-        var made = making.get(appId);
-        if (made == null) {
-            return true;
-        }
-        try {
-            return made.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread()
-                    .interrupt();
-            return false;
-        }
+        return instanceMap.computeIfAbsent(appId, id -> {
+            created[0] = true;
+            var outer = creating.get();
+            creating.set(id);
+            try {
+                return factory.apply(id, request);
+            } finally {
+                creating.set(outer);
+            }
+        });
     }
 
     /**
@@ -409,7 +387,11 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         if (appId == null || appId.equals(creating.get())) {
             return false;
         }
-        return instanceMap.remove(appId, app);
+        if (instanceMap.remove(appId, app)) {
+            addressOf.remove(appId);
+            return true;
+        }
+        return false;
     }
 
     public void enqueueDirty(RemoteApplication app) {

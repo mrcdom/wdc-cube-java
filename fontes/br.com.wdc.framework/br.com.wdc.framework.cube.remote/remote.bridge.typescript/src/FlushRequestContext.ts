@@ -25,7 +25,7 @@ type HostMessage = {
   /** The address takes the place of the history's current entry, as the application asked. */
   uriReplace?: boolean
   /** With `uriReplace`: the places whose entries just before the current one the address takes the place of too. */
-  uriReplaceUnder?: string[]
+  uriReplaceUnder?: unknown
   scopes?: { "#": string; "~"?: boolean; [field: string]: unknown }[]
   pending?: boolean
   /** The files the host reads: the client answers each in binary frames, at once, also while a hold keeps the rest. */
@@ -257,6 +257,18 @@ export class FlushRequestContext {
     }
   }
 
+  /**
+   * The socket dropped: a page a handshake answered is down, and what its views set for an event that has not gone is
+   * dropped. A page never answered is not down: its start waits for the first connection.
+   */
+  private goDown() {
+    if (!this.pageAnswered) {
+      return
+    }
+    this.down = true
+    this.app.dropForm()
+  }
+
   /** The connection is open and its handshake is done. */
   private isReady() {
     return this.socket?.readyState === WebSocket.OPEN && !this.handshaking && !this.outdated
@@ -282,7 +294,7 @@ export class FlushRequestContext {
       this.socket = null
       this.handshaking = false
       this.firstMessageDue = false
-      this.down = true
+      this.goDown()
       app.isConnected = false
       // what is held came on this connection, which the host counts as delivered: it is applied, its storage and
       // its answered requests included (§15.3: a reattached session then sends every scope whole again)
@@ -359,7 +371,7 @@ export class FlushRequestContext {
         this.socket = null
         this.handshaking = false
         this.firstMessageDue = false
-        this.down = true
+        this.goDown()
         app.isConnected = false
         this.releaseHeldLater(this.held)
         this.stopKeepAliveChecks()
@@ -407,6 +419,7 @@ export class FlushRequestContext {
     this.handshaking = false
     this.down = false
     this.pageAnswered = true
+    app.reconnectController.connected()
 
     const answered = answer.requestId
     this.dropAnswered(answered)
@@ -570,7 +583,7 @@ export class FlushRequestContext {
       // names, which goes back to the entry before them when it is that address (a dialog opened from a list and closed)
       // and the host's address after a Back or Forward made while the page was not connected, which the host never saw
       const asked =
-        response.uriReplace === true && back === null ? new Set<string>(response.uriReplaceUnder ?? []) : null
+        response.uriReplace === true && back === null ? namesOf(response.uriReplaceUnder) : null
       const replace =
         asked !== null ||
         back !== null ||
@@ -701,4 +714,9 @@ export class FlushRequestContext {
     this.keepAliveNow()
     this.keepAliveHandler = globalThis.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
   }
+}
+
+/** The places' names an address that replaces names: a list of texts, or none when it is anything else. */
+function namesOf(raw: unknown): ReadonlySet<string> {
+  return new Set(Array.isArray(raw) ? raw.filter((name): name is string => typeof name === "string") : [])
 }

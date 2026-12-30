@@ -1,7 +1,7 @@
 # 0118. A socket proves its session in the handshake, and the host guards the upgrade
 
 - **Date:** 2026-12-28
-- **Status:** Accepted; amends [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) (the protocol version) and [0023](0023-remote-channel-key-per-connection.md) (what the key protects)
+- **Status:** Accepted; amends [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) (the protocol version) and [0023](0023-remote-channel-key-per-connection.md) (what the key protects); amended by [0143](0143-a-views-form-is-taken-whole-and-a-page-down-keeps-nothing-of-before.md): a session is counted for its address as it is made, and a handshake never waits for a session being made
 
 ## Context
 

@@ -4,11 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 
 import java.util.Map;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.cube.ClientInputException;
 import br.com.wdc.framework.domain.security.AuthenticationService;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.framework.auth.AuthenticationServiceImpl;
@@ -96,14 +98,17 @@ public class SessionLifecycleTest extends BasePresentationTest {
                 .get(StorageKeys.AUTH_TOKEN));
     }
 
-    /** The name comes with the sign-in's event, as {@code p.userName}; a form field without the prefix is not read. */
+    /**
+     * The name comes with the sign-in's event, as {@code p.userName}; a form name without the prefix is no field of the
+     * login, and the form is refused.
+     */
     @Test
     public void theLoginReadsTheNameFromItsEvent_notFromAFormField() {
         new LoginKeys(this.app).flip();
         var login = login();
 
-        login.scope.sync(Map.of("userName", "someone"));
-        assertNull("a form field changes nothing", login.scope.userName.get());
+        assertThrows(ClientInputException.class, () -> login.scope.sync(Map.of("userName", "someone")));
+        assertNull("the form changes nothing", login.scope.userName.get());
 
         login.scope.onEnter.run("jdoe", "jdoe");
         assertNotNull(this.app.getSubject());

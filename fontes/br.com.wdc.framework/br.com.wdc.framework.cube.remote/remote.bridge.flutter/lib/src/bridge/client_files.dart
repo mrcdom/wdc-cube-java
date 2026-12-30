@@ -93,6 +93,24 @@ class ClientFiles {
   /// Forgets every file the user chose.
   void clear() => _files.clear();
 
+  /// Forgets the files the form fields of [formMap] name (an event's files, a
+  /// list of them): their event never went.
+  void forgetIn(Map<String, dynamic> formMap) {
+    void forget(Object? value) {
+      if (value is List) {
+        value.forEach(forget);
+      } else if (value is Map &&
+          value['id'] is String &&
+          value['size'] is num) {
+        _files.remove(value['id']);
+      }
+    }
+
+    for (final form in formMap.values) {
+      if (form is Map) form.values.forEach(forget);
+    }
+  }
+
   /// Answers the host's requests, after the ones already going out. [send]
   /// puts a frame on the connection the requests came on, and says false once
   /// that connection is gone: the rest is not sent (the host fails those

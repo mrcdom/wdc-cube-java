@@ -115,11 +115,16 @@ public class FieldProp<T> extends Prop<T> {
         });
     }
 
-    /** The value the form data holds for this field, when it holds one ({@link Scope#sync}). */
-    void sync(Map<String, Object> formData) {
-        if (event == null && formData.containsKey(param.name())) {
-            input(param.read(formData, owner().application()));
+    /**
+     * The input of the value the form data holds for this field, decoded, when it holds one ({@link Scope#sync});
+     * {@code null} when it holds none.
+     */
+    Runnable decoded(Map<String, Object> formData) {
+        if (event != null || !formData.containsKey(param.name())) {
+            return null;
         }
+        var value = param.read(formData, owner().application());
+        return () -> input(value);
     }
 
     /** The presenter that bound the reaction was released. */

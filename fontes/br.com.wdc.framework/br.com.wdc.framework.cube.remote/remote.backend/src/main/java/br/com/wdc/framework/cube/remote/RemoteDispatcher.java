@@ -318,8 +318,8 @@ public final class RemoteDispatcher {
         /**
          * The first message of a connection: {@code {"requestId": <last answered>, "protocol": 3, "clientKey": "<P-256
          * key>", "appId": "<session id>"}}. The answer carries the host's key and version; both ends derive the connection's key. A session that
-         * already started also answers with the address and every view, and one another connection is making now is
-         * waited for and answered the same way; one not made yet is made from the message after it. Whether it was accepted: one refused for its version or its key was not carried out.
+         * already started also answers with the address and every view; one not made yet is made from the message
+         * after it. Whether it was accepted: one refused for its version or its key was not carried out.
          */
         private boolean handshake(WebSocketConnection from, Map<String, Object> request) {
             var version = RemoteProtocol.versionOf(request.get("protocol"));
@@ -358,10 +358,6 @@ public final class RemoteDispatcher {
                 closeQuietly(from, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required");
                 return false;
             }
-
-            // A session another connection is making now (the page reloaded meanwhile) is waited for, out of the
-            // connection's lock: its handshake is answered with its screen, as one of a session made already
-            registry.awaitMaking(this.appId, HANDSHAKE_TIMEOUT);
 
             RemoteApplication app;
             RemoteApplicationSupport.HandshakeAnswer accepted = null;
@@ -438,8 +434,12 @@ public final class RemoteDispatcher {
                 existing = null;
             }
             RemoteApplication app;
+            boolean attached = false;
             if (existing != null) {
                 app = existing;
+                // made meanwhile by another connection's message, after this connection's handshake found none: this
+                // connection is attached now, and its answer draws the screen
+                attached = this.attachIfNot(from, existing);
                 if (bootstrap) {
                     // What the client stores, against the session's copy: a change written to a connection that
                     // was going away goes again on this one
@@ -462,7 +462,7 @@ public final class RemoteDispatcher {
             }
             app.extendLife();
             try {
-                if (app != existing) {
+                if (app != existing || attached) {
                     app.sendCreationResponse(request, this.pageHadViews());
                 } else {
                     app.sendResponse(request);
@@ -477,6 +477,24 @@ public final class RemoteDispatcher {
                     return false;
                 }
             }
+            return true;
+        }
+
+        /**
+         * Attaches this connection to {@code app} when it is not yet its, and draws every view whole on it, out of the
+         * connection's lock (the session's locks are never taken inside it); whether it did.
+         */
+        private boolean attachIfNot(WebSocketConnection from, RemoteApplication app) {
+            synchronized (this) {
+                if (!this.isCurrent(from) || this.channelKey == null || app.getRemote()
+                        .isAttachedTo(this.connection)) {
+                    return false;
+                }
+                app.getRemote()
+                        .attach(this.connection, this.channelKey);
+            }
+            app.getRemote()
+                    .drawWholeOnAttach();
             return true;
         }
 
@@ -503,17 +521,24 @@ public final class RemoteDispatcher {
                         .getClientStorage()
                         .markUnknown();
             }
+            boolean attached = false;
             synchronized (this) {
                 // A connection that took the session over while it was being made, and has no key yet, is attached by
                 // its own handshake: nothing may go out on it before the handshake's answer
                 if (this.isCurrent(from) && this.channelKey != null) {
                     app.getRemote()
                             .attach(this.connection, this.channelKey);
+                    attached = true;
                 } else if (!this.isCurrent(from) && !(app.keepsSessionWithoutConnection() && !registry.isImmediateRelease())) {
                     // the connection it was made for closed meanwhile: it waits for its client as one whose socket did
                     app.getRemote()
                             .shortenLife();
                 }
+            }
+            if (attached) {
+                // the session may have been made from another connection's message, drawn to no connection
+                app.getRemote()
+                        .drawWholeOnAttach();
             }
             return app;
         }

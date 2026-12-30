@@ -5,12 +5,14 @@ import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -98,6 +100,9 @@ public class RemoteApplicationSupport {
     private volatile boolean waitsAfterDrop;
     private RemoteDataSecurity dataSecurity;
     private transient volatile @SuppressWarnings("java:S2065") WebSocketConnection wsSession;
+
+    /** Whether the session's first answer was drawn; under the message lock. */
+    private boolean creationAnswered;
     /**
      * The client's address: of the socket attached, or of the last one while none is; {@code null} while no socket that
      * knew it was ever attached.
@@ -146,15 +151,15 @@ public class RemoteApplicationSupport {
     private long sentPublications;
     /**
      * The last publication whose address takes the place of the history's current entry
-     * ({@link CubeApplication#replaceHistoryEntry}): a message that carries a publication up to it, and after the one
-     * the last message carried, says so ({@code uriReplace}).
+     * ({@link CubeApplication#replaceHistoryEntry}), and what it does to the history, in one value written and read
+     * whole: a message that carries a publication up to it, and after the one the last message carried, says so
+     * ({@code uriReplace}, and with a place {@code uriReplaceUnder}, the names of the places under it).
      */
-    private volatile long replacingPublication;
-    /**
-     * What that publication's address does to the history: with a place, the entries before the current one under it
-     * go too ({@code uriReplaceUnder}, the names of the places under it).
-     */
-    private volatile HistoryReplace replacing;
+    private volatile Replacing replacing;
+
+    /** A publication whose address takes the place of the history's current entry, and how. */
+    private record Replacing(long publication, HistoryReplace how) {
+    }
     private int instanceIdGen = 1;
 
     private final ReentrantLock lock = new ReentrantLock();
@@ -373,6 +378,29 @@ public class RemoteApplicationSupport {
         this.setWsSession(connection);
     }
 
+    /** Whether {@code connection} is the session's. */
+    public boolean isAttachedTo(WebSocketConnection connection) {
+        synchronized (this.wsSessionLock) {
+            return this.wsSession == connection;
+        }
+    }
+
+    /**
+     * A connection whose handshake found no session was just attached: when the session's first answer was drawn
+     * already, to no connection (it was made from another connection's message), every view goes whole on this one,
+     * with the address, as after a handshake on a started session.
+     */
+    public void drawWholeOnAttach() {
+        this.messageLock.lock();
+        try {
+            if (this.creationAnswered) {
+                this.resetForReconnect();
+            }
+        } finally {
+            this.messageLock.unlock();
+        }
+    }
+
     void setWsSession(WebSocketConnection wsSession) {
         this.attachIfLive(wsSession);
     }
@@ -574,8 +602,7 @@ public class RemoteApplicationSupport {
         // one writer: the turn of the actions
         var publication = this.publications + 1;
         if (replacing != null) {
-            this.replacing = replacing;
-            this.replacingPublication = publication;
+            this.replacing = new Replacing(publication, replacing);
         }
         this.publications = publication;
     }
@@ -724,6 +751,7 @@ public class RemoteApplicationSupport {
     }
 
     private void answerCreation(Map<String, Object> request, boolean pageHadViews) {
+        this.creationAnswered = true;
         var requestId = RemoteProtocol.requestIdOf(request.get("requestId"));
         if (requestId != null) {
             this.lastRequestId.accumulateAndGet(requestId, Math::max);
@@ -1151,7 +1179,7 @@ public class RemoteApplicationSupport {
 
     private void runDispatchPhase(Map<String, Object> request) throws Exception {
         this.takeLocale(request);
-        this.syncScopes(request);
+        var refused = this.syncScopes(request);
 
         @SuppressWarnings("unchecked")
         var eventList = (List<String>) request.get("event");
@@ -1161,7 +1189,10 @@ public class RemoteApplicationSupport {
 
         var viewNotFound = new MutableBoolean(false);
         for (var eventEntry : this.computeEventMap(eventList).entrySet()) {
-            submitEvent(request, viewNotFound, eventEntry, eventEntry.getKey());
+            // the events of a view whose form was refused do not run: they would act on what the user did not send
+            if (!refused.contains(viewIdOf(eventEntry.getKey()))) {
+                submitEvent(request, viewNotFound, eventEntry, eventEntry.getKey());
+            }
         }
 
         if (viewNotFound.isTrue()) {
@@ -1219,6 +1250,12 @@ public class RemoteApplicationSupport {
         }
     }
 
+    /** The view an event item names ({@code <view-id>:<event-code>}); the item itself when it has no code. */
+    private static String viewIdOf(String rawEvent) {
+        var pos = rawEvent.lastIndexOf(':');
+        return pos == -1 ? rawEvent : rawEvent.substring(0, pos);
+    }
+
     private static Integer eventCodeOf(String text) {
         try {
             return Integer.valueOf(text);
@@ -1228,17 +1265,20 @@ public class RemoteApplicationSupport {
     }
 
     /**
-     * Hands each view its form data. A view that cannot take what the client sent is skipped, as a malformed event is;
-     * one whose presenter fails is shown as a failing event is. Either way the others are synced and the request goes
-     * on: its events run and it is answered.
+     * Hands each view its form data. A view that cannot take what the client sent is skipped, as a malformed event is,
+     * and so are its events; one whose presenter fails is shown as a failing event is. Either way the others are synced
+     * and the request goes on: their events run and it is answered.
+     *
+     * @return the views whose form data was refused
      */
-    private void syncScopes(Map<String, Object> request) {
+    private Set<String> syncScopes(Map<String, Object> request) {
         // a message with no form data (the keep-alive) syncs nothing, and does not wait for the turn of the actions
         if (request.entrySet()
                 .stream()
                 .noneMatch(entry -> entry.getValue() instanceof Map && this.viewMap.containsKey(entry.getKey()))) {
-            return;
+            return Set.of();
         }
+        var refused = new HashSet<String>();
         this.exclusively(() -> {
             for (final Map.Entry<String, Object> entry : request.entrySet()) {
                 var view = this.viewMap.get(entry.getKey());
@@ -1251,6 +1291,7 @@ public class RemoteApplicationSupport {
                     } catch (ClientInputException e) {
                         LOG.warn("Discarded the form data of a view of session {}: {}",
                                 RemoteAppSecurity.logName(this.getId()), e.getMessage());
+                        refused.add(entry.getKey());
                         view.resend();
                     } catch (@SuppressWarnings("java:S1181") Throwable e) {
                         this.owner.alertUnexpectedError(LOG, "During the form data of " + entry.getKey(), e);
@@ -1259,6 +1300,7 @@ public class RemoteApplicationSupport {
                 }
             }
         });
+        return refused;
     }
 
     /** How many times each event comes in the message, in the order the user fired them. */
@@ -1369,13 +1411,15 @@ public class RemoteApplicationSupport {
             if (currentFragment != null
                     && (published != this.sentPublications || !currentFragment.equals(this.lastSentFragment))) {
                 this.lastSentFragment = currentFragment;
-                var replacing = this.replacingPublication;
-                var replaces = replacing > this.sentPublications && replacing <= published;
+                var replacing = this.replacing;
+                var replaces = replacing != null && replacing.publication() > this.sentPublications
+                        && replacing.publication() <= published;
                 this.sentPublications = published;
                 json.name("uri").value(currentFragment);
                 if (replaces) {
                     json.name("uriReplace").value(true);
-                    var under = this.replacing.placesUnder();
+                    var under = replacing.how()
+                            .placesUnder();
                     if (!under.isEmpty()) {
                         json.name("uriReplaceUnder").beginArray();
                         for (var name : under.stream()

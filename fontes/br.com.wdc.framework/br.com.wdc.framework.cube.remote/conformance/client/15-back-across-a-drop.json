@@ -1,5 +1,5 @@
 {
-  "description": "A Back while the socket is down goes nowhere: the host is told nothing of it, then or after the reconnection, and the address the host gives in the handshake's answer takes the place of the entry the browser went back to, so the page and the host agree again.",
+  "description": "A Back while the socket is down goes nowhere: the host is told nothing of it, then or after the reconnection, and the address the host gives in the answer to the handshake takes the place of the entry the browser went back to, so the page and the host agree again.",
   "steps": [
     { "start": { "hash": "" } },
     { "expectSent": { "protocol": 3 } },
@@ -28,7 +28,7 @@
     { "expectReconnect": true },
     { "expectSent": { "requestId": "${next}", "newPage": false, "protocol": 3 } },
     { "receive": { "requestId": "${next}", "serverKey": "$serverKey", "protocol": 3, "uri": "next?sign=b" } },
-    { "expectAddress": { "hash": "next?sign=b", "entries": 1 } },
+    { "expectAddress": { "hash": "next?sign=b", "entries": 1, "at": 0 } },
     { "expectNothingSent": true }
   ]
 }

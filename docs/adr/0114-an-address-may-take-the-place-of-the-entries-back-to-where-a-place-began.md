@@ -1,7 +1,7 @@
 # 0114. An address may take the place of the entries back to where a place began
 
 - **Date:** 2026-12-27
-- **Status:** Accepted (amends [0102](0102-an-address-may-take-the-place-of-the-current-history-entry.md))
+- **Status:** Accepted (amends [0102](0102-an-address-may-take-the-place-of-the-current-history-entry.md)); amended by [0143](0143-a-views-form-is-taken-whole-and-a-page-down-keeps-nothing-of-before.md): a step back the page took holds the newest address, and `uriReplaceUnder` is a list of texts
 
 ## Context
 

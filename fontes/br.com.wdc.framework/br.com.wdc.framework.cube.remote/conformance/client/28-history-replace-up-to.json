@@ -30,8 +30,8 @@
 
     { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
     { "expectSent": { "requestId": "$capture:page", "event": ["c0ffee000001:1:1"] } },
-    { "receive": { "requestId": "${page}", "uri": "page?id=7&sign=d" } },
-    { "expectAddress": { "hash": "page?id=7&sign=d", "entries": 2, "at": 2 } },
+    { "receive": { "requestId": "${page}", "uri": "record?id=7&page=2&sign=d" } },
+    { "expectAddress": { "hash": "record?id=7&page=2&sign=d", "entries": 2, "at": 2 } },
 
     { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
     { "expectSent": { "requestId": "$capture:dialog", "event": ["c0ffee000001:1:1"] } },
@@ -45,7 +45,7 @@
         "requestId": "${delete}",
         "uri": "list?sign=a",
         "uriReplace": true,
-        "uriReplaceUnder": ["dialog", "page", "record"]
+        "uriReplaceUnder": ["dialog", "record"]
       }
     },
     { "expectAddress": { "hash": "list?sign=a", "entries": 3, "at": 0 } },
@@ -68,7 +68,7 @@
         "requestId": "${delete2}",
         "uri": "list?deleted=8&sign=h",
         "uriReplace": true,
-        "uriReplaceUnder": ["dialog", "page", "record"]
+        "uriReplaceUnder": ["dialog", "record"]
       }
     },
     { "expectAddress": { "hash": "list?deleted=8&sign=h", "entries": 2, "at": 1 } },

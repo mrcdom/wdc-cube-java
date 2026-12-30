@@ -3,9 +3,11 @@ package br.com.wdc.framework.cube;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -64,6 +66,9 @@ public abstract class Scope {
 
     /** The form's fields ({@link FieldProp}), in the order the scope declares them. */
     private final List<FieldProp<?>> fields = new ArrayList<>();
+
+    /** {@link #formNames}, made on the first sync, once every field and event is declared. */
+    private Set<String> formNames;
 
     /**
      * The name of {@code prop}'s field in this scope's class, for a message: {@code "CartScope.rows"}. Where the field
@@ -387,14 +392,44 @@ public abstract class Scope {
     /**
      * Takes from the form data a remote view sends before its events the values of the fields that go with the next
      * event ({@link #field}): each one the form data holds is {@link FieldProp#input input}, as the user typed it. A
-     * live field goes as its own event, and is not read here.
+     * live field goes as its own event, and is not read here. Every value is checked before any is taken: a form that
+     * is refused leaves every field as it was.
      *
-     * @throws ClientInputException when a value does not decode
+     * @throws ClientInputException when a name is no field of the scope and no value one of its events reads, or a
+     *         value does not decode
      */
     public final void sync(Map<String, Object> formData) {
-        for (var field : fields) {
-            field.sync(formData);
+        for (var name : formData.keySet()) {
+            if (!formNames().contains(name)) {
+                throw new ClientInputException(getClass().getSimpleName() + ": the form name " + name
+                        + " is no field and no value an event reads");
+            }
         }
+        var taken = new ArrayList<Runnable>();
+        for (var field : fields) {
+            var input = field.decoded(formData);
+            if (input != null) {
+                taken.add(input);
+            }
+        }
+        taken.forEach(Runnable::run);
+    }
+
+    /** The names the form data of this scope's view may hold: its fields', and the values its events read. */
+    private Set<String> formNames() {
+        var names = this.formNames;
+        if (names == null) {
+            names = new HashSet<String>();
+            for (var field : fields) {
+                names.add(field.param()
+                        .name());
+            }
+            for (var event : events.values()) {
+                names.addAll(event.params());
+            }
+            this.formNames = names;
+        }
+        return names;
     }
 
     /** Tells what draws this scope that it changed; while nothing draws it, no one is told. */

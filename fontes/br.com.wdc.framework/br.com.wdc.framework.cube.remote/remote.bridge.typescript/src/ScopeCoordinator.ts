@@ -268,7 +268,8 @@ export class ScopeCoordinator {
       this.path = hash && hash.length > 1 ? hash.substring(1) : "/"
       this.firstAddressDue = true
 
-      this.setFormField(BROWSER_VSID, "p.path", this.path)
+      // straight into the form: a shell that starts while the page is down still starts at its address
+      this.formDataOf(BROWSER_VSID)["p.path"] = this.path
       this.submit(BROWSER_VSID, ON_START)
 
       this.assureContextExchangerIsConnected()
@@ -342,10 +343,21 @@ export class ScopeCoordinator {
     const oldFormMap = this.formMap
     this.formMap = {}
     if (this.contextExchanger.down && !own) {
+      this.clientFiles.forgetIn(oldFormMap)
       return false
     }
     this.contextExchanger.submit(oldFormMap, vsid, eventId, silent)
     return true
+  }
+
+  /**
+   * The page went down: the form fields its views set for an event that has not gone are dropped, with the files they
+   * name, so nothing the user did before the drop goes with an event after it; none is kept until a handshake is
+   * answered (see {@link setFormField}).
+   */
+  dropForm() {
+    this.clientFiles.forgetIn(this.formMap)
+    this.formMap = {}
   }
 
   /** A value that goes out ciphered with the key of the connection it goes on (a password). */
@@ -358,12 +370,17 @@ export class ScopeCoordinator {
     if (this.contextExchanger.down) {
       return
     }
+    this.formDataOf(vsid)[fieldName] = fieldValue
+  }
+
+  /** The form data of a view for the next event, made the first time. */
+  private formDataOf(vsid: string): Record<string, unknown> {
     let formData = this.formMap[vsid] as Record<string, unknown>
     if (!formData) {
       formData = {}
       this.formMap[vsid] = formData
     }
-    formData[fieldName] = fieldValue
+    return formData
   }
 
   /**
@@ -450,6 +467,7 @@ export class ScopeCoordinator {
     }
     this.contextExchanger.halt()
     this.reconnectController.reset()
+    this.clientFiles.clear()
     const view = this.viewMap.get(BROWSER_VSID)
     if (!view) {
       return

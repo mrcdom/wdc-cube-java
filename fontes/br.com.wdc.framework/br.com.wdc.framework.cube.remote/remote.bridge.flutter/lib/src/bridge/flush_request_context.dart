@@ -330,6 +330,7 @@ class FlushRequestContext {
     _pageAnswered = true;
     down = false;
     app.isConnected = true;
+    app.reconnectController.connected();
     app.sessionAccepted();
 
     // The last request the host ran: the ones after it go again. One above
@@ -389,7 +390,13 @@ class FlushRequestContext {
 
   void _handleDisconnect() {
     if (_channel == null) return; // Intentional close — don't reconnect
-    down = true;
+    // A page a handshake answered is down, and what its views set for an
+    // event that has not gone is dropped; a page never answered is not down:
+    // its start waits for the first connection.
+    if (_pageAnswered) {
+      down = true;
+      app.dropForm();
+    }
     _isOpen = false;
     _isConnecting = false;
     _isReady = false;
@@ -513,7 +520,7 @@ class FlushRequestContext {
         // equals.
         final under = response['uriReplaceUnder'];
         final asked = response['uriReplace'] == true && back == null
-            ? <String>{if (under is List) ...under.map((name) => '$name')}
+            ? <String>{if (under is List) ...under.whereType<String>()}
             : null;
         // So does the host's address after a Back or Forward made while the
         // page was not connected, which the host never saw.

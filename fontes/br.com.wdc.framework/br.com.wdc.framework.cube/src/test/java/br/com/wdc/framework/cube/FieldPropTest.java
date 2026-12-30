@@ -141,6 +141,25 @@ public class FieldPropTest {
     }
 
     @Test
+    public void aFormIsTakenWhole_orNotAtAll() {
+        var app = new GuardedActionTest.RecordingApp();
+        var p = new AddressPresenter(app, new AddressScope());
+
+        assertThrows("a name no field and no event reads", ClientInputException.class, () -> p.scope.sync(Map.of(
+                "street", "Main St", "city", "Springfield")));
+        assertEquals("nothing of that form is taken", "", p.scope.street.get());
+
+        var form = new java.util.LinkedHashMap<String, Object>();
+        form.put("street", "Main St");
+        form.put("number", "seven");
+        assertThrows("a value that does not decode", ClientInputException.class, () -> p.scope.sync(form));
+        assertEquals("the field before it is not taken either", "", p.scope.street.get());
+
+        p.scope.sync(Map.of("street", "Main St", "cep", "123"));
+        assertEquals("a live field's name is the form's too", "Main St", p.scope.street.get());
+    }
+
+    @Test
     public void aLiveFieldsCodeIsTheScopes_asAnEventsIs() {
         class Twice extends Scope {
             final Event onSave = event(1);

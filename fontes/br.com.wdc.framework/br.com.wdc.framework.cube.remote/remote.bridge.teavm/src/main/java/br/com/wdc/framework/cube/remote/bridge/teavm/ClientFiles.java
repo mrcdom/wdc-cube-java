@@ -57,6 +57,29 @@ public final class ClientFiles {
     }
 
     /**
+     * Forgets the files the form fields of {@code formMap} name (an event's files, a list of them): their event never
+     * went.
+     */
+    public void forgetIn(Map<String, Object> formMap) {
+        for (var form : formMap.values()) {
+            if (form instanceof Map<?, ?> fields) {
+                for (var value : fields.values()) {
+                    forget(value);
+                }
+            }
+        }
+    }
+
+    private void forget(Object value) {
+        if (value instanceof List<?> list) {
+            list.forEach(this::forget);
+        } else if (value instanceof Map<?, ?> told && told.get("id") instanceof String id
+                && told.get("size") instanceof Number) {
+            files.remove(id);
+        }
+    }
+
+    /**
      * Answers the host's requests, after the ones already going out. {@code send} puts a frame on the connection the
      * requests came on and says false once it is gone: the rest is not sent (the host fails those reads).
      */

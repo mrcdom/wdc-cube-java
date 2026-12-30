@@ -194,7 +194,9 @@ final class HostClientSession {
             scopeMap.clear();
             scopeMap.setField(BROWSER_VSID, "contentViewId", null);
             path = config.path();
-            setFormFieldLocked(BROWSER_VSID, "p.path", path);
+            // straight into the form: the page starts at its address also while it is down
+            formMap.computeIfAbsent(BROWSER_VSID, any -> new LinkedHashMap<>())
+                    .put("p.path", path);
             startRequestId = submitLocked(BROWSER_VSID, START, null);
             ensureConnected();
         }
@@ -354,6 +356,15 @@ final class HostClientSession {
         hello.put("protocol", PROTOCOL);
         send(hello);
         helloSent = true;
+        // the attempt stays, with no time left, until the handshake is answered: until then the page takes no event
+        var browser = scopeMap.get(BROWSER_VSID);
+        if (browser != null && browser.getMap("error") instanceof Map<String, Object> error
+                && error.get("delay") instanceof Number left && left.longValue() != 0) {
+            var shown = new LinkedHashMap<String, Object>();
+            shown.put("numAttempt", attempts);
+            shown.put("delay", 0L);
+            scopeMap.setField(BROWSER_VSID, "error", shown);
+        }
     }
 
     private void closed(int code) {
@@ -375,7 +386,13 @@ final class HostClientSession {
     private void disconnected() {
         drawHeld();
         dropSocket();
-        down = true;
+        // a page a handshake answered is down, and what its views set for an event that has not gone is dropped, with
+        // the files it names; a page never answered is not down: its start waits for the first connection
+        if (pageAnswered) {
+            down = true;
+            clientFiles.forgetIn(formMap);
+            formMap = new LinkedHashMap<>();
+        }
         if (outdated || closed) {
             return;
         }
@@ -464,7 +481,6 @@ final class HostClientSession {
         // socket after the handshake's answer, and the next attempt waits longer
         if (attempts > 0 && message.get("serverKey") == null) {
             attempts = 0;
-            scopeMap.setField(BROWSER_VSID, "error", null);
         }
 
         if ("unsupported-protocol".equals(message.get("error"))) {
@@ -492,6 +508,8 @@ final class HostClientSession {
             helloAnswered = true;
             pageAnswered = true;
             down = false;
+            // the page takes events again, and the attempt goes; its count stays until an answer past the handshake
+            scopeMap.setField(BROWSER_VSID, "error", null);
             config.sessionStore()
                     .remove(RELOADED_KEY);
             startKeepAlive();
@@ -608,6 +626,7 @@ final class HostClientSession {
             return -1;
         }
         if (down && !(BROWSER_VSID.equals(vsid) && (code == START || code == KEEP_ALIVE))) {
+            clientFiles.forgetIn(formMap);
             formMap = new LinkedHashMap<>();
             return -1;
         }

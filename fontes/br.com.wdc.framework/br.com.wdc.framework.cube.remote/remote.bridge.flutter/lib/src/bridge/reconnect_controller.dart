@@ -72,14 +72,26 @@ class ReconnectController {
     }
   }
 
-  /// A connection is open: the countdown stops and the attempt is no longer
-  /// shown, but the count stays, so a session the host closes again right away
-  /// is tried again after a longer wait.
+  /// A connection is open: the countdown stops, but the count stays, so a
+  /// session the host closes again right away is tried again after a longer
+  /// wait. The attempt stays on the browser's scope, with no time left, until
+  /// the handshake is answered ([connected]): until then the page takes no
+  /// event, and shows it.
   void pause() {
-    app.viewMap[browserVsid]?.removeField('error');
     delay = 0;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
+    final browserView = app.viewMap[browserVsid];
+    final error = browserView?['error'];
+    if (error is Map && error['delay'] is num && error['delay'] != 0) {
+      browserView!.patchField('error', {'numAttempt': count, 'delay': 0});
+    }
+  }
+
+  /// A handshake was answered: the page takes events again, and the attempt
+  /// goes. The count stays.
+  void connected() {
+    app.viewMap[browserVsid]?.removeField('error');
   }
 
   /// The host answered on this connection: the session works, and the count

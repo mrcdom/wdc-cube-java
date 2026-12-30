@@ -1,7 +1,7 @@
 # 0121. A page takes no event while its connection is down
 
 - **Date:** 2026-12-28
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0143](0143-a-views-form-is-taken-whole-and-a-page-down-keeps-nothing-of-before.md): a page is down only once a handshake of it was answered, and what its views set before the drop is dropped with the files it names
 
 ## Context
 
