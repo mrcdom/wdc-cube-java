@@ -85,6 +85,30 @@ public class NoTransactionForARefusalTest extends BaseBusinessTest {
     }
 
     @Test
+    public void transactionsBegun_countsThePhysicalOnes_notTheJoined() {
+        var tx = StoreTransactions.BEAN.get();
+        var before = begun();
+
+        tx.required(outer -> tx.required(inner -> tx.mandatory(joined -> {
+        })));
+        assertEquals("the nested ones join it", before + 1, begun());
+        tx.required(outer -> tx.requiresNew(beside -> {
+        }));
+        assertEquals("a new one beside it is one more", before + 3, begun());
+        tx.supports(none -> {
+        });
+        tx.notSupported(none -> {
+        });
+        tx.never(none -> {
+        });
+        assertEquals("without a transaction, none", before + 3, begun());
+    }
+
+    /**
+     * A call with no user of an action that needs one is refused by the invoker, before it makes the implementation
+     * (ADR 0163): what a constructor checks of the user is for a context the invoker never makes.
+     */
+    @Test
     public void aWriteForItsUser_opensNone_withNoUser() {
         var before = begun();
 
