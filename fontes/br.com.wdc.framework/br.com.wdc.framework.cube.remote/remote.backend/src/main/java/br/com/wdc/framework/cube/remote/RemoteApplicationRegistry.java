@@ -219,7 +219,8 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     /**
      * Starts the background work on {@code scheduler}: the flush of the views changed off a message, and the release of
      * the expired sessions. Without them a page draws what its last answer carried and never what changed after it, so
-     * the scheduler is required. {@code cleanUp} stops both, and a start after it starts again. A start that
+     * the scheduler is required. {@code cleanUp} stops both and empties the queue of the sessions waiting for a flush, and a
+     * start after it starts again. A start that
      * fails halfway undoes what it scheduled and leaves the registry not started; the clean-up of a start stops only
      * that start, never a later one.
      *
@@ -256,6 +257,13 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
             expiryOfThisStart.remove();
             flush.remove();
             if (this.started.compareAndSet(start, null)) {
+                // what waited for a flush goes with the start that would have made it: a later start flushes what
+                // changes after it, each session queued again by its next change
+                T waiting;
+                while ((waiting = this.dirtyAppQueue.poll()) != null) {
+                    waiting.dirtyQueued()
+                            .set(false);
+                }
                 LOG.info("RemoteApplicationRegistry stopped");
             }
         });

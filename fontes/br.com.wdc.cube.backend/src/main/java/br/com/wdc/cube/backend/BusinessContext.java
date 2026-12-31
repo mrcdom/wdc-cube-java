@@ -135,7 +135,16 @@ public class BusinessContext {
 
             // The store's actions: what the web server publishes at /api and what the presenters here call
             this.apiRegistry = StoreApiImpls.start(cleanUp);
-            // an action that reports runs as a task, on the server's scheduler, for a client that prefers one
+
+            StoreConfig.Internals.setJwtSecret(jwtSecret);
+            var cluster = createCluster(jwtSecret, cleanUp);
+            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,
+                    cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
+            followUsersFromRemoteViews(cleanUp);
+
+            // an action that reports runs as a task, on the server's scheduler, for a client that prefers one. Made
+            // last, so that it closes first: its tasks are cancelled and waited for while the data source, the
+            // authentication, the mesh and the scheduler they run on are still there
             var tasks = new ApiTasks(this.scheduler);
             cleanUp.push(tasks::close);
             this.apiDispatcher = new ApiDispatcher(apiRegistry, tasks);
@@ -143,12 +152,6 @@ public class BusinessContext {
                 this.apiRegistry = null;
                 this.apiDispatcher = null;
             });
-
-            StoreConfig.Internals.setJwtSecret(jwtSecret);
-            var cluster = createCluster(jwtSecret, cleanUp);
-            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,
-                    cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
-            followUsersFromRemoteViews(cleanUp);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to configure store backend context", e);
         }
