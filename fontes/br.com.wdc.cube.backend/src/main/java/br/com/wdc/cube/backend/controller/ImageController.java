@@ -123,6 +123,8 @@ public class ImageController {
             return;
         }
         ctx.contentType("image/png");
+        // the server's answers are JSON by default, in UTF-8: bytes are bytes, with no charset
+        ctx.res().setCharacterEncoding((String) null);
         ctx.result(image);
     }
 

@@ -20,7 +20,8 @@ import br.com.wdc.store.domain.StoreConfig;
 
 /**
  * The whole backend, whose API answers every path under {@code /api} that no action has: the remote host's own route
- * under it, where a remote page asks for its session id, is still the remote host's.
+ * under it, where a remote page asks for its session id, is still the remote host's. A deployed context's pages are
+ * answered for any path under it that is no file, but not a path that is another route's.
  */
 public class RouteOrderTest {
 
@@ -41,7 +42,14 @@ public class RouteOrderTest {
                 [security]
                 jwt.secret = "route-order-test-secret-of-forty-bytes-long"
                 """);
-        StoreConfig.Internals.load(workDir.getRoot().toPath());
+        // a remote shell deployed: its context's pages, and its sessions' downloads under it
+        Files.writeString(workDir.newFolder("deployment", "remote.shell.react")
+                .toPath()
+                .resolve("index.html"), "<html></html>");
+        // the real path: the static files refuse one reached through a link (the temporary folder, on macOS)
+        StoreConfig.Internals.load(workDir.getRoot()
+                .toPath()
+                .toRealPath());
         try (var socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         }
@@ -67,6 +75,36 @@ public class RouteOrderTest {
         assertEquals(none.body(), 404, none.statusCode());
         assertTrue(none.body(), none.body()
                 .contains("\"api.NOT_FOUND\""));
+    }
+
+    @Test
+    public void aDownloadUnderAContext_isTheRemoteHostsToAnswer_notItsPages() throws Exception {
+        var download = get("/remote.shell.react/dispatcher/no-such-route/download/1?exp=1&sig=x");
+        assertEquals(404, download.statusCode());
+        assertTrue(download.headers()
+                .firstValue("Location")
+                .isEmpty());
+        assertEquals("nosniff", download.headers()
+                .firstValue("X-Content-Type-Options")
+                .orElse(null));
+
+        // a path of the context's pages is still answered with them
+        var page = get("/remote.shell.react/some/place");
+        assertEquals(302, page.statusCode());
+        assertEquals("/remote.shell.react/index.html", page.headers()
+                .firstValue("Location")
+                .orElse(null));
+    }
+
+    @Test
+    public void aProductsImage_isAPngWithNoCharset_atTheRootAndUnderAContext() throws Exception {
+        for (var path : new String[] { "/image/product/1.png", "/remote.shell.react/image/product/1.png" }) {
+            var image = get(path);
+            assertEquals(path, 200, image.statusCode());
+            assertEquals(path, "image/png", image.headers()
+                    .firstValue("Content-Type")
+                    .orElse(null));
+        }
     }
 
     private HttpResponse<String> get(String path) throws Exception {
