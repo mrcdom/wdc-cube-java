@@ -59,7 +59,7 @@ cd flutter.mobile && ./deploy.sh run android-tablet-emu  # tablet emulator
 cd flutter.mobile && ./deploy.sh run ios
 cd flutter.mobile && ./deploy.sh run android
 
-# Web — built into work/frontend/remote.shell.flutter and served by the backend
+# Web — built into work/deployment/remote.shell.flutter and served by the backend
 cd flutter.web && ./build.sh       # or, from the repository root: ./work/bin/build-frontends.sh flutter
 ```
 

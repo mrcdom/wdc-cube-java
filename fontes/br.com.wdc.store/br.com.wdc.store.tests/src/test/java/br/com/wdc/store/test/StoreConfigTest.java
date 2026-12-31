@@ -56,9 +56,9 @@ public class StoreConfigTest {
         var config = StoreConfig.Internals.load(dir);
         assertEquals(9123, config.getInt("server.port", 0));
         assertEquals(dir.resolve("data"), StoreConfig.getDataDir());
-        assertEquals(dir.resolve("frontend"), StoreConfig.getFrontendDir());
+        assertEquals(dir.resolve("deployment"), StoreConfig.getDeploymentDir());
         assertTrue(Files.isDirectory(dir.resolve("data")) && Files.isDirectory(dir.resolve("log"))
-                && Files.isDirectory(dir.resolve("temp")));
+                && Files.isDirectory(dir.resolve("tmp")));
 
         var empty = folder.newFolder("empty").toPath();
         var e = assertThrows(IllegalStateException.class, () -> StoreConfig.Internals.load(empty));
@@ -76,21 +76,5 @@ public class StoreConfigTest {
         } finally {
             StoreConfig.Internals.setRefreshTokenTtlDays(before);
         }
-    }
-
-    @Test
-    public void aJwtSecret_mustBeLongEnough_andNotTheExamples() {
-        assertThrows(IllegalStateException.class, () -> StoreConfig.requireJwtSecret(null));
-        assertThrows(IllegalStateException.class, () -> StoreConfig.requireJwtSecret("  "));
-        assertThrows(IllegalStateException.class, () -> StoreConfig.requireJwtSecret("x".repeat(31)));
-        assertThrows(IllegalStateException.class,
-                () -> StoreConfig.requireJwtSecret("wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n"));
-        // the example the configuration shows, with the spaces a copy may bring: refused as the example's
-        var example = assertThrows(IllegalStateException.class,
-                () -> StoreConfig.requireJwtSecret("  a-long-random-secret "));
-        assertTrue(example.getMessage(), example.getMessage()
-                .contains("the example's"));
-        var secret = "x".repeat(StoreConfig.MIN_JWT_SECRET_BYTES);
-        assertEquals(secret, StoreConfig.requireJwtSecret(secret));
     }
 }

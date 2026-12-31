@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
     && useradd --system --create-home --home-dir /work store
 
 COPY build/context/backend.jar /app/backend.jar
-COPY build/context/frontend /work/frontend
+COPY build/context/frontend /work/deployment
 COPY logback.xml /work/config/logback.xml
 COPY entrypoint.sh /app/entrypoint.sh
 

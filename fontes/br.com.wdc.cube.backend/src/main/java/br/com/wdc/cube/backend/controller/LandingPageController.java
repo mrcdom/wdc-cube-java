@@ -14,8 +14,8 @@ import io.javalin.http.Context;
 
 /**
  * Generates a dynamic landing page listing all available frontend contexts
- * found under the work directory's {@code frontend/}. Each context's description is loaded
- * from {@code frontend/<context>/context.html}. Its texts come from the catalog, in the language of the request's
+ * found under the work directory's {@code deployment/}. Each context's description is loaded
+ * from {@code deployment/<context>/context.html}. Its texts come from the catalog, in the language of the request's
  * {@code Accept-Language}; its colors and sizes from the design tokens.
  */
 public class LandingPageController {
@@ -29,7 +29,7 @@ public class LandingPageController {
     }
 
     private void handle(Context ctx) {
-        Path frontendBase = StoreConfig.getFrontendDir();
+        Path frontendBase = StoreConfig.getDeploymentDir();
         var language = StoreMessages.language(firstLanguage(ctx.header("Accept-Language")));
         var html = new StringBuilder();
 
@@ -140,7 +140,7 @@ public class LandingPageController {
     }
 
     /**
-     * The description HTML snippet of a context, {@code frontend/<contextName>/context.html}; a fallback when it does
+     * The description HTML snippet of a context, {@code deployment/<contextName>/context.html}; a fallback when it does
      * not exist.
      */
     private String loadDescription(Path frontendBase, String contextName, String language) {

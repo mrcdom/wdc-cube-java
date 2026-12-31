@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # Builds what the image takes and stages it in build/context, the part of the Docker build context the Dockerfile
-# copies: the backend's fat JAR and the web frontends of work/frontend.
+# copies: the backend's fat JAR and the web frontends of work/deployment.
 #
 # Usage:
 #   ./prepare.sh                    # mvn clean install (Java 25), then every web frontend, then stage
-#   ./prepare.sh --skip-frontends   # builds the backend; takes work/frontend as it is
-#   ./prepare.sh --skip-build       # builds nothing; takes the JAR and work/frontend as they are
+#   ./prepare.sh --skip-frontends   # builds the backend; takes work/deployment as it is
+#   ./prepare.sh --skip-build       # builds nothing; takes the JAR and work/deployment as they are
 #
 # Maven reads extra arguments from MAVEN_ARGS (e.g. MAVEN_ARGS=-o for an offline build).
 set -euo pipefail
@@ -36,11 +36,11 @@ if $BUILD_FRONTENDS; then
 fi
 
 [ -f "$JAR" ] || { echo "Backend JAR not found: $JAR (run without --skip-build)" >&2; exit 1; }
-[ -d "$ROOT_DIR/work/frontend" ] || { echo "work/frontend not found (run without --skip-build)" >&2; exit 1; }
+[ -d "$ROOT_DIR/work/deployment" ] || { echo "work/deployment not found (run without --skip-build)" >&2; exit 1; }
 
 CONTEXT="$DOCKER_DIR/build/context"
 rm -rf "$CONTEXT"
 mkdir -p "$CONTEXT"
 cp "$JAR" "$CONTEXT/backend.jar"
-cp -R "$ROOT_DIR/work/frontend" "$CONTEXT/frontend"
+cp -R "$ROOT_DIR/work/deployment" "$CONTEXT/frontend"
 echo "Docker build context ready: $CONTEXT"

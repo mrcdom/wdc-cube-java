@@ -34,7 +34,7 @@ import io.javalin.config.JavalinConfig;
 import io.javalin.http.staticfiles.Location;
 
 /**
- * The Javalin HTTP server of the WDC Store: serves the web frontends from {@code work/frontend}, the remote host's
+ * The Javalin HTTP server of the WDC Store: serves the web frontends from {@code work/deployment}, the remote host's
  * WebSocket sessions, the REST API of the actions ({@code /api}, with its {@code /openapi.json}) and the product images.
  */
 @SuppressWarnings({ "java:S2139", "java:S1192" })
@@ -174,7 +174,7 @@ public class BackendServer {
             }
             new Cors(corsSettings).configure(config);
 
-            // Serve frontend assets from work/frontend/<subdir> (each subdir at its own context)
+            // Serve frontend assets from work/deployment/<subdir> (each subdir at its own context)
             configureFrontendStaticFiles(config);
 
             config.staticFiles.add(staticFileConfig -> {
@@ -212,7 +212,9 @@ public class BackendServer {
         // Request timing, /metrics (with management.token) and the health checks
         observability.configure(config);
         ImageController.configure(config);
-        WebCacheController.configure(config);
+        WebCacheController.configure(config, StoreConfig.getConfig() == null ? List.of()
+                : StoreConfig.getConfig()
+                        .getList("server.webCache.hosts"));
 
         // Remote host: WebSocket dispatcher + session cookies. Before the API: its session id route is under /api, and
         // the web server takes the first route that matches, where the API answers every path no action has
@@ -289,14 +291,14 @@ public class BackendServer {
     }
 
     /**
-     * Scans subdirectories under the work directory's {@code frontend/} and registers each one as an external static file source
+     * Scans subdirectories under the work directory's {@code deployment/} and registers each one as an external static file source
      * served at its own context path ({@code /<dirname>/}). Also registers API routes under each context so SPAs can
      * access the API without cross-origin issues.
      */
     private void configureFrontendStaticFiles(JavalinConfig config) {
-        Path frontendBase = StoreConfig.getFrontendDir();
+        Path frontendBase = StoreConfig.getDeploymentDir();
         if (!Files.isDirectory(frontendBase)) {
-            LOG.info("Frontend directory not found: {} — skipping external static files", frontendBase);
+            LOG.info("Deployment directory not found: {} — skipping external static files", frontendBase);
             return;
         }
 

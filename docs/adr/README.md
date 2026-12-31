@@ -159,5 +159,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0151](0151-a-related-key-and-a-code-in-one-line.md) | A related key and a code in one line | Accepted |
 | [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md) | A write that keeps its own transactions is said at its registration | Accepted |
 | [0153](0153-what-a-bridge-takes-and-sends-around-a-drop.md) | What a bridge takes and sends around a drop | Accepted |
+| [0154](0154-the-backend-turns-nothing-open-by-default.md) | The backend turns nothing open by default | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

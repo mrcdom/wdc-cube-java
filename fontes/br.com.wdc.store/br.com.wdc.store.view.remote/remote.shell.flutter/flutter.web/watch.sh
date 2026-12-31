@@ -2,7 +2,7 @@
 set -e
 cd "$(dirname "$0")"
 
-DEPLOY_DIR="../../../../../work/frontend/remote.shell.flutter"
+DEPLOY_DIR="../../../../../work/deployment/remote.shell.flutter"
 DEV_NOTIFY_URL="http://localhost:8080/__dev/notify?context=remote.shell.flutter"
 
 inject_dev_reload() {

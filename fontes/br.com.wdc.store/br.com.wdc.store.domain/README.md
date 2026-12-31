@@ -124,7 +124,7 @@ A projection is an entity instance whose non-null fields mark the columns to loa
 
 ## Configuration and transactions
 
-Every host (backend, Vaadin, SWT) starts from an explicit work directory: `StoreConfig.resolveWorkDir(args, env)` takes it from `--workdir=<folder>` or `STORE_WORKDIR`, and refuses to start without one or with a folder that does not exist. `StoreConfig.Internals.load(workDir)` loads `config/application.toml` with the framework's `AppConfig` and points the fixed subfolders (`config/`, `data/`, `log/`, `temp/`, `frontend/`) at it, along with the JWT secret and the limit of the sign-in actions (`/api/auth`). Code refers to the folders through `StoreConfig`, never to a fixed path.
+Every host (backend, Vaadin, SWT) starts from an explicit work directory: `StoreConfig.resolveWorkDir(args, env)` takes it from `--workdir=<folder>` or `STORE_WORKDIR`, and refuses to start without one or with a folder that does not exist. `StoreConfig.Internals.load(workDir)` loads `config/application.toml` with the framework's `AppConfig` and points the fixed subfolders (`config/`, `data/`, `log/`, `tmp/`, `deployment/`) at it, along with the JWT secret and the limit of the sign-in actions (`/api/auth`). Code refers to the folders through `StoreConfig`, never to a fixed path.
 
 `StoreTransactions.BEAN` holds the module's `TransactionService`, populated by the composition root.
 

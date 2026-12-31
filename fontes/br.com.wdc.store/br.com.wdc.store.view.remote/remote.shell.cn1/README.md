@@ -167,7 +167,7 @@ a *cloud build*.
 > **Web (JavaScript)** is the most particular case: unlike Android/iOS, it **has no
 > local `_source` variant** (the Java→JS transpilation runs only on the build server) and requires the
 > **Enterprise** plan. When it finishes, `./build.sh javascript` **deposits the web app in
-> `work/frontend/remote.shell.cn1/`** (+ `context.html`), just like the TeaVM/React shells —
+> `work/deployment/remote.shell.cn1/`** (+ `context.html`), just like the TeaVM/React shells —
 > the backend landing page lists the folder and links `/remote.shell.cn1/index.html`. For a
 > **web frontend that does not depend on the CN1 cloud**, use the **TeaVM** shell (`view.teavm`).
 

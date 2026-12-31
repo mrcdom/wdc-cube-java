@@ -61,7 +61,7 @@ public class SignInThroughServiceTest {
             executor.shutdownNow();
             ScheduledExecutor.BEAN.set(null);
         });
-        var secret = StoreConfig.requireJwtSecret("vaadin-test-jwt-secret-of-the-sign-in-test");
+        var secret = "vaadin-test-jwt-secret-of-the-sign-in-test";
         StoreRepositoryBootstrap.initializeSecurity(secret, scheduler, cleanUp);
         StoreApiImpls.start(cleanUp);
     }

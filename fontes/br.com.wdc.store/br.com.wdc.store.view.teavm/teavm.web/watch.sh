@@ -2,7 +2,7 @@
 set -e
 cd "$(dirname "$0")"
 
-DEPLOY_DIR="../../../../work/frontend/teavm.web"
+DEPLOY_DIR="../../../../work/deployment/teavm.web"
 DEV_NOTIFY_URL="http://localhost:8080/__dev/notify?context=teavm.web"
 
 inject_dev_reload() {

@@ -95,8 +95,8 @@ A host does not start without a **work directory**, given by `--workdir=<folder>
 | `config/` | `application.toml`, `application.local.toml` and `logback.xml` |
 | `data/` | the local database and other data kept between runs |
 | `log/` | the log files |
-| `temp/` | temporary files |
-| `frontend/` | one folder per web client served, at its own context |
+| `tmp/` | temporary files |
+| `deployment/` | one folder per web client served, at its own context |
 
 `AppConfig.load(path)` reads `application.toml`, then `application.local.toml` next to it, if present; the local file wins key by key. Secrets go in the local file, which is not committed.
 
@@ -129,7 +129,7 @@ Rules:
 
 - One composition root per host. Nothing else sets a `BEAN`, except a test that puts the previous value back.
 - Every `set` has its `push(() -> X.BEAN.set(null))`, or a `close()` pushed with it.
-- Code refers to the folders through `StoreConfig` (`getDataDir()`, `getFrontendDir()`, ...), never to a fixed `work/...` path.
+- Code refers to the folders through `StoreConfig` (`getDataDir()`, `getDeploymentDir()`, ...), never to a fixed `work/...` path.
 
 ---
 
@@ -379,7 +379,7 @@ public void configureApi(JavalinConfig config, String prefix) {
 }
 ```
 
-The backend calls it for `""` and again for each folder under `frontend/`, so every web client reaches `/<context>/api` on its own origin. A route of its own under `/api` (the remote host's `/api/session/init`) is registered before, because the web server takes the first route that matches.
+The backend calls it for `""` and again for each folder under `deployment/`, so every web client reaches `/<context>/api` on its own origin. A route of its own under `/api` (the remote host's `/api/session/init`) is registered before, because the web server takes the first route that matches.
 
 ### Trusted proxies
 
@@ -465,7 +465,7 @@ public void configure(JavalinConfig config, TrustedProxies proxies, Predicate<St
             .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
             .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
                     appConfig.getInt("server.sessionInitsPerMinute", 60));
-    var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getFrontendDir(), "remote.");
+    var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getDeploymentDir(), "remote.");
     var routes = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths)
             .withAllowedOrigins(allowedOrigins)          // besides the page's own host
             .withTlsRequired(appConfig.getBoolean("server.requireTls", false));

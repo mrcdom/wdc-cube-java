@@ -1,0 +1,34 @@
+package br.com.wdc.store.test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import br.com.wdc.store.persistence.impl.JwtSecretRule;
+import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
+
+/** A JWT secret is at least 32 bytes and none of the public texts, and the sign-in of every host refuses another. */
+public class JwtSecretRuleTest {
+
+    @Test
+    public void aJwtSecret_mustBeLongEnough_andNotThePublicTexts() {
+        assertThrows(IllegalStateException.class, () -> JwtSecretRule.require(null));
+        assertThrows(IllegalStateException.class, () -> JwtSecretRule.require("  "));
+        assertThrows(IllegalStateException.class, () -> JwtSecretRule.require("x".repeat(31)));
+        assertThrows(IllegalStateException.class,
+                () -> JwtSecretRule.require("wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n"));
+        // the example the configuration shows, with the spaces a copy may bring: refused as the example's
+        var example = assertThrows(IllegalStateException.class, () -> JwtSecretRule.require("  a-long-random-secret "));
+        assertTrue(example.getMessage(), example.getMessage()
+                .contains("the example's"));
+        var secret = "x".repeat(JwtSecretRule.MIN_BYTES);
+        assertEquals(secret, JwtSecretRule.require(secret));
+    }
+
+    @Test
+    public void theSignInSettings_refuseAWeakSecret() {
+        assertThrows(IllegalStateException.class, () -> StoreRepositoryBootstrap.authSettings("short", null));
+    }
+}

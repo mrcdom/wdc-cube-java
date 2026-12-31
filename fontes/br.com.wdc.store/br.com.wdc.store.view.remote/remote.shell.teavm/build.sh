@@ -2,7 +2,7 @@
 set -e
 cd "$(dirname "$0")"
 
-DEPLOY_DIR="../../../../work/frontend/remote.shell.teavm"
+DEPLOY_DIR="../../../../work/deployment/remote.shell.teavm"
 COMMONS_DIR="../../br.com.wdc.store.view.teavm/teavm.commons"
 
 # Option --full: install all dependency modules before building

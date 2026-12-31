@@ -864,7 +864,7 @@ In the Store:
   ```
 
 - `OpenApiSpecTest` fails while the committed document differs from what the code describes. A change to the API shows there as a diff, accepted by generating the document again.
-- The backend serves the same document at `/openapi.json` (`JavalinApiRoutes.document`), and `work/frontend/openapi` shows it in Swagger UI.
+- The backend serves the same document at `/openapi.json` (`JavalinApiRoutes.document`), and `work/deployment/openapi` shows it in Swagger UI.
 
 **Rules**
 

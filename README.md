@@ -209,10 +209,10 @@ The fat JAR is generated at:
 fontes/br.com.wdc.cube.backend/target/br.com.wdc.cube.backend-1.0.0.jar
 ```
 
-### Web frontends (artifacts in `work/frontend/`)
+### Web frontends (artifacts in `work/deployment/`)
 
 Four frontends compile to static files that the backend serves from
-`work/frontend/`. Each one has its own `build.sh`, in a different module; the script
+`work/deployment/`. Each one has its own `build.sh`, in a different module; the script
 below calls all four in the right order:
 
 ```bash
@@ -232,12 +232,12 @@ without Flutter on the PATH, the other three are still generated.
 
 | Target | Module | Tool | Destination |
 |------|--------|-----------|---------|
-| `react` | `view.remote/remote.shell.react` | Node 24+ / pnpm | `work/frontend/remote.shell.react` |
-| `flutter` | `view.remote/remote.shell.flutter/flutter.web` | Flutter 3.x | `work/frontend/remote.shell.flutter` |
-| `teavm.shell` | `view.remote/remote.shell.teavm` | Maven + `JAVA25_HOME` | `work/frontend/remote.shell.teavm` |
-| `teavm.web` | `view.teavm/teavm.web` | Maven + `JAVA25_HOME` | `work/frontend/teavm.web` |
+| `react` | `view.remote/remote.shell.react` | Node 24+ / pnpm | `work/deployment/remote.shell.react` |
+| `flutter` | `view.remote/remote.shell.flutter/flutter.web` | Flutter 3.x | `work/deployment/remote.shell.flutter` |
+| `teavm.shell` | `view.remote/remote.shell.teavm` | Maven + `JAVA25_HOME` | `work/deployment/remote.shell.teavm` |
+| `teavm.web` | `view.teavm/teavm.web` | Maven + `JAVA25_HOME` | `work/deployment/teavm.web` |
 
-`work/frontend/openapi` is a static page — it has no build. It is the API's interactive documentation (Swagger UI over the `/openapi.json` the backend publishes): the bar at the top signs in with SCRAM, shows the access token, to copy for `curl` or any other client (`Copy as header` gives the whole `Authorization: Bearer …` line), and renews it a minute before it expires; Swagger UI's calls carry it.
+`work/deployment/openapi` is a static page — it has no build. It is the API's interactive documentation (Swagger UI over the `/openapi.json` the backend publishes): the bar at the top signs in with SCRAM, shows the access token, to copy for `curl` or any other client (`Copy as header` gives the whole `Authorization: Bearer …` line), and renews it a minute before it expires; Swagger UI's calls carry it.
 
 For development, each module also has its own watch mode
 (`pnpm run watch` in React, `watch.sh` in the two TeaVM modules and in `flutter.web`), which
@@ -265,10 +265,11 @@ The deploy script supports the targets: `ios`, `ios-sim`, `ipad-sim`, `android`,
 ### React Version (Web)
 
 ```bash
-# The default work/config/application.toml points to H2 in TCP mode: start the H2 server first
+# The example configuration points to H2 in TCP mode: start the H2 server first
 ./work/bin/start-h2-server.sh
 
-# Via script (runs from work/, builds the JAR if it is missing)
+# Via script (runs from work/, builds the JAR if it is missing, and makes work/config/application.toml from
+# work/config/application.example.toml the first time)
 ./work/bin/start-server.sh [port]
 
 # Or directly, with the work directory (--workdir= or STORE_WORKDIR; there is no default)
@@ -278,6 +279,7 @@ java -jar fontes/br.com.wdc.cube.backend/target/br.com.wdc.cube.backend-1.0.0.ja
 - **Application:** http://localhost:8080
 - **Health checks:** http://localhost:8080/health/live and http://localhost:8080/health/ready (see [Operations](#operations))
 - **Default port:** 8080 (configurable via `work/config/application.toml`, a CLI argument or the `SERVER_PORT` variable)
+- **Configuration:** `work/config/application.toml` is yours and git ignores it; the versioned `application.example.toml` holds no secret and turns no development setting on. The watch scripts' live reload and the database reset need `[server] devMode = true` in your copy.
 
 ### Flutter Version (Mobile / Desktop / Web)
 
@@ -333,7 +335,7 @@ Test structure:
 
 ## Configuration
 
-Every Java host starts from an explicit **work directory**, given by `--workdir=<folder>` or `STORE_WORKDIR`; without one, or with a folder that does not exist, it refuses to start. Its subfolders are fixed: `config/` (`application.toml`; `application.local.toml`, next to it, overrides its keys), `data/`, `log/`, `temp/` and `frontend/`. The backend's is the repository's `work/` (`start-server.sh` passes it); the Vaadin and local SWT hosts each have their own `work/` inside their module.
+Every Java host starts from an explicit **work directory**, given by `--workdir=<folder>` or `STORE_WORKDIR`; without one, or with a folder that does not exist, it refuses to start. Its subfolders are fixed: `config/` (`application.toml`; `application.local.toml`, next to it, overrides its keys), `data/`, `log/`, `tmp/` and `deployment/`. The backend's is the repository's `work/` (`start-server.sh` passes it); the Vaadin and local SWT hosts each have their own `work/` inside their module.
 
 ```toml
 [database]

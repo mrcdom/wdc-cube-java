@@ -26,6 +26,7 @@ import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
+import br.com.wdc.store.persistence.impl.JwtSecretRule;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.framework.auth.AuthenticationServiceImpl;
 import br.com.wdc.framework.auth.SessionEvents;
@@ -147,7 +148,7 @@ public class BusinessContext {
                 throw new IllegalStateException("cluster.peers needs security.jwt.secret, the same on every instance: "
                         + "the instances accept each other's tokens and prove to each other a key derived from it");
             }
-            var jwtSecret = StoreConfig.requireJwtSecret(JwtSecretSupport.ensure(config));
+            var jwtSecret = JwtSecretRule.require(JwtSecretSupport.ensure(config));
             StoreConfig.Internals.setJwtSecret(jwtSecret);
             var cluster = createCluster(jwtSecret, cleanUp);
             StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,

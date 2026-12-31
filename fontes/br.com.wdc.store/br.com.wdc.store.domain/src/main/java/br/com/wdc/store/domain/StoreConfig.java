@@ -2,12 +2,10 @@ package br.com.wdc.store.domain;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Set;
 
 import br.com.wdc.framework.domain.config.AppConfig;
 
@@ -20,8 +18,8 @@ import br.com.wdc.framework.domain.config.AppConfig;
  * <li>{@code config/} — {@code application.toml}, {@code application.local.toml} and {@code logback.xml}</li>
  * <li>{@code data/} — the local database and other data kept between runs</li>
  * <li>{@code log/} — the log files</li>
- * <li>{@code temp/} — temporary files</li>
- * <li>{@code frontend/} — one subfolder per context of static files served (the web clients)</li>
+ * <li>{@code tmp/} — temporary files</li>
+ * <li>{@code deployment/} — one subfolder per context of static files served (the web clients)</li>
  * </ul>
  *
  * In development the work directory is the repository's {@code work/}. Code refers to the folders through this class,
@@ -43,9 +41,9 @@ public final class StoreConfig {
 
     private static Path logDir;
 
-    private static Path tempDir;
+    private static Path tmpDir;
 
-    private static Path frontendDir;
+    private static Path deploymentDir;
 
     private static AppConfig config;
 
@@ -114,46 +112,16 @@ public final class StoreConfig {
         return logDir;
     }
 
-    public static Path getTempDir() {
-        return tempDir;
+    public static Path getTmpDir() {
+        return tmpDir;
     }
 
-    public static Path getFrontendDir() {
-        return frontendDir;
+    public static Path getDeploymentDir() {
+        return deploymentDir;
     }
 
     public static String getJwtSecret() {
         return jwtSecret;
-    }
-
-    /** The shortest {@code security.jwt.secret} accepted, in UTF-8 bytes: the key of HMAC-SHA256. */
-    public static final int MIN_JWT_SECRET_BYTES = 32;
-
-    /**
-     * The secrets an example configuration shows, or once carried: public, so they protect nothing. Refused as written,
-     * spaces around them included.
-     */
-    static final Set<String> EXAMPLE_JWT_SECRETS = Set.of("a-long-random-secret",
-            "wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n");
-
-    /**
-     * Gives back {@code secret} when it can protect the tokens, the sessions and the mesh derived from it: at least
-     * {@value #MIN_JWT_SECRET_BYTES} bytes and not the example's text. Otherwise throws, saying how to make one.
-     */
-    public static String requireJwtSecret(String secret) {
-        var howTo = ": set [security] jwt.secret in config/application.local.toml, for example with the output of "
-                + "`openssl rand -hex 32`";
-        if (secret == null || secret.isBlank()) {
-            throw new IllegalStateException("security.jwt.secret is not set" + howTo);
-        }
-        if (EXAMPLE_JWT_SECRETS.contains(secret.trim())) {
-            throw new IllegalStateException("security.jwt.secret is the example's, which is public" + howTo);
-        }
-        if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_JWT_SECRET_BYTES) {
-            throw new IllegalStateException(
-                    "security.jwt.secret is shorter than " + MIN_JWT_SECRET_BYTES + " bytes" + howTo);
-        }
-        return secret;
     }
 
     /** Requests to {@code /api/auth} (challenge, login, refresh) per client address and minute; {@code 0} = no limit. */
@@ -181,8 +149,8 @@ public final class StoreConfig {
             StoreConfig.configDir = dir.resolve("config");
             StoreConfig.dataDir = dir.resolve("data");
             StoreConfig.logDir = dir.resolve("log");
-            StoreConfig.tempDir = dir.resolve("temp");
-            StoreConfig.frontendDir = dir.resolve("frontend");
+            StoreConfig.tmpDir = dir.resolve("tmp");
+            StoreConfig.deploymentDir = dir.resolve("deployment");
         }
 
         public static void setJwtSecret(String secret) {
@@ -203,7 +171,7 @@ public final class StoreConfig {
 
         /**
          * Loads {@code config/application.toml} of {@code dir} and points every folder at it; {@code data/},
-         * {@code log/} and {@code temp/} are created when missing.
+         * {@code log/} and {@code tmp/} are created when missing.
          */
         public static AppConfig load(Path dir) {
             setWorkDir(dir);
@@ -211,7 +179,7 @@ public final class StoreConfig {
             try {
                 Files.createDirectories(dataDir);
                 Files.createDirectories(logDir);
-                Files.createDirectories(tempDir);
+                Files.createDirectories(tmpDir);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

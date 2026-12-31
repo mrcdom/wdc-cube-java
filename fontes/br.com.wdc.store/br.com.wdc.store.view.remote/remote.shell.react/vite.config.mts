@@ -19,7 +19,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   build: {
-    outDir: path.resolve(here, "../../../../work/frontend/remote.shell.react"),
+    outDir: path.resolve(here, "../../../../work/deployment/remote.shell.react"),
     emptyOutDir: true,
     // one bundle: the shell is the whole application, its views registered at start
     chunkSizeWarningLimit: 1024,

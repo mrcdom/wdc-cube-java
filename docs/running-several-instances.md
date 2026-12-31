@@ -12,7 +12,7 @@ The demo runs two instances behind nginx in the compose setup of [`br.com.wdc.st
   - the failed sign-ins per account (`EN_LOGIN_FAILURE`): attempts spread over the instances count as one.
 - **The configuration**, in particular:
   - `[security] jwt.secret`: it signs the access tokens, makes the salts answered for unknown users, gives the key the instances of the mesh prove to each other, and the key that signs the remote view's session ids and addresses. Instances with different secrets reject each other's tokens and mesh connections. A single instance without one generates its own on the first start; with `[cluster] peers` and none, the backend does not start.
-- **The deployed web clients** (`frontend/` in the work directory), the same version everywhere.
+- **The deployed web clients** (`deployment/` in the work directory), the same version everywhere.
 
 ## What each instance keeps in its own memory
 

@@ -1,7 +1,9 @@
-# WDC Store - Application Configuration
-# Lives at <work directory>/config/application.toml. The hosts (backend, Vaadin, SWT) take the work directory from
+# WDC Store - Application Configuration (the example)
+# The backend reads <work directory>/config/application.toml, which git ignores: work/bin/start-server.sh makes it from
+# this example when it is missing. Change your copy, never this file; secrets go in application.local.toml.
+# The example holds no secret and turns no development setting on. The hosts (backend, Vaadin, SWT) take the work directory from
 # --workdir=<folder> or STORE_WORKDIR; work/bin/start-server.sh passes the repository's work/ folder.
-# Its subfolders: config/, data/, log/, temp/ and frontend/.
+# Its subfolders: config/, data/, log/, tmp/ and deployment/.
 
 [database]
 # JDBC URL. Default: H2 file database in the data directory
@@ -65,13 +67,14 @@ pool.minIdle = 20
 # HTTP port
 # port = 8080
 
-# Development mode: enables live-reload endpoints (/__dev/ws, /__dev/notify)
-devMode = true
+# Development mode: enables the live-reload endpoints (/__dev/ws, /__dev/notify) and POST /__dev/db-reset, which
+# empties and seeds the database. Never in production. Default false.
+# devMode = true
 
 # CORS — control of the cross-origin origins the server accepts.
 # allowAll = true lets any origin read the answers, without credentials (development only).
 # When false, only the origins in allowedHosts are accepted.
-cors.allowAll = true
+# cors.allowAll = true
 # Allowlist used when allowAll = false: a TOML list, or one comma-separated text.
 # If absent/empty, uses the built-in default (Tauri desktop, Android WebView, local dev).
 # cors.allowedHosts = "http://localhost:8080, http://store-wdc.localhost:8080, tauri://localhost, https://tauri.localhost, http://tauri.localhost"
@@ -106,7 +109,11 @@ cors.allowAll = true
 #                   its client after a disconnect (recommended for load tests —
 #                   avoids zombie session accumulation)
 #   any positive  = custom TTL in seconds
-sessionTtlSeconds = 0
+# sessionTtlSeconds = 0
+
+# The hosts the web cache (/web-cache/<host>/<path>) fetches from; any other is 404, and a redirect goes only to one
+# of them. Default: the hosts the Store's pages load from.
+# webCache.hosts = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com", "jspm.dev"]
 
 [security]
 # Secret that signs the sessions of the API (its access tokens): at least 32 bytes. Keep it in application.local.toml,

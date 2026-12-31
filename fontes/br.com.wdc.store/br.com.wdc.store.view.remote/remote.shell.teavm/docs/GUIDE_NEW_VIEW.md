@@ -239,7 +239,7 @@ Add `@use 'wishlist/wishlist';` to `src/main/scss/app.scss`. The Maven build com
 ./work/bin/build-frontends.sh teavm.shell
 ```
 
-The shell compiles against the `presentation` and `teavm.commons` JARs in `~/.m2`; `build-frontends.sh` reinstalls them first, so the new scope is picked up. The output goes to `work/frontend/remote.shell.teavm/`.
+The shell compiles against the `presentation` and `teavm.commons` JARs in `~/.m2`; `build-frontends.sh` reinstalls them first, so the new scope is picked up. The output goes to `work/deployment/remote.shell.teavm/`.
 
 ---
 

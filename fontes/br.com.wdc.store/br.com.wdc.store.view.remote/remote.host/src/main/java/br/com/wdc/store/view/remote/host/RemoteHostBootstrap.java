@@ -67,7 +67,7 @@ public final class RemoteHostBootstrap {
 
     /**
      * Registers all remote.host routes on the given Javalin configuration.
-     * Context paths are discovered from the work directory's {@code frontend/}.
+     * Context paths are discovered from the work directory's {@code deployment/}.
      *
      * The limits come from {@code [server]}: {@code maxSessions} and {@code sessionTtlSeconds}; per client address,
      * {@code sessionsPerAddress} (default 50) sessions alive and {@code sessionInitsPerMinute} (default 60) session ids
@@ -84,7 +84,7 @@ public final class RemoteHostBootstrap {
                 .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
                 .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
                         appConfig.getInt("server.sessionInitsPerMinute", 60));
-        var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getFrontendDir(), "remote.");
+        var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getDeploymentDir(), "remote.");
         var routes = new RemoteHostModule<>(made.registry(), proxies, contextPaths)
                 .withAllowedOrigins(allowedOrigins)
                 .withTlsRequired(appConfig.getBoolean("server.requireTls", false));

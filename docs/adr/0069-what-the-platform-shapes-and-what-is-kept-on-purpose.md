@@ -31,7 +31,7 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **Waiting for the user** is `app.await(answer)`: an action ends, and the answer runs as an action of its own; nothing blocks for it.
 - **A scope finds its presenter** through the field the presenter's constructor sets on it (`Scope.presenter()`), once; the props are classes of their own (`Prop`, `ScopesProp`, `ErrorProp`), where a sealed hierarchy would say the same.
 - **Overloads instead of default arguments**: a method that takes a value or not has two forms (`delivery(done)`, `delivery(done, failed)`).
-- **The configuration** is `application.toml`, with `application.local.toml` beside it for the machine's own overrides.
+- **The configuration** is `application.toml`, with `application.local.toml` beside it for the machine's own overrides; the backend's is not versioned, but made from `application.example.toml`, which holds no secret and turns no development setting on.
 - **The columns of `EN_USER_SESSION`** are in the order the table grew in.
 - **Technologies.** The views are per technology: React, Flutter, TeaVM, Codename One, SWT and Vaadin here.
 
@@ -41,7 +41,6 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **The handshake takes the write lock.** The flush never takes the message lock, so the handshake's answer is written under the connection's write lock, which keeps a flush from writing between its parts.
 - **History of the schema.** The Store's migrations are few, over a baseline, rather than every step the schema went through.
 - **The framework's public API stays when this repository does not call it** ([0088](0088-a-release-settles-every-delivery-and-the-core-keeps-its-public-api.md)): it is published, and its users are outside.
-- **The work directory.** Its folders are `config`, `data`, `log`, `temp` and `frontend`, always reached through `StoreConfig`.
 - **`Origin: null` under the policy `*`** is answered with `Access-Control-Allow-Origin: *`, as any other origin is: the policy allows every origin.
 - **The texts.** The catalog's `common.json` holds the texts every view shows; the files beside it hold what only some views show.
 

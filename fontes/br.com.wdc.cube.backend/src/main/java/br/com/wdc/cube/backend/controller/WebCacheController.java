@@ -10,7 +10,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.store.domain.StoreConfig;
@@ -18,14 +23,35 @@ import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 
 /**
- * Endpoint that proxies and caches external web resources (CDN scripts, fonts, CSS).
+ * Endpoint that proxies and caches the external web resources the pages load (CDN scripts, fonts, CSS), from the hosts
+ * it is given alone ({@code [server] webCache.hosts}, {@link #DEFAULT_HOSTS} by default).
  * <p>
- * Route: GET /web-cache/{*url} where url is the full original URL (without scheme prefix).
+ * Route: GET /web-cache/{*url} where url is the full original URL (without scheme prefix). A host outside the list,
+ * and a path with a {@code .} or {@code ..} segment, are answered {@code 404}; a redirect is followed only to a listed
+ * host, over https, at most {@value #MAX_REDIRECTS} times.
  * <p>
  * On first request the file is downloaded from the original source and stored under
  * {@code data/web-cache/<host>/<path>}. Subsequent requests are served directly from disk.
  */
 public class WebCacheController {
+
+    /** The hosts the Store's pages load from: the CDN of their scripts, Google's fonts and their files, jspm. */
+    public static final List<String> DEFAULT_HOSTS = List.of("cdn.jsdelivr.net", "fonts.googleapis.com",
+            "fonts.gstatic.com", "jspm.dev");
+
+    /** The redirects a download follows, each to a listed host. */
+    static final int MAX_REDIRECTS = 5;
+
+    /** What a download asks of the network: one request, with no redirect followed. */
+    @FunctionalInterface
+    interface Fetcher {
+
+        Fetched fetch(URI uri) throws IOException, InterruptedException;
+    }
+
+    /** One answer: its status, the {@code Location} of a redirect ({@code null} for none), and its body. */
+    record Fetched(int status, String location, InputStream body) {
+    }
 
     private static final Log LOG = Log.getLogger(WebCacheController.class);
 
@@ -48,18 +74,24 @@ public class WebCacheController {
             Map.entry(".map", "application/json"));
 
     private final Path cacheDir;
-    private final HttpClient httpClient;
+    private final Set<String> hosts;
+    private final Fetcher fetcher;
 
-    public WebCacheController() {
-        this.cacheDir = StoreConfig.getDataDir().resolve("web-cache");
-        this.httpClient = HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(Duration.ofSeconds(15))
-                .build();
+    WebCacheController(Path cacheDir, Collection<String> hosts, Fetcher fetcher) {
+        this.cacheDir = cacheDir;
+        this.hosts = hosts.stream()
+                .map(host -> host.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
+        this.fetcher = fetcher;
     }
 
-    public static void configure(JavalinConfig config) {
-        var controller = new WebCacheController();
+    /** The cache under {@code data/web-cache}, for {@code hosts} (empty: {@link #DEFAULT_HOSTS}). */
+    public static void configure(JavalinConfig config, List<String> hosts) {
+        configure(config, new WebCacheController(StoreConfig.getDataDir()
+                .resolve("web-cache"), hosts.isEmpty() ? DEFAULT_HOSTS : hosts, httpFetcher()));
+    }
+
+    static void configure(JavalinConfig config, WebCacheController controller) {
         // Use a before handler to intercept all /web-cache/ paths (multi-segment)
         config.routes.before(ctx -> {
             if (ctx.path().startsWith("/web-cache/")) {
@@ -77,9 +109,13 @@ public class WebCacheController {
             return;
         }
 
-        // Extract host from URL path (first segment)
+        // Extract host from URL path (first segment): one of the list, and a path with no dot segment
         int firstSlash = encodedUrl.indexOf('/');
-        String host = firstSlash > 0 ? encodedUrl.substring(0, firstSlash) : encodedUrl;
+        String host = (firstSlash > 0 ? encodedUrl.substring(0, firstSlash) : encodedUrl).toLowerCase(Locale.ROOT);
+        if (!hosts.contains(host) || hasDotSegment(encodedUrl)) {
+            ctx.status(404).result("Not found");
+            return;
+        }
 
         String queryString = ctx.queryString();
         String sourceUrl = "https://" + encodedUrl + (queryString != null ? "?" + queryString : "");
@@ -122,28 +158,67 @@ public class WebCacheController {
     private void downloadAndCache(String sourceUrl, Path localPath) throws IOException, InterruptedException {
         LOG.info("Downloading and caching: {}", sourceUrl);
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(sourceUrl))
-                .timeout(Duration.ofSeconds(30))
-                .header("User-Agent", "Mozilla/5.0 (compatible; WDC-WebCache/1.0)")
-                .GET()
-                .build();
-
-        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
-
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("HTTP " + response.statusCode() + " fetching " + sourceUrl);
-        }
-
-        Files.createDirectories(localPath.getParent());
-        try (InputStream body = response.body()) {
-            Files.copy(body, localPath, StandardCopyOption.REPLACE_EXISTING);
+        var uri = URI.create(sourceUrl);
+        for (int redirects = 0;; redirects++) {
+            var fetched = fetcher.fetch(uri);
+            try (InputStream body = fetched.body()) {
+                if (fetched.status() >= 300 && fetched.status() < 400 && fetched.location() != null) {
+                    if (redirects == MAX_REDIRECTS) {
+                        throw new IOException("Too many redirects fetching " + sourceUrl);
+                    }
+                    uri = uri.resolve(fetched.location());
+                    if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                            || !hosts.contains(uri.getHost()
+                                    .toLowerCase(Locale.ROOT))) {
+                        throw new IOException("A redirect off the cached hosts, fetching " + sourceUrl + ": " + uri);
+                    }
+                    continue;
+                }
+                if (fetched.status() < 200 || fetched.status() >= 300) {
+                    throw new IOException("HTTP " + fetched.status() + " fetching " + sourceUrl);
+                }
+                Files.createDirectories(localPath.getParent());
+                Files.copy(body, localPath, StandardCopyOption.REPLACE_EXISTING);
+                return;
+            }
         }
     }
 
+    /** Fetches over the network, one request at a time, following no redirect. */
+    static Fetcher httpFetcher() {
+        var client = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+        return uri -> {
+            var request = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .timeout(Duration.ofSeconds(30))
+                    .header("User-Agent", "Mozilla/5.0 (compatible; WDC-WebCache/1.0)")
+                    .GET()
+                    .build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            return new Fetched(response.statusCode(), response.headers()
+                    .firstValue("Location")
+                    .orElse(null), response.body());
+        };
+    }
+
+    /** Whether a segment of the path is {@code .} or {@code ..}, plain or percent-encoded. */
+    static boolean hasDotSegment(String path) {
+        for (var segment : path.split("/", -1)) {
+            var decoded = segment.replace("%2e", ".")
+                    .replace("%2E", ".");
+            if (decoded.equals(".") || decoded.equals("..")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private Path resolveCachePath(String urlPath, String queryString) {
-        // Sanitize: remove directory traversal attempts
-        String sanitized = urlPath.replace("..", "").replaceAll("[<>:\"|?*]", "_");
+        // Sanitize the characters a file name may not hold (a dot segment was refused before)
+        String sanitized = urlPath.replaceAll("[<>:\"|?*]", "_");
         Path path = cacheDir.resolve(sanitized);
 
         // If the path has no recognized file extension, it's a bare package import (e.g., npm:lit@2, base@0.40)

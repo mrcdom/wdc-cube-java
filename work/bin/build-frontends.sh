@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Builds the web artifacts the backend serves from work/frontend/.
+# Builds the web artifacts the backend serves from work/deployment/.
 #
 # Each frontend already has its own build.sh, each in a different module and with
 # different prerequisites; this script only knows where they are, in which order
@@ -31,7 +31,7 @@ FONTES="$ROOT_DIR/fontes"
 REMOTE="$FONTES/br.com.wdc.store/br.com.wdc.store.view.remote"
 TEAVM="$FONTES/br.com.wdc.store/br.com.wdc.store.view.teavm"
 
-# target | build script | required tools (comma-separated) | destination folder in work/frontend
+# target | build script | required tools (comma-separated) | destination folder in work/deployment
 TARGETS=(
     "react|$REMOTE/remote.shell.react/build.sh|pnpm|remote.shell.react"
     "flutter|$REMOTE/remote.shell.flutter/flutter.web/build.sh|flutter|remote.shell.flutter"
@@ -111,7 +111,7 @@ if $LIST; then
     printf '%-12s  %-22s  %s\n' TARGET DESTINATION PREREQUISITE
     for t in "${TARGETS[@]}"; do
         reason=$(missing_tool "$(field "$t" 3)") && state="unavailable — $reason" || state="ok ($(field "$t" 3))"
-        printf '%-12s  %-22s  %s\n' "$(field "$t" 1)" "work/frontend/$(field "$t" 4)" "$state"
+        printf '%-12s  %-22s  %s\n' "$(field "$t" 1)" "work/deployment/$(field "$t" 4)" "$state"
     done
     exit 0
 fi
@@ -155,7 +155,7 @@ for name in "${SELECTED[@]}"; do
 
     echo ""
     echo "=================================================="
-    echo "$name  →  work/frontend/$dest"
+    echo "$name  →  work/deployment/$dest"
     echo "=================================================="
 
     if reason=$(missing_tool "$tool"); then
@@ -185,7 +185,7 @@ echo "Summary"
 echo "=================================================="
 printf '%s\n' "${RESULTS[@]}"
 echo ""
-echo "Destination: $WORK_DIR/frontend"
+echo "Destination: $WORK_DIR/deployment"
 echo "Serve with: $SCRIPT_DIR/start-server.sh"
 
 exit $FAILED

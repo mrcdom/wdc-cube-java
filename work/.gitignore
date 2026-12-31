@@ -1,16 +1,18 @@
 # Ignore runtime data and build outputs
 data/
 log/
-temp/
-frontend/*
+tmp/
+deployment/*
 
 # Track version-controlled frontend contexts
-!frontend/openapi/
+!deployment/openapi/
 
 # Track config files
 !config/
 
-# Local overrides with secrets (passwords, tokens) — never commit
+# The configuration in use, made from config/application.example.toml, and the local overrides with secrets
+# (passwords, tokens) — never commit
+config/application.toml
 config/application.local.toml
 config/jwt.secret
 config/jwt.secret.*.tmp

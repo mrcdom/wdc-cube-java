@@ -5,7 +5,7 @@ Standalone HTTP server built with [Javalin 7.3.0](https://javalin.io). It is the
 ## Overview
 
 The server:
-- Serves each web frontend found under the work directory's `frontend/<name>` at its own context (`/<name>/...`), with a landing page at `/` listing them
+- Serves each web frontend found under the work directory's `deployment/<name>` at its own context (`/<name>/...`), with a landing page at `/` listing them
 - Redirects in-context paths that are not static files to the context's `index.html` (SPA routing)
 - Hosts the application sessions of the remote frontends (React, Flutter) through `remote.host`
 - Publishes the store's actions under `/api` (`/api/auth/*`, `/api/products/*`, `/api/purchases/*`, `/api/session`), at the root and under each frontend context, with their OpenAPI document next to them
@@ -28,7 +28,7 @@ fontes/br.com.wdc.cube.backend/target/br.com.wdc.cube.backend-1.0.0.jar
 
 The usual way is `./work/bin/start-server.sh [port]`, which passes the repository's `work/` as the work directory and builds the JAR if it is missing.
 
-The server does not start without a **work directory**, given by `--workdir=<folder>` or the `STORE_WORKDIR` variable; the folder must exist. Everything comes from its fixed subfolders: `config/` (`application.toml`, `application.local.toml`, `logback.xml`), `data/`, `log/`, `temp/` and `frontend/`. A second backend with another configuration is just another folder.
+The server does not start without a **work directory**, given by `--workdir=<folder>` or the `STORE_WORKDIR` variable; the folder must exist. Everything comes from its fixed subfolders: `config/` (`application.toml`, `application.local.toml`, `logback.xml`), `data/`, `log/`, `tmp/` and `deployment/`. A second backend with another configuration is just another folder.
 
 The port is resolved in this order, each one overriding the previous:
 
@@ -58,7 +58,7 @@ After starting the server:
 ## Features
 
 ### Static Asset Serving
-Each subdirectory of the work directory's `frontend/` (filled by `./work/bin/build-frontends.sh`) is registered as an external static file source at `/<subdir>`, together with the actions under `/<subdir>/api/...`. Images packaged in the classpath (`/META-INF/resources/images`) are served at `/images`.
+Each subdirectory of the work directory's `deployment/` (filled by `./work/bin/build-frontends.sh`) is registered as an external static file source at `/<subdir>`, together with the actions under `/<subdir>/api/...`. Images packaged in the classpath (`/META-INF/resources/images`) are served at `/images`.
 
 ### Product images
 `ImageController` serves `GET /image/product/{productId}.png`, for a page's `<img>`: the PNG, with `Cache-Control: no-cache` and an `ETag` (the first 16 bytes of the image's SHA-256, quoted). The address stays when the image changes; the browser keeps the image and asks again on every use, and an `If-None-Match` naming the current `ETag` gets `304` without the image. `?size=` scales it to that many pixels on its longer side, keeping the proportion (16 to 1024: a number outside is brought to the nearest end; an image already that small is served as it is). The image comes from `ProductRepository.fetchImage(productId, size)`, original or scaled, whose cache (`ProductImageCache`) keeps both and drops them once the image changes, here or on another instance, so the `ETag` follows the image either way. `204` when the product has no image, `404` when there is no such product, `400` when the address names no product number or the size is not a number.
@@ -84,7 +84,10 @@ What the instances share, what each keeps in memory and how to route them: [runn
 Configured in `[server]`: `cors.allowAll` lets any origin read the answers (`*`, development), without credentials — the two together stop the start; otherwise only the origins in `cors.allowedHosts` get the CORS headers (`Cors`) — `scheme://host[:port]` as the browser sends it, a host without a scheme meaning https, `*.example.org` for its subdomains. A request from another origin is served without them, not refused: the browser keeps the response from that page. `cors.allowCredentials` defaults to `true` (`false` with `allowAll`). The answers expose `Server-Timing` to the pages allowed, and, unless the policy is `*`, every answer carries `Vary: Origin` (a `Vary` added later goes after it, `Cors.addVary`). A request whose `Origin` names the host and port it was sent to is the server's own and needs no entry (`SameOriginFilter`): a page served here loads its scripts and calls the API at whatever address the server is reached, behind a proxy included.
 
 ### Development mode
-With `server.devMode = true`, the server registers the development endpoints: live reload (`/__dev/ws`, `/__dev/notify`), database reset, heap and GC.
+With `server.devMode = true`, the server registers the development endpoints: live reload (`/__dev/ws`, `/__dev/notify`), database reset, heap and GC. It is off unless set: the versioned `work/config/application.example.toml` turns no development setting on, and the `work/config/application.toml` made from it is yours (git ignores it).
+
+### Web cache
+`/web-cache/<host>/<path>` serves the scripts, styles and fonts the pages load from a CDN, kept under `data/web-cache` after the first fetch. It fetches only from `[server] webCache.hosts` (by default `cdn.jsdelivr.net`, `fonts.googleapis.com`, `fonts.gstatic.com` and `jspm.dev`); any other host, and a path with a `.` or `..` segment, is `404`, and a redirect is followed only to a listed host, over https, at most 5 times.
 
 ### Logging
 SLF4J + Logback. `LogBootstrap` loads the work directory's `config/logback.xml`, creating a default one, which writes to its `log/`, if it does not exist.

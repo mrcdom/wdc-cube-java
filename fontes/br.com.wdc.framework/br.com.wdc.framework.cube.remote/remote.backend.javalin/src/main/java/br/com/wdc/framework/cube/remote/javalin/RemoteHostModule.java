@@ -116,16 +116,16 @@ public final class RemoteHostModule<T extends RemoteApplication> {
     }
 
     /**
-     * The context paths of the frontends built under {@code frontendDir}: the names of its folders that start with
+     * The context paths of the frontends built under {@code deploymentDir}: the names of its folders that start with
      * {@code prefix} ({@code "remote."} for the remote shells), in no given order. None when the folder is missing or
      * cannot be read, which is logged.
      */
-    public static String[] contextPathsUnder(Path frontendDir, String prefix) {
-        if (!Files.isDirectory(frontendDir)) {
-            LOG.warn("Frontend directory not found: {} — no context paths registered", frontendDir);
+    public static String[] contextPathsUnder(Path deploymentDir, String prefix) {
+        if (!Files.isDirectory(deploymentDir)) {
+            LOG.warn("Deployment directory not found: {} — no context paths registered", deploymentDir);
             return new String[0];
         }
-        try (Stream<Path> folders = Files.list(frontendDir)) {
+        try (Stream<Path> folders = Files.list(deploymentDir)) {
             String[] paths = folders.filter(Files::isDirectory)
                     .map(folder -> folder.getFileName()
                             .toString())
@@ -134,7 +134,7 @@ public final class RemoteHostModule<T extends RemoteApplication> {
             LOG.info("Discovered frontend context paths: {}", (Object) paths);
             return paths;
         } catch (IOException e) {
-            LOG.warn("Failed to scan frontend directory: {}", frontendDir, e);
+            LOG.warn("Failed to scan deployment directory: {}", deploymentDir, e);
             return new String[0];
         }
     }

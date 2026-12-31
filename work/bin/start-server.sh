@@ -9,8 +9,15 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 WORK_DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
 PROJECT_ROOT="$( cd "$WORK_DIR/.." && pwd )"
 
-# The work directory is the parent of this script (work/): config/, data/, log/, temp/ and frontend/
+# The work directory is the parent of this script (work/): config/, data/, log/, tmp/ and deployment/
 cd "$WORK_DIR"
+
+# The configuration in use is not versioned: made from the example the first time, then yours to change
+if [ ! -f config/application.toml ]; then
+    cp config/application.example.toml config/application.toml
+    echo "Made config/application.toml from config/application.example.toml: development mode is off."
+    echo "  Turn on what you need there (devMode, cors.allowAll), and keep secrets in config/application.local.toml."
+fi
 
 # JDK 25: JAVA25_HOME takes precedence over the session's JAVA_HOME
 export JAVA_HOME="${JAVA25_HOME:-$JAVA_HOME}"

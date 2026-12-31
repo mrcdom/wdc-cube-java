@@ -9,9 +9,9 @@ if [ ! -d "node_modules" ]; then
     pnpm install --frozen-lockfile
 fi
 
-DEPLOY_DIR="../../../../work/frontend/remote.shell.react"
+DEPLOY_DIR="../../../../work/deployment/remote.shell.react"
 
-# Build React SPA (output goes to work/frontend/remote.shell.react, outDir in vite.config.mts, with public/context.html)
+# Build React SPA (output goes to work/deployment/remote.shell.react, outDir in vite.config.mts, with public/context.html)
 pnpm run build:clean
 
 echo "Deploy complete: $DEPLOY_DIR"

@@ -16,10 +16,10 @@ Web shell for the **WDC Store** application, using the **Remote Presentation** p
 
 ## Running
 
-The app is served by the backend from `work/frontend/remote.shell.flutter/` and connects back to the host that served the page (`window.location.host`), so it is built rather than run with `flutter run`:
+The app is served by the backend from `work/deployment/remote.shell.flutter/` and connects back to the host that served the page (`window.location.host`), so it is built rather than run with `flutter run`:
 
 ```bash
-# Release build (WASM) → work/frontend/remote.shell.flutter/
+# Release build (WASM) → work/deployment/remote.shell.flutter/
 ./build.sh
 SOURCE_MAPS=true ./build.sh     # with source maps
 

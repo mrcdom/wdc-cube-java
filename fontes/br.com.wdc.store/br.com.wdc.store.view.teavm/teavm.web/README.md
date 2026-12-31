@@ -110,7 +110,7 @@ TeaVM compiles against the JARs in `~/.m2`, not against the reactor: without rei
 
 ```mermaid
 graph TD
-    root["work/frontend/teavm.web/"]
+    root["work/deployment/teavm.web/"]
     indexHtml["index.html<br/><small>HTML page (loads Spectrum WC + app.js)</small>"]
     css["css/app.css<br/><small>Compiled from src/main/scss/app.scss</small>"]
     js["js/"]
