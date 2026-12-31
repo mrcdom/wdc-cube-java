@@ -273,7 +273,7 @@ assertThrows(ApiException.class, () -> customer.actions().run(priceChange()));
 assertEquals(before, ((TransactionServiceImpl) StoreTransactions.BEAN.get()).transactionsBegun());
 ```
 
-One test holds the rule for every implementation at once: `ImplementationChecks` makes each implementation of the registry with no user, with a user who holds no role and with one who holds every role the application gives, and fails, naming the action, when one touches the database or fails otherwise than by refusing ([ADR 0164](../../../docs/adr/0164-every-implementation-is-made-without-the-database-in-a-test.md)). What reaches the database is the transactions begun and the connections statements asked for:
+One test holds the rule for every implementation at once: `ImplementationChecks` makes each implementation of the started registry as the invoker makes it (a public action's with no user; any other's with a user who holds no role and with one who holds every role the application gives), and fails, naming the action, when one touches the database or fails otherwise than by refusing ([ADR 0164](../../../docs/adr/0164-every-implementation-is-made-without-the-database-in-a-test.md)). What reaches the database is the transactions begun and the connections statements asked for:
 
 ```java
 var transactions = (TransactionServiceImpl) StoreTransactions.BEAN.get();

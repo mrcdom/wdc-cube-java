@@ -31,7 +31,8 @@ import br.com.wdc.store.test.util.TestEnvironment;
  * A write refused for who asks is refused before its transaction (ADR 0158): an implementation's constructor checks
  * the roles and the user, and the invoker opens the transaction only once it is made. The Store's transactions count
  * the ones they begin, and its connections the statements; the framework's guard makes every implementation of the
- * Store with no user, with a user who holds no role and with one who holds every role, and none touches the database.
+ * Store as the invoker makes it (a public action's with no user; any other's with a user who holds no role and with
+ * one who holds every role), and none touches the database.
  */
 public class NoTransactionForARefusalTest extends BaseBusinessTest {
 

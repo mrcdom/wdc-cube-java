@@ -166,12 +166,19 @@ public final class ApiRegistry {
         return this;
     }
 
-    /** The contracts it does, in the order they were registered. */
-    /** The implementations registered, by contract, in the order they were ({@link ImplementationChecks}). */
+    /**
+     * The implementations registered, by contract, in the order they were ({@link ImplementationChecks}); the registry
+     * must have started ({@link #requireExactly}), so they are all the application declares.
+     */
     synchronized Map<ActionContract<?, ?, ?>, ApiInvoker.Registered> registered() {
+        if (invoker == null) {
+            throw new IllegalStateException("The registry has not started: requireExactly was not called, so it may "
+                    + "hold fewer implementations than the application declares");
+        }
         return new LinkedHashMap<>(implementations);
     }
 
+    /** The contracts it does, in the order they were registered. */
     public synchronized List<ActionContract<?, ?, ?>> contracts() {
         return List.copyOf(new ArrayList<>(implementations.keySet()));
     }
