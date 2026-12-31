@@ -93,7 +93,8 @@ public interface Criteria {
      * </p>
      *
      * <p>
-     * The copy is made by the criteria's constructor without arguments, and its other fields copied as they are.
+     * The copy is made by the criteria's constructor without arguments, and its other fields copied as they are. The
+     * class is read by reflection only the first time one of it is copied.
      * </p>
      *
      * @throws IllegalArgumentException if a name is not one of the criteria's fields, or the criteria has no
