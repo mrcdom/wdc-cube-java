@@ -4,7 +4,7 @@ import br.com.wdc.framework.api.server.ApiCall;
 import br.com.wdc.framework.api.session.SignOut;
 
 /** Whoever holds the refresh token of a session may end it. */
-public final class SignOutImpl implements ApiCall<SignOut, Void>, ApiCall.OwnTransactions {
+public final class SignOutImpl implements ApiCall<SignOut, Void> {
 
     @Override
     public Void run(SignOut action) {

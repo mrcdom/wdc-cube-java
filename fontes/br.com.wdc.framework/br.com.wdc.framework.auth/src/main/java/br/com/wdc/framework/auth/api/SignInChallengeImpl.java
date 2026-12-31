@@ -10,7 +10,7 @@ import br.com.wdc.framework.api.session.SignInChallenge;
  * Anyone may start a sign-in; an unknown user gets made-up parameters, so the answer does not tell who exists. Too
  * many sign-ins at once are told {@code api.TOO_MANY_REQUESTS}.
  */
-public final class SignInChallengeImpl implements ApiCall<SignInChallenge, Challenge>, ApiCall.OwnTransactions {
+public final class SignInChallengeImpl implements ApiCall<SignInChallenge, Challenge> {
 
     private final AddressRateLimit addressLimit;
     private final ApiContext context;

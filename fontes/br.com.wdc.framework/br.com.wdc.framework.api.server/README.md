@@ -17,7 +17,7 @@ It depends on `framework-api`, `framework-domain` (transactions, `SecurityContex
 
 | Class | Responsibility |
 |-------|----------------|
-| `ApiCall<A, B>` | The implementation of an action, made for each call from its context by the factory it is registered with (`register(contract, XxxImpl::new)`; what every call shares goes in the factory): the call's state in final fields, `run(action)` answers the body alone. `ApiCall.OwnTransactions` marks one that keeps its own transactions, read from what the factory made |
+| `ApiCall<A, B>` | The implementation of an action, made for each call from its context by the factory it is registered with (`register(contract, XxxImpl::new)`; what every call shares goes in the factory): the call's state in final fields, `run(action)` answers the body alone. `registerOwnTransactions(contract, factory)` registers one that keeps its own transactions; each is a class of its own, made before any transaction opens |
 | `ApiContext` | One call's context: `user()`, `requireUser()`, `requireRole(roles)`, `clientAddress()`, `language()`, `zone()`, `clock()`, `today()`, `header(name, value)`, `progress(action)` |
 | `ApiRegistry` | One implementation per contract (`register`, by a factory); `requireExactly(contracts)` validates them and starts it, refusing an action without an implementation, one not declared, a route taken twice, a reporting mismatch and a route under `/tasks` |
 | `ApiInvoker` | Runs an implementation: refuses an action that is not public without a user, runs a write in the module's transaction (`TransactionService.requiredCall`), translates the domain's exceptions and answers `api.INTERNAL` for anything the action does not declare. `setLocales` gives it the server's languages |

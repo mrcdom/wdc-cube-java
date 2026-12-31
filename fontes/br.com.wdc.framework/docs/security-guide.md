@@ -219,7 +219,7 @@ An expected failure is an item of an enum implementing `ApiError`, with its HTTP
 
 ### 3.4 Writes and their transaction
 
-A `POST`, `PUT`, `PATCH` or `DELETE` action runs inside one transaction of the module, opened by `ApiInvoker`; one that must keep its own transactions — a refused sign-in still records its failure — implements `ApiCall.OwnTransactions`. Make a write that takes several rows one action: no transaction crosses the network. What the server decides is not in the request: WDC Store records an item's price from its product, in the `INSERT`, and never takes one from a client.
+A `POST`, `PUT`, `PATCH` or `DELETE` action runs inside one transaction of the module, opened by `ApiInvoker`; one that must keep its own transactions — a refused sign-in still records its failure — is registered with `registerOwnTransactions`. Make a write that takes several rows one action: no transaction crosses the network. What the server decides is not in the request: WDC Store records an item's price from its product, in the `INSERT`, and never takes one from a client.
 
 ### 3.5 Test both ways
 

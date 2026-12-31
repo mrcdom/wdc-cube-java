@@ -36,8 +36,7 @@ public final class ApiRegistry {
 
     private final Supplier<TransactionService> transactions;
     private final ApiAuthenticator authenticator;
-    private final Map<ActionContract<?, ?, ?>, Function<ApiContext, ApiCall<Object, Object>>> implementations =
-            new LinkedHashMap<>();
+    private final Map<ActionContract<?, ?, ?>, ApiInvoker.Registered> implementations = new LinkedHashMap<>();
     private volatile ApiInvoker invoker;
 
     /**
@@ -53,25 +52,43 @@ public final class ApiRegistry {
      * Registers what the action of {@code contract} does, by a factory that makes its implementation for each call
      * from the call's context: {@code register(ReceiptQuery.CONTRACT, ReceiptQueryImpl::new)}. What every call shares
      * (a limit, a service) goes in the factory: {@code context -> new SignInImpl(limit, context)}. One implementation
-     * per contract.
+     * per contract. A write runs inside the module's transaction, opened before the implementation is made.
      *
      * @throws IllegalStateException when the contract already has one, or the registry has started
      */
-    @SuppressWarnings("unchecked")
     public <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
             Function<ApiContext, ? extends ApiCall<A, B>> factory) {
-        Objects.requireNonNull(factory, "factory");
-        return put(contract, context -> (ApiCall<Object, Object>) (ApiCall<?, ?>) Objects.requireNonNull(
-                factory.apply(context), () -> contract + ": the factory made no implementation"));
+        return put(contract, factory, false);
     }
 
-    private synchronized ApiRegistry put(ActionContract<?, ?, ?> contract,
-            Function<ApiContext, ApiCall<Object, Object>> factory) {
+    /**
+     * Registers, as {@link #register} does, the implementation of a write that keeps its own transactions and is run
+     * inside none: one whose failure must leave records behind. A sign-in refused for a wrong password still counts the
+     * failure and spends the nonce; a transaction around it would take both back. It is said here, where every action
+     * that keeps its own is listed, because it is a fact of the action, known before its implementation is made.
+     *
+     * @throws IllegalStateException when the contract already has one, or the registry has started
+     */
+    public <A extends ApiAction<O>, B, O> ApiRegistry registerOwnTransactions(ActionContract<A, B, O> contract,
+            Function<ApiContext, ? extends ApiCall<A, B>> factory) {
+        return put(contract, factory, true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <A extends ApiAction<O>, B, O> ApiRegistry put(ActionContract<A, B, O> contract,
+            Function<ApiContext, ? extends ApiCall<A, B>> factory, boolean ownTransactions) {
+        Objects.requireNonNull(factory, "factory");
+        Function<ApiContext, ApiCall<Object, Object>> made = context -> (ApiCall<Object, Object>) (ApiCall<?, ?>) Objects
+                .requireNonNull(factory.apply(context), () -> contract + ": the factory made no implementation");
+        return put(contract, new ApiInvoker.Registered(made, ownTransactions));
+    }
+
+    private synchronized ApiRegistry put(ActionContract<?, ?, ?> contract, ApiInvoker.Registered registered) {
         Objects.requireNonNull(contract, "contract");
         if (invoker != null) {
             throw new IllegalStateException("The registry has started: " + contract + " came too late");
         }
-        if (implementations.putIfAbsent(contract, factory) != null) {
+        if (implementations.putIfAbsent(contract, registered) != null) {
             throw new IllegalStateException(contract + " already has an implementation");
         }
         return this;

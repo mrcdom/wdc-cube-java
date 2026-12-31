@@ -7,7 +7,7 @@ import br.com.wdc.framework.api.session.SessionResume;
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
 
 /** Whoever holds a valid persistent token gets a session of its user. */
-public final class SessionResumeImpl implements ApiCall<SessionResume, SignedIn>, ApiCall.OwnTransactions {
+public final class SessionResumeImpl implements ApiCall<SessionResume, SignedIn> {
 
     private final AddressRateLimit addressLimit;
     private final ApiContext context;

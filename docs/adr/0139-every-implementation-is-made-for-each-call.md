@@ -1,7 +1,7 @@
 # 0139. Every implementation is made for each call
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0137](0137-an-implementation-is-made-for-each-call.md) and [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md)
+- **Status:** Accepted (its point on `ApiCall.OwnTransactions` is superseded by [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md): the registration says it); amends [0137](0137-an-implementation-is-made-for-each-call.md) and [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md)
 
 ## Context
 

@@ -157,5 +157,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0149](0149-an-insert-writes-the-fields-it-carries.md) | An insert writes the fields it carries | Accepted |
 | [0150](0150-an-inserts-conversion-gets-the-null-too.md) | An insert's conversion gets the null too | Accepted |
 | [0151](0151-a-related-key-and-a-code-in-one-line.md) | A related key and a code in one line | Accepted |
+| [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md) | A write that keeps its own transactions is said at its registration | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

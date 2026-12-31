@@ -24,15 +24,18 @@ package br.com.wdc.framework.api.server;
  *
  * It decides who may do what, for this use, and reaches the repositories and services itself. The constructor runs
  * before the call's transaction is opened, so it only keeps what it makes of the context and reads nothing; the reads
- * are {@link #run}'s. A write (an action called with {@code POST}, {@code PUT}, {@code PATCH} or {@code DELETE}) runs
- * inside the module's transaction, opened by whoever runs the implementation, unless it implements
- * {@link OwnTransactions}. It answers the body of the action's answer alone ({@code null} for an action that answers
- * none); the action's contract makes its {@code Outcome} of it.
+ * are {@link #run}'s; one that refuses the call (a role the user lacks) refuses it before any transaction opens. A write
+ * (an action called with {@code POST}, {@code PUT}, {@code PATCH} or {@code DELETE}) runs inside the module's
+ * transaction, opened by whoever runs the implementation, unless it was registered as keeping its own
+ * ({@link ApiRegistry#registerOwnTransactions}). It answers the body of the action's answer alone ({@code null} for an
+ * action that answers none); the action's contract makes its {@code Outcome} of it.
+ * <p>
+ * Each action has a class of its own, never a lambda: the class names the action it does, holds the call's state in
+ * its fields and is found by its name.
  *
  * @param <A> the action of the contract
  * @param <B> the body of the action's answer
  */
-@FunctionalInterface
 public interface ApiCall<A, B> {
 
     /**
@@ -40,12 +43,4 @@ public interface ApiCall<A, B> {
      * the caller as {@link br.com.wdc.framework.api.Api.Error#INTERNAL}, with the detail only in the log.
      */
     B run(A action);
-
-    /**
-     * Marks the implementation of a write that keeps its own transactions, and is not run inside one: one whose
-     * failure must leave records behind. A sign-in refused for a wrong password still counts the failure and spends the
-     * nonce; a transaction around it would take both back. It is read from what the factory made.
-     */
-    interface OwnTransactions {
-    }
 }

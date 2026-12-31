@@ -47,14 +47,21 @@ public final class ApiInvoker {
 
     private final Supplier<TransactionService> transactions;
     private final ApiAuthenticator authenticator;
-    private final Map<ActionContract<?, ?, ?>, Function<ApiContext, ApiCall<Object, Object>>> implementations;
+    private final Map<ActionContract<?, ?, ?>, Registered> implementations;
     private volatile ApiLocales locales = ApiLocales.DEFAULT;
 
     ApiInvoker(Supplier<TransactionService> transactions, ApiAuthenticator authenticator,
-            Map<ActionContract<?, ?, ?>, Function<ApiContext, ApiCall<Object, Object>>> implementations) {
+            Map<ActionContract<?, ?, ?>, Registered> implementations) {
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.authenticator = Objects.requireNonNull(authenticator, "authenticator");
         this.implementations = implementations;
+    }
+
+    /**
+     * What the registry keeps of an implementation: the factory that makes it for each call, and whether it keeps its
+     * own transactions ({@link ApiRegistry#registerOwnTransactions}), which is known before it is made.
+     */
+    record Registered(Function<ApiContext, ApiCall<Object, Object>> factory, boolean ownTransactions) {
     }
 
     /** The languages the server answers in, and its defaults: {@link ApiLocales#DEFAULT} until it is given its own. */
@@ -159,8 +166,8 @@ public final class ApiInvoker {
         if (caller == null && !contract.isPublic()) {
             throw new ApiException(Api.Error.SESSION_EXPIRED);
         }
-        var factory = implementations.get(contract);
-        if (factory == null) {
+        var registered = implementations.get(contract);
+        if (registered == null) {
             throw new IllegalStateException(contract + " has no implementation");
         }
         var resolved = locales.resolve(told);
@@ -172,10 +179,12 @@ public final class ApiInvoker {
                 new LinkedHashMap<>(), progress);
         var started = System.nanoTime();
         try {
-            // made before the transaction is opened: what it is decides whether one is
-            var implementation = factory.apply(context);
+            // made before the transaction: a constructor reads nothing, and one that refuses the call refuses it before
+            // any transaction opens
+            var implementation = registered.factory()
+                    .apply(context);
             Object body;
-            if (contract.isWrite() && !(implementation instanceof ApiCall.OwnTransactions)) {
+            if (contract.isWrite() && !registered.ownTransactions()) {
                 body = transactions.get().requiredCall(tx -> implementation.run(action));
             } else {
                 body = implementation.run(action);

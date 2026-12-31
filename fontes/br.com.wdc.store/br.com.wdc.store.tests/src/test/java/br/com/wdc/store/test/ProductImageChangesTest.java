@@ -2,10 +2,17 @@ package br.com.wdc.store.test;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import javax.imageio.ImageIO;
 
 import org.junit.After;
 import org.junit.Before;
@@ -15,6 +22,7 @@ import org.junit.Test;
 import org.junit.rules.ExternalResource;
 
 import br.com.wdc.framework.commons.function.Registration;
+import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.product.ProductRepository;
 import br.com.wdc.store.persistence.impl.repository.ProductImageCache;
@@ -59,6 +67,29 @@ public class ProductImageChangesTest {
 
         assertEquals(List.of(DBReset.THREAD_SEAL_TAPE_ID), told);
         assertArrayEquals(image, products.fetchImage(DBReset.THREAD_SEAL_TAPE_ID));
+    }
+
+    @Test
+    public void aScaledImage_isKept_andDroppedWithItsOriginal() throws Exception {
+        var products = ProductRepository.BEAN.get();
+        var large = png(200, 100);
+        StoreTransactions.BEAN.get().required(tx -> products.updateImage(DBReset.THREAD_SEAL_TAPE_ID, large));
+
+        var scaled = products.fetchImage(DBReset.THREAD_SEAL_TAPE_ID, 50);
+        assertEquals(50, ImageIO.read(new ByteArrayInputStream(scaled)).getWidth());
+        assertSame("scaled once, then kept", scaled, products.fetchImage(DBReset.THREAD_SEAL_TAPE_ID, 50));
+
+        var other = png(300, 300);
+        StoreTransactions.BEAN.get().required(tx -> products.updateImage(DBReset.THREAD_SEAL_TAPE_ID, other));
+        assertEquals("scaled again from the new image", 50, ImageIO.read(new ByteArrayInputStream(products
+                .fetchImage(DBReset.THREAD_SEAL_TAPE_ID, 50))).getHeight());
+        assertThrows(InvalidRequestException.class, () -> products.fetchImage(DBReset.THREAD_SEAL_TAPE_ID, 0));
+    }
+
+    private static byte[] png(int width, int height) throws Exception {
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "PNG", out);
+        return out.toByteArray();
     }
 
     @Test

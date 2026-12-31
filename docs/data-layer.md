@@ -352,7 +352,11 @@ public interface ProductRepository extends Repository<Product, ProductCriteria, 
         return found.isEmpty() ? null : found.get(0);
     }
 
-    byte[] fetchImage(Long productId);
+    default byte[] fetchImage(Long productId) {
+        return fetchImage(productId, null);
+    }
+
+    byte[] fetchImage(Long productId, Integer size);
 
     boolean updateImage(Long productId, byte[] image);
 }
@@ -910,7 +914,7 @@ The result: wrapping an operation in `required(...)` makes atomic every query th
 The boundary sits in the **write actions**, not in the repositories ([ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)):
 
 - An action whose method is `POST`, `PUT`, `PATCH` or `DELETE` runs its implementation inside one transaction of the module (`StoreTransactions.BEAN`), opened by `ApiInvoker` — the same in the process, where a presenter on the server calls it, and behind the dispatcher, where it arrives over REST. Completing the purchase (`PurchaseCreate`, run by `CartManager.commit`) records the purchase and its items in that one transaction; a `GET` opens none.
-- An implementation that must write in transactions of its own is an `ApiCall.OwnTransactions`: the sign-in actions, since a refused sign-in still records its failure.
+- An implementation that must write in transactions of its own is registered with `registerOwnTransactions`: the sign-in actions, since a refused sign-in still records its failure.
 - No transaction crosses the network: a write that takes several rows is one action, one request and one local transaction. A write sent again with the same `X-Request-Id` is carried out once (`IdempotentWrites`, [ADR 0032](adr/0032-a-call-is-carried-out-once.md)): the answer of one that succeeded is kept for two minutes, in this instance's memory, and the same call again gets it without running.
 
 ### Configuration and neutrality

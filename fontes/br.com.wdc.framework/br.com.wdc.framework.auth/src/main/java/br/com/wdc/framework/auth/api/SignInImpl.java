@@ -11,7 +11,7 @@ import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
  * the failure is counted and the nonce spent, whatever the answer — the service keeps its own transactions. A user who
  * failed too often is told {@code api.TOO_MANY_REQUESTS}, with the seconds to wait.
  */
-public final class SignInImpl implements ApiCall<SignIn, SignedIn>, ApiCall.OwnTransactions {
+public final class SignInImpl implements ApiCall<SignIn, SignedIn> {
 
     private final AddressRateLimit addressLimit;
     private final ApiContext context;

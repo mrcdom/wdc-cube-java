@@ -30,6 +30,8 @@ import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpMethod;
+import br.com.wdc.framework.api.server.ApiCall;
+import br.com.wdc.framework.api.server.ApiContext;
 import br.com.wdc.framework.api.server.ApiRegistry;
 import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.api.product.ProductListQuery;
@@ -348,21 +350,32 @@ public class StoreActionTest extends BaseBusinessTest {
         var before = PurchaseRepository.BEAN.get().count(new PurchaseCriteria());
 
         var registry = new ApiRegistry(StoreTransactions.BEAN::get, token -> null)
-                .register(FailingWrite.CONTRACT, context -> action -> {
-                    PurchaseRepository.BEAN.get()
-                            .insert(new Purchase()
-                                    .withUser(new User()
-                                            .withId(DBReset.ADMIN_ID))
-                                    .withBuyDate(OffsetDateTime.now())
-                                    .withItems(new ArrayList<>()));
-                    throw new IllegalStateException("failure after writing");
-                })
+                .register(FailingWrite.CONTRACT, FailingWriteImpl::new)
                 .requireExactly(List.of(FailingWrite.CONTRACT));
 
         var failure = assertThrows(ApiException.class, () -> registry.invoker()
                 .invoke(FailingWrite.CONTRACT, new FailingWrite(), (String) null, null));
         assertEquals("api.INTERNAL", failure.code());
         assertEquals("nothing written", before, PurchaseRepository.BEAN.get().count(new PurchaseCriteria()));
+    }
+
+    /** Writes a purchase, then fails. */
+    private static final class FailingWriteImpl implements ApiCall<FailingWrite, Long> {
+
+        FailingWriteImpl(ApiContext context) {
+            // nothing of the call to keep
+        }
+
+        @Override
+        public Long run(FailingWrite action) {
+            PurchaseRepository.BEAN.get()
+                    .insert(new Purchase()
+                            .withUser(new User()
+                                    .withId(DBReset.ADMIN_ID))
+                            .withBuyDate(OffsetDateTime.now())
+                            .withItems(new ArrayList<>()));
+            throw new IllegalStateException("failure after writing");
+        }
     }
 
     /** All of the user's purchases, most recent first: one page large enough to hold them. */

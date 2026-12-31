@@ -24,12 +24,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -39,7 +36,6 @@ import br.com.wdc.framework.api.ActionContract;
 import br.com.wdc.framework.api.ActionRequest;
 import br.com.wdc.framework.api.ActionRunner;
 import br.com.wdc.framework.api.Api;
-import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiReply;
 import br.com.wdc.framework.api.Codecs;
 import br.com.wdc.framework.api.HttpActionRunner;
@@ -55,6 +51,19 @@ import br.com.wdc.framework.api.server.sample.ItemError;
 import br.com.wdc.framework.api.server.sample.ItemImageQuery;
 import br.com.wdc.framework.api.server.sample.ItemQuery;
 import br.com.wdc.framework.api.server.sample.ItemSearch;
+import br.com.wdc.framework.api.server.sample.ItemShelf;
+import br.com.wdc.framework.api.server.sample.ItemQueryImpl;
+import br.com.wdc.framework.api.server.sample.ItemSearchImpl;
+import br.com.wdc.framework.api.server.sample.ItemCreateImpl;
+import br.com.wdc.framework.api.server.sample.ItemDeleteImpl;
+import br.com.wdc.framework.api.server.sample.ItemImageQueryImpl;
+import br.com.wdc.framework.api.server.sample.Maybe;
+import br.com.wdc.framework.api.server.sample.NoAnswerImpl;
+import br.com.wdc.framework.api.server.sample.OtherPublicCreate;
+import br.com.wdc.framework.api.server.sample.PublicCreate;
+import br.com.wdc.framework.api.server.sample.PublicCreateImpl;
+import br.com.wdc.framework.api.server.sample.PublicSignIn;
+import br.com.wdc.framework.api.server.sample.PublicSignInImpl;
 import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.domain.exception.OfflineException;
@@ -69,63 +78,25 @@ public class ApiRoundTripTest {
 
     private static final String TOKEN = "token-1";
 
-    private final Map<Long, Item> items = new ConcurrentHashMap<>();
-    private final AtomicLong ids = new AtomicLong();
-    private final AtomicInteger creates = new AtomicInteger();
     private final AtomicBoolean inTransaction = new AtomicBoolean();
+    private final ItemShelf shelf = new ItemShelf(inTransaction::get);
+    private final Map<Long, Item> items = shelf.items;
+    private final AtomicInteger creates = shelf.creates;
     private final List<String> transactionsOpened = new ArrayList<>();
     private volatile Set<String> validTokens = Set.of(TOKEN);
     private volatile boolean databaseDown;
 
     private ApiRegistry registry;
     private ApiDispatcher dispatcher;
-    /** The context the last call of {@link ItemQuery} or {@link ItemImageQuery} ran with. */
-    private volatile ApiContext lastContext;
 
     @Before
     public void setUp() {
         registry = new ApiRegistry(this::transactions, this::resolve)
-                .register(ItemQuery.CONTRACT, context -> action -> {
-                    lastContext = context;
-                    if (action.itemId() == 7L) {
-                        throw new ApiException(ItemError.DUPLICATE); // a failure ItemQuery does not declare
-                    }
-                    var item = items.get(action.itemId());
-                    if (item == null) {
-                        throw new ApiException(ItemError.NOT_FOUND);
-                    }
-                    context.header(ItemQuery.SOURCE_HEADER, "memory");
-                    return item;
-                })
-                .register(ItemSearch.CONTRACT, context -> action -> items.values()
-                        .stream()
-                        .filter(i -> action.name() == null || i.name().contains(action.name()))
-                        .filter(i -> i.tags().containsAll(action.tag()))
-                        .sorted(orderOf(action.sort()))
-                        .limit(action.limit() == null ? Long.MAX_VALUE : action.limit())
-                        .toList())
-                .register(ItemCreate.CONTRACT, context -> action -> {
-                    assertTrue("a write runs in a transaction", inTransaction.get());
-                    creates.incrementAndGet();
-                    if (items.values().stream().anyMatch(i -> i.name().equals(action.item().name()))) {
-                        throw new ApiException(ItemError.DUPLICATE, Map.of("name", action.item().name()));
-                    }
-                    var id = ids.incrementAndGet();
-                    items.put(id, new Item(id, action.item().name(), action.item().tags()));
-                    return id;
-                })
-                .register(ItemDelete.CONTRACT, context -> action -> {
-                    if (action.itemId() == 13L) {
-                        throw new IllegalStateException("boom");
-                    }
-                    items.remove(action.itemId());
-                    return null;
-                })
-                .register(ItemImageQuery.CONTRACT, context -> action -> {
-                    lastContext = context;
-                    assertNull("a public action called without a session has no user", context.user());
-                    return ("image-" + action.itemId()).getBytes(StandardCharsets.UTF_8);
-                });
+                .register(ItemQuery.CONTRACT, context -> new ItemQueryImpl(shelf, context))
+                .register(ItemSearch.CONTRACT, context -> new ItemSearchImpl(shelf, context))
+                .register(ItemCreate.CONTRACT, context -> new ItemCreateImpl(shelf, context))
+                .register(ItemDelete.CONTRACT, context -> new ItemDeleteImpl(shelf, context))
+                .register(ItemImageQuery.CONTRACT, context -> new ItemImageQueryImpl(shelf, context));
         registry.requireExactly(ALL);
         dispatcher = new ApiDispatcher(registry);
     }
@@ -331,37 +302,6 @@ public class ApiRoundTripTest {
                 .item());
     }
 
-    /** An action whose answer may be absent. */
-    private static final class Maybe implements ApiAction<Maybe.Outcome> {
-
-        record Outcome(Item item) {
-        }
-
-        static final ActionContract<Maybe, Item, Outcome> CONTRACT = new ActionContract<>(HttpMethod.GET, "/maybe",
-                "item", "Maybe an item", ActionAnswer.optional(Item.CODEC, Item.class)) {
-
-            @Override
-            protected void write(ActionRequest request, Maybe action) {
-                // nothing to send
-            }
-
-            @Override
-            protected Maybe read(ActionRequest request) {
-                return new Maybe();
-            }
-
-            @Override
-            protected Outcome outcome(ApiReply<Item> reply) {
-                return new Outcome(reply.body());
-            }
-        };
-
-        @Override
-        public ActionContract<?, ?, Outcome> contract() {
-            return CONTRACT;
-        }
-    }
-
     // :: The client's language and time zone
 
     private void query(ActionRunner actions) {
@@ -381,15 +321,15 @@ public class ApiRoundTripTest {
         var told = new ClientLocale("pt-BR,pt;q=0.9,en;q=0.8", "America/Sao_Paulo");
 
         query(restTelling(ApiSession.bearer(TOKEN), told));
-        assertEquals("pt-BR", lastContext.language());
-        assertEquals(ZoneId.of("America/Sao_Paulo"), lastContext.zone());
+        assertEquals("pt-BR", shelf.lastContext.language());
+        assertEquals(ZoneId.of("America/Sao_Paulo"), shelf.lastContext.zone());
         assertEquals("what the server made of it", new ClientLocale("pt-BR", "America/Sao_Paulo"),
-                lastContext.locale());
+                shelf.lastContext.locale());
 
         query(new LocalActionRunner(registry.invoker(), ApiSession.bearer(TOKEN), false, () -> null, () -> told));
-        assertEquals("pt-BR", lastContext.language());
-        assertEquals(ZoneId.of("America/Sao_Paulo"), lastContext.zone());
-        assertEquals(LocalDate.now(ZoneId.of("America/Sao_Paulo")), lastContext.today());
+        assertEquals("pt-BR", shelf.lastContext.language());
+        assertEquals(ZoneId.of("America/Sao_Paulo"), shelf.lastContext.zone());
+        assertEquals(LocalDate.now(ZoneId.of("America/Sao_Paulo")), shelf.lastContext.today());
     }
 
     @Test
@@ -398,10 +338,10 @@ public class ApiRoundTripTest {
                 .setLocales(ApiLocales.of("en-US", "pt-BR"));
 
         query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale("pt-PT", null)));
-        assertEquals("the base language", "pt-BR", lastContext.language());
+        assertEquals("the base language", "pt-BR", shelf.lastContext.language());
 
         query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale("fr-FR, de;q=0.5", null)));
-        assertEquals("the server's default", "en-US", lastContext.language());
+        assertEquals("the server's default", "en-US", shelf.lastContext.language());
     }
 
     @Test
@@ -412,11 +352,11 @@ public class ApiRoundTripTest {
                         .withTimeZone(zone));
 
         query(rest(ApiSession.bearer(TOKEN)));
-        assertEquals("en-US", lastContext.language());
-        assertEquals(zone, lastContext.zone());
+        assertEquals("en-US", shelf.lastContext.language());
+        assertEquals(zone, shelf.lastContext.zone());
 
         query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale(null, "Not/AZone")));
-        assertEquals("a zone that is none", zone, lastContext.zone());
+        assertEquals("a zone that is none", zone, shelf.lastContext.zone());
     }
 
     @Test
@@ -426,9 +366,9 @@ public class ApiRoundTripTest {
 
         restTelling(ApiSession.ANONYMOUS, new ClientLocale("pt-BR", "Europe/Lisbon")).run(new ItemImageQuery()
                 .withItemId(3L));
-        assertNull(lastContext.user());
-        assertEquals("pt-BR", lastContext.language());
-        assertEquals(ZoneId.of("Europe/Lisbon"), lastContext.zone());
+        assertNull(shelf.lastContext.user());
+        assertEquals("pt-BR", shelf.lastContext.language());
+        assertEquals(ZoneId.of("Europe/Lisbon"), shelf.lastContext.zone());
     }
 
     @Test
@@ -439,12 +379,12 @@ public class ApiRoundTripTest {
                         .withClock(Clock.fixed(instant, ZoneOffset.UTC)));
 
         query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale(null, "America/Sao_Paulo")));
-        assertEquals(instant, lastContext.clock()
+        assertEquals(instant, shelf.lastContext.clock()
                 .instant());
-        assertEquals("still the 31st in São Paulo", LocalDate.of(2026, 12, 31), lastContext.today());
+        assertEquals("still the 31st in São Paulo", LocalDate.of(2026, 12, 31), shelf.lastContext.today());
 
         query(restTelling(ApiSession.bearer(TOKEN), new ClientLocale(null, "Asia/Tokyo")));
-        assertEquals("already the 1st in Tokyo", LocalDate.of(2027, 1, 1), lastContext.today());
+        assertEquals("already the 1st in Tokyo", LocalDate.of(2027, 1, 1), shelf.lastContext.today());
     }
 
     @Test
@@ -454,15 +394,15 @@ public class ApiRoundTripTest {
 
         query(new LocalActionRunner(registry.invoker(), ApiSession.bearer(TOKEN), false, () -> null, () -> told,
                 () -> Clock.fixed(instant, ZoneOffset.UTC)));
-        assertEquals("the application's moment", instant, lastContext.clock()
+        assertEquals("the application's moment", instant, shelf.lastContext.clock()
                 .instant());
-        assertEquals("in the call's zone", ZoneId.of("Asia/Tokyo"), lastContext.clock()
+        assertEquals("in the call's zone", ZoneId.of("Asia/Tokyo"), shelf.lastContext.clock()
                 .getZone());
-        assertEquals(LocalDate.of(2027, 1, 1), lastContext.today());
+        assertEquals(LocalDate.of(2027, 1, 1), shelf.lastContext.today());
 
         query(new LocalActionRunner(registry.invoker(), ApiSession.bearer(TOKEN), false, () -> null, () -> told,
                 () -> null));
-        assertNotEquals("no clock given: the server's", instant, lastContext.clock()
+        assertNotEquals("no clock given: the server's", instant, shelf.lastContext.clock()
                 .instant());
     }
 
@@ -538,7 +478,7 @@ public class ApiRoundTripTest {
     @Test
     public void aWriteWithoutAUser_isKeptForItsBodyToo() {
         var anonymous = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, context -> action -> (long) creates.incrementAndGet())
+                .register(PublicCreate.CONTRACT, context -> new PublicCreateImpl(shelf, context))
                 .requireExactly(List.of(PublicCreate.CONTRACT));
         var publicDispatcher = new ApiDispatcher(anonymous);
         publicDispatcher.dispatch(request("POST", "/public", "{\"a\":1}".getBytes(), "id-1", null, "client-1"));
@@ -551,7 +491,7 @@ public class ApiRoundTripTest {
     @Test
     public void aWriteThatKeepsNoAnswer_isCarriedOutEachTime() {
         var signIns = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicSignIn.CONTRACT, context -> action -> (long) creates.incrementAndGet())
+                .register(PublicSignIn.CONTRACT, context -> new PublicSignInImpl(shelf, context))
                 .requireExactly(List.of(PublicSignIn.CONTRACT));
         var publicDispatcher = new ApiDispatcher(signIns);
         var body = "{}".getBytes(StandardCharsets.UTF_8);
@@ -570,15 +510,14 @@ public class ApiRoundTripTest {
         var started = new java.util.concurrent.CountDownLatch(1);
         var release = new java.util.concurrent.CountDownLatch(1);
         var slow = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, context -> action -> {
+                .register(PublicCreate.CONTRACT, context -> new PublicCreateImpl(shelf, () -> {
                     started.countDown();
                     try {
                         release.await();
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }
-                    return (long) creates.incrementAndGet();
-                })
+                }))
                 .requireExactly(List.of(PublicCreate.CONTRACT));
         var slowDispatcher = new ApiDispatcher(slow, new IdempotentWrites(50L));
         var body = "{}".getBytes(StandardCharsets.UTF_8);
@@ -613,10 +552,7 @@ public class ApiRoundTripTest {
     public void aPublicWritesAnswerIsKeptForItsClient() {
         var body = "{\"name\":\"pen\",\"tags\":[]}".getBytes(StandardCharsets.UTF_8);
         var anonymous = new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, context -> action -> {
-                    creates.incrementAndGet();
-                    return (long) creates.get();
-                })
+                .register(PublicCreate.CONTRACT, context -> new PublicCreateImpl(shelf, context))
                 .requireExactly(List.of(PublicCreate.CONTRACT));
         var publicDispatcher = new ApiDispatcher(anonymous);
         var first = publicDispatcher.dispatch(request("POST", "/public", body, "id-1", null, "client-1"));
@@ -631,72 +567,6 @@ public class ApiRoundTripTest {
         publicDispatcher.dispatch(request("POST", "/public", body, "id-1", null, null));
         publicDispatcher.dispatch(request("POST", "/public", body, "id-1", null, null));
         assertEquals("a call that names no client is carried out each time", 4, creates.get());
-    }
-
-    /** A public write. */
-    private static final class PublicCreate implements ApiAction<PublicCreate.Outcome> {
-
-        record Outcome(Long id) {
-        }
-
-        static final ActionContract<PublicCreate, Long, Outcome> CONTRACT = new ActionContract<>(HttpMethod.POST,
-                "/public", "item", "Makes something for anyone", ActionAnswer.of(Codecs.LONG, Long.class)) {
-            {
-                markPublic();
-            }
-
-            @Override
-            protected void write(ActionRequest request, PublicCreate action) {
-                // nothing to send
-            }
-
-            @Override
-            protected PublicCreate read(ActionRequest request) {
-                return new PublicCreate();
-            }
-
-            @Override
-            protected Outcome outcome(ApiReply<Long> reply) {
-                return new Outcome(reply.body());
-            }
-        };
-
-        @Override
-        public ActionContract<?, ?, Outcome> contract() {
-            return CONTRACT;
-        }
-    }
-
-    /** A public write that gives credentials: it keeps no answer. */
-    private static final class PublicSignIn implements ApiAction<PublicCreate.Outcome> {
-
-        static final ActionContract<PublicSignIn, Long, PublicCreate.Outcome> CONTRACT = new ActionContract<>(
-                HttpMethod.POST, "/sign-in", "item", "Gives credentials", ActionAnswer.of(Codecs.LONG, Long.class)) {
-            {
-                markPublic();
-                keepNoAnswer();
-            }
-
-            @Override
-            protected void write(ActionRequest request, PublicSignIn action) {
-                // nothing to send
-            }
-
-            @Override
-            protected PublicSignIn read(ActionRequest request) {
-                return new PublicSignIn();
-            }
-
-            @Override
-            protected PublicCreate.Outcome outcome(ApiReply<Long> reply) {
-                return new PublicCreate.Outcome(reply.body());
-            }
-        };
-
-        @Override
-        public ActionContract<?, ?, PublicCreate.Outcome> contract() {
-            return CONTRACT;
-        }
     }
 
     @Test
@@ -716,21 +586,21 @@ public class ApiRoundTripTest {
     @Test
     public void theRegistryServesExactlyTheDeclaredActions() {
         var missing = assertThrows(IllegalStateException.class, () -> new ApiRegistry(this::transactions, this::resolve)
-                .register(ItemQuery.CONTRACT, context -> action -> null)
+                .register(ItemQuery.CONTRACT, NoAnswerImpl::new)
                 .requireExactly(List.of(ItemQuery.CONTRACT, ItemDelete.CONTRACT)));
         assertTrue(missing.getMessage(), missing.getMessage()
                 .contains("Without an implementation: [DELETE /items/{itemId} (ItemDelete)]"));
 
         var extra = assertThrows(IllegalStateException.class, () -> new ApiRegistry(this::transactions, this::resolve)
-                .register(ItemQuery.CONTRACT, context -> action -> null)
-                .register(ItemDelete.CONTRACT, context -> action -> null)
+                .register(ItemQuery.CONTRACT, NoAnswerImpl::new)
+                .register(ItemDelete.CONTRACT, NoAnswerImpl::new)
                 .requireExactly(List.of(ItemQuery.CONTRACT)));
         assertTrue(extra.getMessage(), extra.getMessage()
                 .contains("Not declared: [DELETE /items/{itemId} (ItemDelete)]"));
 
         var twice = assertThrows(IllegalStateException.class, () -> new ApiRegistry(this::transactions, this::resolve)
-                .register(PublicCreate.CONTRACT, context -> action -> null)
-                .register(OtherPublicCreate.CONTRACT, context -> action -> null)
+                .register(PublicCreate.CONTRACT, NoAnswerImpl::new)
+                .register(OtherPublicCreate.CONTRACT, NoAnswerImpl::new)
                 .requireExactly(List.of(PublicCreate.CONTRACT, OtherPublicCreate.CONTRACT)));
         assertTrue(twice.getMessage(), twice.getMessage()
                 .contains("The same method and route twice"));
@@ -797,33 +667,6 @@ public class ApiRoundTripTest {
         assertThrows(IllegalStateException.class, twice::validate);
     }
 
-    /** Another action on the route of {@link PublicCreate}. */
-    private static final class OtherPublicCreate implements ApiAction<PublicCreate.Outcome> {
-
-        static final ActionContract<OtherPublicCreate, Long, PublicCreate.Outcome> CONTRACT = new ActionContract<>(
-                HttpMethod.POST, "/public", "item", "The same route", ActionAnswer.of(Codecs.LONG, Long.class)) {
-
-            @Override
-            protected void write(ActionRequest request, OtherPublicCreate action) {
-            }
-
-            @Override
-            protected OtherPublicCreate read(ActionRequest request) {
-                return new OtherPublicCreate();
-            }
-
-            @Override
-            protected PublicCreate.Outcome outcome(ApiReply<Long> reply) {
-                return new PublicCreate.Outcome(reply.body());
-            }
-        };
-
-        @Override
-        public ActionContract<?, ?, PublicCreate.Outcome> contract() {
-            return CONTRACT;
-        }
-    }
-
     @Test
     public void whatTheRequestGetsWrong() {
         assertEquals(404, dispatcher.dispatch(request("GET", "/nothing", Map.of(), null, null)).status());
@@ -842,16 +685,6 @@ public class ApiRoundTripTest {
         assertTrue(new String(underItsLeast.body(), StandardCharsets.UTF_8).contains("limit is at least 0"));
         assertEquals(200, dispatcher.dispatch(request("GET", "/items", Map.of("limit", List.of("0")), null, null))
                 .status());
-    }
-
-    private static Comparator<Item> orderOf(List<SortTerm<ItemSearch.ItemSort>> sort) {
-        Comparator<Item> order = (a, b) -> 0;
-        for (var term : sort) {
-            Comparator<Item> byField = term.field() == ItemSearch.ItemSort.NAME ? Comparator.comparing(Item::name)
-                    : Comparator.comparing(Item::id);
-            order = order.thenComparing(term.descending() ? byField.reversed() : byField);
-        }
-        return order.thenComparing(Item::id);
     }
 
     @Test
@@ -991,6 +824,5 @@ public class ApiRoundTripTest {
             }
         };
     }
-
 
 }

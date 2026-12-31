@@ -94,7 +94,7 @@ The generic contract:
 | `E fetchById(K id, E projection)` | Default in each entity repository: a criteria with equality on the key |
 | `E newProjection()` | Projection with all the entity's shallow fields |
 
-`ProductRepository` adds `fetchImage(Long)` and `updateImage(Long, byte[])` (`null` clears it). The image is also a field of `Product`, written by `insert`/`update` and read when a projection asks for it; an empty image is no image. The concrete implementation (jOOQ, in `persistence.impl`) is placed in the `BEAN` when the server starts.
+`ProductRepository` adds `fetchImage(Long)`, `fetchImage(Long, Integer)` (scaled to that many pixels on its longer side, kept beside the original) and `updateImage(Long, byte[])` (`null` clears it). The image is also a field of `Product`, written by `insert`/`update` and read when a projection asks for it; an empty image is no image. The concrete implementation (jOOQ, in `persistence.impl`) is placed in the `BEAN` when the server starts.
 
 ## Criteria
 

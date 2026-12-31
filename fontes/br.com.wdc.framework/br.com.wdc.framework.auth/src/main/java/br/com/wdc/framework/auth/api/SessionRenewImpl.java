@@ -7,7 +7,7 @@ import br.com.wdc.framework.api.session.SessionRenew;
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
 
 /** Whoever holds the refresh token of a session that has not ended gets a new access token. */
-public final class SessionRenewImpl implements ApiCall<SessionRenew, SignedIn>, ApiCall.OwnTransactions {
+public final class SessionRenewImpl implements ApiCall<SessionRenew, SignedIn> {
 
     private final AddressRateLimit addressLimit;
     private final ApiContext context;

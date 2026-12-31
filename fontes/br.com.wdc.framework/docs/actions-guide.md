@@ -593,11 +593,13 @@ The method says what the action guarantees. A `GET` reads, with no transaction o
 
 No transaction crosses the network. A write that takes several rows is one action: a purchase and all its lines are one `PurchaseCreate`.
 
-An implementation that must keep its own transactions implements `ApiCall.OwnTransactions` as well. The invoker reads it from what the factory made, and then opens none around it. The framework's sign-in actions do this: a sign-in refused for a wrong password still counts the failure and spends the nonce, which a transaction around it would take back.
+An implementation that must keep its own transactions is registered with `registerOwnTransactions`, and the invoker opens none around it. The framework's sign-in actions do this: a sign-in refused for a wrong password still counts the failure and spends the nonce, which a transaction around it would take back. The registration says it, because whether a write runs in a transaction is a fact of the action, known before its implementation is made.
 
 ```java
-public final class SignInImpl implements ApiCall<SignIn, SignedIn>, ApiCall.OwnTransactions {
+registry.registerOwnTransactions(SignIn.CONTRACT, context -> new SignInImpl(addressLimit, context));
 ```
+
+Every implementation is made before any transaction opens: a constructor reads nothing, and one that refuses the call refuses it with no transaction open.
 
 **Rules**
 
@@ -605,7 +607,8 @@ public final class SignInImpl implements ApiCall<SignIn, SignedIn>, ApiCall.OwnT
 - Do not block a navigation on a slow call: use a `Delivery`.
 - Pick the method by what the action does: `GET` reads, the others write.
 - Make a write that takes several rows one action.
-- Use `ApiCall.OwnTransactions` only when a failure must leave records behind.
+- Use `registerOwnTransactions` only when a failure must leave records behind.
+- Write each implementation as a class of its own, never a lambda.
 
 ## 7. A write sent again
 
