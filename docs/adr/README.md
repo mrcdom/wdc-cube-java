@@ -168,5 +168,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0160](0160-the-jwt-secret-rule-is-the-sign-ins.md) | The JWT secret's rule is the sign-in's, in the framework | Accepted |
 | [0161](0161-the-work-directory-is-the-frameworks.md) | The work directory is the framework's | Accepted |
 | [0162](0162-a-prop-is-declared-with-its-name.md) | A prop is declared with its name | Accepted |
+| [0163](0163-who-may-is-decided-before-the-transaction.md) | Who may is decided before the transaction | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

@@ -1,7 +1,7 @@
 # 0158. The Store decides who may in the constructor, shows the client's day, and writes one price
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; amends [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) and [0131](0131-a-day-a-moment-and-a-time-are-iso-text-typed-in-every-client.md)
+- **Status:** Accepted; amends [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) and [0131](0131-a-day-a-moment-and-a-time-are-iso-text-typed-in-every-client.md); amended by [0163](0163-who-may-is-decided-before-the-transaction.md)
 
 ## Context
 

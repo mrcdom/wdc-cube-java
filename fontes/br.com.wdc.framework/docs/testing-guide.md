@@ -265,6 +265,14 @@ public class ProductPriceUpdateTest extends BaseBusinessTest {
 }
 ```
 
+That a refusal opens no transaction is read off the module's transactions, which count the ones they begin (`TransactionServiceImpl.transactionsBegun()`; a block that joins the current one begins none). The Store's `NoTransactionForARefusalTest` takes the count after signing in, then runs the refused write:
+
+```java
+var before = ((TransactionServiceImpl) StoreTransactions.BEAN.get()).transactionsBegun();
+assertThrows(ApiException.class, () -> customer.actions().run(priceChange()));
+assertEquals(before, ((TransactionServiceImpl) StoreTransactions.BEAN.get()).transactionsBegun());
+```
+
 ### Over REST
 
 `RestSession.signIn(login)` signs in with SCRAM through the environment's runner and keeps the session; the seed's passwords are the logins.

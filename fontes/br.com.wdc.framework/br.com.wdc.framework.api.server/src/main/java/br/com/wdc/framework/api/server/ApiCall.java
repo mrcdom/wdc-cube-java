@@ -22,9 +22,11 @@ package br.com.wdc.framework.api.server;
  * }
  * }</pre>
  *
- * It decides who may do what, for this use, and reaches the repositories and services itself. The constructor runs
- * before the call's transaction is opened, so it only keeps what it makes of the context and reads nothing; the reads
- * are {@link #run}'s; one that refuses the call (a role the user lacks) refuses it before any transaction opens. A write
+ * It decides who may do what, for this use, and reaches the repositories and services itself. <b>Who may is decided in
+ * the constructor</b>, which runs before the call's transaction is opened: an action for some roles starts it with
+ * {@code context.requireRole(Xxx.ROLES)}, and one that acts for its user keeps {@code context.requireUser().userId()}
+ * in a final field made there, so a refusal opens no transaction. Both read only the context: the constructor keeps
+ * what it makes of the context and reads nothing from the database; the reads are {@link #run}'s. A write
  * (an action called with {@code POST}, {@code PUT}, {@code PATCH} or {@code DELETE}) runs inside the module's
  * transaction, opened by whoever runs the implementation, unless it was registered as keeping its own
  * ({@link ApiRegistry#registerOwnTransactions}). It answers the body of the action's answer alone ({@code null} for an

@@ -458,7 +458,7 @@ Authorization lives in the implementation, for its one use ([security-guide.md](
 
 - Take the user from the context, never from the request. A purchase is the session user's, whatever the request says.
 - Look up a row by its id **and** its owner, so another user's row is simply not found (`ReceiptQueryImpl` keeps `context.requireUser().userId()` in a field, made in its constructor, and filters by `withUserId(this.userId)`).
-- An action for some roles declares them on the action, `public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER")`, and its implementation's constructor starts with `context.requireRole(Xxx.ROLES)` ([ADR 0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md)). The check comes first, so a user who may not learns nothing about the data either. The contract lists `Api.Error.FORBIDDEN`.
+- An action for some roles declares them on the action, `public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER")`, and its implementation's constructor starts with `context.requireRole(Xxx.ROLES)` ([ADR 0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md)); one that acts for its user keeps `context.requireUser().userId()` in a field made there. The check comes first, before the call's transaction opens, so a refusal costs no transaction and a user who may not learns nothing about the data either ([ADR 0163](../../../docs/adr/0163-who-may-is-decided-before-the-transaction.md)). The contract lists `Api.Error.FORBIDDEN`.
 - A screen reads the same `ROLES` to offer only what the user may do (`subject.holdsAny(ProductPriceUpdate.ROLES)`). That decides nothing: the server checks again.
 
 ### Reaching the data
