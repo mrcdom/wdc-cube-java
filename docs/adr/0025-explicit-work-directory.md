@@ -1,7 +1,7 @@
 # 0025. Every host runs from an explicit work directory
 
 - **Date:** 2026-11-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0161](0161-the-work-directory-is-the-frameworks.md)
 
 ## Context
 

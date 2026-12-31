@@ -1,4 +1,4 @@
-package br.com.wdc.cube.backend.supports;
+package br.com.wdc.framework.auth;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -27,9 +27,9 @@ import br.com.wdc.framework.domain.config.AppConfig;
  * A secret generated here is this instance's alone: the backend does not ask for one with {@code cluster.peers}, whose
  * instances must all have the same one configured.
  */
-public final class JwtSecretSupport {
+public final class JwtSecretFile {
 
-    private static final Log LOG = Log.getLogger(JwtSecretSupport.class);
+    private static final Log LOG = Log.getLogger(JwtSecretFile.class);
 
     /** The size of a generated secret, in bytes. */
     public static final int SECRET_BYTES = 48;
@@ -39,7 +39,7 @@ public final class JwtSecretSupport {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private JwtSecretSupport() {
+    private JwtSecretFile() {
         super();
     }
 

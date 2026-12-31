@@ -145,7 +145,7 @@ Environment="SERVER_PORT=8080"
 
 ## Security
 
-`[security] jwt.secret` signs the sessions, and every action but the public ones needs a session. A configured one is the one used, and a weak one stops the start (`StoreConfig.requireJwtSecret`); with none, the backend generates a random one on its first start (`supports.JwtSecretSupport`: 48 bytes from `SecureRandom`, in Base64), keeps it in `config/jwt.secret`, which git ignores and only its owner may read, logs a warning saying so, and reads it there on the next starts. The file appears whole and only once: two starts at once keep the one written first. With `[cluster] peers` none is generated: the instances of a mesh all need the same one, and the backend does not start without it.
+`[security] jwt.secret` signs the sessions, and every action but the public ones needs a session. A configured one is the one used, and a weak one stops the start (`JwtSecretRule`, which `AuthSettings` applies); with none, the backend generates a random one on its first start (`JwtSecretFile` of `framework-auth`: 48 bytes from `SecureRandom`, in Base64), keeps it in `config/jwt.secret`, which git ignores and only its owner may read, logs a warning saying so, and reads it there on the next starts. The file appears whole and only once: two starts at once keep the one written first. With `[cluster] peers` none is generated: the instances of a mesh all need the same one, and the backend does not start without it.
 
 ### Authentication Flow
 

@@ -88,7 +88,7 @@ Infrastructure components take their dependencies in the constructor instead: `T
 
 ### The work directory and the configuration
 
-A host does not start without a **work directory**, given by `--workdir=<folder>` or the `STORE_WORKDIR` variable; the argument wins ([ADR 0025](../../../docs/adr/0025-explicit-work-directory.md)). There is no default.
+A host does not start without a **work directory**, given by `--workdir=<folder>` or a variable the application names (the Store's is `STORE_WORKDIR`); the argument wins ([ADR 0025](../../../docs/adr/0025-explicit-work-directory.md)). There is no default. The framework's `WorkDir` (`framework-domain`) reads it and names its folders ([ADR 0161](../../../docs/adr/0161-the-work-directory-is-the-frameworks.md)):
 
 | Folder | Holds |
 |---|---|
@@ -98,21 +98,23 @@ A host does not start without a **work directory**, given by `--workdir=<folder>
 | `tmp/` | temporary files |
 | `deployment/` | one folder per web client served, at its own context |
 
-`AppConfig.load(path)` reads `application.toml`, then `application.local.toml` next to it, if present; the local file wins key by key. Secrets go in the local file, which is not committed.
+`WorkDir.load()` reads `config/application.toml` with `AppConfig.load`, then `application.local.toml` next to it, if present; the local file wins key by key. It makes `data/`, `log/` and `tmp/` when they are missing. Secrets go in the local file, which is not committed.
 
 ```java
-Path workDir;
+WorkDir workDir;
 try {
-    workDir = StoreConfig.resolveWorkDir(args, System.getenv());
+    workDir = WorkDir.of(args, System.getenv(), "PETSHOP_WORKDIR");
 } catch (IllegalStateException e) {
     System.err.println(e.getMessage());
     System.exit(2);
     return;
 }
-LogBootstrap.initialize(workDir);
-var config = StoreConfig.Internals.load(workDir);
+LogBootstrap.initialize(workDir.dir());
+var config = workDir.load();
 int port = config.getInt("server.port", DEFAULT_PORT);
 ```
+
+The Store keeps its folders and settings in `StoreConfig`, made over a `WorkDir` (`StoreConfig.Internals.load(dir)`).
 
 ### The clean-up stack
 
@@ -314,7 +316,7 @@ The six session actions are registered with the application's own (section 6):
 SessionApiImpls.register(registry, StoreConfig::getAuthRequestsPerMinute);
 ```
 
-The JWT secret comes from `[security] jwt.secret`, at least 32 bytes (`StoreConfig.requireJwtSecret`). Without one, the backend generates a secret on its first start and keeps it in `config/jwt.secret` (`JwtSecretSupport`); a mesh of instances refuses to start without a configured one.
+The JWT secret comes from `[security] jwt.secret`, at least 32 bytes and none of the public examples (`JwtSecretRule`, applied by `AuthSettings`). Without one, `JwtSecretFile.ensure(config)` (`framework-auth`) generates a secret on the first start and keeps it in `config/jwt.secret`; a mesh of instances refuses to start without a configured one.
 
 Rules:
 

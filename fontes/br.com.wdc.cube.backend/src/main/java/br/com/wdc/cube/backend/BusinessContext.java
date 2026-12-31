@@ -9,7 +9,6 @@ import br.com.wdc.cube.backend.cluster.ClusterKey;
 import br.com.wdc.cube.backend.cluster.ClusterMesh;
 import br.com.wdc.cube.backend.cluster.StoreCluster;
 import br.com.wdc.cube.backend.supports.JtaSupport;
-import br.com.wdc.cube.backend.supports.JwtSecretSupport;
 import br.com.wdc.cube.backend.supports.SqlDataSourceSupport;
 import br.com.wdc.framework.api.server.ApiDispatcher;
 import br.com.wdc.framework.api.server.ApiTasks;
@@ -26,6 +25,7 @@ import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
+import br.com.wdc.framework.auth.JwtSecretFile;
 import br.com.wdc.framework.auth.JwtSecretRule;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.framework.auth.AuthenticationServiceImpl;
@@ -148,7 +148,7 @@ public class BusinessContext {
                 throw new IllegalStateException("cluster.peers needs security.jwt.secret, the same on every instance: "
                         + "the instances accept each other's tokens and prove to each other a key derived from it");
             }
-            var jwtSecret = JwtSecretRule.require(JwtSecretSupport.ensure(config));
+            var jwtSecret = JwtSecretRule.require(JwtSecretFile.ensure(config));
             StoreConfig.Internals.setJwtSecret(jwtSecret);
             var cluster = createCluster(jwtSecret, cleanUp);
             StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,

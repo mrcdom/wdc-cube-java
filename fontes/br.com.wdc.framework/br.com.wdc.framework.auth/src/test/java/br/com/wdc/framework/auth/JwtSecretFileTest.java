@@ -1,4 +1,4 @@
-package br.com.wdc.cube.backend.supports;
+package br.com.wdc.framework.auth;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -28,7 +28,7 @@ import br.com.wdc.framework.domain.config.AppConfig;
  * The JWT secret generated on the first start: kept in a file of its own, found there by the next starts; a configured
  * one wins, and nothing is written.
  */
-public class JwtSecretSupportTest {
+public class JwtSecretFileTest {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
@@ -45,13 +45,13 @@ public class JwtSecretSupportTest {
                 .toPath();
         applicationToml = configDir.resolve("application.toml");
         Files.writeString(applicationToml, "[server]\nport = 8080\n");
-        secretFile = configDir.resolve(JwtSecretSupport.FILE_NAME);
+        secretFile = configDir.resolve(JwtSecretFile.FILE_NAME);
     }
 
     @Test
     public void withNoSecret_aStrongOneIsGenerated_keptForItsOwnerOnly_andTheNextStartsReadIt() throws Exception {
         var secret = start();
-        assertEquals("48 bytes", JwtSecretSupport.SECRET_BYTES, Base64.getDecoder()
+        assertEquals("48 bytes", JwtSecretFile.SECRET_BYTES, Base64.getDecoder()
                 .decode(secret).length);
         assertEquals(secret, Files.readString(secretFile)
                 .trim());
@@ -70,7 +70,7 @@ public class JwtSecretSupportTest {
 
     @Test
     public void aGeneratedSecret_isNewEachTime() {
-        assertNotEquals(JwtSecretSupport.newSecret(), JwtSecretSupport.newSecret());
+        assertNotEquals(JwtSecretFile.newSecret(), JwtSecretFile.newSecret());
     }
 
     @Test
@@ -91,7 +91,7 @@ public class JwtSecretSupportTest {
             for (int i = 0; i < starts; i++) {
                 answers.add(pool.submit((Callable<String>) () -> {
                     barrier.await();
-                    return JwtSecretSupport.ofConfigFolder(configDir);
+                    return JwtSecretFile.ofConfigFolder(configDir);
                 }));
             }
             var secrets = new HashSet<String>();
@@ -114,6 +114,6 @@ public class JwtSecretSupportTest {
 
     /** A start of the backend over the work directory: the secret it signs with. */
     private String start() {
-        return JwtSecretSupport.ensure(AppConfig.load(applicationToml));
+        return JwtSecretFile.ensure(AppConfig.load(applicationToml));
     }
 }
