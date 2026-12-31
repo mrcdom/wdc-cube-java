@@ -154,8 +154,8 @@ public class FormChecksTest {
     }
 
     @Test
-    public void aMark_isNamedAfterItsField() {
+    public void aMark_isNamedAfterItsField_byItsPlace() {
         var s = new CustomerScope();
-        assertEquals("CustomerScope.cpfError", s.nameOf(s.cpf.error));
+        assertEquals("CustomerScope, prop 3's mark", s.nameOf(s.cpf.error));
     }
 }

@@ -71,30 +71,27 @@ public abstract class Scope {
     private Set<String> formNames;
 
     /**
-     * The name of {@code prop}'s field in this scope's class, for a message: {@code "CartScope.rows"}. Where the field
-     * cannot be found (while it is being made, or with no reflection), the class's name and {@code "a prop"}.
+     * {@code prop}, for a message: its place among this scope's props, in the order they were made ({@code "CartScope,
+     * prop 2"}), and a field's mark by its field ({@code "CustomerScope, prop 3's mark"}). The scope is not read by
+     * reflection: the generator of the view contract names each field at build time.
      */
     final String nameOf(Prop<?> prop) {
-        var type = getClass();
-        try {
-            for (Class<?> c = type; c != null && c != Scope.class; c = c.getSuperclass()) {
-                for (var field : c.getDeclaredFields()) {
-                    if (Prop.class.isAssignableFrom(field.getType())) {
-                        field.setAccessible(true);
-                        var value = field.get(this);
-                        if (value == prop) {
-                            return type.getSimpleName() + "." + field.getName();
-                        }
-                        if (value instanceof MarkedField<?, ?> marked && marked.error == prop) {
-                            return type.getSimpleName() + "." + field.getName() + "Error";
-                        }
-                    }
-                }
+        var type = getClass().getSimpleName();
+        for (var field : this.fields) {
+            if (field instanceof MarkedField<?, ?> marked && marked.error == prop) {
+                return type + ", " + placeOf(field) + "'s mark";
             }
-        } catch (ReflectiveOperationException | RuntimeException unreachable) {
-            // no reflection here: the class's name alone
         }
-        return "A prop of " + type.getSimpleName();
+        return type + ", " + placeOf(prop);
+    }
+
+    private String placeOf(Prop<?> prop) {
+        for (int i = 0; i < this.props.size(); i++) {
+            if (this.props.get(i) == prop) {
+                return "prop " + (i + 1);
+            }
+        }
+        return "a prop being made";
     }
 
     /** A prop with no value. */
@@ -420,35 +417,14 @@ public abstract class Scope {
     }
 
     /**
-     * Checks what the scope declares, once every field and event is, when it first belongs to an application: each
-     * field goes in the form data under its own name, and no field has the name of a value an event reads. Where there
-     * is no reflection (TeaVM, Codename One) the names of the properties are not read, and the first check is the view
-     * contract's generator's.
+     * Checks what the scope declares, once every field and event is, when it first belongs to an application: no field
+     * has the name of a value an event reads. That each field goes in the form data under its own name is the view
+     * contract's generator's to check, at build time ({@link DeclaredEvents}): nothing here reads the scope by
+     * reflection.
      *
-     * @throws IllegalStateException naming the field that breaks one
+     * @throws IllegalStateException naming the field that breaks it
      */
     private void checkDeclarations() {
-        var type = getClass();
-        try {
-            for (Class<?> c = type; c != null && c != Scope.class; c = c.getSuperclass()) {
-                for (var property : c.getDeclaredFields()) {
-                    if (!FieldProp.class.isAssignableFrom(property.getType())) {
-                        continue;
-                    }
-                    property.setAccessible(true);
-                    if (property.get(this) instanceof FieldProp<?> field && !field.param()
-                            .name()
-                            .equals(property.getName())) {
-                        throw new IllegalStateException(type.getSimpleName() + "." + property.getName()
-                                + " goes in the form data as " + field.param()
-                                        .name()
-                                + ": a field goes under its own name");
-                    }
-                }
-            }
-        } catch (ReflectiveOperationException | UnsupportedOperationException | SecurityException noReflection) {
-            // no reflection here: the generator checks the names
-        }
         this.formNames();
     }
 

@@ -81,7 +81,7 @@ The view reads `error.isSet()`, `error.code()` (0 when none) and `error.message(
 - **A collection set into a prop is kept as an unmodifiable copy.** Build a new list and `set` it; changing it in place fails.
 - **A list of scopes goes in `scopes()`, never in a plain `prop`.** A plain prop refuses it. `setSilently` refuses any prop that holds scopes.
 - **Only props go to the view.** A plain public field of a scope never goes on the wire, and the contract generator refuses it.
-- **A scope's declarations are checked once,** when it first belongs to an application: its form names do not clash, a field goes under its own name, and a list of files or a list's order is an event's value, never a field.
+- **A scope's declarations are checked once,** when it first belongs to an application: its form names do not clash. A list of files, a list's order or a ciphered value is an event's value, refused when a field is made of it. That a field goes under its own name is checked by the view contract's generator, at build time: nothing reads a scope by reflection at run time, and a failure names a prop by its place in the scope (`CartScope, prop 2`).
 - **One `ErrorProp` per scope**, never a code and a message in props of their own. No error is `null`.
 - **A notice the user must still see after a failed navigation is a `keptProp`** (`RootScope.errorMessage`, `RootScope.errorSeq`, `RootScope.dialog`).
 

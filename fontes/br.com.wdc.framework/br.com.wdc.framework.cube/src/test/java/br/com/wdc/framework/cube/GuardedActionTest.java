@@ -323,7 +323,7 @@ public class GuardedActionTest {
         var scope = new RowsScope();
 
         var failure = assertThrows(IllegalArgumentException.class, () -> scope.rows.setSilently(List.of()));
-        assertEquals("RowsScope.rows holds scopes: change it with set, which the views follow", failure.getMessage());
+        assertEquals("RowsScope, prop 1 holds scopes: change it with set, which the views follow", failure.getMessage());
     }
 
     // ── A released presenter ───────────────────────────────────────────

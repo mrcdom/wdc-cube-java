@@ -193,9 +193,6 @@ public class FieldPropTest {
     public void aScopesDeclarations_areCheckedWhenItFirstBelongsToAnApplication() {
         var app = new GuardedActionTest.RecordingApp();
 
-        var named = assertThrows(IllegalStateException.class, () -> new Prefixed().attach(app));
-        assertTrue(named.getMessage(), named.getMessage()
-                .contains("Prefixed.street goes in the form data as p.street"));
         assertThrows("before any sync", IllegalStateException.class, () -> new ClashingScope().attach(app));
     }
 

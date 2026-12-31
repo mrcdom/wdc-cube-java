@@ -96,12 +96,12 @@ public class SegmentTest {
     }
 
     @Test
-    public void aPlainProp_refusesAListOfScopes_byTheFieldsName_whenSetAndWhenMade() {
+    public void aPlainProp_refusesAListOfScopes_namingIt_whenSetAndWhenMade() {
         var scope = new ListScope();
 
         var refused = assertThrows(IllegalArgumentException.class,
                 () -> scope.plain.set(List.of(new PageScope.PanelScope())));
-        assertEquals("ListScope.plain holds scopes in a list: declare it with scopes()", refused.getMessage());
+        assertEquals("ListScope, prop 3 holds scopes in a list: declare it with scopes()", refused.getMessage());
         assertEquals(List.of(), scope.plain.get());
 
         var made = assertThrows(IllegalArgumentException.class, MadeWithScopes::new);
