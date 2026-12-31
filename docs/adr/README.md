@@ -171,5 +171,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0163](0163-who-may-is-decided-before-the-transaction.md) | Who may is decided before the transaction | Accepted |
 | [0164](0164-every-implementation-is-made-without-the-database-in-a-test.md) | Every implementation is made without the database, in one test | Accepted |
 | [0165](0165-the-configuration-is-versioned-and-the-secrets-are-local.md) | The configuration is versioned, and the secrets are local | Accepted |
+| [0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md) | CORS is the framework's, and an origin is compared by its parts | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

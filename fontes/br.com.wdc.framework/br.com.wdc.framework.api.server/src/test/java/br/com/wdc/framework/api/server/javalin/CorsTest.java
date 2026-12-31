@@ -1,4 +1,4 @@
-package br.com.wdc.cube.backend;
+package br.com.wdc.framework.api.server.javalin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -14,13 +14,12 @@ import java.util.List;
 import org.junit.After;
 import org.junit.Test;
 
-import br.com.wdc.cube.backend.BackendServer.CorsSettings;
 import io.javalin.Javalin;
 
 /**
  * CORS: an origin allowed gets the headers that let its page read the response; one not allowed gets none — the
  * browser then keeps the response from the page — but is not refused, so a request that is not a browser's reading
- * across origins still works.
+ * across origins still works. A request from the server's own origin is no cross-origin request.
  */
 public class CorsTest {
 
@@ -60,7 +59,46 @@ public class CorsTest {
         assertFalse(Cors.allows(null, HOSTS));
     }
 
+    @Test
+    public void anOrigin_isComparedByItsParts_theDefaultPortFilledIn() {
+        assertTrue(Cors.allows("https://store.example.com:443", HOSTS));
+        assertTrue(Cors.allows("https://store.example.com", List.of("https://store.example.com:443")));
+        assertTrue(Cors.allows("http://shop.example.net", List.of("http://shop.example.net:80")));
+        assertTrue("*. on the default port, written or not", Cors.allows("https://a.example.org:443", HOSTS));
+        assertFalse(Cors.allows("https://store.example.com:80", List.of("https://store.example.com")));
+    }
+
+    @Test
+    public void theServersOwnOrigin_isNamedByItsHost() {
+        assertTrue(Cors.isSameOrigin("http://localhost:18080", "localhost:18080"));
+        assertTrue(Cors.isSameOrigin("https://store.example.com", "store.example.com"));
+        assertTrue(Cors.isSameOrigin("https://store.example.com", "Store.Example.com:443"));
+        assertTrue(Cors.isSameOrigin("http://store.example.com:80", "store.example.com"));
+        assertTrue(Cors.isSameOrigin("http://[::1]:8080", "[::1]:8080"));
+
+        assertFalse(Cors.isSameOrigin("http://localhost:3000", "localhost:18080"));
+        assertFalse(Cors.isSameOrigin("http://evil.example.com:18080", "localhost:18080"));
+        assertFalse(Cors.isSameOrigin("https://store.example.com", "store.example.com:80"));
+        assertFalse(Cors.isSameOrigin("null", "localhost:18080"));
+        assertFalse(Cors.isSameOrigin("tauri://localhost", "localhost"));
+        assertFalse(Cors.isSameOrigin(null, "localhost:18080"));
+        assertFalse(Cors.isSameOrigin("http://localhost:18080", null));
+    }
+
     // :: over HTTP
+
+    /** Its own pages call it from wherever it is reached: not listed, and no CORS headers, which they do not need. */
+    @Test
+    public void aRequestFromTheServersOwnOrigin_isNoCorsRequest() throws Exception {
+        var port = start(new CorsSettings(false, HOSTS, true));
+
+        var response = get(port, "http://127.0.0.1:" + port);
+
+        assertEquals(200, response.statusCode());
+        assertEquals("pong", response.body());
+        assertEquals(null, header(response, "Access-Control-Allow-Origin"));
+        assertEquals("Origin", header(response, "Vary"));
+    }
 
     @Test
     public void anAllowedOrigin_getsTheHeaders() throws Exception {

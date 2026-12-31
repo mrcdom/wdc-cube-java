@@ -20,6 +20,8 @@ import br.com.wdc.cube.backend.observability.Observability;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.javalin.ClientAddress;
+import br.com.wdc.framework.api.server.javalin.Cors;
+import br.com.wdc.framework.api.server.javalin.CorsSettings;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
@@ -77,38 +79,6 @@ public class BackendServer {
             "tauri://localhost", "https://tauri.localhost", "http://tauri.localhost",
             "http://localhost:8080", "http://store-wdc.localhost:8080");
 
-    /**
-     * Resolved CORS policy. When {@code allowAll} is {@code true} any origin may read the answers ({@code *}, for
-     * development), and none with credentials: a page of any site could otherwise act as the user. Otherwise only
-     * {@code allowedHosts} get the CORS headers ({@link Cors}).
-     *
-     * @throws IllegalArgumentException for {@code allowAll} with {@code allowCredentials}, and for a wildcard of
-     *                                  {@code allowedHosts} that is not for https or writes a port, and for an entry
-     *                                  that is no origin, saying why
-     */
-    public record CorsSettings(boolean allowAll, List<String> allowedHosts, boolean allowCredentials) {
-        public CorsSettings {
-            if (allowAll && allowCredentials) {
-                throw new IllegalArgumentException("server.cors.allowAll does not combine with "
-                        + "server.cors.allowCredentials: any site's page could act as the user");
-            }
-            for (var entry : allowedHosts) {
-                if (entry.contains("*") && !Cors.isValidWildcard(entry)) {
-                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
-                            + "' (a wildcard is only for https, with no port written)");
-                }
-                if (!entry.contains("*") && !Cors.isValidOrigin(entry)) {
-                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
-                            + "' (scheme://host[:port], or a host for https)");
-                }
-            }
-        }
-
-        public static CorsSettings defaults() {
-            return new CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true);
-        }
-    }
-
     private final Defer cleanUp = new Defer();
     private final int port;
     private final boolean devMode;
@@ -126,7 +96,7 @@ public class BackendServer {
     private Javalin app;
 
     public BackendServer(int port, boolean devMode) {
-        this(port, devMode, CorsSettings.defaults());
+        this(port, devMode, new CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true));
     }
 
     public BackendServer(int port, boolean devMode, CorsSettings corsSettings) {
@@ -165,9 +135,6 @@ public class BackendServer {
             config.jetty.modifyServletContextHandler(handler -> {
                 handler.getMimeTypes().addMimeMapping("wasm", "application/wasm");
                 handler.getMimeTypes().addMimeMapping("mjs", "application/javascript");
-                // a request from a page served here is not cross-origin, at whatever address the server is reached
-                handler.addFilter(new FilterHolder(new SameOriginFilter()), "/*",
-                        java.util.EnumSet.of(jakarta.servlet.DispatcherType.REQUEST));
                 var filterHolder = new FilterHolder(new BinaryContentTypeFilter());
                 handler.addFilter(filterHolder, "/*", java.util.EnumSet.of(jakarta.servlet.DispatcherType.REQUEST));
             });
@@ -441,6 +408,8 @@ public class BackendServer {
      * <li>{@code cors.allowCredentials} — whether to allow cookies/auth headers cross-origin. Default {@code true},
      * and {@code false} with {@code allowAll}, which refuses it.</li>
      * </ul>
+     *
+     * @throws IllegalArgumentException for a policy {@link CorsSettings} refuses, naming {@code server.cors}
      */
     static CorsSettings resolveCorsSettings(AppConfig config) {
         boolean allowAll = config.getBoolean("server.cors.allowAll", false);
@@ -448,6 +417,10 @@ public class BackendServer {
         // a TOML list or a comma-separated text, each entry trimmed of its quotes
         List<String> listed = config.getList("server.cors.allowedHosts");
         List<String> allowedHosts = listed.isEmpty() ? DEFAULT_ALLOWED_HOSTS : listed;
-        return new CorsSettings(allowAll, allowedHosts, allowCredentials);
+        try {
+            return new CorsSettings(allowAll, allowedHosts, allowCredentials);
+        } catch (IllegalArgumentException refused) {
+            throw new IllegalArgumentException("server.cors: " + refused.getMessage(), refused);
+        }
     }
 }
