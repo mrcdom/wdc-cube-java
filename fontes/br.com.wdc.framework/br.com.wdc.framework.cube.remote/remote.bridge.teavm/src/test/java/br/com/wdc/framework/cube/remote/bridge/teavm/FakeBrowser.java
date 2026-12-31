@@ -169,6 +169,7 @@ final class FakeBrowser implements Browser {
     final List<FakeSocket> sockets = new ArrayList<>();
     final List<String> console = new ArrayList<>();
     private final List<Runnable> popStateListeners = new ArrayList<>();
+    private final List<Runnable> visibleListeners = new ArrayList<>();
     private final List<Task> tasks = new ArrayList<>();
     private long now;
     private long seq;
@@ -339,12 +340,30 @@ final class FakeBrowser implements Browser {
         return "https:";
     }
 
-    /** A file of the test's: its bytes come in a task of their own, as a browser reads a {@code File}. */
+    /** The reads of the files chosen as held, waiting for {@link #releaseFiles}. */
+    private final List<Runnable> heldReads = new ArrayList<>();
+
+    /** Whether the reads of held files wait: from a pick of a held file until {@link #releaseFiles}. */
+    boolean holdingFiles;
+
+    /** The reads of the files chosen as held go on, and so do the ones after. */
+    void releaseFiles() {
+        holdingFiles = false;
+        var reads = new ArrayList<>(heldReads);
+        heldReads.clear();
+        reads.forEach(read -> setTimeout(read, 0));
+    }
+
+    /**
+     * A file of the test's: its bytes come in a task of their own, as a browser reads a {@code File}; a held one's only
+     * once {@link #releaseFiles} is called.
+     */
     final class FakeFile implements ClientFile {
 
         final String name;
         final String type;
         final byte[] bytes;
+        boolean held;
 
         FakeFile(String name, String type, byte[] bytes) {
             this.name = name;
@@ -369,7 +388,12 @@ final class FakeBrowser implements Browser {
 
         @Override
         public void read(double start, double end, Consumer<byte[]> onBytes, Runnable onError) {
-            setTimeout(() -> onBytes.accept(Arrays.copyOfRange(bytes, (int) start, (int) end)), 0);
+            Runnable read = () -> onBytes.accept(Arrays.copyOfRange(bytes, (int) start, (int) end));
+            if (held && holdingFiles) {
+                heldReads.add(read);
+            } else {
+                setTimeout(read, 0);
+            }
         }
     }
 
@@ -434,6 +458,18 @@ final class FakeBrowser implements Browser {
     @Override
     public void onPopState(Runnable listener) {
         popStateListeners.add(listener);
+    }
+
+    @Override
+    public void onVisible(Runnable listener) {
+        visibleListeners.add(listener);
+    }
+
+    /** The page comes back on screen: what listens for it is called, each in a task of its own. */
+    void becomeVisible() {
+        for (var listener : visibleListeners) {
+            setTimeout(listener, 0);
+        }
     }
 
     @Override

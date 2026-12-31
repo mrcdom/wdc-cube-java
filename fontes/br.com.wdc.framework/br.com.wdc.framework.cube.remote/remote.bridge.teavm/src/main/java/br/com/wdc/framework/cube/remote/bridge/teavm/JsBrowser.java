@@ -232,6 +232,11 @@ final class JsBrowser implements Browser {
     }
 
     @Override
+    public void onVisible(Runnable listener) {
+        addVisibleListener(listener::run);
+    }
+
+    @Override
     public void reload() {
         reloadPage();
     }
@@ -372,6 +377,12 @@ final class JsBrowser implements Browser {
 
     @JSBody(params = { "listener" }, script = "window.addEventListener('popstate', function() { listener(); });")
     private static native void addPopStateListener(JsRunnable listener);
+
+    @JSBody(params = { "listener" }, script = ""
+            + "document.addEventListener('visibilitychange', function() {"
+            + "  if (!document.hidden) { listener(); }"
+            + "});")
+    private static native void addVisibleListener(JsRunnable listener);
 
     /** Calls back with the session id the host gives, or with an empty string when it gives none. */
     @JSBody(params = { "callback" }, script = """

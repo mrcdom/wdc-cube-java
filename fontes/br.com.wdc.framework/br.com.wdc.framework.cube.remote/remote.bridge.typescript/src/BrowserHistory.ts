@@ -4,14 +4,12 @@ type EntryState = { trail?: string[] }
 /** How many addresses before it an entry keeps: a replace goes back over no more entries than these. */
 const TRAIL_LIMIT = 32
 
-/** Whether a step back the bridge took is on its way: its `popstate` has not come yet. */
-let stepping = false
-
 /**
- * The address the entry a step back lands on gets, once its `popstate` comes: the one the step was for, or the newest
- * the host gave meanwhile; `null` when the entry has it already.
+ * While a step back the bridge took is on its way (its `popstate` has not come yet), the address the entry it lands on
+ * gets once it comes: the one the step was for, or the newest the host gave meanwhile. `null` when no step is on its
+ * way.
  */
-let landing: string | null = null
+let steppingBackTo: string | null = null
 
 function trailOf(state: unknown): string[] {
   const trail = (state as EntryState | null)?.trail
@@ -36,13 +34,15 @@ function placeOf(hash: string): string {
  * Back from there does not come to the entries left. The `popstate` of that Back tells the host nothing: the page is at
  * its address already, or {@link landed} writes the address in the entry it came to. While that step is on its way,
  * the newest address waits for it, and takes the place of the entry it lands on: the page does not write in the entry
- * it is leaving, and a second replace goes no further back than the first. Whether the address changed.
+ * it is leaving, and a second replace goes no further back than the first. Whether the address changed: while the step
+ * is on its way, whether it differs from the one the entry it lands on gets.
  */
 export function showAddress(uri: string, replace: boolean, asked: ReadonlySet<string> | null): boolean {
   const hash = `#${uri}`
-  if (stepping) {
-    landing = hash
-    return true
+  if (steppingBackTo !== null) {
+    const changed = steppingBackTo !== hash
+    steppingBackTo = hash
+    return changed
   }
   if (globalThis.location.hash === hash) {
     return false
@@ -55,12 +55,10 @@ export function showAddress(uri: string, replace: boolean, asked: ReadonlySet<st
       under++
     }
     if (trail[trail.length - 1 - under] === hash) {
-      stepping = true
-      landing = null
+      steppingBackTo = hash
       globalThis.history.go(-(under + 1))
     } else if (under > 0) {
-      stepping = true
-      landing = hash
+      steppingBackTo = hash
       globalThis.history.go(-under)
     } else {
       globalThis.history.replaceState(state, "", hash)
@@ -79,19 +77,18 @@ export function showAddress(uri: string, replace: boolean, asked: ReadonlySet<st
  * for takes the place of the entry the browser came to, and the host, which published it, is told nothing.
  */
 export function landed(): boolean {
-  if (!stepping) {
+  const landing = steppingBackTo
+  if (landing === null) {
     return false
   }
-  stepping = false
-  if (landing !== null && globalThis.location.hash !== landing) {
+  steppingBackTo = null
+  if (globalThis.location.hash !== landing) {
     globalThis.history.replaceState(globalThis.history.state, "", landing)
   }
-  landing = null
   return true
 }
 
 /** Forgets a step back still on its way: the page starts again. */
 export function resetHistory() {
-  stepping = false
-  landing = null
+  steppingBackTo = null
 }

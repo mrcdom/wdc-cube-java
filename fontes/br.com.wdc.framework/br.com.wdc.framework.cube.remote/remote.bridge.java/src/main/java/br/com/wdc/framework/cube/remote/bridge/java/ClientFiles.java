@@ -35,11 +35,18 @@ final class ClientFiles {
     /** The size of the pieces a file goes in. */
     static final int PIECE = 32 * 1024;
 
-    /** A file the user chose: a path, or bytes with a name. */
-    record Kept(String name, String type, long size, Path path, byte[] bytes) {
+    /** What reads a kept file's bytes, each time the host asks for them. */
+    @FunctionalInterface
+    interface Source {
+
+        InputStream open() throws IOException;
+    }
+
+    /** A file the user chose: its name, type and size, and what reads it. */
+    record Kept(String name, String type, long size, Source source) {
 
         InputStream open() throws IOException {
-            return path != null ? Files.newInputStream(path) : new java.io.ByteArrayInputStream(bytes);
+            return source.open();
         }
     }
 
@@ -56,8 +63,9 @@ final class ClientFiles {
     });
 
     /**
-     * Keeps the files the user chose — each a {@link Path}, a {@link java.io.File} or {@link Bytes} — and tells what an
-     * event sends of each: its id, name, size and type.
+     * Keeps the files the user chose — each a {@link Path}, a {@link java.io.File} or {@link Bytes}; inside this
+     * package also a {@link Kept}, with a source of its own — and tells what an event sends of each: its id, name, size
+     * and type.
      */
     List<Map<String, Object>> choose(List<?> chosen) {
         var out = new ArrayList<Map<String, Object>>();
@@ -77,13 +85,18 @@ final class ClientFiles {
 
     private static Kept keep(Object file) {
         try {
+            if (file instanceof Kept kept) {
+                return kept;
+            }
             if (file instanceof Bytes given) {
-                return new Kept(given.name(), given.type() != null ? given.type() : "", given.content().length, null,
-                        given.content().clone());
+                var content = given.content().clone();
+                return new Kept(given.name(), given.type() != null ? given.type() : "", content.length,
+                        () -> new java.io.ByteArrayInputStream(content));
             }
             var path = file instanceof java.io.File f ? f.toPath() : (Path) file;
             var type = Files.probeContentType(path);
-            return new Kept(path.getFileName().toString(), type != null ? type : "", Files.size(path), path, null);
+            return new Kept(path.getFileName().toString(), type != null ? type : "", Files.size(path),
+                    () -> Files.newInputStream(path));
         } catch (ClassCastException e) {
             throw new IllegalArgumentException("a chosen file is a Path, a File or ClientFiles.Bytes: " + file, e);
         } catch (IOException e) {

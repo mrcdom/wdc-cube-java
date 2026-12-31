@@ -282,18 +282,17 @@ public class ScopeCoordinator {
      * {@code null} unmarked) takes the place of the current entry and of the entries just before it of those places:
      * it lands on the earliest of them, or goes back to the entry before them when it is that address, so the same
      * destination is never two entries in a row; the {@code popstate} that brings finds the page at its path, or writes
-     * the address in the entry it came to ({@link #landing}), and sends nothing. While that step is on its way, the
-     * newest address waits for it and takes the place of the entry it lands on: the page does not write in the entry
-     * it is leaving, and a second replace goes no further back than the first.
+     * the address in the entry it came to ({@link #steppingBackTo}), and sends nothing. While that step is on its way,
+     * the newest address waits for it and takes the place of the entry it lands on: the page does not write in the entry
+     * it is leaving, and a second replace goes no further back than the first. Whether the address changed: while the
+     * step is on its way, whether it differs from the one the entry it lands on gets.
      */
-    /** Whether a step back the bridge took is on its way: its {@code popstate} has not come yet. */
-    private boolean stepping;
-
     /**
-     * The address the entry a step back lands on gets, at its {@code popstate}: the one the step was for, or the newest
-     * the host gave meanwhile; {@code null} when the entry has it already.
+     * While a step back the bridge took is on its way (its {@code popstate} has not come yet), the address the entry it
+     * lands on gets at that {@code popstate}: the one the step was for, or the newest the host gave meanwhile.
+     * {@code null} when no step is on its way.
      */
-    private String landing;
+    private String steppingBackTo;
 
     boolean showAddress(String uri, boolean replace, Set<String> asked) {
         path = uri;
@@ -301,9 +300,10 @@ public class ScopeCoordinator {
         firstAddressDue = false;
         persistUri(uri);
         var hash = "#" + uri;
-        if (stepping) {
-            landing = hash;
-            return true;
+        if (steppingBackTo != null) {
+            boolean changed = !hash.equals(steppingBackTo);
+            steppingBackTo = hash;
+            return changed;
         }
         if (hash.equals(browser.locationHash())) {
             return false;
@@ -315,12 +315,10 @@ public class ScopeCoordinator {
                 under++;
             }
             if (under < trail.size() && hash.equals(trail.get(trail.size() - 1 - under))) {
-                stepping = true;
-                landing = null;
+                steppingBackTo = hash;
                 browser.go(-(under + 1));
             } else if (under > 0) {
-                stepping = true;
-                landing = hash;
+                steppingBackTo = hash;
                 browser.go(-under);
             } else {
                 browser.replaceHash(hash);
@@ -486,6 +484,10 @@ public class ScopeCoordinator {
      * {@code EventSink.chooseFiles} calls it.
      */
     public List<Map<String, Object>> chooseFiles(List<?> files) {
+        if (!isConnected) {
+            // like every input while the page says it is not connected: none is kept, and none was chosen
+            return List.of();
+        }
         var chosen = new ArrayList<ClientFile>();
         for (var file : files) {
             chosen.add(file instanceof ClientFile given ? given : browser.clientFile((JSObject) file));
@@ -636,14 +638,14 @@ public class ScopeCoordinator {
     }
 
     private void onPopState() {
-        if (stepping) {
+        if (steppingBackTo != null) {
             // the page's own step back over the entries an address took the place of: the newest address goes in the
             // entry it came to, and the host, which published it, is told nothing
-            stepping = false;
-            if (landing != null && !landing.equals(browser.locationHash())) {
+            var landing = steppingBackTo;
+            steppingBackTo = null;
+            if (!landing.equals(browser.locationHash())) {
                 browser.replaceHash(landing);
             }
-            landing = null;
             return;
         }
         String hash = browser.locationHash();

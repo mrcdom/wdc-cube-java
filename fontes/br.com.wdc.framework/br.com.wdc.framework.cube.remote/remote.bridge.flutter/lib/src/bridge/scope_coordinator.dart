@@ -390,18 +390,19 @@ class ScopeCoordinator {
         );
         continue;
       }
-      final ciphered = entry.value as String?;
-      if (ciphered == null) {
+      final ciphered = entry.value;
+      if (ciphered is! String || ciphered.isEmpty) {
+        // null, or a value that is no text: the key goes
         target.remove(entry.key);
-      } else if (ciphered.isNotEmpty) {
-        final String value;
-        try {
-          value = dataSecurity.b64Decipher(ciphered);
-        } on ArgumentError {
-          continue; // A value that does not authenticate is refused.
-        }
-        target.set(entry.key, value);
+        continue;
       }
+      final String value;
+      try {
+        value = dataSecurity.b64Decipher(ciphered);
+      } on ArgumentError {
+        continue; // A value that does not authenticate is refused.
+      }
+      target.set(entry.key, value);
     }
   }
 
@@ -491,9 +492,10 @@ class ScopeCoordinator {
 
   /// Keeps the files the user chose, until the host reads them, and tells
   /// what an event sends of each (its id, name, size and type); a generated
-  /// emitter sends them so.
+  /// emitter sends them so. None while the page is not connected: no event of
+  /// it goes then, nor the files it would send.
   List<Map<String, Object>> chooseFiles(List<ClientFile> files) =>
-      clientFiles.choose(files);
+      isConnected ? clientFiles.choose(files) : const [];
 
   /// The address of a download a scope carries (`{name, type, url}`), from
   /// the session's dispatcher address; `null` for none.

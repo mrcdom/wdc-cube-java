@@ -111,6 +111,9 @@ public class FlushRequestContext {
     public FlushRequestContext(ScopeCoordinator app) {
         this.app = app;
         this.browser = app.browser;
+        // a page back on screen checks its connection at once: a socket the system dropped while it was hidden is
+        // found then, not at the next keep-alive
+        this.browser.onVisible(this::keepAliveNow);
     }
 
     public void submit(Map<String, Object> formMap, String vsid, int eventId, boolean silent) {
@@ -615,11 +618,6 @@ public class FlushRequestContext {
         }
         hold(response);
 
-        // what the host changed in the page's storage: kept as it comes, also while the drawing is held
-        if (response.get("storage") instanceof Map<?, ?> storageDelta) {
-            app.applyStorageDelta((Map<String, Object>) storageDelta);
-        }
-
         flush();
         // a held screen stays busy: the user does not act on a screen whose data is still coming
         setSubmitting(!userRequestIds.isEmpty() || !heldNavigation.isEmpty());
@@ -715,6 +713,12 @@ public class FlushRequestContext {
 
         if (response.get("scopes") instanceof List<?> list) {
             app.applyScopes(list);
+        }
+
+        // what the host changed in the page's storage: kept when its message is drawn, after its scopes (a message held
+        // for its loads, when the hold is released)
+        if (response.get("storage") instanceof Map<?, ?> storageDelta) {
+            app.applyStorageDelta((Map<String, Object>) storageDelta);
         }
 
         // after the scopes that let go of them

@@ -135,6 +135,9 @@ public interface Browser {
     /** Calls {@code listener} when the user moves in the history (Back, Forward: {@code popstate}). */
     void onPopState(Runnable listener);
 
+    /** Calls {@code listener} when the page becomes visible again ({@code visibilitychange}, {@code document.hidden} false). */
+    void onVisible(Runnable listener);
+
     void reload();
 
     /**

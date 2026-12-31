@@ -411,9 +411,13 @@ public final class BridgeSession {
 
     /**
      * Keeps the files the user chose ({@link Cn1ClientFiles.Chosen}) until the host reads them, and gives what an
-     * event's form data carries of each: its id, name, size and type.
+     * event's form data carries of each: its id, name, size and type. None while the page is not connected: no event
+     * of it goes then, nor the files it would send.
      */
     public List<Map<String, Object>> chooseFiles(List<?> files) {
+        if (down) {
+            return new ArrayList<Map<String, Object>>();
+        }
         return clientFiles.choose(files);
     }
 

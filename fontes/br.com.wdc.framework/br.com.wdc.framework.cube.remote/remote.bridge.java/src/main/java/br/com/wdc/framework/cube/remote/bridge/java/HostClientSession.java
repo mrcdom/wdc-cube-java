@@ -241,6 +241,11 @@ final class HostClientSession {
 
     /** Keeps the files the user chose, until the host reads them, and tells what an event sends of each. */
     List<Map<String, Object>> chooseFiles(List<?> files) {
+        synchronized (lock) {
+            if (down) {
+                return List.of(); // no event of the page goes while it is not connected, nor the files it would send
+            }
+        }
         return clientFiles.choose(files);
     }
 
@@ -546,10 +551,6 @@ final class HostClientSession {
         }
 
         hold(message);
-
-        if (message.get("storage") instanceof Map<?, ?> storage) {
-            keep((Map<String, Object>) storage);
-        }
 
         flush();
     }
@@ -881,7 +882,12 @@ final class HostClientSession {
             scopeMap.applyActive(alive, BROWSER_VSID);
         }
 
+        // what the host changed in the page's storage: kept when its message is drawn, after its scopes (a message held
+        // for its loads, when the hold is released)
         var storage = message.get("storage") instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+        if (storage != null) {
+            keep(storage);
+        }
         inbound.add(new HostResponse(requestId, msgUri, snapshots, released, storage));
     }
 
