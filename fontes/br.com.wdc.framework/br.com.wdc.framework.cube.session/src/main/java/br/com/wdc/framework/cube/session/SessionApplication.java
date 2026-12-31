@@ -119,10 +119,17 @@ public abstract class SessionApplication extends CubeApplication {
 
 	/**
 	 * The user signed in, or a session was resumed: keeps who it is, and the persistent token, when there is one, for
-	 * the next runs; then {@link #sessionStarted}.
+	 * the next runs; then {@link #sessionStarted}. Once the application ended, before or during the hook, no one is
+	 * left to keep the persistent sign-in {@code persistentToken} made: nothing is kept, the application is told the
+	 * sign-in was undone when the hook ran, and the persistent sign-in ends on the server. A resume makes none, and the
+	 * client keeps the token it resumed with.
 	 */
 	public void startSession(SessionUser user, String persistentToken) {
 		Objects.requireNonNull(user, "user");
+		if (this.session.isClosed()) {
+			this.session.endPersistentSignIn(persistentToken);
+			return;
+		}
 		if (persistentToken != null) {
 			this.clientPersistentStore()
 					.secure()
@@ -130,6 +137,17 @@ public abstract class SessionApplication extends CubeApplication {
 		}
 		this.user = user;
 		this.sessionStarted(user);
+		if (this.session.isClosed()) {
+			// released meanwhile, before the token was kept anywhere else: the persistent sign-in goes with it
+			this.user = null;
+			if (persistentToken != null) {
+				this.clientPersistentStore()
+						.secure()
+						.remove(this.tokenKey);
+			}
+			this.sessionEnded(SessionEnd.UNDONE);
+			this.session.endPersistentSignIn(persistentToken);
+		}
 	}
 
 	/**

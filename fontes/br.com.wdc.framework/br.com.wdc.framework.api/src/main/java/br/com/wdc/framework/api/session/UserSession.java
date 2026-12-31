@@ -215,6 +215,17 @@ public final class UserSession implements ApiSession {
         }
     }
 
+    /**
+     * Ends on the server the persistent sign-in of {@code persistentToken}, which a sign-in made after its application
+     * ended and no client keeps: whether the session is closed or not. A server that cannot be reached leaves it to
+     * expire there.
+     */
+    public void endPersistentSignIn(String persistentToken) {
+        if (persistentToken != null) {
+            quietlySignOut(null, persistentToken);
+        }
+    }
+
     // :: Internal
 
     /** Starts the session; {@code false}, starting nothing, once its application ended. */

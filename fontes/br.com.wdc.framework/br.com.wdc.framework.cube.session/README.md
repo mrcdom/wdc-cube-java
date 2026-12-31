@@ -51,7 +51,7 @@ Each host gives its `ActionsOf`: `StoreApiImpls::actions` where the presenters r
 | Call | Who calls it | Does |
 |------|--------------|------|
 | `getSession().signIn(login, password)` | the login presenter | SCRAM sign-in; answers the user and the persistent token |
-| `startSession(user, persistentToken)` | the login presenter, after the sign-in | keeps the user and the token, then `sessionStarted` |
+| `startSession(user, persistentToken)` | the login presenter, after the sign-in | keeps the user and the token, then `sessionStarted`; once the application ended, before or during the hook, keeps nothing (`sessionEnded(UNDONE)` when the hook ran) and ends on the server the persistent sign-in the new sign-in made |
 | `resumeSession()` | the root presenter, on its first navigation | signs in again with the kept token, once per run, only without a user |
 | `undoSignIn()` | the login presenter, when the session could not start or the first screen could not open | forgets the user, `sessionEnded(UNDONE)`, ends the session on the server; after the release, only forgets the user |
 | `endSession()` | the presenter the user signs out from (the Home) | forgets the user, `sessionEnded(SIGNED_OUT)`, ends the session and the persistent sign-in |
