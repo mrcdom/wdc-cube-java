@@ -17,6 +17,7 @@ import org.jooq.BindingSetStatementContext;
 import org.jooq.Converter;
 import org.jooq.DataType;
 import org.jooq.Field;
+import org.jooq.QueryPart;
 import org.jooq.RenderContext;
 import org.jooq.conf.ParamType;
 import org.jooq.impl.DSL;
@@ -95,19 +96,21 @@ public final class Zoneless {
         return type;
     }
 
-    /** {@code value} as a bind value of {@code column}'s type, bound as {@link #typeOf} says; {@code null} as it is. */
+    /**
+     * {@code value} as a bind value of {@code column}'s type, bound as {@link #typeOf} says; {@code null} as it is. A
+     * part of a query (a field, a {@code Select}, a {@code DSL.val}) is refused: jOOQ would bind it as a value, the SQL
+     * of the expression as a text, or {@code NULL} in a column of numbers. An expression goes by
+     * {@code putExpression}.
+     *
+     * @throws IllegalArgumentException when {@code value} is a part of a query
+     */
     @SuppressWarnings("unchecked")
     static Object value(Field<?> column, Object value) {
-        return value == null ? null : DSL.val(value, (DataType<Object>) typeOf(column.getDataType()));
-    }
-
-    /** {@code value}, refused when it is an expression: what a list of columns gives a column is a value. */
-    static Object noExpression(Field<?> column, Object value) {
-        if (value instanceof Field<?>) {
+        if (value instanceof QueryPart) {
             throw new IllegalArgumentException(column.getName() + " is given an expression: a column's expression goes by"
                     + " putExpression");
         }
-        return value;
+        return value == null ? null : DSL.val(value, (DataType<Object>) typeOf(column.getDataType()));
     }
 
     /** The binding of a {@code TIMESTAMP} without time zone; {@code GenerateJooqSchema} names it. */

@@ -234,6 +234,22 @@ public class NewColumnsTest {
     }
 
     @Test
+    public void noPartOfAQuery_isAValue_whereverItIsGiven() {
+        var columns = NewColumns.of(this.dsl, UNIT, full(), null);
+        // a column with no type takes any object: an expression would be bound as one
+        Field<Object> untyped = field(name("NEW_UNIT", "CITY"));
+
+        for (Runnable given : new Runnable[] {
+                () -> columns.setAll(Unit::name, name -> Map.of(NAME, DSL.select(DSL.inline("x")))),
+                () -> columns.put(untyped, DSL.upper(NAME)),
+                () -> columns.put(untyped, DSL.val("x")) }) {
+            var failure = assertThrows(IllegalArgumentException.class, given::run);
+            assertTrue(failure.getMessage(), failure.getMessage()
+                    .contains("putExpression"));
+        }
+    }
+
+    @Test
     public void setAll_getsTheNullToo_forARequiredValueForNone() {
         NewColumns.of(this.dsl, UNIT, full().withName(null), null)
                 .put(ID, 1L)

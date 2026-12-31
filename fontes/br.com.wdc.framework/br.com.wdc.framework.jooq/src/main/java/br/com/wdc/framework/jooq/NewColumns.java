@@ -103,7 +103,7 @@ public final class NewColumns<E> {
             Function<? super V, ? extends Map<? extends Field<?>, ?>> columns) {
         if (marks(getter)) {
             columns.apply(getter.apply(this.bean))
-                    .forEach((column, value) -> put((Field<Object>) column, Zoneless.noExpression(column, value)));
+                    .forEach((column, value) -> put((Field<Object>) column, value));
         }
         return this;
     }

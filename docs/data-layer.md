@@ -596,7 +596,7 @@ if (updated && (loginChanged || passwordChanged || rolesChanged)) {
 }
 ```
 
-A getter may derive its value (a related entity's id), a conversion runs only for a column that is set and gets a `null` too (it may give a required column its value for none), and each `set` answers whether it set its column, for what the update does after it; `changed(getter)` asks the same of a field no column holds, and `put(column, value)` (`putExpression(column, field)` for an expression; `setAll` takes values only) sets one for a rule that reads more than one field (`PurchaseItemRepositoryImpl`: the price, recomputed when the product or the price changes).
+A getter may derive its value (a related entity's id), a conversion runs only for a column that is set and gets a `null` too (it may give a required column its value for none), and each `set` answers whether it set its column, for what the update does after it; `changed(getter)` asks the same of a field no column holds, and `put(column, value)` (`putExpression(column, field)` for an expression; a part of a query given as a value is refused, wherever it is given) sets one for a rule that reads more than one field (`PurchaseItemRepositoryImpl`: the price, recomputed when the product or the price changes).
 
 ### Inserts — The Fields It Carries
 

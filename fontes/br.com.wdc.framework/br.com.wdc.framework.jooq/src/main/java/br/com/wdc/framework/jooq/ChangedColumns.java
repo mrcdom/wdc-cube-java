@@ -125,7 +125,7 @@ public final class ChangedColumns<E> {
             return false;
         }
         columns.apply(getter.apply(this.newBean))
-                .forEach((column, value) -> keep(column, Zoneless.noExpression(column, value)));
+                .forEach((column, value) -> keep(column, value));
         return true;
     }
 
