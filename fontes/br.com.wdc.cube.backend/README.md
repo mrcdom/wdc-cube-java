@@ -90,7 +90,7 @@ With `server.devMode = true`, the server registers the development endpoints: li
 `/web-cache/<host>/<path>` serves the scripts, styles and fonts the pages load from a CDN, kept under `data/web-cache` after the first fetch. It fetches only from `[server] webCache.hosts` (by default `cdn.jsdelivr.net`, `fonts.googleapis.com`, `fonts.gstatic.com` and `jspm.dev`); any other host, and a path with a `.` or `..` segment, is `404`, and a redirect is followed only to a listed host, over https, at most 5 times.
 
 ### Logging
-SLF4J + Logback. `LogBootstrap` loads the work directory's `config/logback.xml`, creating a default one, which writes to its `log/`, if it does not exist.
+SLF4J + Logback. `LogBootstrap` loads the work directory's `config/logback.xml`, which writes to its `log/` (the repository's `work/` has one); without it, a built-in configuration logs to the console only, at the same levels, and nothing is written to the work directory. The first line of the log says which (`Logging configured from …`). A start that fails prints why and ends the process with 1; a work directory that is missing ends it with 2.
 
 ### Observability
 

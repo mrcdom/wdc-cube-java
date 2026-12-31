@@ -1,6 +1,7 @@
 package br.com.wdc.cube.backend;
 
-import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -11,54 +12,61 @@ import ch.qos.logback.classic.joran.JoranConfigurator;
 import ch.qos.logback.core.joran.spi.JoranException;
 
 /**
- * Initializes Logback from {@code config/logback.xml} of the work directory ({@code StoreConfig}), creating a default
- * one when it does not exist. The file finds the work directory's {@code log/} folder in the {@code LOG_DIR} property,
- * which this sets. Must be called before any logging (at the start of {@code main}).
+ * Configures Logback from {@code config/logback.xml} of the work directory ({@code StoreConfig}): the file says what
+ * is logged and where, and finds the work directory's {@code log/} folder in the {@code LOG_DIR} property, which this
+ * sets. Without the file, the built-in configuration logs to the console only, at the same levels, and nothing is
+ * written to the work directory. Must be called before any logging (at the start of {@code main}).
  */
 final class LogBootstrap {
 
     private static final System.Logger BOOTSTRAP_LOG = System.getLogger(LogBootstrap.class.getName());
 
+    /** The file of the work directory's configuration folder that says what is logged. */
+    static final String CONFIG_FILE = "config/logback.xml";
+
     private LogBootstrap() {
     }
 
-    /** Configures Logback from {@code workDir/config/logback.xml}. */
-    static void initialize(Path workDir) {
-        Path configFile = workDir.resolve("config/logback.xml");
-        ensureFileExists(configFile);
-        reconfigure(configFile, workDir.resolve("log"));
+    /**
+     * Configures Logback from {@code workDir/config/logback.xml}, or from the built-in configuration when there is none.
+     *
+     * @return the file logging follows; {@code null} for the built-in configuration
+     */
+    static Path initialize(Path workDir) {
+        var configFile = workDir.resolve(CONFIG_FILE);
+        var logDir = workDir.resolve("log");
+        if (Files.isRegularFile(configFile)) {
+            reconfigure(configFile.toString(), logDir, configurator -> configurator.doConfigure(configFile.toFile()));
+            return configFile;
+        }
+        reconfigure("the built-in configuration", logDir, configurator -> configurator.doConfigure(
+                new ByteArrayInputStream(BUILT_IN_LOGBACK_XML.getBytes(StandardCharsets.UTF_8))));
+        return null;
     }
 
-    private static void ensureFileExists(Path configFile) {
-        if (Files.exists(configFile)) {
-            return;
-        }
-        try {
-            Files.createDirectories(configFile.getParent());
-            Files.writeString(configFile, DEFAULT_LOGBACK_XML);
-        } catch (IOException e) {
-            BOOTSTRAP_LOG.log(System.Logger.Level.ERROR, "[LogBootstrap] Failed to write default logback.xml: " + e.getMessage());
-        }
+    private interface Configuration {
+        void apply(JoranConfigurator configurator) throws JoranException;
     }
 
-    private static void reconfigure(Path configFile, Path logDir) {
+    private static void reconfigure(String source, Path logDir, Configuration configuration) {
         try {
             var context = (LoggerContext) LoggerFactory.getILoggerFactory();
             context.reset();
             context.putProperty("LOG_DIR", logDir.toString().replace("\\", "/"));
             var configurator = new JoranConfigurator();
             configurator.setContext(context);
-            configurator.doConfigure(configFile.toFile());
+            configuration.apply(configurator);
         } catch (JoranException e) {
-            BOOTSTRAP_LOG.log(System.Logger.Level.ERROR, "[LogBootstrap] Failed to configure logback from " + configFile + ": " + e.getMessage());
+            BOOTSTRAP_LOG.log(System.Logger.Level.ERROR, "[LogBootstrap] Failed to configure logback from " + source
+                    + ": " + e.getMessage());
         }
     }
 
-    private static final String DEFAULT_LOGBACK_XML = """
+    /** What is logged without {@code config/logback.xml}: the console, at the levels the work directory's file has. */
+    private static final String BUILT_IN_LOGBACK_XML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <configuration>
 
-                <!-- LOG_DIR: the work directory's log/ folder, given by LogBootstrap -->
                 <property name="LOG_PATTERN" value="%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n" />
 
                 <!-- Console Appender -->
@@ -66,19 +74,6 @@ final class LogBootstrap {
                     <encoder>
                         <pattern>${LOG_PATTERN}</pattern>
                     </encoder>
-                </appender>
-
-                <!-- File Appender -->
-                <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-                    <file>${LOG_DIR}/server.log</file>
-                    <encoder>
-                        <pattern>${LOG_PATTERN}</pattern>
-                    </encoder>
-                    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-                        <fileNamePattern>${LOG_DIR}/server.%d{yyyy-MM-dd}.%i.gz</fileNamePattern>
-                        <maxFileSize>10MB</maxFileSize>
-                        <maxHistory>7</maxHistory>
-                    </rollingPolicy>
                 </appender>
 
                 <!-- Javalin Logger -->
@@ -96,7 +91,6 @@ final class LogBootstrap {
                 <!-- Root Logger -->
                 <root level="INFO">
                     <appender-ref ref="CONSOLE" />
-                    <appender-ref ref="FILE" />
                 </root>
 
             </configuration>

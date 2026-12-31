@@ -45,7 +45,13 @@ public class BackendServer {
         if (System.getProperty("java.awt.headless") == null) {
             System.setProperty("java.awt.headless", "true");
         }
-        BackendServer.doMain(args);
+        try {
+            BackendServer.doMain(args);
+        } catch (Throwable failed) {
+            // a start that fails ends the process: a thread it started would keep it alive, serving nothing
+            failed.printStackTrace(System.err);
+            System.exit(1);
+        }
     }
 
     private static Log LOG = Log.getLogger(BackendServer.class);
@@ -371,9 +377,11 @@ public class BackendServer {
             System.exit(2);
             return;
         }
-        LogBootstrap.initialize(workDir);
+        var logging = LogBootstrap.initialize(workDir);
         Log.setFactory(new Slf4jLogFactory());
         LOG = Log.getLogger(BackendServer.class);
+        LOG.info("Logging configured from {}", logging != null ? logging
+                : "the built-in configuration, to the console: there is no " + LogBootstrap.CONFIG_FILE);
 
         var config = StoreConfig.Internals.load(workDir);
         LOG.info("Work directory: {}", workDir);
