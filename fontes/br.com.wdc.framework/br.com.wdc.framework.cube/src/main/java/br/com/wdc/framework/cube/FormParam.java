@@ -20,12 +20,14 @@ import br.com.wdc.framework.commons.lang.Spaces;
  */
 public final class FormParam<T> {
 
+    /** A whole number; an absent value and {@code ""} read as {@code null}, and a text that is none does not decode. */
     public static FormParam<Long> asLong(String name) {
-        return of(name, CoerceUtils::asLong);
+        return of(name, value -> whole(value, CoerceUtils::asLong));
     }
 
+    /** {@link #asLong}, within an {@code int}. */
     public static FormParam<Integer> asInt(String name) {
-        return of(name, CoerceUtils::asInteger);
+        return of(name, value -> whole(value, CoerceUtils::asInteger));
     }
 
     public static FormParam<String> asString(String name) {
@@ -63,6 +65,18 @@ public final class FormParam<T> {
     /** {@code text} in quotes, cut at {@link #QUOTED_MAX} characters: a log line does not carry what a client sent whole. */
     static String quoted(String text) {
         return text.length() <= QUOTED_MAX ? "'" + text + "'" : "'" + text.substring(0, QUOTED_MAX) + "…'";
+    }
+
+    /**
+     * {@code value} read as a whole number by {@code read}; one that is none is refused quoted and cut, never with the
+     * conversion's message, which carries the client's text whole.
+     */
+    private static <T> T whole(Object value, Function<Object, T> read) {
+        try {
+            return read.apply(value);
+        } catch (NumberFormatException notWhole) {
+            throw new IllegalArgumentException(quoted(String.valueOf(value)) + " is no whole number");
+        }
     }
 
     /** {@code value} read by {@code parse}: none for no text, and a text it reads as none is no {@code what}. */

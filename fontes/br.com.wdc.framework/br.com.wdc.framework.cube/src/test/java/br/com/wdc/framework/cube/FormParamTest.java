@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
@@ -113,6 +114,22 @@ public class FormParamTest {
         assertEquals("form value 'day' does not convert: '" + "x".repeat(40) + "…' is no day", failure.getMessage());
         var shortOne = assertThrows(ClientInputException.class, () -> day.read(Map.of("day", "tomorrow"), null));
         assertEquals("form value 'day' does not convert: 'tomorrow' is no day", shortOne.getMessage());
+
+        for (var whole : java.util.List.of(FormParam.asInt("n"), FormParam.asLong("n"))) {
+            var number = assertThrows(ClientInputException.class, () -> whole.read(Map.of("n", "9".repeat(500)), null));
+            assertEquals("form value 'n' does not convert: '" + "9".repeat(40) + "…' is no whole number",
+                    number.getMessage());
+            for (Throwable t = number; t != null; t = t.getCause()) {
+                assertFalse("the client's text goes no further whole", String.valueOf(t.getMessage())
+                        .contains("9".repeat(41)));
+            }
+            var text = assertThrows(ClientInputException.class, () -> whole.read(Map.of("n", "ten"), null));
+            assertEquals("form value 'n' does not convert: 'ten' is no whole number", text.getMessage());
+        }
+        assertEquals(Integer.valueOf(7), FormParam.asInt("n")
+                .read(Map.of("n", "7"), null));
+        assertEquals(null, FormParam.asLong("n")
+                .read(Map.of("n", ""), null));
     }
 
     @Test
