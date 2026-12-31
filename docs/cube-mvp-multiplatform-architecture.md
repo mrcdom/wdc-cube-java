@@ -214,11 +214,11 @@ public class CartScope extends Scope {
     // A row of the cart: a segment with its own view and actions (see below)
     public static class CartItemScope extends Scope { /* ... */ }
 
-    public final ScopesProp<CartItemScope> rows = scopes();
-    public final Prop<Double> total = prop(0.0);
+    public final ScopesProp<CartItemScope> rows = scopes("rows");
+    public final Prop<Double> total = prop("total", 0.0);
     // The error shown, or none: a code and a Message (br.com.wdc.store.i18n), a catalog key and its arguments,
     // which each view translates
-    public final ErrorProp<Message> error = errorProp();
+    public final ErrorProp<Message> error = errorProp("error");
 
     // Actions the view fires (the remote serializer ignores them): events the scope declares with the code a
     // remote client sends, each the value of a final field
@@ -271,11 +271,11 @@ public class HomeScope extends Scope {
     public static class ProductsPanelScope extends Scope {
         public static final String CLASS_ID = "a1b2c3d4e5f6";
 
-        public final Prop<List<ProductInfo>> products = prop();
+        public final Prop<List<ProductInfo>> products = prop("products");
         public final EventOf<Long> onOpenProduct = eventOf(1, FormParam.asLong("p.productId"));
     }
 
-    public final Prop<ProductsPanelScope> productsPanel = prop();
+    public final Prop<ProductsPanelScope> productsPanel = prop("productsPanel");
     // ...
 }
 ```
@@ -520,7 +520,7 @@ A slot is a composition point declared by the parent Presenter that lets a child
 
 ```java
 // HomeScope holds the child Presenter's scope (product, cart, receipt)
-public final Prop<Scope> content = prop();
+public final Prop<Scope> content = prop("content");
 
 // HomePresenter declares a content slot
 private final ScopeSlot contentSlot = this::setContent;

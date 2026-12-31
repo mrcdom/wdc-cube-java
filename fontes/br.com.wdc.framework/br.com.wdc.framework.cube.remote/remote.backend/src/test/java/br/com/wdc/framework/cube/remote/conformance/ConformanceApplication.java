@@ -49,12 +49,12 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
         public static final String CLASS_ID = "c0ffee000001";
 
-        public final Prop<Integer> count = prop(0);
-        public final ScopesProp<RowScope> rows = scopes();
-        public final Prop<String> locale = prop();
-        public final Prop<String> tab = prop();
-        public final Prop<String> files = prop();
-        public final DownloadProp download = downloadProp();
+        public final Prop<Integer> count = prop("count", 0);
+        public final ScopesProp<RowScope> rows = scopes("rows");
+        public final Prop<String> locale = prop("locale");
+        public final Prop<String> tab = prop("tab");
+        public final Prop<String> files = prop("files");
+        public final DownloadProp download = downloadProp("download");
 
         public final Event onIncrement = event(1);
         public final EventOf<String> onAddRow = eventOf(2, FormParam.asString("p.label"));
@@ -67,11 +67,11 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         public final EventOf<String> onReplaceUpToRecord = eventOf(9, FormParam.asString("p.tab"));
 
         public final FieldProp<String> note = field(FormParam.asString("note"), null);
-        public final Prop<String> saved = prop();
+        public final Prop<String> saved = prop("saved");
         public final Event onSaveNote = event(11);
 
         public final FieldProp<Integer> amount = liveField(10, FormParam.asInt("amount"), null);
-        public final Prop<Integer> doubled = prop();
+        public final Prop<Integer> doubled = prop("doubled");
     }
 
     /** The counter's place and its one name, the tab it shows ({@code ct-tab}). */
@@ -99,7 +99,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
         public static final String CLASS_ID = "c0ffee000002";
 
-        public final Prop<String> label = prop();
+        public final Prop<String> label = prop("label");
 
         public final Event onRemove = event(1);
     }

@@ -6,8 +6,6 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -19,7 +17,6 @@ import java.util.function.Function;
 import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
 import br.com.wdc.framework.cube.Download;
-import br.com.wdc.framework.cube.MarkedField;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopesProp;
@@ -34,15 +31,15 @@ import br.com.wdc.framework.cube.ScopesProp;
  *
  * <ul>
  * <li>Injects {@code "#"} as the first field (instanceId of the view); a patch follows it with {@code "~": true}.</li>
- * <li>Only a scope's props go: {@code transient} and {@code static} fields are skipped, and so is every field that is
- * no {@link Prop} (an event, an action). The values a prop holds may be of any type below.</li>
+ * <li>Only a scope's props go, each by the name it was declared with ({@link Scope#props()}, {@link Prop#name()}); the
+ * scope's class is not read. The values a prop holds may be of any type below.</li>
  * <li>Supported field types: all Java primitives/wrappers, {@link String}, {@link Character},
  * dates, {@link Collection}, {@link Map}, Records, and POJOs with public fields.</li>
  * <li>Blank strings in direct fields are omitted.</li>
- * <li>A {@link Prop} field is written as its value.</li>
+ * <li>A {@link Prop} is written as its value; a field's mark is a prop of its own, {@code "<field>Error"}.</li>
  * <li>A field holding a {@link Scope} (a presenter's below, a segment) is written as {@code "<name>ViewId": vsid}, the id
  * of the view that draws it.</li>
- * <li>A list of segments (rows), declared with {@code scopes()}, is written as {@code "<name>ViewIds": [vsid, ...]}, in order.</li>
+ * <li>A list of segments (rows), declared with {@code scopes(name)}, is written as {@code "<name>ViewIds": [vsid, ...]}, in order.</li>
  * <li>Numeric primitives and boolean primitives are always serialized.</li>
  * <li>A patch carries the props changed after the stamp it is written since ({@link Prop#changedAt()}). A field a patch carries that the whole scope would
  * omit (null, blank) goes as {@code null}: the client lets go of what it had.</li>
@@ -54,7 +51,7 @@ public final class ScopeSerializer {
     @FunctionalInterface
     public interface ViewIds {
 
-        String of(Field field, Scope scope);
+        String of(String name, Scope scope);
     }
 
     /** The key that marks a scope written as a patch: its fields are merged into what the client has. */
@@ -65,32 +62,9 @@ public final class ScopeSerializer {
     /** Every getter is adapted once to this type, so a writing calls it exactly, with no adaptation per call. */
     private static final MethodType GETTER = MethodType.methodType(Object.class, Object.class);
 
-    /**
-     * A scope's prop, as its class declares it: read once per class ({@link #SCOPES}), so a writing only calls its
-     * getter.
-     */
-    private record Slot(Field field, String name, MethodHandle getter, Kind kind) {
-    }
-
     /** A record's component, or a structure's public field: its name and its getter. */
     private record Member(String name, MethodHandle getter) {
     }
-
-    /** The props of each scope class, in the order its public fields come. */
-    private static final ClassValue<List<Slot>> SCOPES = new ClassValue<>() {
-        @Override
-        protected List<Slot> computeValue(Class<?> type) {
-            var slots = new ArrayList<Slot>();
-            for (var field : type.getFields()) {
-                if (Modifier.isTransient(field.getModifiers()) || Modifier.isStatic(field.getModifiers())
-                        || !mayHoldAProp(field.getType())) {
-                    continue;
-                }
-                slots.add(new Slot(field, field.getName(), getterOf(field), declaredKind(field)));
-            }
-            return List.copyOf(slots);
-        }
-    };
 
     /**
      * What each class of a value is written as: a record by its components, a structure by its public fields; none
@@ -122,10 +96,6 @@ public final class ScopeSerializer {
         }
     };
 
-
-    private static boolean mayHoldAProp(Class<?> declared) {
-        return Prop.class.isAssignableFrom(declared) || declared.isAssignableFrom(Prop.class);
-    }
 
     private static MethodHandle getterOf(Field field) {
         open(field);
@@ -177,7 +147,7 @@ public final class ScopeSerializer {
     }
 
     /** Writes the whole scope. */
-    public void write(Object scope, String instanceId) {
+    public void write(Scope scope, String instanceId) {
         write(scope, instanceId, -1);
     }
 
@@ -186,32 +156,19 @@ public final class ScopeSerializer {
      * with the props changed after it. A negative {@code since} writes the whole scope. Only props go: a public field
      * that is no prop (an event, an action) is the scope's, not the client's.
      *
-     * @return the fields written; for a patch with none, nothing is written at all
+     * @return the names of the props written; for a patch with none, nothing is written at all
      */
-    public List<Field> write(Object scope, String instanceId, long since) {
-        var fields = new ArrayList<Field>();
-        var slots = new ArrayList<Slot>();
-        var values = new ArrayList<Object>();
-        var marked = new ArrayList<Slot>();
-        var marks = new ArrayList<Object>();
-        for (var slot : SCOPES.get(scope.getClass())) {
-            Object value = read(slot.getter(), scope, scope);
-            // a field's mark goes beside it, as a prop of its own: "<field>Error"
-            if (value instanceof MarkedField<?, ?> markedField
-                    && (since < 0 || markedField.error.changedAt() > since)) {
-                marked.add(slot);
-                marks.add(markedField.error.get());
+    public List<String> write(Scope scope, String instanceId, long since) {
+        var props = new ArrayList<Prop<?>>();
+        for (var prop : scope.props()) {
+            if (prop.name() != null && (since < 0 || prop.changedAt() > since)) {
+                props.add(prop);
             }
-            if (!(value instanceof Prop<?> prop) || since >= 0 && prop.changedAt() <= since)
-                continue;
-
-            fields.add(slot.field());
-            slots.add(slot);
-            values.add(value);
         }
         this.patch = since >= 0;
-        if (this.patch && fields.isEmpty() && marked.isEmpty()) {
-            return fields;
+        var names = new ArrayList<String>(props.size());
+        if (this.patch && props.isEmpty()) {
+            return names;
         }
 
         json.beginObject();
@@ -219,14 +176,12 @@ public final class ScopeSerializer {
         if (this.patch) {
             json.name(PATCH).value(true);
         }
-        for (int i = 0; i < slots.size(); i++) {
-            writeField(slots.get(i), values.get(i));
-        }
-        for (int i = 0; i < marked.size(); i++) {
-            writeMark(marked.get(i), marks.get(i));
+        for (var prop : props) {
+            names.add(prop.name());
+            writeProp(prop);
         }
         json.endObject();
-        return fields;
+        return names;
     }
 
     /** What {@code getter} reads of {@code owner}; a failure names what was being written. */
@@ -241,33 +196,21 @@ public final class ScopeSerializer {
         }
     }
 
-    private void writeField(Slot slot, Object value) {
-        var field = slot.field();
-        var name = slot.name();
-        Class<?> type = field.getType();
-
-        // An observed field: what goes out is its value, with the same rules as a plain field of the value's type
-        if (value instanceof Prop<?> prop) {
-            value = prop.get();
-            type = value != null ? value.getClass() : Object.class;
-        }
-
-        if (type == boolean.class) {
-            json.name(name).value((boolean) value);
-            return;
-        }
+    private void writeProp(Prop<?> prop) {
+        var name = prop.name();
+        Object value = prop.get();
 
         if (value == null) {
-            writeRemoval(slot);
+            writeRemoval(prop);
             return;
         }
 
         // A list of segments (rows): each row is a view of its own, referred to by id, in order
-        if (slot.kind() == Kind.SEGMENT_LIST) {
+        if (prop instanceof ScopesProp<?>) {
             json.name(name + "ViewIds");
             json.beginArray();
             for (Object item : (Collection<?>) value) {
-                var rowViewId = item instanceof Scope row ? viewIdOf.of(field, row) : null;
+                var rowViewId = item instanceof Scope row ? viewIdOf.of(name, row) : null;
                 if (rowViewId != null) {
                     json.value(rowViewId);
                 }
@@ -278,7 +221,7 @@ public final class ScopeSerializer {
 
         // A segment (a scope inside this one) is a view of its own: referred to by the id of that view
         if (value instanceof Scope segment) {
-            var segmentViewId = viewIdOf.of(field, segment);
+            var segmentViewId = viewIdOf.of(name, segment);
             if (segmentViewId != null) {
                 json.name(name + "ViewId").value(segmentViewId);
             } else if (patch) {
@@ -296,122 +239,24 @@ public final class ScopeSerializer {
             return;
         }
 
-        if (type == int.class) {
-            json.name(name).value((int) value);
-            return;
-        }
-        if (type == long.class) {
-            json.name(name).value((long) value);
-            return;
-        }
-        if (type == double.class) {
-            json.name(name).value((double) value);
-            return;
-        }
-        if (type == float.class) {
-            json.name(name).value((float) value);
-            return;
-        }
-        if (type == short.class) {
-            json.name(name).value((short) value);
-            return;
-        }
-        if (type == byte.class) {
-            json.name(name).value((byte) value);
-            return;
-        }
-        if (type == char.class) {
-            json.name(name).value(String.valueOf((char) value));
-            return;
-        }
-
         json.name(name);
         writeValue(value);
     }
 
-    /** The mark of a {@link MarkedField}, {@code "<field>Error"}; none goes as a removal, only in a patch. */
-    private void writeMark(Slot slot, Object mark) {
-        var name = slot.name() + "Error";
-        if (mark != null) {
-            json.name(name);
-            writeValue(mark);
-        } else if (patch) {
-            json.name(name).nullValue();
-        }
-    }
-
     /**
-     * A field with no value: the whole scope omits it; a patch tells the client to let go of what it had, under the
-     * name the value would have gone by. A field whose declared type does not tell whether it holds a scope gives up
-     * every name it could have.
+     * A prop with no value: the whole scope omits it; a patch tells the client to let go of what it had, under the name
+     * the value went by: {@code "<name>ViewId"} for a prop that held a scope, its name for any other.
      */
-    private void writeRemoval(Slot slot) {
+    private void writeRemoval(Prop<?> prop) {
         if (!patch) {
             return;
         }
-        var name = slot.name();
-        switch (slot.kind()) {
-            case VALUE -> json.name(name).nullValue();
-            case SEGMENT -> json.name(name + "ViewId").nullValue();
-            case SEGMENT_LIST -> json.name(name + "ViewIds").nullValue();
-            case VALUE_OR_SEGMENT -> {
-                json.name(name).nullValue();
-                json.name(name + "ViewId").nullValue();
-            }
-            case VALUE_OR_SEGMENT_LIST -> {
-                json.name(name).nullValue();
-                json.name(name + "ViewIds").nullValue();
-            }
-            case UNKNOWN -> {
-                json.name(name).nullValue();
-                json.name(name + "ViewId").nullValue();
-                json.name(name + "ViewIds").nullValue();
-            }
+        var name = prop.name();
+        if (prop instanceof ScopesProp<?>) {
+            json.name(name + "ViewIds").nullValue();
+            return;
         }
-    }
-
-    private enum Kind {
-        VALUE, SEGMENT, SEGMENT_LIST, VALUE_OR_SEGMENT, VALUE_OR_SEGMENT_LIST, UNKNOWN
-    }
-
-    /** What the field's declared type (a {@code Prop}'s, its type argument) says it holds. */
-    private static Kind declaredKind(Field field) {
-        if (isSegmentList(field)) {
-            return Kind.SEGMENT_LIST;
-        }
-        Type type = field.getGenericType();
-        if (type instanceof ParameterizedType prop && prop.getRawType() == Prop.class) {
-            type = prop.getActualTypeArguments()[0];
-        } else if (field.getType() == Prop.class) {
-            return Kind.UNKNOWN; // a raw Prop
-        }
-        if (type instanceof Class<?> c) {
-            if (Collection.class.isAssignableFrom(c)) {
-                return Kind.VALUE_OR_SEGMENT_LIST;
-            }
-            return kindOf(c, Kind.SEGMENT, Kind.VALUE_OR_SEGMENT);
-        }
-        if (type instanceof ParameterizedType p && p.getRawType() instanceof Class<?> raw) {
-            if (Collection.class.isAssignableFrom(raw)) {
-                return p.getActualTypeArguments()[0] instanceof Class<?> element
-                        ? kindOf(element, Kind.SEGMENT_LIST, Kind.VALUE_OR_SEGMENT_LIST)
-                        : Kind.VALUE_OR_SEGMENT_LIST;
-            }
-            return kindOf(raw, Kind.SEGMENT, Kind.VALUE_OR_SEGMENT);
-        }
-        return Kind.UNKNOWN;
-    }
-
-    private static Kind kindOf(Class<?> c, Kind scope, Kind maybeScope) {
-        if (Scope.class.isAssignableFrom(c)) {
-            return scope;
-        }
-        return c.isAssignableFrom(Scope.class) ? maybeScope : Kind.VALUE;
-    }
-
-    /** Whether the field is a list of scopes, declared with {@code scopes()} ({@link ScopesProp}): rows. */
-    private static boolean isSegmentList(Field field) {
-        return ScopesProp.class.isAssignableFrom(field.getType());
+        json.name(prop.hasHeldAScope() ? name + "ViewId" : name).nullValue();
     }
 
     private void writeValue(Object value) {

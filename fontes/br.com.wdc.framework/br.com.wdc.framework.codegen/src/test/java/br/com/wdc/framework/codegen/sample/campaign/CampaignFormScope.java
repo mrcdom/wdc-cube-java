@@ -30,10 +30,10 @@ public class CampaignFormScope extends Scope {
     public final FieldProp<LocalDate> startsOn = field(FormParam.asDate("startsOn"), null);
 
     /** When it was made. */
-    public final Prop<LocalDateTime> madeAt = prop();
+    public final Prop<LocalDateTime> madeAt = prop("madeAt");
 
     /** The time of day its messages go out. */
-    public final Prop<LocalTime> sendsAt = prop();
+    public final Prop<LocalTime> sendsAt = prop("sendsAt");
 
     /** Saves the campaign. */
     public final Event onSave = event(1);

@@ -2,10 +2,10 @@ package br.com.wdc.framework.cube;
 
 /**
  * The error a scope shows: a {@link Prop} of a {@link ScopeError}, {@code null} while there is none. The scope makes
- * it with {@code errorProp()}, and the presenter sets it with the code and the message together:
+ * it with {@code errorProp("error")}, and the presenter sets it with the code and the message together:
  *
  * <pre>
- * public final ErrorProp&lt;Message&gt; error = errorProp();         // in the scope
+ * public final ErrorProp&lt;Message&gt; error = errorProp("error");         // in the scope
  *
  * this.scope.error.set(1, Messages.errorCartUnavailable());   // in the presenter
  * this.scope.error.clear();
@@ -18,8 +18,8 @@ package br.com.wdc.framework.cube;
  */
 public final class ErrorProp<M> extends Prop<ScopeError<M>> {
 
-    ErrorProp(Scope owner) {
-        super(owner, null, false);
+    ErrorProp(Scope owner, String name) {
+        super(owner, name, null, false);
     }
 
     /** Shows the error {@code code} with its {@code message}. */

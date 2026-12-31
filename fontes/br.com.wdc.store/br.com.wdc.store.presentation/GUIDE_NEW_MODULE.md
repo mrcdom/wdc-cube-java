@@ -41,8 +41,8 @@ public class WishlistScope extends Scope {
     public static final String CLASS_ID = "d1e2f3a4b5c6";
 
     // Observed fields: set() with a different value requests the redraw on its own
-    public final Prop<List<WishlistItem>> items = prop(List.of());
-    public final ErrorProp<Message> error = errorProp();   // a code and a br.com.wdc.store.i18n.Message (a catalog key and its arguments), or none
+    public final Prop<List<WishlistItem>> items = prop("items", List.of());
+    public final ErrorProp<Message> error = errorProp("error");   // a code and a br.com.wdc.store.i18n.Message (a catalog key and its arguments), or none
 
     // Actions the view triggers: events with the code a remote client sends and the form data they read (Step 3.2),
     // each the value of a final field — the presenter binds them in the constructor
@@ -379,11 +379,11 @@ public class HomeScope extends Scope {
     public static class WishlistPanelScope extends Scope {
         public static final String CLASS_ID = "e1f2a3b4c5d6";   // the segment's remote view
 
-        public final Prop<List<WishlistItem>> items = prop(List.of());
+        public final Prop<List<WishlistItem>> items = prop("items", List.of());
         public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
     }
 
-    public final Prop<WishlistPanelScope> wishlistPanel = prop();
+    public final Prop<WishlistPanelScope> wishlistPanel = prop("wishlistPanel");
 }
 
 // In HomePresenter: in the constructor, the segment's events (dispatched by the segment, `dispatch`)

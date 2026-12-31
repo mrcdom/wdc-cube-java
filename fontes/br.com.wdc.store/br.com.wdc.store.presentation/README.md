@@ -149,8 +149,8 @@ Each presenter has its `Scope` in **its own file**, next to it (`XxxScope.java`)
 public class ProductScope extends Scope {
     public static final String CLASS_ID = "48b693f67410";
 
-    public final Prop<ProductInfo> product = prop();
-    public final ErrorProp<Message> error = errorProp();
+    public final Prop<ProductInfo> product = prop("product");
+    public final ErrorProp<Message> error = errorProp("error");
 }
 
 // ProductPresenter is made with it

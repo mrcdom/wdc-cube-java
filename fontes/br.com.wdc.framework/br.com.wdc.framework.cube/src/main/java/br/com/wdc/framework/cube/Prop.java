@@ -19,7 +19,13 @@ import java.util.Set;
  * through {@link #set}, so what changes is seen, drawn and, inside a navigation, journaled.
  * </p>
  * <p>
- * A list of scopes goes in a {@link ScopesProp} ({@link Scope#scopes()}): this one refuses it, when it is made and each
+ * A prop is declared with its name, the property's: {@code public final Prop<String> title = prop("title", "title", "Pets")}.
+ * It is the name the prop goes by to a remote client and in a message about it ({@code "CartScope.rows"}); the
+ * generator of the view contract refuses one that is not the property's. A prop the framework keeps for itself on a
+ * scope ({@link FormChecks}) has none, and does not go to the client.
+ * </p>
+ * <p>
+ * A list of scopes goes in a {@link ScopesProp} ({@link Scope#scopes(String)}): this one refuses it, when it is made and each
  * time it is set, since its rows would neither belong to the application nor go as views.
  * </p>
  * <p>
@@ -30,6 +36,9 @@ import java.util.Set;
 public class Prop<T> {
 
     private final Scope owner;
+
+    /** The property's name; {@code null} for one the framework keeps for itself, which no client gets. */
+    private final String name;
 
     /** A failed navigation leaves it as it set it ({@link Scope#keptProp}). */
     private final boolean kept;
@@ -48,16 +57,17 @@ public class Prop<T> {
     /** When the value last changed, on the clock of {@link Scope#stamp()}: 0 while it holds its initial value. */
     private volatile long changedAt;
 
-    Prop(Scope owner, T initial, boolean kept) {
-        this(owner, initial, kept, false);
+    Prop(Scope owner, String name, T initial, boolean kept) {
+        this(owner, name, initial, kept, false);
     }
 
-    Prop(Scope owner, T initial, boolean kept, boolean sealed) {
-        this(owner, initial, kept, sealed, false);
+    Prop(Scope owner, String name, T initial, boolean kept, boolean sealed) {
+        this(owner, name, initial, kept, sealed, false);
     }
 
-    Prop(Scope owner, T initial, boolean kept, boolean sealed, boolean scopes) {
+    Prop(Scope owner, String name, T initial, boolean kept, boolean sealed, boolean scopes) {
         this.owner = owner;
+        this.name = name;
         this.kept = kept;
         this.sealed = sealed;
         this.scopes = scopes;
@@ -71,7 +81,23 @@ public class Prop<T> {
         return owner;
     }
 
-    /** Whether it is declared to hold a list of scopes ({@link Scope#scopes()}). */
+    /**
+     * The property's name, as the scope declares it: what a remote client gets it as. {@code null} for a prop the
+     * framework keeps for itself on the scope, which goes to no client.
+     */
+    public final String name() {
+        return name;
+    }
+
+    /**
+     * Whether it ever held a scope, alone or in a collection: then a client knows it by {@code "<name>ViewId"}, and
+     * letting go of it goes under that name.
+     */
+    public boolean hasHeldAScope() {
+        return heldScope;
+    }
+
+    /** Whether it is declared to hold a list of scopes ({@link Scope#scopes(String)}). */
     public boolean holdsScopes() {
         return scopes;
     }

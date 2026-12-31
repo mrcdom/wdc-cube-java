@@ -15,7 +15,7 @@ import br.com.wdc.framework.commons.log.Log;
  * through it:
  *
  * <pre>
- * public final Prop&lt;Scope&gt; dialog = keptProp(null);                        // in the root scope
+ * public final Prop&lt;Scope&gt; dialog = keptProp("dialog", null);                        // in the root scope
  * this.dialogs = new Dialogs&lt;Message&gt;(app, this.scope.dialog::set);         // in the root presenter
  *
  * app.getDialogs().confirm(this, Messages.cartRemoveQuestion(name), yes -&gt; { // in a presenter

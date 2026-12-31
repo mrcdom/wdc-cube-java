@@ -26,8 +26,8 @@ public class WishlistScope extends Scope {
 
     public static final String CLASS_ID = "5f1e2d3c4b6a";
 
-    public final Prop<List<WishlistItem>> items = prop();   // WishlistItem: public long id; public String name;
-    public final ErrorProp<Message> error = errorProp();     // its message a br.com.wdc.store.i18n.Message: a catalog key and its arguments
+    public final Prop<List<WishlistItem>> items = prop("items");   // WishlistItem: public long id; public String name;
+    public final ErrorProp<Message> error = errorProp("error");     // its message a br.com.wdc.store.i18n.Message: a catalog key and its arguments
 
     public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
     public final Event onBack = event(2);

@@ -57,8 +57,8 @@ public class FieldProp<T> extends Prop<T> {
     private final List<Runnable> afterInput = new CopyOnWriteArrayList<>();
 
     FieldProp(Scope owner, int code, FormParam<T> param, T initial, boolean live) {
-        super(owner, initial, false);
-        this.param = Objects.requireNonNull(param, "param");
+        super(owner, Objects.requireNonNull(param, "param").name(), initial, false);
+        this.param = param;
         if (param.ciphered()) {
             // what the field holds goes back with its scope, whole, the next time the scope goes whole
             throw new IllegalArgumentException(param.name() + " is ciphered: a secret goes as an event's value, which the "

@@ -15,7 +15,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The events a scope class declares, each with the field that holds it, for whoever generates the clients' side of the
  * contract: the scope is made (with no arguments) and each of its fields that holds an event it declared is read, once
- * per class. A JVM tool; a running application never needs it, since the scope keeps its own events.
+ * per class. A JVM tool; a running application never needs it, since the scope keeps its own events. Reading them, it
+ * refuses a prop declared under a name that is not its property's, and one no public field holds: the name is what the
+ * prop goes to the client as.
  */
 public final class DeclaredEvents {
 
@@ -72,6 +74,7 @@ public final class DeclaredEvents {
         }
         var fieldOf = new IdentityHashMap<ScopeEvent, String>();
         var formFieldOf = new IdentityHashMap<FieldProp<?>, String>();
+        var propFieldOf = new IdentityHashMap<Prop<?>, Field>();
         for (var type = scopeClass; type != Scope.class && type != null; type = type.getSuperclass()) {
             for (Field field : type.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers())) {
@@ -83,6 +86,9 @@ public final class DeclaredEvents {
                     value = field.get(scope);
                 } catch (IllegalAccessException e) {
                     throw new IllegalStateException("cannot read " + field, e);
+                }
+                if (value instanceof Prop<?> prop) {
+                    propFieldOf.put(prop, field);
                 }
                 if (value instanceof ScopeEvent event) {
                     if (!Modifier.isFinal(field.getModifiers())) {
@@ -133,6 +139,35 @@ public final class DeclaredEvents {
             fields.add(new DeclaredField(field, formField.param().name(), formField.param().ciphered(),
                     formField.isLive(), formField.code()));
         }
+        checkPropNames(scopeClass, scope, propFieldOf);
         return new Read(Collections.unmodifiableMap(out), List.copyOf(fields));
+    }
+
+    /** Each prop the scope names is held by a public field of that name, a marked field's mark by its field. */
+    private static void checkPropNames(Class<?> scopeClass, Scope scope, Map<Prop<?>, Field> propFieldOf) {
+        var marks = Collections.newSetFromMap(new IdentityHashMap<Prop<?>, Boolean>());
+        for (var formField : scope.fields()) {
+            if (formField instanceof MarkedField<?, ?> marked) {
+                marks.add(marked.error);
+            }
+        }
+        for (var prop : scope.props()) {
+            if (prop.name() == null || marks.contains(prop)) {
+                continue;
+            }
+            var field = propFieldOf.get(prop);
+            if (field == null) {
+                throw new IllegalStateException(scopeClass.getSimpleName() + ": the prop " + prop.name()
+                        + " is held by no field");
+            }
+            if (!field.getName().equals(prop.name())) {
+                throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName() + " is declared as \""
+                        + prop.name() + "\": a prop is declared with its property's name, \"" + field.getName() + "\"");
+            }
+            if (!Modifier.isPublic(field.getModifiers())) {
+                throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName()
+                        + " is a prop, which goes to the client: declare it public");
+            }
+        }
     }
 }

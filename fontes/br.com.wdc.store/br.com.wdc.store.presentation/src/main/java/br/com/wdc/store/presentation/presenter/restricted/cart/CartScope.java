@@ -25,11 +25,11 @@ public class CartScope extends Scope {
 
         public static final String CLASS_ID = "c8a1f0e2b7d4";
 
-        public final Prop<Long> id = prop();
-        public final Prop<String> name = prop();
-        public final Prop<String> image = prop();
-        public final Prop<Double> price = prop(0.0);
-        public final Prop<Integer> quantity = prop(0);
+        public final Prop<Long> id = prop("id");
+        public final Prop<String> name = prop("name");
+        public final Prop<String> image = prop("image");
+        public final Prop<Double> price = prop("price", 0.0);
+        public final Prop<Integer> quantity = prop("quantity", 0);
 
         public final Event onRemove = event(1);
         public final EventOf<Integer> onModifyQuantity = eventOf(2, FormParam.asInt("p.quantity"));
@@ -37,9 +37,9 @@ public class CartScope extends Scope {
     }
 
     /** The rows, in the cart's order; changing a quantity redraws only its row (and the total). */
-    public final ScopesProp<CartItemScope> rows = scopes();
-    public final Prop<Double> total = prop(0.0);
-    public final ErrorProp<Message> error = errorProp();
+    public final ScopesProp<CartItemScope> rows = scopes("rows");
+    public final Prop<Double> total = prop("total", 0.0);
+    public final ErrorProp<Message> error = errorProp("error");
 
     public final Event onBuy = event(1);
     public final Event onOpenProducts = event(3);

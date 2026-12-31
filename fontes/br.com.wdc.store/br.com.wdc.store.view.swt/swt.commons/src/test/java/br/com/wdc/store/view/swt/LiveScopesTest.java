@@ -18,8 +18,8 @@ import br.com.wdc.framework.cube.Scope;
 public class LiveScopesTest {
 
     static class PageScope extends Scope {
-        final Prop<RowScope> panel = prop();
-        final ScopesProp<RowScope> rows = scopes();
+        final Prop<RowScope> panel = prop("panel");
+        final ScopesProp<RowScope> rows = scopes("rows");
     }
 
     static class RowScope extends Scope {

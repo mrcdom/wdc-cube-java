@@ -12,9 +12,9 @@ public class LoginScope extends Scope {
 
     public static final String CLASS_ID = "c677cda52d14";
 
-    public final Prop<String> userName = prop();
-    public final ErrorProp<Message> error = errorProp();
-    public final Prop<Boolean> loading = prop(false);
+    public final Prop<String> userName = prop("userName");
+    public final ErrorProp<Message> error = errorProp("error");
+    public final Prop<Boolean> loading = prop("loading", false);
 
     public final EventOf2<String, String> onEnter = eventOf2(1,
             FormParam.asString("p.userName"), FormParam.ciphered("p.password"));

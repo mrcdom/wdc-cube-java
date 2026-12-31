@@ -31,9 +31,9 @@ public class ScopeSerializerTest {
     }
 
     public static final class ListScope extends Scope {
-        public final Prop<List<Line>> lines = prop(List.of());
-        public final Prop<Tag> tag = prop();
-        public final Prop<String> title = prop("Lines");
+        public final Prop<List<Line>> lines = prop("lines", List.of());
+        public final Prop<Tag> tag = prop("tag");
+        public final Prop<String> title = prop("title", "Lines");
     }
 
     private static String write(Scope scope, long since) {

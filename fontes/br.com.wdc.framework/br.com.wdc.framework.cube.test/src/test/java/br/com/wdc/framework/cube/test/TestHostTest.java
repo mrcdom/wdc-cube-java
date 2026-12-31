@@ -31,13 +31,13 @@ import br.com.wdc.framework.cube.test.TestHistory.Step;
 public class TestHostTest {
 
     static final class NotesScope extends Scope {
-        public final Prop<String> shown = prop();
+        public final Prop<String> shown = prop("shown");
     }
 
     static final class NoteScope extends Scope {
-        public final Prop<Long> id = prop();
-        public final Prop<String> text = prop();
-        public final Prop<String> error = prop();
+        public final Prop<Long> id = prop("id");
+        public final Prop<String> text = prop("text");
+        public final Prop<String> error = prop("error");
     }
 
     static final class NotesPresenter extends AbstractCubePresenter<NotesApp, NotesScope> {

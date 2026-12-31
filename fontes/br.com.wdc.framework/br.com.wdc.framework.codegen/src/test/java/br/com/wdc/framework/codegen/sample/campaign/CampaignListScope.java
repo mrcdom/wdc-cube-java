@@ -14,10 +14,10 @@ public class CampaignListScope extends Scope {
     public static final String CLASS_ID = "c0ffee00e002";
 
     /** The order shown. */
-    public final Prop<List<SortTerm<CampaignSort>>> sort = prop(List.of());
+    public final Prop<List<SortTerm<CampaignSort>>> sort = prop("sort", List.of());
 
     /** The first term alone, as a header shows it. */
-    public final Prop<SortTerm<CampaignSort>> first = prop();
+    public final Prop<SortTerm<CampaignSort>> first = prop("first");
 
     /** Orders the list by the terms, from the first page. */
     public final EventOf<List<SortTerm<CampaignSort>>> onSort = eventOf(1, FormParam.asSort("p.sort",

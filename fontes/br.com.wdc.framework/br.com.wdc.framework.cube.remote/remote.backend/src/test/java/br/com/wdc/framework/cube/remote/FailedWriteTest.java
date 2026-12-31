@@ -27,7 +27,7 @@ public class FailedWriteTest {
 
     public static class CountScope extends Scope {
         public static final String CLASS_ID = "count";
-        public final Prop<Integer> count = prop(0);
+        public final Prop<Integer> count = prop("count", 0);
     }
 
     /** A value whose writing fails. */
@@ -40,7 +40,7 @@ public class FailedWriteTest {
 
     public static class BrokenScope extends Scope {
         public static final String CLASS_ID = "broken";
-        public final Prop<Broken> value = prop(new Broken("x"));
+        public final Prop<Broken> value = prop("value", new Broken("x"));
     }
 
     private static JsonObject write(RemoteViewImpl view) {

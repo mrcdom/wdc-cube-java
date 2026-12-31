@@ -22,7 +22,7 @@ import br.com.wdc.framework.cube.ClientFileException.Reason;
 public class ClientFilesTest {
 
     static final class FileScope extends Scope {
-        public final DownloadProp download = downloadProp();
+        public final DownloadProp download = downloadProp("download");
     }
 
     private static byte[] bytes(String text) {

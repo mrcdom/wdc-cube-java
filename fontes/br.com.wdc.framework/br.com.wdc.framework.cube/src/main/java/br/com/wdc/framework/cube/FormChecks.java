@@ -71,8 +71,9 @@ public final class FormChecks<M> {
     FormChecks(Scope scope, Consumer<Runnable> onRelease) {
         this.scope = Objects.requireNonNull(scope, "scope");
         this.onRelease = Objects.requireNonNull(onRelease, "onRelease");
-        this.submitted = new Prop<>(scope, false, false);
-        this.changed = new Prop<>(scope, false, false);
+        // the form's own state, on the scope so a failed navigation takes it back; no client gets it
+        this.submitted = new Prop<>(scope, null, false, false);
+        this.changed = new Prop<>(scope, null, false, false);
     }
 
     /** {@code rule} marks {@code field} as soon as it finds something wrong with its value. */

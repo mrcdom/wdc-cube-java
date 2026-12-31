@@ -33,29 +33,29 @@ public class ScopePatchTest {
 
     public static class PageScope extends Scope {
         public static final String CLASS_ID = "page";
-        public final Prop<String> title = prop("Products");
-        public final Prop<Integer> count = prop(0);
-        public final Prop<Boolean> busy = prop(false);
-        public final Prop<Scope> content = prop();
-        public final ScopesProp<RowScope> rows = scopes();
+        public final Prop<String> title = prop("title", "Products");
+        public final Prop<Integer> count = prop("count", 0);
+        public final Prop<Boolean> busy = prop("busy", false);
+        public final Prop<Scope> content = prop("content");
+        public final ScopesProp<RowScope> rows = scopes("rows");
     }
 
     public static class RowScope extends Scope {
         public static final String CLASS_ID = "row";
-        public final Prop<String> name = prop();
+        public final Prop<String> name = prop("name");
     }
 
     /** A scope with a field that is not a prop: nothing tells when it changed, so every writing carries it. */
     public static class PlainScope extends Scope {
         public static final String CLASS_ID = "plain";
-        public final Prop<Integer> count = prop(0);
+        public final Prop<Integer> count = prop("count", 0);
         public String note = "a";
     }
 
     /** A scope with the error it shows. */
     public static class FormScope extends Scope {
         public static final String CLASS_ID = "form";
-        public final ErrorProp<String> error = errorProp();
+        public final ErrorProp<String> error = errorProp("error");
     }
 
     /** A structure as a record, with a component that may be null. */
@@ -65,7 +65,7 @@ public class ScopePatchTest {
     /** A scope that carries a record. */
     public static class LineScope extends Scope {
         public static final String CLASS_ID = "line";
-        public final Prop<Line> line = prop();
+        public final Prop<Line> line = prop("line");
     }
 
     public enum Size {
@@ -75,15 +75,15 @@ public class ScopePatchTest {
     /** A scope that carries an enum. */
     public static class SizeScope extends Scope {
         public static final String CLASS_ID = "size";
-        public final Prop<Size> size = prop(Size.LARGE);
+        public final Prop<Size> size = prop("size", Size.LARGE);
     }
 
     /** A scope that carries a day, a moment and a time. */
     public static class DayScope extends Scope {
         public static final String CLASS_ID = "day";
-        public final Prop<java.time.LocalDate> day = prop(java.time.LocalDate.of(2026, 12, 29));
-        public final Prop<java.time.LocalDateTime> at = prop(java.time.LocalDateTime.of(2026, 12, 29, 9, 30));
-        public final Prop<java.time.LocalTime> opens = prop(java.time.LocalTime.of(8, 0));
+        public final Prop<java.time.LocalDate> day = prop("day", java.time.LocalDate.of(2026, 12, 29));
+        public final Prop<java.time.LocalDateTime> at = prop("at", java.time.LocalDateTime.of(2026, 12, 29, 9, 30));
+        public final Prop<java.time.LocalTime> opens = prop("opens", java.time.LocalTime.of(8, 0));
     }
 
     public static class MarkedScope extends Scope {

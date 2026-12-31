@@ -40,14 +40,14 @@ public class CartScope extends Scope {
 
         public static final String CLASS_ID = "c8a1f0e2b7d4";
 
-        public final Prop<Long> id = prop();
-        public final Prop<String> name = prop();
-        public final Prop<Integer> quantity = prop(0);
+        public final Prop<Long> id = prop("id");
+        public final Prop<String> name = prop("name");
+        public final Prop<Integer> quantity = prop("quantity", 0);
     }
 
-    public final ScopesProp<CartItemScope> rows = scopes();
-    public final Prop<Double> total = prop(0.0);
-    public final ErrorProp<Message> error = errorProp();
+    public final ScopesProp<CartItemScope> rows = scopes("rows");
+    public final Prop<Double> total = prop("total", 0.0);
+    public final ErrorProp<Message> error = errorProp("error");
 }
 ```
 
@@ -81,7 +81,8 @@ The view reads `error.isSet()`, `error.code()` (0 when none) and `error.message(
 - **A collection set into a prop is kept as an unmodifiable copy.** Build a new list and `set` it; changing it in place fails.
 - **A list of scopes goes in `scopes()`, never in a plain `prop`.** A plain prop refuses it. `setSilently` refuses any prop that holds scopes.
 - **Only props go to the view.** A plain public field of a scope never goes on the wire, and the contract generator refuses it.
-- **A scope's declarations are checked once,** when it first belongs to an application: its form names do not clash. A list of files, a list's order or a ciphered value is an event's value, refused when a field is made of it. That a field goes under its own name is checked by the view contract's generator, at build time: nothing reads a scope by reflection at run time, and a failure names a prop by its place in the scope (`CartScope, prop 2`).
+- **A scope's declarations are checked once,** when it first belongs to an application: its form names do not clash. A list of files, a list's order or a ciphered value is an event's value, refused when a field is made of it. That a field goes under its own name is checked by the view contract's generator, at build time: nothing reads a scope by reflection at run time.
+- **A prop is declared with its name, the property's:** `prop("title", "Pets")`, `scopes("rows")`, `errorProp("error")`, `keptProp("notice", "")`, `downloadProp("receipt")`; a field takes its own from its `FormParam`, and its mark is `"<field>Error"`. It is the name the prop goes to a remote client as, and a failure names it by it (`CartScope.rows`). The scope refuses a prop with no name and a name given twice; the view contract's generator refuses, at build time, a name that is not the property's and a prop no public field holds ([ADR 0162](../../../docs/adr/0162-a-prop-is-declared-with-its-name.md)).
 - **One `ErrorProp` per scope**, never a code and a message in props of their own. No error is `null`.
 - **A notice the user must still see after a failed navigation is a `keptProp`** (`RootScope.errorMessage`, `RootScope.errorSeq`, `RootScope.dialog`).
 
@@ -174,7 +175,7 @@ public class NoteScope extends Scope {
     /** The note's text, whose count of letters follows the typing. */
     public final FieldProp<String> text = liveField(2, FormParam.asString("text"), "");
 
-    public final Prop<Integer> letters = prop(0);
+    public final Prop<Integer> letters = prop("letters", 0);
 
     public final Event onSave = event(1);
 }
@@ -198,7 +199,7 @@ A field that shows what is wrong with it is a `MarkedField<T, M>`, made with `ma
 
 ```java
 public final MarkedField<String, Message> title = markedLiveField(2, FormParam.asString("title"), "");
-public final Prop<Boolean> dirty = prop(false);
+public final Prop<Boolean> dirty = prop("dirty", false);
 
 private final FormChecks<Message> form = this.<Message>formChecks()
         .onSubmit(this.scope.title, Checks::required)
@@ -522,7 +523,7 @@ if (deepest) {
 }
 ```
 
-The parent's scope holds the child's in `public final Prop<Scope> content = prop();`, and its view draws the view of `scope.content.get()`.
+The parent's scope holds the child's in `public final Prop<Scope> content = prop("content");`, and its view draws the view of `scope.content.get()`.
 
 ### A segment
 
@@ -533,11 +534,11 @@ public static class ProductsPanelScope extends Scope {
 
     public static final String CLASS_ID = "a1b2c3d4e5f6";
 
-    public final Prop<List<ProductInfo>> products = prop();
+    public final Prop<List<ProductInfo>> products = prop("products");
     public final EventOf<Long> onOpenProduct = eventOf(1, FormParam.asLong("p.productId"));
 }
 
-public final Prop<ProductsPanelScope> productsPanel = prop(); // in HomeScope
+public final Prop<ProductsPanelScope> productsPanel = prop("productsPanel"); // in HomeScope
 
 // HomePresenter
 private final HomeScope.ProductsPanelScope productsPanel = new HomeScope.ProductsPanelScope();
@@ -812,8 +813,8 @@ scope.onChangeImage.run(chosen);
 
 | The file | Declare | The view |
 |---|---|---|
-| Saved at once, when the user asks for it | `public final DownloadProp download = downloadProp();` | Saves it; the host empties the prop once fetched |
-| A link the user follows | `public final Prop<Download> invoice = prop();` | Shows a link |
+| Saved at once, when the user asks for it | `public final DownloadProp download = downloadProp("download");` | Saves it; the host empties the prop once fetched |
+| A link the user follows | `public final Prop<Download> invoice = prop("invoice");` | Shows a link |
 
 From `ReceiptPresenter`:
 

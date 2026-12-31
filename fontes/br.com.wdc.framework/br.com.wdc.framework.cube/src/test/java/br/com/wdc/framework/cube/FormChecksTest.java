@@ -16,7 +16,7 @@ public class FormChecksTest {
         public final MarkedField<String, String> name = markedField(FormParam.asString("name"), "");
         public final MarkedField<String, String> cpf = markedLiveField(2, FormParam.asString("cpf"), "");
         public final FieldProp<Boolean> marketing = liveField(3, FormParam.of("marketing", Boolean.TRUE::equals), false);
-        public final Prop<Boolean> dirty = prop(false);
+        public final Prop<Boolean> dirty = prop("dirty", false);
     }
 
     static class CustomerPresenter extends AbstractCubePresenter<GuardedActionTest.RecordingApp, CustomerScope> {
@@ -154,8 +154,8 @@ public class FormChecksTest {
     }
 
     @Test
-    public void aMark_isNamedAfterItsField_byItsPlace() {
+    public void aMark_isNamedAfterItsField() {
         var s = new CustomerScope();
-        assertEquals("CustomerScope, prop 3's mark", s.nameOf(s.cpf.error));
+        assertEquals("CustomerScope.cpfError", s.nameOf(s.cpf.error));
     }
 }

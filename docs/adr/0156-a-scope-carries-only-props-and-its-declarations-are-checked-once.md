@@ -1,7 +1,7 @@
 # 0156. A scope carries only props, and its declarations are checked once
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md), [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md) and [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md)
+- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md), [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md) and [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md); amended by [0162](0162-a-prop-is-declared-with-its-name.md)
 
 ## Context
 
@@ -14,11 +14,11 @@
 
 ## Decision
 
-- **Only props go on the wire.** `ScopeSerializer` writes a scope's props (`prop()`, `field()`, `scopes()`, `errorProp()` and the like) and nothing else. `GenerateViewContract` refuses a public data field of a scope that is no prop, naming it: what a scope shows its view is a prop.
+- **Only props go on the wire.** `ScopeSerializer` writes a scope's props (`prop(name)`, `field(...)`, `scopes(name)`, `errorProp(name)` and the like) and nothing else. `GenerateViewContract` refuses a public data field of a scope that is no prop, naming it: what a scope shows its view is a prop.
 - **A form's checks come from the presenter.** `formChecks()` on the presenter makes a `FormChecks<M>` over its own scope; the presenter's release takes its reactions off the fields. A field, a tracked prop or the `changedIn` prop of another scope is refused when declared.
 - **A page is digits.** `getParameterAsPage` reads only a text of digits; anything else (a sign, a space, a letter, nothing) is page 1, and a number past `int` is `Integer.MAX_VALUE`, for the list to bring within its pages.
 - **A report that could not be scheduled leaves the next one free.** A failure to hand the report its turn clears its mark and is thrown to the caller.
-- **A scope's declarations are checked once, when it first belongs to an application:** its form names must not clash. A field holds a value: a list of files (`FormParam.files`/`file`), a list's order (`FormParam.asSort`) and a ciphered value are an event's values, refused when the field is made. That a field goes in the form data under its own name is the view contract's generator's check, at build time (`DeclaredEvents`). Nothing reads a scope by reflection at run time, on any host: a message names a prop by its place among the scope's props (`CartScope, prop 2`, `CustomerScope, prop 3's mark`).
+- **A scope's declarations are checked once, when it first belongs to an application:** its form names must not clash. A field holds a value: a list of files (`FormParam.files`/`file`), a list's order (`FormParam.asSort`) and a ciphered value are an event's values, refused when the field is made. That a field goes in the form data under its own name is the view contract's generator's check, at build time (`DeclaredEvents`). Nothing reads a scope by reflection at run time, on any host: a message names a prop by the name it was declared with (`CartScope.rows`, `CustomerScope.cpfError`; [ADR 0162](0162-a-prop-is-declared-with-its-name.md)).
 - **Smaller points.**
   - The application's listener lists are `CopyOnWriteArrayList`s.
   - A failure to convert a client's value repeats at most 40 characters of its text.

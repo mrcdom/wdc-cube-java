@@ -28,19 +28,19 @@ public class RemoteViewReleaseTest {
 
     public static class PageScope extends Scope {
         public static final String CLASS_ID = "page";
-        public final Prop<Scope> content = prop();
-        public final ScopesProp<RowScope> rows = scopes();
+        public final Prop<Scope> content = prop("content");
+        public final ScopesProp<RowScope> rows = scopes("rows");
     }
 
     public static class PanelScope extends Scope {
         public static final String CLASS_ID = "panel";
-        public final Prop<Integer> page = prop(0);
-        public final Prop<Scope> inner = prop();
+        public final Prop<Integer> page = prop("page", 0);
+        public final Prop<Scope> inner = prop("inner");
     }
 
     public static class RowScope extends Scope {
         public static final String CLASS_ID = "row";
-        public final Prop<String> name = prop();
+        public final Prop<String> name = prop("name");
     }
 
     /** The remote application, with only what a view uses: the views it made, the dirty ones and the released ids. */

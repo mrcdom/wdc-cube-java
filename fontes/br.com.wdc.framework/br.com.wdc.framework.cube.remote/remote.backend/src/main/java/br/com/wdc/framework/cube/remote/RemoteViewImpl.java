@@ -181,10 +181,10 @@ public class RemoteViewImpl {
         var whole = this.wholeDue.getAndSet(false) || this.sentAt < 0 || this.scope.updatedAt() > this.sentAt;
 
         var referred = new HashMap<String, Set<RemoteViewImpl>>();
-        var fields = new ScopeSerializer(json, (field, inner) -> {
+        var written = new ScopeSerializer(json, (name, inner) -> {
             var child = this.app.viewOf(inner);
             child.holders.add(this);
-            referred.computeIfAbsent(field.getName(), _ignored -> new LinkedHashSet<>()).add(child);
+            referred.computeIfAbsent(name, _ignored -> new LinkedHashSet<>()).add(child);
             return child.instanceId();
         }).withDownloads(download -> this.app.getRemote().downloadUrlOf(download))
                 .write(this.scope, this.instanceId, whole ? -1 : this.sentAt);
@@ -194,12 +194,12 @@ public class RemoteViewImpl {
         if (whole) {
             this.children.clear();
         }
-        for (var field : fields) {
-            var held = referred.get(field.getName());
+        for (var name : written) {
+            var held = referred.get(name);
             if (held != null) {
-                this.children.put(field.getName(), held);
+                this.children.put(name, held);
             } else {
-                this.children.remove(field.getName());
+                this.children.remove(name);
             }
         }
         var after = this.allChildren();

@@ -152,11 +152,11 @@ public class ProductScope extends Scope {
 
     public static final String CLASS_ID = "48b693f67410";
 
-    public final Prop<ProductInfo> product = prop();
-    public final ErrorProp<Message> error = errorProp();
+    public final Prop<ProductInfo> product = prop("product");
+    public final ErrorProp<Message> error = errorProp("error");
 
     /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
-    public final Prop<Boolean> priceEditable = prop(false);
+    public final Prop<Boolean> priceEditable = prop("priceEditable", false);
     // ...
 
     public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInt("p.quantity"));
@@ -251,7 +251,7 @@ keys, loads the product when it changed, and shows its scope in the slot its par
 1. Returning `false` stops the navigation (here, after redirecting with the intent in transit).
 2. Throwing fails the navigation. The application undoes what the presenters changed in their props.
 3. `showInParent` is a method of the Store's own `RootKeys`. It hands the scope to the slot the parent presenter offered
-   with `withParentSlot(...)`. The parent keeps `public final Prop<Scope> content = prop()` and its view draws it.
+   with `withParentSlot(...)`. The parent keeps `public final Prop<Scope> content = prop("content")` and its view draws it.
 
 ### publishParameters: writing the address
 

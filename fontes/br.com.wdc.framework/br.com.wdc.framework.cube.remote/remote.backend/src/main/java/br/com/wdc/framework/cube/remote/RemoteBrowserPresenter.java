@@ -36,9 +36,9 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         public static final String CLASS_ID = "7b32e816a191";
 
         /** The alert on screen, or none: the client turns its id and arguments into its text. */
-        public final Prop<BrowserAlert> alertMessage = prop();
+        public final Prop<BrowserAlert> alertMessage = prop("alertMessage");
         /** The root presenter's scope. */
-        public final Prop<Scope> content = prop();
+        public final Prop<Scope> content = prop("content");
 
         public final Event onAlertOk = event(1);
         public final Event onKeepAlive = event(2);

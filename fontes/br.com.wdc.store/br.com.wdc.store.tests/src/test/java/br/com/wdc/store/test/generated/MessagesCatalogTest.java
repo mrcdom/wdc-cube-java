@@ -144,7 +144,7 @@ public class MessagesCatalogTest {
     /** What the remote host writes of a scope: a prop of it, the way {@code errorMessage} goes. */
     public static final class MessageHolder extends Scope {
 
-        public final Prop<Message> errorMessage = prop();
+        public final Prop<Message> errorMessage = prop("errorMessage");
     }
 
     @Test

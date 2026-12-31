@@ -71,60 +71,60 @@ public abstract class Scope {
     private Set<String> formNames;
 
     /**
-     * {@code prop}, for a message: its place among this scope's props, in the order they were made ({@code "CartScope,
-     * prop 2"}), and a field's mark by its field ({@code "CustomerScope, prop 3's mark"}). The scope is not read by
-     * reflection: the generator of the view contract names each field at build time.
+     * {@code prop}, for a message: the scope and the prop's name, {@code "CartScope.rows"}. The name is the one the
+     * scope declared, which the generator of the view contract checks is the property's.
      */
     final String nameOf(Prop<?> prop) {
         var type = getClass().getSimpleName();
-        for (var field : this.fields) {
-            if (field instanceof MarkedField<?, ?> marked && marked.error == prop) {
-                return type + ", " + placeOf(field) + "'s mark";
-            }
-        }
-        return type + ", " + placeOf(prop);
-    }
-
-    private String placeOf(Prop<?> prop) {
-        for (int i = 0; i < this.props.size(); i++) {
-            if (this.props.get(i) == prop) {
-                return "prop " + (i + 1);
-            }
-        }
-        return "a prop being made";
-    }
-
-    /** A prop with no value. */
-    protected final <T> Prop<T> prop() {
-        return new Prop<>(this, null, false);
-    }
-
-    /** A prop with an initial value. */
-    protected final <T> Prop<T> prop(T initial) {
-        return new Prop<>(this, initial, false);
+        return prop.name() != null ? type + "." + prop.name() : type + ", a form's own state";
     }
 
     /**
-     * An observed list of scopes, the rows of a list ({@link ScopesProp}): its rows belong to this scope's application,
-     * and a remote client gets it as {@code "<name>ViewIds"}. No rows to begin with.
+     * A prop with no value, declared with its name, the property's: {@code public final Prop<String> title =
+     * prop("title")}.
      */
-    protected final <S extends Scope> ScopesProp<S> scopes() {
-        return new ScopesProp<>(this);
+    protected final <T> Prop<T> prop(String name) {
+        return new Prop<>(this, named(name), null, false);
+    }
+
+    /**
+     * A prop with an initial value, declared with its name, the property's: {@code public final Prop<String> title =
+     * prop("title", "Pets")}.
+     */
+    protected final <T> Prop<T> prop(String name, T initial) {
+        return new Prop<>(this, named(name), initial, false);
+    }
+
+    /**
+     * An observed list of scopes, the rows of a list ({@link ScopesProp}): {@code public final ScopesProp<RowScope> rows
+     * = scopes("rows")}. Its rows belong to this scope's application, and a remote client gets it as
+     * {@code "<name>ViewIds"}. No rows to begin with.
+     */
+    protected final <S extends Scope> ScopesProp<S> scopes(String name) {
+        return new ScopesProp<>(this, named(name));
     }
 
     /** A prop only the framework sets ({@link Dialogs}): {@link Prop#set} refuses it. */
-    final <T> Prop<T> sealedProp() {
-        return new Prop<>(this, null, false, true);
+    final <T> Prop<T> sealedProp(String name) {
+        return new Prop<>(this, named(name), null, false, true);
     }
 
-    /** A file the view saves at once ({@link DownloadProp}): none to begin with. */
-    protected final DownloadProp downloadProp() {
-        return new DownloadProp(this);
+    /** A file the view saves at once ({@link DownloadProp}): {@code downloadProp("receipt")}, none to begin with. */
+    protected final DownloadProp downloadProp(String name) {
+        return new DownloadProp(this, named(name));
     }
 
-    /** The error the screen shows ({@link ErrorProp}): none to begin with. */
-    protected final <M> ErrorProp<M> errorProp() {
-        return new ErrorProp<>(this);
+    /** The error the screen shows ({@link ErrorProp}): {@code errorProp("error")}, none to begin with. */
+    protected final <M> ErrorProp<M> errorProp(String name) {
+        return new ErrorProp<>(this, named(name));
+    }
+
+    private String named(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException(getClass().getSimpleName() + " declares a prop with no name: a prop is "
+                    + "declared with the property's name, prop(\"title\")");
+        }
+        return name;
     }
 
     /**
@@ -132,8 +132,8 @@ public abstract class Scope {
      * the user, such as a notice and the count of notices. A navigation that fails after emitting a notice leaves it
      * shown, next to the failure.
      */
-    protected final <T> Prop<T> keptProp(T initial) {
-        return new Prop<>(this, initial, true);
+    protected final <T> Prop<T> keptProp(String name, T initial) {
+        return new Prop<>(this, named(name), initial, true);
     }
 
     /**
@@ -291,6 +291,14 @@ public abstract class Scope {
         return event;
     }
 
+    /**
+     * The props this scope declares, in the order they were made, a field's mark after its field; with the ones the
+     * framework keeps for itself, which have no name ({@link Prop#name()}).
+     */
+    public final List<Prop<?>> props() {
+        return Collections.unmodifiableList(this.props);
+    }
+
     /** The events this scope declares, in the order it declares them. */
     public final Collection<ScopeEvent> events() {
         return Collections.unmodifiableCollection(events.values());
@@ -298,13 +306,21 @@ public abstract class Scope {
 
     /** A prop made for this scope: a scope it starts with belongs to this scope's application once it has one. */
     final void register(Prop<?> prop) {
+        if (prop.name() != null) {
+            for (var other : this.props) {
+                if (prop.name().equals(other.name())) {
+                    throw new IllegalArgumentException(nameOf(prop) + " is declared twice: each prop goes to the client "
+                            + "by its own name");
+                }
+            }
+        }
         this.props.add(prop);
         adopt(prop.get(), prop.holdsScopes());
     }
 
     /**
      * A scope that comes into a prop of this one belongs to the same application: a segment, alone in a prop, and the
-     * rows of a list declared with {@link #scopes()} ({@code list}).
+     * rows of a list declared with {@link #scopes(String)} ({@code list}).
      */
     final void adopt(Object value, boolean list) {
         var application = this.app;
