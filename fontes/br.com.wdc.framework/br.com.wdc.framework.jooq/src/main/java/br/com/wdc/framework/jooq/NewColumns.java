@@ -93,20 +93,17 @@ public final class NewColumns<E> {
     /**
      * Writes the columns {@code columns} makes from the field's value (a value written in more than one column) when
      * the projection marks the field (or there is none); {@code columns} gets a {@code null} too, as in
-     * {@link ChangedColumns}. A column given {@code null} is left out, and one given a {@link Field} gets the expression.
+     * {@link ChangedColumns}. A column given {@code null} is left out; a column's value is a value, and an expression
+     * goes by {@link #putExpression}.
+     *
+     * @throws IllegalArgumentException when {@code columns} gives a column an expression
      */
     @SuppressWarnings("unchecked")
     public <V> NewColumns<E> setAll(Function<E, V> getter,
             Function<? super V, ? extends Map<? extends Field<?>, ?>> columns) {
         if (marks(getter)) {
             columns.apply(getter.apply(this.bean))
-                    .forEach((column, value) -> {
-                        if (value instanceof Field<?> expression) {
-                            this.values.put(column, expression);
-                        } else {
-                            put((Field<Object>) column, value);
-                        }
-                    });
+                    .forEach((column, value) -> put((Field<Object>) column, Zoneless.noExpression(column, value)));
         }
         return this;
     }
@@ -117,7 +114,7 @@ public final class NewColumns<E> {
      */
     public <C> NewColumns<E> put(Field<C> column, C value) {
         if (value != null) {
-            this.values.put(column, DataGuardListener.cut(value, column));
+            this.values.put(column, Zoneless.value(column, DataGuardListener.cut(value, column)));
         }
         return this;
     }

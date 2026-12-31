@@ -1,7 +1,7 @@
 # 0149. An insert writes the fields it carries
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0133](0133-an-update-sets-the-columns-whose-fields-changed.md) and [0148](0148-only-a-value-written-is-cut-at-its-columns-digits.md); amended by [0150](0150-an-inserts-conversion-gets-the-null-too.md) (a conversion gets the `null` too)
+- **Status:** Accepted; amends [0133](0133-an-update-sets-the-columns-whose-fields-changed.md) and [0148](0148-only-a-value-written-is-cut-at-its-columns-digits.md); amended by [0150](0150-an-inserts-conversion-gets-the-null-too.md) (a conversion gets the `null` too) and [0157](0157-bytes-bound-as-bytes-a-moment-as-its-column-declares-and-only-the-tested-databases.md) (`setAll` takes values; `RETURNING` on H2)
 
 ## Context
 
@@ -16,7 +16,7 @@ An update is a list of its columns through `ChangedColumns`. An insert had nothi
   - `put(column, value)` and `putExpression(column, field)` are the repository's own (the key, a value from outside the bean): the projection does not pick them, and a `null` in `put` leaves the column out. `setNull(column)` writes `NULL` into a column that has a default.
   - `carries(getter)` tells whether a field goes in.
   - Every value is cut at its column's digits, as `ChangedColumns` cuts its own.
-  - `execute()` runs the INSERT; `insert()` hands the jOOQ step, for `returning(...)` and `onConflict(...)`.
+  - `execute()` runs the INSERT; `insert()` hands the jOOQ step, for `returning(...)` and `onConflict(...)`. On H2 a `returning` is safe only in a transaction that rolls back on the failure: one that catches the failure and commits keeps the row (`FINAL TABLE`).
 - **Inserts and updates stay in two classes**: an update reads the old state and answers what it set; an insert reads no old state and leaves a `null` to the default.
 
 ## Consequences

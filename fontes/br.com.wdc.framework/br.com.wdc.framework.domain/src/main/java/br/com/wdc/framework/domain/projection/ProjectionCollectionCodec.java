@@ -137,14 +137,7 @@ public final class ProjectionCollectionCodec {
         }
         in.endObject();
 
-        var list = new ProjectionList<E>(shape, criteria);
-        if (limit != null) {
-            list.withLimit(limit);
-        }
-        if (offset != null) {
-            list.withOffset(offset);
-        }
-        return list;
+        return new ProjectionList<>(shape, criteria, limit, offset);
     }
 
     /**

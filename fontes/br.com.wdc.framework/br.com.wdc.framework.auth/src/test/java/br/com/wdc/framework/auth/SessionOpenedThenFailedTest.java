@@ -38,7 +38,7 @@ public class SessionOpenedThenFailedTest {
         MigrationLog.DEFAULT.create(dsl);
         dsl.execute("CREATE TABLE EN_USER (ID BIGINT PRIMARY KEY)");
         dsl.execute("INSERT INTO EN_USER VALUES (7)");
-        new MigrationRunner(connection, dsl).run(AuthTables.DEFAULT.migration(dsl));
+        new MigrationRunner(connection).run(AuthTables.DEFAULT.migration(dsl));
     }
 
     @After

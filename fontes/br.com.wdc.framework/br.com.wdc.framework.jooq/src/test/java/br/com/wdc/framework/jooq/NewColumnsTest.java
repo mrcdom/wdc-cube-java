@@ -226,6 +226,14 @@ public class NewColumnsTest {
     }
 
     @Test
+    public void setAll_takesValuesOnly() {
+        var columns = NewColumns.of(this.dsl, UNIT, full(), null);
+
+        assertThrows(IllegalArgumentException.class, () -> columns.setAll(Unit::name,
+                name -> Map.of(NAME, DSL.upper(NAME))));
+    }
+
+    @Test
     public void setAll_getsTheNullToo_forARequiredValueForNone() {
         NewColumns.of(this.dsl, UNIT, full().withName(null), null)
                 .put(ID, 1L)

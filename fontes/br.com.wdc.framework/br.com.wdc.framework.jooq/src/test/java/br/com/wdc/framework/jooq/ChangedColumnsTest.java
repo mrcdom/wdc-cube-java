@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.jooq.DSLContext;
@@ -289,6 +290,16 @@ public class ChangedColumnsTest {
         assertTrue(columns.execute(ID.eq(1L)));
         assertEquals("Uptown", row().get(NAME));
         assertEquals("uptown", row().get(NAME_KEY));
+    }
+
+    @Test
+    public void aFieldWrittenInSeveralColumns_takesValuesOnly() {
+        var columns = ChangedColumns.of(this.dsl, UNIT, stored().withName("Uptown"), stored(), all());
+
+        var failure = assertThrows(IllegalArgumentException.class, () -> columns.setAll(Unit::name,
+                name -> Map.of(NAME, DSL.upper(NAME))));
+        assertTrue(failure.getMessage(), failure.getMessage()
+                .contains("putExpression"));
     }
 
     @Test

@@ -99,7 +99,7 @@ public final class PetShopAuthUsers implements AuthUsers {
 ```java
 var tables = AuthTables.prefixed("PS_")
         .withUsers("PS_STAFF", "ID");
-new MigrationRunner(connection, dsl).run(List.of(tables.migration(dsl), new Migration0001Baseline(dsl)));
+new MigrationRunner(connection).run(List.of(tables.migration(dsl), new Migration0001Baseline(dsl)));
 ```
 
 This creates `PS_USER_SESSION`, `PS_AUTH_NONCE`, `PS_LOGIN_FAILURE` and `PS_PERSISTENT_LOGIN`, each only if missing.

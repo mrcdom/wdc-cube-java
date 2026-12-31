@@ -242,9 +242,14 @@ public final class CriterionTranslator {
     /**
      * Each word of {@code query} starts some word of the column ({@code Words}): on PostgreSQL the words' text search,
      * {@code wdc_words(column) @@ wdc_words_query(?)}, which an index of {@code FoldedText.wordsIndex} answers;
-     * elsewhere {@code wdc_words_match(column, ?)}, the rule itself.
+     * elsewhere {@code wdc_words_match(column, ?)}, the rule itself. A text whose words are all too long to be words
+     * ({@code Words.MAX_WORD}) asks for none, and matches no row: the database is not asked.
      */
     private static Condition words(Field<String> column, String query) {
+        if (Words.split(query)
+                .isEmpty()) {
+            return DSL.falseCondition();
+        }
         var asked = DSL.val(query);
         return CustomCondition.of(ctx -> ctx.visit(ctx.family() == SQLDialect.POSTGRES
                 ? DSL.condition("wdc_words({0}) @@ wdc_words_query({1})", column, asked)

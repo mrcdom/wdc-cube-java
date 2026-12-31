@@ -55,7 +55,7 @@ public class AuthTablesTest {
     @Test
     public void theMigration_makesTheFourTables_onceEvenWhenListedAgain() throws SQLException {
         dsl.execute("CREATE TABLE EN_USER (ID BIGINT PRIMARY KEY)");
-        var runner = new MigrationRunner(connection, dsl);
+        var runner = new MigrationRunner(connection);
 
         runner.run(List.of(AuthTables.DEFAULT.migration(dsl)));
         runner.run(List.of(AuthTables.DEFAULT.migration(dsl)));
@@ -73,7 +73,7 @@ public class AuthTablesTest {
         dsl.execute("CREATE TABLE EN_AUTH_NONCE (NONCE VARCHAR(64) PRIMARY KEY, USERNAME VARCHAR(100) NOT NULL, "
                 + "EXPIRES_AT TIMESTAMP NOT NULL, KEPT INT)");
 
-        new MigrationRunner(connection, dsl).run(AuthTables.DEFAULT.migration(dsl));
+        new MigrationRunner(connection).run(AuthTables.DEFAULT.migration(dsl));
 
         assertEquals(1, dsl.fetchCount(DSL.table("INFORMATION_SCHEMA.COLUMNS"),
                 DSL.field("TABLE_NAME").eq("EN_AUTH_NONCE").and(DSL.field("COLUMN_NAME").eq("KEPT"))));
@@ -86,7 +86,7 @@ public class AuthTablesTest {
         var tables = AuthTables.prefixed("PS_")
                 .withUsers("PS_ACCOUNT", "ACCOUNT_ID");
 
-        new MigrationRunner(connection, dsl).run(tables.migration(dsl));
+        new MigrationRunner(connection).run(tables.migration(dsl));
 
         assertTrue(tables().containsAll(Set.of("PS_USER_SESSION", "PS_AUTH_NONCE", "PS_LOGIN_FAILURE",
                 "PS_PERSISTENT_LOGIN")));
@@ -106,7 +106,7 @@ public class AuthTablesTest {
         dsl.execute("CREATE TABLE PS_ACCOUNT (ACCOUNT_ID BIGINT PRIMARY KEY)");
         var tables = AuthTables.prefixed("PS_")
                 .withUsers("PS_ACCOUNT", "ACCOUNT_ID");
-        new MigrationRunner(connection, dsl).run(tables.migration(dsl));
+        new MigrationRunner(connection).run(tables.migration(dsl));
         var nonces = new NonceStore(() -> dsl, tables);
 
         var issued = nonces.generate("jdoe");
@@ -121,7 +121,7 @@ public class AuthTablesTest {
         dsl.execute("INSERT INTO PS_ACCOUNT VALUES (7)");
         var tables = AuthTables.prefixed("PS_")
                 .withUsers("PS_ACCOUNT", "ACCOUNT_ID");
-        new MigrationRunner(connection, dsl).run(tables.migration(dsl));
+        new MigrationRunner(connection).run(tables.migration(dsl));
         var sessions = new SessionStore(() -> dsl, tables.userSession);
         var expiresAt = Instant.parse("2026-12-26T12:30:00Z");
         var written = new AccessContext("s-1", 7L, "jdoe", Set.of("ADMIN", "CUSTOMER"), expiresAt, "r-1");
@@ -154,7 +154,7 @@ public class AuthTablesTest {
     @Test
     public void twoPrefixesInOneDatabase_areTwoMigrations_eachWithItsTables() throws SQLException {
         dsl.execute("CREATE TABLE EN_USER (ID BIGINT PRIMARY KEY)");
-        var runner = new MigrationRunner(connection, dsl);
+        var runner = new MigrationRunner(connection);
 
         runner.run(AuthTables.DEFAULT.migration(dsl));
         runner.run(AuthTables.prefixed("PS_")

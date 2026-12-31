@@ -46,6 +46,7 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.pagination.Counted;
 import br.com.wdc.framework.domain.repository.DistinctValues;
 import br.com.wdc.framework.domain.repository.QueryAmbient;
+import br.com.wdc.framework.domain.repository.RowCap;
 
 /**
  * Declarative query builder for bean ↔ jOOQ table mapping with JSON projection.
@@ -1135,6 +1136,11 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                     BiConsumer<T, SelectJoinStep<Record1<String>>> whereClause,
                     Function<T, List<SortField<?>>> order, Integer limit, Integer offset) {
                 me.runLazyInit();
+                // a collection follows the cap of a query: what a fetch refuses at the top is not asked one level down
+                if (limit != null && limit > RowCap.MAX_ROWS) {
+                    throw new InvalidRequestException("'limit' of a collection above the maximum of "
+                            + RowCap.MAX_ROWS + " rows");
+                }
 
                 if (order == null && limit == null && offset == null) {
                     // Without ordering or slice, the plain aggregation: one query fewer, and whoever requests

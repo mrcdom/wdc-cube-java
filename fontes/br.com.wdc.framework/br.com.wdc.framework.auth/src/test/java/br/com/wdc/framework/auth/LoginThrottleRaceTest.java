@@ -35,7 +35,7 @@ public class LoginThrottleRaceTest {
         plain = DSL.using(connection, SQLDialect.H2);
         MigrationLog.DEFAULT.create(plain);
         plain.execute("CREATE TABLE EN_USER (ID BIGINT PRIMARY KEY)");
-        new MigrationRunner(connection, plain).run(AuthTables.DEFAULT.migration(plain));
+        new MigrationRunner(connection).run(AuthTables.DEFAULT.migration(plain));
     }
 
     @After

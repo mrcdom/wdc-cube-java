@@ -7,6 +7,10 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Comparator;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import org.jooq.codegen.GenerationTool;
 import org.jooq.meta.jaxb.Configuration;
@@ -23,7 +27,8 @@ import br.com.wdc.framework.commons.log.Log;
  * memory for the occasion. The classes hold what the application reads: fields, tables and sequences, without
  * records, keys or indexes, each file starting with {@code // @formatter:off} so the IDE leaves it as jOOQ wrote it.
  * A {@code DATE} column and a {@code TIMESTAMP} without time zone are bound as they are, through the types of
- * {@code br.com.wdc.framework.jooq.Zoneless}, so no value passes through the JVM's zone.
+ * {@code br.com.wdc.framework.jooq.Zoneless}, so no value passes through the JVM's zone; a binary column with
+ * {@code setBytes}, through {@code br.com.wdc.framework.jooq.Binary}, never as a {@code Blob} made on the connection.
  *
  * <p>
  * The database is reached with a JDBC URL; a {@linkplain Config#withPrepare preparation} runs on the same connection
@@ -145,7 +150,70 @@ public final class GenerateJooqSchema {
         if (config.url == null || config.directory == null) {
             throw new IllegalStateException("The jOOQ classes need a database and a target");
         }
-        var outputDir = config.base.resolve(config.directory);
+        generate(config, config.base.resolve(config.directory));
+    }
+
+    /**
+     * Generates the classes into a folder of its own and compares them with the committed ones.
+     *
+     * @throws AssertionError naming each class that differs, is missing or is left over: run the generator again
+     */
+    public static void assertFresh(Config config) throws Exception {
+        if (config.url == null || config.directory == null) {
+            throw new IllegalStateException("The jOOQ classes need a database and a target");
+        }
+        var scratch = Files.createTempDirectory("jooq-fresh");
+        try {
+            generate(config, scratch);
+            var packagePath = config.packageName.replace('.', '/');
+            var generated = filesUnder(scratch.resolve(packagePath));
+            var committed = filesUnder(config.base.resolve(config.directory)
+                    .resolve(packagePath));
+            var stale = new TreeSet<String>();
+            for (var entry : generated.entrySet()) {
+                var file = committed.get(entry.getKey());
+                if (file == null) {
+                    stale.add(entry.getKey() + " (missing)");
+                } else if (!Files.readString(file)
+                        .equals(Files.readString(entry.getValue()))) {
+                    stale.add(entry.getKey() + " (stale)");
+                }
+            }
+            for (var name : committed.keySet()) {
+                if (!generated.containsKey(name)) {
+                    stale.add(name + " (left over)");
+                }
+            }
+            if (!stale.isEmpty()) {
+                throw new AssertionError("The jOOQ classes of " + config.packageName + " are not what the schema makes: "
+                        + stale + "; run the generator again");
+            }
+        } finally {
+            try (var paths = Files.walk(scratch)) {
+                paths.sorted(Comparator.reverseOrder())
+                        .forEach(path -> path.toFile()
+                                .delete());
+            }
+        }
+    }
+
+    /** The {@code .java} files under {@code dir}, by their path from it. */
+    private static Map<String, Path> filesUnder(Path dir) throws IOException {
+        var files = new TreeMap<String, Path>();
+        if (!Files.isDirectory(dir)) {
+            return files;
+        }
+        try (var paths = Files.walk(dir)) {
+            paths.filter(path -> path.toString()
+                    .endsWith(".java"))
+                    .forEach(path -> files.put(dir.relativize(path)
+                            .toString()
+                            .replace('\\', '/'), path));
+        }
+        return files;
+    }
+
+    private static void generate(Config config, Path outputDir) throws Exception {
         try (var connection = DriverManager.getConnection(config.url, config.user, config.password)) {
             if (config.prepare != null) {
                 LOG.info("Preparing the database");
@@ -168,14 +236,26 @@ public final class GenerateJooqSchema {
                                     .withForcedTypes(new ForcedType()
                                             .withUserType("java.time.LocalDateTime")
                                             .withBinding("br.com.wdc.framework.jooq.Zoneless.WallClockBinding")
+                                            // jOOQ reads the expression ignoring its spaces: a space in a
+                                            // type's name is \s
                                             .withIncludeTypes("(?i)TIMESTAMP(\\s*\\(\\d+\\))?"
-                                                    + "|TIMESTAMP(\\s*\\(\\d+\\))? WITHOUT TIME ZONE")
+                                                    + "|TIMESTAMP(\\s*\\(\\d+\\))?\\s+WITHOUT\\s+TIME\\s+ZONE")
                                             // a schema may have none of them
                                             .withIgnoreUnused(true),
                                             new ForcedType()
                                                     .withUserType("java.time.LocalDate")
                                                     .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
                                                     .withIncludeTypes("(?i)DATE")
+                                                    .withIgnoreUnused(true),
+                                            // bytes bound with setBytes, never as a Blob made on the connection
+                                            // (framework-jooq's Binary)
+                                            new ForcedType()
+                                                    .withUserType("byte[]")
+                                                    .withBinding("br.com.wdc.framework.jooq.Binary.BytesBinding")
+                                                    .withIncludeTypes("(?i)BINARY(\\s*\\(\\d+\\))?"
+                                                            + "|VARBINARY(\\s*\\(\\d+\\))?"
+                                                            + "|BINARY\\s+VARYING(\\s*\\(\\d+\\))?"
+                                                            + "|LONGVARBINARY|BLOB|BINARY\\s+LARGE\\s+OBJECT|BYTEA")
                                                     .withIgnoreUnused(true)))
                             .withGenerate(new Generate()
                                     .withDeprecated(false)

@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -58,16 +59,19 @@ public final class MigrationRunner {
     private final DSLContext dsl;
     private final MigrationLog log;
 
-    /** A runner that records in {@link MigrationLog#DEFAULT}. */
-    public MigrationRunner(Connection connection, DSLContext dsl) {
-        this(connection, dsl, MigrationLog.DEFAULT);
+    /** A runner over {@code connection} that records in {@link MigrationLog#DEFAULT}. */
+    public MigrationRunner(Connection connection) {
+        this(connection, MigrationLog.DEFAULT);
     }
 
-    /** A runner that records in {@code log}. */
-    public MigrationRunner(Connection connection, DSLContext dsl, MigrationLog log) {
-        this.connection = connection;
-        this.dsl = dsl;
-        this.log = log;
+    /**
+     * A runner over {@code connection} that records in {@code log}. Its reads and its records go through that
+     * connection, so a step and its record are one transaction.
+     */
+    public MigrationRunner(Connection connection, MigrationLog log) {
+        this.connection = Objects.requireNonNull(connection, "connection");
+        this.dsl = DSL.using(connection);
+        this.log = Objects.requireNonNull(log, "log");
     }
 
     /** Runs the migrations in the order given. */
@@ -124,16 +128,21 @@ public final class MigrationRunner {
                 .fetch(STEP_NAME));
     }
 
-    private void record(String scriptName, String stepName) {
-        dsl.insertInto(log.tableRef())
+    private void record(String scriptName, String stepName) throws SQLException {
+        var id = dsl.nextval(log.sequenceRef());
+        var insert = dsl.insertInto(log.tableRef())
                 .columns(ID, SCRIPT_NAME, STEP_NAME, EXECUTED_AT)
-                .values(DSL.val(dsl.nextval(log.sequenceRef()), ID), DSL.val(scriptName, SCRIPT_NAME), DSL.val(stepName, STEP_NAME),
-                        // the time as a text the database reads: jOOQ binds a LocalDateTime through the JVM's zone
-                        DSL.cast(DSL.inline(LocalDateTime.now(ZoneOffset.UTC)
-                                .truncatedTo(ChronoUnit.MICROS)
-                                .toString()
-                                .replace('T', ' ')), EXECUTED_AT.getDataType()))
-                .execute();
+                .values((Long) null, null, null, null)
+                .getSQL();
+        try (var statement = connection.prepareStatement(insert)) {
+            statement.setLong(1, id);
+            statement.setString(2, scriptName);
+            statement.setString(3, stepName);
+            // bound as it is: jOOQ's own binding of a LocalDateTime passes through the JVM's zone
+            statement.setObject(4, LocalDateTime.now(ZoneOffset.UTC)
+                    .truncatedTo(ChronoUnit.MICROS));
+            statement.executeUpdate();
+        }
     }
 
     /** Keeps the other processes' runners out until this transaction ends (PostgreSQL; readers are not held). */

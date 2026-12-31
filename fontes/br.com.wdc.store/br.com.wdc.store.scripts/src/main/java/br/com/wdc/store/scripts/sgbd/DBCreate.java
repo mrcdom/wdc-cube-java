@@ -134,7 +134,7 @@ public class DBCreate {
 			this.mustResetDb = true;
 		}
 
-		new MigrationRunner(connection, dsl).run(migrations());
+		new MigrationRunner(connection).run(migrations());
 
 		// the seed comes after the migrations: it already writes in the current format
 		if (this.mustResetDb && !this.skipReset) {

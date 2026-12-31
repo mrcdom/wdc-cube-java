@@ -114,7 +114,10 @@ public final class ChangedColumns<E> {
 
     /**
      * Sets the columns {@code columns} makes from the field's new value (a value written in more than one column)
-     * when the field changed; answers whether it did. A column's value may be a {@link Field}, an expression.
+     * when the field changed; answers whether it did. A column's value is a value; an expression goes by
+     * {@link #putExpression}.
+     *
+     * @throws IllegalArgumentException when {@code columns} gives a column an expression
      */
     public <V> boolean setAll(Function<E, V> getter,
             Function<? super V, ? extends Map<? extends Field<?>, ?>> columns) {
@@ -122,7 +125,7 @@ public final class ChangedColumns<E> {
             return false;
         }
         columns.apply(getter.apply(this.newBean))
-                .forEach(this::keep);
+                .forEach((column, value) -> keep(column, Zoneless.noExpression(column, value)));
         return true;
     }
 
@@ -131,10 +134,13 @@ public final class ChangedColumns<E> {
         keep(column, value);
     }
 
-    /** Keeps {@code value} for {@code column} as the column keeps it: a moment cut at the digits the column declares. */
+    /**
+     * Keeps {@code value} for {@code column} as the column keeps it: a moment cut at the digits the column declares, a
+     * day or a wall-clock time bound with no zone ({@link Zoneless}) whatever made the column.
+     */
     private void keep(Field<?> column, Object value) {
-        this.values.put(column, value instanceof Field<?> ? value
-                : DataGuardListener.cut(value, DataGuardListener.digitsOf(column.getDataType())));
+        this.values.put(column, Zoneless.value(column,
+                DataGuardListener.cut(value, DataGuardListener.digitsOf(column.getDataType()))));
     }
 
     /**

@@ -162,5 +162,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0154](0154-the-backend-turns-nothing-open-by-default.md) | The backend turns nothing open by default | Accepted |
 | [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md) | A session is made without its first navigation, and a message that does not go gives back what it took | Accepted |
 | [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md) | A scope carries only props, and its declarations are checked once | Accepted |
+| [0157](0157-bytes-bound-as-bytes-a-moment-as-its-column-declares-and-only-the-tested-databases.md) | Bytes bound as bytes, a moment as its column declares, and only the tested databases | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

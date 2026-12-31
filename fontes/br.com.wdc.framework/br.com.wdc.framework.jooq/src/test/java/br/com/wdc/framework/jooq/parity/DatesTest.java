@@ -4,6 +4,7 @@ import static br.com.wdc.framework.jooq.parity.PetDatabase.col;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.jooq.impl.DSL.unquotedName;
 
 import java.time.LocalDate;
@@ -363,5 +364,27 @@ public class DatesTest {
         var byValue = db.query.fetchToList(null, (t, q, ctx) -> q.where(col(t, "seen", LocalDateTime.class).eq(Zoneless
                 .value(gap))));
         assertEquals(1, byValue.size());
+    }
+
+    @Test
+    public void aWallClockTimeInlined_alwaysWritesItsSeconds() {
+        var column = Zoneless.of(DSL.field(DSL.name("seen"), SQLDataType.LOCALDATETIME));
+        var sql = DSL.using(org.jooq.SQLDialect.H2)
+                .renderInlined(DSL.select(column)
+                        .where(column.eq(LocalDateTime.of(2026, 3, 29, 10, 0))));
+        assertTrue(sql, sql.contains("timestamp '2026-03-29 10:00:00'"));
+    }
+
+    @Test
+    public void aColumnMadeByHand_keepsTheDigitsItDeclares() {
+        assertEquals(0, Zoneless.of(DSL.field(DSL.name("at"), SQLDataType.LOCALDATETIME(0)))
+                .getDataType()
+                .precision());
+        assertEquals(3, Zoneless.of(DSL.field(DSL.name("at"), SQLDataType.LOCALDATETIME(3)))
+                .getDataType()
+                .precision());
+        assertEquals("none declared", 6, Zoneless.of(DSL.field(DSL.name("at"), LocalDateTime.class))
+                .getDataType()
+                .precision());
     }
 }

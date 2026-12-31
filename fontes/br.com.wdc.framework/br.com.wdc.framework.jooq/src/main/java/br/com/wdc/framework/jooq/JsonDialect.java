@@ -8,13 +8,8 @@ import org.jooq.Field;
 import org.jooq.SortField;
 import org.jooq.SQLDialect;
 
-import br.com.wdc.framework.jooq.dialect.DuckDbJsonDialect;
-import br.com.wdc.framework.jooq.dialect.GenericJsonDialect;
 import br.com.wdc.framework.jooq.dialect.H2JsonDialect;
-import br.com.wdc.framework.jooq.dialect.MySqlJsonDialect;
 import br.com.wdc.framework.jooq.dialect.PostgresJsonDialect;
-import br.com.wdc.framework.jooq.dialect.SQLiteJsonDialect;
-import br.com.wdc.framework.jooq.dialect.SqlServerJsonDialect;
 
 /**
  * Abstraction for generating JSON through each database's native SQL.
@@ -103,24 +98,16 @@ public interface JsonDialect {
     }
 
     /**
-     * Gets the {@link JsonDialect} implementation suited to the given jOOQ dialect.
+     * The {@link JsonDialect} of the given jOOQ dialect: H2 and PostgreSQL, the databases the framework's tests run on.
+     *
+     * @throws UnsupportedOperationException for any other database
      */
     static JsonDialect of(SQLDialect dialect) {
         return switch (dialect.family()) {
-            case H2, HSQLDB -> H2JsonDialect.INSTANCE;
-            case POSTGRES, YUGABYTEDB -> PostgresJsonDialect.INSTANCE;
-            case MYSQL, MARIADB -> MySqlJsonDialect.INSTANCE;
-            case SQLITE -> SQLiteJsonDialect.INSTANCE;
-            case DUCKDB -> DuckDbJsonDialect.INSTANCE;
-            default -> {
-                // SQL Server (SQLSERVER) is available only in commercial jOOQ.
-                // We detect it by the family name so as not to depend on the pro enum.
-                String family = dialect.family().name();
-                if (family.equals("SQLSERVER")) {
-                    yield SqlServerJsonDialect.INSTANCE;
-                }
-                yield GenericJsonDialect.INSTANCE;
-            }
+            case H2 -> H2JsonDialect.INSTANCE;
+            case POSTGRES -> PostgresJsonDialect.INSTANCE;
+            default -> throw new UnsupportedOperationException("No JsonDialect for " + dialect.family()
+                    + ": the supported databases are H2 and PostgreSQL");
         };
     }
 }

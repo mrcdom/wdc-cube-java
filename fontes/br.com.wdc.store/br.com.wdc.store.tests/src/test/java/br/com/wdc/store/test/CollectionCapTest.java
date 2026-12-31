@@ -72,10 +72,11 @@ public class CollectionCapTest {
 
     @Test
     public void aLimitAboveTheMost_isRefused() {
+        // the projection refuses it, before any query
         var refused = assertThrows(InvalidRequestException.class,
-                () -> purchase(withItems(items().withLimit(PurchaseRepository.MAX_ITEMS + 1))));
+                () -> items().withLimit(PurchaseRepository.MAX_ITEMS + 1));
         assertTrue(refused.getMessage(), refused.getMessage()
-                .contains("at most " + PurchaseRepository.MAX_ITEMS));
+                .contains("maximum of " + PurchaseRepository.MAX_ITEMS));
     }
 
     /** A purchase asked without its items needs no limit: nothing is asked of the collection. */

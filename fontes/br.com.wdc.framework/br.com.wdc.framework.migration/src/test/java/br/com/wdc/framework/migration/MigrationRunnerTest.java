@@ -55,7 +55,7 @@ public class MigrationRunnerTest {
     @Test
     public void eachStepRunsOnce_andIsRecordedUnderItsMigration() throws SQLException {
         MigrationLog.DEFAULT.create(dsl);
-        var runner = new MigrationRunner(connection, dsl);
+        var runner = new MigrationRunner(connection);
 
         runner.run(List.of(new AddNotes()));
         runner.run(new AddNotes());
@@ -71,7 +71,7 @@ public class MigrationRunnerTest {
         log.create(dsl);
         log.create(dsl);
 
-        new MigrationRunner(connection, dsl, log).run(new AddNotes());
+        new MigrationRunner(connection, log).run(new AddNotes());
 
         assertEquals(2, dsl.fetchCount(DSL.table(DSL.unquotedName("APP_SCHEMA_LOG"))));
         assertEquals("UK_APP_SCHEMA_LOG_STEP", log.uniqueStep());
@@ -95,7 +95,7 @@ public class MigrationRunnerTest {
                 }));
             }
         };
-        var runner = new MigrationRunner(connection, dsl);
+        var runner = new MigrationRunner(connection);
 
         var failure = assertThrows(SQLException.class, () -> runner.run(failing));
 

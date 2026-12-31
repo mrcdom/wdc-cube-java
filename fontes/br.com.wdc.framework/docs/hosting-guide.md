@@ -270,7 +270,7 @@ try (var connection = dataSource.getConnection()) {
     if (config.getBoolean(dbPrefix + "database.reset", false)) {
         command.withReset();
     }
-    command.run();      // the tables missing, then new MigrationRunner(connection, dsl).run(migrations()), then the seed
+    command.run();      // the tables missing, then new MigrationRunner(connection).run(migrations()), then the seed
 }
 ```
 

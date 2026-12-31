@@ -200,13 +200,13 @@ public class SchemaMigrationTest {
             }
         };
 
-        assertThrows(SQLException.class, () -> new MigrationRunner(connection, dsl).run(probe));
+        assertThrows(SQLException.class, () -> new MigrationRunner(connection).run(probe));
         assertEquals("nothing it wrote stays", "0", single(connection, "SELECT COUNT(*) FROM T_PROBE"));
         assertFalse(recorded(connection).contains("ProbeMigration.step01_writeThenFail"));
 
         fail[0] = false;
-        new MigrationRunner(connection, dsl).run(probe);
-        new MigrationRunner(connection, dsl).run(probe);
+        new MigrationRunner(connection).run(probe);
+        new MigrationRunner(connection).run(probe);
 
         assertEquals("run once", "1", single(connection, "SELECT COUNT(*) FROM T_PROBE"));
         assertTrue(recorded(connection).contains("ProbeMigration.step01_writeThenFail"));

@@ -207,6 +207,13 @@ public class PersistenceParityTest {
         assertTrue(tooLong.name.isSet());
         assertTrue(db.query.fetchToList(null, (t, q, ctx) -> q.where(tooLong.apply(t)))
                 .isEmpty());
+        // and is answered as no row, without the database's words function
+        var condition = org.jooq.impl.DSL.using(org.jooq.SQLDialect.H2)
+                .renderInlined(org.jooq.impl.DSL.selectOne()
+                        .where(br.com.wdc.framework.jooq.CriterionTranslator.translate(
+                                org.jooq.impl.DSL.field(org.jooq.impl.DSL.name("name"), String.class),
+                                tooLong.name)));
+        assertFalse(condition, condition.contains("wdc_words"));
     }
 
     // :: D. Aggregates

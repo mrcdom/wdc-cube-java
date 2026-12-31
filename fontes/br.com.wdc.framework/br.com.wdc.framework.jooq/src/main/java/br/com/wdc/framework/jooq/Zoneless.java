@@ -22,6 +22,8 @@ import org.jooq.conf.ParamType;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SQLDataType;
 
+import br.com.wdc.framework.commons.lang.IsoText;
+
 /**
  * A day ({@link LocalDate}, a {@code DATE}) and a wall-clock time ({@link LocalDateTime}, a {@code TIMESTAMP} without
  * time zone) bound to a statement and read from it as they are.
@@ -65,21 +67,47 @@ public final class Zoneless {
 
     /**
      * The field bound through these types when it holds a day or a wall-clock time and is not bound through them
-     * already; any other field as it is.
+     * already, with the digits it declares; any other field as it is.
+     */
+    public static <T> Field<T> of(Field<T> field) {
+        var type = typeOf(field.getDataType());
+        return type == field.getDataType() ? field : field.coerce(type);
+    }
+
+    /**
+     * The type that binds as {@code type} declares with no zone: for a day or a wall-clock time not bound through these
+     * types already, {@link #DAY} or a {@code TIMESTAMP} of the digits it declares (6 when it declares none); any
+     * other type as it is.
      */
     @SuppressWarnings("unchecked")
-    public static <T> Field<T> of(Field<T> field) {
-        var binding = field.getBinding();
-        if (binding instanceof Direct<?>) {
-            return field;
+    public static <T> DataType<T> typeOf(DataType<T> type) {
+        if (type.getBinding() instanceof Direct<?>) {
+            return type;
         }
-        if (field.getType() == LocalDateTime.class) {
-            return (Field<T>) ((Field<LocalDateTime>) field).coerce(WALL_CLOCK);
+        if (type.getType() == LocalDateTime.class) {
+            var digits = type.precisionDefined() ? type.precision() : 6;
+            return (DataType<T>) SQLDataType.LOCALDATETIME(digits)
+                    .asConvertedDataType(new WallClockBinding());
         }
-        if (field.getType() == LocalDate.class) {
-            return (Field<T>) ((Field<LocalDate>) field).coerce(DAY);
+        if (type.getType() == LocalDate.class) {
+            return (DataType<T>) DAY;
         }
-        return field;
+        return type;
+    }
+
+    /** {@code value} as a bind value of {@code column}'s type, bound as {@link #typeOf} says; {@code null} as it is. */
+    @SuppressWarnings("unchecked")
+    static Object value(Field<?> column, Object value) {
+        return value == null ? null : DSL.val(value, (DataType<Object>) typeOf(column.getDataType()));
+    }
+
+    /** {@code value}, refused when it is an expression: what a list of columns gives a column is a value. */
+    static Object noExpression(Field<?> column, Object value) {
+        if (value instanceof Field<?>) {
+            throw new IllegalArgumentException(column.getName() + " is given an expression: a column's expression goes by"
+                    + " putExpression");
+        }
+        return value;
     }
 
     /** The binding of a {@code TIMESTAMP} without time zone; {@code GenerateJooqSchema} names it. */
@@ -93,7 +121,8 @@ public final class Zoneless {
 
         @Override
         String literal(LocalDateTime value) {
-            return value.toString()
+            // the seconds always written: 10:00, not 10:00:00, is a time some databases do not read
+            return IsoText.of(value)
                     .replace('T', ' ');
         }
     }
