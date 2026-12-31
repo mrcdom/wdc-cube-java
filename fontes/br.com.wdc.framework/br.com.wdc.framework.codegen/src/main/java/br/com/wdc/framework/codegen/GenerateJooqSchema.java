@@ -46,6 +46,26 @@ import br.com.wdc.framework.commons.log.Log;
  */
 public final class GenerateJooqSchema {
 
+    /*
+     * The type names each forced type binds. jOOQ compiles an expression with Pattern.COMMENTS, which reads it ignoring
+     * its spaces, so a space in a type's name is written \s. It tries a column's every type name (PostgreSQL's udt_name,
+     * timestamp, as well as timestamp without time zone): the long names are checked on their own by
+     * GenerateJooqSchemaTypesTest, since the short one would hide a long one the expression misses.
+     */
+
+    /** A {@code TIMESTAMP} without time zone, bound as a wall-clock time. */
+    static final String WALL_CLOCK_TYPES = "(?i)TIMESTAMP(\\s*\\(\\d+\\))?"
+            + "|TIMESTAMP(\\s*\\(\\d+\\))?\\s+WITHOUT\\s+TIME\\s+ZONE";
+
+    /** A {@code DATE}, bound as a day. */
+    static final String DAY_TYPES = "(?i)DATE";
+
+    /** A column of bytes, bound with {@code setBytes}. */
+    static final String BYTES_TYPES = "(?i)BINARY(\\s*\\(\\d+\\))?"
+            + "|VARBINARY(\\s*\\(\\d+\\))?"
+            + "|BINARY\\s+VARYING(\\s*\\(\\d+\\))?"
+            + "|LONGVARBINARY|BLOB|BINARY\\s+LARGE\\s+OBJECT|BYTEA";
+
     private static final Log LOG = Log.getLogger(GenerateJooqSchema.class);
 
     /** What runs on the connection before the classes are generated. */
@@ -236,26 +256,20 @@ public final class GenerateJooqSchema {
                                     .withForcedTypes(new ForcedType()
                                             .withUserType("java.time.LocalDateTime")
                                             .withBinding("br.com.wdc.framework.jooq.Zoneless.WallClockBinding")
-                                            // jOOQ reads the expression ignoring its spaces: a space in a
-                                            // type's name is \s
-                                            .withIncludeTypes("(?i)TIMESTAMP(\\s*\\(\\d+\\))?"
-                                                    + "|TIMESTAMP(\\s*\\(\\d+\\))?\\s+WITHOUT\\s+TIME\\s+ZONE")
+                                            .withIncludeTypes(WALL_CLOCK_TYPES)
                                             // a schema may have none of them
                                             .withIgnoreUnused(true),
                                             new ForcedType()
                                                     .withUserType("java.time.LocalDate")
                                                     .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
-                                                    .withIncludeTypes("(?i)DATE")
+                                                    .withIncludeTypes(DAY_TYPES)
                                                     .withIgnoreUnused(true),
                                             // bytes bound with setBytes, never as a Blob made on the connection
                                             // (framework-jooq's Binary)
                                             new ForcedType()
                                                     .withUserType("byte[]")
                                                     .withBinding("br.com.wdc.framework.jooq.Binary.BytesBinding")
-                                                    .withIncludeTypes("(?i)BINARY(\\s*\\(\\d+\\))?"
-                                                            + "|VARBINARY(\\s*\\(\\d+\\))?"
-                                                            + "|BINARY\\s+VARYING(\\s*\\(\\d+\\))?"
-                                                            + "|LONGVARBINARY|BLOB|BINARY\\s+LARGE\\s+OBJECT|BYTEA")
+                                                    .withIncludeTypes(BYTES_TYPES)
                                                     .withIgnoreUnused(true)))
                             .withGenerate(new Generate()
                                     .withDeprecated(false)
