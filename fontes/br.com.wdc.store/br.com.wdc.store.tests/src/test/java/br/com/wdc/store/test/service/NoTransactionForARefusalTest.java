@@ -11,12 +11,16 @@ import org.junit.Test;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiSession;
+import br.com.wdc.framework.api.server.ImplementationChecks;
 import br.com.wdc.framework.api.session.UserSession;
+import br.com.wdc.framework.jooq.TransactionAwareConnectionProvider;
 import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl;
 import br.com.wdc.store.api.product.ProductPriceUpdate;
 import br.com.wdc.store.api.purchase.PurchaseCreate;
+import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
 import br.com.wdc.store.domain.StoreTransactions;
+import br.com.wdc.store.persistence.impl.StoreDSLContext;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.BaseBusinessTest;
 import br.com.wdc.store.test.util.TestEnvironment;
@@ -24,12 +28,24 @@ import br.com.wdc.store.test.util.TestEnvironment;
 /**
  * A write refused for who asks is refused before its transaction (ADR 0158): an implementation's constructor checks
  * the roles and the user, and the invoker opens the transaction only once it is made. The Store's transactions count
- * the ones they begin.
+ * the ones they begin, and its connections the statements; the framework's guard makes every implementation of the
+ * Store with no user and with a user who holds no role, and none touches the database.
  */
 public class NoTransactionForARefusalTest extends BaseBusinessTest {
 
     private static long begun() {
         return ((TransactionServiceImpl) StoreTransactions.BEAN.get()).transactionsBegun();
+    }
+
+    @Test
+    public void noImplementation_touchesTheDatabase_whenItIsMade() {
+        var transactions = (TransactionServiceImpl) StoreTransactions.BEAN.get();
+        var connections = (TransactionAwareConnectionProvider) StoreDSLContext.BEAN.get()
+                .configuration()
+                .connectionProvider();
+
+        ImplementationChecks.assertMadeWithoutTheDatabase(StoreApiImpls.REGISTRY.get(),
+                () -> transactions.transactionsBegun() + connections.connectionsAcquired());
     }
 
     private static UserSession signIn(String userName) {

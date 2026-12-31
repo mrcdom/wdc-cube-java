@@ -273,6 +273,18 @@ assertThrows(ApiException.class, () -> customer.actions().run(priceChange()));
 assertEquals(before, ((TransactionServiceImpl) StoreTransactions.BEAN.get()).transactionsBegun());
 ```
 
+One test holds the rule for every implementation at once: `ImplementationChecks` makes each implementation of the registry with no user and with a user who holds no role, and fails, naming the action, when one touches the database or fails otherwise than by refusing ([ADR 0164](../../../docs/adr/0164-every-implementation-is-made-without-the-database-in-a-test.md)). What reaches the database is the transactions begun and the connections statements asked for:
+
+```java
+var transactions = (TransactionServiceImpl) StoreTransactions.BEAN.get();
+var connections = (TransactionAwareConnectionProvider) StoreDSLContext.BEAN.get()
+        .configuration()
+        .connectionProvider();
+
+ImplementationChecks.assertMadeWithoutTheDatabase(StoreApiImpls.REGISTRY.get(),
+        () -> transactions.transactionsBegun() + connections.connectionsAcquired());
+```
+
 ### Over REST
 
 `RestSession.signIn(login)` signs in with SCRAM through the environment's runner and keeps the session; the seed's passwords are the logins.

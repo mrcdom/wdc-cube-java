@@ -1,0 +1,88 @@
+package br.com.wdc.framework.api.server;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.LongSupplier;
+
+import br.com.wdc.framework.api.ApiException;
+import br.com.wdc.framework.domain.security.SecurityContext;
+
+/**
+ * What a test checks of every implementation a registry holds, at once: that making it touches no database. The
+ * invoker makes an implementation before it opens the call's transaction, so the constructor decides who may, reading
+ * only the context, and reads nothing (ADR 0163). Each implementation is made with no user and with a user who holds no
+ * role; it may refuse (an {@link ApiException}) or be made, and in both cases {@code databaseUses} must not move.
+ *
+ * <pre>
+ * ImplementationChecks.assertMadeWithoutTheDatabase(registry,
+ *         () -&gt; transactions.transactionsBegun() + connections.connectionsAcquired());
+ * </pre>
+ *
+ * {@code databaseUses} counts what reaches the database: the transactions begun
+ * ({@code TransactionServiceImpl.transactionsBegun()}) and the connections statements asked for
+ * ({@code TransactionAwareConnectionProvider.connectionsAcquired()}).
+ */
+public final class ImplementationChecks {
+
+    /** A user the application does not know, who holds no role: what an implementation for some roles refuses. */
+    private static final SecurityContext WITH_NO_ROLES = new SecurityContext() {
+        @Override
+        public Long userId() {
+            return Long.MAX_VALUE;
+        }
+
+        @Override
+        public String userName() {
+            return "a-user-with-no-roles";
+        }
+
+        @Override
+        public Set<String> roles() {
+            return Set.of();
+        }
+    };
+
+    private ImplementationChecks() {
+    }
+
+    /**
+     * The implementations of {@code registry} that touched the database, or failed otherwise than by refusing, when
+     * made with no user and with a user who holds no role: one line each, naming the action and the context.
+     */
+    public static List<String> madeWithTheDatabase(ApiRegistry registry, LongSupplier databaseUses) {
+        var out = new ArrayList<String>();
+        for (var entry : registry.registered().entrySet()) {
+            var action = entry.getKey().actionName();
+            var factory = entry.getValue().factory();
+            check(out, action, "no user", () -> factory.apply(new ApiContext(null, "127.0.0.1")), databaseUses);
+            check(out, action, "a user with no roles", () -> factory.apply(new ApiContext(WITH_NO_ROLES, "127.0.0.1")),
+                    databaseUses);
+        }
+        return out;
+    }
+
+    /** Fails, naming each, unless no implementation of {@code registry} touches the database when it is made. */
+    public static void assertMadeWithoutTheDatabase(ApiRegistry registry, LongSupplier databaseUses) {
+        var problems = madeWithTheDatabase(registry, databaseUses);
+        if (!problems.isEmpty()) {
+            throw new AssertionError(String.join("\n", problems));
+        }
+    }
+
+    private static void check(List<String> out, String action, String who, Runnable make, LongSupplier databaseUses) {
+        var before = databaseUses.getAsLong();
+        try {
+            make.run();
+        } catch (ApiException refused) {
+            // refusing who asks is what the constructor is for
+        } catch (RuntimeException e) {
+            out.add(action + ", made with " + who + ", failed: " + e);
+            return;
+        }
+        if (databaseUses.getAsLong() != before) {
+            out.add(action + ", made with " + who + ", touched the database: a constructor reads only its context, "
+                    + "and the reads are run's");
+        }
+    }
+}

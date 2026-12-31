@@ -167,6 +167,11 @@ public final class ApiRegistry {
     }
 
     /** The contracts it does, in the order they were registered. */
+    /** The implementations registered, by contract, in the order they were ({@link ImplementationChecks}). */
+    synchronized Map<ActionContract<?, ?, ?>, ApiInvoker.Registered> registered() {
+        return new LinkedHashMap<>(implementations);
+    }
+
     public synchronized List<ActionContract<?, ?, ?>> contracts() {
         return List.copyOf(new ArrayList<>(implementations.keySet()));
     }

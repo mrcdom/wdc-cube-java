@@ -1,7 +1,7 @@
 # 0163. Who may is decided before the transaction
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; amends [0139](0139-every-implementation-is-made-for-each-call.md) and [0158](0158-the-store-decides-in-the-constructor-and-shows-the-clients-day.md)
+- **Status:** Accepted; amends [0139](0139-every-implementation-is-made-for-each-call.md) and [0158](0158-the-store-decides-in-the-constructor-and-shows-the-clients-day.md); amended by [0164](0164-every-implementation-is-made-without-the-database-in-a-test.md)
 
 ## Context
 

@@ -2,6 +2,7 @@ package br.com.wdc.framework.jooq;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.concurrent.atomic.AtomicLong;
 
 import javax.sql.DataSource;
 
@@ -31,12 +32,24 @@ public final class TransactionAwareConnectionProvider implements ConnectionProvi
 
     private final DataSource dataSource;
 
+    /** The connections asked for, for a test: one per statement. */
+    private final AtomicLong acquired = new AtomicLong();
+
     public TransactionAwareConnectionProvider(DataSource dataSource) {
         this.dataSource = dataSource;
     }
 
+    /**
+     * How many connections statements have asked for, in a transaction or outside one: for a test that some code ran no
+     * statement, such as an implementation's constructor ({@code ImplementationChecks}).
+     */
+    public long connectionsAcquired() {
+        return acquired.get();
+    }
+
     @Override
     public Connection acquire() {
+        acquired.incrementAndGet();
         var scope = TransactionScope.current();
         if (scope != null) {
             return scope.connection();
