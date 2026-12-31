@@ -14,10 +14,6 @@ import java.util.function.Function;
 
 import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
-import br.com.wdc.framework.cube.Action;
-import br.com.wdc.framework.cube.ActionOf;
-import br.com.wdc.framework.cube.ActionOf2;
-import br.com.wdc.framework.cube.ActionOf3;
 import br.com.wdc.framework.cube.Download;
 import br.com.wdc.framework.cube.MarkedField;
 import br.com.wdc.framework.cube.Prop;
@@ -34,8 +30,8 @@ import br.com.wdc.framework.cube.ScopesProp;
  *
  * <ul>
  * <li>Injects {@code "#"} as the first field (instanceId of the view); a patch follows it with {@code "~": true}.</li>
- * <li>{@code transient} and {@code static} fields are skipped, and so are actions ({@code Action}, {@code ActionOf},
- * {@code ActionOf2}, {@code ActionOf3}).</li>
+ * <li>Only a scope's props go: {@code transient} and {@code static} fields are skipped, and so is every field that is
+ * no {@link Prop} (an event, an action). The values a prop holds may be of any type below.</li>
  * <li>Supported field types: all Java primitives/wrappers, {@link String}, {@link Character},
  * dates, {@link Collection}, {@link Map}, Records, and POJOs with public fields.</li>
  * <li>Blank strings in direct fields are omitted.</li>
@@ -44,8 +40,7 @@ import br.com.wdc.framework.cube.ScopesProp;
  * of the view that draws it.</li>
  * <li>A list of segments (rows), declared with {@code scopes()}, is written as {@code "<name>ViewIds": [vsid, ...]}, in order.</li>
  * <li>Numeric primitives and boolean primitives are always serialized.</li>
- * <li>A patch carries the props changed after the stamp it is written since ({@link Prop#changedAt()}), and every field
- * that is not a prop (nothing tells when such a field changed). A field a patch carries that the whole scope would
+ * <li>A patch carries the props changed after the stamp it is written since ({@link Prop#changedAt()}). A field a patch carries that the whole scope would
  * omit (null, blank) goes as {@code null}: the client lets go of what it had.</li>
  * </ul>
  */
@@ -97,8 +92,8 @@ public final class ScopeSerializer {
 
     /**
      * Writes the scope for a client that has it as it was at the stamp {@code since} ({@link Scope#stamp()}): a patch
-     * with the props changed after it and the fields that are not props. A negative {@code since} writes the whole
-     * scope.
+     * with the props changed after it. A negative {@code since} writes the whole scope. Only props go: a public field
+     * that is no prop (an event, an action) is the scope's, not the client's.
      *
      * @return the fields written; for a patch with none, nothing is written at all
      */
@@ -119,7 +114,7 @@ public final class ScopeSerializer {
                     marked.add(field);
                     marks.add(markedField.error.get());
                 }
-                if (isAction(value) || since >= 0 && value instanceof Prop<?> prop && prop.changedAt() <= since)
+                if (!(value instanceof Prop<?> prop) || since >= 0 && prop.changedAt() <= since)
                     continue;
 
                 fields.add(field);
@@ -147,12 +142,6 @@ public final class ScopeSerializer {
         } catch (IllegalAccessException e) {
             throw new RuntimeException("Failed to serialize Scope: " + scope.getClass().getSimpleName(), e);
         }
-    }
-
-    /** Actions are the presenter's entry points, not data: the client fires them by event code. */
-    private static boolean isAction(Object value) {
-        return value instanceof Action || value instanceof ActionOf<?> || value instanceof ActionOf2<?, ?>
-                || value instanceof ActionOf3<?, ?, ?>;
     }
 
     private void writeField(Field field, Object value) {

@@ -36,6 +36,9 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     private volatile boolean released;
 
+    /** What this presenter put on its scope that goes when it is released ({@link #formChecks}). */
+    private final List<Runnable> onRelease = new ArrayList<>();
+
     /** The scope this presenter shows, given when it is made: the actions bound with an event code go to it. */
     public final S scope;
 
@@ -76,6 +79,16 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         });
     }
 
+    // :: Forms
+
+    /**
+     * The checks of this presenter's form ({@link FormChecks}), over its scope: what it follows of the fields goes
+     * when the presenter is released, also when the scope outlives it.
+     */
+    protected final <M> FormChecks<M> formChecks() {
+        return new FormChecks<>(this.scope, this.onRelease::add);
+    }
+
     // :: Calls off the turn of the actions
 
     /**
@@ -108,6 +121,10 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
      */
     final void markReleased() {
         this.released = true;
+        for (var undo : this.onRelease) {
+            undo.run();
+        }
+        this.onRelease.clear();
         for (var event : this.scope.events()) {
             if (!(event instanceof FieldProp.FieldEvent)) {
                 event.unbind();

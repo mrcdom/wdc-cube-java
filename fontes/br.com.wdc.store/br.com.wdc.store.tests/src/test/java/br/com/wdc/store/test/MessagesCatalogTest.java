@@ -21,6 +21,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import br.com.wdc.framework.commons.gson.JsonExtensibleObjectOutput;
+import br.com.wdc.framework.cube.Prop;
+import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.ScopeSerializer;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.i18n.Messages;
@@ -139,16 +141,16 @@ public class MessagesCatalogTest {
         assertEquals("", StoreMessages.message("pt-BR", Map.of("args", Map.of())));
     }
 
-    /** What the remote host writes of a scope: a field of it, the way {@code errorMessage} goes. */
-    public static final class MessageHolder {
+    /** What the remote host writes of a scope: a prop of it, the way {@code errorMessage} goes. */
+    public static final class MessageHolder extends Scope {
 
-        public Message errorMessage;
+        public final Prop<Message> errorMessage = prop();
     }
 
     @Test
     public void aNestedMessageTravelsAsANestedKeyAndArgs() {
         var holder = new MessageHolder();
-        holder.errorMessage = Messages.errorUnexpectedWithCause(Messages.errorSigninTooManySeconds(1500));
+        holder.errorMessage.setSilently(Messages.errorUnexpectedWithCause(Messages.errorSigninTooManySeconds(1500)));
         var out = new StringWriter();
         var json = new JsonExtensibleObjectOutput(new JsonWriter(out));
         new ScopeSerializer(json, (field, scope) -> null).write(holder, "v1");

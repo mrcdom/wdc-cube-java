@@ -215,7 +215,15 @@ public final class Delivery<T> {
                 }
                 this.scheduled = true;
             }
-            this.delivery.owner.app.deliverReport(this::apply);
+            try {
+                this.delivery.owner.app.deliverReport(this::apply);
+            } catch (RuntimeException | Error notScheduled) {
+                // a report that could not be scheduled leaves the next one free to be
+                synchronized (this) {
+                    this.scheduled = false;
+                }
+                throw notScheduled;
+            }
         }
 
         /** Called in a turn of the actions. */

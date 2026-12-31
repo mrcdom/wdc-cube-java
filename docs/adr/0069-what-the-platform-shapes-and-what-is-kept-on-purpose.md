@@ -1,7 +1,7 @@
 # 0069. What the platform shapes, and what is kept on purpose
 
 - **Date:** 2026-12-23
-- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) and [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md)); its point on `@FormField` is superseded by [0126](0126-a-form-field-is-one-declaration-of-the-scope.md): what the user types is a `FieldProp`; its points on the API and the image cache by [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md); its point on a message that cannot go by [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md)
+- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) and [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md)); its point on `@FormField` is superseded by [0126](0126-a-form-field-is-one-declaration-of-the-scope.md): what the user types is a `FieldProp`; its points on the API and the image cache by [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md); its point on a message that cannot go by [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md); its point on a refused `setSilently` by [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md): an `IllegalArgumentException`
 
 ## Context
 
@@ -27,7 +27,6 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **The API.** An implementation blocks its virtual thread; one that writes in transactions of its own is registered so (`registerOwnTransactions`), and a contract with no session calls `markPublic()`.
 - **What the Store keeps between runs.** `Subject` is `Serializable`.
 - **Addresses.** The host signs an address and checks it (HMAC-SHA256, 16 bytes, Base62, with the host's key: `RemoteAppSecurity.signAddress`/`verifyAddress`); no client of this repository runs presenters of its own, so none signs.
-- **A refused `setSilently`** (a field that holds scopes) is an `IllegalStateException`: the field is in a state that does not take the call, whatever the value.
 - **Waiting for the user** is `app.await(answer)`: an action ends, and the answer runs as an action of its own; nothing blocks for it.
 - **A scope finds its presenter** through the field the presenter's constructor sets on it (`Scope.presenter()`), once; the props are classes of their own (`Prop`, `ScopesProp`, `ErrorProp`), where a sealed hierarchy would say the same.
 - **Overloads instead of default arguments**: a method that takes a value or not has two forms (`delivery(done)`, `delivery(done, failed)`).

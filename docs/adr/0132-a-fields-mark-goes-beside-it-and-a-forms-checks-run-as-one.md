@@ -1,7 +1,7 @@
 # 0132. A field's mark goes beside it, and a form's checks run as one
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; amends [0126](0126-a-form-field-is-one-declaration-of-the-scope.md) (where a field's mark lives)
+- **Status:** Accepted (amended by [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md): the form comes from the presenter, `formChecks()`); amends [0126](0126-a-form-field-is-one-declaration-of-the-scope.md) (where a field's mark lives)
 
 ## Context
 
@@ -36,7 +36,7 @@ public final FieldProp<Boolean> marketing = liveField(6, FormParam.of("marketing
 public final Prop<Boolean> dirty = prop(false);
 
 // presenter
-private final FormChecks<Message> form = new FormChecks<Message>(this.scope)
+private final FormChecks<Message> form = this.<Message>formChecks()
         .onSubmit(this.scope.name, Checks::required)
         .onSubmit(this.scope.cpf, Checks::required)
         .atOnce(this.scope.cpf, Cpf::check)

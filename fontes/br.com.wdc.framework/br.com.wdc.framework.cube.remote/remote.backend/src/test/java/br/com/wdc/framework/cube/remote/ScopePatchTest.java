@@ -239,16 +239,16 @@ public class ScopePatchTest {
     }
 
     @Test
-    public void aFieldThatIsNotAPropGoesInEveryWriting() {
+    public void aFieldThatIsNotAProp_neverGoes() {
         var app = new FakeApp();
         var plain = new PlainScope();
         var view = app.viewOf(plain);
-        write(view);
+        assertFalse("not in the whole scope", write(view).has("note"));
 
         plain.count.set(1);
         var written = write(view);
 
-        assertEquals(Set.of("#", "~", "count", "note"), fieldsOf(written));
+        assertEquals(Set.of("#", "~", "count"), fieldsOf(written));
     }
 
     @Test

@@ -95,10 +95,13 @@ public class CubeIntentTest {
         intent.setPageParameter("p", 0);
         assertEquals(null, intent.getParameterAsString("p", null));
         assertEquals(1, new CubeIntent().getParameterAsPage("p"));
-        for (var typed : new String[] { "0", "-2", "x", "99999999999" }) {
+        for (var typed : new String[] { "0", "-2", "+5", " 5", "5x", "x", "" }) {
             assertEquals(typed, 1, CubeIntent.parse("home?p=" + typed)
                     .getParameterAsPage("p"));
         }
+        assertEquals("too large for a page: the largest, which the list brings to its last", Integer.MAX_VALUE,
+                CubeIntent.parse("home?p=99999999999")
+                        .getParameterAsPage("p"));
         assertEquals("past the last: the list keeps it within its pages", 9999, CubeIntent.parse("home?p=9999")
                 .getParameterAsPage("p"));
     }

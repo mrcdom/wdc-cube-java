@@ -335,6 +335,9 @@ public abstract class Scope {
      * {@code owner} unless it has a presenter already (a presenter's own scope, set into its parent's slot).
      */
     final void attach(CubeApplication application, AbstractPresenter<?, ?> owner) {
+        if (this.formNames == null) {
+            this.checkDeclarations();
+        }
         var current = this.presenter;
         var adopted = owner != null && current != owner && (current == null || current.isReleased());
         if (this.app == application && !adopted) {
@@ -414,6 +417,39 @@ public abstract class Scope {
             }
         }
         taken.forEach(Runnable::run);
+    }
+
+    /**
+     * Checks what the scope declares, once every field and event is, when it first belongs to an application: each
+     * field goes in the form data under its own name, and no field has the name of a value an event reads. Where there
+     * is no reflection (TeaVM, Codename One) the names of the properties are not read, and the first check is the view
+     * contract's generator's.
+     *
+     * @throws IllegalStateException naming the field that breaks one
+     */
+    private void checkDeclarations() {
+        var type = getClass();
+        try {
+            for (Class<?> c = type; c != null && c != Scope.class; c = c.getSuperclass()) {
+                for (var property : c.getDeclaredFields()) {
+                    if (!FieldProp.class.isAssignableFrom(property.getType())) {
+                        continue;
+                    }
+                    property.setAccessible(true);
+                    if (property.get(this) instanceof FieldProp<?> field && !field.param()
+                            .name()
+                            .equals(property.getName())) {
+                        throw new IllegalStateException(type.getSimpleName() + "." + property.getName()
+                                + " goes in the form data as " + field.param()
+                                        .name()
+                                + ": a field goes under its own name");
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | UnsupportedOperationException | SecurityException noReflection) {
+            // no reflection here: the generator checks the names
+        }
+        this.formNames();
     }
 
     /**

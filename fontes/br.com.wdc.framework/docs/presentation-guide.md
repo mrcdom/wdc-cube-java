@@ -80,6 +80,8 @@ The view reads `error.isSet()`, `error.code()` (0 when none) and `error.message(
 - **A structure a prop holds is equal by value.** Give it `equals` and `hashCode` (`ProductInfo` does). A list loaded again with the same data is then no change, and nothing goes out. `ScopeStructEqualityTest` checks the Store's.
 - **A collection set into a prop is kept as an unmodifiable copy.** Build a new list and `set` it; changing it in place fails.
 - **A list of scopes goes in `scopes()`, never in a plain `prop`.** A plain prop refuses it. `setSilently` refuses any prop that holds scopes.
+- **Only props go to the view.** A plain public field of a scope never goes on the wire, and the contract generator refuses it.
+- **A scope's declarations are checked once,** when it first belongs to an application: its form names do not clash, a field goes under its own name, and a list of files or a list's order is an event's value, never a field.
 - **One `ErrorProp` per scope**, never a code and a message in props of their own. No error is `null`.
 - **A notice the user must still see after a failed navigation is a `keptProp`** (`RootScope.errorMessage`, `RootScope.errorSeq`, `RootScope.dialog`).
 
@@ -198,7 +200,7 @@ A field that shows what is wrong with it is a `MarkedField<T, M>`, made with `ma
 public final MarkedField<String, Message> title = markedLiveField(2, FormParam.asString("title"), "");
 public final Prop<Boolean> dirty = prop(false);
 
-private final FormChecks<Message> form = new FormChecks<Message>(this.scope)
+private final FormChecks<Message> form = this.<Message>formChecks()
         .onSubmit(this.scope.title, Checks::required)
         .atOnce(this.scope.title, Checks::shortest3)
         .changedIn(this.scope.dirty);

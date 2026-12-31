@@ -64,6 +64,42 @@ public class DeliveryProgressTest {
         assertFalse("answered: no longer wanted", progress.get().wanted());
     }
 
+    /** Refuses to start the next call off the turn, once. */
+    static class RefusingApp extends DeliveryTest.HeldApp {
+        boolean refuseNext;
+
+        @Override
+        protected void startOffTurn(Runnable call) {
+            if (refuseNext) {
+                refuseNext = false;
+                throw new IllegalStateException("no thread to run it");
+            }
+            super.startOffTurn(call);
+        }
+    }
+
+    @Test
+    public void aReportThatCouldNotBeScheduled_leavesTheNextOneFreeToBe() {
+        var app = new RefusingApp();
+        var p = new ImportPresenter(app);
+        var reported = new AtomicReference<Throwable>();
+        p.start(sink -> {
+            app.refuseNext = true;
+            try {
+                sink.report(100);
+            } catch (IllegalStateException refused) {
+                reported.set(refused);
+            }
+            sink.report(200);
+            app.held.get(1).run();
+            return "done";
+        });
+        run(app, 0);
+
+        assertEquals("no thread to run it", reported.get().getMessage());
+        assertEquals(List.of("200 rows", "done"), p.shown);
+    }
+
     @Test
     public void aReport_isApplied_whileTheCallRuns() {
         var app = new DeliveryTest.HeldApp();

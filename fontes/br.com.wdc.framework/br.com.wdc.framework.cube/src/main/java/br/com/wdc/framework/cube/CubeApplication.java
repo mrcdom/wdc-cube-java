@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -260,9 +261,9 @@ public abstract class CubeApplication {
 	/** Guards the counts of the deliveries; a monitor, as the turn's, for TeaVM. */
 	private final Object deliveryMonitor = new Object();
 
-	private final List<Runnable> navigationAccepted = new ArrayList<>();
+	private final List<Runnable> navigationAccepted = new CopyOnWriteArrayList<>();
 
-	private final List<Consumer<PresenterBase>> presenterReleased = new ArrayList<>();
+	private final List<Consumer<PresenterBase>> presenterReleased = new CopyOnWriteArrayList<>();
 	private int deliveriesPending;
 	private int deliveriesRunning;
 	/** Set by {@link #release}: a delivery runs nothing more, and gives no answer. */
@@ -623,7 +624,7 @@ public abstract class CubeApplication {
 
 	/** {@code presenter} was released: tells the listeners, each one whatever failed before it. */
 	final void presenterReleased(PresenterBase presenter) {
-		for (var listener : List.copyOf(this.presenterReleased)) {
+		for (var listener : this.presenterReleased) {
 			try {
 				listener.accept(presenter);
 			} catch (Exception caught) {
@@ -643,7 +644,7 @@ public abstract class CubeApplication {
 	 */
 	final Throwable navigationAccepted() {
 		Throwable failure = null;
-		for (var listener : List.copyOf(this.navigationAccepted)) {
+		for (var listener : this.navigationAccepted) {
 			try {
 				listener.run();
 			} catch (Throwable listenerFailed) {

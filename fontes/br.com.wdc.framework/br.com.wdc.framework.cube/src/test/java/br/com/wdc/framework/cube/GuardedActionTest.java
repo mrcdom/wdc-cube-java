@@ -301,16 +301,16 @@ public class GuardedActionTest {
     public void aDialogsPropsAreTheFrameworks() {
         var alert = new AlertScope<String>();
 
-        assertThrows(IllegalStateException.class, () -> alert.message.set("by hand"));
-        assertThrows(IllegalStateException.class, () -> alert.message.setSilently("by hand"));
+        assertThrows(IllegalArgumentException.class, () -> alert.message.set("by hand"));
+        assertThrows(IllegalArgumentException.class, () -> alert.message.setSilently("by hand"));
     }
 
     @Test
     public void aPropThatHoldsScopes_isNeverWrittenSilently() {
         var scope = new PanelOwnerScope();
 
-        assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(new PanelOwnerScope.Panel()));
-        assertThrows(IllegalStateException.class, () -> scope.panel.setSilently(null));
+        assertThrows(IllegalArgumentException.class, () -> scope.panel.setSilently(new PanelOwnerScope.Panel()));
+        assertThrows(IllegalArgumentException.class, () -> scope.panel.setSilently(null));
     }
 
     /** A list of rows, declared with {@code scopes()}. */
@@ -322,7 +322,7 @@ public class GuardedActionTest {
     public void aListOfScopes_isNeverWrittenSilently_evenEmpty_andTheFailureNamesIt() {
         var scope = new RowsScope();
 
-        var failure = assertThrows(IllegalStateException.class, () -> scope.rows.setSilently(List.of()));
+        var failure = assertThrows(IllegalArgumentException.class, () -> scope.rows.setSilently(List.of()));
         assertEquals("RowsScope.rows holds scopes: change it with set, which the views follow", failure.getMessage());
     }
 

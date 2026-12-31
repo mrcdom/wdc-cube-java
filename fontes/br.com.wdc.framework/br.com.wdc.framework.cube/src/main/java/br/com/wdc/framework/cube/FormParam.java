@@ -57,6 +57,14 @@ public final class FormParam<T> {
         return of(name, value -> iso(value, IsoText::time, "time"));
     }
 
+    /** The most of a client's text a failure to convert it repeats. */
+    static final int QUOTED_MAX = 40;
+
+    /** {@code text} in quotes, cut at {@link #QUOTED_MAX} characters: a log line does not carry what a client sent whole. */
+    static String quoted(String text) {
+        return text.length() <= QUOTED_MAX ? "'" + text + "'" : "'" + text.substring(0, QUOTED_MAX) + "…'";
+    }
+
     /** {@code value} read by {@code parse}: none for no text, and a text it reads as none is no {@code what}. */
     private static <T> T iso(Object value, Function<String, T> parse, String what) {
         var text = CoerceUtils.asString(value);
@@ -65,7 +73,7 @@ public final class FormParam<T> {
         }
         var read = parse.apply(text);
         if (read == null) {
-            throw new IllegalArgumentException("'" + text + "' is no " + what);
+            throw new IllegalArgumentException(quoted(text) + " is no " + what);
         }
         return read;
     }
@@ -86,7 +94,7 @@ public final class FormParam<T> {
                     return constant;
                 }
             }
-            throw new IllegalArgumentException("'" + text + "' is no " + type.getSimpleName());
+            throw new IllegalArgumentException(quoted(text) + " is no " + type.getSimpleName());
         });
     }
 
@@ -100,7 +108,7 @@ public final class FormParam<T> {
      * {@link #MAX_SORT_TERMS} terms does not decode.
      */
     public static <F extends Enum<F>> FormParam<List<SortTerm<F>>> asSort(String name, Class<F> fields) {
-        return of(name, value -> {
+        return new FormParam<>(name, Kind.SORT, value -> {
             var text = CoerceUtils.asString(value);
             var terms = new ArrayList<SortTerm<F>>();
             if (text == null || text.isEmpty()) {
@@ -114,7 +122,7 @@ public final class FormParam<T> {
             for (var part : parts) {
                 var term = SortTerm.ofWire(Spaces.strip(part), fields.getEnumConstants());
                 if (term == null) {
-                    throw new IllegalArgumentException("'" + part + "' is no term of " + fields.getSimpleName());
+                    throw new IllegalArgumentException(quoted(part) + " is no term of " + fields.getSimpleName());
                 }
                 terms.add(term);
             }
@@ -127,7 +135,7 @@ public final class FormParam<T> {
      * ({@link CubeApplication#decipherClientValue}). One the client did not send does not decode either.
      */
     public static FormParam<String> ciphered(String name) {
-        return new FormParam<>(name, true, (app, value) -> {
+        return new FormParam<>(name, Kind.CIPHERED, (app, value) -> {
             var text = CoerceUtils.asString(value);
             if (text == null) {
                 throw new ClientInputException("form value '" + name + "' is ciphered and was not sent");
@@ -141,12 +149,12 @@ public final class FormParam<T> {
      * {@code {"id", "name", "size", "type"}}. The content stays with the client until a presenter reads it.
      */
     public static FormParam<List<ChosenFile>> files(String name) {
-        return of(name, FormParam::chosenFiles);
+        return new FormParam<>(name, Kind.FILES, FormParam::chosenFiles);
     }
 
     /** One file the user chose ({@link #files}); a list with more than one does not decode. */
     public static FormParam<ChosenFile> file(String name) {
-        return of(name, value -> {
+        return new FormParam<>(name, Kind.FILES, value -> {
             var files = chosenFiles(value);
             if (files.size() != 1) {
                 throw new IllegalArgumentException("one file expected, " + files.size() + " sent");
@@ -180,19 +188,39 @@ public final class FormParam<T> {
 
     /** A value with its own conversion. */
     public static <T> FormParam<T> of(String name, Function<Object, T> decoder) {
-        return new FormParam<>(name, false, (app, value) -> decoder.apply(value));
+        return new FormParam<>(name, Kind.VALUE, decoder);
+    }
+
+    /** What a form value carries: a field holds only a value ({@link FieldProp}). */
+    enum Kind {
+        /** A value of the user's: a text, a number, a boolean, an enum, a day, a moment or a time. */
+        VALUE,
+        /** A secret the client ciphers. */
+        CIPHERED,
+        /** The files the user chose. */
+        FILES,
+        /** A list's order. */
+        SORT
     }
 
     private final String name;
 
-    private final boolean ciphered;
+    private final Kind kind;
 
     private final BiFunction<CubeApplication, Object, T> decoder;
 
-    private FormParam(String name, boolean ciphered, BiFunction<CubeApplication, Object, T> decoder) {
+    private FormParam(String name, Kind kind, Function<Object, T> decoder) {
+        this(name, kind, (app, value) -> decoder.apply(value));
+    }
+
+    private FormParam(String name, Kind kind, BiFunction<CubeApplication, Object, T> decoder) {
         this.name = name;
-        this.ciphered = ciphered;
+        this.kind = kind;
         this.decoder = decoder;
+    }
+
+    Kind kind() {
+        return kind;
     }
 
     public String name() {
@@ -201,7 +229,7 @@ public final class FormParam<T> {
 
     /** Whether the client ciphers the value with the key of its connection ({@link #ciphered(String)}). */
     public boolean ciphered() {
-        return ciphered;
+        return kind == Kind.CIPHERED;
     }
 
     /**
@@ -213,7 +241,7 @@ public final class FormParam<T> {
      * @throws UnsupportedOperationException for a ciphered value in an application with no remote client
      */
     public T read(Map<String, Object> formData, CubeApplication app) {
-        if (ciphered && app == null) {
+        if (this.ciphered() && app == null) {
             throw new IllegalStateException("form value '" + name + "' is ciphered, and no application deciphers it");
         }
         try {
@@ -223,7 +251,7 @@ public final class FormParam<T> {
         } catch (UnsupportedOperationException e) {
             // an application that takes no ciphered values was sent one: the server's mistake; any other decoder's is
             // the client's, as every other failure of a conversion
-            if (ciphered) {
+            if (this.ciphered()) {
                 throw e;
             }
             throw new ClientInputException("form value '" + name + "' does not convert: " + e.getMessage(), e);

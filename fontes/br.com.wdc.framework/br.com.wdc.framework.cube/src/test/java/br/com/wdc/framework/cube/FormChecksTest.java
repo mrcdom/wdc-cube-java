@@ -21,7 +21,7 @@ public class FormChecksTest {
 
     static class CustomerPresenter extends AbstractCubePresenter<GuardedActionTest.RecordingApp, CustomerScope> {
 
-        final FormChecks<String> form = new FormChecks<String>(this.scope)
+        final FormChecks<String> form = this.<String>formChecks()
                 .onSubmit(this.scope.name, CustomerPresenter::required)
                 .onSubmit(this.scope.cpf, CustomerPresenter::required)
                 .atOnce(this.scope.cpf, CustomerPresenter::checkDigit)
@@ -31,7 +31,11 @@ public class FormChecksTest {
         boolean saved;
 
         CustomerPresenter(GuardedActionTest.RecordingApp app) {
-            super(app, new CustomerScope());
+            this(app, new CustomerScope());
+        }
+
+        CustomerPresenter(GuardedActionTest.RecordingApp app, CustomerScope scope) {
+            super(app, scope);
             this.scope.onSave.bind(this::onSave);
             this.scope.cpf.onInput(this::onCpf);
         }
@@ -121,13 +125,32 @@ public class FormChecksTest {
     }
 
     @Test
-    public void aFieldOfAnotherScope_isRefused() {
+    public void aPropOfAnotherScope_isRefused_whateverItIsFor() {
+        var p = new CustomerPresenter(new GuardedActionTest.RecordingApp());
         var other = new CustomerScope();
-        var form = new FormChecks<String>(new CustomerScope());
+        FormChecks<String> form = p.formChecks();
 
         var failure = assertThrows(IllegalArgumentException.class, () -> form.atOnce(other.name, v -> null));
         assertTrue(failure.getMessage(), failure.getMessage()
-                .contains("is not a field of CustomerScope"));
+                .contains("is not a prop of CustomerScope"));
+        assertThrows(IllegalArgumentException.class, () -> form.tracks(other.marketing));
+        assertThrows(IllegalArgumentException.class, () -> form.changedIn(other.dirty));
+    }
+
+    @Test
+    public void aReleasedPresentersForm_followsTheScopeNoLonger() {
+        var app = new GuardedActionTest.RecordingApp();
+        var scope = new CustomerScope();
+        var p = new CustomerPresenter(app, scope);
+        FormChecks<String> own = p.<String>formChecks()
+                .tracks(scope.marketing);
+
+        p.leave();
+        var next = new CustomerPresenter(app, scope);
+        scope.marketing.input(true);
+
+        assertTrue("the next presenter's form follows the scope", next.form.isChanged());
+        assertFalse("the released one's does not", own.isChanged());
     }
 
     @Test

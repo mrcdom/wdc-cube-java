@@ -190,6 +190,29 @@ public class FieldPropTest {
     }
 
     @Test
+    public void aScopesDeclarations_areCheckedWhenItFirstBelongsToAnApplication() {
+        var app = new GuardedActionTest.RecordingApp();
+
+        var named = assertThrows(IllegalStateException.class, () -> new Prefixed().attach(app));
+        assertTrue(named.getMessage(), named.getMessage()
+                .contains("Prefixed.street goes in the form data as p.street"));
+        assertThrows("before any sync", IllegalStateException.class, () -> new ClashingScope().attach(app));
+    }
+
+    @Test
+    public void filesAndAListsOrder_areNoField() {
+        class Chosen extends Scope {
+            final FieldProp<ChosenFile> photo = field(FormParam.file("photo"), null);
+        }
+        class Sorted extends Scope {
+            final FieldProp<java.util.List<br.com.wdc.framework.commons.lang.SortTerm<java.time.DayOfWeek>>> sort = field(
+                    FormParam.asSort("sort", java.time.DayOfWeek.class), java.util.List.of());
+        }
+        assertThrows(IllegalArgumentException.class, Chosen::new);
+        assertThrows(IllegalArgumentException.class, Sorted::new);
+    }
+
+    @Test
     public void aSecretIsNoField_sinceTheFieldGoesBackWithItsScope() {
         class Secret extends Scope {
             final FieldProp<String> password = field(FormParam.ciphered("p.password"), "");

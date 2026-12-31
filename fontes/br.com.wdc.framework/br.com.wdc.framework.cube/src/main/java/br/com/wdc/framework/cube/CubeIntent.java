@@ -568,13 +568,29 @@ public class CubeIntent {
     }
 
     /**
-     * The page the parameter holds, counted from 1: 1 when there is none, or a text that is no page ({@code 0},
-     * {@code -2}, {@code x}). A page past the list's last is the list's to keep within its pages
-     * ({@code PageCount.clamp}): an address is the user's to type.
+     * The page the parameter holds, counted from 1, read from its digits alone: 1 when there is none, or a text that is
+     * no page ({@code 0}, {@code -2}, {@code +5}, {@code x}). A number too large for a page reads as the largest one,
+     * which the list brings to its last ({@code PageCount.clamp}): an address is the user's to type, and none of it is
+     * worth a warning.
      */
     public int getParameterAsPage(final String name) {
-        var page = getParameterAsInteger(name, null);
-        return page == null || page < 1 ? 1 : page;
+        var value = this.singleValue(name);
+        if (value instanceof Integer number) {
+            return Math.max(1, number);
+        }
+        var text = value == null ? "" : CoerceUtils.asString(value);
+        if (text == null || text.isEmpty()) {
+            return 1;
+        }
+        long page = 0;
+        for (int i = 0; i < text.length(); i++) {
+            var c = text.charAt(i);
+            if (c < '0' || c > '9') {
+                return 1;
+            }
+            page = Math.min(Integer.MAX_VALUE, page * 10 + (c - '0'));
+        }
+        return page < 1 ? 1 : (int) page;
     }
 
     /**

@@ -59,8 +59,8 @@ public final class TestHost implements ClientHost {
 
     private final CubeApplication app;
     private final TestHistory history = new TestHistory();
-    private final ClientStorage sessionStore = new InMemoryClientStorage();
-    private final ClientStorage persistentStore = new InMemoryClientStorage();
+    private final ClientStorage sessionStore;
+    private final ClientStorage persistentStore;
     private final UnaryOperator<String> decipher;
     private volatile String clientAddress;
     private volatile List<Runnable> held;
@@ -77,8 +77,19 @@ public final class TestHost implements ClientHost {
 
     /** {@link #TestHost(CubeApplication)}, with what deciphers a value the client ciphered. */
     public TestHost(CubeApplication app, UnaryOperator<String> decipher) {
+        this(app, decipher, new InMemoryClientStorage(), new InMemoryClientStorage());
+    }
+
+    /**
+     * {@link #TestHost(CubeApplication, UnaryOperator)}, with the client's storages: a test that opens a second page
+     * of the same client hands it the storages of the first.
+     */
+    public TestHost(CubeApplication app, UnaryOperator<String> decipher, ClientStorage sessionStore,
+            ClientStorage persistentStore) {
         this.app = Objects.requireNonNull(app, "app");
         this.decipher = Objects.requireNonNull(decipher, "decipher");
+        this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore");
+        this.persistentStore = Objects.requireNonNull(persistentStore, "persistentStore");
         app.setClock(Clock.fixed(NOW, ZoneOffset.UTC));
         app.setClientLocale(LOCALE);
     }
@@ -91,19 +102,22 @@ public final class TestHost implements ClientHost {
     /**
      * Starts the application at {@code address}, as a page opened there: it is the history's first entry, and the
      * application goes there.
+     *
+     * @return whether the navigation was accepted
      */
-    public void startAt(String address) {
+    public boolean startAt(String address) {
         this.history.start(address);
-        this.app.flip(address);
+        return this.app.flip(address);
     }
 
     /**
      * Goes back one entry of the history, as the browser's Back: the application goes to that address.
      *
+     * @return whether the navigation was accepted
      * @throws AssertionError when the history is at its first entry
      */
-    public void back() {
-        this.app.flip(this.history.stepBack());
+    public boolean back() {
+        return this.app.flip(this.history.stepBack());
     }
 
     /** The client's address the application's actions count, from now on. */

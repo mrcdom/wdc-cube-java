@@ -107,6 +107,15 @@ public class FormParamTest {
     }
 
     @Test
+    public void aFailureToConvert_repeatsAtMostFortyCharactersOfTheClientsText() {
+        var day = FormParam.asDate("day");
+        var failure = assertThrows(ClientInputException.class, () -> day.read(Map.of("day", "x".repeat(500)), null));
+        assertEquals("form value 'day' does not convert: '" + "x".repeat(40) + "…' is no day", failure.getMessage());
+        var shortOne = assertThrows(ClientInputException.class, () -> day.read(Map.of("day", "tomorrow"), null));
+        assertEquals("form value 'day' does not convert: 'tomorrow' is no day", shortOne.getMessage());
+    }
+
+    @Test
     public void aDecoderThatThrowsIllegalState_isTheClientsMistake_butDecipheringIsTheServers() {
         var odd = FormParam.<Integer> of("p.size", value -> {
             throw new IllegalStateException("not a size");

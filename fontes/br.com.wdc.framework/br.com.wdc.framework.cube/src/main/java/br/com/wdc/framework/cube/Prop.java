@@ -101,11 +101,11 @@ public class Prop<T> {
     /**
      * Replaces the value; tells the scope only when it changed.
      *
-     * @throws IllegalStateException on a prop only the framework sets (a dialog's)
+     * @throws IllegalArgumentException on a prop only the framework sets (a dialog's)
      */
     public void set(T newValue) {
         if (sealed) {
-            throw new IllegalStateException("Only the framework sets this prop: ask through the application's dialogs");
+            throw new IllegalArgumentException("Only the framework sets this prop: ask through the application's dialogs");
         }
         put(newValue);
     }
@@ -162,16 +162,16 @@ public class Prop<T> {
      * consumes a one-shot message (an error shown once), where a redraw would take the message away. A navigation that
      * fails meanwhile leaves the value written here.
      *
-     * @throws IllegalStateException on a prop that holds scopes (what draws them follows the prop, so a change is set),
+     * @throws IllegalArgumentException on a prop that holds scopes (what draws them follows the prop, so a change is set),
      *             and on one only the framework sets
      */
     public void setSilently(T newValue) {
         if (sealed) {
-            throw new IllegalStateException("Only the framework sets this prop: ask through the application's dialogs");
+            throw new IllegalArgumentException("Only the framework sets this prop: ask through the application's dialogs");
         }
         // a prop that ever held a scope goes to a patch as a view's id: a silent value would leave the views behind it
         if (scopes || heldScope || holdsScope(newValue)) {
-            throw new IllegalStateException(owner.nameOf(this) + " holds scopes: change it with set, which the views follow");
+            throw new IllegalArgumentException(owner.nameOf(this) + " holds scopes: change it with set, which the views follow");
         }
         value = frozen(newValue);
     }

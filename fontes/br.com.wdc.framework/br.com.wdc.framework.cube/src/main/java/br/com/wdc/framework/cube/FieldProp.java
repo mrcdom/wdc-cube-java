@@ -64,6 +64,11 @@ public class FieldProp<T> extends Prop<T> {
             throw new IllegalArgumentException(param.name() + " is ciphered: a secret goes as an event's value, which the "
                     + "scope does not keep, never as a field");
         }
+        if (param.kind() != FormParam.Kind.VALUE) {
+            throw new IllegalArgumentException(param.name() + " carries " + (param.kind() == FormParam.Kind.FILES
+                    ? "files" : "a list's order") + ": a field holds a text, a number, a boolean, an enum, a day, a "
+                            + "moment or a time; the rest goes as an event's value");
+        }
         this.event = live ? owner.declareField(new FieldEvent<>(owner, code, this)) : null;
     }
 
@@ -127,11 +132,18 @@ public class FieldProp<T> extends Prop<T> {
         return () -> input(value);
     }
 
-    /** The presenter that bound the reaction was released. */
-    /** {@code next} runs after the reaction, in the same action, each time an input changes the value. */
-    final void afterInput(Runnable next) {
-        this.afterInput.add(Objects.requireNonNull(next, "next"));
+    /**
+     * {@code next} runs after the reaction, in the same action, each time an input changes the value.
+     *
+     * @return what takes it away
+     */
+    final Runnable afterInput(Runnable next) {
+        Objects.requireNonNull(next, "next");
+        this.afterInput.add(next);
+        return () -> this.afterInput.remove(next);
     }
+
+    /** The presenter that bound the reaction was released. */
 
     synchronized void unbind() {
         this.reaction = null;
