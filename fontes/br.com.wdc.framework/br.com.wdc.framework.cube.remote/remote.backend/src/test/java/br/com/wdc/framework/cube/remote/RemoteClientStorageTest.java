@@ -243,4 +243,44 @@ public class RemoteClientStorageTest {
                 new java.util.ArrayList<>(storage.takeChanges()
                         .keySet()));
     }
+
+    /**
+     * A message sent while a connection's bootstrap is being compared never takes part of the difference: it takes
+     * none or all of it, so the difference goes whole in one message.
+     */
+    @Test
+    public void aMessageTakingTheChangesWhileTheyAreCompared_takesNoneOrAllOfThem() throws Exception {
+        int keys = 2_000;
+        for (int round = 0; round < 30; round++) {
+            var copy = new RemoteClientStorage();
+            copy.init(security);
+            for (int i = 0; i < keys; i++) {
+                copy.session()
+                        .set("k" + i, "v" + i);
+            }
+            copy.takeChanges();
+
+            var done = new java.util.concurrent.atomic.AtomicBoolean();
+            var taken = new java.util.concurrent.CopyOnWriteArrayList<Integer>();
+            var taker = Thread.ofPlatform()
+                    .start(() -> {
+                        while (true) {
+                            var last = done.get();
+                            var changes = copy.takeChanges();
+                            if (changes != null) {
+                                taken.add(changes.get(RemoteClientStorage.SESSION)
+                                        .size());
+                            }
+                            if (last) {
+                                return;
+                            }
+                        }
+                    });
+            copy.reconcile(null);
+            done.set(true);
+            taker.join();
+
+            assertEquals("round " + round, java.util.List.of(keys), taken);
+        }
+    }
 }
