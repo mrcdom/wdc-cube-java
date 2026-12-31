@@ -1,5 +1,9 @@
 package br.com.wdc.framework.cube.remote;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -56,6 +60,93 @@ public final class ScopeSerializer {
     /** The key that marks a scope written as a patch: its fields are merged into what the client has. */
     public static final String PATCH = "~";
 
+    private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
+
+    /** Every getter is adapted once to this type, so a writing calls it exactly, with no adaptation per call. */
+    private static final MethodType GETTER = MethodType.methodType(Object.class, Object.class);
+
+    /**
+     * A scope's prop, as its class declares it: read once per class ({@link #SCOPES}), so a writing only calls its
+     * getter.
+     */
+    private record Slot(Field field, String name, MethodHandle getter, Kind kind) {
+    }
+
+    /** A record's component, or a structure's public field: its name and its getter. */
+    private record Member(String name, MethodHandle getter) {
+    }
+
+    /** The props of each scope class, in the order its public fields come. */
+    private static final ClassValue<List<Slot>> SCOPES = new ClassValue<>() {
+        @Override
+        protected List<Slot> computeValue(Class<?> type) {
+            var slots = new ArrayList<Slot>();
+            for (var field : type.getFields()) {
+                if (Modifier.isTransient(field.getModifiers()) || Modifier.isStatic(field.getModifiers())
+                        || !mayHoldAProp(field.getType())) {
+                    continue;
+                }
+                slots.add(new Slot(field, field.getName(), getterOf(field), declaredKind(field)));
+            }
+            return List.copyOf(slots);
+        }
+    };
+
+    /**
+     * What each class of a value is written as: a record by its components, a structure by its public fields; none
+     * (an empty list) by its text.
+     */
+    private static final ClassValue<List<Member>> VALUES = new ClassValue<>() {
+        @Override
+        protected List<Member> computeValue(Class<?> type) {
+            var members = new ArrayList<Member>();
+            if (type.isRecord()) {
+                for (var component : type.getRecordComponents()) {
+                    var accessor = component.getAccessor();
+                    open(accessor);
+                    try {
+                        members.add(new Member(component.getName(), LOOKUP.unreflect(accessor)
+                                .asType(GETTER)));
+                    } catch (IllegalAccessException e) {
+                        throw new IllegalStateException("cannot read " + type.getName() + "." + component.getName(), e);
+                    }
+                }
+            } else {
+                for (var field : type.getFields()) {
+                    if (!Modifier.isTransient(field.getModifiers()) && !Modifier.isStatic(field.getModifiers())) {
+                        members.add(new Member(field.getName(), getterOf(field)));
+                    }
+                }
+            }
+            return List.copyOf(members);
+        }
+    };
+
+
+    private static boolean mayHoldAProp(Class<?> declared) {
+        return Prop.class.isAssignableFrom(declared) || declared.isAssignableFrom(Prop.class);
+    }
+
+    private static MethodHandle getterOf(Field field) {
+        open(field);
+        try {
+            return LOOKUP.unreflectGetter(field)
+                    .asType(GETTER);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("cannot read " + field.getDeclaringClass()
+                    .getName() + "." + field.getName(), e);
+        }
+    }
+
+    /** A public member of a class that is not public itself is read too, where the platform lets it be. */
+    private static void open(AccessibleObject member) {
+        try {
+            member.setAccessible(true);
+        } catch (RuntimeException closed) {
+            // a module's class it does not open: the getter is tried as it is
+        }
+    }
+
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ISO_LOCAL_TIME;
@@ -98,53 +189,61 @@ public final class ScopeSerializer {
      * @return the fields written; for a patch with none, nothing is written at all
      */
     public List<Field> write(Object scope, String instanceId, long since) {
-        try {
-            var fields = new ArrayList<Field>();
-            var values = new ArrayList<Object>();
-            var marked = new ArrayList<Field>();
-            var marks = new ArrayList<Object>();
-            for (Field field : scope.getClass().getFields()) {
-                if (Modifier.isTransient(field.getModifiers()) || Modifier.isStatic(field.getModifiers()))
-                    continue;
+        var fields = new ArrayList<Field>();
+        var slots = new ArrayList<Slot>();
+        var values = new ArrayList<Object>();
+        var marked = new ArrayList<Slot>();
+        var marks = new ArrayList<Object>();
+        for (var slot : SCOPES.get(scope.getClass())) {
+            Object value = read(slot.getter(), scope, scope);
+            // a field's mark goes beside it, as a prop of its own: "<field>Error"
+            if (value instanceof MarkedField<?, ?> markedField
+                    && (since < 0 || markedField.error.changedAt() > since)) {
+                marked.add(slot);
+                marks.add(markedField.error.get());
+            }
+            if (!(value instanceof Prop<?> prop) || since >= 0 && prop.changedAt() <= since)
+                continue;
 
-                Object value = field.get(scope);
-                // a field's mark goes beside it, as a prop of its own: "<field>Error"
-                if (value instanceof MarkedField<?, ?> markedField
-                        && (since < 0 || markedField.error.changedAt() > since)) {
-                    marked.add(field);
-                    marks.add(markedField.error.get());
-                }
-                if (!(value instanceof Prop<?> prop) || since >= 0 && prop.changedAt() <= since)
-                    continue;
-
-                fields.add(field);
-                values.add(value);
-            }
-
-            this.patch = since >= 0;
-            if (this.patch && fields.isEmpty() && marked.isEmpty()) {
-                return fields;
-            }
-
-            json.beginObject();
-            json.name("#").value(instanceId);
-            if (this.patch) {
-                json.name(PATCH).value(true);
-            }
-            for (int i = 0; i < fields.size(); i++) {
-                writeField(fields.get(i), values.get(i));
-            }
-            for (int i = 0; i < marked.size(); i++) {
-                writeMark(marked.get(i), marks.get(i));
-            }
-            json.endObject();
+            fields.add(slot.field());
+            slots.add(slot);
+            values.add(value);
+        }
+        this.patch = since >= 0;
+        if (this.patch && fields.isEmpty() && marked.isEmpty()) {
             return fields;
-        } catch (IllegalAccessException e) {
-            throw new RuntimeException("Failed to serialize Scope: " + scope.getClass().getSimpleName(), e);
+        }
+
+        json.beginObject();
+        json.name("#").value(instanceId);
+        if (this.patch) {
+            json.name(PATCH).value(true);
+        }
+        for (int i = 0; i < slots.size(); i++) {
+            writeField(slots.get(i), values.get(i));
+        }
+        for (int i = 0; i < marked.size(); i++) {
+            writeMark(marked.get(i), marks.get(i));
+        }
+        json.endObject();
+        return fields;
+    }
+
+    /** What {@code getter} reads of {@code owner}; a failure names what was being written. */
+    private static Object read(MethodHandle getter, Object owner, Object written) {
+        try {
+            return (Object) getter.invokeExact(owner);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException("Failed to serialize " + written.getClass()
+                    .getSimpleName(), e);
         }
     }
 
-    private void writeField(Field field, Object value) {
+    private void writeField(Slot slot, Object value) {
+        var field = slot.field();
+        var name = slot.name();
         Class<?> type = field.getType();
 
         // An observed field: what goes out is its value, with the same rules as a plain field of the value's type
@@ -154,18 +253,18 @@ public final class ScopeSerializer {
         }
 
         if (type == boolean.class) {
-            json.name(field.getName()).value((boolean) value);
+            json.name(name).value((boolean) value);
             return;
         }
 
         if (value == null) {
-            writeRemoval(field);
+            writeRemoval(slot);
             return;
         }
 
         // A list of segments (rows): each row is a view of its own, referred to by id, in order
-        if (isSegmentList(field)) {
-            json.name(field.getName() + "ViewIds");
+        if (slot.kind() == Kind.SEGMENT_LIST) {
+            json.name(name + "ViewIds");
             json.beginArray();
             for (Object item : (Collection<?>) value) {
                 var rowViewId = item instanceof Scope row ? viewIdOf.of(field, row) : null;
@@ -181,63 +280,58 @@ public final class ScopeSerializer {
         if (value instanceof Scope segment) {
             var segmentViewId = viewIdOf.of(field, segment);
             if (segmentViewId != null) {
-                json.name(field.getName() + "ViewId").value(segmentViewId);
+                json.name(name + "ViewId").value(segmentViewId);
             } else if (patch) {
-                json.name(field.getName() + "ViewId").nullValue();
+                json.name(name + "ViewId").nullValue();
             }
             return;
         }
 
         if (value instanceof String s) {
             if (!s.isBlank()) {
-                json.name(field.getName()).value(s);
+                json.name(name).value(s);
             } else if (patch) {
-                json.name(field.getName()).nullValue();
+                json.name(name).nullValue();
             }
             return;
         }
 
         if (type == int.class) {
-            json.name(field.getName()).value((int) value);
+            json.name(name).value((int) value);
             return;
         }
         if (type == long.class) {
-            json.name(field.getName()).value((long) value);
+            json.name(name).value((long) value);
             return;
         }
         if (type == double.class) {
-            json.name(field.getName()).value((double) value);
+            json.name(name).value((double) value);
             return;
         }
         if (type == float.class) {
-            json.name(field.getName()).value((float) value);
+            json.name(name).value((float) value);
             return;
         }
         if (type == short.class) {
-            json.name(field.getName()).value((short) value);
+            json.name(name).value((short) value);
             return;
         }
         if (type == byte.class) {
-            json.name(field.getName()).value((byte) value);
+            json.name(name).value((byte) value);
             return;
         }
         if (type == char.class) {
-            json.name(field.getName()).value(String.valueOf((char) value));
+            json.name(name).value(String.valueOf((char) value));
             return;
         }
 
-        json.name(field.getName());
+        json.name(name);
         writeValue(value);
     }
 
-    /**
-     * A field with no value: the whole scope omits it; a patch tells the client to let go of what it had, under the
-     * name the value would have gone by. A field whose declared type does not tell whether it holds a scope gives up
-     * every name it could have.
-     */
     /** The mark of a {@link MarkedField}, {@code "<field>Error"}; none goes as a removal, only in a patch. */
-    private void writeMark(Field field, Object mark) {
-        var name = field.getName() + "Error";
+    private void writeMark(Slot slot, Object mark) {
+        var name = slot.name() + "Error";
         if (mark != null) {
             json.name(name);
             writeValue(mark);
@@ -246,12 +340,17 @@ public final class ScopeSerializer {
         }
     }
 
-    private void writeRemoval(Field field) {
+    /**
+     * A field with no value: the whole scope omits it; a patch tells the client to let go of what it had, under the
+     * name the value would have gone by. A field whose declared type does not tell whether it holds a scope gives up
+     * every name it could have.
+     */
+    private void writeRemoval(Slot slot) {
         if (!patch) {
             return;
         }
-        var name = field.getName();
-        switch (declaredKind(field)) {
+        var name = slot.name();
+        switch (slot.kind()) {
             case VALUE -> json.name(name).nullValue();
             case SEGMENT -> json.name(name + "ViewId").nullValue();
             case SEGMENT_LIST -> json.name(name + "ViewIds").nullValue();
@@ -412,53 +511,28 @@ public final class ScopeSerializer {
             return;
         }
 
-        if (value.getClass().isRecord()) {
-            writeRecord(value);
-            return;
-        }
-
-        Field[] publicFields = value.getClass().getFields();
-        if (publicFields.length > 0) {
-            writePojo(value, publicFields);
+        var members = VALUES.get(value.getClass());
+        if (!members.isEmpty()) {
+            writeMembers(value, members);
             return;
         }
 
         json.value(value.toString());
     }
 
-    private void writeRecord(Object rec) {
-        try {
-            json.beginObject();
-            // a null component is left out, as a null field of a class: a structure goes whole and replaces the one
-            // before, so a null in it says nothing
-            for (var component : rec.getClass().getRecordComponents()) {
-                var value = component.getAccessor().invoke(rec);
-                if (value != null) {
-                    json.name(component.getName());
-                    writeValue(value);
-                }
+    /**
+     * A record by its components, a structure by its public fields. A null one is left out: a structure goes whole and
+     * replaces the one before, so a null in it says nothing.
+     */
+    private void writeMembers(Object value, List<Member> members) {
+        json.beginObject();
+        for (var member : members) {
+            var item = read(member.getter(), value, value);
+            if (item != null) {
+                json.name(member.name());
+                writeValue(item);
             }
-            json.endObject();
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to serialize record " + rec.getClass().getSimpleName(), e);
         }
-    }
-
-    private void writePojo(Object pojo, Field[] fields) {
-        try {
-            json.beginObject();
-            for (Field field : fields) {
-                if (!Modifier.isTransient(field.getModifiers()) && !Modifier.isStatic(field.getModifiers())) {
-                    Object value = field.get(pojo);
-                    if (value != null) {
-                        json.name(field.getName());
-                        writeValue(value);
-                    }
-                }
-            }
-            json.endObject();
-        } catch (IllegalAccessException e) {
-            throw new RuntimeException("Failed to serialize POJO " + pojo.getClass().getSimpleName(), e);
-        }
+        json.endObject();
     }
 }
