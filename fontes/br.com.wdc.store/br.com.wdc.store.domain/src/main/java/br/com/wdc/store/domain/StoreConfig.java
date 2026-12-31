@@ -20,6 +20,12 @@ public final class StoreConfig {
     /** The environment variable that gives the work directory, when the argument is absent. */
     public static final String WORKDIR_ENV = "STORE_WORKDIR";
 
+    /**
+     * A {@code security.jwt.secret} the Store's configurations once showed: public in the repository's history, so its
+     * hosts refuse it with the framework's own examples ({@code JwtSecretRule.require(secret, PUBLIC_JWT_SECRET)}).
+     */
+    public static final String PUBLIC_JWT_SECRET = "wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n";
+
     private static WorkDir workDir;
 
     private static AppConfig config;

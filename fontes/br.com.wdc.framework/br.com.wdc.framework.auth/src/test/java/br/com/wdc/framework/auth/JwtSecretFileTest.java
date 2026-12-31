@@ -12,6 +12,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
@@ -66,6 +67,12 @@ public class JwtSecretFileTest {
         }
 
         assertEquals("the next start finds it", secret, start());
+
+        // a key configured empty or blank is none: the next start finds the kept one too
+        for (var none : List.of("[security]\njwt.secret = \"\"\n", "[security]\njwt.secret = \"   \"\n")) {
+            Files.writeString(applicationToml, none);
+            assertEquals(none, secret, start());
+        }
     }
 
     @Test
@@ -77,6 +84,11 @@ public class JwtSecretFileTest {
     public void aConfiguredSecret_wins_andNothingIsWritten() throws Exception {
         Files.writeString(applicationToml, "[security]\njwt.secret = \"" + "c".repeat(40) + "\"\n");
 
+        assertEquals("c".repeat(40), start());
+        assertFalse(Files.exists(secretFile));
+
+        // given back trimmed: spaces around it are no part of it
+        Files.writeString(applicationToml, "[security]\njwt.secret = \" " + "c".repeat(40) + " \"\n");
         assertEquals("c".repeat(40), start());
         assertFalse(Files.exists(secretFile));
     }
@@ -110,6 +122,21 @@ public class JwtSecretFileTest {
     public void aFolderWhereTheFileShouldBe_stopsTheStart() throws Exception {
         Files.createDirectory(secretFile);
         assertThrows(IllegalStateException.class, this::start);
+    }
+
+    @Test
+    public void aKeyFileWrittenByHand_isReadAsItIs() throws Exception {
+        Files.writeString(secretFile, "0123456789abcdef0123456789abcdef\r\n");
+        assertEquals("0123456789abcdef0123456789abcdef", JwtSecretFile.ofConfigFolder(configDir));
+    }
+
+    @Test
+    public void aNameTakenByWhatIsNoFile_isRefused_notLoopedOn() throws Exception {
+        // a link to nothing: the name is taken, and there is no key behind it
+        Files.createSymbolicLink(secretFile, configDir.resolve("nowhere"));
+        var refused = assertThrows(IllegalStateException.class, () -> JwtSecretFile.ofConfigFolder(configDir));
+        assertTrue(refused.getMessage(), refused.getMessage()
+                .contains("is not a file"));
     }
 
     /** A start of the backend over the work directory: the secret it signs with. */

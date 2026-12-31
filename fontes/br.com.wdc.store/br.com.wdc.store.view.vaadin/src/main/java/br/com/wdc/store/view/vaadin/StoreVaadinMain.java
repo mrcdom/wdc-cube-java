@@ -56,7 +56,7 @@ public class StoreVaadinMain {
             StoreVaadinApplication.useTrustedProxies(new TrustedProxies(config.getList("server.trustedProxies")));
             String jwtSecret;
             try {
-                jwtSecret = JwtSecretRule.require(StoreConfig.getJwtSecret());
+                jwtSecret = JwtSecretRule.require(StoreConfig.getJwtSecret(), StoreConfig.PUBLIC_JWT_SECRET);
             } catch (IllegalStateException e) {
                 System.err.println(e.getMessage());
                 System.exit(2);

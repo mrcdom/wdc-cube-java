@@ -17,6 +17,7 @@ import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor;
 import br.com.wdc.framework.commons.lang.Words;
+import br.com.wdc.framework.domain.config.AppConfig;
 import br.com.wdc.framework.domain.criteria.NormalizerDecomposer;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Defer;
@@ -81,6 +82,9 @@ public class BusinessContext {
         try {
             // loaded from the work directory by BackendServer.main
             var config = StoreConfig.getConfig();
+            // before anything opens: a server that would refuse its secret stops without touching the database
+            var jwtSecret = jwtSecretOf(config);
+            this.peers = config.getList("cluster.peers");
 
             // CryptoProvider is required by PasswordUtil (used by the presentation layer on login)
             CryptoProvider.BEAN.set(new JceCryptoProvider());
@@ -140,15 +144,6 @@ public class BusinessContext {
                 this.apiDispatcher = null;
             });
 
-            // the configured secret, or one generated on the first start and kept in the local configuration — but not
-            // for a mesh, whose instances must all have the same one; a weak one is refused: anyone could make tokens
-            this.peers = config.getList("cluster.peers");
-            var configured = config.get("security.jwt.secret");
-            if (!peers.isEmpty() && (configured == null || configured.isBlank())) {
-                throw new IllegalStateException("cluster.peers needs security.jwt.secret, the same on every instance: "
-                        + "the instances accept each other's tokens and prove to each other a key derived from it");
-            }
-            var jwtSecret = JwtSecretRule.require(JwtSecretFile.ensure(config));
             StoreConfig.Internals.setJwtSecret(jwtSecret);
             var cluster = createCluster(jwtSecret, cleanUp);
             StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,
@@ -157,6 +152,21 @@ public class BusinessContext {
         } catch (Exception e) {
             throw new IllegalStateException("Failed to configure store backend context", e);
         }
+    }
+
+    /**
+     * The secret the server signs with: the configured one, or the work directory's own, made on the first start
+     * ({@link JwtSecretFile}) — but not for a mesh ({@code cluster.peers}), whose instances must all have the same one.
+     * A weak one is refused ({@link JwtSecretRule}, with the Store's own example): anyone could make tokens.
+     */
+    static String jwtSecretOf(AppConfig config) {
+        var configured = config.get("security.jwt.secret");
+        if (!config.getList("cluster.peers")
+                .isEmpty() && (configured == null || configured.isBlank())) {
+            throw new IllegalStateException("cluster.peers needs security.jwt.secret, the same on every instance: "
+                    + "the instances accept each other's tokens and prove to each other a key derived from it");
+        }
+        return JwtSecretRule.require(JwtSecretFile.ensure(config), StoreConfig.PUBLIC_JWT_SECRET);
     }
 
     /**

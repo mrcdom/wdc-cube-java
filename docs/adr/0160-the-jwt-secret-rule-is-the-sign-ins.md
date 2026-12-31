@@ -11,10 +11,10 @@ ADR 0154 made a rule for `security.jwt.secret`: at least 32 bytes, and none of t
 
 - **`JwtSecretRule` is in `framework-auth`**, beside the sign-in it protects.
 - **`AuthSettings` applies it.** Its constructor refuses a secret that breaks the rule (`IllegalStateException`, saying how to make one), so every application that makes a sign-in gets the rule without calling it.
-- **The public texts the framework refuses are the examples its own repository's configurations show.** An application whose configurations show other examples refuses them too, with `JwtSecretRule.require(secret, alsoPublic...)`, before it makes the settings.
-- **A host that derives other keys from the secret** (the Store's backend, for its mesh) may call `JwtSecretRule.require` itself, before it derives them; the settings check again.
+- **The public text the framework refuses is its own example configuration's** (`a-long-random-secret`), and no application's. An application whose configurations show, or once showed, other examples refuses them too, with `JwtSecretRule.require(secret, alsoPublic...)`, before it makes the settings: the Store's hosts refuse `StoreConfig.PUBLIC_JWT_SECRET`.
+- **A host checks the secret before anything opens.** The Store's backend reads it (`BusinessContext.jwtSecretOf`) and applies the rule first, before the database and before the keys it derives from it (its mesh's): with a secret that is none, it stops without touching the database. The settings check again.
 
 ## Consequences
 
-- The Store no longer has a copy of the rule; its hosts and its tests use the framework's.
+- The Store no longer has a copy of the rule; its hosts and its tests use the framework's (`JwtSecretRuleTest`, `JwtSecretFileTest`, and the backend's `BackendSecretTest`, which also checks that the example configuration shows a text the rule refuses).
 - An application cannot sign in with a short secret or with an example it copied. Its tests use a secret of 32 bytes or more.

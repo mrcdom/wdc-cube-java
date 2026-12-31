@@ -15,11 +15,11 @@ public final class JwtSecretRule {
     public static final int MIN_BYTES = 32;
 
     /**
-     * The texts the configurations of this framework's repository show, the example's ({@code a-long-random-secret})
-     * among them: public, so they protect nothing. Refused as written, spaces around them included.
+     * The text the framework's example configuration shows ({@code a-long-random-secret}): public, so it protects
+     * nothing. Refused as written, spaces around it included. An application's own examples are its to refuse
+     * ({@link #require(String, String...)}).
      */
-    static final Set<String> PUBLIC_TEXTS = Set.of("a-long-random-secret",
-            "wdc-store-jwt-s3cr3t-k3y-ch4ng3-1n-pr0duct10n");
+    static final Set<String> PUBLIC_TEXTS = Set.of("a-long-random-secret");
 
     private JwtSecretRule() {
         super();
