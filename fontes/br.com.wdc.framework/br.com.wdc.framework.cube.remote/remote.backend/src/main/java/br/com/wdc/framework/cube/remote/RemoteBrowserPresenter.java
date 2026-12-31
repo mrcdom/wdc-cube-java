@@ -77,10 +77,19 @@ public class RemoteBrowserPresenter extends AbstractPresenter<CubeApplication, R
         this.view = new RemoteViewImpl(app, this.scope, BrowserScope.CLASS_ID, BROWSER_VSID);
     }
 
+    /**
+     * The browser's content is the root presenter's scope, set once it is there: the root is on every path, and every
+     * navigation keeps it, so its scope never changes after.
+     */
     @Override
     public void commitComputedState() {
+        if (this.scope.content.get() != null) {
+            return;
+        }
         var rootPresenter = this.remoteApp.getRootPresenter();
-        this.scope.content.set(rootPresenter != null ? rootPresenter.scope() : null);
+        if (rootPresenter != null) {
+            this.scope.content.set(rootPresenter.scope());
+        }
     }
 
     /** Lets go of the client's views: the browser's, and with it every view it refers to. */

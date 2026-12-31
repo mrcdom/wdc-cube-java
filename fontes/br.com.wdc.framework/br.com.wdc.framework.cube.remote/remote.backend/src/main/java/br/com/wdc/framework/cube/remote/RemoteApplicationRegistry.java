@@ -56,9 +56,6 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
     private final CopyOnWriteArrayList<Consumer<String>> createdListeners = new CopyOnWriteArrayList<>();
 
-    /** The id of the session this thread is making, while the factory runs. */
-    private final ThreadLocal<String> creating = new ThreadLocal<>();
-
     /** Told after each client message the host handled: how long it took, and whether it failed. */
     @FunctionalInterface
     public interface MessageListener {
@@ -222,16 +219,19 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     /**
      * Starts the background work on {@code scheduler}: the flush of the views changed off a message, and the release of
      * the expired sessions. Without them a page draws what its last answer carried and never what changed after it, so
-     * the scheduler is required. {@code cleanUp} stops both; a second call while started does nothing. A start that
+     * the scheduler is required. {@code cleanUp} stops both, and a start after it starts again. A start that
      * fails halfway undoes what it scheduled and leaves the registry not started; the clean-up of a start stops only
      * that start, never a later one.
+     *
+     * @throws IllegalStateException when it is started already: a second start would leave the first's work running
+     *             on a scheduler the caller may stop
      */
     public void init(ScheduledExecutor scheduler, Defer cleanUp) {
         Objects.requireNonNull(scheduler, "scheduler: the registry flushes the views and releases the sessions on it");
         Objects.requireNonNull(cleanUp, "cleanUp");
         var start = new Start(scheduler);
         if (!this.started.compareAndSet(null, start)) {
-            return;
+            throw new IllegalStateException("The remote registry is started already");
         }
         Registration expiry = null;
         Registration flush;
@@ -351,16 +351,26 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     }
 
     private T create(String appId, Map<String, Object> request, boolean[] created) {
-        return instanceMap.computeIfAbsent(appId, id -> {
-            created[0] = true;
-            var outer = creating.get();
-            creating.set(id);
-            try {
+        try {
+            return instanceMap.computeIfAbsent(appId, id -> {
+                created[0] = true;
                 return factory.apply(id, request);
-            } finally {
-                creating.set(outer);
+            });
+        } catch (SessionNotMade notMade) {
+            // out of the map's computation: the release may reach the registry. A failure of the release is kept in
+            // the making's, not thrown in its place
+            var caught = notMade.getCause();
+            try {
+                notMade.app()
+                        .release();
+            } catch (RuntimeException | Error releaseFailed) {
+                caught.addSuppressed(releaseFailed);
             }
-        });
+            if (caught instanceof Error error) {
+                throw error;
+            }
+            throw (RuntimeException) caught;
+        }
     }
 
     /**
@@ -379,12 +389,10 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
     /**
      * Takes the session out of the registry, if it is still the one registered under its id: a session released late
-     * never takes out the one made since in its place. A session being made (its factory releasing it after a failure) is not in
-     * the registry yet: there is nothing to take out, and touching the map while it is being filled would hide the
-     * failure behind the map's own.
+     * never takes out the one made since in its place.
      */
     public boolean remove(String appId, RemoteApplication app) {
-        if (appId == null || appId.equals(creating.get())) {
+        if (appId == null) {
             return false;
         }
         if (instanceMap.remove(appId, app)) {

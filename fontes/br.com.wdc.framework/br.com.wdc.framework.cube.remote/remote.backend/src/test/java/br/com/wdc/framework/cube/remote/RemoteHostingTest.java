@@ -33,8 +33,14 @@ public class RemoteHostingTest {
 
     static final class Root extends AbstractCubePresenter<HostedApp, EmptyScope> {
 
+        /** The root's making fails while it holds, as a first navigation that fails. */
+        static volatile boolean failing;
+
         Root(HostedApp app) {
             super(app, new EmptyScope());
+            if (failing) {
+                throw new IllegalStateException("the root could not be made");
+            }
         }
     }
 
@@ -145,6 +151,64 @@ public class RemoteHostingTest {
         assertTrue(app.isReleased());
         assertNull("the session left the registry", hosting.registry()
                 .get(id));
+    }
+
+    @Test
+    public void aSessionMade_navigatesWithItsFirstAnswer_notWhileItIsMade() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var hosting = hosting(security);
+        var app = hosting.registry()
+                .getOrCreate(security.newSessionId(), firstMessage());
+
+        assertNull("made with no navigation", app.getRootPresenter());
+
+        app.getRemote()
+                .sendCreationResponse(firstMessage(), false);
+
+        assertTrue(app.getRootPresenter() instanceof Root);
+    }
+
+    @Test
+    public void aRegistryWhoseSessionsDoNotOutliveTheirConnection_stillGivesAConnectedOneItsWholeLife() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var hosting = hosting(security);
+        hosting.registry()
+                .setSessionLifeSpan(Duration.ZERO);
+        var app = hosting.registry()
+                .getOrCreate(security.newSessionId(), firstMessage());
+
+        app.extendLife();
+
+        assertFalse("a minute later", app.isExpired(System.currentTimeMillis() + 60_000));
+    }
+
+    @Test
+    public void aFirstNavigationThatFails_releasesTheSession_andSaysItDidNotStart() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var hosting = hosting(security);
+        var id = security.newSessionId();
+        var app = hosting.registry()
+                .getOrCreate(id, firstMessage());
+        Root.failing = true;
+        try {
+            var thrown = assertThrows(SessionNotStarted.class, () -> app.getRemote()
+                    .sendCreationResponse(firstMessage(), false));
+
+            assertEquals("the root could not be made", rootCause(thrown).getMessage());
+        } finally {
+            Root.failing = false;
+        }
+        assertEquals(1, app.releases);
+        assertNull("the session left the registry", hosting.registry()
+                .get(id));
+    }
+
+    private static Throwable rootCause(Throwable thrown) {
+        var cause = thrown;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause;
     }
 
     @Test

@@ -160,5 +160,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md) | A write that keeps its own transactions is said at its registration | Accepted |
 | [0153](0153-what-a-bridge-takes-and-sends-around-a-drop.md) | What a bridge takes and sends around a drop | Accepted |
 | [0154](0154-the-backend-turns-nothing-open-by-default.md) | The backend turns nothing open by default | Accepted |
+| [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md) | A session is made without its first navigation, and a message that does not go gives back what it took | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

@@ -101,7 +101,10 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
         return this;
     }
 
-    /** Runs {@code made} for each application made, once it started and before the registry has it. */
+    /**
+     * Runs {@code made} for each application made, once it is set up and before the registry has it; its first
+     * navigation runs after, with its first answer.
+     */
     public RemoteHosting<A> whenMade(Consumer<A> made) {
         this.made = Objects.requireNonNull(made, "made");
         return this;
@@ -158,7 +161,10 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
         }
     }
 
-    /** Makes the application of a new session for a client: its first view, its life span, then the connection's request. */
+    /**
+     * Makes the application of a new session for a client: its host, its life span, and where its first navigation
+     * goes, which runs with the session's first answer, out of the registry's making.
+     */
     private A create(String appId, Map<String, Object> request) {
         var app = this.make.apply(this, appId);
         try {
@@ -169,15 +175,9 @@ public final class RemoteHosting<A extends CubeApplication & RemoteApplication> 
             app.getRemote()
                     .start(request);
             this.made.accept(app);
-        } catch (Throwable caught) {
-            // a checked failure rethrown as it was too: the session is let go of, and the connection closes; a failure
-            // of the release is kept in it, not thrown in its place
-            try {
-                app.release();
-            } catch (Throwable releaseFailed) {
-                caught.addSuppressed(releaseFailed);
-            }
-            throw caught;
+        } catch (RuntimeException | Error caught) {
+            // released by the registry once out of its map, which throws this failure in its place
+            throw new SessionNotMade(app, caught);
         }
         return app;
     }

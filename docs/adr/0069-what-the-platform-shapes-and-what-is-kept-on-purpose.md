@@ -1,7 +1,7 @@
 # 0069. What the platform shapes, and what is kept on purpose
 
 - **Date:** 2026-12-23
-- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) and [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md)); its point on `@FormField` is superseded by [0126](0126-a-form-field-is-one-declaration-of-the-scope.md): what the user types is a `FieldProp`; its points on the API and the image cache by [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md)
+- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) and [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md)); its point on `@FormField` is superseded by [0126](0126-a-form-field-is-one-declaration-of-the-scope.md): what the user types is a `FieldProp`; its points on the API and the image cache by [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md); its point on a message that cannot go by [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md)
 
 ## Context
 
@@ -37,7 +37,6 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 
 ### Kept on purpose
 
-- **Reconnection.** A message that cannot go, and a reattached session, send every scope whole again (`RemoteViewImpl.resend`, `resetForReconnect`), with `activeViews`, rather than putting back only the views the message took: the views arrive whole in the next message, and nothing in the presenters is reset for it.
 - **The handshake takes the write lock.** The flush never takes the message lock, so the handshake's answer is written under the connection's write lock, which keeps a flush from writing between its parts.
 - **History of the schema.** The Store's migrations are few, over a baseline, rather than every step the schema went through.
 - **The framework's public API stays when this repository does not call it** ([0088](0088-a-release-settles-every-delivery-and-the-core-keeps-its-public-api.md)): it is published, and its users are outside.

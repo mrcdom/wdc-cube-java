@@ -300,12 +300,17 @@ public final class RemoteDispatcher {
             }
         }
 
+        /**
+         * A piece of a file the host asked for: read only from the connection the session is attached to, which is the
+         * one its requests went to.
+         */
         void onBinary(WebSocketConnection from, ByteBuffer frame) {
             if (!this.hasHandshake(from)) {
                 return;
             }
             var app = registry.get(this.appId);
-            if (app != null) {
+            if (app != null && app.getRemote()
+                    .isAttachedTo(from)) {
                 app.getRemote()
                         .receiveFile(frame);
             }
@@ -467,6 +472,12 @@ public final class RemoteDispatcher {
                 } else {
                     app.sendResponse(request);
                 }
+            } catch (SessionNotStarted notStarted) {
+                // released: the client is told to make it again
+                LOG.error("The session " + RemoteAppSecurity.logName(this.appId)
+                        + " could not start: the client reconnects to make it again", notStarted);
+                closeQuietly(from, RemoteProtocol.CLOSE_SESSION_NOT_MADE, "session_not_made");
+                return false;
             } catch (Exception processingError) {
                 if (isDisconnection(processingError)) {
                     LOG.debug("Session {}: the client dropped while it was answered",

@@ -20,8 +20,8 @@ import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.UnexpectedErrorAlertTest.FakeApp;
 
 /**
- * A message that fails while it is written goes nowhere, so nothing it took is taken as given to the client: every view
- * goes again whole, and the storage's changes wait for the next message.
+ * A message that fails while it is written, or is kept from going, goes nowhere, so nothing it took is taken as given
+ * to the client: each view it wrote goes again whole, and the storage's changes wait for the next message.
  */
 public class FailedWriteTest {
 

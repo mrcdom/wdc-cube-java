@@ -76,6 +76,10 @@ public class RemoteApplicationSupport {
      */
     private volatile boolean creationAnswerDue;
 
+    /** The session's first navigation is still to run, with the first answer ({@link #startIfDue}), and where it goes. */
+    private boolean startDue;
+    private String startPath;
+
     /**
      * How long a session that does not outlive its connection ({@link RemoteApplication#keepsSessionWithoutConnection})
      * waits for its client once its socket closed: a network that drops for a moment does not cost the page its session,
@@ -162,13 +166,12 @@ public class RemoteApplicationSupport {
     }
     private int instanceIdGen = 1;
 
-    private final ReentrantLock lock = new ReentrantLock();
-
     /**
-     * One message at a time, from its start to its answer: a handshake, the start of the session and another message
-     * never come between a message's events and its answer. Taken first, before the application's turn and the host's
-     * lock, and never inside them; the flush does not take it — it shows what a message's events change while they run
-     * ({@link #writeLock}).
+     * One message at a time, from its start to its answer: a handshake, the start of the session, another message and
+     * a flush never come between a message's events and its answer. Taken first, before the application's turn, and
+     * never inside it. The flush only tries it, so that a slow action holds back its own session, not the flush of
+     * every other; finding it taken while a message's events run ({@link #dispatching}), it writes their progress
+     * under {@link #writeLock} alone.
      */
     private final ReentrantLock messageLock = new ReentrantLock();
 
@@ -282,8 +285,13 @@ public class RemoteApplicationSupport {
 
     // :: Lifecycle
 
+    /**
+     * How long the session lives past its last message. None, or not above zero, is {@link #DEFAULT_LIFE_SPAN}: a
+     * registry whose sessions do not outlive their connection ({@link RemoteApplicationRegistry#isImmediateRelease})
+     * still gives a connected session its whole life.
+     */
     public void setLifeSpan(Duration lifeSpan) {
-        this.lifeSpan = lifeSpan != null ? lifeSpan : DEFAULT_LIFE_SPAN;
+        this.lifeSpan = lifeSpan != null && lifeSpan.isPositive() ? lifeSpan : DEFAULT_LIFE_SPAN;
     }
 
     /** Gives the session its whole life again, from now. */
@@ -581,7 +589,7 @@ public class RemoteApplicationSupport {
 
     /** Every view goes again, whole: the client may have lost what it had, or be out of step. */
     public void updateAllViews() {
-        this.viewMap.forEach((_ignored, v) -> v.resend());
+        this.viewMap.forEach((_ignored, v) -> v.redraw());
     }
 
     /**
@@ -668,19 +676,12 @@ public class RemoteApplicationSupport {
 
     /**
      * Runs {@code body} one at a time with the application's actions ({@link CubeApplication#runAction}, which a
-     * request's events take through their guard), and under this host's lock, which the writes of the computed state
-     * respect. The application's monitor is taken first, in the order an action that alerts an error takes both.
+     * request's events take through their guard). A flush meanwhile sends what it changed so far; only the presenters'
+     * computed state waits for the turn ({@link #inTheTurnIfFree}).
      */
     private void exclusively(Runnable body) {
         host.getCubeApp()
-                .runAction(() -> {
-                    this.lock.lock();
-                    try {
-                        body.run();
-                    } finally {
-                        this.lock.unlock();
-                    }
-                });
+                .runAction(body);
     }
 
     // :: Error handling
@@ -690,12 +691,7 @@ public class RemoteApplicationSupport {
      * user's language.
      */
     public void alertUnexpectedError(Log logger, String message, Throwable e) {
-        this.lock.lock();
-        try {
-            this.browserPresenter.alertUnexpectedError(logger, message, e);
-        } finally {
-            this.lock.unlock();
-        }
+        this.browserPresenter.alertUnexpectedError(logger, message, e);
     }
 
     // :: Request processing
@@ -715,6 +711,7 @@ public class RemoteApplicationSupport {
     }
 
     private void answer(Map<String, Object> request) throws Exception {
+        this.startIfDue();
         var incomingRequestId = RemoteProtocol.requestIdOf(request.get("requestId"));
         if (incomingRequestId == null) {
             LOG.debug("Discarding request: no valid requestId");
@@ -733,11 +730,11 @@ public class RemoteApplicationSupport {
             this.processingSubmit = true;
             // The action starts once no write is under way, and from then on a write (the immediate flush, showing the
             // action's progress) leaves the computed state alone: the navigation may be halfway
-            this.lock.lock();
+            this.writeLock.lock();
             try {
                 this.dispatching = true;
             } finally {
-                this.lock.unlock();
+                this.writeLock.unlock();
             }
             try {
                 this.runDispatchPhase(request);
@@ -773,6 +770,7 @@ public class RemoteApplicationSupport {
     }
 
     private void answerCreation(Map<String, Object> request, boolean pageHadViews) {
+        this.startIfDue();
         this.creationAnswered = true;
         var requestId = RemoteProtocol.requestIdOf(request.get("requestId"));
         if (requestId != null) {
@@ -786,9 +784,10 @@ public class RemoteApplicationSupport {
     }
 
     /**
-     * The first navigation of a session being made from {@code request}: with the connection's key, what the client
-     * keeps ({@code storage}) and the address it is at — the browser's start ({@code p.path}), or else its handshake's
-     * {@code path}, or else the application's own. An address the host did not sign goes to the root.
+     * Sets up a session being made from {@code request}: the connection's key, what the client keeps ({@code storage})
+     * and the address it is at — the browser's start ({@code p.path}), or else its handshake's {@code path}, or else the
+     * application's own. It navigates there with its first answer, not while it is made: an address the host did not
+     * sign goes to the root.
      */
     public void start(Map<String, Object> request) {
         this.messageLock.lock();
@@ -814,7 +813,34 @@ public class RemoteApplicationSupport {
                 && form.get("p.path") instanceof String startPath && !startPath.isBlank()) {
             path = startPath;
         }
-        this.safeGo(path);
+        this.startPath = path;
+        this.startDue = true;
+    }
+
+    /**
+     * Runs the session's first navigation, once, before the first answer. A navigation that fails releases the session.
+     *
+     * @throws SessionNotStarted when it failed: the socket closes, and the client makes the session again
+     */
+    private void startIfDue() {
+        if (!this.startDue) {
+            return;
+        }
+        this.startDue = false;
+        var path = this.startPath;
+        this.startPath = null;
+        try {
+            this.safeGo(path);
+        } catch (RuntimeException | Error caught) {
+            if (this.host.getCubeApp() instanceof RemoteApplication app) {
+                try {
+                    app.release();
+                } catch (RuntimeException | Error releaseFailed) {
+                    caught.addSuppressed(releaseFailed);
+                }
+            }
+            throw new SessionNotStarted(caught);
+        }
     }
 
     /**
@@ -946,17 +972,25 @@ public class RemoteApplicationSupport {
         if (cubeApp != null && cubeApp.isNavigating()) {
             return false;
         }
-        if (!this.lock.tryLock()) {
-            return false;
-        }
         try {
-            if (!this.writeLock.tryLock()) {
+            if (this.messageLock.tryLock()) {
+                try {
+                    this.drainAndSend(null);
+                } finally {
+                    this.messageLock.unlock();
+                }
+            } else if (this.dispatching && this.writeLock.tryLock()) {
+                try {
+                    // the events may have ended meanwhile: then their answer, waiting for this write, takes what is left
+                    if (this.dispatching) {
+                        this.drainAndSend(null);
+                    }
+                } finally {
+                    this.writeLock.unlock();
+                }
+            } else {
+                // a handshake, the start, or an answer being written: the next flush
                 return false;
-            }
-            try {
-                this.drainAndSend(null);
-            } finally {
-                this.writeLock.unlock();
             }
         } catch (Exception e) {
             if (RemoteDispatcher.isDisconnection(e)) {
@@ -965,8 +999,6 @@ public class RemoteApplicationSupport {
             } else {
                 LOG.error("Error during background flush", e);
             }
-        } finally {
-            this.lock.unlock();
         }
         // Re-enqueue if views became dirty during flush
         if (!this.dirtyViewMap.isEmpty()) {
@@ -1153,25 +1185,16 @@ public class RemoteApplicationSupport {
     }
 
     /**
-     * The presenters' computed state (the browser's content: the root presenter's scope), in the turn
-     * ({@link #inTheTurnIfFree}), before the dirty views are taken, so that what it changes goes in the same write.
-     * Not once a request's events started: a navigation halfway has no root presenter yet, and the browser would let go
-     * of every view; the request's own write, once they are done, computes it.
+     * The presenters' computed state, and the browser's content, in the turn ({@link #inTheTurnIfFree}, which never
+     * runs it while a request's events run), before the dirty views are taken, so that what it changes goes in the
+     * same write.
      */
     private void commitComputedState() {
         var cubeApp = host.getCubeApp();
-        this.lock.lock();
-        try {
-            if (this.dispatching) {
-                return;
-            }
-            if (cubeApp != null) {
-                cubeApp.commitComputedState();
-            }
-            this.browserPresenter.commitComputedState();
-        } finally {
-            this.lock.unlock();
+        if (cubeApp != null) {
+            cubeApp.commitComputedState();
         }
+        this.browserPresenter.commitComputedState();
     }
 
     private List<RemoteViewImpl> drainDirtyViews() {
@@ -1260,11 +1283,11 @@ public class RemoteApplicationSupport {
                     // the client sent what the view cannot take: discarded, the view drawn again as it is
                     LOG.warn("Discarded an event of session {}: {}", RemoteAppSecurity.logName(this.getId()),
                             e.getMessage());
-                    view.resend();
+                    view.redraw();
                 } catch (@SuppressWarnings("java:S1181") Throwable e) {
                     // through the application, which may show it its own way
                     this.owner.alertUnexpectedError(LOG, "During the event " + rawEvent, e);
-                    view.resend();
+                    view.redraw();
                 }
             } else {
                 viewNotFound.setTrue();
@@ -1288,8 +1311,9 @@ public class RemoteApplicationSupport {
 
     /**
      * Hands each view its form data. A view that cannot take what the client sent is skipped, as a malformed event is,
-     * and so are its events; one whose presenter fails is shown as a failing event is. Either way the others are synced
-     * and the request goes on: their events run and it is answered.
+     * and so are its events; one whose presenter fails is shown as a failing event is, and its events do not run
+     * either: they would act on a form taken only in part. Either way the others are synced and the request goes on:
+     * their events run and it is answered.
      *
      * @return the views whose form data was refused
      */
@@ -1314,10 +1338,11 @@ public class RemoteApplicationSupport {
                         LOG.warn("Discarded the form data of a view of session {}: {}",
                                 RemoteAppSecurity.logName(this.getId()), e.getMessage());
                         refused.add(entry.getKey());
-                        view.resend();
+                        view.redraw();
                     } catch (@SuppressWarnings("java:S1181") Throwable e) {
                         this.owner.alertUnexpectedError(LOG, "During the form data of " + entry.getKey(), e);
-                        view.resend();
+                        refused.add(entry.getKey());
+                        view.redraw();
                     }
                 }
             }
@@ -1342,10 +1367,10 @@ public class RemoteApplicationSupport {
     // :: Response Phase
 
     /**
-     * Writes a message and sends it. Writing it takes, as given to the client, the address, the storage's changes and
-     * what each view's scope had (its patch stamp). A message that fails before it goes out therefore leaves the
-     * session as after a reconnection: every view goes again whole, with the address and the live views, and the
-     * storage's changes wait for the next message — a later change of the same key wins over them.
+     * Writes a message and sends it. Writing it takes, as given to the client, the address, the storage's changes, the
+     * file requests, the views released, the live views and the views' scopes. A message that does not go out gives
+     * back only what it took: the next one carries it, each view it took whole, and a later change of the same storage
+     * key wins over it.
      *
      * @param navigations the navigations started when the screen was checked; {@code -1} for a message without the
      *            screen. A navigation started since, or under way, keeps the message from going: it would show a screen
@@ -1360,12 +1385,16 @@ public class RemoteApplicationSupport {
 
         // not in a handshake's answer, which gives the client the key it needs to read them: they go in the next one
         var storageDelta = serverKey == null ? this.clientStorage.takeChanges() : null;
+        // nor the file requests: the client answers them only once it holds the key
+        var fileRequests = serverKey == null ? this.clientFiles.takeRequests() : null;
         var pendingAnnouncedBefore = this.pendingAnnounced;
+        var taken = new Taken(this.lastSentFragment, this.sentPublications, this.activeViewsDue, dirtyViews);
         try {
             var strWriter = new StringWriter();
             var json = new JsonExtensibleObjectOutput(new JsonWriter(strWriter));
             try {
-                this.writeResponseJson(json, requestId, serverKey, dirtyViews, storageDelta, screen, published);
+                this.writeResponseJson(json, requestId, serverKey, dirtyViews, storageDelta, fileRequests, screen,
+                        published, taken);
             } finally {
                 json.flush();
             }
@@ -1375,7 +1404,10 @@ public class RemoteApplicationSupport {
                 if (storageDelta != null) {
                     this.clientStorage.putBack(storageDelta);
                 }
-                this.resetForReconnect();
+                if (fileRequests != null) {
+                    fileRequests.putBack();
+                }
+                this.giveBack(taken);
                 this.enqueueFlush();
                 return false;
             }
@@ -1389,15 +1421,18 @@ public class RemoteApplicationSupport {
             if (storageDelta != null) {
                 this.clientStorage.putBack(storageDelta);
             }
-            this.resetForReconnect();
+            if (fileRequests != null) {
+                fileRequests.putBack();
+            }
+            this.giveBack(taken);
             throw e;
         }
         return true;
     }
 
     private void writeResponseJson(ExtensibleObjectOutput json, Long requestId, String serverKey,
-            List<RemoteViewImpl> dirtyViews, Map<String, Map<String, String>> storageDelta, boolean screen,
-            long published) {
+            List<RemoteViewImpl> dirtyViews, Map<String, Map<String, String>> storageDelta,
+            RemoteClientFiles.Requests fileRequests, boolean screen, long published, Taken taken) {
         json.beginObject();
         {
             // the request it answers; outside one, the last request run, so the client knows what came of its queue
@@ -1455,7 +1490,9 @@ public class RemoteApplicationSupport {
             }
 
             // the files the application reads, each asked once
-            this.clientFiles.writeRequests(json);
+            if (fileRequests != null) {
+                this.clientFiles.writeRequests(json, fileRequests);
+            }
 
             // Loads still on their way (the screen's Delivery calls): more is coming, then the message that says not
             if (this.deliveriesPending() > 0) {
@@ -1481,6 +1518,7 @@ public class RemoteApplicationSupport {
                     if (view.isReleased() || !written.add(view.instanceId())) {
                         continue;
                     }
+                    taken.written.add(view);
                     view.writeScope(json);
 
                     // Views born while writing (a segment or a row drawn for the first time) go in this same
@@ -1507,6 +1545,7 @@ public class RemoteApplicationSupport {
             while (screen && (releasedId = this.releasedViews.poll()) != null) {
                 released.add(releasedId);
             }
+            taken.released.addAll(released);
             if (!released.isEmpty()) {
                 json.name("releasedViews");
                 json.beginArray();
@@ -1527,5 +1566,39 @@ public class RemoteApplicationSupport {
             }
         }
         json.endObject();
+    }
+
+    /** What a message takes as given to the client while it is written ({@link #writeAndSendResponse}). */
+    private static final class Taken {
+
+        final String fragment;
+        final long publications;
+        final boolean activeViewsDue;
+        final List<RemoteViewImpl> dirtyViews;
+        final List<RemoteViewImpl> written = new java.util.ArrayList<>();
+        final List<String> released = new java.util.ArrayList<>();
+
+        Taken(String fragment, long publications, boolean activeViewsDue, List<RemoteViewImpl> dirtyViews) {
+            this.fragment = fragment;
+            this.publications = publications;
+            this.activeViewsDue = activeViewsDue;
+            this.dirtyViews = dirtyViews;
+        }
+    }
+
+    /** The message did not go out: what it took is owed again, and nothing else. */
+    private void giveBack(Taken taken) {
+        this.lastSentFragment = taken.fragment;
+        this.sentPublications = taken.publications;
+        if (taken.activeViewsDue) {
+            this.activeViewsDue = true;
+        }
+        this.releasedViews.addAll(taken.released);
+        for (var view : taken.written) {
+            view.redraw();
+        }
+        for (var view : taken.dirtyViews) {
+            view.update();
+        }
     }
 }

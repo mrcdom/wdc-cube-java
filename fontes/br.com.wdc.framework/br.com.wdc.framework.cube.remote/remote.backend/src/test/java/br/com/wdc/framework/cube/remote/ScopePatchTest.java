@@ -208,13 +208,29 @@ public class ScopePatchTest {
     }
 
     @Test
-    public void aResendWritesItWhole() {
+    public void aResendMakesTheNextWritingWhole_withoutAskingForOne() {
+        var app = new FakeApp();
+        var page = new PageScope();
+        var view = app.viewOf(page);
+        write(view);
+        app.dirty.clear();
+
+        view.resend();
+
+        assertFalse(app.dirty.contains(view));
+        var written = write(view);
+        assertFalse(written.has("~"));
+        assertTrue(written.has("title"));
+    }
+
+    @Test
+    public void aRedrawWritesItWhole() {
         var app = new FakeApp();
         var page = new PageScope();
         var view = app.viewOf(page);
         write(view);
 
-        view.resend();
+        view.redraw();
         var written = write(view);
 
         assertTrue(app.dirty.contains(view));

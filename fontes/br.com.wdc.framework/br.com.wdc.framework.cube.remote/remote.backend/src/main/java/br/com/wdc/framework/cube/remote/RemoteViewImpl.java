@@ -108,13 +108,26 @@ public class RemoteViewImpl {
 
     /** The scope changed: the client needs what changed. */
     public void update() {
-        this.app.markDirty(this);
+        if (!this.released) {
+            this.app.markDirty(this);
+        }
     }
 
-    /** The client needs the whole scope again: a reconnection, a client out of step. */
+    /**
+     * The client may have lost what it had of the scope (a new connection, a message that did not go): its next
+     * writing carries it whole.
+     */
     public void resend() {
         this.wholeDue.set(true);
-        this.app.markDirty(this);
+    }
+
+    /**
+     * The client's copy may differ from the scope (what it sent was not taken, and it shows what the user typed): the
+     * whole scope goes again, as the host has it, in the next message.
+     */
+    public void redraw() {
+        this.resend();
+        this.update();
     }
 
     /**

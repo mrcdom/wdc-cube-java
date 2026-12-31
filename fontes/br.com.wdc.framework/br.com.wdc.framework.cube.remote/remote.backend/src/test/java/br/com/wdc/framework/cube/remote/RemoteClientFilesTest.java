@@ -49,7 +49,7 @@ public class RemoteClientFilesTest {
         var out = new StringWriter();
         var json = new JsonExtensibleObjectOutput(new JsonWriter(out));
         json.beginObject();
-        files.writeRequests(json);
+        files.writeRequests(json, files.takeRequests());
         json.endObject();
         json.flush();
         assertEquals("{\"fileRequests\":[{\"request\":1,\"id\":\"f1\",\"limit\":8}]}", out.toString());
@@ -58,6 +58,33 @@ public class RemoteClientFilesTest {
         files.receive(frame(1, false, "hel"));
         files.receive(frame(1, true, "lo"));
         assertEquals("hello", new String(read.getThrows(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void aRequestWhoseMessageDidNotGo_isPutBack_forTheNextOne() {
+        var files = new RemoteClientFiles(() -> {
+        });
+        files.request(FILE, 8, false);
+
+        var taken = files.takeRequests();
+        assertFalse(files.hasRequestsDue());
+        taken.putBack();
+
+        assertTrue("asked again by the next message", files.hasRequestsDue());
+    }
+
+    @Test
+    public void aReadThatEndedMeanwhile_isNotPutBack() throws Exception {
+        var files = new RemoteClientFiles(() -> {
+        });
+        var read = files.request(FILE, 8, false);
+        var taken = files.takeRequests();
+        files.receive(frame(1, true, "hello"));
+        read.getThrows();
+
+        taken.putBack();
+
+        assertFalse(files.hasRequestsDue());
     }
 
     private static ByteBuffer frame(String header, String piece) {

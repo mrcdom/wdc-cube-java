@@ -192,6 +192,18 @@ public class RemoteApplicationRegistryTest {
     }
 
     @Test
+    public void aSecondStart_whileStarted_isRefused() {
+        var scheduler = new CountingScheduler();
+        var cleanUp = new Defer();
+        registry.init(scheduler, cleanUp);
+
+        assertThrows(IllegalStateException.class, () -> registry.init(scheduler, new Defer()));
+
+        assertEquals("only the first start's two tasks", 2, scheduler.live.size());
+        cleanUp.run();
+    }
+
+    @Test
     public void eachSessionMadeHere_isTold_once() {
         var made = new CopyOnWriteArrayList<String>();
         var registration = registry.onCreated(made::add);
@@ -218,18 +230,19 @@ public class RemoteApplicationRegistryTest {
     }
 
     @Test
-    public void aSessionThatFailsWhileMade_letsItsFailureThrough() {
+    public void aSessionThatFailsWhileMade_isReleasedOutOfTheMap_andLetsItsFailureThrough() {
+        var made = new FakeApp[1];
         var failing = new RemoteApplicationRegistry<FakeApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> {
             var app = new FakeApp(id);
-            app.registry = null;
-            // what an application does when making a session fails: it releases it, which takes it out of the registry
-            failingRegistry[0].remove(id, app);
-            throw new IllegalStateException("the session could not start");
+            app.registry = failingRegistry[0];
+            made[0] = app;
+            throw new SessionNotMade(app, new IllegalStateException("the session could not be set up"));
         });
         failingRegistry[0] = failing;
 
         var thrown = assertThrows(IllegalStateException.class, () -> failing.getOrCreate("tab-1", Map.of()));
-        assertEquals("the session could not start", thrown.getMessage());
+        assertEquals("the session could not be set up", thrown.getMessage());
+        assertEquals("released once, its removal reaching the registry", 1, made[0].releases);
         assertNull(failing.get("tab-1"));
     }
 

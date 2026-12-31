@@ -68,7 +68,7 @@ public class RemoteSessionLifecycleTest {
     /** The host's sessions, told when a user signed out as the bootstrap tells its own. */
     private static RemoteHosting<StoreApplicationImpl> hosting;
 
-    /** Runs at the end of the making of each session, before the host has it. */
+    /** Runs at the end of the making of each session, before the host has it and before its first navigation. */
     private static volatile Consumer<StoreApplicationImpl> whenMade = app -> {
     };
 
@@ -387,7 +387,7 @@ public class RemoteSessionLifecycleTest {
     }
 
     /**
-     * The making of a session fails on its connection's bootstrap (its first navigation failed): the connection is
+     * The making of a session fails on its connection's bootstrap: the connection is
      * closed with 1011, and the client, reconnecting as after any drop, makes it with its next bootstrap — what it
      * stores included.
      */
