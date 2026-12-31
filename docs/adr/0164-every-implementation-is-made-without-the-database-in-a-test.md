@@ -9,9 +9,9 @@ ADR 0163 has a constructor decide who may and read nothing, and the module's tra
 
 ## Decision
 
-- **`ImplementationChecks` (`framework-api-server`) makes every implementation a registry holds**, once with no user and once with a user who holds no role. Each may refuse (an `ApiException`) or be made. It must not touch the database, and it must not fail otherwise. `madeWithTheDatabase(registry, databaseUses)` names each one that does, with the context; `assertMadeWithoutTheDatabase` fails with them.
+- **`ImplementationChecks` (`framework-api-server`) makes every implementation a registry holds** three times: with no user, with a user who holds no role, and with a user who holds every role of the application. The last goes past each check to the end of the constructor, so a read after `requireRole` is reached too. The application gives its roles, since the framework does not know them. Each time it may refuse (an `ApiException`) or be made. It must not touch the database, and it must not fail otherwise. `madeWithTheDatabase(registry, everyRole, databaseUses)` names each one that does, with the context; `assertMadeWithoutTheDatabase` fails with them.
 - **`databaseUses` is the application's count of what reaches the database:** the transactions begun (`TransactionServiceImpl.transactionsBegun()`) and the connections statements asked for (`TransactionAwareConnectionProvider.connectionsAcquired()`, `framework-jooq`). A read outside a transaction asks for a connection, so it is counted too.
-- **The Store runs it over all its actions** (`NoTransactionForARefusalTest.noImplementation_touchesTheDatabase_whenItIsMade`).
+- **The Store runs it over all its actions** with all its roles (`Role.names(EnumSet.allOf(Role.class))`; `NoTransactionForARefusalTest.noImplementation_touchesTheDatabase_whenItIsMade`).
 
 ## Consequences
 

@@ -1,6 +1,7 @@
 package br.com.wdc.framework.api.server;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.function.LongSupplier;
@@ -11,11 +12,13 @@ import br.com.wdc.framework.domain.security.SecurityContext;
 /**
  * What a test checks of every implementation a registry holds, at once: that making it touches no database. The
  * invoker makes an implementation before it opens the call's transaction, so the constructor decides who may, reading
- * only the context, and reads nothing (ADR 0163). Each implementation is made with no user and with a user who holds no
- * role; it may refuse (an {@link ApiException}) or be made, and in both cases {@code databaseUses} must not move.
+ * only the context, and reads nothing (ADR 0163). Each implementation is made three times: with no user, with a user
+ * who holds no role, and with a user who holds every role of the application, which goes past each check to the end
+ * of the constructor. It may refuse (an {@link ApiException}) or be made, and each time {@code databaseUses} must not
+ * move.
  *
  * <pre>
- * ImplementationChecks.assertMadeWithoutTheDatabase(registry,
+ * ImplementationChecks.assertMadeWithoutTheDatabase(registry, Role.names(EnumSet.allOf(Role.class)),
  *         () -&gt; transactions.transactionsBegun() + connections.connectionsAcquired());
  * </pre>
  *
@@ -25,8 +28,9 @@ import br.com.wdc.framework.domain.security.SecurityContext;
  */
 public final class ImplementationChecks {
 
-    /** A user the application does not know, who holds no role: what an implementation for some roles refuses. */
-    private static final SecurityContext WITH_NO_ROLES = new SecurityContext() {
+    /** A user the application does not know, who holds {@code roles}. */
+    private record Holding(Set<String> roles) implements SecurityContext {
+
         @Override
         public Long userId() {
             return Long.MAX_VALUE;
@@ -34,37 +38,39 @@ public final class ImplementationChecks {
 
         @Override
         public String userName() {
-            return "a-user-with-no-roles";
+            return roles.isEmpty() ? "a-user-with-no-roles" : "a-user-with-every-role";
         }
-
-        @Override
-        public Set<String> roles() {
-            return Set.of();
-        }
-    };
+    }
 
     private ImplementationChecks() {
     }
 
     /**
      * The implementations of {@code registry} that touched the database, or failed otherwise than by refusing, when
-     * made with no user and with a user who holds no role: one line each, naming the action and the context.
+     * made with no user, with a user who holds no role and with one who holds {@code everyRole}, the application's
+     * roles: one line each, naming the action and the context.
      */
-    public static List<String> madeWithTheDatabase(ApiRegistry registry, LongSupplier databaseUses) {
+    public static List<String> madeWithTheDatabase(ApiRegistry registry, Collection<String> everyRole,
+            LongSupplier databaseUses) {
+        var withNoRoles = new Holding(Set.of());
+        var withEveryRole = new Holding(Set.copyOf(everyRole));
         var out = new ArrayList<String>();
         for (var entry : registry.registered().entrySet()) {
             var action = entry.getKey().actionName();
             var factory = entry.getValue().factory();
             check(out, action, "no user", () -> factory.apply(new ApiContext(null, "127.0.0.1")), databaseUses);
-            check(out, action, "a user with no roles", () -> factory.apply(new ApiContext(WITH_NO_ROLES, "127.0.0.1")),
+            check(out, action, "a user with no roles", () -> factory.apply(new ApiContext(withNoRoles, "127.0.0.1")),
                     databaseUses);
+            check(out, action, "a user with every role", () -> factory.apply(new ApiContext(withEveryRole,
+                    "127.0.0.1")), databaseUses);
         }
         return out;
     }
 
     /** Fails, naming each, unless no implementation of {@code registry} touches the database when it is made. */
-    public static void assertMadeWithoutTheDatabase(ApiRegistry registry, LongSupplier databaseUses) {
-        var problems = madeWithTheDatabase(registry, databaseUses);
+    public static void assertMadeWithoutTheDatabase(ApiRegistry registry, Collection<String> everyRole,
+            LongSupplier databaseUses) {
+        var problems = madeWithTheDatabase(registry, everyRole, databaseUses);
         if (!problems.isEmpty()) {
             throw new AssertionError(String.join("\n", problems));
         }

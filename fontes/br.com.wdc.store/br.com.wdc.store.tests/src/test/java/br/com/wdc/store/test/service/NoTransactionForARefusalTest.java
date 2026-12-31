@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.util.EnumSet;
 import java.util.List;
 
 import org.junit.Test;
@@ -20,6 +21,7 @@ import br.com.wdc.store.api.purchase.PurchaseCreate;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine;
 import br.com.wdc.store.domain.StoreTransactions;
+import br.com.wdc.store.domain.security.Role;
 import br.com.wdc.store.persistence.impl.StoreDSLContext;
 import br.com.wdc.store.scripts.sgbd.DBReset;
 import br.com.wdc.store.test.util.BaseBusinessTest;
@@ -29,7 +31,7 @@ import br.com.wdc.store.test.util.TestEnvironment;
  * A write refused for who asks is refused before its transaction (ADR 0158): an implementation's constructor checks
  * the roles and the user, and the invoker opens the transaction only once it is made. The Store's transactions count
  * the ones they begin, and its connections the statements; the framework's guard makes every implementation of the
- * Store with no user and with a user who holds no role, and none touches the database.
+ * Store with no user, with a user who holds no role and with one who holds every role, and none touches the database.
  */
 public class NoTransactionForARefusalTest extends BaseBusinessTest {
 
@@ -45,6 +47,7 @@ public class NoTransactionForARefusalTest extends BaseBusinessTest {
                 .connectionProvider();
 
         ImplementationChecks.assertMadeWithoutTheDatabase(StoreApiImpls.REGISTRY.get(),
+                Role.names(EnumSet.allOf(Role.class)),
                 () -> transactions.transactionsBegun() + connections.connectionsAcquired());
     }
 

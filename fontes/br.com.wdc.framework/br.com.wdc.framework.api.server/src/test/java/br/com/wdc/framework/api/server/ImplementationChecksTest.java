@@ -15,10 +15,12 @@ import br.com.wdc.framework.api.server.sample.ItemDelete;
 import br.com.wdc.framework.api.server.sample.ItemQuery;
 
 /**
- * The guard over every implementation of a registry: made with no user and with a user who holds no role, none touches
- * the database; refusing is allowed, failing otherwise is not.
+ * The guard over every implementation of a registry: made with no user, with a user who holds no role and with one who
+ * holds every role, none touches the database; refusing is allowed, failing otherwise is not.
  */
 public class ImplementationChecksTest {
+
+    private static final Set<String> ROLES = Set.of("ADMIN", "CUSTOMER");
 
     private final AtomicLong uses = new AtomicLong();
 
@@ -35,8 +37,8 @@ public class ImplementationChecksTest {
                 })
                 .register(ItemQuery.CONTRACT, context -> action -> null);
 
-        assertEquals(List.of(), ImplementationChecks.madeWithTheDatabase(registry, uses::get));
-        ImplementationChecks.assertMadeWithoutTheDatabase(registry, uses::get);
+        assertEquals(List.of(), ImplementationChecks.madeWithTheDatabase(registry, ROLES, uses::get));
+        ImplementationChecks.assertMadeWithoutTheDatabase(registry, ROLES, uses::get);
     }
 
     @Test
@@ -47,15 +49,30 @@ public class ImplementationChecksTest {
                     return action -> null;
                 });
 
-        var problems = ImplementationChecks.madeWithTheDatabase(registry, uses::get);
+        var problems = ImplementationChecks.madeWithTheDatabase(registry, ROLES, uses::get);
 
-        assertEquals(2, problems.size());
+        assertEquals(3, problems.size());
         assertTrue(problems.get(0), problems.get(0).endsWith(", made with no user, touched the database: a constructor "
                 + "reads only its context, and the reads are run's"));
         assertTrue(problems.get(1), problems.get(1).contains(", made with a user with no roles, touched the database"));
         var failure = assertThrows(AssertionError.class,
-                () -> ImplementationChecks.assertMadeWithoutTheDatabase(registry, uses::get));
+                () -> ImplementationChecks.assertMadeWithoutTheDatabase(registry, ROLES, uses::get));
         assertEquals(String.join("\n", problems), failure.getMessage());
+    }
+
+    @Test
+    public void aReadPastTheRoleCheck_isReached_byTheUserWithEveryRole() {
+        var registry = registry()
+                .register(ItemCreate.CONTRACT, context -> {
+                    context.requireRole(Set.of("ADMIN"));
+                    uses.incrementAndGet(); // a read past the check
+                    return action -> 1L;
+                });
+
+        var problems = ImplementationChecks.madeWithTheDatabase(registry, ROLES, uses::get);
+
+        assertEquals(1, problems.size());
+        assertTrue(problems.get(0), problems.get(0).contains(", made with a user with every role, touched the database"));
     }
 
     @Test
@@ -65,9 +82,9 @@ public class ImplementationChecksTest {
                     throw new IllegalStateException("no shelf");
                 });
 
-        var problems = ImplementationChecks.madeWithTheDatabase(registry, uses::get);
+        var problems = ImplementationChecks.madeWithTheDatabase(registry, ROLES, uses::get);
 
-        assertEquals(2, problems.size());
+        assertEquals(3, problems.size());
         assertTrue(problems.get(0), problems.get(0).endsWith(", made with no user, failed: "
                 + "java.lang.IllegalStateException: no shelf"));
     }
