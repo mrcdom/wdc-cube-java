@@ -1,7 +1,8 @@
-# WDC Store - Application Configuration (the example)
-# The backend reads <work directory>/config/application.toml, which git ignores: work/bin/start-server.sh makes it from
-# this example when it is missing. Change your copy, never this file; secrets go in application.local.toml.
-# The example holds no secret and turns no development setting on. The hosts (backend, Vaadin, SWT) take the work directory from
+# WDC Store - Application Configuration (the reference)
+# Every key, with its default and what it does. The backend reads <work directory>/config/application.toml, which is
+# versioned and holds no secret, then config/application.local.toml over it, which git ignores: secrets, what belongs to
+# one machine and the development settings go there. This file is read by no host.
+# The reference holds no secret and turns no development setting on. The hosts (backend, Vaadin, SWT) take the work directory from
 # --workdir=<folder> or STORE_WORKDIR; work/bin/start-server.sh passes the repository's work/ folder.
 # Its subfolders: config/, data/, log/, tmp/ and deployment/.
 

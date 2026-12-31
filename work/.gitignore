@@ -10,9 +10,8 @@ deployment/*
 # Track config files
 !config/
 
-# The configuration in use, made from config/application.example.toml, and the local overrides with secrets
-# (passwords, tokens) — never commit
-config/application.toml
+# The local overrides, with the secrets (passwords, tokens) and what belongs to one machine — never commit;
+# config/application.toml and config/application.example.toml are versioned and hold none
 config/application.local.toml
 config/jwt.secret
 config/jwt.secret.*.tmp

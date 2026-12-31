@@ -1,7 +1,7 @@
 # 0069. What the platform shapes, and what is kept on purpose
 
 - **Date:** 2026-12-23
-- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) and [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md)); its point on `@FormField` is superseded by [0126](0126-a-form-field-is-one-declaration-of-the-scope.md): what the user types is a `FieldProp`; its points on the API and the image cache by [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md); its point on a message that cannot go by [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md); its point on a refused `setSilently` by [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md): an `IllegalArgumentException`
+- **Status:** Accepted (amended by [0075](0075-a-released-presenter-runs-and-asks-nothing-and-a-scope-declares-its-rows.md) [0084](0084-a-presenters-slot-is-required-and-the-core-holds-at-its-edges.md) and [0165](0165-the-configuration-is-versioned-and-the-secrets-are-local.md)); its point on `@FormField` is superseded by [0126](0126-a-form-field-is-one-declaration-of-the-scope.md): what the user types is a `FieldProp`; its points on the API and the image cache by [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md); its point on a message that cannot go by [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md); its point on a refused `setSilently` by [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md): an `IllegalArgumentException`
 
 ## Context
 
@@ -30,7 +30,7 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **Waiting for the user** is `app.await(answer)`: an action ends, and the answer runs as an action of its own; nothing blocks for it.
 - **A scope finds its presenter** through the field the presenter's constructor sets on it (`Scope.presenter()`), once; the props are classes of their own (`Prop`, `ScopesProp`, `ErrorProp`), where a sealed hierarchy would say the same.
 - **Overloads instead of default arguments**: a method that takes a value or not has two forms (`delivery(done)`, `delivery(done, failed)`).
-- **The configuration** is `application.toml`, with `application.local.toml` beside it for the machine's own overrides; the backend's is not versioned, but made from `application.example.toml`, which holds no secret and turns no development setting on.
+- **The configuration** is `application.toml`, with `application.local.toml` beside it for the machine's own overrides; the backend's is versioned and holds no secret, which go in `application.local.toml` with the development settings, and `application.example.toml` lists every key (0165).
 - **The columns of `EN_USER_SESSION`** are in the order the table grew in.
 - **Technologies.** The views are per technology: React, Flutter, TeaVM, Codename One, SWT and Vaadin here.
 

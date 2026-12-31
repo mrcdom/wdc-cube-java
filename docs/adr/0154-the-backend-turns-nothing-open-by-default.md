@@ -1,7 +1,7 @@
 # 0154. The backend turns nothing open by default
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md); amended by [0160](0160-the-jwt-secret-rule-is-the-sign-ins.md)
+- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md); amended by [0160](0160-the-jwt-secret-rule-is-the-sign-ins.md) and [0165](0165-the-configuration-is-versioned-and-the-secrets-are-local.md)
 
 ## Context
 

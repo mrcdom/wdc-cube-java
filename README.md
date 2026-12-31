@@ -268,8 +268,7 @@ The deploy script supports the targets: `ios`, `ios-sim`, `ipad-sim`, `android`,
 # The example configuration points to H2 in TCP mode: start the H2 server first
 ./work/bin/start-h2-server.sh
 
-# Via script (runs from work/, builds the JAR if it is missing, and makes work/config/application.toml from
-# work/config/application.example.toml the first time)
+# Via script (runs from work/ and builds the JAR if it is missing)
 ./work/bin/start-server.sh [port]
 
 # Or directly, with the work directory (--workdir= or STORE_WORKDIR; there is no default)
@@ -279,7 +278,7 @@ java -jar fontes/br.com.wdc.cube.backend/target/br.com.wdc.cube.backend-1.0.0.ja
 - **Application:** http://localhost:8080
 - **Health checks:** http://localhost:8080/health/live and http://localhost:8080/health/ready (see [Operations](#operations))
 - **Default port:** 8080 (configurable via `work/config/application.toml`, a CLI argument or the `SERVER_PORT` variable)
-- **Configuration:** `work/config/application.toml` is yours and git ignores it; the versioned `application.example.toml` holds no secret and turns no development setting on. The watch scripts' live reload and the database reset need `[server] devMode = true` in your copy.
+- **Configuration:** `work/config/application.toml` is versioned and holds no secret; `work/config/application.local.toml`, read over it and ignored by git, holds the secrets, what belongs to your machine and the development settings, and `application.example.toml` lists every key. The watch scripts' live reload and the database reset need `[server] devMode = true` in `application.local.toml`.
 
 ### Flutter Version (Mobile / Desktop / Web)
 

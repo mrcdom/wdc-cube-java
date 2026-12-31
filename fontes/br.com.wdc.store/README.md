@@ -30,8 +30,7 @@ cd wdc-cube-java
 export JAVA_HOME=<path-to-jdk-25>  # e.g.: /Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
 (cd fontes && mvn clean package -DskipTests)
 
-# 3. Start H2 in TCP mode (the database of work/config/application.example.toml, which start-server.sh copies to
-#    work/config/application.toml the first time)
+# 3. Start H2 in TCP mode (the database of work/config/application.toml)
 ./work/bin/start-h2-server.sh
 
 # 4. Run the backend, from work/ (in another terminal)

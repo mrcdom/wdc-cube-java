@@ -247,7 +247,7 @@ java -jar fontes/br.com.wdc.cube.backend/target/br.com.wdc.cube.backend-1.0.0.ja
 
 ### Configuration
 
-File `work/config/application.toml` (made from `application.example.toml` by `work/bin/start-server.sh`; git ignores it):
+File `work/config/application.toml` (versioned; the secrets and the development settings go in `application.local.toml`, read over it):
 
 ```toml
 [database]
