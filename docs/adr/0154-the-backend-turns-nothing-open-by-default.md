@@ -1,7 +1,7 @@
 # 0154. The backend turns nothing open by default
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md)
+- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md); amended by [0160](0160-the-jwt-secret-rule-is-the-sign-ins.md)
 
 ## Context
 
@@ -14,7 +14,7 @@
 
 - **The web cache fetches only from its hosts.** It takes `[server] webCache.hosts`. The default is the hosts the Store's pages load from: `cdn.jsdelivr.net`, `fonts.googleapis.com`, `fonts.gstatic.com` and `jspm.dev`. Any other host is `404`, and so is a path with a `.` or `..` segment, plain or percent-encoded; neither fetches anything. A redirect is followed by the cache itself, only to a listed host over https, at most 5 times. The cache stays in both modes, since the pages load their scripts through it.
 - **The versioned configuration is an example.** `work/config/application.example.toml` is in git, holds no secret and turns no development setting on. `work/config/application.toml` is ignored. `work/bin/start-server.sh` makes it from the example when it is missing, and says so. `application.local.toml` still goes on top. Development mode, CORS for every origin and a session TTL of 0 are each a line of one's own copy.
-- **The rule of the JWT secret is the server's.** `JwtSecretRule` lives in `persistence.impl`: at least 32 bytes, and none of the texts this repository's configurations show. `StoreRepositoryBootstrap.authSettings` applies it, so every host that makes its sign-in gets it: the backend, Vaadin and SWT. In this port three hosts make a sign-in, so the rule sits where all three compose it, not in one host's module.
+- **The rule of the JWT secret is the server's.** `JwtSecretRule`: at least 32 bytes, and none of the texts this repository's configurations show. Every host that makes its sign-in gets it: the backend, Vaadin and SWT. It is in `framework-auth`, applied by `AuthSettings` (ADR 0160).
 - **The folders are `tmp` and `deployment`.** `StoreConfig.getTmpDir()` and `getDeploymentDir()` give them. The web clients build into `work/deployment/<name>`.
 
 ## Consequences

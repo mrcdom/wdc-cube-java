@@ -137,11 +137,11 @@ public class StoreRepositoryBootstrap {
 
     /**
      * What sign-in and sessions run on: the store's users and module, the host's scheduler, its meters, and how long a
-     * refresh token renews ({@code [security] refreshTokenTtlDays}); a secret that breaks {@link JwtSecretRule} is
-     * refused.
+     * refresh token renews ({@code [security] refreshTokenTtlDays}); a secret that breaks the framework's
+     * {@code JwtSecretRule} is refused, by the settings themselves.
      */
     public static AuthSettings authSettings(String jwtSecret, ScheduledExecutor scheduler) {
-        return new AuthSettings(new StoreAuthUsers(), JwtSecretRule.require(jwtSecret), StoreDSLContext::current,
+        return new AuthSettings(new StoreAuthUsers(), jwtSecret, StoreDSLContext::current,
                 scheduler)
                 .withRefreshTokenTtl(Duration.ofDays(StoreConfig.getRefreshTokenTtlDays()))
                 .withMeters(new StoreSecurityMeters());

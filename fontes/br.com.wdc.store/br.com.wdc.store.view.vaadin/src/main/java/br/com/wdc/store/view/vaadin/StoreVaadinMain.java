@@ -26,7 +26,7 @@ import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.LocalDataSource;
-import br.com.wdc.store.persistence.impl.JwtSecretRule;
+import br.com.wdc.framework.auth.JwtSecretRule;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 

@@ -1,4 +1,4 @@
-package br.com.wdc.store.test.security;
+package br.com.wdc.framework.auth;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
@@ -6,10 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import br.com.wdc.store.persistence.impl.JwtSecretRule;
-import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
-
-/** A JWT secret is at least 32 bytes and none of the public texts, and the sign-in of every host refuses another. */
+/** A JWT secret is at least 32 bytes and none of the public texts, and the sign-in's settings refuse another. */
 public class JwtSecretRuleTest {
 
     @Test
@@ -28,7 +25,19 @@ public class JwtSecretRuleTest {
     }
 
     @Test
+    public void anApplicationsOwnExample_isRefusedToo() {
+        var own = "petshop-example-secret-0123456789abcdef";
+        assertEquals(own, JwtSecretRule.require(own));
+        var failure = assertThrows(IllegalStateException.class, () -> JwtSecretRule.require(" " + own, own));
+        assertTrue(failure.getMessage(), failure.getMessage()
+                .contains("the example's"));
+    }
+
+    @Test
     public void theSignInSettings_refuseAWeakSecret() {
-        assertThrows(IllegalStateException.class, () -> StoreRepositoryBootstrap.authSettings("short", null));
+        AuthUsers users = null;
+        assertThrows(IllegalStateException.class, () -> new AuthSettings(users, "short", () -> null, null));
+        assertThrows(IllegalStateException.class,
+                () -> new AuthSettings(users, "a-long-random-secret", () -> null, null));
     }
 }

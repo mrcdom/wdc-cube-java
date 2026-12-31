@@ -69,7 +69,7 @@ public class SessionOpenedThenFailedTest {
                 return JDOE;
             }
         };
-        var service = new AuthenticationServiceImpl(new AuthSettings(users, "a-secret-for-the-test", () -> dsl,
+        var service = new AuthenticationServiceImpl(new AuthSettings(users, "a-secret-for-the-test-of-32-bytes-or-more", () -> dsl,
                 new EvictionScheduleTest.RecordingScheduler()));
         var token = new PersistentLogins(() -> dsl, AuthTables.DEFAULT).create(7, "s-1");
 

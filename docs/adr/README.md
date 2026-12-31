@@ -165,5 +165,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0157](0157-bytes-bound-as-bytes-a-moment-as-its-column-declares-and-only-the-tested-databases.md) | Bytes bound as bytes, a moment as its column declares, and only the tested databases | Accepted |
 | [0158](0158-the-store-decides-in-the-constructor-and-shows-the-clients-day.md) | The Store decides who may in the constructor, shows the client's day, and writes one price | Accepted |
 | [0159](0159-a-sign-in-that-comes-after-the-release-keeps-nothing.md) | A sign-in that comes after the release keeps nothing, and ends its persistent sign-in | Accepted |
+| [0160](0160-the-jwt-secret-rule-is-the-sign-ins.md) | The JWT secret's rule is the sign-in's, in the framework | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
