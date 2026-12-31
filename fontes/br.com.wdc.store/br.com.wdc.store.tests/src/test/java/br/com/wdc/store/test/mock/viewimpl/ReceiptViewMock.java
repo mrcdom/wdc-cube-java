@@ -1,6 +1,5 @@
 package br.com.wdc.store.test.mock.viewimpl;
 
-import java.util.Date;
 
 import org.junit.Assert;
 
@@ -34,7 +33,7 @@ public class ReceiptViewMock extends AbstractViewMock<ReceiptScope> {
         System.out.println("------------------------------------------------------------");
         System.out.println("WDC Store - THE RIGHT WAY TO SHOP ONLINE");
         System.out.println("Purchase receipt");
-        System.out.println("Date: " + new Date(this.scope.receipt.get().date));
+        System.out.println("Date: " + this.scope.receipt.get().date);
         System.out.println("------------------------------------------------------------");
         for (final ReceiptItem item : this.scope.receipt.get().items) {
             System.out.print(item.description);

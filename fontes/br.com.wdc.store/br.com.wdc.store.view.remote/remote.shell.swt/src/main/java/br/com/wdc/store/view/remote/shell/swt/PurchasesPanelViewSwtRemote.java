@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 
@@ -62,7 +63,7 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 			for (var raw : rawList) {
 				var p = new PurchaseInfo();
 				p.id = raw.id();
-				p.date = raw.date();
+				p.date = raw.date() != null ? LocalDate.parse(raw.date()) : null;
 				p.total = raw.total();
 				var itemNames = raw.items();
 				p.items = itemNames != null ? itemNames : Collections.emptyList();

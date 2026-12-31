@@ -358,13 +358,20 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
                 .page());
     }
 
+    /** The client told another time zone: the days of the purchases are made in it, so the page is read again. */
+    public void timeZoneChanged() {
+        this.loadPurchases();
+    }
+
     private void showPurchases(PurchasePage result) {
         var panel = this.purchasesPanel;
+        var zone = this.app.clock()
+                .getZone();
         panel.page.set(result.page());
         panel.totalCount.set((int) Math.min(result.totalItems(), Integer.MAX_VALUE));
         panel.purchases.set(result.items()
                 .stream()
-                .map(PurchaseInfo::of)
+                .map(purchase -> PurchaseInfo.of(purchase, zone))
                 .toList());
     }
 

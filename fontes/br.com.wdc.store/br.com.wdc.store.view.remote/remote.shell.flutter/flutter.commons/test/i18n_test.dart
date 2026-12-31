@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_commons/flutter_commons.dart';
 import 'package:flutter_commons/src/generated/messages.dart' as messages;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_commons/src/generated/contract/wire.dart' show IsoDate;
 
 void main() {
   tearDown(() => StoreI18n.init('en-US'));
@@ -20,19 +21,19 @@ void main() {
     final evening = DateTime(2026, 3, 7, 21, 30).millisecondsSinceEpoch;
 
     await StoreI18n.init('en-US');
-    expect(formatDate(morning), '03/07/2026');
+    expect(formatDate(IsoDate.of('2026-03-07')), '03/07/2026');
     expect(formatDateTime(morning), '03/07/2026 9:05 AM');
     expect(formatDateTime(evening), '03/07/2026 9:30 PM');
-    expect(formatDate(0), 'Date unavailable');
+    expect(formatDate(null), 'Date unavailable');
     expect(formatCurrency(1234.5), r'$1,234.50');
     // to the cent, half up, as every view rounds it
     expect(formatCurrency(0.125), r'$0.13');
     expect(formatCurrency(1234.567), r'$1,234.57');
 
     await StoreI18n.init('pt-BR');
-    expect(formatDate(morning), '07/03/2026');
+    expect(formatDate(IsoDate.of('2026-03-07')), '07/03/2026');
     expect(formatDateTime(evening), '07/03/2026 21:30');
-    expect(formatDate(0), StoreI18n.text(MessageKeys.formatDateUnavailable));
+    expect(formatDate(null), StoreI18n.text(MessageKeys.formatDateUnavailable));
     expect(formatCurrency(1234.5), r'$1,234.50');
   });
 

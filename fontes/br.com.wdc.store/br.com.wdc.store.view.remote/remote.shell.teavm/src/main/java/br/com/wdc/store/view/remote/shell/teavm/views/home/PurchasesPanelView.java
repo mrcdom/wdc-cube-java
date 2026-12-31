@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.home;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,7 +66,7 @@ public class PurchasesPanelView extends AbstractRemoteView {
     private static PurchaseInfo purchaseInfo(PurchaseInfoContract wire) {
         var info = new PurchaseInfo();
         info.id = wire.id();
-        info.date = wire.date();
+        info.date = wire.date() != null ? LocalDate.parse(wire.date()) : null;
         info.total = wire.total();
         var items = wire.items();
         info.items = items != null ? items : List.of();

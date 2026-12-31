@@ -90,11 +90,7 @@ public class ReceiptSharedView extends SharedVDomView {
 
         if (scope.receipt.get() != null) {
             items = scope.receipt.get().items != null ? scope.receipt.get().items : Collections.emptyList();
-            if (scope.receipt.get().date != null && scope.receipt.get().date > 0) {
-                dateText = DateUtils.formatDateTime(scope.receipt.get().date);
-            } else {
-                dateText = I18n.text(StoreMessages.FORMAT_DATE_UNAVAILABLE);
-            }
+            dateText = DateUtils.formatDate(scope.receipt.get().date);
             var total = scope.receipt.get().total != null ? scope.receipt.get().total : 0.0;
             totalText = I18n.price(total);
         }

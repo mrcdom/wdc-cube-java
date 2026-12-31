@@ -1,6 +1,9 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt.structs;
 
 import java.io.Serializable;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -15,18 +18,24 @@ public class ReceiptForm implements Serializable {
 
     /** The purchase this receipt is of. */
     public Long purchaseId;
-    public Long date;
+    /** The day it was bought, in the client's time zone; {@code null} when the server told none. */
+    public LocalDate date;
     public List<ReceiptItem> items;
     public Double total;
 
-    public static ReceiptForm of(Receipt src) {
+    /** The receipt as the screen shows it, its day in {@code zone}, the client's. */
+    public static ReceiptForm of(Receipt src, ZoneId zone) {
         if (src == null) {
             return null;
         }
 
         var tgt = new ReceiptForm();
         tgt.purchaseId = src.purchaseId();
-        tgt.date = src.purchasedAt();
+        tgt.date = src.purchasedAt() != null
+                ? Instant.ofEpochMilli(src.purchasedAt())
+                        .atZone(zone)
+                        .toLocalDate()
+                : null;
         tgt.items = new ArrayList<>();
         for (var line : Optional.ofNullable(src.lines()).orElse(List.of())) {
             tgt.items.add(ReceiptItem.of(line));

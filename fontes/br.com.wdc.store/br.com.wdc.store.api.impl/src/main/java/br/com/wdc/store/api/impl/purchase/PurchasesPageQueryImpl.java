@@ -25,18 +25,19 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
 /** A signed-in user sees their own purchases, and no one else's. */
 public final class PurchasesPageQueryImpl implements ApiCall<PurchasesPageQuery, PurchasePage> {
 
-    private final ApiContext context;
+    /** The session's user, whatever the request says: the call is theirs. */
+    private final long userId;
 
     private final PurchaseRepository purchases;
 
     public PurchasesPageQueryImpl(ApiContext context) {
-        this.context = context;
+        this.userId = context.requireUser()
+                .userId();
         this.purchases = PurchaseRepository.BEAN.get();
     }
 
     @Override
     public PurchasePage run(PurchasesPageQuery action) {
-        var userId = this.context.requireUser().userId();
         var page = action.page() == null ? 1 : action.page();
         var pageSize = action.pageSize() == null ? 10 : action.pageSize();
         if (page < 1 || pageSize < 1 || pageSize > RowCap.MAX_ROWS) {
@@ -44,7 +45,7 @@ public final class PurchasesPageQueryImpl implements ApiCall<PurchasesPageQuery,
                     Map.of());
         }
         var result = this.purchases.fetchPage(new PurchaseCriteria()
-                .withUserId(userId)
+                .withUserId(this.userId)
                 .withProjection(projection())
                 .withOrderBy(OrderBy.MOST_RECENT_PURCHASE_FIRST), page - 1, pageSize); // the repository counts from 0
         var items = result.items()

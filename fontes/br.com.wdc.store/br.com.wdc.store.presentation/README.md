@@ -251,8 +251,8 @@ try {
 | `Subject` | `open/login/structs/` | id, nickName |
 | `ProductInfo` | `restricted/products/structs/` | id, image, name, description, price |
 | `CartItem` | `restricted/cart/structs/` | id, image, name, price, quantity |
-| `PurchaseInfo` | `restricted/home/structs/` | id, date, total, items (names) |
-| `ReceiptForm` | `restricted/receipt/structs/` | date, total, items |
+| `PurchaseInfo` | `restricted/home/structs/` | id, date (the day, in the client's time zone), total, items (names) |
+| `ReceiptForm` | `restricted/receipt/structs/` | date (the day, in the client's time zone), total, items |
 | `ReceiptItem` | `restricted/receipt/structs/` | id, description, value, quantity |
 
 ### Constants

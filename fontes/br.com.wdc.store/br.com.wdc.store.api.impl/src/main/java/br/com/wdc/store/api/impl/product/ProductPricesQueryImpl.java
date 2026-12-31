@@ -40,7 +40,7 @@ public final class ProductPricesQueryImpl implements ApiCall<ProductPricesQuery,
     }
 
     /** What the products cost now; one that does not exist is left out. */
-    public static List<ProductPrice> pricesOf(java.util.Collection<Long> ids) {
+    private static List<ProductPrice> pricesOf(java.util.Collection<Long> ids) {
         var prices = new ArrayList<ProductPrice>();
         if (ids.isEmpty()) {
             return prices;

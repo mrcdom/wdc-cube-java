@@ -1,58 +1,22 @@
 package br.com.wdc.store.view.teavm.commons;
 
-import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-
-import org.teavm.jso.JSBody;
 
 import br.com.wdc.store.i18n.StoreMessages;
 
-/**
- * Date formatting in the browser's time zone, with the patterns of the user's language ({@code format.date},
- * {@code format.dateTime} of the catalog).
- */
+/** Date formatting with the patterns of the user's language ({@code format.date}, {@code format.dateTime} of the catalog). */
 public final class DateUtils {
-
-    private static ZoneId browserZone;
 
     private DateUtils() {
     }
 
-    @JSBody(params = {}, script = "try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch(e) { return ''; }")
-    private static native String getBrowserTimeZone();
-
-    private static ZoneId getZone() {
-        if (browserZone == null) {
-            var tz = getBrowserTimeZone();
-            if (tz != null && !tz.isEmpty()) {
-                try {
-                    browserZone = ZoneId.of(tz);
-                } catch (Exception e) {
-                    browserZone = ZoneOffset.UTC;
-                }
-            } else {
-                browserZone = ZoneOffset.UTC;
-            }
+    /** A day, as the presentation made it in the client's time zone, with {@code format.date}; none is "unavailable". */
+    public static String formatDate(LocalDate day) {
+        if (day == null) {
+            return I18n.text(StoreMessages.FORMAT_DATE_UNAVAILABLE);
         }
-        return browserZone;
-    }
-
-    /** Epoch millis as date and time ({@code format.dateTime}) in the browser's time zone. */
-    public static String formatDateTime(long millis) {
-        return format(I18n.text(StoreMessages.FORMAT_DATE_TIME), toLocal(millis));
-    }
-
-    /** Epoch millis as a date ({@code format.date}) in the browser's time zone. */
-    public static String formatDate(long millis) {
-        return format(I18n.text(StoreMessages.FORMAT_DATE), toLocal(millis));
-    }
-
-    private static LocalDateTime toLocal(long millis) {
-        return Instant.ofEpochMilli(millis)
-                .atZone(getZone())
-                .toLocalDateTime();
+        return format(I18n.text(StoreMessages.FORMAT_DATE), day.atStartOfDay());
     }
 
     /**

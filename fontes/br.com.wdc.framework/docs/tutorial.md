@@ -402,8 +402,8 @@ public final class ProductQueryImpl implements ApiCall<ProductQuery, ProductItem
 ```
 
 `ApiContext` gives the user (`requireUser()`, `requireRole(roles)`), the client's address, `language()`, `zone()`,
-`today()`, and `header(name, value)` for a header of the answer. Authorization lives here: an action for some roles
-starts with `context.requireRole(...)`. The constructor runs before the call's transaction opens, so it only keeps what
+`today()`, and `header(name, value)` for a header of the answer. Authorization lives here: the constructor of an action for some
+roles starts with `context.requireRole(...)`, and one that acts for its user keeps `context.requireUser().userId()`. The constructor runs before the call's transaction opens, so it only keeps what
 it makes of the context and reads nothing. What every call shares goes in the factory it is registered with:
 `context -> new XxxImpl(shared, context)`.
 

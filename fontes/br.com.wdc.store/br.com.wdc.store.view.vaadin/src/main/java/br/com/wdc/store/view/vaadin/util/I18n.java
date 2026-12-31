@@ -2,6 +2,7 @@ package br.com.wdc.store.view.vaadin.util;
 
 import java.text.NumberFormat;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -50,9 +51,12 @@ public final class I18n {
         return message != null ? message.in(this.language) : "";
     }
 
-    /** The date of {@code millis} (epoch milliseconds, in the server's zone) with the {@code format.date} pattern. */
-    public String date(long millis) {
-        return this.dateFormat.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()));
+    /**
+     * A day, as the presentation made it in the client's time zone, with the {@code format.date} pattern; none is
+     * "unavailable".
+     */
+    public String date(LocalDate day) {
+        return day != null ? this.dateFormat.format(day) : this.text(StoreMessages.FORMAT_DATE_UNAVAILABLE);
     }
 
     /** The date and time of {@code millis} with the {@code format.dateTime} pattern. */

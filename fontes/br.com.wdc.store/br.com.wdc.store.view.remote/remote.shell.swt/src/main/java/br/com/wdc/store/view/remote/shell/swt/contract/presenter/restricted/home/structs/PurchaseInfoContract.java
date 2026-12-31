@@ -30,9 +30,8 @@ public final class PurchaseInfoContract {
         return value != null ? value : 0L;
     }
 
-    public long date() {
-        Long value = ViewContract.Wire.longValue(json.get("date"));
-        return value != null ? value : 0L;
+    public String date() {
+        return ViewContract.Wire.string(json.get("date"));
     }
 
     public double total() {

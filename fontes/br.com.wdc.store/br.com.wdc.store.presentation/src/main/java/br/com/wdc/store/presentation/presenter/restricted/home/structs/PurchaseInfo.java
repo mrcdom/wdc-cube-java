@@ -1,6 +1,9 @@
 package br.com.wdc.store.presentation.presenter.restricted.home.structs;
 
 import java.io.Serializable;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -14,18 +17,24 @@ public class PurchaseInfo implements Serializable {
     private static final long serialVersionUID = 5212741192677222435L;
 
     public long id;
-    public long date;
+    /** The day it was bought, in the client's time zone; {@code null} when the server told none. */
+    public LocalDate date;
     public double total;
     public List<String> items;
 
-    public static PurchaseInfo of(PurchaseSummary src) {
+    /** The purchase as the Home shows it, its day in {@code zone}, the client's. */
+    public static PurchaseInfo of(PurchaseSummary src, ZoneId zone) {
         if (src == null) {
             return null;
         }
 
         var tgt = new PurchaseInfo();
         tgt.id = Optional.ofNullable(src.id()).orElse(-1L);
-        tgt.date = Optional.ofNullable(src.purchasedAt()).orElse(0L);
+        tgt.date = src.purchasedAt() != null
+                ? Instant.ofEpochMilli(src.purchasedAt())
+                        .atZone(zone)
+                        .toLocalDate()
+                : null;
         tgt.total = Optional.ofNullable(src.total()).orElse(0.0);
         tgt.items = new ArrayList<>(Optional.ofNullable(src.productNames()).orElse(List.of()));
         return tgt;
@@ -41,7 +50,7 @@ public class PurchaseInfo implements Serializable {
             return false;
         }
         return id == other.id
-                && date == other.date
+                && Objects.equals(date, other.date)
                 && Double.compare(total, other.total) == 0
                 && Objects.equals(items, other.items);
     }

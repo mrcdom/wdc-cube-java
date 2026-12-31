@@ -406,18 +406,15 @@ Each action has one implementation in the server-only module (`br.com.wdc.store.
 ```java
 public final class ProductPriceUpdateImpl implements ApiCall<ProductPriceUpdate, ProductItem> {
 
-    private final ApiContext context;
-
     private final ProductRepository products;
 
     public ProductPriceUpdateImpl(ApiContext context) {
-        this.context = context;
+        context.requireRole(ProductPriceUpdate.ROLES);   // who may: before the transaction opens
         this.products = ProductRepository.BEAN.get();
     }
 
     @Override
     public ProductItem run(ProductPriceUpdate action) {
-        this.context.requireRole(ProductPriceUpdate.ROLES);
         if (!isValid(action.price())) {
             throw new ApiException(ProductStructs.Error.INVALID_PRICE);
         }
@@ -460,8 +457,8 @@ The language and the zone are the client's input. Use them for what the action s
 Authorization lives in the implementation, for its one use ([security-guide.md](security-guide.md#3-authorizing-your-actions)):
 
 - Take the user from the context, never from the request. A purchase is the session user's, whatever the request says.
-- Look up a row by its id **and** its owner, so another user's row is simply not found (`ReceiptQueryImpl` filters by `withUserId(context.requireUser().userId())`).
-- An action for some roles declares them on the action, `public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER")`, and its implementation starts with `context.requireRole(Xxx.ROLES)` ([ADR 0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md)). The check comes first, so a user who may not learns nothing about the data either. The contract lists `Api.Error.FORBIDDEN`.
+- Look up a row by its id **and** its owner, so another user's row is simply not found (`ReceiptQueryImpl` keeps `context.requireUser().userId()` in a field, made in its constructor, and filters by `withUserId(this.userId)`).
+- An action for some roles declares them on the action, `public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER")`, and its implementation's constructor starts with `context.requireRole(Xxx.ROLES)` ([ADR 0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md)). The check comes first, so a user who may not learns nothing about the data either. The contract lists `Api.Error.FORBIDDEN`.
 - A screen reads the same `ROLES` to offer only what the user may do (`subject.holdsAny(ProductPriceUpdate.ROLES)`). That decides nothing: the server checks again.
 
 ### Reaching the data
@@ -717,7 +714,6 @@ public final class ProductImageUpdate
 `context.progress(action)` gives a `ProgressSink<P>`: `report(value)`, and `wanted()`, which turns `false` once the caller no longer wants the answer.
 
 ```java
-this.context.requireRole(ProductImageUpdate.ROLES);
 var progress = this.context.progress(action);
 progress.report(ProductImageUpdate.Step.CHECKING);
 if (!isValid(action.image())) {

@@ -1,6 +1,5 @@
 package br.com.wdc.store.test.mock.viewimpl;
 
-import java.util.Date;
 
 import org.junit.Assert;
 
@@ -52,7 +51,7 @@ public class HomeViewMock extends AbstractViewMock<HomeScope> {
         var purchasesScope = this.getPurchasesPanelScope();
         for (final PurchaseInfo purchase : purchasesScope.purchases.get()) {
             System.out.println("PURCHASE #" + purchase.id);
-            System.out.println("Purchase date: " + new Date(purchase.date));
+            System.out.println("Purchase date: " + purchase.date);
             System.out.println("Items purchased: " + purchase.items);
             System.out.println("Total: R$ " + purchase.total);
             System.out.println();

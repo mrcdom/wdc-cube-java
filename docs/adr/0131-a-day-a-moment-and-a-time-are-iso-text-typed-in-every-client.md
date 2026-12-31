@@ -1,7 +1,7 @@
 # 0131. A day, a moment and a time are ISO text, typed in every client
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; amended by [0141](0141-a-form-value-that-is-no-day-is-the-clients-mistake.md) (a form value that is no day is the client's mistake); amends [0123](0123-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) and [0127](0127-a-fields-writer-keeps-the-views-state-of-the-field.md)
+- **Status:** Accepted; amended by [0141](0141-a-form-value-that-is-no-day-is-the-clients-mistake.md) (a form value that is no day is the client's mistake) and [0158](0158-the-store-decides-in-the-constructor-and-shows-the-clients-day.md) (the Store's purchase day is made in the presenter, in the client's zone); amends [0123](0123-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) and [0127](0127-a-fields-writer-keeps-the-views-state-of-the-field.md)
 
 ## Context
 

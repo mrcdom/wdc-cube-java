@@ -2,6 +2,7 @@ package br.com.wdc.store.view.vaadin.impl;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.Objects;
 
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -30,7 +31,7 @@ public class ReceiptViewVaadin extends AbstractViewVaadin<ReceiptScope> {
 
     private boolean notRendered = true;
     private Span dateElm;
-    private Long dateOldValue;
+    private LocalDate dateOldValue;
     private Grid<ReceiptItem> grid;
     private Span totalElm;
     private double totalOldValue;
@@ -193,7 +194,7 @@ public class ReceiptViewVaadin extends AbstractViewVaadin<ReceiptScope> {
     }
 
     /** The purchase's date and time, in the server's zone (as the other hosts show it). */
-    private String formatDate(Long millis) {
-        return millis == null ? text(StoreMessages.FORMAT_DATE_UNAVAILABLE) : this.app.i18n().dateTime(millis);
+    private String formatDate(LocalDate day) {
+        return this.app.i18n().date(day);
     }
 }

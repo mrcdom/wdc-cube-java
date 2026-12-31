@@ -1,6 +1,7 @@
 package br.com.wdc.store.view.swt.util;
 
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Map;
 
@@ -34,14 +35,13 @@ public final class I18n {
         return message != null ? message.in(LANGUAGE) : "";
     }
 
-    /** A date formatter with the {@code format.date} pattern of {@link #LANGUAGE}. */
-    public static SimpleDateFormat dateFormat() {
-        return dateFormat(LANGUAGE, StoreMessages.FORMAT_DATE);
-    }
-
-    /** A date and time formatter with the {@code format.dateTime} pattern of {@link #LANGUAGE}. */
-    public static SimpleDateFormat dateTimeFormat() {
-        return dateFormat(LANGUAGE, StoreMessages.FORMAT_DATE_TIME);
+    /**
+     * A day, as the presentation made it in the client's time zone, with the {@code format.date} of {@link #LANGUAGE};
+     * none is "unavailable".
+     */
+    public static String date(LocalDate day) {
+        return day != null ? StoreMessages.dateText(LANGUAGE, day.toString())
+                : StoreMessages.text(LANGUAGE, StoreMessages.FORMAT_DATE_UNAVAILABLE);
     }
 
     /** A formatter with the pattern of {@code patternKey} in {@code language}, whose AM/PM markers follow it too. */

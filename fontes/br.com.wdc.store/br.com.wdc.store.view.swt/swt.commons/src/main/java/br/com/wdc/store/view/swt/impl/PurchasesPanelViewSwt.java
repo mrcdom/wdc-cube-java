@@ -2,10 +2,8 @@ package br.com.wdc.store.view.swt.impl;
 
 import static br.com.wdc.store.view.swt.util.GridDataUtils.*;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
@@ -43,7 +41,6 @@ public class PurchasesPanelViewSwt extends AbstractViewSwt {
     private static final int ITEM_HEIGHT = 50;
     private static final int LIST_SPACING = 8;
 
-    private final SimpleDateFormat dateFormat = I18n.dateFormat();
 
     private boolean notRendered = true;
     private Composite listPanel;
@@ -235,7 +232,7 @@ public class PurchasesPanelViewSwt extends AbstractViewSwt {
 
             // Pre-measure right-side elements so we can compute available widths
             // before drawing anything on the left.
-            String dateStr = dateFormat.format(new Date(purchase.date));
+            String dateStr = I18n.date(purchase.date);
             gc.setFont(Theme.FONT_BODY);
             Point dateSz = gc.textExtent(dateStr);
 

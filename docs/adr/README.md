@@ -163,5 +163,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md) | A session is made without its first navigation, and a message that does not go gives back what it took | Accepted |
 | [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md) | A scope carries only props, and its declarations are checked once | Accepted |
 | [0157](0157-bytes-bound-as-bytes-a-moment-as-its-column-declares-and-only-the-tested-databases.md) | Bytes bound as bytes, a moment as its column declares, and only the tested databases | Accepted |
+| [0158](0158-the-store-decides-in-the-constructor-and-shows-the-clients-day.md) | The Store decides who may in the constructor, shows the client's day, and writes one price | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

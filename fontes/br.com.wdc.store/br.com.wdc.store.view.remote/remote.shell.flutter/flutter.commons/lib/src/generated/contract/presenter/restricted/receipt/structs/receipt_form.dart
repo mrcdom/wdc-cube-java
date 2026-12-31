@@ -13,7 +13,7 @@ final class ReceiptForm {
 
   int? get purchaseId => wireInt(json['purchaseId']);
 
-  int? get date => wireInt(json['date']);
+  IsoDate? get date => IsoDate.of(json['date']);
 
   List<ReceiptItem>? get items => wireList(json['items'], (e) => ReceiptItem.of(e));
 
