@@ -15,7 +15,10 @@ import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import io.javalin.Javalin;
 
-/** An exception no one handled answers 500 with the API's failure body, code {@code api.INTERNAL}. */
+/**
+ * An exception no one handled answers 500 with the API's failure body, code {@code api.INTERNAL}; a body over the
+ * server's limit, 413 with the same body; and a route beside the API answers with its headers and its time.
+ */
 public class FailureBodyRestTest {
 
     @Test
@@ -40,6 +43,60 @@ public class FailureBodyRestTest {
                     .contains("\"code\":\"api.INTERNAL\""));
             assertTrue("the bug's text stays in the server", !response.body()
                     .contains("a bug"));
+        } finally {
+            javalin.stop();
+        }
+    }
+
+    @Test
+    public void aBodyOverTheLimit_answers413_withTheFailureBody_andTheHeadersOfTheApi() throws Exception {
+        var javalin = Javalin.create(config -> {
+            config.http.maxRequestSize = 1024;
+            JavalinApiRoutes.beside(config, "/upload");
+            config.routes.post("/upload", ctx -> ctx.result("taken"));
+        }).start("127.0.0.1", 0);
+        try (var http = HttpClient.newHttpClient()) {
+            var response = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + javalin.port()
+                    + "/upload"))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(new byte[2048]))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(413, response.statusCode());
+            assertTrue(response.body(), response.body()
+                    .contains("\"code\":\"api.INVALID_INPUT\""));
+            assertEquals("nosniff", response.headers()
+                    .firstValue("X-Content-Type-Options")
+                    .orElse(null));
+            assertTrue(response.headers()
+                    .firstValue("Server-Timing")
+                    .orElse("")
+                    .startsWith("total;dur="));
+        } finally {
+            javalin.stop();
+        }
+    }
+
+    @Test
+    public void aRouteBesideTheApi_carriesItsHeadersAndItsTime_keepingItsOwnCache() throws Exception {
+        var javalin = Javalin.create(config -> {
+            JavalinApiRoutes.beside(config, "/picture/{id}.png");
+            config.routes.get("/picture/{id}.png", ctx -> ctx.header("Cache-Control", "no-cache")
+                    .result("png"));
+        }).start("127.0.0.1", 0);
+        try (var http = HttpClient.newHttpClient()) {
+            var response = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + javalin.port()
+                    + "/picture/7.png"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(200, response.statusCode());
+            var headers = response.headers();
+            assertEquals("nosniff", headers.firstValue("X-Content-Type-Options").orElse(null));
+            assertEquals("DENY", headers.firstValue("X-Frame-Options").orElse(null));
+            assertEquals("no-cache", headers.firstValue("Cache-Control").orElse(null));
+            assertEquals(1, headers.allValues("Server-Timing").size());
+            assertTrue(headers.firstValue("Server-Timing")
+                    .orElse("")
+                    .matches("total;dur=[0-9.]+"));
         } finally {
             javalin.stop();
         }

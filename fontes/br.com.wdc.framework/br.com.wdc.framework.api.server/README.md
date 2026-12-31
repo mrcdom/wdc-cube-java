@@ -29,7 +29,7 @@ It depends on `framework-api`, `framework-domain` (transactions, `SecurityContex
 | `ApiLocales` | The languages the server answers in and its default zone and clock: `of(default, others...)`, `withTimeZone`, `withClock`; resolves what the client told (`Accept-Language`, `X-Time-Zone`) |
 | `DatabaseOutage` | Whether a failure is the database out of reach: `api.UNAVAILABLE` instead of `api.INTERNAL` |
 | `OpenApiWriter` | The OpenAPI 3.0.3 document of a list of contracts (`toJson`, `document`), with the `@Schema` and `@JsonField` (required, nullable) of their records; `security: []` on a public operation, the task routes (`TaskFollow`, `TaskStop`) and an `<Action>Task` schema for an action that reports |
-| `javalin.JavalinApiRoutes` | Publishes the dispatcher at `<prefix>/api` (`configure`), one route per contract, with the security, cache and `Server-Timing` headers; `document` serves the OpenAPI JSON; `answerFailure` answers an unhandled failure with the API's body |
+| `javalin.JavalinApiRoutes` | Publishes the dispatcher at `<prefix>/api` (`configure`), one route per contract, with the security, cache and `Server-Timing` headers and the whole body received first (413 with the API's body past the server's limit); `beside` answers another route the same way (a product's image); `document` serves the OpenAPI JSON; `answerFailure` answers an unhandled failure with the API's body |
 | `javalin.ClientAddress` | Makes `ctx.ip()` the client's address, believing `X-Real-IP` only from the `TrustedProxies` |
 
 ## Wiring

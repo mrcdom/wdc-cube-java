@@ -100,6 +100,11 @@ public class ProductImageEndpointTest {
             assertEquals(query, "image/png", answer.headers()
                     .firstValue("Content-Type")
                     .orElse(null));
+            // answered beside the API, with its time
+            assertTrue(query, answer.headers()
+                    .firstValue("Server-Timing")
+                    .orElse("")
+                    .startsWith("total;dur="));
         }
     }
 

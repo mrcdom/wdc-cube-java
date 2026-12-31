@@ -67,13 +67,14 @@ public class ImageController {
 
     static void configure(JavalinConfig config, Images images) {
         var controller = new ImageController(images);
-        config.routes.get("/image/product/{productId}.png", controller::handle);
-        config.routes.get("/<context>/image/product/{productId}.png", controller::handle);
+        for (var path : new String[] { "/image/product/{productId}.png", "/<context>/image/product/{productId}.png" }) {
+            // answered as the API answers its own: its headers and its time, on every answer, a refusal included
+            JavalinApiRoutes.beside(config, path);
+            config.routes.get(path, controller::handle);
+        }
     }
 
     protected void handle(Context ctx) {
-        // the API's own headers, on every answer of the route, a refusal included
-        JavalinApiRoutes.securityHeaders(ctx);
         long productId;
         try {
             productId = Long.parseLong(Spaces.strip(ctx.pathParam("productId")));

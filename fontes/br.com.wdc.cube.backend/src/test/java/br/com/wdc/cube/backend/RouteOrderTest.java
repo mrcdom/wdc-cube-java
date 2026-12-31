@@ -78,6 +78,19 @@ public class RouteOrderTest {
     }
 
     @Test
+    public void aBodyOverTheServersLimit_isRefused_withTheApisFailureBody() throws Exception {
+        try (var http = HttpClient.newHttpClient()) {
+            var answer = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/purchases"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(new byte[(int) BackendServer.MAX_REQUEST_SIZE + 1]))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(answer.body(), 413, answer.statusCode());
+            assertTrue(answer.body(), answer.body()
+                    .contains("\"code\":\"api.INVALID_INPUT\""));
+        }
+    }
+
+    @Test
     public void aDownloadUnderAContext_isTheRemoteHostsToAnswer_notItsPages() throws Exception {
         var download = get("/remote.shell.react/dispatcher/no-such-route/download/1?exp=1&sig=x");
         assertEquals(404, download.statusCode());

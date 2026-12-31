@@ -800,7 +800,7 @@ Every answer under `/api/*`, errors and refusals included, carries:
 | `Cache-Control` | `no-store`, unless the route set its own | the answers carry user data |
 | `Server-Timing` | `total;dur=<ms>` | the time the server spent, shown by the browser's developer tools next to the network time |
 
-They are set in one place, `JavalinApiRoutes` ([ADR 0019](adr/0019-api-response-headers.md)).
+They are set in one place, `JavalinApiRoutes` ([ADR 0019](adr/0019-api-response-headers.md)), which also receives each request's whole body before anything answers: one over the server's limit (`config.http.maxRequestSize`) is refused, 413, with the API's failure body (`api.INVALID_INPUT`). A route that is no action, served beside the API (the product's image), answers the same way through `JavalinApiRoutes.beside(config, path)`.
 
 How to add an action, and how a presenter handles its failures, are in the [presentation README](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/README.md#actions) and its [guide for a new module](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/GUIDE_NEW_MODULE.md).
 
