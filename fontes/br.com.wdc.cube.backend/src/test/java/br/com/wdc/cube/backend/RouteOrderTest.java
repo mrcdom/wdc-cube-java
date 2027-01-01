@@ -19,8 +19,9 @@ import org.junit.rules.TemporaryFolder;
 import br.com.wdc.store.domain.StoreConfig;
 
 /**
- * The whole backend, whose API answers every path under {@code /api} that no action has: the remote host's own route
- * under it, where a remote page asks for its session id, is still the remote host's. A deployed context's pages are
+ * The whole backend, whose API answers every path under {@code /api} that no action has, at the root and under each
+ * deployed context: the remote host's own route under it, where a remote page asks for its session id, is still the
+ * remote host's, in both places. A deployed context's pages are
  * answered for any path under it that is no file, but not a path that is another route's.
  */
 public class RouteOrderTest {
@@ -66,15 +67,17 @@ public class RouteOrderTest {
 
     @Test
     public void aRemotePage_getsItsSessionId_andAPathNoActionHas_isTheApisToRefuse() throws Exception {
-        var init = get("/api/session/init");
-        assertEquals(init.body(), 200, init.statusCode());
-        assertTrue(init.body(), init.body()
-                .startsWith("{\"appId\":\""));
+        for (var prefix : new String[] { "", "/remote.shell.react" }) {
+            var init = get(prefix + "/api/session/init");
+            assertEquals(prefix + ": " + init.body(), 200, init.statusCode());
+            assertTrue(prefix + ": " + init.body(), init.body()
+                    .startsWith("{\"appId\":\""));
 
-        var none = get("/api/no-such-action");
-        assertEquals(none.body(), 404, none.statusCode());
-        assertTrue(none.body(), none.body()
-                .contains("\"api.NOT_FOUND\""));
+            var none = get(prefix + "/api/no-such-action");
+            assertEquals(prefix + ": " + none.body(), 404, none.statusCode());
+            assertTrue(prefix + ": " + none.body(), none.body()
+                    .contains("\"api.NOT_FOUND\""));
+        }
     }
 
     @Test

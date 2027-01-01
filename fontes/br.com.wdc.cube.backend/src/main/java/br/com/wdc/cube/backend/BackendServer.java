@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -148,7 +149,7 @@ public class BackendServer {
             new Cors(corsSettings).configure(config);
 
             // Serve frontend assets from work/deployment/<subdir> (each subdir at its own context)
-            configureFrontendStaticFiles(config);
+            var contextPrefixes = configureFrontendStaticFiles(config);
 
             config.staticFiles.add(staticFileConfig -> {
                 staticFileConfig.directory = STATIC_IMAGES_FILES_DIR;
@@ -161,14 +162,16 @@ public class BackendServer {
             config.http.defaultContentType = "application/json";
             config.http.maxRequestSize = MAX_REQUEST_SIZE;
 
-            configureRoutes(config);
+            configureRoutes(config, contextPrefixes);
         });
     }
 
     /**
      * Configures all HTTP routes and WebSocket endpoints.
+     *
+     * @param contextPrefixes the deployed contexts ({@code /<dirname>}), each with the API under it
      */
-    private void configureRoutes(JavalinConfig config) {
+    private void configureRoutes(JavalinConfig config, List<String> contextPrefixes) {
         config.routes.exception(Exception.class, (e, ctx) -> {
             LOG.error("Unhandled exception in request processing", e);
             JavalinApiRoutes.answerFailure(ctx, new ApiException(Api.Error.INTERNAL));
@@ -189,14 +192,19 @@ public class BackendServer {
                 : StoreConfig.getConfig()
                         .getList("server.webCache.hosts"));
 
-        // Remote host: WebSocket dispatcher + session cookies. Before the API: its session id route is under /api, and
-        // the web server takes the first route that matches, where the API answers every path no action has
+        // Remote host: WebSocket dispatcher + session ids. Before the API, the root's and each context's: its session id
+        // routes are under /api and /<context>/api, and the web server takes the first route that matches, where the API
+        // answers every path no action has
         // a page of another site opens a socket only from an origin CORS allows
         remoteHost.configure(config, trustedProxies,
                 origin -> corsSettings.allowAll() || Cors.allows(origin, corsSettings.allowedHosts()));
 
-        // The store's actions over REST (teavm.web, any other client)
+        // The store's actions over REST (teavm.web, any other client), and under each context, so its pages reach the
+        // API without cross-origin issues
         businessContext.configureApi(config, "");
+        for (var contextPrefix : contextPrefixes) {
+            businessContext.configureApi(config, contextPrefix);
+        }
 
         // Landing page: lists available frontend contexts
         LandingPageController.configure(config);
@@ -267,14 +275,16 @@ public class BackendServer {
 
     /**
      * Scans subdirectories under the work directory's {@code deployment/} and registers each one as an external static file source
-     * served at its own context path ({@code /<dirname>/}). Also registers API routes under each context so SPAs can
-     * access the API without cross-origin issues.
+     * served at its own context path ({@code /<dirname>/}).
+     *
+     * @return the prefix of each context served ({@code /<dirname>}), for the API under it ({@link #configureRoutes})
      */
-    private void configureFrontendStaticFiles(JavalinConfig config) {
+    private List<String> configureFrontendStaticFiles(JavalinConfig config) {
+        var contextPrefixes = new ArrayList<String>();
         Path frontendBase = StoreConfig.getDeploymentDir();
         if (!Files.isDirectory(frontendBase)) {
             LOG.info("Deployment directory not found: {} — skipping external static files", frontendBase);
-            return;
+            return contextPrefixes;
         }
 
         try (Stream<Path> subdirs = Files.list(frontendBase)) {
@@ -288,14 +298,14 @@ public class BackendServer {
                     staticFileConfig.hostedPath = contextPrefix;
                     staticFileConfig.precompressMaxSize = 0;
                 });
-                // Register API routes under this context: /<context>/api/...
-                businessContext.configureApi(config, contextPrefix);
+                contextPrefixes.add(contextPrefix);
                 LOG.info("Serving frontend context '{}' from: {} (with API at {}/api/)", contextName, dirPath,
                         contextPrefix);
             });
         } catch (IOException e) {
             LOG.warn("Failed to scan frontend directory: {}", frontendBase, e);
         }
+        return contextPrefixes;
     }
 
     /**

@@ -381,7 +381,7 @@ public void configureApi(JavalinConfig config, String prefix) {
 }
 ```
 
-The backend calls it for `""` and again for each folder under `deployment/`, so every web client reaches `/<context>/api` on its own origin. A route of its own under `/api` (the remote host's `/api/session/init`) is registered before, because the web server takes the first route that matches.
+The backend calls it for `""` and again for each folder under `deployment/`, so every web client reaches `/<context>/api` on its own origin. A route of its own under `/api` (the remote host's `/api/session/init`, and `/<context>/api/session/init`) is registered before all of them, because the web server takes the first route that matches.
 
 ### Trusted proxies
 
