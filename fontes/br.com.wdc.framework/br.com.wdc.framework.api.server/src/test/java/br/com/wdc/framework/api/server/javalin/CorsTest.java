@@ -144,6 +144,33 @@ public class CorsTest {
         assertEquals("authorization, x-tx-id", header(response, "Access-Control-Allow-Headers"));
     }
 
+    /** Answered before any other handler, so it carries none of the headers of the API's answers. */
+    @Test
+    public void aPreflight_isCorsToAnswer_beforeTheApi() throws Exception {
+        app = Javalin.create(config -> {
+            new Cors(new CorsSettings(true, List.of(), false)).configure(config);
+            JavalinApiRoutes.beside(config, "/api/*");
+            config.routes.get("/api/ping", ctx -> ctx.result("pong"));
+        })
+                .start("127.0.0.1", 0);
+        var address = URI.create("http://127.0.0.1:" + app.port() + "/api/ping");
+        try (var http = HttpClient.newHttpClient()) {
+            var preflight = http.send(HttpRequest.newBuilder(address)
+                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                    .header("Origin", "https://app.example.com")
+                    .header("Access-Control-Request-Method", "GET")
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(204, preflight.statusCode());
+            assertEquals("*", header(preflight, "Access-Control-Allow-Origin"));
+            assertEquals(null, header(preflight, "X-Frame-Options"));
+
+            var answer = http.send(HttpRequest.newBuilder(address)
+                    .header("Origin", "https://app.example.com")
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals("DENY", header(answer, "X-Frame-Options"));
+        }
+    }
+
     @Test
     public void allowAll_letsAnyOriginRead_withoutCredentials() throws Exception {
         var port = start(new CorsSettings(true, List.of(), false));
