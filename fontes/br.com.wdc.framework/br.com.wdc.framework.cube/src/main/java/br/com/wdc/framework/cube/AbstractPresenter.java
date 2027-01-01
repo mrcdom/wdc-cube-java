@@ -79,6 +79,28 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         });
     }
 
+    // :: The presenter's own state
+
+    /**
+     * What this presenter keeps for itself and no view reads (the tabs it holds, the record as the server answered it,
+     * who it tells of a change), with no value to begin with: {@code private final Prop<CustomerRow> row =
+     * state("row");}. See {@link #state(String, Object)}.
+     */
+    protected final <T> Prop<T> state(String name) {
+        return this.state(name, null);
+    }
+
+    /**
+     * What this presenter keeps for itself and no view reads, in a field of its own:
+     * {@code private final Prop<Map<Tab, TabPresenter>> tabs = state("tabs", Map.of());}. A navigation that fails takes
+     * it back, as it does a prop of the scope, where a plain field would keep what the navigation left. It is no part
+     * of the scope: it goes to no client, a change to it draws nothing, and it may hold anything. The name is the
+     * field's, for the messages.
+     */
+    protected final <T> Prop<T> state(String name, T initial) {
+        return Prop.state(this.scope, this.scope.named(name), initial);
+    }
+
     // :: Forms
 
     /**

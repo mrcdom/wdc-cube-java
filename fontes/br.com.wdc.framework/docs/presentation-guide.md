@@ -60,7 +60,8 @@ public class CartScope extends Scope {
 | What the user types | a `FieldProp` (`field(...)`, `liveField(...)`) | Held with no redraw and no journal; `onInput` reacts to a change |
 | Consume a one-time message while drawing | `prop.setSilently(value)` | No redraw, no journal; a failed navigation leaves it |
 | Redraw what no prop holds | `scope.changed()` | The whole scope goes out again |
-| Tell the user something a failed navigation must not take back | a `keptProp(initial)` | Set as any prop, never undone |
+| Tell the user something a failed navigation must not take back | a `keptProp(name, initial)` | Set as any prop, never undone |
+| Keep something no view reads (the tabs made, the record as it came) | `state(name, initial)`, in the presenter | Undone as any prop; drawn nowhere, sent to no client |
 | Show an error | `error.set(code, message)` / `error.clear()` | One prop holds code and message together |
 | Show a list of row scopes | `ScopesProp` from `scopes()` | Rows adopted by the scope; remotely `"<field>ViewIds"` |
 
@@ -80,7 +81,8 @@ The view reads `error.isSet()`, `error.code()` (0 when none) and `error.message(
 - **A structure a prop holds is equal by value.** Give it `equals` and `hashCode` (`ProductInfo` does). A list loaded again with the same data is then no change, and nothing goes out. `ScopeStructEqualityTest` checks the Store's.
 - **A collection set into a prop is kept as an unmodifiable copy.** Build a new list and `set` it; changing it in place fails.
 - **A list of scopes goes in `scopes()`, never in a plain `prop`.** A plain prop refuses it. `setSilently` refuses any prop that holds scopes.
-- **Only props go to the view.** A plain public field of a scope never goes on the wire, and the contract generator refuses it.
+- **Only props go to the view, and every prop does.** A plain public field of a scope never goes on the wire, and the contract generator refuses it. It refuses a `transient` prop too, and one that holds a presenter, the application or a scope inside a value.
+- **What no view reads is the presenter's own:** `private final Prop<CustomerRow> row = state("row");` in the presenter, never a prop of the scope ([ADR 0167](../../../docs/adr/0167-what-a-presenter-keeps-for-itself-is-its-own-state.md)).
 - **A scope's declarations are checked once,** when it first belongs to an application: its form names do not clash. A list of files, a list's order or a ciphered value is an event's value, refused when a field is made of it. That a field goes under its own name is checked by the view contract's generator, at build time: nothing reads a scope by reflection at run time.
 - **A prop is declared with its name, the property's:** `prop("title", "Pets")`, `scopes("rows")`, `errorProp("error")`, `keptProp("notice", "")`, `downloadProp("receipt")`; a field takes its own from its `FormParam`, and its mark is `"<field>Error"`. It is the name the prop goes to a remote client as, and a failure names it by it (`CartScope.rows`). The scope refuses a prop with no name and a name given twice; the view contract's generator refuses, at build time, a name that is not the property's and a prop no public field holds ([ADR 0162](../../../docs/adr/0162-a-prop-is-declared-with-its-name.md)).
 - **One `ErrorProp` per scope**, never a code and a message in props of their own. No error is `null`.
@@ -607,6 +609,7 @@ While a navigation runs, the framework journals every prop `set`. If the navigat
 | What the screen shows | A prop |
 | A timer, a subscription, a listener started or stopped | `app.afterCommit(...)` |
 | A load whose answer comes later | A `Delivery` (it waits for the commit by itself) |
+| What the presenter keeps for itself, which no view reads | Its own `state(...)` |
 | A notice the failure must not take back | A `keptProp(...)` |
 | A load's token, a sequence number | A counter that only goes up |
 
@@ -645,7 +648,7 @@ In your own tests, end with `probe.assertUndoable()`.
 
 ### Rules
 
-- **What a reused presenter changes in a navigation goes in props.** A plain field changed in `applyParameters` is not brought back.
+- **What a reused presenter changes in a navigation goes in props,** the scope's or its own (`state`). A plain field changed in `applyParameters` is not brought back.
 - **The undo gives back the exact value.** Do not rebuild state from the source on failure; the journal already did it.
 - **Keep what the screen shows in the scope, not beside it.** `ReceiptPresenter` reads the shown purchase id from `scope.receipt`, so a failed navigation gives both back together.
 - **An `afterCommit` effect checks `isReleased()`** when it touches the presenter: it runs after the commit, when a later step may have let it go.

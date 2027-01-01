@@ -172,6 +172,7 @@ assertEquals(List.of(new Change(Step.PUSH, noteAddress(1)), new Change(Step.PUSH
 
 Rules:
 
+- A screen a client could not be sent fails its test: `TestHost` writes the scopes on show as the remote host does, when a navigation is accepted and after each action, and the failure names the prop (`CustomerScope.tabs cannot be written: …`).
 - One test application per application, made with a `TestHost` installed in its constructor.
 - Run events through the scope (`scope.onX.run(...)`), as a view would; never call the presenter's methods. A test that sends an event's form data (`scope.dispatch(code, formData)`) sends a ciphered value (`FormParam.ciphered`) as the host its application installed reads it: the `TestHost` made with a decipher (`new TestHost(app, decipher)`) applies it, the one made without takes the value as it came.
 - Hold the calls off the turn only in tests about their order; otherwise let them run at once.

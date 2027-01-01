@@ -5,21 +5,28 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
 import br.com.wdc.framework.commons.locale.ClientLocale;
+import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.ClientFileException;
 import br.com.wdc.framework.cube.ClientHost;
 import br.com.wdc.framework.cube.CubeApplication;
+import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.ScopesProp;
+import br.com.wdc.framework.cube.remote.ScopeSerializer;
 
 /**
  * The client of an application under test: no view, no server. The test application installs it in its constructor:
@@ -39,6 +46,9 @@ import br.com.wdc.framework.cube.CubeApplication;
  * caller's thread, so a test sees an answer when the action that asked returns. After {@link #hold()} they wait, in
  * the order they came, for the test to run them: {@link #runHeld}, {@link #runHeldOffTurn}, {@link #runAllHeld}.</li>
  * <li>The history records each address the application publishes ({@link #history()}).</li>
+ * <li>Each scope on show is written as the remote host writes it ({@code ScopeSerializer}), whole the first time and
+ * then what changed, when a navigation is accepted and after each action: a scope that could not go to a client fails
+ * the test that shows it, naming the prop.</li>
  * <li>The client's storages are in memory; the client's address is {@code null} unless the test sets it.</li>
  * <li>The clock's instant is fixed at {@link #NOW}, and the client is {@link #LOCALE}, whose zone is the clock's as in
  * production: a test that sets another locale sees "today" move with it. The application's {@code clock()} is the one
@@ -62,6 +72,8 @@ public final class TestHost implements ClientHost {
     private final ClientStorage sessionStore;
     private final ClientStorage persistentStore;
     private final UnaryOperator<String> decipher;
+    /** The stamp each scope on show was last written at. */
+    private final Map<Scope, Long> writtenAt = new WeakHashMap<>();
     private volatile String clientAddress;
     private volatile List<Runnable> held;
     /** The held calls started already, by their index: each runs once, whatever the order the test runs them in. */
@@ -260,6 +272,41 @@ public final class TestHost implements ClientHost {
         var replace = this.app.takeHistoryReplacement();
         this.history.publish(this.app.newIntent()
                 .toString(), replace);
+        this.writeScopes();
+    }
+
+    /**
+     * Writes what changed in the scopes on show since they were last written, and lets go of the text.
+     *
+     * @throws AssertionError when one cannot be written, naming the prop
+     */
+    private synchronized void writeScopes() {
+        var root = this.app.rootScope();
+        if (root != null) {
+            this.writeScope(root, Collections.newSetFromMap(new IdentityHashMap<>()));
+        }
+    }
+
+    private void writeScope(Scope scope, Set<Scope> seen) {
+        if (!seen.add(scope)) {
+            return;
+        }
+        var now = Scope.stamp();
+        try {
+            new ScopeSerializer(new JsonStreamWriter(), (name, inner) -> name).write(scope, "test",
+                    this.writtenAt.getOrDefault(scope, -1L));
+        } catch (RuntimeException failed) {
+            throw new AssertionError("A remote client could not be shown this screen: " + failed.getMessage(), failed);
+        }
+        this.writtenAt.put(scope, now);
+        for (var prop : scope.props()) {
+            if (prop.get() instanceof Scope inner) {
+                this.writeScope(inner, seen);
+            } else if (prop instanceof ScopesProp<?> rows) {
+                rows.get()
+                        .forEach(row -> this.writeScope(row, seen));
+            }
+        }
     }
 
     @Override

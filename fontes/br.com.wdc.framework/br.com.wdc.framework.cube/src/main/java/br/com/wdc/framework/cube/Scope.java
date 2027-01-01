@@ -71,12 +71,14 @@ public abstract class Scope {
     private Set<String> formNames;
 
     /**
-     * {@code prop}, for a message: the scope and the prop's name, {@code "CartScope.rows"}. The name is the one the
-     * scope declared, which the generator of the view contract checks is the property's.
+     * {@code prop}, for a message: the scope and the prop's name, {@code "CartScope.rows"}, or the presenter and the
+     * name of what it keeps for itself, {@code "CustomerPresenter.tabs"}. A scope's prop has the name the scope
+     * declared, which the generator of the view contract checks is the property's.
      */
     final String nameOf(Prop<?> prop) {
-        var type = getClass().getSimpleName();
-        return prop.name() != null ? type + "." + prop.name() : type + ", a form's own state";
+        var holder = prop.isState() && this.presenter != null ? this.presenter : this;
+        return holder.getClass()
+                .getSimpleName() + "." + prop.name();
     }
 
     /**
@@ -119,7 +121,7 @@ public abstract class Scope {
         return new ErrorProp<>(this, named(name));
     }
 
-    private String named(String name) {
+    final String named(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException(getClass().getSimpleName() + " declares a prop with no name: a prop is "
                     + "declared with the property's name, prop(\"title\")");
@@ -292,8 +294,8 @@ public abstract class Scope {
     }
 
     /**
-     * The props this scope declares, in the order they were made, a field's mark after its field; with the ones the
-     * framework keeps for itself, which have no name ({@link Prop#name()}).
+     * The props this scope declares, in the order they were made, a field's mark after its field: what a remote client
+     * gets of it. What a presenter keeps for itself ({@link AbstractPresenter#state}) is not here.
      */
     public final List<Prop<?>> props() {
         return Collections.unmodifiableList(this.props);
@@ -306,12 +308,10 @@ public abstract class Scope {
 
     /** A prop made for this scope: a scope it starts with belongs to this scope's application once it has one. */
     final void register(Prop<?> prop) {
-        if (prop.name() != null) {
-            for (var other : this.props) {
-                if (prop.name().equals(other.name())) {
-                    throw new IllegalArgumentException(nameOf(prop) + " is declared twice: each prop goes to the client "
-                            + "by its own name");
-                }
+        for (var other : this.props) {
+            if (prop.name().equals(other.name())) {
+                throw new IllegalArgumentException(nameOf(prop) + " is declared twice: each prop goes to the client "
+                        + "by its own name");
             }
         }
         this.props.add(prop);

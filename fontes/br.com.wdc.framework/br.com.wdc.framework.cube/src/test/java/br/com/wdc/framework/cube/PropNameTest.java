@@ -1,7 +1,6 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
@@ -24,6 +23,10 @@ public class PropNameTest {
 
     public static final class HiddenScope extends Scope {
         final Prop<String> title = prop("title", "Pets");
+    }
+
+    public static final class TransientScope extends Scope {
+        public final transient Prop<String> row = prop("row");
     }
 
     @Test
@@ -72,8 +75,9 @@ public class PropNameTest {
     }
 
     @Test
-    public void aForm_sOwnState_hasNoName() {
-        var prop = new Prop<Boolean>(new NamedScope(), null, false, false);
-        assertNull(prop.name());
+    public void aTransientProp_isRefusedByTheReading_sinceTheModifierKeepsNothingFromTheClient() {
+        var e = assertThrows(IllegalStateException.class, () -> DeclaredEvents.of(TransientScope.class));
+        assertEquals("TransientScope.row is transient, and a scope's prop goes to the client all the same: what a "
+                + "presenter keeps for itself is a field of the presenter, state(\"row\")", e.getMessage());
     }
 }

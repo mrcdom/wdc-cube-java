@@ -470,7 +470,7 @@ A scope is the view state a presenter publishes for its view; it travels as a JS
 - An enum is its constant's name (`"ERROR"`); the generated contract types it by its constants.
 - A marked field's mark goes beside it as a prop of its own, `"<name>Error"` (a `Message`), absent when there is none.
 - Nested values (inside objects and arrays): objects → JSON object; lists → JSON array; scalars → direct values; nested strings are **not** filtered for emptiness.
-- Fields marked as non-serializable or derived/transient do **not** appear on the wire.
+- Every prop a scope declares goes; what a presenter keeps for itself is no prop of the scope, and does **not** appear on the wire. In a nested object, a `transient` field does not either.
 
 **instanceId formation:** `"<classId>:<n>"`, where `classId` is the `CLASS_ID` declared by the scope's class. The Browser View is fixed at `7b32e816a191:0`. Other views use an incremental counter starting at `1`.
 

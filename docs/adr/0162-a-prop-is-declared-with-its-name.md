@@ -1,7 +1,7 @@
 # 0162. A prop is declared with its name
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; amends [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md)
+- **Status:** Accepted; amends [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md); amended by [0167](0167-what-a-presenter-keeps-for-itself-is-its-own-state.md)
 
 ## Context
 

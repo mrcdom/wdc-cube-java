@@ -37,6 +37,11 @@
 			<groupId>io.github.mrcdom.wdc.java</groupId>
 			<artifactId>framework-cube</artifactId>
 		</dependency>
+		<!-- ScopeSerializer: each scope a test shows is written as the remote host writes it -->
+		<dependency>
+			<groupId>io.github.mrcdom.wdc.java</groupId>
+			<artifactId>framework-cube-remote-backend</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>

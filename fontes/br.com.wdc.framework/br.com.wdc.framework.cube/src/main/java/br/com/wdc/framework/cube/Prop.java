@@ -19,10 +19,14 @@ import java.util.Set;
  * through {@link #set}, so what changes is seen, drawn and, inside a navigation, journaled.
  * </p>
  * <p>
- * A prop is declared with its name, the property's: {@code public final Prop<String> title = prop("title", "title", "Pets")}.
+ * A prop is declared with its name, the property's: {@code public final Prop<String> title = prop("title", "Pets")}.
  * It is the name the prop goes by to a remote client and in a message about it ({@code "CartScope.rows"}); the
- * generator of the view contract refuses one that is not the property's. A prop the framework keeps for itself on a
- * scope ({@link FormChecks}) has none, and does not go to the client.
+ * generator of the view contract refuses one that is not the property's.
+ * </p>
+ * <p>
+ * What a presenter keeps for itself is a prop too, held by the presenter and not by its scope
+ * ({@link AbstractPresenter#state(String, Object)}): a failed navigation takes it back as any other, and nothing that
+ * draws the scope knows it.
  * </p>
  * <p>
  * A list of scopes goes in a {@link ScopesProp} ({@link Scope#scopes(String)}): this one refuses it, when it is made and each
@@ -37,7 +41,7 @@ public class Prop<T> {
 
     private final Scope owner;
 
-    /** The property's name; {@code null} for one the framework keeps for itself, which no client gets. */
+    /** The property's name. */
     private final String name;
 
     /** A failed navigation leaves it as it set it ({@link Scope#keptProp}). */
@@ -48,6 +52,9 @@ public class Prop<T> {
 
     /** Declared to hold a list of scopes ({@link ScopesProp}): only then are a collection's scopes adopted. */
     private final boolean scopes;
+
+    /** What a presenter keeps for itself ({@link AbstractPresenter#state}): no prop of the scope's, and never drawn. */
+    private final boolean state;
 
     /** It held a scope, alone or in a collection: what draws it follows it, so it is never written silently. */
     private volatile boolean heldScope;
@@ -62,18 +69,28 @@ public class Prop<T> {
     }
 
     Prop(Scope owner, String name, T initial, boolean kept, boolean sealed) {
-        this(owner, name, initial, kept, sealed, false);
+        this(owner, name, initial, kept, sealed, false, false);
     }
 
-    Prop(Scope owner, String name, T initial, boolean kept, boolean sealed, boolean scopes) {
+    /** What a presenter keeps for itself ({@link AbstractPresenter#state}), undone with the props of {@code owner}. */
+    static <T> Prop<T> state(Scope owner, String name, T initial) {
+        return new Prop<>(owner, name, initial, false, false, false, true);
+    }
+
+    Prop(Scope owner, String name, T initial, boolean kept, boolean sealed, boolean scopes, boolean state) {
         this.owner = owner;
         this.name = name;
         this.kept = kept;
         this.sealed = sealed;
         this.scopes = scopes;
+        this.state = state;
         this.value = frozen(checked(initial));
         this.heldScope = holdsScope(this.value);
-        owner.register(this);
+        if (state) {
+            owner.adopt(this.value, true);
+        } else {
+            owner.register(this);
+        }
     }
 
     /** The scope it belongs to. */
@@ -81,10 +98,7 @@ public class Prop<T> {
         return owner;
     }
 
-    /**
-     * The property's name, as the scope declares it: what a remote client gets it as. {@code null} for a prop the
-     * framework keeps for itself on the scope, which goes to no client.
-     */
+    /** The property's name, as it was declared: what a remote client gets a scope's prop as. */
     public final String name() {
         return name;
     }
@@ -100,6 +114,11 @@ public class Prop<T> {
     /** Whether it is declared to hold a list of scopes ({@link Scope#scopes(String)}). */
     public boolean holdsScopes() {
         return scopes;
+    }
+
+    /** Whether it is what a presenter keeps for itself ({@link AbstractPresenter#state}). */
+    boolean isState() {
+        return state;
     }
 
     /** Whether a failed navigation leaves it as it set it. */
@@ -149,9 +168,9 @@ public class Prop<T> {
         changedAt = Scope.STAMPING;
         value = frozen;
         heldScope |= holdsScope(frozen);
-        owner.adopt(frozen, scopes);
+        owner.adopt(frozen, scopes || state);
         changedAt = Scope.nextStamp();
-        owner.tellUpdater();
+        tellOwner();
     }
 
     /**
@@ -163,7 +182,14 @@ public class Prop<T> {
     public void touch() {
         changedAt = Scope.STAMPING;
         changedAt = Scope.nextStamp();
-        owner.tellUpdater();
+        tellOwner();
+    }
+
+    /** Asks for the redraw of the scope; what a presenter keeps for itself draws nothing. */
+    private void tellOwner() {
+        if (!state) {
+            owner.tellUpdater();
+        }
     }
 
     /**
@@ -177,9 +203,9 @@ public class Prop<T> {
         }
         changedAt = Scope.STAMPING;
         value = (T) previous;
-        owner.adopt(previous, scopes);
+        owner.adopt(previous, scopes || state);
         changedAt = Scope.nextStamp();
-        owner.tellUpdater();
+        tellOwner();
     }
 
     /**
@@ -204,7 +230,7 @@ public class Prop<T> {
 
     /** {@code value}, refused when it is a list of scopes and this prop is not declared to hold one. */
     private <V> V checked(V value) {
-        if (!scopes && value instanceof Iterable<?> items) {
+        if (!scopes && !state && value instanceof Iterable<?> items) {
             for (var item : items) {
                 if (item instanceof Scope) {
                     throw new IllegalArgumentException(owner.nameOf(this)
