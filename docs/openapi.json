@@ -844,6 +844,16 @@
               }
             }
           },
+          "429" : {
+            "description" : "`api.TOO_MANY_REQUESTS`: Too many requests. Wait and try again.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
           "500" : {
             "description" : "`api.INTERNAL`: Something went wrong on the server.",
             "content" : {

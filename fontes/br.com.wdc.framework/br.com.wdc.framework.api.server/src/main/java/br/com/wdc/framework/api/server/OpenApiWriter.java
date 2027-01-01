@@ -354,7 +354,8 @@ public final class OpenApiWriter {
     /**
      * The failures the action may answer with, by status; within a status, those it declares first, then those the
      * server answers by itself: a refused request when it takes one, no session when it needs one, a copy still being
-     * carried out when it is a write that keeps its answer, and the two any call may meet.
+     * carried out when it is a write that keeps its answer, too many tasks when it may be one ({@link ApiTasks}), and
+     * the two any call may meet.
      */
     private static Map<Integer, List<ApiError>> failuresOf(ActionContract<?, ?, ?> contract) {
         var errors = new ArrayList<ApiError>(contract.errors());
@@ -366,6 +367,9 @@ public final class OpenApiWriter {
         }
         if (contract.keepsAnswer()) {
             addOnce(errors, Api.Error.IN_PROGRESS);
+        }
+        if (contract.progress() != null) {
+            addOnce(errors, Api.Error.TOO_MANY_REQUESTS);
         }
         addOnce(errors, Api.Error.UNAVAILABLE);
         addOnce(errors, Api.Error.INTERNAL);
