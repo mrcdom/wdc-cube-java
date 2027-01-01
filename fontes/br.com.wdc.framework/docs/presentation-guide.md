@@ -767,7 +767,7 @@ private void imageProgressed(Message step) {
 
 - **Read what the call needs before `start`, on the turn.** The call runs off the turn: it must not read props. `HomePresenter` builds the `PurchasesPageQuery` and takes `app.actions()` first.
 - **A later start makes the earlier answers stale.** Only the answer of the last start is applied: the page asked last, not the one that came last. `cancel()` makes them all stale.
-- **A start inside a navigation waits for its commit.** A navigation that fails starts nothing.
+- **A start or a `cancel()` inside a navigation waits for its commit.** A navigation that fails starts nothing and gives up nothing: a load on its way before it is still answered. Of several in one navigation, only the last counts ([ADR 0168](../../../docs/adr/0168-a-failed-navigation-leaves-a-load-on-its-way.md)).
 - **A released presenter gets no answer and no report.** Long calls check `progress.wanted()` and stop early.
 - **Reports that come faster than their turns are merged; the newest wins.** No report is applied after the answer.
 - **A failure handler decides what is expected.** Rethrow what is not (an expired session, in `HomePresenter.loadFailed`), and it goes to `onActionFailure`.

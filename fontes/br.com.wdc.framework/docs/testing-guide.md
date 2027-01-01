@@ -184,7 +184,7 @@ Rules:
 
 This section shows how to prove that every navigation could be undone, on the normal path ([ADR 0037](../../../docs/adr/0037-a-failed-navigation-is-undone-not-walked-back.md), [ADR 0039](../../../docs/adr/0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 
-`UndoProbe.install(app)` (`framework-cube`) makes each navigation run first as a trial that fails just before its commit. The probe pictures the presenters' state before and after, and records what did not come back: a private field changed in `applyParameters`, a value changed inside a prop, a timer started outside `afterCommit`. Then the navigation runs for real.
+`UndoProbe.install(app)` (`framework-cube`) makes each navigation run first as a trial that fails just before its commit. The probe pictures the presenters' state before and after, and records what did not come back: a private field changed in `applyParameters`, a value changed inside a prop, a timer started outside `afterCommit`. Then the navigation runs for real. The trial publishes no address, so the history is the one without the probe ([ADR 0168](../../../docs/adr/0168-a-failed-navigation-leaves-a-load-on-its-way.md)).
 
 ```java
 var probe = UndoProbe.install(this.app);

@@ -998,7 +998,7 @@ public abstract class CubeApplication {
 	}
 
 	/** What the next address published does to the history, {@code null} for a new entry: {@link #replaceHistoryEntry}. */
-	private volatile HistoryReplace historyReplace;
+	volatile HistoryReplace historyReplace;
 
 	/**
 	 * The next address the application publishes takes the place of the current entry of the history, instead of adding

@@ -23,6 +23,14 @@ public class GuardedActionTest {
         final List<Throwable> failures = new ArrayList<>();
         int historyUpdates;
 
+        RecordingApp() {
+            this(CubePlaceTest.Tree.ALL);
+        }
+
+        RecordingApp(List<CubePlace> places) {
+            super(places);
+        }
+
         @Override
         public void updateHistory() {
             historyUpdates++;

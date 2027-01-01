@@ -203,7 +203,10 @@ final class CubeNavigation<T extends CubeApplication> {
             }
         } finally {
             try {
-                this.app.updateHistory();
+                // a probe's trial publishes nothing: the navigation that follows it does
+                if (!this.trial) {
+                    this.app.updateHistory();
+                }
             } catch (Throwable historyFailed) {
                 suppress(caught, historyFailed);
             } finally {
