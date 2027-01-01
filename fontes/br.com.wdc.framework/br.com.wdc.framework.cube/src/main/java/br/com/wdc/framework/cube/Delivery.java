@@ -104,7 +104,7 @@ public final class Delivery<T> {
 
     /**
      * No answer of the starts so far is applied. Inside a navigation, once it is accepted: one that fails gives up no
-     * load.
+     * load, whatever its presenters cancel as they leave.
      */
     public void cancel() {
         this.onceAccepted(token -> {
@@ -114,9 +114,13 @@ public final class Delivery<T> {
 
     /**
      * Makes the earlier starts stale and runs {@code effect} with the token they give way to: at once, or when the
-     * navigation in progress is accepted, unless another start or cancel was asked after this one by then.
+     * navigation in progress is accepted, unless another start or cancel was asked after this one by then. Nothing on
+     * the way back of a failed navigation: what it made asks nothing of what stays, as it leaves.
      */
     private void onceAccepted(LongConsumer effect) {
+        if (owner.app.isGoingBack()) {
+            return;
+        }
         long token = this.asked.incrementAndGet();
         owner.app.afterCommit(() -> {
             synchronized (this) {

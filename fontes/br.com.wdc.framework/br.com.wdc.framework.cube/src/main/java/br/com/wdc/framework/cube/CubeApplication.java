@@ -675,6 +675,12 @@ public abstract class CubeApplication {
 		}
 	}
 
+	/** Whether a failed navigation is on its way back on this thread, releasing what it made. */
+	final boolean isGoingBack() {
+		var running = this.navigation;
+		return running != null && running.thread == Thread.currentThread() && running.isGoingBack();
+	}
+
 	/** The place of the last navigation accepted; {@code null} before the first. For the application's own host. */
 	protected CubePlace getLastPlace() {
 		return this.lastPlace;

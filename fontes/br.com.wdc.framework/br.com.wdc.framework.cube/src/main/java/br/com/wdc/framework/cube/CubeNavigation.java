@@ -150,6 +150,11 @@ final class CubeNavigation<T extends CubeApplication> {
         return this.committed;
     }
 
+    /** Whether it failed and is on its way back: what its presenters ask as they leave is no part of any composition. */
+    boolean isGoingBack() {
+        return this.effectsDone && !this.committed;
+    }
+
     /**
      * Keeps {@code effect} for the commit; {@code false} when the navigation is going back or already running its
      * effects, and it should run at once.

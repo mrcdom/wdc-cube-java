@@ -173,7 +173,8 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0165](0165-the-configuration-is-versioned-and-the-secrets-are-local.md) | The configuration is versioned, and the secrets are local | Accepted |
 | [0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md) | CORS is the framework's, and an origin is compared by its parts | Accepted |
 | [0167](0167-what-a-presenter-keeps-for-itself-is-its-own-state.md) | What a presenter keeps for itself is its own state, not its scope's | Accepted |
-| [0168](0168-a-failed-navigation-leaves-a-load-on-its-way.md) | A failed navigation leaves a load on its way, and the probe's trial leaves nothing | Accepted; amends 0039, 0044, 0114; amended by 0169 |
+| [0168](0168-a-failed-navigation-leaves-a-load-on-its-way.md) | A failed navigation leaves a load on its way, and the probe's trial leaves nothing | Accepted; amends 0039, 0044, 0114; amended by 0169, 0170 |
 | [0169](0169-an-action-inside-a-navigation-publishes-no-address.md) | An action inside a navigation publishes no address | Accepted; amends 0045, 0102, 0168 |
+| [0170](0170-the-way-back-of-a-failed-navigation-gives-up-no-load.md) | The way back of a failed navigation gives up no load | Accepted; amends 0168 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
