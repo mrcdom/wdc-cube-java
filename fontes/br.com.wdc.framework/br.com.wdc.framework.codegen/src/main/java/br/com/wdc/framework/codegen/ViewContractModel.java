@@ -22,12 +22,14 @@ import java.util.Set;
 
 import br.com.wdc.framework.commons.lang.SortTerm;
 import br.com.wdc.framework.cube.ChosenFile;
+import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.Download;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
 import br.com.wdc.framework.cube.EventOf2;
 import br.com.wdc.framework.cube.EventOf3;
 import br.com.wdc.framework.cube.MarkedField;
+import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopesProp;
@@ -135,6 +137,9 @@ public final class ViewContractModel {
     /** What the type variables of the framework's generic scopes stand for in this application. */
     private final Map<TypeVariable<?>, Type> scopeTypes = new HashMap<>();
 
+    /** The scope's field whose type is being read, for a message. */
+    private String reading;
+
     ViewContractModel(SourceDocs docs) {
         this.docs = docs;
     }
@@ -164,7 +169,7 @@ public final class ViewContractModel {
         for (var type : chain) {
             for (Field field : type.getDeclaredFields()) {
                 int modifiers = field.getModifiers();
-                if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers) || !Modifier.isPublic(modifiers)
+                if (Modifier.isStatic(modifiers) || !Modifier.isPublic(modifiers)
                         || isEventOrAction(field.getType())) {
                     continue;
                 }
@@ -172,6 +177,7 @@ public final class ViewContractModel {
                     throw new IllegalStateException(type.getSimpleName() + "." + field.getName()
                             + " is no prop: what a scope shows its view is a prop (prop(name), field(...), scopes(name))");
                 }
+                this.reading = type.getSimpleName() + "." + field.getName();
                 out.add(wireField(type, field));
                 if (MarkedField.class.isAssignableFrom(field.getType())) {
                     out.add(markOf(type, field));
@@ -371,6 +377,14 @@ public final class ViewContractModel {
         if (raw == Download.class) {
             return download();
         }
+        if (PresenterBase.class.isAssignableFrom(raw) || CubeApplication.class.isAssignableFrom(raw)
+                || Scope.class.isAssignableFrom(raw)) {
+            throw new IllegalStateException(this.reading + " would send a " + raw.getSimpleName() + " to the client, "
+                    + (Scope.class.isAssignableFrom(raw)
+                            ? "a scope inside a value: a scope goes in a prop of its own, a list of them in scopes()"
+                            : "which is no data: what a presenter keeps for itself is a field of the presenter, "
+                                    + "state(name)"));
+        }
         return struct(type, raw, env);
     }
 
@@ -481,6 +495,8 @@ public final class ViewContractModel {
             throw new IllegalStateException(eventField + " sends " + names.size() + " values; its type says "
                     + expected);
         }
+        this.reading = eventField.getDeclaringClass()
+                .getSimpleName() + "." + eventField.getName();
         var out = new ArrayList<WireParam>();
         var arguments = new ArrayList<String>();
         for (int i = 0; i < names.size(); i++) {
@@ -494,6 +510,8 @@ public final class ViewContractModel {
 
     /** The value a field of a form writes ({@code FieldProp<T>} → {@code T}), under its form data name. */
     WireParam fieldParamOf(Field formField, String name, boolean ciphered) {
+        this.reading = formField.getDeclaringClass()
+                .getSimpleName() + "." + formField.getName();
         var type = wireType(propValueType(formField.getGenericType()), scopeTypes);
         // the writer keeps the view's state of the field with the value it sends: the same only for these
         if (!(type instanceof Scalar || type instanceof EnumRef)) {

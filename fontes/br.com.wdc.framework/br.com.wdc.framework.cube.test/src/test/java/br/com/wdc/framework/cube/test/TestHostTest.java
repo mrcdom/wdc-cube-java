@@ -32,12 +32,15 @@ public class TestHostTest {
 
     static final class NotesScope extends Scope {
         public final Prop<String> shown = prop("shown");
+        public final Prop<Scope> content = prop("content");
     }
 
     static final class NoteScope extends Scope {
         public final Prop<Long> id = prop("id");
         public final Prop<String> text = prop("text");
         public final Prop<String> error = prop("error");
+        /** Anything, for what no client can be sent. */
+        public final Prop<Object> extra = prop("extra");
     }
 
     static final class NotesPresenter extends AbstractCubePresenter<NotesApp, NotesScope> {
@@ -69,6 +72,11 @@ public class TestHostTest {
 
         private void loaded(String text) {
             this.scope.text.set(text);
+        }
+
+        void onKeepThePresenter() {
+            this.action(() -> this.scope.extra.set(List.of(this)))
+                    .run();
         }
 
         void onDelete() {
@@ -136,6 +144,10 @@ public class TestHostTest {
             this.useHost(this.host);
         }
 
+        Object presenter(CubePlace place) {
+            return this.presenterMap.get(place.getId());
+        }
+
         NotePresenter note() {
             return (NotePresenter) this.presenterMap.get(NOTE.getId());
         }
@@ -160,6 +172,19 @@ public class TestHostTest {
                 .entries());
         assertEquals("nothing was published but the start", List.of(), app.host.history()
                 .changes());
+    }
+
+    @Test
+    public void aScopeThatCouldNotGoToAClient_failsTheTestThatShowsIt_namingTheProp() {
+        var app = new NotesApp();
+        app.host.startAt(noteAddress(3));
+        // shown by the root, as a screen's content
+        ((NotesPresenter) app.presenter(NOTES)).scope.content.set(app.note().scope);
+
+        var failure = assertThrows(AssertionError.class, app.note()::onKeepThePresenter);
+
+        assertEquals("A remote client could not be shown this screen: NoteScope.extra cannot be written: it holds a "
+                + "NotePresenter, which is no data", failure.getMessage());
     }
 
     @Test

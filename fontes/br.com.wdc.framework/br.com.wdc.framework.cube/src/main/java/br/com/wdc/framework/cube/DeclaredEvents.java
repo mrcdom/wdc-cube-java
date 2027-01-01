@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * contract: the scope is made (with no arguments) and each of its fields that holds an event it declared is read, once
  * per class. A JVM tool; a running application never needs it, since the scope keeps its own events. Reading them, it
  * refuses a prop declared under a name that is not its property's, and one no public field holds: the name is what the
- * prop goes to the client as.
+ * prop goes to the client as. It refuses a {@code transient} one too, since the modifier keeps nothing from the client.
  */
 public final class DeclaredEvents {
 
@@ -163,6 +163,11 @@ public final class DeclaredEvents {
             if (!field.getName().equals(prop.name())) {
                 throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName() + " is declared as \""
                         + prop.name() + "\": a prop is declared with its property's name, \"" + field.getName() + "\"");
+            }
+            if (Modifier.isTransient(field.getModifiers())) {
+                throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName()
+                        + " is transient, and a scope's prop goes to the client all the same: what a presenter keeps "
+                        + "for itself is a field of the presenter, state(\"" + field.getName() + "\")");
             }
             if (!Modifier.isPublic(field.getModifiers())) {
                 throw new IllegalStateException(scopeClass.getSimpleName() + "." + field.getName()

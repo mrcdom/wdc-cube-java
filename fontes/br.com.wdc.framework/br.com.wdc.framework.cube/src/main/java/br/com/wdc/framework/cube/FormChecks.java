@@ -39,7 +39,8 @@ import java.util.function.Function;
  * when it says so: {@link #check}, or {@link #reset} for a new draft, neither submitted nor changed.
  * </p>
  * <p>
- * The form's states are props of its scope, which a failed navigation takes back with the rest.
+ * The form's states are the presenter's own ({@link AbstractPresenter#state}), which a failed navigation takes back with
+ * the rest.
  * </p>
  *
  * @param <M> the type of a mark: the application's message
@@ -71,9 +72,9 @@ public final class FormChecks<M> {
     FormChecks(Scope scope, Consumer<Runnable> onRelease) {
         this.scope = Objects.requireNonNull(scope, "scope");
         this.onRelease = Objects.requireNonNull(onRelease, "onRelease");
-        // the form's own state, on the scope so a failed navigation takes it back; no client gets it
-        this.submitted = new Prop<>(scope, null, false, false);
-        this.changed = new Prop<>(scope, null, false, false);
+        // the presenter's own state: a failed navigation takes it back, and no client gets it
+        this.submitted = Prop.state(scope, "submitted", false);
+        this.changed = Prop.state(scope, "changed", false);
     }
 
     /** {@code rule} marks {@code field} as soon as it finds something wrong with its value. */

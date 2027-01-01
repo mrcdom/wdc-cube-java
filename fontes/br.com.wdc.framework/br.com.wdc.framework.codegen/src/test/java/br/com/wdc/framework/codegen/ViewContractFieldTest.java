@@ -149,6 +149,28 @@ public class ViewContractFieldTest {
         assertTrue(failure.getMessage(), failure.getMessage().contains("TagsScope.tags: a form field holds"));
     }
 
+    @Test
+    public void aPropThatHoldsPresenters_isRefused_atAnyDepth() {
+        var failure = assertThrows(IllegalStateException.class, () -> render("badpresenter"));
+        assertTrue(failure.getMessage(), failure.getMessage().contains(
+                "TabsScope.tabs would send a Tab to the client, which is no data"));
+    }
+
+    @Test
+    public void aTransientProp_isRefused() {
+        var failure = assertThrows(IllegalStateException.class, () -> render("badtransient"));
+        assertTrue(failure.getMessage(), failure.getMessage().contains("RowScope.row is transient"));
+    }
+
+    private static GeneratedFiles render(String presentation) {
+        return GenerateViewContract.render(new GenerateViewContract.Config(Path.of(""))
+                .withPresentation("br.com.wdc.framework.codegen." + presentation)
+                .withClassLoader(ViewContractFieldTest.class.getClassLoader())
+                .withFrameworkScopes(List.<Class<? extends Scope>> of())
+                .withSources(Path.of("src/test/java"))
+                .withTypeScript(Path.of("ts")));
+    }
+
     private static String section(String text, String start, String end) {
         var from = text.indexOf(start);
         assertTrue(start + " in\n" + text, from >= 0);

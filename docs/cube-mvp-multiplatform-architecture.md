@@ -763,7 +763,7 @@ Additionally, the session id (`appId`) and the navigation address (the `sign` pa
 
 A crucial property of the protocol is that only what changed is sent in each cycle: the scopes that changed (*dirty*), and of each one only the props that changed. Each scope drawn for a client has a `RemoteViewImpl` whose `update()` marks it dirty (`app.markDirty(this)`) — and a `Prop` change calls `update()` on the view that draws the scope. Each change also stamps the prop with a tick of a clock of changes (`Prop.changedAt()`); the view remembers the tick of its previous write, and writes the scope whole the first time and, after that, as a patch with only the props stamped since ([ADR 0040](adr/0040-a-scope-goes-as-a-patch-of-what-changed.md)).
 
-The Scope is serialized by the framework's `ScopeSerializer`, which inspects the `public` fields via reflection. Whole:
+The Scope is serialized by the framework's `ScopeSerializer`, which writes the scope's props, each by the name it was declared with. Whole:
 
 ```json
 {
@@ -793,15 +793,15 @@ Besides being what the view reads for rendering, the `Scope` serves as the seria
 
 The `Scope` does not implement serialization: its fields are `Prop`s (and the actions, plain fields). Serialization is done exclusively by the framework's `ScopeSerializer`:
 
-- Iterates over all `public` fields of the Scope via reflection
-- Skips `static` and `transient` fields, and the actions (`Action`, `ActionOf`, `ActionOf2`, `ActionOf3`)
-- Writes a `Prop` field as its value; omits `null` values and blank top-level strings
+- Writes every prop the Scope declares (`Scope.props()`), by its name, without reading the class; the events and the actions are no props and do not go
+- What a presenter keeps for itself is no prop of the Scope: it is a field of the presenter, made with `state(name)`, which a failed navigation takes back and no client gets ([ADR 0167](adr/0167-what-a-presenter-keeps-for-itself-is-its-own-state.md))
+- Writes a `Prop` as its value; omits `null` values and blank top-level strings
 - Injects `"#": instanceId` as the first field of the JSON object, and `"~": true` after it in a patch
-- In a patch, writes only the props changed since the view's previous write (and every field that is not a prop); a field that went away goes as `null`
+- In a patch, writes only the props changed since the view's previous write; a field that went away goes as `null`
 - Serializes a `Scope` field as `"<name>ViewId": vsid` and a list of scopes as `"<name>ViewIds": [vsid, ...]` (reference by ID)
 - Writes a `MarkedField`'s mark beside it, as `"<name>Error"`
 - Writes an enum by its name, a day, a moment and a time as one ISO text each with the seconds always written (`IsoText`), and a `Download` as an address signed for the session
-- Supports primitives, `String`, collections, `Map`, `Record` and POJOs with public fields
+- Supports primitives, `String`, collections, `Map`, `Record` and POJOs with public fields; a presenter, the application, a scope inside a value or a value that leads back to itself fails, naming the prop
 
 The `Scope` itself never implements serialization logic — that is the framework's responsibility, not the application code's.
 

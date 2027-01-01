@@ -960,6 +960,15 @@ public abstract class CubeApplication {
 		return this.rootPlace;
 	}
 
+	/**
+	 * The scope of the presenter at the root of the places, from which every scope on show is reached: what a host
+	 * draws. {@code null} before the first navigation is accepted, and once the application is released.
+	 */
+	public final Scope rootScope() {
+		var root = this.rootPlace == null ? null : this.presenterMap.get(this.rootPlace.getId());
+		return root == null ? null : root.scope();
+	}
+
 	/** Publishes the address of what the application shows, where its host keeps one; nothing by default. */
 	public void updateHistory() {
 		var installed = this.host;

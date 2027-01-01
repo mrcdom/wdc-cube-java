@@ -11,7 +11,7 @@ import java.util.List;
 public final class ScopesProp<S extends Scope> extends Prop<List<S>> {
 
     ScopesProp(Scope owner, String name) {
-        super(owner, name, List.of(), false, false, true);
+        super(owner, name, List.of(), false, false, true, false);
     }
 
     /** Replaces the rows; {@code null} is no rows. */

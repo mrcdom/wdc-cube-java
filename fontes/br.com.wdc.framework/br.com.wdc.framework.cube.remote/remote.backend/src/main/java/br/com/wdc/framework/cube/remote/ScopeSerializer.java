@@ -16,7 +16,9 @@ import java.util.function.Function;
 
 import br.com.wdc.framework.commons.lang.IsoText;
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;
+import br.com.wdc.framework.cube.CubeApplication;
 import br.com.wdc.framework.cube.Download;
+import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.ScopesProp;
@@ -43,6 +45,8 @@ import br.com.wdc.framework.cube.ScopesProp;
  * <li>Numeric primitives and boolean primitives are always serialized.</li>
  * <li>A patch carries the props changed after the stamp it is written since ({@link Prop#changedAt()}). A field a patch carries that the whole scope would
  * omit (null, blank) goes as {@code null}: the client lets go of what it had.</li>
+ * <li>A prop that holds what is no data (a presenter, the application, a scope inside a value), or a value that leads
+ * back to itself, fails naming the prop ({@code "CustomerScope.tabs"}).</li>
  * </ul>
  */
 public final class ScopeSerializer {
@@ -128,6 +132,9 @@ public final class ScopeSerializer {
     /** The address of a download a scope offers; none: a download is written without one. */
     private Function<Download, String> downloadUrlOf = download -> null;
 
+    /** The values being written, each inside the one before: one met again inside itself never ends. */
+    private final List<Object> open = new ArrayList<>();
+
     /** Whether the scope being written goes as a patch. */
     private boolean patch;
 
@@ -161,7 +168,7 @@ public final class ScopeSerializer {
     public List<String> write(Scope scope, String instanceId, long since) {
         var props = new ArrayList<Prop<?>>();
         for (var prop : scope.props()) {
-            if (prop.name() != null && (since < 0 || prop.changedAt() > since)) {
+            if (since < 0 || prop.changedAt() > since) {
                 props.add(prop);
             }
         }
@@ -178,7 +185,7 @@ public final class ScopeSerializer {
         }
         for (var prop : props) {
             names.add(prop.name());
-            writeProp(prop);
+            writeProp(scope, prop);
         }
         json.endObject();
         return names;
@@ -196,7 +203,7 @@ public final class ScopeSerializer {
         }
     }
 
-    private void writeProp(Prop<?> prop) {
+    private void writeProp(Scope scope, Prop<?> prop) {
         var name = prop.name();
         Object value = prop.get();
 
@@ -240,7 +247,27 @@ public final class ScopeSerializer {
         }
 
         json.name(name);
-        writeValue(value);
+        try {
+            writeValue(value);
+        } catch (RuntimeException failed) {
+            throw new IllegalStateException(scope.getClass()
+                    .getSimpleName() + "." + name + " cannot be written: " + failed.getMessage(), failed);
+        }
+    }
+
+    /** {@code value}, which holds others, is being written: refused inside itself. */
+    private void enter(Object value) {
+        for (var outer : this.open) {
+            if (outer == value) {
+                throw new IllegalStateException("a " + value.getClass()
+                        .getSimpleName() + " leads back to itself");
+            }
+        }
+        this.open.add(value);
+    }
+
+    private void leave() {
+        this.open.remove(this.open.size() - 1);
     }
 
     /**
@@ -337,22 +364,31 @@ public final class ScopeSerializer {
             return;
         }
 
+        if (value instanceof PresenterBase || value instanceof CubeApplication || value instanceof Scope) {
+            throw new IllegalStateException("it holds a " + value.getClass()
+                    .getSimpleName() + ", which is no data");
+        }
+
         if (value instanceof Collection<?> coll) {
+            enter(value);
             json.beginArray();
             for (Object item : coll) {
                 writeValue(item);
             }
             json.endArray();
+            leave();
             return;
         }
 
         if (value instanceof Map<?, ?> map) {
+            enter(value);
             json.beginObject();
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 json.name(String.valueOf(entry.getKey()));
                 writeValue(entry.getValue());
             }
             json.endObject();
+            leave();
             return;
         }
 
@@ -370,6 +406,7 @@ public final class ScopeSerializer {
      * replaces the one before, so a null in it says nothing.
      */
     private void writeMembers(Object value, List<Member> members) {
+        enter(value);
         json.beginObject();
         for (var member : members) {
             var item = read(member.getter(), value, value);
@@ -379,5 +416,6 @@ public final class ScopeSerializer {
             }
         }
         json.endObject();
+        leave();
     }
 }

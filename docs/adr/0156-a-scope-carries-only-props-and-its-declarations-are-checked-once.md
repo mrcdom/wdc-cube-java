@@ -1,7 +1,7 @@
 # 0156. A scope carries only props, and its declarations are checked once
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md), [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md) and [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md); amended by [0162](0162-a-prop-is-declared-with-its-name.md)
+- **Status:** Accepted; amends [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md), [0130](0130-a-lists-page-is-counted-from-one-in-the-address-and-the-presenter.md) and [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md); amended by [0162](0162-a-prop-is-declared-with-its-name.md); amended by [0167](0167-what-a-presenter-keeps-for-itself-is-its-own-state.md)
 
 ## Context
 

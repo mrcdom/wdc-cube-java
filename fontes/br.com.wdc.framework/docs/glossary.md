@@ -9,6 +9,7 @@ Every concept of the framework has one name ([ADR 0063](../../../docs/adr/0063-o
 | **Scope** | The state of one piece of screen, as the view reads it: observed fields and the events the view may fire. A presenter publishes one; the view draws it. | `Scope`, `XxxScope` |
 | **Prop** | An observed field of a *scope*. Setting a different value asks for a redraw by itself. | `Prop`, `prop(...)` |
 | **Kept prop** | A *prop* that a failed *navigation* does not take back, such as a notice. | `keptProp(...)` |
+| **Own state** | A *prop* the presenter keeps for itself and no *view* reads: a failed *navigation* takes it back, and it goes to no client. | `state(...)` in the presenter |
 | **Error prop** | The one error a screen shows: a code and a *message*, or nothing. | `ErrorProp`, `errorProp()` |
 | **Rows** | A list of smaller *scopes*, one per item, each drawn by a view of its own. | `ScopesProp`, `scopes()` |
 | **Event** | Something the view fires, declared as a final field of the *scope*, with a code and the form values it reads. The presenter binds it once. | `Event`, `EventOf`, `FormParam` |
