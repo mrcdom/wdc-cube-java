@@ -300,13 +300,11 @@ public final class HttpActionRunner implements ActionRunner {
         var failure = failureBodyOf(response);
         if (failure == null || failure.code() == null) {
             // no failure body (a proxy's, or a limit outside the action): the error of its status, when there is one
-            for (var error : Api.Error.values()) {
-                if (error.status() == status) {
-                    return new ApiException(error, textOf(response, error),
-                            paramsOf(error, new ApiErrorBody(error.code(), null, null), response));
-                }
+            var error = Api.Error.ofStatus(status);
+            if (error.status() == status) {
+                return new ApiException(error, textOf(response, error),
+                        paramsOf(error, new ApiErrorBody(error.code(), null, null), response));
             }
-            var error = status == 502 || status == 504 ? Api.Error.UNAVAILABLE : Api.Error.INTERNAL;
             return new ApiException(error, contract + " answered " + status + " without a failure body", Map.of());
         }
         var item = contract.error(failure.code());

@@ -63,6 +63,19 @@ public final class Api {
             return declaredByTheAction;
         }
 
+        /**
+         * What a failure told only by its HTTP status means, one the API did not write (a proxy's, the web server's):
+         * the error with that status; {@link #UNAVAILABLE} for a gateway's 502 or 504; {@link #INTERNAL} for any other.
+         */
+        public static Error ofStatus(int status) {
+            for (var error : values()) {
+                if (error.status == status) {
+                    return error;
+                }
+            }
+            return status == 502 || status == 504 ? UNAVAILABLE : INTERNAL;
+        }
+
         @Override
         public String subject() {
             return "api";

@@ -17,6 +17,7 @@ import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 import io.javalin.http.HandlerType;
 import io.javalin.http.HttpResponseException;
+import io.javalin.http.HttpStatus;
 
 /**
  * Publishes the actions of an {@link ApiRegistry} over HTTP, at {@code <prefix>/api}: one route of the web server per
@@ -32,7 +33,8 @@ import io.javalin.http.HttpResponseException;
  * browser's developer tools show next to the network time; after the {@code action} metric the dispatcher wrote for an
  * action carried out ({@code action;dur=1.234, total;dur=1.5}).</li>
  * <li><b>Body:</b> received whole before anything answers; one over the server's limit
- * ({@code config.http.maxRequestSize}) is refused, 413, with the API's failure body ({@code api.INVALID_INPUT}).</li>
+ * ({@code config.http.maxRequestSize}) is refused, 413, with the API's failure body ({@code api.INVALID_INPUT});
+ * one the web server refuses with another status, with the error that status means.</li>
  * </ul>
  * A route that is no action, served beside them (a product's image), answers the same way through {@link #beside}.
  */
@@ -133,19 +135,34 @@ public final class JavalinApiRoutes {
      * Receives the whole body before anything answers. A route that answers first (a refusal of the path or of the
      * token) would leave the rest of the body on its way: the server then closes the connection with data unread, which
      * resets it, and the client may lose the very answer it was sent. Read here, the body is kept for the route; one
-     * over the limit is refused, with the API's failure body, and the request goes no further.
+     * the web server refuses (over the limit, 413) is answered with the API's failure body, and the request goes no
+     * further.
      */
     private static void receive(Context ctx) {
         ctx.attribute(STARTED_AT, System.nanoTime());
         try {
             ctx.bodyAsBytes();
         } catch (HttpResponseException refused) {
-            var tooLarge = new ApiException(Api.Error.INVALID_INPUT,
-                    "The request's body is larger than the server takes", Map.of());
-            answerFailure(ctx, tooLarge, refused.getStatus());
+            answerFailure(ctx, failureOf(refused), refused.getStatus());
             writeHeaders(ctx);
             ctx.skipRemainingHandlers();
         }
+    }
+
+    /**
+     * The API's failure for a body the web server refused: a 413 says it is too large; another status is the error it
+     * means, and only {@link Api.Error#INVALID_INPUT} keeps the web server's detail, as everywhere in the API.
+     */
+    private static ApiException failureOf(HttpResponseException refused) {
+        if (refused.getStatus() == HttpStatus.CONTENT_TOO_LARGE.getCode()) {
+            return new ApiException(Api.Error.INVALID_INPUT, "The request's body is larger than the server takes",
+                    Map.of());
+        }
+        var error = Api.Error.ofStatus(refused.getStatus());
+        var detail = refused.getMessage();
+        return error == Api.Error.INVALID_INPUT && detail != null && !detail.isBlank()
+                ? new ApiException(error, detail, Map.of())
+                : new ApiException(error);
     }
 
     /** The security headers, and the total time after the action's own, once per request. */

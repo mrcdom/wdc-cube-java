@@ -7,13 +7,21 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.EnumSet;
 
+import org.eclipse.jetty.ee10.servlet.FilterHolder;
 import org.junit.Test;
 
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import io.javalin.Javalin;
+import io.javalin.http.HttpResponseException;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 
 /**
  * An exception no one handled answers 500 with the API's failure body, code {@code api.INTERNAL}; a body over the
@@ -64,6 +72,8 @@ public class FailureBodyRestTest {
             assertEquals(413, response.statusCode());
             assertTrue(response.body(), response.body()
                     .contains("\"code\":\"api.INVALID_INPUT\""));
+            assertTrue(response.body(), response.body()
+                    .contains("larger than the server takes"));
             assertEquals("nosniff", response.headers()
                     .firstValue("X-Content-Type-Options")
                     .orElse(null));
@@ -71,6 +81,45 @@ public class FailureBodyRestTest {
                     .firstValue("Server-Timing")
                     .orElse("")
                     .startsWith("total;dur="));
+        } finally {
+            javalin.stop();
+        }
+    }
+
+    /** What the web server refuses while the body is read, by the status it refuses it with. */
+    @Test
+    public void aBodyRefusedWithAnotherStatus_answersTheErrorOfThatStatus_notThatItIsTooLarge() throws Exception {
+        assertRefusedBody(400, "No such encoding", "api.INVALID_INPUT", "No such encoding");
+        assertRefusedBody(429, "a detail", "api.TOO_MANY_REQUESTS", Api.Error.TOO_MANY_REQUESTS.message());
+        assertRefusedBody(504, "a detail", "api.UNAVAILABLE", Api.Error.UNAVAILABLE.message());
+        assertRefusedBody(408, "a detail", "api.INTERNAL", Api.Error.INTERNAL.message());
+    }
+
+    private static void assertRefusedBody(int status, String detail, String code, String message) throws Exception {
+        Filter refusing = (request, response, chain) -> chain.doFilter(
+                new HttpServletRequestWrapper((HttpServletRequest) request) {
+                    @Override
+                    public ServletInputStream getInputStream() {
+                        throw new HttpResponseException(status, detail);
+                    }
+                }, response);
+        var javalin = Javalin.create(config -> {
+            config.jetty.modifyServletContextHandler(handler -> handler.addFilter(new FilterHolder(refusing), "/*",
+                    EnumSet.of(DispatcherType.REQUEST)));
+            JavalinApiRoutes.beside(config, "/upload");
+            config.routes.post("/upload", ctx -> ctx.result("taken"));
+        }).start("127.0.0.1", 0);
+        try (var http = HttpClient.newHttpClient()) {
+            var response = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + javalin.port()
+                    + "/upload"))
+                    .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(status, response.statusCode());
+            assertEquals("{\"code\":\"" + code + "\",\"message\":\"" + message + "\"}", response.body());
+            assertEquals("nosniff", response.headers()
+                    .firstValue("X-Content-Type-Options")
+                    .orElse(null));
         } finally {
             javalin.stop();
         }
