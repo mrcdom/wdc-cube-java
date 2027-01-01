@@ -30,7 +30,7 @@ Every REST request and every WebSocket message (`DispatcherController`, `/dispat
 
 ### 2. Background work — `BusinessContext` and the scheduler
 
-`BusinessContext.configure` makes one scheduler, the framework's `ThreadScheduledExecutor`: one scheduling thread, each task on a new virtual thread named `ScheduledTasks-<n>`. It hands it to what runs background work, and publishes it as the application's `ScheduledExecutor.BEAN` for the presenters:
+`BusinessContext.configure` makes one scheduler, the framework's `ThreadScheduledExecutor`: four virtual threads named `ScheduledTasks-<n>`, so a slow task holds up none of the others (ADR 0140). It hands it to what runs background work, and publishes it as the application's `ScheduledExecutor.BEAN` for the presenters:
 
 ```java
 var scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks");
@@ -41,7 +41,7 @@ cleanUp.push(() -> {
 });
 
 StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler, events, cleanUp); // the hourly eviction
-RemoteHostBootstrap.start(scheduler, cleanUp);                                       // the flush and the expiry
+remoteHost.start(scheduler, cleanUp);                                                // the flush and the expiry
 ```
 
 The remote session registry (below), the notices to every remote view (`RemoteHosting.forEachApplication`), the authentication service's hourly eviction of expired sessions and challenges, and the presenters' delayed work (e.g. `CartPresenter` clearing an error message after 3 seconds) all run on it. The framework parts receive it: a registry or an authentication service without one does not start.

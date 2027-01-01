@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -20,6 +21,8 @@ import br.com.wdc.cube.backend.observability.Observability;
 import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.server.javalin.ClientAddress;
+import br.com.wdc.framework.api.server.javalin.Cors;
+import br.com.wdc.framework.api.server.javalin.CorsSettings;
 import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.log.Slf4jLogFactory;
@@ -34,7 +37,7 @@ import io.javalin.config.JavalinConfig;
 import io.javalin.http.staticfiles.Location;
 
 /**
- * The Javalin HTTP server of the WDC Store: serves the web frontends from {@code work/frontend}, the remote host's
+ * The Javalin HTTP server of the WDC Store: serves the web frontends from {@code work/deployment}, the remote host's
  * WebSocket sessions, the REST API of the actions ({@code /api}, with its {@code /openapi.json}) and the product images.
  */
 @SuppressWarnings({ "java:S2139", "java:S1192" })
@@ -45,7 +48,13 @@ public class BackendServer {
         if (System.getProperty("java.awt.headless") == null) {
             System.setProperty("java.awt.headless", "true");
         }
-        BackendServer.doMain(args);
+        try {
+            BackendServer.doMain(args);
+        } catch (Throwable failed) {
+            // a start that fails ends the process: a thread it started would keep it alive, serving nothing
+            failed.printStackTrace(System.err);
+            System.exit(1);
+        }
     }
 
     private static Log LOG = Log.getLogger(BackendServer.class);
@@ -71,43 +80,13 @@ public class BackendServer {
             "tauri://localhost", "https://tauri.localhost", "http://tauri.localhost",
             "http://localhost:8080", "http://store-wdc.localhost:8080");
 
-    /**
-     * Resolved CORS policy. When {@code allowAll} is {@code true} any origin may read the answers ({@code *}, for
-     * development), and none with credentials: a page of any site could otherwise act as the user. Otherwise only
-     * {@code allowedHosts} get the CORS headers ({@link Cors}).
-     *
-     * @throws IllegalArgumentException for {@code allowAll} with {@code allowCredentials}, and for a wildcard of
-     *                                  {@code allowedHosts} that is not for https or writes a port, and for an entry
-     *                                  that is no origin, saying why
-     */
-    public record CorsSettings(boolean allowAll, List<String> allowedHosts, boolean allowCredentials) {
-        public CorsSettings {
-            if (allowAll && allowCredentials) {
-                throw new IllegalArgumentException("server.cors.allowAll does not combine with "
-                        + "server.cors.allowCredentials: any site's page could act as the user");
-            }
-            for (var entry : allowedHosts) {
-                if (entry.contains("*") && !Cors.isValidWildcard(entry)) {
-                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
-                            + "' (a wildcard is only for https, with no port written)");
-                }
-                if (!entry.contains("*") && !Cors.isValidOrigin(entry)) {
-                    throw new IllegalArgumentException("Not a valid origin in server.cors.allowedHosts: '" + entry
-                            + "' (scheme://host[:port], or a host for https)");
-                }
-            }
-        }
-
-        public static CorsSettings defaults() {
-            return new CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true);
-        }
-    }
-
     private final Defer cleanUp = new Defer();
     private final int port;
     private final boolean devMode;
     private final CorsSettings corsSettings;
-    private final BusinessContext businessContext = new BusinessContext();
+    /** The remote views' host of this server. */
+    private final RemoteHostBootstrap remoteHost = new RemoteHostBootstrap();
+    private final BusinessContext businessContext = new BusinessContext(remoteHost);
     private final Observability observability;
     /**
      * The proxies in front whose {@code X-Real-IP} names the client ({@code server.trustedProxies}: addresses and CIDR
@@ -118,7 +97,7 @@ public class BackendServer {
     private Javalin app;
 
     public BackendServer(int port, boolean devMode) {
-        this(port, devMode, CorsSettings.defaults());
+        this(port, devMode, new CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true));
     }
 
     public BackendServer(int port, boolean devMode, CorsSettings corsSettings) {
@@ -128,7 +107,7 @@ public class BackendServer {
         var config = StoreConfig.getConfig();
         this.trustedProxies = new TrustedProxies(config == null ? List.of() : config.getList("server.trustedProxies"));
         this.observability = new Observability(config == null ? null : config.get("management.token"),
-                businessContext::dataSource, RemoteHostBootstrap::registry,
+                businessContext::dataSource, remoteHost::registry,
                 businessContext::cluster);
     }
 
@@ -157,9 +136,6 @@ public class BackendServer {
             config.jetty.modifyServletContextHandler(handler -> {
                 handler.getMimeTypes().addMimeMapping("wasm", "application/wasm");
                 handler.getMimeTypes().addMimeMapping("mjs", "application/javascript");
-                // a request from a page served here is not cross-origin, at whatever address the server is reached
-                handler.addFilter(new FilterHolder(new SameOriginFilter()), "/*",
-                        java.util.EnumSet.of(jakarta.servlet.DispatcherType.REQUEST));
                 var filterHolder = new FilterHolder(new BinaryContentTypeFilter());
                 handler.addFilter(filterHolder, "/*", java.util.EnumSet.of(jakarta.servlet.DispatcherType.REQUEST));
             });
@@ -172,8 +148,8 @@ public class BackendServer {
             }
             new Cors(corsSettings).configure(config);
 
-            // Serve frontend assets from work/frontend/<subdir> (each subdir at its own context)
-            configureFrontendStaticFiles(config);
+            // Serve frontend assets from work/deployment/<subdir> (each subdir at its own context)
+            var contextPrefixes = configureFrontendStaticFiles(config);
 
             config.staticFiles.add(staticFileConfig -> {
                 staticFileConfig.directory = STATIC_IMAGES_FILES_DIR;
@@ -186,14 +162,16 @@ public class BackendServer {
             config.http.defaultContentType = "application/json";
             config.http.maxRequestSize = MAX_REQUEST_SIZE;
 
-            configureRoutes(config);
+            configureRoutes(config, contextPrefixes);
         });
     }
 
     /**
      * Configures all HTTP routes and WebSocket endpoints.
+     *
+     * @param contextPrefixes the deployed contexts ({@code /<dirname>}), each with the API under it
      */
-    private void configureRoutes(JavalinConfig config) {
+    private void configureRoutes(JavalinConfig config, List<String> contextPrefixes) {
         config.routes.exception(Exception.class, (e, ctx) -> {
             LOG.error("Unhandled exception in request processing", e);
             JavalinApiRoutes.answerFailure(ctx, new ApiException(Api.Error.INTERNAL));
@@ -210,16 +188,23 @@ public class BackendServer {
         // Request timing, /metrics (with management.token) and the health checks
         observability.configure(config);
         ImageController.configure(config);
-        WebCacheController.configure(config);
+        WebCacheController.configure(config, StoreConfig.getConfig() == null ? List.of()
+                : StoreConfig.getConfig()
+                        .getList("server.webCache.hosts"));
 
-        // Remote host: WebSocket dispatcher + session cookies. Before the API: its session id route is under /api, and
-        // the web server takes the first route that matches, where the API answers every path no action has
+        // Remote host: WebSocket dispatcher + session ids. Before the API, the root's and each context's: its session id
+        // routes are under /api and /<context>/api, and the web server takes the first route that matches, where the API
+        // answers every path no action has
         // a page of another site opens a socket only from an origin CORS allows
-        RemoteHostBootstrap.configure(config, trustedProxies,
+        remoteHost.configure(config, trustedProxies,
                 origin -> corsSettings.allowAll() || Cors.allows(origin, corsSettings.allowedHosts()));
 
-        // The store's actions over REST (teavm.web, any other client)
+        // The store's actions over REST (teavm.web, any other client), and under each context, so its pages reach the
+        // API without cross-origin issues
         businessContext.configureApi(config, "");
+        for (var contextPrefix : contextPrefixes) {
+            businessContext.configureApi(config, contextPrefix);
+        }
 
         // Landing page: lists available frontend contexts
         LandingPageController.configure(config);
@@ -246,6 +231,8 @@ public class BackendServer {
                 && !path.startsWith("/ws/") 
                 && !path.startsWith("/health")
                 && !path.startsWith("/dispatcher")
+                // a session's route under a context: its downloads (/<context>/dispatcher/<route>/download/<n>)
+                && !path.contains("/dispatcher/")
                 && !path.startsWith("/web-cache/")
                 && !path.startsWith("/__dev/")
                 && !path.equals("/")
@@ -287,15 +274,17 @@ public class BackendServer {
     }
 
     /**
-     * Scans subdirectories under the work directory's {@code frontend/} and registers each one as an external static file source
-     * served at its own context path ({@code /<dirname>/}). Also registers API routes under each context so SPAs can
-     * access the API without cross-origin issues.
+     * Scans subdirectories under the work directory's {@code deployment/} and registers each one as an external static file source
+     * served at its own context path ({@code /<dirname>/}).
+     *
+     * @return the prefix of each context served ({@code /<dirname>}), for the API under it ({@link #configureRoutes})
      */
-    private void configureFrontendStaticFiles(JavalinConfig config) {
-        Path frontendBase = StoreConfig.getFrontendDir();
+    private List<String> configureFrontendStaticFiles(JavalinConfig config) {
+        var contextPrefixes = new ArrayList<String>();
+        Path frontendBase = StoreConfig.getDeploymentDir();
         if (!Files.isDirectory(frontendBase)) {
-            LOG.info("Frontend directory not found: {} — skipping external static files", frontendBase);
-            return;
+            LOG.info("Deployment directory not found: {} — skipping external static files", frontendBase);
+            return contextPrefixes;
         }
 
         try (Stream<Path> subdirs = Files.list(frontendBase)) {
@@ -309,14 +298,14 @@ public class BackendServer {
                     staticFileConfig.hostedPath = contextPrefix;
                     staticFileConfig.precompressMaxSize = 0;
                 });
-                // Register API routes under this context: /<context>/api/...
-                businessContext.configureApi(config, contextPrefix);
+                contextPrefixes.add(contextPrefix);
                 LOG.info("Serving frontend context '{}' from: {} (with API at {}/api/)", contextName, dirPath,
                         contextPrefix);
             });
         } catch (IOException e) {
             LOG.warn("Failed to scan frontend directory: {}", frontendBase, e);
         }
+        return contextPrefixes;
     }
 
     /**
@@ -367,9 +356,11 @@ public class BackendServer {
             System.exit(2);
             return;
         }
-        LogBootstrap.initialize(workDir);
+        var logging = LogBootstrap.initialize(workDir);
         Log.setFactory(new Slf4jLogFactory());
         LOG = Log.getLogger(BackendServer.class);
+        LOG.info("Logging configured from {}", logging != null ? logging
+                : "the built-in configuration, to the console: there is no " + LogBootstrap.CONFIG_FILE);
 
         var config = StoreConfig.Internals.load(workDir);
         LOG.info("Work directory: {}", workDir);
@@ -427,6 +418,8 @@ public class BackendServer {
      * <li>{@code cors.allowCredentials} — whether to allow cookies/auth headers cross-origin. Default {@code true},
      * and {@code false} with {@code allowAll}, which refuses it.</li>
      * </ul>
+     *
+     * @throws IllegalArgumentException for a policy {@link CorsSettings} refuses, naming {@code server.cors}
      */
     static CorsSettings resolveCorsSettings(AppConfig config) {
         boolean allowAll = config.getBoolean("server.cors.allowAll", false);
@@ -434,6 +427,10 @@ public class BackendServer {
         // a TOML list or a comma-separated text, each entry trimmed of its quotes
         List<String> listed = config.getList("server.cors.allowedHosts");
         List<String> allowedHosts = listed.isEmpty() ? DEFAULT_ALLOWED_HOSTS : listed;
-        return new CorsSettings(allowAll, allowedHosts, allowCredentials);
+        try {
+            return new CorsSettings(allowAll, allowedHosts, allowCredentials);
+        } catch (IllegalArgumentException refused) {
+            throw new IllegalArgumentException("server.cors: " + refused.getMessage(), refused);
+        }
     }
 }

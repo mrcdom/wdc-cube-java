@@ -35,6 +35,14 @@ public final class Words {
         return br.com.wdc.framework.commons.lang.Words.fold(text);
     }
 
+    /** {@link br.com.wdc.framework.commons.lang.Words#MAX_WORD}. */
+    public static final int MAX_WORD = br.com.wdc.framework.commons.lang.Words.MAX_WORD;
+
+    /** {@link br.com.wdc.framework.commons.lang.Words#hasWord}. */
+    public static boolean hasWord(String text) {
+        return br.com.wdc.framework.commons.lang.Words.hasWord(text);
+    }
+
     /** {@link br.com.wdc.framework.commons.lang.Words#split}. */
     public static List<String> split(String text) {
         return br.com.wdc.framework.commons.lang.Words.split(text);

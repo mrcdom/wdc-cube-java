@@ -110,10 +110,28 @@ public class OpenApiWriterTest {
                 .get("ItemImportTask")
                 .getProperties()
                 .get("progress"));
+        // the headers the server sends with it
+        var started = importing.getResponses()
+                .get("202")
+                .getHeaders();
+        assertEquals(List.of("Location", "Preference-Applied", "Server-Timing"), List.copyOf(started.keySet()));
+        assertEquals("one task too many", "`" + Api.Error.TOO_MANY_REQUESTS.code() + "`: "
+                + Api.Error.TOO_MANY_REQUESTS.message(), failures(importing, 429));
+        assertNull("an action that does not report starts no task", failures(document.getPaths()
+                .get("/items/{itemId}")
+                .getGet(), 429));
         var tasks = document.getPaths()
                 .get(Api.TASKS_ROUTE + "/{task}");
-        assertNotNull(tasks.getGet());
-        assertNotNull(tasks.getDelete());
+        assertNotNull(tasks.getGet()
+                .getResponses()
+                .get("202")
+                .getHeaders()
+                .get("Server-Timing"));
+        assertNotNull(tasks.getDelete()
+                .getResponses()
+                .get("204")
+                .getHeaders()
+                .get("Server-Timing"));
         assertNull("an action that does not report offers no task", document.getPaths()
                 .get("/items/{itemId}")
                 .getGet()

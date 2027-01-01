@@ -46,6 +46,7 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
 import br.com.wdc.framework.domain.pagination.Counted;
 import br.com.wdc.framework.domain.repository.DistinctValues;
 import br.com.wdc.framework.domain.repository.QueryAmbient;
+import br.com.wdc.framework.domain.repository.RowCap;
 
 /**
  * Declarative query builder for bean ↔ jOOQ table mapping with JSON projection.
@@ -1135,6 +1136,11 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                     BiConsumer<T, SelectJoinStep<Record1<String>>> whereClause,
                     Function<T, List<SortField<?>>> order, Integer limit, Integer offset) {
                 me.runLazyInit();
+                // a collection follows the cap of a query: what a fetch refuses at the top is not asked one level down
+                if (limit != null && limit > RowCap.MAX_ROWS) {
+                    throw new InvalidRequestException("'limit' of a collection above the maximum of "
+                            + RowCap.MAX_ROWS + " rows");
+                }
 
                 if (order == null && limit == null && offset == null) {
                     // Without ordering or slice, the plain aggregation: one query fewer, and whoever requests
@@ -1545,21 +1551,23 @@ public class JsonQueryBuilder<B, T extends Table<?>> {
                 var names = new ArrayList<>(all.keySet());
 
                 // a key with parameters (a CASE of ranges) goes with its values written in: with parameters, the key
-                // written in the GROUP BY would be another expression than the one of the SELECT
+                // written in the GROUP BY would be another expression than the one of the SELECT; on a copy of the
+                // settings, which the DSLContext shares with every other query
                 var base = ctx.dsl();
                 var dsl = groups.values()
                         .stream()
                         .anyMatch(g -> !base.extractBindValues(g)
                                 .isEmpty())
                                         ? DSL.using(base.configuration()
-                                                .derive(base.settings()
+                                                .derive(org.jooq.conf.SettingsTools.clone(base.settings())
                                                         .withStatementType(
                                                                 org.jooq.conf.StatementType.STATIC_STATEMENT)))
                                         : base;
 
+                // a day or a wall-clock time read as it is (Zoneless): jOOQ's own reading passes it through the JVM's zone
                 var query = dsl.select(all.entrySet()
                         .stream()
-                        .map(e -> e.getValue()
+                        .map(e -> Zoneless.of(e.getValue())
                                 .as(e.getKey()))
                         .toList())
                         .from(table)

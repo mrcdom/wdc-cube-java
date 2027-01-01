@@ -6,7 +6,7 @@ import br.com.wdc.framework.cube.Scope;
 
 public final class LoginScope extends Scope {
 
-    public final Prop<String> next = prop();
+    public final Prop<String> next = prop("next");
 
     public ActionOf<String> onSignIn;
 }

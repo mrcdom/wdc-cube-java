@@ -38,16 +38,16 @@ public class HomeKeys extends RestrictedKeys {
     }
 
     /**
-     * The page of the purchases panel, as the panel counts it (0 is the first): 0 to {@link #MAX_PURCHASES_PAGE}; 0
-     * when the address carries none it can use. The address counts from 1 ({@code hm-page=2} is the second page).
+     * The page of the purchases panel, counted from 1 as the address and the panel count it ({@code hm-page=2} is the
+     * second page): 1 to {@link #MAX_PURCHASES_PAGE}; 1 when the address carries none it can use.
      */
     public int purchasesPage() {
-        return Math.min(intent().getParameterAsPage(P.PURCHASES_PAGE) - 1, MAX_PURCHASES_PAGE);
+        return Math.min(intent().getParameterAsPage(P.PURCHASES_PAGE), MAX_PURCHASES_PAGE);
     }
 
-    /** The page of the purchases panel, as the panel counts it (0 is the first, the default, which leaves the address). */
+    /** The page of the purchases panel, from 1; the first, the default, leaves the address. */
     public HomeKeys withPurchasesPage(int page) {
-        intent().setPageParameter(P.PURCHASES_PAGE, Math.min(page, MAX_PURCHASES_PAGE) + 1);
+        intent().setPageParameter(P.PURCHASES_PAGE, Math.min(page, MAX_PURCHASES_PAGE));
         return this;
     }
 }

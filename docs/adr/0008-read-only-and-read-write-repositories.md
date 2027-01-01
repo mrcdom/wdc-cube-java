@@ -1,7 +1,7 @@
 # 0008. Read-only and read-write repository contracts
 
 - **Date:** 2026-11-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0157](0157-bytes-bound-as-bytes-a-moment-as-its-column-declares-and-only-the-tested-databases.md)
 
 ## Context
 
@@ -9,7 +9,7 @@
 
 ## Decision
 
-The reads are a contract of their own, `ReadOnlyRepository<E, C, K>` in `framework.domain.repository`: `count`, `fetch` (with its `fetch(criteria)` and `fetch(criteria, limit)` defaults), `fetchPage`, `fetchById` and `newProjection`.
+The reads are a contract of their own, `ReadOnlyRepository<E, C, K>` in `framework.domain.repository`: `count`, `fetch` (with its `fetch(criteria)` default), `fetchPage`, `fetchById` and `newProjection`.
 
 `Repository<E, C, K> extends ReadOnlyRepository<E, C, K>` and adds the writes: `insert`, `update` (with its overloads), `insertOrUpdate` and `delete`.
 

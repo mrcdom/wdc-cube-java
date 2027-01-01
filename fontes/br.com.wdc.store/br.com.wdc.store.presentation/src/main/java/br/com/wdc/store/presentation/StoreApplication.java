@@ -8,6 +8,7 @@ import org.apache.commons.lang3.StringUtils;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
 import br.com.wdc.framework.commons.log.Log;
+import br.com.wdc.framework.commons.locale.ClientLocale;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.Dialogs;
 import br.com.wdc.framework.cube.session.SessionApplication;
@@ -23,8 +24,10 @@ import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager;
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys;
+import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter;
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys;
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys;
+import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptPresenter;
 
 public abstract class StoreApplication extends SessionApplication {
 
@@ -134,6 +137,25 @@ public abstract class StoreApplication extends SessionApplication {
 		// The same message again is still a new error: the count tells the view to show it again
 		this.rootScope.errorSeq.set(this.rootScope.errorSeq.get() + 1);
 		log.error(message, caught);
+	}
+
+	/**
+	 * The client told another time zone (a remote page tells its own after the Home may have loaded): the days the
+	 * screens show are made in it, so the purchases and the receipt on screen are read again.
+	 */
+	@Override
+	protected void clientLocaleChanged(ClientLocale previous) {
+		if (Objects.equals(previous.timeZone(), this.clientLocale()
+				.timeZone())) {
+			return;
+		}
+		for (var presenter : List.copyOf(this.presenterMap.values())) {
+			if (presenter instanceof HomePresenter home) {
+				home.timeZoneChanged();
+			} else if (presenter instanceof ReceiptPresenter receipt) {
+				receipt.timeZoneChanged();
+			}
+		}
 	}
 
 	// :: Session

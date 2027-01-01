@@ -1,7 +1,7 @@
 # 0130. A list's page is counted from one, in the address and in the presenter
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; amends [0125](0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)
+- **Status:** Accepted (amended by [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md): the address reads digits only); amends [0125](0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)
 
 ## Context
 

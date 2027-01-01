@@ -17,6 +17,7 @@ import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.function.ThrowingRunnable;
 import br.com.wdc.framework.commons.util.Defer;
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity;
+import br.com.wdc.framework.cube.remote.CapacityExceededException;
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry;
 import br.com.wdc.framework.cube.remote.RemoteDispatcher;
 import br.com.wdc.framework.cube.remote.RemoteProtocol;
@@ -149,6 +150,53 @@ public class SocketLimitsTest {
             made.add(third);
         } finally {
             for (var id : made) {
+                var app = registry.get(id);
+                if (app != null) {
+                    app.release();
+                }
+            }
+        }
+    }
+
+    /**
+     * A burst from one address is counted as it comes: each session counts the moment it is made, before any
+     * connection of it says where its client is.
+     */
+    @Test
+    public void aBurstFromOneAddress_getsOnlyItsShare() throws Exception {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        RemoteApplicationRegistry<ConformanceApplication> registry = ConformanceApplication.registry(security);
+        registry.setSessionsPerAddress(3);
+        var ids = new ArrayList<String>();
+        for (int i = 0; i < 24; i++) {
+            ids.add(security.newSessionId());
+        }
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var threads = new ArrayList<Thread>();
+        try {
+            for (var id : ids) {
+                threads.add(Thread.ofVirtual()
+                        .start(() -> {
+                            try {
+                                start.await();
+                                registry.getOrCreate(id, new java.util.HashMap<>(), "10.0.0.9");
+                            } catch (InterruptedException e) {
+                                Thread.currentThread()
+                                        .interrupt();
+                            } catch (CapacityExceededException refused) {
+                                // past its share
+                            }
+                        }));
+            }
+            start.countDown();
+            for (var thread : threads) {
+                thread.join(10_000);
+            }
+            assertEquals("the address gets its share, no more", 3, ids.stream()
+                    .filter(id -> registry.get(id) != null)
+                    .count());
+        } finally {
+            for (var id : ids) {
                 var app = registry.get(id);
                 if (app != null) {
                     app.release();

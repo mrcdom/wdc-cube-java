@@ -22,21 +22,22 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria;
 /** A signed-in user reads the receipts of their own purchases: another's is as if it did not exist. */
 public final class ReceiptQueryImpl implements ApiCall<ReceiptQuery, Receipt> {
 
-    private final ApiContext context;
+    /** The session's user, whatever the request says: the call is theirs. */
+    private final long userId;
 
     private final PurchaseRepository purchases;
 
     public ReceiptQueryImpl(ApiContext context) {
-        this.context = context;
+        this.userId = context.requireUser()
+                .userId();
         this.purchases = PurchaseRepository.BEAN.get();
     }
 
     @Override
     public Receipt run(ReceiptQuery action) {
-        var userId = this.context.requireUser().userId();
         var found = this.purchases.fetch(new PurchaseCriteria()
                 .withPurchaseId(action.purchaseId())
-                .withUserId(userId)
+                .withUserId(this.userId)
                 .withProjection(projection()), 0, 1);
         if (found.isEmpty()) {
             throw new ApiException(PurchaseStructs.Error.NOT_FOUND);

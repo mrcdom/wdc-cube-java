@@ -39,6 +39,13 @@ public final class Words {
         String unmark(String text);
     }
 
+    /**
+     * A word of this many characters or more is no word: {@link #split} leaves it out, and so do the database's
+     * functions, so a long run of letters (a pasted token, a hash) neither fills the index nor is searched for. A
+     * query of such words alone asks for words, and matches nothing.
+     */
+    public static final int MAX_WORD = 512;
+
     /** The decomposer of a runtime without {@code java.text.Normalizer}: a table made from it, and Hangul's rule. */
     public static final Decomposer TABLE = FoldTable::unmark;
 
@@ -127,7 +134,8 @@ public final class Words {
 
     /**
      * The words of the text, folded, in order, repeats kept: {@code Farmácia São-José 12A} → {@code farmacia},
-     * {@code sao}, {@code jose}, {@code 12a}. None for {@code null}.
+     * {@code sao}, {@code jose}, {@code 12a}; a run of {@link #MAX_WORD} characters or more is left out. None for
+     * {@code null}.
      */
     public static List<String> split(String text) {
         if (text == null) {
@@ -141,15 +149,41 @@ public final class Words {
             if (isWordCharacter(cp)) {
                 word.appendCodePoint(cp);
             } else if (word.length() > 0) {
-                words.add(word.toString());
+                addWord(words, word);
                 word.setLength(0);
             }
             i += Character.charCount(cp);
         }
         if (word.length() > 0) {
-            words.add(word.toString());
+            addWord(words, word);
         }
         return List.copyOf(words);
+    }
+
+    private static void addWord(List<String> words, StringBuilder word) {
+        if (word.codePointCount(0, word.length()) < MAX_WORD) {
+            words.add(word.toString());
+        }
+    }
+
+    /**
+     * {@code true} when the text has a run of letters or digits, of any length: what a search box asks for, even when
+     * its words are all too long to be words ({@link #MAX_WORD}). A text with none (null, empty, only punctuation)
+     * asks for nothing.
+     */
+    public static boolean hasWord(String text) {
+        if (text == null) {
+            return false;
+        }
+        var folded = fold(text);
+        for (int i = 0; i < folded.length();) {
+            var cp = folded.codePointAt(i);
+            if (isWordCharacter(cp)) {
+                return true;
+            }
+            i += Character.charCount(cp);
+        }
+        return false;
     }
 
     /**

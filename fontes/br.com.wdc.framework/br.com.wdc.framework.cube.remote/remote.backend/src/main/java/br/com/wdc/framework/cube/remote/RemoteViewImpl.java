@@ -108,13 +108,26 @@ public class RemoteViewImpl {
 
     /** The scope changed: the client needs what changed. */
     public void update() {
-        this.app.markDirty(this);
+        if (!this.released) {
+            this.app.markDirty(this);
+        }
     }
 
-    /** The client needs the whole scope again: a reconnection, a client out of step. */
+    /**
+     * The client may have lost what it had of the scope (a new connection, a message that did not go): its next
+     * writing carries it whole.
+     */
     public void resend() {
         this.wholeDue.set(true);
-        this.app.markDirty(this);
+    }
+
+    /**
+     * The client's copy may differ from the scope (what it sent was not taken, and it shows what the user typed): the
+     * whole scope goes again, as the host has it, in the next message.
+     */
+    public void redraw() {
+        this.resend();
+        this.update();
     }
 
     /**
@@ -168,10 +181,10 @@ public class RemoteViewImpl {
         var whole = this.wholeDue.getAndSet(false) || this.sentAt < 0 || this.scope.updatedAt() > this.sentAt;
 
         var referred = new HashMap<String, Set<RemoteViewImpl>>();
-        var fields = new ScopeSerializer(json, (field, inner) -> {
+        var written = new ScopeSerializer(json, (name, inner) -> {
             var child = this.app.viewOf(inner);
             child.holders.add(this);
-            referred.computeIfAbsent(field.getName(), _ignored -> new LinkedHashSet<>()).add(child);
+            referred.computeIfAbsent(name, _ignored -> new LinkedHashSet<>()).add(child);
             return child.instanceId();
         }).withDownloads(download -> this.app.getRemote().downloadUrlOf(download))
                 .write(this.scope, this.instanceId, whole ? -1 : this.sentAt);
@@ -181,12 +194,12 @@ public class RemoteViewImpl {
         if (whole) {
             this.children.clear();
         }
-        for (var field : fields) {
-            var held = referred.get(field.getName());
+        for (var name : written) {
+            var held = referred.get(name);
             if (held != null) {
-                this.children.put(field.getName(), held);
+                this.children.put(name, held);
             } else {
-                this.children.remove(field.getName());
+                this.children.remove(name);
             }
         }
         var after = this.allChildren();

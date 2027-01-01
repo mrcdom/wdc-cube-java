@@ -139,8 +139,13 @@ public final class OpenApiWriter {
     // :: Operations
 
     private static final Header SERVER_TIMING = new Header()
-            .description("The time the server took to carry the action out, in milliseconds: "
-                    + "`" + ApiTiming.SERVER_TIMING_METRIC + ";dur=12.345`")
+            .description("The time the server took, in milliseconds: to carry the action out, then to answer: "
+                    + "`" + ApiTiming.SERVER_TIMING_METRIC + ";dur=12.345, total;dur=13.456`")
+            .schema(new StringSchema());
+
+    /** What an answer that carried no action out says of its time: a task's, the start of one. */
+    private static final Header TOTAL_TIMING = new Header()
+            .description("The time the server took to answer, in milliseconds: `total;dur=1.234`")
             .schema(new StringSchema());
 
     private static Operation operationOf(ActionContract<?, ?, ?> contract, String subject,
@@ -212,6 +217,10 @@ public final class OpenApiWriter {
                     .addHeaderObject("Location", new Header()
                             .description("Where the task is followed")
                             .schema(new StringSchema()))
+                    .addHeaderObject("Preference-Applied", new Header()
+                            .description("`" + Api.RESPOND_ASYNC + "`: the preference was applied")
+                            .schema(new StringSchema()))
+                    .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, TOTAL_TIMING)
                     .content(new Content().addMediaType(JSON, new MediaType()
                             .schema(new Schema<>().$ref(name)))));
         }
@@ -276,6 +285,7 @@ public final class OpenApiWriter {
                 .responses(new ApiResponses()
                         .addApiResponse("202", new ApiResponse()
                                 .description("Still running")
+                                .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, TOTAL_TIMING)
                                 .content(new Content().addMediaType(JSON, new MediaType()
                                         .schema(running.size() == 1 ? running.get(0)
                                                 // the same shape, its report the action's: the caller knows which
@@ -293,7 +303,9 @@ public final class OpenApiWriter {
                 .description("Its action is told it is no longer wanted, and may stop; a task already done is dropped")
                 .addParametersItem(id)
                 .responses(new ApiResponses()
-                        .addApiResponse("204", new ApiResponse().description("Done; no answer"))
+                        .addApiResponse("204", new ApiResponse()
+                                .description("Done; no answer")
+                                .addHeaderObject(ApiTiming.SERVER_TIMING_HEADER, TOTAL_TIMING))
                         .addApiResponse("401", expired)
                         .addApiResponse("404", notFound))
                 // the task of a public action is its client's: no token
@@ -342,7 +354,8 @@ public final class OpenApiWriter {
     /**
      * The failures the action may answer with, by status; within a status, those it declares first, then those the
      * server answers by itself: a refused request when it takes one, no session when it needs one, a copy still being
-     * carried out when it is a write that keeps its answer, and the two any call may meet.
+     * carried out when it is a write that keeps its answer, too many tasks when it may be one ({@link ApiTasks}), and
+     * the two any call may meet.
      */
     private static Map<Integer, List<ApiError>> failuresOf(ActionContract<?, ?, ?> contract) {
         var errors = new ArrayList<ApiError>(contract.errors());
@@ -354,6 +367,9 @@ public final class OpenApiWriter {
         }
         if (contract.keepsAnswer()) {
             addOnce(errors, Api.Error.IN_PROGRESS);
+        }
+        if (contract.progress() != null) {
+            addOnce(errors, Api.Error.TOO_MANY_REQUESTS);
         }
         addOnce(errors, Api.Error.UNAVAILABLE);
         addOnce(errors, Api.Error.INTERNAL);

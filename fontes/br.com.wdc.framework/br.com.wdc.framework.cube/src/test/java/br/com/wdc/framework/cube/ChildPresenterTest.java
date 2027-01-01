@@ -20,15 +20,15 @@ import org.junit.Test;
 public class ChildPresenterTest {
 
     static final class RootScope extends Scope {
-        final Prop<Scope> content = prop();
+        final Prop<Scope> content = prop("content");
     }
 
     static final class ScreenScope extends Scope {
-        final Prop<Scope> tab = prop();
+        final Prop<Scope> tab = prop("tab");
     }
 
     static final class TabScope extends Scope {
-        final Prop<String> text = prop("");
+        final Prop<String> text = prop("text", "");
     }
 
     /** The application of these places: holds the calls off the turn until the test runs them. */

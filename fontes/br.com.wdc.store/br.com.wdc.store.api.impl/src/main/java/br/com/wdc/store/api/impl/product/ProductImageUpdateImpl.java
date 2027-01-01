@@ -19,13 +19,14 @@ public final class ProductImageUpdateImpl implements ApiCall<ProductImageUpdate,
     private final ProductRepository products;
 
     public ProductImageUpdateImpl(ApiContext context) {
+        // who may do it is decided before anything is read
+        context.requireRole(ProductImageUpdate.ROLES);
         this.context = context;
         this.products = ProductRepository.BEAN.get();
     }
 
     @Override
     public Void run(ProductImageUpdate action) {
-        this.context.requireRole(ProductImageUpdate.ROLES);
         var progress = this.context.progress(action);
         progress.report(ProductImageUpdate.Step.CHECKING);
         if (!isValid(action.image())) {

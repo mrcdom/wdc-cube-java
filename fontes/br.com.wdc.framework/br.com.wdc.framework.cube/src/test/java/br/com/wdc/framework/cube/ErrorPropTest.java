@@ -14,7 +14,7 @@ import org.junit.Test;
 public class ErrorPropTest {
 
     static class FormScope extends Scope {
-        public final ErrorProp<String> error = errorProp();
+        public final ErrorProp<String> error = errorProp("error");
     }
 
     static class FormPresenter extends AbstractCubePresenter<CubePlaceTest.TestApp, FormScope> {

@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.swt;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 
@@ -51,7 +52,7 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 		var state = new HomeScopeContract.PurchasesPanelState(s.values());
 		var scope = new HomeScope.PurchasesPanelScope();
 		var pageNum = state.page();
-		scope.page.set(pageNum != null ? pageNum : 0);
+		scope.page.set(pageNum != null ? pageNum : 1);
 		var pageSize = state.pageSize();
 		scope.pageSize.set(pageSize != null ? pageSize : -1);
 		var totalCount = state.totalCount();
@@ -62,7 +63,7 @@ class PurchasesPanelViewSwtRemote extends PurchasesPanelViewSwt {
 			for (var raw : rawList) {
 				var p = new PurchaseInfo();
 				p.id = raw.id();
-				p.date = raw.date();
+				p.date = raw.date() != null ? LocalDate.parse(raw.date()) : null;
 				p.total = raw.total();
 				var itemNames = raw.items();
 				p.items = itemNames != null ? itemNames : Collections.emptyList();

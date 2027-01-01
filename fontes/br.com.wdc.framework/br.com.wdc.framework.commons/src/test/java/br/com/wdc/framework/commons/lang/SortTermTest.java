@@ -46,7 +46,15 @@ public class SortTermTest {
                 .wire());
         assertEquals(SortTerm.desc(Sort.PET_COUNT), SortTerm.ofWire("PET_COUNT:desc", Sort.values()));
         assertEquals("no direction is ascending", SortTerm.asc(Sort.NAME), SortTerm.ofWire("NAME", Sort.values()));
-        assertEquals(SortTerm.asc(Sort.NAME), SortTerm.ofWire(" NAME:asc ", Sort.values()));
+        assertEquals(SortTerm.asc(Sort.NAME), SortTerm.ofWire("NAME:asc", Sort.values()));
+    }
+
+    @Test
+    public void aTermWithSpacesAroundIt_isNoneOverTheWire_andAnAddressStripsThem() {
+        for (var text : new String[] { " NAME", "NAME ", " NAME:asc " }) {
+            assertNull(text, SortTerm.ofWire(text, Sort.values()));
+        }
+        assertEquals(SortTerm.asc(Sort.NAME), SortTerm.ofCode(" name ", Sort.values()));
     }
 
     @Test

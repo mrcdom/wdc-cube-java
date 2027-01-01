@@ -1,7 +1,7 @@
 # 0030. A compose setup with two instances, its image made from what Maven built
 
 - **Date:** 2026-11-27
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md)
 
 ## Context
 
@@ -24,7 +24,7 @@ With the sessions in the database and the mesh between instances ([0029](0029-se
 
 **`check.py` checks it from outside:** readiness, the mesh connected, a sign-in through nginx whose token works on both instances, a sign-out on one instance refused by the other, a challenge from one instance answered on the other, an image changed on one served changed by the other, nginx's limit, and Prometheus's targets.
 
-Running it exposed one thing the backend lacked: behind a proxy, the browsers' address was not an allowed CORS origin, and the module scripts, which send their `Origin` even to their own server, got 400. A request whose `Origin` names the host and port it was sent to is now taken as the server's own (`SameOriginFilter`), at whatever address the server is reached.
+Running it exposed one thing the backend lacked: behind a proxy, the browsers' address was not an allowed CORS origin, and the module scripts, which send their `Origin` even to their own server, got 400. A request whose `Origin` names the host and port it was sent to is now taken as the server's own, at whatever address the server is reached (judged by `Cors` itself since [ADR 0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md)).
 
 ## Consequences
 

@@ -62,7 +62,7 @@ class RemoteChannelFaultProperties {
         env.start();
         env.resetDatabase();
         var security = RemoteAppSecurity.withKey(new byte[32]);
-        var registry = StoreApplicationImpl.initialize(security)
+        var registry = StoreApplicationImpl.newHosting(security)
                 .registry();
         var module = new RemoteHostModule<>(registry, new String[0]);
         module.start(env.scheduler(), CLEAN_UP);
@@ -94,7 +94,7 @@ class RemoteChannelFaultProperties {
             @ForAll @IntRange(min = 0, max = 15) int lateMillis) throws Exception {
         ERRORS.take();
         var productId = ProductRepository.BEAN.get()
-                .fetch(new ProductCriteria(), 1)
+                .fetch(new ProductCriteria(), 0, 1)
                 .getFirst()
                 .id();
         var purchasesBefore = PurchaseRepository.BEAN.get()
@@ -160,7 +160,7 @@ class RemoteChannelFaultProperties {
             } else {
                 var latest = PurchaseRepository.BEAN.get()
                         .fetch(new PurchaseCriteria()
-                                .withOrderBy(PurchaseCriteria.OrderBy.MOST_RECENT_PURCHASE_FIRST), 1)
+                                .withOrderBy(PurchaseCriteria.OrderBy.MOST_RECENT_PURCHASE_FIRST), 0, 1)
                         .getFirst();
                 var items = PurchaseItemRepository.BEAN.get()
                         .fetch(new PurchaseItemCriteria()

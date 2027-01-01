@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -77,13 +78,13 @@ class ReceiptViewSwtRemote extends ReceiptViewSwt {
 		var state = new ReceiptScopeContract.ReceiptState(s.values());
 		var scope = new ReceiptScope();
 		scope.notifySuccess.set(Boolean.TRUE.equals(state.notifySuccess()));
-		// A receipt is drawn even when the host sent none: its date and total read as zero
+		// A receipt is drawn even when the host sent none: no day, and a total of zero
 		var raw = state.receipt();
 		var date = raw != null ? raw.date() : null;
 		var total = raw != null ? raw.total() : null;
 		var rawItems = raw != null ? raw.items() : null;
 		var form = new ReceiptForm();
-		form.date = date != null ? date : 0L;
+		form.date = date != null ? LocalDate.parse(date) : null;
 		form.total = total != null ? total : 0.0;
 		if (rawItems != null) {
 			var items = new ArrayList<ReceiptItem>(rawItems.size());

@@ -3,9 +3,11 @@ package br.com.wdc.framework.cube;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -65,64 +67,64 @@ public abstract class Scope {
     /** The form's fields ({@link FieldProp}), in the order the scope declares them. */
     private final List<FieldProp<?>> fields = new ArrayList<>();
 
+    /** {@link #formNames}, made on the first sync, once every field and event is declared. */
+    private Set<String> formNames;
+
     /**
-     * The name of {@code prop}'s field in this scope's class, for a message: {@code "CartScope.rows"}. Where the field
-     * cannot be found (while it is being made, or with no reflection), the class's name and {@code "a prop"}.
+     * {@code prop}, for a message: the scope and the prop's name, {@code "CartScope.rows"}. The name is the one the
+     * scope declared, which the generator of the view contract checks is the property's.
      */
     final String nameOf(Prop<?> prop) {
-        var type = getClass();
-        try {
-            for (Class<?> c = type; c != null && c != Scope.class; c = c.getSuperclass()) {
-                for (var field : c.getDeclaredFields()) {
-                    if (Prop.class.isAssignableFrom(field.getType())) {
-                        field.setAccessible(true);
-                        var value = field.get(this);
-                        if (value == prop) {
-                            return type.getSimpleName() + "." + field.getName();
-                        }
-                        if (value instanceof MarkedField<?, ?> marked && marked.error == prop) {
-                            return type.getSimpleName() + "." + field.getName() + "Error";
-                        }
-                    }
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException unreachable) {
-            // no reflection here: the class's name alone
-        }
-        return "A prop of " + type.getSimpleName();
-    }
-
-    /** A prop with no value. */
-    protected final <T> Prop<T> prop() {
-        return new Prop<>(this, null, false);
-    }
-
-    /** A prop with an initial value. */
-    protected final <T> Prop<T> prop(T initial) {
-        return new Prop<>(this, initial, false);
+        var type = getClass().getSimpleName();
+        return prop.name() != null ? type + "." + prop.name() : type + ", a form's own state";
     }
 
     /**
-     * An observed list of scopes, the rows of a list ({@link ScopesProp}): its rows belong to this scope's application,
-     * and a remote client gets it as {@code "<name>ViewIds"}. No rows to begin with.
+     * A prop with no value, declared with its name, the property's: {@code public final Prop<String> title =
+     * prop("title")}.
      */
-    protected final <S extends Scope> ScopesProp<S> scopes() {
-        return new ScopesProp<>(this);
+    protected final <T> Prop<T> prop(String name) {
+        return new Prop<>(this, named(name), null, false);
+    }
+
+    /**
+     * A prop with an initial value, declared with its name, the property's: {@code public final Prop<String> title =
+     * prop("title", "Pets")}.
+     */
+    protected final <T> Prop<T> prop(String name, T initial) {
+        return new Prop<>(this, named(name), initial, false);
+    }
+
+    /**
+     * An observed list of scopes, the rows of a list ({@link ScopesProp}): {@code public final ScopesProp<RowScope> rows
+     * = scopes("rows")}. Its rows belong to this scope's application, and a remote client gets it as
+     * {@code "<name>ViewIds"}. No rows to begin with.
+     */
+    protected final <S extends Scope> ScopesProp<S> scopes(String name) {
+        return new ScopesProp<>(this, named(name));
     }
 
     /** A prop only the framework sets ({@link Dialogs}): {@link Prop#set} refuses it. */
-    final <T> Prop<T> sealedProp() {
-        return new Prop<>(this, null, false, true);
+    final <T> Prop<T> sealedProp(String name) {
+        return new Prop<>(this, named(name), null, false, true);
     }
 
-    /** A file the view saves at once ({@link DownloadProp}): none to begin with. */
-    protected final DownloadProp downloadProp() {
-        return new DownloadProp(this);
+    /** A file the view saves at once ({@link DownloadProp}): {@code downloadProp("receipt")}, none to begin with. */
+    protected final DownloadProp downloadProp(String name) {
+        return new DownloadProp(this, named(name));
     }
 
-    /** The error the screen shows ({@link ErrorProp}): none to begin with. */
-    protected final <M> ErrorProp<M> errorProp() {
-        return new ErrorProp<>(this);
+    /** The error the screen shows ({@link ErrorProp}): {@code errorProp("error")}, none to begin with. */
+    protected final <M> ErrorProp<M> errorProp(String name) {
+        return new ErrorProp<>(this, named(name));
+    }
+
+    private String named(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException(getClass().getSimpleName() + " declares a prop with no name: a prop is "
+                    + "declared with the property's name, prop(\"title\")");
+        }
+        return name;
     }
 
     /**
@@ -130,8 +132,8 @@ public abstract class Scope {
      * the user, such as a notice and the count of notices. A navigation that fails after emitting a notice leaves it
      * shown, next to the failure.
      */
-    protected final <T> Prop<T> keptProp(T initial) {
-        return new Prop<>(this, initial, true);
+    protected final <T> Prop<T> keptProp(String name, T initial) {
+        return new Prop<>(this, named(name), initial, true);
     }
 
     /**
@@ -289,6 +291,14 @@ public abstract class Scope {
         return event;
     }
 
+    /**
+     * The props this scope declares, in the order they were made, a field's mark after its field; with the ones the
+     * framework keeps for itself, which have no name ({@link Prop#name()}).
+     */
+    public final List<Prop<?>> props() {
+        return Collections.unmodifiableList(this.props);
+    }
+
     /** The events this scope declares, in the order it declares them. */
     public final Collection<ScopeEvent> events() {
         return Collections.unmodifiableCollection(events.values());
@@ -296,13 +306,21 @@ public abstract class Scope {
 
     /** A prop made for this scope: a scope it starts with belongs to this scope's application once it has one. */
     final void register(Prop<?> prop) {
+        if (prop.name() != null) {
+            for (var other : this.props) {
+                if (prop.name().equals(other.name())) {
+                    throw new IllegalArgumentException(nameOf(prop) + " is declared twice: each prop goes to the client "
+                            + "by its own name");
+                }
+            }
+        }
         this.props.add(prop);
         adopt(prop.get(), prop.holdsScopes());
     }
 
     /**
      * A scope that comes into a prop of this one belongs to the same application: a segment, alone in a prop, and the
-     * rows of a list declared with {@link #scopes()} ({@code list}).
+     * rows of a list declared with {@link #scopes(String)} ({@code list}).
      */
     final void adopt(Object value, boolean list) {
         var application = this.app;
@@ -330,6 +348,9 @@ public abstract class Scope {
      * {@code owner} unless it has a presenter already (a presenter's own scope, set into its parent's slot).
      */
     final void attach(CubeApplication application, AbstractPresenter<?, ?> owner) {
+        if (this.formNames == null) {
+            this.checkDeclarations();
+        }
         var current = this.presenter;
         var adopted = owner != null && current != owner && (current == null || current.isReleased());
         if (this.app == application && !adopted) {
@@ -387,14 +408,77 @@ public abstract class Scope {
     /**
      * Takes from the form data a remote view sends before its events the values of the fields that go with the next
      * event ({@link #field}): each one the form data holds is {@link FieldProp#input input}, as the user typed it. A
-     * live field goes as its own event, and is not read here.
+     * live field goes as its own event, and is not read here. Every value is checked before any is taken: a form that
+     * is refused leaves every field as it was.
      *
-     * @throws ClientInputException when a value does not decode
+     * @throws ClientInputException when a name is no field of the scope and no value one of its events reads, or a
+     *         value does not decode
      */
     public final void sync(Map<String, Object> formData) {
-        for (var field : fields) {
-            field.sync(formData);
+        var known = formNames();
+        for (var name : formData.keySet()) {
+            if (!known.contains(name)) {
+                throw new ClientInputException(getClass().getSimpleName() + ": the form name " + name
+                        + " is no field and no value an event reads");
+            }
         }
+        var taken = new ArrayList<Runnable>();
+        for (var field : fields) {
+            var input = field.decoded(formData);
+            if (input != null) {
+                taken.add(input);
+            }
+        }
+        taken.forEach(Runnable::run);
+    }
+
+    /**
+     * Checks what the scope declares, once every field and event is, when it first belongs to an application: no field
+     * has the name of a value an event reads. That each field goes in the form data under its own name is the view
+     * contract's generator's to check, at build time ({@link DeclaredEvents}): nothing here reads the scope by
+     * reflection.
+     *
+     * @throws IllegalStateException naming the field that breaks it
+     */
+    private void checkDeclarations() {
+        this.formNames();
+    }
+
+    /**
+     * The names the form data of this scope's view may hold: its fields', and the values its events read.
+     *
+     * @throws IllegalStateException when a field has the name of a value an event reads: the two would be one form
+     *         value (the generator refuses it too)
+     */
+    private Set<String> formNames() {
+        var names = this.formNames;
+        if (names == null) {
+            var fieldNames = new HashSet<String>();
+            var fieldEvents = new HashSet<Integer>();
+            for (var field : fields) {
+                fieldNames.add(field.param()
+                        .name());
+                if (field.isLive()) {
+                    fieldEvents.add(field.code());
+                }
+            }
+            names = new HashSet<String>(fieldNames);
+            for (var event : events.values()) {
+                if (fieldEvents.contains(event.code())) {
+                    // a live field's own event reads the field
+                    continue;
+                }
+                for (var param : event.params()) {
+                    if (fieldNames.contains(param)) {
+                        throw new IllegalStateException(getClass().getSimpleName() + ": the field " + param
+                                + " has the name of a value an event reads");
+                    }
+                    names.add(param);
+                }
+            }
+            this.formNames = names;
+        }
+        return names;
     }
 
     /** Tells what draws this scope that it changed; while nothing draws it, no one is told. */

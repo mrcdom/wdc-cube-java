@@ -35,14 +35,15 @@ public final class AuthSettings {
 
     /**
      * @param users     the application's users
-     * @param jwtSecret what signs the access tokens, and derives the made-up parameters of an unknown user
+     * @param jwtSecret what signs the access tokens, and derives the made-up parameters of an unknown user: refused
+     *                  unless it follows {@link JwtSecretRule}
      * @param dsl       the {@code DSLContext} the tables are read and written with, the application's module's: inside
      *                  one of its transactions it shares the transaction's connection
      * @param scheduler what evicts, every hour, the expired sessions and challenges and the forgotten sign-in failures
      */
     public AuthSettings(AuthUsers users, String jwtSecret, Supplier<DSLContext> dsl, ScheduledExecutor scheduler) {
+        this.jwtSecret = JwtSecretRule.require(jwtSecret);
         this.users = Objects.requireNonNull(users, "users");
-        this.jwtSecret = Objects.requireNonNull(jwtSecret, "jwtSecret");
         this.dsl = Objects.requireNonNull(dsl, "dsl");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler: the expired rows are evicted on it");
     }

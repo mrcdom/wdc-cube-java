@@ -132,7 +132,7 @@ Configured in `vite.config.mts` (Vite) and `tsconfig.json` (TypeScript/IDE).
 The compiled assets are generated into:
 
 ```
-work/frontend/remote.shell.react/
+work/deployment/remote.shell.react/
 ```
 
 The backend serves that folder (with `context.html`, copied from `public/`) at `/remote.shell.react/`.

@@ -11,11 +11,11 @@ public class ReceiptScope extends Scope {
 
     public static final String CLASS_ID = "e8d0bd8ae3bc";
 
-    public final Prop<Boolean> notifySuccess = prop(false);
-    public final Prop<ReceiptForm> receipt = prop();
+    public final Prop<Boolean> notifySuccess = prop("notifySuccess", false);
+    public final Prop<ReceiptForm> receipt = prop("receipt");
 
     /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
-    public final DownloadProp download = downloadProp();
+    public final DownloadProp download = downloadProp("download");
 
     public final Event onOpenProducts = event(1);
     public final Event onDownload = event(2);

@@ -1,6 +1,9 @@
 package br.com.wdc.framework.cube.remote.bridge.java;
 
 import java.io.IOException;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -515,13 +518,34 @@ public final class HostClient implements AutoCloseable {
      */
     public <T extends AbstractPresenterClient> T presenterByInstanceId(
             String instanceId, Class<T> presenterType) {
+        return make(presenterType, instanceId);
+    }
+
+    /**
+     * The {@code (HostClient, String)} constructor of each presenter client class, found by reflection once, the first
+     * time one of it is made, and adapted to one type: every later one only calls it.
+     */
+    private static final ClassValue<MethodHandle> CONSTRUCTORS = new ClassValue<>() {
+        @Override
+        protected MethodHandle computeValue(Class<?> type) {
+            try {
+                return MethodHandles.publicLookup()
+                        .findConstructor(type, MethodType.methodType(void.class, HostClient.class, String.class))
+                        .asType(MethodType.methodType(Object.class, HostClient.class, String.class));
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new IllegalArgumentException(
+                        type.getSimpleName() + " must have a public (HostClient, String) constructor", e);
+            }
+        }
+    };
+
+    private <T extends AbstractPresenterClient> T make(Class<T> presenterType, String instanceId) {
+        var constructor = CONSTRUCTORS.get(presenterType);
         try {
-            return presenterType.getConstructor(HostClient.class, String.class)
-                    .newInstance(this, instanceId);
-        } catch (NoSuchMethodException e) {
-            throw new IllegalArgumentException(
-                    presenterType.getSimpleName() + " must have a public (HostClient, String) constructor", e);
-        } catch (ReflectiveOperationException e) {
+            return presenterType.cast((Object) constructor.invokeExact(this, instanceId));
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
             throw new RuntimeException("Failed to instantiate " + presenterType.getSimpleName(), e);
         }
     }
@@ -558,19 +582,11 @@ public final class HostClient implements AutoCloseable {
      */
     public <T extends AbstractPresenterClient> List<T> presentersByClass(
             String classId, Class<T> presenterType) {
-        try {
-            var ctor = presenterType.getConstructor(HostClient.class, String.class);
-            var result = new ArrayList<T>();
-            for (var vs : scopes.allByClassId(classId)) {
-                result.add(ctor.newInstance(this, vs.instanceId()));
-            }
-            return result;
-        } catch (NoSuchMethodException e) {
-            throw new IllegalArgumentException(
-                    presenterType.getSimpleName() + " must have a public (HostClient, String) constructor", e);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("Failed to instantiate " + presenterType.getSimpleName(), e);
+        var result = new ArrayList<T>();
+        for (var vs : scopes.allByClassId(classId)) {
+            result.add(make(presenterType, vs.instanceId()));
         }
+        return result;
     }
 
     /**
@@ -582,21 +598,9 @@ public final class HostClient implements AutoCloseable {
      */
     public <T extends AbstractPresenterClient> Optional<T> firstPresenterByClass(
             String classId, Class<T> presenterType) {
-        try {
-            var ctor = presenterType.getConstructor(HostClient.class, String.class);
-            return scopes.allByClassId(classId).stream()
-                    .findFirst()
-                    .map(vs -> {
-                        try {
-                            return ctor.newInstance(this, vs.instanceId());
-                        } catch (ReflectiveOperationException e) {
-                            throw new RuntimeException("Failed to instantiate " + presenterType.getSimpleName(), e);
-                        }
-                    });
-        } catch (NoSuchMethodException e) {
-            throw new IllegalArgumentException(
-                    presenterType.getSimpleName() + " must have a public (HostClient, String) constructor", e);
-        }
+        return scopes.allByClassId(classId).stream()
+                .findFirst()
+                .map(vs -> make(presenterType, vs.instanceId()));
     }
 
     /**

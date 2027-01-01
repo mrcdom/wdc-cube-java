@@ -14,7 +14,7 @@ import br.com.wdc.framework.commons.storage.ClientStorage;
 public class UndoProbeTest {
 
     static final class RootScope extends Scope {
-        final Prop<Scope> content = prop();
+        final Prop<Scope> content = prop("content");
     }
 
     /** A struct: plain fields, changed in place when a rule is broken. */
@@ -27,9 +27,9 @@ public class UndoProbeTest {
     }
 
     static final class PageScope extends Scope {
-        final Prop<String> shown = prop("");
-        final Prop<Holder> holder = prop(new Holder(""));
-        final Prop<String> notice = keptProp(null);
+        final Prop<String> shown = prop("shown", "");
+        final Prop<Holder> holder = prop("holder", new Holder(""));
+        final Prop<String> notice = keptProp("notice", null);
     }
 
     static final class App extends CubeApplication {

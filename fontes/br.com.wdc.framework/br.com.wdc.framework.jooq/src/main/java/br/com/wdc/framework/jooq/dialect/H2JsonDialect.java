@@ -14,7 +14,7 @@ import br.com.wdc.framework.jooq.JsonDialect;
 import br.com.wdc.framework.jooq.JsonFieldEntry;
 
 /**
- * JSON dialect for H2 and HSQLDB.
+ * JSON dialect for H2.
  *
  * <p>Uses the standard SQL:2016 syntax:</p>
  * <pre>{@code

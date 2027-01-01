@@ -1,0 +1,108 @@
+package br.com.wdc.cube.backend;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import br.com.wdc.store.domain.StoreConfig;
+
+/**
+ * The whole backend, serving a deployed context's files from {@code deployment/<context>}: its page at the context's
+ * path, and a {@code .wasm} and a {@code .mjs} with their own types and no charset.
+ */
+public class DeployedFilesTest {
+
+    private static final String PAGE = "<!doctype html><title>teavm</title>";
+    private static final byte[] WASM = { 0, 0x61, 0x73, 0x6d, 1, 0, 0, 0 };
+
+    @Rule
+    public TemporaryFolder workDir = new TemporaryFolder();
+
+    private BackendServer server;
+    private int port;
+
+    @Before
+    public void setUp() throws Exception {
+        var config = workDir.newFolder("config").toPath();
+        Files.writeString(config.resolve("application.toml"), """
+                [database]
+                url = "jdbc:h2:mem:deployed-files;DB_CLOSE_DELAY=-1"
+                transaction = "non-jta"
+
+                [security]
+                jwt.secret = "deployed-files-test-secret-of-forty-bytes"
+                """);
+        var context = workDir.newFolder("deployment", "teavm.web").toPath();
+        Files.writeString(context.resolve("index.html"), PAGE);
+        Files.write(context.resolve("app.wasm"), WASM);
+        Files.writeString(context.resolve("app.mjs"), "export {}");
+        // the real path: the static files refuse one reached through a link (the temporary folder, on macOS)
+        StoreConfig.Internals.load(workDir.getRoot()
+                .toPath()
+                .toRealPath());
+        try (var socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        server = new BackendServer(port, false);
+        server.start();
+    }
+
+    @After
+    public void tearDown() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    @Test
+    public void theContextsPage_isAnsweredAtItsPathAndItsIndex_andWithTheSlashIsRedirectedToItsIndex()
+            throws Exception {
+        for (var path : new String[] { "/teavm.web", "/teavm.web/index.html" }) {
+            var page = get(path);
+            assertEquals(path, 200, page.statusCode());
+            assertEquals(path, PAGE, new String(page.body(), StandardCharsets.UTF_8));
+        }
+        // the pages' fallback, before the static files, sends the path with the slash to the page
+        var slash = get("/teavm.web/");
+        assertEquals(302, slash.statusCode());
+        assertEquals("/teavm.web/index.html", header(slash, "Location"));
+    }
+
+    @Test
+    public void aModule_hasItsOwnType_withNoCharset() throws Exception {
+        var wasm = get("/teavm.web/app.wasm");
+        assertEquals(200, wasm.statusCode());
+        assertEquals("application/wasm", header(wasm, "Content-Type"));
+        assertArrayEquals(WASM, wasm.body());
+
+        var script = get("/teavm.web/app.mjs");
+        assertEquals(200, script.statusCode());
+        assertEquals("application/javascript", header(script, "Content-Type"));
+    }
+
+    private HttpResponse<byte[]> get(String path) throws Exception {
+        try (var http = HttpClient.newHttpClient()) {
+            return http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                    .build(), HttpResponse.BodyHandlers.ofByteArray());
+        }
+    }
+
+    private static String header(HttpResponse<?> response, String name) {
+        return response.headers()
+                .firstValue(name)
+                .orElse(null);
+    }
+}

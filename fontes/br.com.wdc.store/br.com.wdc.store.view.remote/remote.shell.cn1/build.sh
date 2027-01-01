@@ -32,10 +32,10 @@ function javascript {
   deploy_javascript
 }
 
-# Deploys the web app (cloud build result) + context.html to work/frontend/remote.shell.cn1,
+# Deploys the web app (cloud build result) + context.html to work/deployment/remote.shell.cn1,
 # just like remote.shell.teavm/react. The backend landing page lists the folder and links /<ctx>/index.html.
 function deploy_javascript {
-  local DEPLOY_DIR="../../../../work/frontend/remote.shell.cn1"
+  local DEPLOY_DIR="../../../../work/deployment/remote.shell.cn1"
   # the CN1 cloud build returns the web app — looks for, in order: result.zip, a web .war,
   # or an already extracted index.html (ignores the -jar-with-dependencies input jar).
   local ART IDX

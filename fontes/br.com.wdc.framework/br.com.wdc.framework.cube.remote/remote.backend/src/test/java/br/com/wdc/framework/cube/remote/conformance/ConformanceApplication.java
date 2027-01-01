@@ -19,6 +19,7 @@ import br.com.wdc.framework.cube.EmptyScope;
 import br.com.wdc.framework.cube.DownloadProp;
 import br.com.wdc.framework.cube.Event;
 import br.com.wdc.framework.cube.EventOf;
+import br.com.wdc.framework.cube.FieldProp;
 import br.com.wdc.framework.cube.FormParam;
 import br.com.wdc.framework.cube.PresenterBase;
 import br.com.wdc.framework.cube.Prop;
@@ -38,7 +39,9 @@ import br.com.wdc.framework.cube.remote.RemoteHosting;
  * and time zone in {@code locale}; events {@code 4} and {@code 5} go to the tab {@code p.tab} ({@code ct-tab} in the
  * address), the second in the place of the history's current entry; the tab {@code moved} goes on to {@code there}.
  * Event {@code 9} goes to the tab {@code p.tab} in the place of the entries under the place {@code record}, whose child
- * is {@code dialog}; the place {@code other} is beside {@code record}. No event goes to those three.
+ * is {@code dialog}; the place {@code other} is beside {@code record}. No event goes to those three. Its form field
+ * {@code note} goes with the next event, and event {@code 11} copies it into {@code saved}; its form field
+ * {@code amount} goes at once, as event {@code 10}, kept at most 100, and {@code doubled} is twice it.
  */
 public final class ConformanceApplication extends CubeApplication implements RemoteApplication {
 
@@ -46,12 +49,12 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
         public static final String CLASS_ID = "c0ffee000001";
 
-        public final Prop<Integer> count = prop(0);
-        public final ScopesProp<RowScope> rows = scopes();
-        public final Prop<String> locale = prop();
-        public final Prop<String> tab = prop();
-        public final Prop<String> files = prop();
-        public final DownloadProp download = downloadProp();
+        public final Prop<Integer> count = prop("count", 0);
+        public final ScopesProp<RowScope> rows = scopes("rows");
+        public final Prop<String> locale = prop("locale");
+        public final Prop<String> tab = prop("tab");
+        public final Prop<String> files = prop("files");
+        public final DownloadProp download = downloadProp("download");
 
         public final Event onIncrement = event(1);
         public final EventOf<String> onAddRow = eventOf(2, FormParam.asString("p.label"));
@@ -62,6 +65,13 @@ public final class ConformanceApplication extends CubeApplication implements Rem
         public final EventOf<ChosenFile> onReadHead = eventOf(7, FormParam.file("p.file"));
         public final Event onOfferDownload = event(8);
         public final EventOf<String> onReplaceUpToRecord = eventOf(9, FormParam.asString("p.tab"));
+
+        public final FieldProp<String> note = field(FormParam.asString("note"), null);
+        public final Prop<String> saved = prop("saved");
+        public final Event onSaveNote = event(11);
+
+        public final FieldProp<Integer> amount = liveField(10, FormParam.asInt("amount"), null);
+        public final Prop<Integer> doubled = prop("doubled");
     }
 
     /** The counter's place and its one name, the tab it shows ({@code ct-tab}). */
@@ -89,7 +99,7 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
         public static final String CLASS_ID = "c0ffee000002";
 
-        public final Prop<String> label = prop();
+        public final Prop<String> label = prop("label");
 
         public final Event onRemove = event(1);
     }
@@ -107,6 +117,18 @@ public final class ConformanceApplication extends CubeApplication implements Rem
             this.scope.onReadHead.bind(this::onReadHead);
             this.scope.onOfferDownload.bind(this::onOfferDownload);
             this.scope.onReplaceUpToRecord.bind(this::onReplaceUpToRecord);
+            this.scope.onSaveNote.bind(this::onSaveNote);
+            this.scope.amount.onInput(this::onAmount);
+        }
+
+        private void onSaveNote() {
+            this.scope.saved.set(this.scope.note.get());
+        }
+
+        private void onAmount(Integer amount) {
+            var kept = amount == null ? null : Math.min(amount, 100);
+            this.scope.amount.set(kept);
+            this.scope.doubled.set(kept == null ? null : kept * 2);
         }
 
         /** The files read, as {@code files} shows them. */
@@ -245,23 +267,18 @@ public final class ConformanceApplication extends CubeApplication implements Rem
     static final CubePlace DIALOG = RECORD.child("dialog", LeafPresenter::new);
     static final CubePlace OTHER = PLACE.child("other", LeafPresenter::new);
 
-    private final RemoteHosting<ConformanceApplication> hosting;
     private final RemoteApplicationSupport support;
 
     private ConformanceApplication(String id, RemoteHosting<ConformanceApplication> hosting) {
         super(List.of(PLACE, RECORD, DIALOG, OTHER));
-        this.hosting = hosting;
         this.support = hosting.attach(this, id);
         this.useHost(this.support.clientHost());
     }
 
     /** The registry's factory: the session made from its first message, as the protocol says. */
     public static RemoteApplicationRegistry<ConformanceApplication> registry(RemoteAppSecurity security) {
-        var holder = new Object() {
-            RemoteHosting<ConformanceApplication> hosting;
-        };
-        holder.hosting = new RemoteHosting<>(security, id -> new ConformanceApplication(id, holder.hosting));
-        return holder.hosting.registry();
+        return new RemoteHosting<ConformanceApplication>(security, (hosting, id) -> new ConformanceApplication(id, hosting))
+                .registry();
     }
 
     /** Runs each time the presenters' computed state is committed, before it: for the tests. */
@@ -301,6 +318,6 @@ public final class ConformanceApplication extends CubeApplication implements Rem
 
     @Override
     public void release() {
-        this.hosting.release(this, super::release);
+        this.support.release(super::release);
     }
 }

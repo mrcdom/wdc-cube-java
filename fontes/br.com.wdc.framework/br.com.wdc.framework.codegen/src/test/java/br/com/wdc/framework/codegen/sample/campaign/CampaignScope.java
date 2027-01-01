@@ -13,11 +13,11 @@ public class CampaignScope extends Scope {
     public static final String CLASS_ID = "c0ffee00e001";
 
     /** The status shown. */
-    public final Prop<CampaignStatus> status = prop();
+    public final Prop<CampaignStatus> status = prop("status");
 
-    public final Prop<List<CampaignStatus>> offered = prop();
+    public final Prop<List<CampaignStatus>> offered = prop("offered");
 
-    public final Prop<Line> line = prop();
+    public final Prop<Line> line = prop("line");
 
     /** Shows only the campaigns of a status; none is every one. */
     public final EventOf<CampaignStatus> onFilter = eventOf(1, FormParam.asEnum("p.status", CampaignStatus.class));

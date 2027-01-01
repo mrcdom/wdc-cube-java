@@ -53,13 +53,22 @@ public class ApiFailuresTest {
         }
         return user();
     })
-            .register(Declaring.CONTRACT, (action, context) -> {
-                throw failure;
-            })
-            .register(Plain.CONTRACT, (action, context) -> {
-                throw failure;
-            })
+            .register(Declaring.CONTRACT, Throwing::new)
+            .register(Plain.CONTRACT, Throwing::new)
             .requireExactly(List.of(Declaring.CONTRACT, Plain.CONTRACT));
+
+    /** Throws the failure the test chose, whatever the action. */
+    private final class Throwing<A, B> implements ApiCall<A, B> {
+
+        Throwing(ApiContext context) {
+            // nothing of the call to keep
+        }
+
+        @Override
+        public B run(A action) {
+            throw failure;
+        }
+    }
 
     private ApiException failureOf(ActionContract<?, ?, ?> contract, RuntimeException thrown) {
         failure = thrown;

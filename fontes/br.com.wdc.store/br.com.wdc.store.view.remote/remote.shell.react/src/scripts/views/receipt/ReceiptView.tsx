@@ -50,7 +50,7 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
               <div className={Sel.dateRow}>
                 <span className={Sel.dateLabel}>{t("receipt.date")}</span>
                 <span className={Sel.dateValue}>
-                  {scope.receipt?.date ? DateUtils.formatDateTime(scope.receipt.date) : ""}
+                  {scope.receipt?.date ? DateUtils.formatDate(scope.receipt.date) : ""}
                 </span>
               </div>
 

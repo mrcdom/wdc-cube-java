@@ -201,6 +201,19 @@ public class PersistenceParityTest {
         var empty = new PetCriteria();
         empty.name.matchingWords(" .. ");
         assertFalse(empty.name.isSet());
+        // a text of words too long to be words asks something, and finds nothing
+        var tooLong = new PetCriteria();
+        tooLong.name.matchingWords("f".repeat(Words.MAX_WORD));
+        assertTrue(tooLong.name.isSet());
+        assertTrue(db.query.fetchToList(null, (t, q, ctx) -> q.where(tooLong.apply(t)))
+                .isEmpty());
+        // and is answered as no row, without the database's words function
+        var condition = org.jooq.impl.DSL.using(org.jooq.SQLDialect.H2)
+                .renderInlined(org.jooq.impl.DSL.selectOne()
+                        .where(br.com.wdc.framework.jooq.CriterionTranslator.translate(
+                                org.jooq.impl.DSL.field(org.jooq.impl.DSL.name("name"), String.class),
+                                tooLong.name)));
+        assertFalse(condition, condition.contains("wdc_words"));
     }
 
     // :: D. Aggregates
@@ -298,6 +311,39 @@ public class PersistenceParityTest {
                 .groupBy("s", "species")
                 .measure("n", Measure.count())
                 .per("s")));
+        // the query's own names start with agg_, in any case, and a name twice in another case would be one column
+        for (var own : List.of("agg_g", "AGG_N", "agg_r", "Agg_step", "agg_")) {
+            var refused = assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>()
+                    .measure(own, Measure.count()));
+            assertTrue(refused.getMessage(), refused.getMessage()
+                    .contains("the query's own"));
+        }
+        new AggregateSpec<Table<Record>>().measure("aggregate", Measure.count());
+        var inCase = assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>()
+                .groupBy("Species", "species")
+                .measure("species", Measure.count()));
+        assertTrue(inCase.getMessage(), inCase.getMessage()
+                .contains("only in case"));
+        var twice = assertThrows(InvalidRequestException.class, () -> new AggregateSpec<Table<Record>>()
+                .groupBy("species", "species")
+                .measure("species", Measure.count()));
+        assertTrue(twice.getMessage(), twice.getMessage()
+                .contains("declared twice"));
+    }
+
+    @Test
+    public void aggregate_overAKeyWithParameters_leavesTheSharedSettingsAsTheyWere() {
+        var before = db.dsl.settings()
+                .getStatementType();
+        var rows = db.query.aggregate(new AggregateSpec<Table<Record>>()
+                .groupBy("heavy", (t, ctx) -> DSL.when(col(t, "weight", BigDecimal.class).ge(DSL.val(
+                        new BigDecimal("10"))), DSL.val("heavy"))
+                        .otherwise(DSL.val("light")))
+                .measure("pets", Measure.count())
+                .orderBy("heavy"));
+        assertEquals(2, rows.size());
+        assertEquals(before, db.dsl.settings()
+                .getStatementType());
     }
 
     // :: B. A field's values

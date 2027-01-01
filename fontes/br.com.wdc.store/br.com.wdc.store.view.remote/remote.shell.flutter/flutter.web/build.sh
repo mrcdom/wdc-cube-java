@@ -15,7 +15,7 @@
 set -e
 cd "$(dirname "$0")"
 
-DEPLOY_DIR="../../../../../work/frontend/remote.shell.flutter"
+DEPLOY_DIR="../../../../../work/deployment/remote.shell.flutter"
 
 # Source maps: enable with SOURCE_MAPS=true ./build.sh
 SOURCE_MAPS_FLAG=""

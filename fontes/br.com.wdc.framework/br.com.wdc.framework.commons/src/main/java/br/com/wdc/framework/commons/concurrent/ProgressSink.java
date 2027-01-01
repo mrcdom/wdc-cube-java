@@ -25,6 +25,14 @@ public interface ProgressSink<P> {
     }
 
     /**
+     * Whether someone listens to the reports: {@code false} for {@link #none()}, so the work need not ask for them (a
+     * call over REST then waits for its answer, with no task).
+     */
+    default boolean listens() {
+        return true;
+    }
+
+    /**
      * A sink that takes values of another kind and reports them here, each turned by {@code map}; it is wanted while
      * this one is.
      */
@@ -40,6 +48,11 @@ public interface ProgressSink<P> {
             @Override
             public boolean wanted() {
                 return target.wanted();
+            }
+
+            @Override
+            public boolean listens() {
+                return target.listens();
             }
         };
     }
@@ -61,6 +74,11 @@ public interface ProgressSink<P> {
         @Override
         public void report(Object value) {
             // nobody listens
+        }
+
+        @Override
+        public boolean listens() {
+            return false;
         }
     }
 

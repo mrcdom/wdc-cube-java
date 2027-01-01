@@ -184,6 +184,8 @@ public final class CriterionTranslator {
     private static <A, B> Condition condition(Field<B> column, Criterion.Predicate<A> predicate,
             Function<A, B> converter) {
 
+        // a day or a wall-clock time bound as it is (Zoneless): jOOQ's own binding passes it through the JVM's zone
+        column = Zoneless.of(column);
         var op = predicate.operator();
 
         if (op == Operator.IS_NULL) {
@@ -240,9 +242,14 @@ public final class CriterionTranslator {
     /**
      * Each word of {@code query} starts some word of the column ({@code Words}): on PostgreSQL the words' text search,
      * {@code wdc_words(column) @@ wdc_words_query(?)}, which an index of {@code FoldedText.wordsIndex} answers;
-     * elsewhere {@code wdc_words_match(column, ?)}, the rule itself.
+     * elsewhere {@code wdc_words_match(column, ?)}, the rule itself. A text whose words are all too long to be words
+     * ({@code Words.MAX_WORD}) asks for none, and matches no row: the database is not asked.
      */
     private static Condition words(Field<String> column, String query) {
+        if (Words.split(query)
+                .isEmpty()) {
+            return DSL.falseCondition();
+        }
         var asked = DSL.val(query);
         return CustomCondition.of(ctx -> ctx.visit(ctx.family() == SQLDialect.POSTGRES
                 ? DSL.condition("wdc_words({0}) @@ wdc_words_query({1})", column, asked)
@@ -254,8 +261,7 @@ public final class CriterionTranslator {
         if (!(value instanceof String text)) {
             throw new InvalidRequestException("criterion: " + op + " only applies to text");
         }
-        if (Words.split(text)
-                .isEmpty()) {
+        if (!Words.hasWord(text)) {
             throw new InvalidRequestException("criterion: " + op + " needs a text with a word in it");
         }
         return text;

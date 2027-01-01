@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import java.util.function.Supplier;
 
 import org.jooq.DSLContext;
+import org.jooq.exception.IntegrityConstraintViolationException;
 
 import br.com.wdc.framework.domain.exception.ConstraintViolationException;
 import br.com.wdc.framework.domain.exception.TooManyRequestsException;
@@ -102,8 +103,10 @@ public final class LoginThrottle {
 							.set(t.lastFailure, utc(now))
 							.execute();
 					return;
-				} catch (ConstraintViolationException countedByAnother) {
-					continue; // another attempt counted first: read it again
+				} catch (ConstraintViolationException | IntegrityConstraintViolationException countedByAnother) {
+					// another attempt counted first: read it again (the framework's exception with its data guard, the
+					// jOOQ one with a DSL without it)
+					continue;
 				}
 			}
 			var last = row.value2().toInstant(ZoneOffset.UTC);

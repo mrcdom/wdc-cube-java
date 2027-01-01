@@ -19,18 +19,16 @@ import br.com.wdc.store.domain.product.ProductRepository;
  */
 public final class ProductPriceUpdateImpl implements ApiCall<ProductPriceUpdate, ProductItem> {
 
-    private final ApiContext context;
-
     private final ProductRepository products;
 
     public ProductPriceUpdateImpl(ApiContext context) {
-        this.context = context;
+        // who may do it is decided before anything is read
+        context.requireRole(ProductPriceUpdate.ROLES);
         this.products = ProductRepository.BEAN.get();
     }
 
     @Override
     public ProductItem run(ProductPriceUpdate action) {
-        this.context.requireRole(ProductPriceUpdate.ROLES);
         if (!isValid(action.price())) {
             throw new ApiException(ProductStructs.Error.INVALID_PRICE);
         }

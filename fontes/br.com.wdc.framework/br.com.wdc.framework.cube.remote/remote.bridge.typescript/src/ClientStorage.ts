@@ -5,11 +5,12 @@
  * persistent) with a `.secure` view for sensitive values.
  *
  * All values that travel over WebSocket are ciphered regardless of the scope.
- * The `.secure` view is a hint to use a more secure backing store where
- * available (e.g., Keychain on mobile).
+ * The `.secure` view keeps its values in the most secure store the platform
+ * has (e.g., Keychain on mobile).
  *
- * In the browser there is no Keychain, so `.secure` uses `localStorage` with
- * a `sec.` key prefix to namespace it away from plain persistent values.
+ * In the browser there is no Keychain, so `.secure` keeps its values in
+ * `localStorage` ciphered with AES-GCM (`EncryptedLocalStorage`), under a
+ * `sec.` key prefix apart from the plain persistent values.
  */
 
 export interface ClientStorage {

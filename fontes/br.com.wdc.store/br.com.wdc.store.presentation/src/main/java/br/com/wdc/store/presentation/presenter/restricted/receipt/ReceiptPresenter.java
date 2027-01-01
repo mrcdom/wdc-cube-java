@@ -88,6 +88,14 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
         return receipt != null ? receipt.purchaseId : null;
     }
 
+    /** The client told another time zone: the receipt's day is made in it, so the receipt shown is read again. */
+    public void timeZoneChanged() {
+        var purchaseId = this.shownPurchaseId();
+        if (purchaseId != null) {
+            this.scope.receipt.set(this.loadReceipt(purchaseId));
+        }
+    }
+
     // :: Data Loaders
 
     private ReceiptForm loadReceipt(Long purchaseId) {
@@ -95,7 +103,8 @@ public class ReceiptPresenter extends AbstractCubePresenter<StoreApplication, Re
             return ReceiptForm.of(this.app.actions()
                     .run(new ReceiptQuery()
                             .withPurchaseId(purchaseId))
-                    .receipt());
+                    .receipt(), this.app.clock()
+                            .getZone());
         } catch (ApiException caught) {
             if (caught.is(PurchaseStructs.Error.NOT_FOUND)) {
                 throw new PurchaseNotFoundException();

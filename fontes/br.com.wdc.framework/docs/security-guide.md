@@ -99,7 +99,7 @@ public final class PetShopAuthUsers implements AuthUsers {
 ```java
 var tables = AuthTables.prefixed("PS_")
         .withUsers("PS_STAFF", "ID");
-new MigrationRunner(connection, dsl).run(List.of(tables.migration(dsl), new Migration0001Baseline(dsl)));
+new MigrationRunner(connection).run(List.of(tables.migration(dsl), new Migration0001Baseline(dsl)));
 ```
 
 This creates `PS_USER_SESSION`, `PS_AUTH_NONCE`, `PS_LOGIN_FAILURE` and `PS_PERSISTENT_LOGIN`, each only if missing.
@@ -150,13 +150,13 @@ public abstract class PetShopApplication extends SessionApplication {
 }
 ```
 
-The login presenter signs in with `app.getSession().signIn(login, password)`, then calls `app.startSession(signedIn.user(), signedIn.persistentToken())`. The root presenter calls `app.resumeSession()` on its first navigation. Signing out is `app.endSession()`. In `alertUnexpectedError`, `endedTheSession(caught)` turns a refusal with `SESSION_EXPIRED` into a lost session.
+The login presenter signs in with `app.getSession().signIn(login, password)`, then calls `app.startSession(signedIn.user(), signedIn.persistentToken())` inside the `try` that undoes the sign-in when the session cannot start or the first screen cannot open. The root presenter calls `app.resumeSession()` on its first navigation. Signing out is `app.endSession()`. An action that needs the session, refused with `SESSION_EXPIRED`, loses it in the runner `app.actions()` hands out; in `alertUnexpectedError`, `endedTheSession(caught)` tells such a refusal, so the alert shows nothing else.
 
 ---
 
 ## 3. Authorizing your actions
 
-Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a contract (`ActionContract`) that says how it goes over REST; the application's `ActionRunner` carries it out, in the server's process or over REST. Each action has one implementation on the server (an `ApiCall<Action, Body>`, made for each call; or an `ApiImpl`, one instance for every call), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
+Your presenters reach the server through **actions** (`framework-api`): a class per thing a screen asks, with its request values and a contract (`ActionContract`) that says how it goes over REST; the application's `ActionRunner` carries it out, in the server's process or over REST. Each action has one implementation on the server (an `ApiCall<Action, Body>`, made for each call), and **that implementation is where authorization lives**: it decides who may take the action, for its one use, and builds the query itself. The client sends no criteria and no projection, so it cannot ask for a field or a row the action does not reach.
 
 ### 3.1 Public or not
 
@@ -184,17 +184,17 @@ Its constructor gets the call's `ApiContext` — the user (`null` only for a pub
 ```java
 public final class PurchaseCreateImpl implements ApiCall<PurchaseCreate, Long> {
 
-    private final ApiContext context;
+    /** The session's user, whatever the request says: the call is theirs. */
+    private final long userId;
 
     public PurchaseCreateImpl(ApiContext context) {
-        this.context = context;
+        this.userId = context.requireUser().userId();         // no session: refused before the transaction opens
     }
 
     @Override
     public Long run(PurchaseCreate action) {
-        var userId = this.context.requireUser().userId();     // the buyer is the session's user
         // ... check the lines; a bad one is new ApiException(PurchaseStructs.Error.INVALID_ITEM)
-        // ... insert the purchase for userId, with no date and no price from the client
+        // ... insert the purchase for this.userId, with no date and no price from the client
     }
 }
 ```
@@ -204,14 +204,14 @@ Look up what an id from the request names **and** its owner, so another user's r
 ```java
 var found = this.purchases.fetch(new PurchaseCriteria()
         .withPurchaseId(action.purchaseId())
-        .withUserId(this.context.requireUser().userId())
+        .withUserId(this.userId)
         .withProjection(projection()), 0, 1);
 if (found.isEmpty()) {
     throw new ApiException(PurchaseStructs.Error.NOT_FOUND);
 }
 ```
 
-An action for some roles declares them (`ProductPriceUpdate.ROLES`), and its implementation starts with `this.context.requireRole(ProductPriceUpdate.ROLES)`: 403 `api.FORBIDDEN` to a user holding none. Project only what the screen shows: what the implementation does not read cannot leak.
+An action for some roles declares them (`ProductPriceUpdate.ROLES`), and its implementation's constructor starts with `context.requireRole(ProductPriceUpdate.ROLES)`: 403 `api.FORBIDDEN` to a user holding none. Project only what the screen shows: what the implementation does not read cannot leak.
 
 ### 3.3 Answer by error codes
 
@@ -219,7 +219,7 @@ An expected failure is an item of an enum implementing `ApiError`, with its HTTP
 
 ### 3.4 Writes and their transaction
 
-A `POST`, `PUT`, `PATCH` or `DELETE` action runs inside one transaction of the module, opened by `ApiInvoker`; one that must keep its own transactions — a refused sign-in still records its failure — implements `ApiImpl.OwnTransactions`. Make a write that takes several rows one action: no transaction crosses the network. What the server decides is not in the request: WDC Store records an item's price from its product, in the `INSERT`, and never takes one from a client.
+A `POST`, `PUT`, `PATCH` or `DELETE` action runs inside one transaction of the module, opened by `ApiInvoker`; one that must keep its own transactions — a refused sign-in still records its failure — is registered with `registerOwnTransactions`. Make a write that takes several rows one action: no transaction crosses the network. What the server decides is not in the request: WDC Store records an item's price from its product, in the `INSERT`, and never takes one from a client.
 
 ### 3.5 Test both ways
 

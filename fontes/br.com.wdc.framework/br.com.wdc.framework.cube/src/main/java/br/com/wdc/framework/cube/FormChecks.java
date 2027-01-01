@@ -6,14 +6,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
  * The checks of a form, run as one: each {@link MarkedField}'s checks, the form's {@code submitted} and
- * {@code changed}. The presenter makes it once, over its scope, and declares each field's checks in order:
+ * {@code changed}. The presenter makes it once, over its own scope ({@link AbstractPresenter#formChecks}), and
+ * declares each field's checks in order:
  *
  * <pre>
- * private final FormChecks&lt;Message&gt; form = new FormChecks&lt;Message&gt;(this.scope)
+ * private final FormChecks&lt;Message&gt; form = this.&lt;Message&gt;formChecks()
  *         .onSubmit(this.scope.name, Checks::required)
  *         .atOnce(this.scope.cpf, Cpf::check)
  *         .tracks(this.scope.marketing)
@@ -53,6 +55,9 @@ public final class FormChecks<M> {
 
     private final Scope scope;
 
+    /** Keeps what to take away when the presenter that made it is released. */
+    private final Consumer<Runnable> onRelease;
+
     /** The checks of each field, by field, in the order the fields were first named. */
     private final Map<MarkedField<?, M>, List<Check<?, M>>> checks = new LinkedHashMap<>();
 
@@ -63,11 +68,12 @@ public final class FormChecks<M> {
 
     private Prop<Boolean> changed;
 
-    /** The checks of the form {@code scope} holds. */
-    public FormChecks(Scope scope) {
+    FormChecks(Scope scope, Consumer<Runnable> onRelease) {
         this.scope = Objects.requireNonNull(scope, "scope");
-        this.submitted = new Prop<>(scope, false, false);
-        this.changed = new Prop<>(scope, false, false);
+        this.onRelease = Objects.requireNonNull(onRelease, "onRelease");
+        // the form's own state, on the scope so a failed navigation takes it back; no client gets it
+        this.submitted = new Prop<>(scope, null, false, false);
+        this.changed = new Prop<>(scope, null, false, false);
     }
 
     /** {@code rule} marks {@code field} as soon as it finds something wrong with its value. */
@@ -90,8 +96,8 @@ public final class FormChecks<M> {
 
     /** The form's {@code changed} is kept in {@code prop}, a prop of the scope its view reads (a Save to enable). */
     public FormChecks<M> changedIn(Prop<Boolean> prop) {
-        Objects.requireNonNull(prop, "prop")
-                .set(Boolean.TRUE.equals(this.changed.get()));
+        this.requireOwn(Objects.requireNonNull(prop, "prop"));
+        prop.set(Boolean.TRUE.equals(this.changed.get()));
         this.changed = prop;
         return this;
     }
@@ -146,13 +152,7 @@ public final class FormChecks<M> {
 
     private <T> FormChecks<M> add(Check<T, M> check) {
         Objects.requireNonNull(check.rule(), "rule");
-        if (check.field()
-                .owner() != this.scope) {
-            throw new IllegalArgumentException(check.field()
-                    .owner()
-                    .nameOf(check.field()) + " is not a field of " + this.scope.getClass()
-                            .getSimpleName());
-        }
+        this.requireOwn(check.field());
         this.checks.computeIfAbsent(check.field(), f -> new ArrayList<>())
                 .add(check);
         follow(check.field());
@@ -160,8 +160,18 @@ public final class FormChecks<M> {
     }
 
     private void follow(FieldProp<?> field) {
-        if (this.followed.put(Objects.requireNonNull(field, "field"), Boolean.TRUE) == null) {
-            field.afterInput(this::markChanged);
+        this.requireOwn(Objects.requireNonNull(field, "field"));
+        if (this.followed.put(field, Boolean.TRUE) == null) {
+            this.onRelease.accept(field.afterInput(this::markChanged));
+        }
+    }
+
+    /** A prop of another scope would mark, or follow, a form this presenter does not show. */
+    private void requireOwn(Prop<?> prop) {
+        if (prop.owner() != this.scope) {
+            throw new IllegalArgumentException(prop.owner()
+                    .nameOf(prop) + " is not a prop of " + this.scope.getClass()
+                            .getSimpleName());
         }
     }
 

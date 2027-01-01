@@ -33,8 +33,14 @@ public class RemoteHostingTest {
 
     static final class Root extends AbstractCubePresenter<HostedApp, EmptyScope> {
 
+        /** The root's making fails while it holds, as a first navigation that fails. */
+        static volatile boolean failing;
+
         Root(HostedApp app) {
             super(app, new EmptyScope());
+            if (failing) {
+                throw new IllegalStateException("the root could not be made");
+            }
         }
     }
 
@@ -42,13 +48,13 @@ public class RemoteHostingTest {
 
     static final class HostedApp extends CubeApplication implements RemoteApplication {
 
-        private final RemoteHosting<HostedApp> hosting;
         private final RemoteApplicationSupport support;
         int releases;
+        /** What its release throws, when it fails. */
+        RuntimeException releaseFailure;
 
         HostedApp(String id, RemoteHosting<HostedApp> hosting) {
             super(List.of(ROOT));
-            this.hosting = hosting;
             this.support = hosting.attach(this, id);
             this.useHost(this.support.clientHost());
         }
@@ -70,19 +76,18 @@ public class RemoteHostingTest {
 
         @Override
         public void release() {
-            this.hosting.release(this, () -> {
+            this.support.release(() -> {
                 this.releases++;
                 super.release();
             });
+            if (this.releaseFailure != null) {
+                throw this.releaseFailure;
+            }
         }
     }
 
     private static RemoteHosting<HostedApp> hosting(RemoteAppSecurity security) {
-        var holder = new Object() {
-            RemoteHosting<HostedApp> hosting;
-        };
-        holder.hosting = new RemoteHosting<>(security, id -> new HostedApp(id, holder.hosting));
-        return holder.hosting;
+        return new RemoteHosting<>(security, (hosting, id) -> new HostedApp(id, hosting));
     }
 
     /** Runs a command at once, on the caller's thread; schedules nothing else. */
@@ -149,6 +154,64 @@ public class RemoteHostingTest {
     }
 
     @Test
+    public void aSessionMade_navigatesWithItsFirstAnswer_notWhileItIsMade() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var hosting = hosting(security);
+        var app = hosting.registry()
+                .getOrCreate(security.newSessionId(), firstMessage());
+
+        assertNull("made with no navigation", app.getRootPresenter());
+
+        app.getRemote()
+                .sendCreationResponse(firstMessage(), false);
+
+        assertTrue(app.getRootPresenter() instanceof Root);
+    }
+
+    @Test
+    public void aRegistryWhoseSessionsDoNotOutliveTheirConnection_stillGivesAConnectedOneItsWholeLife() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var hosting = hosting(security);
+        hosting.registry()
+                .setSessionLifeSpan(Duration.ZERO);
+        var app = hosting.registry()
+                .getOrCreate(security.newSessionId(), firstMessage());
+
+        app.extendLife();
+
+        assertFalse("a minute later", app.isExpired(System.currentTimeMillis() + 60_000));
+    }
+
+    @Test
+    public void aFirstNavigationThatFails_releasesTheSession_andSaysItDidNotStart() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var hosting = hosting(security);
+        var id = security.newSessionId();
+        var app = hosting.registry()
+                .getOrCreate(id, firstMessage());
+        Root.failing = true;
+        try {
+            var thrown = assertThrows(SessionNotStarted.class, () -> app.getRemote()
+                    .sendCreationResponse(firstMessage(), false));
+
+            assertEquals("the root could not be made", rootCause(thrown).getMessage());
+        } finally {
+            Root.failing = false;
+        }
+        assertEquals(1, app.releases);
+        assertNull("the session left the registry", hosting.registry()
+                .get(id));
+    }
+
+    private static Throwable rootCause(Throwable thrown) {
+        var cause = thrown;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause;
+    }
+
+    @Test
     public void aMakingThatFails_releasesWhatItMade_andTheRegistryHasNothing() {
         var security = RemoteAppSecurity.withKey(new byte[32]);
         var made = new AtomicReference<HostedApp>();
@@ -164,6 +227,22 @@ public class RemoteHostingTest {
         assertEquals(1, made.get().releases);
         assertNull(hosting.registry()
                 .get(id));
+    }
+
+    @Test
+    public void aMakingThatFails_andWhoseReleaseFailsToo_throwsTheMakingsFailure_withTheReleasesKeptInIt() {
+        var security = RemoteAppSecurity.withKey(new byte[32]);
+        var releaseFailure = new IllegalStateException("the release failed");
+        var hosting = hosting(security).whenMade(app -> {
+            app.releaseFailure = releaseFailure;
+            throw new IllegalStateException("the first navigation failed");
+        });
+
+        var thrown = assertThrows(IllegalStateException.class, () -> hosting.registry()
+                .getOrCreate(security.newSessionId(), firstMessage()));
+
+        assertEquals("the first navigation failed", thrown.getMessage());
+        assertSame(releaseFailure, thrown.getSuppressed()[0]);
     }
 
     @Test

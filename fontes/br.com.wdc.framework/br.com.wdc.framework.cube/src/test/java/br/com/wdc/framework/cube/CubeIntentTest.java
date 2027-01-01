@@ -95,10 +95,13 @@ public class CubeIntentTest {
         intent.setPageParameter("p", 0);
         assertEquals(null, intent.getParameterAsString("p", null));
         assertEquals(1, new CubeIntent().getParameterAsPage("p"));
-        for (var typed : new String[] { "0", "-2", "x", "99999999999" }) {
+        for (var typed : new String[] { "0", "-2", "+5", " 5", "5x", "x", "" }) {
             assertEquals(typed, 1, CubeIntent.parse("home?p=" + typed)
                     .getParameterAsPage("p"));
         }
+        assertEquals("too large for a page: the largest, which the list brings to its last", Integer.MAX_VALUE,
+                CubeIntent.parse("home?p=99999999999")
+                        .getParameterAsPage("p"));
         assertEquals("past the last: the list keeps it within its pages", 9999, CubeIntent.parse("home?p=9999")
                 .getParameterAsPage("p"));
     }
@@ -182,17 +185,21 @@ public class CubeIntentTest {
     }
 
     @Test
-    public void showScope_handsTheScopeToTheSlotOffered_andWithoutOne_failsNamingThePlace() {
+    public void showScope_handsTheScopeToTheSlotOffered_andWithoutOne_failsNamingThePlaceThatAsked() {
+        var root = CubePlace.root("root", app -> null);
+        var middle = root.child("middle", app -> null);
+        var deepest = middle.child("deepest", app -> null);
         var intent = new CubeIntent();
+        intent.setPlace(deepest); // the navigation's target
         var shown = new Scope[1];
         intent.setScopeSlot("content", scope -> shown[0] = scope);
         var scope = new EmptyScope();
 
-        intent.showScope("content", scope);
+        intent.showScope("content", scope, middle);
         assertEquals(scope, shown[0]);
 
         var failure = org.junit.Assert.assertThrows(IllegalStateException.class,
-                () -> intent.showScope("other", scope));
-        assertEquals(true, failure.getMessage().endsWith(": no slot was offered by its parent"));
+                () -> intent.showScope("other", scope, middle));
+        assertEquals("middle: no slot was offered by its parent", failure.getMessage());
     }
 }

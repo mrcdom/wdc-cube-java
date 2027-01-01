@@ -34,7 +34,8 @@ import br.com.wdc.framework.domain.repository.Repository;
  * to the projection, the new bean and the old one alike. A conversion runs only for a column that is set, so a check
  * of the value it makes is a check of what is written. Each {@code set} answers whether it set its column, for what
  * the update does after it (a cache, the rows the entity owns); {@link #changed} asks the same of a field no column
- * holds.
+ * holds. A moment or a time of day is written as its column keeps it, cut at the digits the column declares
+ * ({@link DataGuardListener#cut(Object, Field)}).
  *
  * @param <E> the entity
  */
@@ -75,13 +76,14 @@ public final class ChangedColumns<E> {
 
     /**
      * Sets {@code column} to the field's new value made by {@code convert} when the field changed; answers whether it
-     * did. {@code convert} runs only then.
+     * did. {@code convert} runs only then, and gets a {@code null} too: it may give the column's own value for none
+     * ({@code v -> Boolean.TRUE.equals(v)} for a required flag).
      */
     public <V, C> boolean set(Function<E, V> getter, Field<C> column, Function<? super V, ? extends C> convert) {
         if (!changed(getter)) {
             return false;
         }
-        this.values.put(column, convert.apply(getter.apply(this.newBean)));
+        keep(column, convert.apply(getter.apply(this.newBean)));
         return true;
     }
 
@@ -106,30 +108,46 @@ public final class ChangedColumns<E> {
         if (!accepts.test(value)) {
             return false;
         }
-        this.values.put(column, convert.apply(value));
+        keep(column, convert.apply(value));
         return true;
     }
 
     /**
      * Sets the columns {@code columns} makes from the field's new value (a value written in more than one column)
-     * when the field changed; answers whether it did. A column's value may be a {@link Field}, an expression.
+     * when the field changed; answers whether it did. A column's value is a value; an expression goes by
+     * {@link #putExpression}.
+     *
+     * @throws IllegalArgumentException when {@code columns} gives a column an expression
      */
     public <V> boolean setAll(Function<E, V> getter,
             Function<? super V, ? extends Map<? extends Field<?>, ?>> columns) {
         if (!changed(getter)) {
             return false;
         }
-        this.values.putAll(columns.apply(getter.apply(this.newBean)));
+        columns.apply(getter.apply(this.newBean))
+                .forEach((column, value) -> keep(column, value));
         return true;
     }
 
     /** Sets {@code column} to {@code value}, for a rule of its own (one that reads more than one field). */
     public <C> void put(Field<C> column, C value) {
-        this.values.put(column, value);
+        keep(column, value);
     }
 
-    /** Sets {@code column} to the expression {@code value}, for a rule of its own (one that reads more than one field). */
-    public <C> void put(Field<C> column, Field<C> value) {
+    /**
+     * Keeps {@code value} for {@code column} as the column keeps it: a moment cut at the digits the column declares, a
+     * day or a wall-clock time bound with no zone ({@link Zoneless}) whatever made the column.
+     */
+    private void keep(Field<?> column, Object value) {
+        this.values.put(column, Zoneless.value(column,
+                DataGuardListener.cut(value, DataGuardListener.digitsOf(column.getDataType()))));
+    }
+
+    /**
+     * Sets {@code column} to the expression {@code value} ({@code GOAL.plus(5)}), for a rule of its own; a name of its
+     * own, so {@code put(column, null)} is a value.
+     */
+    public <C> void putExpression(Field<C> column, Field<C> value) {
         this.values.put(column, value);
     }
 

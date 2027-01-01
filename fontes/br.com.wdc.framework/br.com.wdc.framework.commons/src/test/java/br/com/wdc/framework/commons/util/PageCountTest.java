@@ -17,6 +17,13 @@ public class PageCountTest {
     }
 
     @Test
+    public void aTotalNearTheLargest_doesNotWrap() {
+        assertEquals(Integer.MAX_VALUE, new PageCount(Long.MAX_VALUE, 10).pages());
+        assertEquals(Integer.MAX_VALUE, new PageCount(Long.MAX_VALUE - 1, Integer.MAX_VALUE).pages());
+        assertEquals(Integer.MAX_VALUE, new PageCount(Long.MAX_VALUE, 1).clamp(Integer.MAX_VALUE));
+    }
+
+    @Test
     public void aPageAsked_isKeptWithinThem() {
         var count = new PageCount(60, 25);
         assertEquals(1, count.clamp(0));

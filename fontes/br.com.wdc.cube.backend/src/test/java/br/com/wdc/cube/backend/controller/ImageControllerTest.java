@@ -24,6 +24,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import br.com.wdc.framework.domain.exception.NotFoundException;
+import br.com.wdc.store.persistence.impl.repository.ProductImageScaling;
 import br.com.wdc.framework.api.ApiErrorBody;
 import br.com.wdc.framework.commons.serialization.JsonStreamReader;
 import io.javalin.Javalin;
@@ -50,7 +51,7 @@ public class ImageControllerTest {
     public void start() throws Exception {
         images.put(1L, png(200, 100));
         images.put(2L, null);
-        app = Javalin.create(config -> ImageController.configure(config, productId -> {
+        app = Javalin.create(config -> ImageController.configure(config, (productId, size) -> {
             if (productId == 9L) {
                 throw new IllegalStateException("the data", new java.sql.SQLTransientConnectionException("down",
                         "08001"));
@@ -61,7 +62,8 @@ public class ImageControllerTest {
             if (!images.containsKey(productId)) {
                 throw new NotFoundException("Product not found: " + productId);
             }
-            return images.get(productId);
+            var image = images.get(productId);
+            return image == null || size == null ? image : ProductImageScaling.scaled(image, size);
         }));
         app.start("127.0.0.1", 0);
         port = app.port();

@@ -20,14 +20,14 @@ import br.com.wdc.framework.cube.Scope;
 import br.com.wdc.framework.cube.remote.UnexpectedErrorAlertTest.FakeApp;
 
 /**
- * A message that fails while it is written goes nowhere, so nothing it took is taken as given to the client: every view
- * goes again whole, and the storage's changes wait for the next message.
+ * A message that fails while it is written, or is kept from going, goes nowhere, so nothing it took is taken as given
+ * to the client: each view it wrote goes again whole, and the storage's changes wait for the next message.
  */
 public class FailedWriteTest {
 
     public static class CountScope extends Scope {
         public static final String CLASS_ID = "count";
-        public final Prop<Integer> count = prop(0);
+        public final Prop<Integer> count = prop("count", 0);
     }
 
     /** A value whose writing fails. */
@@ -40,7 +40,7 @@ public class FailedWriteTest {
 
     public static class BrokenScope extends Scope {
         public static final String CLASS_ID = "broken";
-        public final Prop<Broken> value = prop(new Broken("x"));
+        public final Prop<Broken> value = prop("value", new Broken("x"));
     }
 
     private static JsonObject write(RemoteViewImpl view) {

@@ -102,7 +102,7 @@
                         <phase>process-classes</phase>
                         <configuration>
                             <mainClass>br.com.wdc.store.view.remote.shell.teavm.Main</mainClass>
-                            <targetDirectory>${project.basedir}/../../../../work/frontend/remote.shell.teavm/js</targetDirectory>
+                            <targetDirectory>${project.basedir}/../../../../work/deployment/remote.shell.teavm/js</targetDirectory>
                             <targetFileName>app.js</targetFileName>
                             <minifying>false</minifying>
                             <debugInformationGenerated>false</debugInformationGenerated>
@@ -157,7 +157,7 @@
                             <goal>copy-resources</goal>
                         </goals>
                         <configuration>
-                            <outputDirectory>${project.basedir}/../../../../work/frontend/remote.shell.teavm</outputDirectory>
+                            <outputDirectory>${project.basedir}/../../../../work/deployment/remote.shell.teavm</outputDirectory>
                             <resources>
                                 <resource>
                                     <directory>src/main/webapp</directory>

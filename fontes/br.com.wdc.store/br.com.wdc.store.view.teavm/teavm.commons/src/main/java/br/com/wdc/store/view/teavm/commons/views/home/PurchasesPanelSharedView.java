@@ -6,7 +6,6 @@ import static br.com.wdc.store.view.teavm.commons.VNode.span;
 
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.LongFunction;
 import java.util.function.Supplier;
 
 import org.teavm.jso.browser.Window;
@@ -63,8 +62,6 @@ public class PurchasesPanelSharedView extends SharedVDomView {
     public Consumer<Integer> onPageChange;
     public Consumer<Integer> onPageSizeChanged;
     public Runnable requestUpdate;
-    /** Optional custom date formatter. Falls back to DateUtils.formatDate. */
-    public LongFunction<String> dateFormatter;
 
     // -- Local state --
 
@@ -105,7 +102,7 @@ public class PurchasesPanelSharedView extends SharedVDomView {
         int page = scope.page.get();
         int pageSize = Math.max(1, scope.pageSize.get());
         int totalPages = Math.max(1, (int) Math.ceil((double) scope.totalCount.get() / pageSize));
-        var pageInfo = (page + 1) + " / " + totalPages;
+        var pageInfo = page + " / " + totalPages; // the page counts from 1
 
         // @formatter:off
         return div(Sel.ROOT).children(
@@ -131,7 +128,7 @@ public class PurchasesPanelSharedView extends SharedVDomView {
     private VNode renderItem(PurchaseInfo purchase) {
         var key = String.valueOf(purchase.id);
         var idStr = "#" + purchase.id;
-        var date = purchase.date > 0 ? formatDate(purchase.date) : "";
+        var date = purchase.date != null ? DateUtils.formatDate(purchase.date) : "";
         var items = purchase.items != null ? String.join(", ", purchase.items) : "";
         var total = purchase.total > 0 ? I18n.price(purchase.total) : "";
 
@@ -146,11 +143,6 @@ public class PurchasesPanelSharedView extends SharedVDomView {
               span(Sel.ITEM_ITEMS).text(items),
               span(Sel.ITEM_TOTAL).text(total)));
         // @formatter:on
-    }
-
-    private String formatDate(long millis) {
-        if (dateFormatter != null) return dateFormatter.apply(millis);
-        return DateUtils.formatDate(millis);
     }
 
     // -- Resize logic --

@@ -2,6 +2,7 @@ package br.com.wdc.store.view.vaadin.util;
 
 import static org.junit.Assert.assertEquals;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Locale;
@@ -31,10 +32,10 @@ public class I18nTest {
     @Test
     public void formatsDatesWithThePatternsOfEachLanguage() {
         var english = new I18n(Locale.US);
-        assertEquals("03/07/2026", english.date(SAMPLE));
+        assertEquals("03/07/2026", english.date(LocalDate.of(2026, 3, 7)));
         assertEquals("03/07/2026 2:05 PM", english.dateTime(SAMPLE));
         var portuguese = new I18n(Locale.of("pt", "BR"));
-        assertEquals("07/03/2026", portuguese.date(SAMPLE));
+        assertEquals("07/03/2026", portuguese.date(LocalDate.of(2026, 3, 7)));
         assertEquals("07/03/2026 14:05", portuguese.dateTime(SAMPLE));
     }
 

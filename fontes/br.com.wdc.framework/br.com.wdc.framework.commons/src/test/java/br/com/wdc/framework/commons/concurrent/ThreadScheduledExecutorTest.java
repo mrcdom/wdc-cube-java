@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.After;
 import org.junit.Test;
 
-/** The scheduler a server makes for the background work: it runs, cancels and stops. */
+/** The scheduler a server makes for the background work: it runs, cancels and stops, and a slow task holds up no other. */
 public class ThreadScheduledExecutorTest {
 
     private final ThreadScheduledExecutor scheduler = ThreadScheduledExecutor.ofVirtualThreads("test");
@@ -83,6 +83,81 @@ public class ThreadScheduledExecutorTest {
         assertTrue(this.scheduler.isClosed());
         assertEquals(0, runs.get());
         assertThrows(RejectedExecutionException.class, () -> this.scheduler.execute(runs::incrementAndGet));
+    }
+
+    @Test
+    public void aSlowTask_doesNotHoldUpAPeriodicOne() throws InterruptedException {
+        var release = new CountDownLatch(1);
+        var slowStarted = new CountDownLatch(1);
+        this.scheduler.execute(() -> {
+            slowStarted.countDown();
+            release.await();
+        });
+        assertTrue(slowStarted.await(5, TimeUnit.SECONDS));
+        var periodicRuns = new CountDownLatch(3);
+
+        this.scheduler.scheduleAtFixedRate(periodicRuns::countDown, Duration.ZERO, Duration.ofMillis(10));
+
+        try {
+            assertTrue("the periodic task runs while the slow one waits", periodicRuns.await(5, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    public void aPeriodicTask_neverOverlapsItself() throws InterruptedException {
+        var running = new AtomicInteger();
+        var most = new AtomicInteger();
+        var runs = new CountDownLatch(4);
+
+        this.scheduler.scheduleAtFixedRate(() -> {
+            most.accumulateAndGet(running.incrementAndGet(), Math::max);
+            Thread.sleep(30); // three times its period
+            running.decrementAndGet();
+            runs.countDown();
+        }, Duration.ZERO, Duration.ofMillis(10));
+
+        assertTrue(runs.await(5, TimeUnit.SECONDS));
+        assertEquals("one run at a time", 1, most.get());
+    }
+
+    @Test
+    public void aRemovedRegistration_doesNotInterruptTheRunInProgress() throws InterruptedException {
+        var started = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var interrupted = new AtomicReference<Boolean>();
+        var ended = new CountDownLatch(1);
+        var registration = this.scheduler.execute(() -> {
+            started.countDown();
+            try {
+                finish.await();
+                interrupted.set(false);
+            } catch (InterruptedException e) {
+                interrupted.set(true);
+            }
+            ended.countDown();
+        });
+        assertTrue(started.await(5, TimeUnit.SECONDS));
+
+        registration.remove();
+        finish.countDown();
+
+        assertTrue(ended.await(5, TimeUnit.SECONDS));
+        assertEquals("the run ends as it would", Boolean.FALSE, interrupted.get());
+    }
+
+    @Test
+    public void aDelayedTask_doesNotRunAfterClose_andCloseDoesNotWaitForIt() {
+        var runs = new AtomicInteger();
+        this.scheduler.schedule(runs::incrementAndGet, Duration.ofSeconds(2));
+        long start = System.nanoTime();
+
+        this.scheduler.close();
+
+        assertTrue("close does not wait for the delay",
+                System.nanoTime() - start < TimeUnit.SECONDS.toNanos(1));
+        assertEquals(0, runs.get());
     }
 
     @Test

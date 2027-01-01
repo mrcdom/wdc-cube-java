@@ -159,7 +159,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         int newPageSize = Math.max(1, Math.min(capacity, MAX_PAGE_SIZE));
         if (newPageSize != this.purchasesPanel.pageSize.get()) {
             if (this.purchasesPanel.pageSize.get() > 0) {
-                this.purchasesPanel.page.set(0);
+                this.purchasesPanel.page.set(1);
             }
             this.purchasesPanel.pageSize.set(newPageSize);
             this.loadPurchases();
@@ -224,7 +224,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
 
     private void onCartCommited() {
         this.loadProducts();
-        this.changePage(0);
+        this.changePage(1);
     }
 
     private void onCartChanged() {
@@ -320,7 +320,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
      * the first capacity.
      */
     private void restorePage(int page) {
-        var requested = Math.max(0, Math.min(page, HomeKeys.MAX_PURCHASES_PAGE));
+        var requested = Math.max(1, Math.min(page, HomeKeys.MAX_PURCHASES_PAGE));
         if (requested == this.purchasesPanel.page.get()) {
             return;
         }
@@ -334,7 +334,7 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
         if (page == null) {
             return;
         }
-        this.purchasesPanel.page.set(Math.max(0, Math.min(page, HomeKeys.MAX_PURCHASES_PAGE)));
+        this.purchasesPanel.page.set(Math.max(1, Math.min(page, HomeKeys.MAX_PURCHASES_PAGE)));
         this.loadPurchases();
     }
 
@@ -358,13 +358,20 @@ public class HomePresenter extends AbstractCubePresenter<StoreApplication, HomeS
                 .page());
     }
 
+    /** The client told another time zone: the days of the purchases are made in it, so the page is read again. */
+    public void timeZoneChanged() {
+        this.loadPurchases();
+    }
+
     private void showPurchases(PurchasePage result) {
         var panel = this.purchasesPanel;
+        var zone = this.app.clock()
+                .getZone();
         panel.page.set(result.page());
         panel.totalCount.set((int) Math.min(result.totalItems(), Integer.MAX_VALUE));
         panel.purchases.set(result.items()
                 .stream()
-                .map(PurchaseInfo::of)
+                .map(purchase -> PurchaseInfo.of(purchase, zone))
                 .toList());
     }
 

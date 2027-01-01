@@ -71,11 +71,6 @@ public abstract class ActionParam<T> {
         return maximum == null ? null : String.valueOf(maximum);
     }
 
-    /**
-     * Takes no number under {@code least}: the API's description says so, and a request with one is refused with
-     * {@code api.INVALID_INPUT}. Only for a parameter of a number type; while the contract declares its parameters. A
-     * call in the process that skips the contract relies on the implementation's own checks.
-     */
     /** The most values a list parameter takes; {@code null} when it has no bound. */
     public Integer maxItems() {
         return maxItems;
@@ -93,6 +88,11 @@ public abstract class ActionParam<T> {
         return this;
     }
 
+    /**
+     * Takes no number under {@code least}: the API's description says so, and a request with one is refused with
+     * {@code api.INVALID_INPUT}. Only for a parameter of a number type; while the contract declares its parameters. A
+     * call in the process that skips the contract relies on the implementation's own checks.
+     */
     public ActionParam<T> atLeast(Number least) {
         requireNumber();
         this.minimum = Objects.requireNonNull(least, "least");

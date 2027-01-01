@@ -71,6 +71,22 @@ export class ClientFiles {
     this.files.clear()
   }
 
+  /** Forgets the files the form fields of `formMap` name (an event's files, a list of them): their event never went. */
+  forgetIn(formMap: Record<string, unknown>) {
+    for (const form of Object.values(formMap)) {
+      if (!form || typeof form !== "object") {
+        continue
+      }
+      for (const value of Object.values(form as Record<string, unknown>)) {
+        for (const file of (Array.isArray(value) ? value : [value]) as Partial<ChosenFile>[]) {
+          if (file && typeof file.id === "string" && typeof file.size === "number") {
+            this.files.delete(file.id)
+          }
+        }
+      }
+    }
+  }
+
   private async answerOne(request: FileRequest, send: (frame: ArrayBuffer) => boolean): Promise<boolean> {
     const file = this.files.get(request.id)
     if (!file) {

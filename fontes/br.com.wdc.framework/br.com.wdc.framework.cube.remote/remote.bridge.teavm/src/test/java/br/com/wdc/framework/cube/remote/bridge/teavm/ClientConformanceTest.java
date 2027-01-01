@@ -107,13 +107,23 @@ public class ClientConformanceTest {
             var files = new ArrayList<ClientFile>();
             for (var file : (List<?>) choose.get("files")) {
                 var given = (Map<?, ?>) file;
-                files.add(harness.page.new FakeFile((String) given.get("name"),
+                var fake = harness.page.new FakeFile((String) given.get("name"),
                         given.get("type") instanceof String type ? type : "",
                         Base64.getDecoder()
-                                .decode((String) given.get("base64"))));
+                                .decode((String) given.get("base64")));
+                fake.held = Boolean.TRUE.equals(given.get("held"));
+                harness.page.holdingFiles |= fake.held;
+                files.add(fake);
+            }
+            var chosen = harness.client.chooseFiles(files);
+            if (choose.containsKey("expectChosen")) {
+                matcher.match(choose.get("expectChosen"), chosen, "$.chosen");
             }
             harness.client.setFormField((String) matcher.substitute(choose.get("vsid")), (String) choose.get("name"),
-                    harness.client.chooseFiles(files));
+                    chosen);
+        } else if (Boolean.TRUE.equals(step.get("releaseFiles"))) {
+            harness.page.releaseFiles();
+            harness.page.runUntilIdle();
         } else if (step.get("fire") instanceof Map<?, ?> fire) {
             harness.client.submit((String) matcher.substitute(fire.get("vsid")), ((Number) fire.get("event")).intValue());
             harness.page.runUntilIdle();

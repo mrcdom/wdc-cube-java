@@ -40,14 +40,14 @@ public class CartScope extends Scope {
 
         public static final String CLASS_ID = "c8a1f0e2b7d4";
 
-        public final Prop<Long> id = prop();
-        public final Prop<String> name = prop();
-        public final Prop<Integer> quantity = prop(0);
+        public final Prop<Long> id = prop("id");
+        public final Prop<String> name = prop("name");
+        public final Prop<Integer> quantity = prop("quantity", 0);
     }
 
-    public final ScopesProp<CartItemScope> rows = scopes();
-    public final Prop<Double> total = prop(0.0);
-    public final ErrorProp<Message> error = errorProp();
+    public final ScopesProp<CartItemScope> rows = scopes("rows");
+    public final Prop<Double> total = prop("total", 0.0);
+    public final ErrorProp<Message> error = errorProp("error");
 }
 ```
 
@@ -80,6 +80,9 @@ The view reads `error.isSet()`, `error.code()` (0 when none) and `error.message(
 - **A structure a prop holds is equal by value.** Give it `equals` and `hashCode` (`ProductInfo` does). A list loaded again with the same data is then no change, and nothing goes out. `ScopeStructEqualityTest` checks the Store's.
 - **A collection set into a prop is kept as an unmodifiable copy.** Build a new list and `set` it; changing it in place fails.
 - **A list of scopes goes in `scopes()`, never in a plain `prop`.** A plain prop refuses it. `setSilently` refuses any prop that holds scopes.
+- **Only props go to the view.** A plain public field of a scope never goes on the wire, and the contract generator refuses it.
+- **A scope's declarations are checked once,** when it first belongs to an application: its form names do not clash. A list of files, a list's order or a ciphered value is an event's value, refused when a field is made of it. That a field goes under its own name is checked by the view contract's generator, at build time: nothing reads a scope by reflection at run time.
+- **A prop is declared with its name, the property's:** `prop("title", "Pets")`, `scopes("rows")`, `errorProp("error")`, `keptProp("notice", "")`, `downloadProp("receipt")`; a field takes its own from its `FormParam`, and its mark is `"<field>Error"`. It is the name the prop goes to a remote client as, and a failure names it by it (`CartScope.rows`). The scope refuses a prop with no name and a name given twice; the view contract's generator refuses, at build time, a name that is not the property's and a prop no public field holds ([ADR 0162](../../../docs/adr/0162-a-prop-is-declared-with-its-name.md)).
 - **One `ErrorProp` per scope**, never a code and a message in props of their own. No error is `null`.
 - **A notice the user must still see after a failed navigation is a `keptProp`** (`RootScope.errorMessage`, `RootScope.errorSeq`, `RootScope.dialog`).
 
@@ -172,7 +175,7 @@ public class NoteScope extends Scope {
     /** The note's text, whose count of letters follows the typing. */
     public final FieldProp<String> text = liveField(2, FormParam.asString("text"), "");
 
-    public final Prop<Integer> letters = prop(0);
+    public final Prop<Integer> letters = prop("letters", 0);
 
     public final Event onSave = event(1);
 }
@@ -196,9 +199,9 @@ A field that shows what is wrong with it is a `MarkedField<T, M>`, made with `ma
 
 ```java
 public final MarkedField<String, Message> title = markedLiveField(2, FormParam.asString("title"), "");
-public final Prop<Boolean> dirty = prop(false);
+public final Prop<Boolean> dirty = prop("dirty", false);
 
-private final FormChecks<Message> form = new FormChecks<Message>(this.scope)
+private final FormChecks<Message> form = this.<Message>formChecks()
         .onSubmit(this.scope.title, Checks::required)
         .atOnce(this.scope.title, Checks::shortest3)
         .changedIn(this.scope.dirty);
@@ -215,7 +218,7 @@ The view draws the mark next to the field, `scope.titleError`. After loading a r
 
 ### Days, moments and times
 
-A `LocalDate`, `LocalDateTime` or `LocalTime` travels as one ISO text, the seconds always written: `2026-12-29`, `2026-12-29T09:30:00`, `09:30:00` (`IsoText` of `framework-commons`). The form data reads one with `FormParam.asDate(name)`, `asDateTime`, `asTime`, and the address with `getParameterAsDate/DateTime/Time(name, byDefault)`; a text that is no real day or time (`2026-02-29`, `24:00`) reads as `null`, or the default. The generated contract types them: in TypeScript `IsoDate`, `IsoDateTime` and `IsoTime`, branded strings a view makes with `of(text)` (`null` for none); in Dart extension types of the same names; in the Java clients a `String` (ADR 0131).
+A `LocalDate`, `LocalDateTime` or `LocalTime` travels as one ISO text, the seconds always written: `2026-12-29`, `2026-12-29T09:30:00`, `09:30:00` (`IsoText` of `framework-commons`). The form data reads one with `FormParam.asDate(name)`, `asDateTime`, `asTime`, and the address with `getParameterAsDate/DateTime/Time(name, byDefault)`; in the form data, absent or `""` is `null`, and a text that is no real day or time (`2026-02-29`, `24:00`) is the client's mistake, since the typed sender sends only a day or none ([ADR 0141](../../../docs/adr/0141-a-form-value-that-is-no-day-is-the-clients-mistake.md)); in the address, it reads as the default. The generated contract types them: in TypeScript `IsoDate`, `IsoDateTime` and `IsoTime`, branded strings a view makes with `of(text)` (`null` for none); in Dart extension types of the same names; in the Java clients a `String` (ADR 0131).
 
 ```java
 public final FieldProp<LocalDate> startsOn = field(FormParam.asDate("startsOn"), null);
@@ -520,7 +523,7 @@ if (deepest) {
 }
 ```
 
-The parent's scope holds the child's in `public final Prop<Scope> content = prop();`, and its view draws the view of `scope.content.get()`.
+The parent's scope holds the child's in `public final Prop<Scope> content = prop("content");`, and its view draws the view of `scope.content.get()`.
 
 ### A segment
 
@@ -531,11 +534,11 @@ public static class ProductsPanelScope extends Scope {
 
     public static final String CLASS_ID = "a1b2c3d4e5f6";
 
-    public final Prop<List<ProductInfo>> products = prop();
+    public final Prop<List<ProductInfo>> products = prop("products");
     public final EventOf<Long> onOpenProduct = eventOf(1, FormParam.asLong("p.productId"));
 }
 
-public final Prop<ProductsPanelScope> productsPanel = prop(); // in HomeScope
+public final Prop<ProductsPanelScope> productsPanel = prop("productsPanel"); // in HomeScope
 
 // HomePresenter
 private final HomeScope.ProductsPanelScope productsPanel = new HomeScope.ProductsPanelScope();
@@ -810,8 +813,8 @@ scope.onChangeImage.run(chosen);
 
 | The file | Declare | The view |
 |---|---|---|
-| Saved at once, when the user asks for it | `public final DownloadProp download = downloadProp();` | Saves it; the host empties the prop once fetched |
-| A link the user follows | `public final Prop<Download> invoice = prop();` | Shows a link |
+| Saved at once, when the user asks for it | `public final DownloadProp download = downloadProp("download");` | Saves it; the host empties the prop once fetched |
+| A link the user follows | `public final Prop<Download> invoice = prop("invoice");` | Shows a link |
 
 From `ReceiptPresenter`:
 
@@ -861,7 +864,7 @@ private void onShowOverdue() {
 }
 ```
 
-In a test, fix the clock: `app.setClock(Clock.fixed(instant, zone))`; `setClock(null)` gives the system's back. The test host (`TestHost`, `framework-cube-test`) fixes it at `TestHost.NOW` and the client at `TestHost.LOCALE`.
+In a test, fix the clock: `app.setClock(Clock.fixed(instant, zone))` fixes the instant, and `app.clock()` answers it in the client's zone, as it always does; `setClock(null)` gives the system's back. The test host (`TestHost`, `framework-cube-test`) fixes it at `TestHost.NOW` and the client at `TestHost.LOCALE`.
 
 ### How it reaches the actions
 
@@ -969,15 +972,15 @@ protected void userRenewed(SessionUser user) {
 |---|---|---|
 | `startSession(user, persistentToken)` | The sign-in presenter, after `app.getSession().signIn(...)` | `sessionStarted(user)` |
 | `resumeSession()` | The root presenter, on initialization | Signs in with the kept persistent token, once per run; `sessionStarted` |
-| `undoSignIn()` | The sign-in, when the first screen failed to open | `sessionEnded(UNDONE)` |
+| `undoSignIn()` | The sign-in, when the session could not start or the first screen failed to open | `sessionEnded(UNDONE)`; nothing after the release |
 | `endSession()` | The user signs out | `sessionEnded(SIGNED_OUT)` |
-| `sessionLost()` | The framework, when the server refuses the session (`SESSION_EXPIRED`) | `sessionEnded(LOST)` |
+| `sessionLost()` | The runner of `app.actions()`, when the server refuses the session (`SESSION_EXPIRED`) to an action that needs it | `sessionEnded(LOST)` |
 | (a renewal of the access token) | The framework | `userRenewed(user)`, with the roles the user holds now |
 
 ### Rules
 
 - **`app.user()` is already `null` in `sessionEnded`.** Clear what the application keeps of the user there.
-- **A lost session goes to the login, which says why**; it is not a toast. `alertUnexpectedError` checks `endedTheSession(caught)` first.
+- **A lost session goes to the login, which says why**; it is not a toast. The runner loses it before the presenter gets the refusal, so a presenter that shows its own failures needs nothing more; `alertUnexpectedError` checks `endedTheSession(caught)` first, to show nothing else.
 - **Roles in the presentation decide what a screen offers**; the server checks every action again. Refresh what a screen offers in `userRenewed` or on a `FORBIDDEN` answer.
 - **What the application keeps on the client** goes in `clientSessionStore()` (gone when the client closes) or `clientPersistentStore()` (across runs).
 

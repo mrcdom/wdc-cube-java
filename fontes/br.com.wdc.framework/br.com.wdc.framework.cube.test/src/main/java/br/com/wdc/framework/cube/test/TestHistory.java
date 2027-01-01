@@ -57,6 +57,9 @@ public final class TestHistory {
         this.changes.clear();
     }
 
+    /** The addresses before the current entry a browser keeps in the entry's state: the bridges' trail. */
+    static final int TRAIL = 32;
+
     synchronized void start(String address) {
         this.entries.clear();
         this.changes.clear();
@@ -85,9 +88,11 @@ public final class TestHistory {
         } else if (replace != null) {
             // the current entry, and those just before it under the place the application named: the address lands on
             // the earliest, or steps back onto the entry before them when it is that one; the entries after stay, as
-            // a browser keeps them for Forward
-            var landing = this.current - replace.entriesBefore(this.entries.subList(0, this.current));
-            if (landing > 0 && address.equals(this.entries.get(landing - 1))) {
+            // a browser keeps them for Forward. A browser knows only the TRAIL addresses before its current entry (they
+            // ride in its state), and so does this history: past them it goes no further back
+            var known = Math.max(0, this.current - TRAIL);
+            var landing = this.current - replace.entriesBefore(this.entries.subList(known, this.current));
+            if (landing > known && address.equals(this.entries.get(landing - 1))) {
                 this.current = landing - 1;
                 this.changes.add(new Change(Step.BACK, address));
             } else {

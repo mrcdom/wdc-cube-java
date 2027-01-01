@@ -22,5 +22,5 @@ Nothing else: no JDBC, no jOOQ, no HTTP client. It is server code: entities and 
 | `pagination` | `Page`, `Counted` (a slice and its total) |
 | `transaction` | `TransactionService` / `TransactionContext` — CMT-style programmatic transactions (`required`, `requiresNew`, ...) and `afterCommit`; `AfterCommitTasks` — the queue and runner its implementations share |
 | `security` | `SecurityContext` (who the requester is, and their roles), `AuthenticationService` with its `AuthResult` and `ChallengeResult` (the SCRAM computation and `PasswordVerifiers`, which makes the verifier to store, are in `framework-api`, `api.security`) |
-| `config` | `AppConfig` — the TOML configuration the application points it to, with `application.local.toml` over it; `getList` reads one-line arrays |
+| `config` | `AppConfig` — the TOML configuration the application points it to, with `application.local.toml` over it; `getList` reads one-line arrays. `WorkDir` — the work directory a host is given (`--workdir=` or a variable), its fixed folders (`config/`, `data/`, `log/`, `tmp/`, `deployment/`) and `load()` |
 | `exception` | `BusinessException`, `AccessDeniedException`, `InvalidRequestException`, `ConstraintViolationException`, `NotFoundException`, `OfflineException`, `TooManyRequestsException` |

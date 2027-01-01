@@ -1,7 +1,7 @@
 # 0050. An action for some roles declares them and checks them in its implementation
 
 - **Date:** 2026-12-19
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0158](0158-the-store-decides-in-the-constructor-and-shows-the-clients-day.md) (the check is the first line of the constructor)
 
 ## Context
 
@@ -12,7 +12,7 @@ Every action of the store was for any signed-in user, or public: the roles (ADMI
 **An action that is not for every signed-in user declares the roles that may run it, and its implementation checks them first.**
 
 - The action names its roles in the contract (`ProductPriceUpdate.ROLES = Set.of("ADMIN", "MANAGER")`): any of them may.
-- The implementation's first line is `context.requireRole(Xxx.ROLES)`: no user is `api.SESSION_EXPIRED` (401), a user holding none of them is `api.FORBIDDEN` (403). It comes before any lookup, so the user who may not learns nothing about the data either (a product that does not exist is 403 to a customer, not 404). The action lists `Api.Error.FORBIDDEN` among the errors it answers, and `docs/openapi.json` documents the 403.
+- The first line of the implementation's constructor is `context.requireRole(Xxx.ROLES)`, before the call's transaction opens: no user is `api.SESSION_EXPIRED` (401), a user holding none of them is `api.FORBIDDEN` (403). It comes before any lookup, so the user who may not learns nothing about the data either (a product that does not exist is 403 to a customer, not 404). The action lists `Api.Error.FORBIDDEN` among the errors it answers, and `docs/openapi.json` documents the 403.
 - The session tells the client the user's roles (`SessionStructs.SessionUser.roles`), and a screen offers only what the user may do (`ProductScope.priceEditable`, from `Subject.holdsAny(ProductPriceUpdate.ROLES)`). That decides nothing: a remote client sends whatever events it likes, and the server checks again. A refusal shows on the screen's error and stops the offer.
 - The store's case: `ProductPriceUpdate` (`PUT /products/{productId}/price`), for ADMIN and MANAGER. The seeded `admin` may; `jdoe` and `jroe`, customers, may not.
 

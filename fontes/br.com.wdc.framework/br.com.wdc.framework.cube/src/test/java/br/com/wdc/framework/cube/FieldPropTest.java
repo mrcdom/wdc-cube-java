@@ -140,6 +140,36 @@ public class FieldPropTest {
         assertNull(p.scope.number.get());
     }
 
+    public static class ClashingScope extends Scope {
+        public final EventOf<String> onSearch = eventOf(1, FormParam.asString("street"));
+        public final FieldProp<String> street = field(FormParam.asString("street"), "");
+    }
+
+    @Test
+    public void aFieldWithTheNameOfAValueAnEventReads_isTheApplicationsMistake() {
+        var scope = new ClashingScope();
+        assertThrows(IllegalStateException.class, () -> scope.sync(Map.of()));
+    }
+
+    @Test
+    public void aFormIsTakenWhole_orNotAtAll() {
+        var app = new GuardedActionTest.RecordingApp();
+        var p = new AddressPresenter(app, new AddressScope());
+
+        assertThrows("a name no field and no event reads", ClientInputException.class, () -> p.scope.sync(Map.of(
+                "street", "Main St", "city", "Springfield")));
+        assertEquals("nothing of that form is taken", "", p.scope.street.get());
+
+        var form = new java.util.LinkedHashMap<String, Object>();
+        form.put("street", "Main St");
+        form.put("number", "seven");
+        assertThrows("a value that does not decode", ClientInputException.class, () -> p.scope.sync(form));
+        assertEquals("the field before it is not taken either", "", p.scope.street.get());
+
+        p.scope.sync(Map.of("street", "Main St", "cep", "123"));
+        assertEquals("a live field's name is the form's too", "Main St", p.scope.street.get());
+    }
+
     @Test
     public void aLiveFieldsCodeIsTheScopes_asAnEventsIs() {
         class Twice extends Scope {
@@ -157,6 +187,26 @@ public class FieldPropTest {
     public void aFieldGoesInTheFormDataUnderItsOwnName_notAsAnEventsParameter() {
         var failure = assertThrows(IllegalStateException.class, () -> DeclaredEvents.fieldsOf(Prefixed.class));
         assertTrue(failure.getMessage(), failure.getMessage().contains("under its own name, street, not p.street"));
+    }
+
+    @Test
+    public void aScopesDeclarations_areCheckedWhenItFirstBelongsToAnApplication() {
+        var app = new GuardedActionTest.RecordingApp();
+
+        assertThrows("before any sync", IllegalStateException.class, () -> new ClashingScope().attach(app));
+    }
+
+    @Test
+    public void filesAndAListsOrder_areNoField() {
+        class Chosen extends Scope {
+            final FieldProp<ChosenFile> photo = field(FormParam.file("photo"), null);
+        }
+        class Sorted extends Scope {
+            final FieldProp<java.util.List<br.com.wdc.framework.commons.lang.SortTerm<java.time.DayOfWeek>>> sort = field(
+                    FormParam.asSort("sort", java.time.DayOfWeek.class), java.util.List.of());
+        }
+        assertThrows(IllegalArgumentException.class, Chosen::new);
+        assertThrows(IllegalArgumentException.class, Sorted::new);
     }
 
     @Test

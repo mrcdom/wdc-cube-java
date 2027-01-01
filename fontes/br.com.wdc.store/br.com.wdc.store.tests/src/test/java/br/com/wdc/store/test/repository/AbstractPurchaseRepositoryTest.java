@@ -387,13 +387,11 @@ public abstract class AbstractPurchaseRepositoryTest {
 
 	/** The items of the purchase as the projection slices them; with no limit of its own, the most a projection asks. */
 	private List<PurchaseItem> itemsOf(ProjectionList<PurchaseItem> items) {
-		if (items.getLimit() == null) {
-			items.withLimit(PurchaseRepository.MAX_ITEMS);
-		}
+		var sliced = items.getLimit() == null ? items.withLimit(PurchaseRepository.MAX_ITEMS) : items;
 		var purchase = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID,
 				new Purchase()
 						.withId(PV.i64)
-						.withItems(items));
+						.withItems(sliced));
 		assertNotNull(purchase);
 		assertNotNull(purchase.items());
 		return purchase.items();

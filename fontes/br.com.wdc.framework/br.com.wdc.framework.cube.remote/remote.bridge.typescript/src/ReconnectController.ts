@@ -98,15 +98,30 @@ export class ReconnectController {
   }
 
   /**
-   * A connection is open: the countdown stops and the attempt is no longer shown, but the count stays, so a session
-   * the host closes again right away (1011) is tried again after a longer wait. Only an answer after the handshake
-   * starts the count over (`reset`).
+   * A connection is open: the countdown stops, but the count stays, so a session the host closes again right away
+   * (1011) is tried again after a longer wait; only an answer after the handshake starts the count over (`reset`). The
+   * attempt stays on the browser's scope, with no time left, until the handshake is answered ({@link connected}):
+   * until then the page takes no event, and shows it.
    */
   pause() {
-    this.clearAttempt()
     this.delay = 0
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
+    const browserView = this.app.viewMap.get(BROWSER_VSID)
+    if (!browserView) {
+      return
+    }
+    const browserScope = browserView.getScope() as BrowserScope
+    if (!browserScope.error || browserScope.error.delay === 0) {
+      return
+    }
+    browserScope.error = { ...browserScope.error, delay: 0 }
+    browserView.forceUpdate()
+  }
+
+  /** A handshake was answered: the page takes events again, and the attempt goes. The count stays. */
+  connected() {
+    this.clearAttempt()
   }
 
   /** The host answered on this connection: the session works, and the count of attempts starts over. */

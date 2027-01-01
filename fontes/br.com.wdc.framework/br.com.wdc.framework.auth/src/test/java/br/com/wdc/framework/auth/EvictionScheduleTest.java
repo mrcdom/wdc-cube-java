@@ -62,7 +62,7 @@ public class EvictionScheduleTest {
     }
 
     private static AuthSettings settings(ScheduledExecutor scheduler) {
-        return new AuthSettings(new NoUsers(), "a-secret-for-the-test", () -> {
+        return new AuthSettings(new NoUsers(), "a-secret-for-the-test-of-32-bytes-or-more", () -> {
             throw new AssertionError("no table is read");
         }, scheduler);
     }

@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.vaadin.impl.home;
 
+import java.time.LocalDate;
 import java.util.Objects;
 
 import com.vaadin.flow.component.html.Span;
@@ -21,7 +22,7 @@ public class PurchaseItemViewVaadin extends AbstractViewVaadin<PurchasesPanelSco
     private Span idElm;
     private long idOldValue;
     private Span dateElm;
-    private long dateOldValue;
+    private LocalDate dateOldValue;
     private Span itemsElm;
     private String itemsOldValue;
     private Span totalElm;
@@ -50,7 +51,7 @@ public class PurchaseItemViewVaadin extends AbstractViewVaadin<PurchasesPanelSco
             this.idOldValue = this.item.id;
         }
 
-        if (this.dateOldValue != this.item.date) {
+        if (!Objects.equals(this.dateOldValue, this.item.date)) {
             this.dateElm.setText(this.getDateStr());
             this.dateOldValue = this.item.date;
         }

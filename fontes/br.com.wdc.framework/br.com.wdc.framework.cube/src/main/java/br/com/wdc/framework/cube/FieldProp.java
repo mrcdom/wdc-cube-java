@@ -57,12 +57,17 @@ public class FieldProp<T> extends Prop<T> {
     private final List<Runnable> afterInput = new CopyOnWriteArrayList<>();
 
     FieldProp(Scope owner, int code, FormParam<T> param, T initial, boolean live) {
-        super(owner, initial, false);
-        this.param = Objects.requireNonNull(param, "param");
+        super(owner, Objects.requireNonNull(param, "param").name(), initial, false);
+        this.param = param;
         if (param.ciphered()) {
             // what the field holds goes back with its scope, whole, the next time the scope goes whole
             throw new IllegalArgumentException(param.name() + " is ciphered: a secret goes as an event's value, which the "
                     + "scope does not keep, never as a field");
+        }
+        if (param.kind() != FormParam.Kind.VALUE) {
+            throw new IllegalArgumentException(param.name() + " carries " + (param.kind() == FormParam.Kind.FILES
+                    ? "files" : "a list's order") + ": a field holds a text, a number, a boolean, an enum, a day, a "
+                            + "moment or a time; the rest goes as an event's value");
         }
         this.event = live ? owner.declareField(new FieldEvent<>(owner, code, this)) : null;
     }
@@ -115,18 +120,30 @@ public class FieldProp<T> extends Prop<T> {
         });
     }
 
-    /** The value the form data holds for this field, when it holds one ({@link Scope#sync}). */
-    void sync(Map<String, Object> formData) {
-        if (event == null && formData.containsKey(param.name())) {
-            input(param.read(formData, owner().application()));
+    /**
+     * The input of the value the form data holds for this field, decoded, when it holds one ({@link Scope#sync});
+     * {@code null} when it holds none.
+     */
+    Runnable decoded(Map<String, Object> formData) {
+        if (event != null || !formData.containsKey(param.name())) {
+            return null;
         }
+        var value = param.read(formData, owner().application());
+        return () -> input(value);
+    }
+
+    /**
+     * {@code next} runs after the reaction, in the same action, each time an input changes the value.
+     *
+     * @return what takes it away
+     */
+    final Runnable afterInput(Runnable next) {
+        Objects.requireNonNull(next, "next");
+        this.afterInput.add(next);
+        return () -> this.afterInput.remove(next);
     }
 
     /** The presenter that bound the reaction was released. */
-    /** {@code next} runs after the reaction, in the same action, each time an input changes the value. */
-    final void afterInput(Runnable next) {
-        this.afterInput.add(Objects.requireNonNull(next, "next"));
-    }
 
     synchronized void unbind() {
         this.reaction = null;

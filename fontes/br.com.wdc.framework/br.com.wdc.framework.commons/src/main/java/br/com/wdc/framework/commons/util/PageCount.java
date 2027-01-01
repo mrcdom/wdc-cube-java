@@ -26,7 +26,8 @@ public record PageCount(long total, int size) {
 
     /** How many pages there are: at least one, the empty list's. */
     public int pages() {
-        var pages = (total + size - 1) / size;
+        // no total + size - 1: near Long.MAX_VALUE it would wrap
+        var pages = total / size + (total % size > 0 ? 1 : 0);
         return (int) Math.max(1, Math.min(pages, Integer.MAX_VALUE));
     }
 

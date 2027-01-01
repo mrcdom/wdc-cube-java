@@ -1,5 +1,5 @@
 {
-  "description": "While the page is not connected — from the drop until a handshake is answered — it takes no event of its views: a click and a field set meanwhile make no request, and nothing of them goes once the connection is back. What went before the drop and saw no answer goes again; an event after the handshake's answer goes as always.",
+  "description": "While the page is not connected (from the drop until a handshake is answered) it takes no event of its views: a click and a field set meanwhile make no request, and nothing of them goes once the connection is back. What went before the drop and saw no answer goes again; an event after the answer to the handshake goes as always.",
   "steps": [
     { "start": { "hash": "" } },
     { "expectSent": { "requestId": -1, "protocol": 3 } },

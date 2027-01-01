@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
@@ -40,19 +41,29 @@ public class FormParamTest {
     }
 
     @Test
-    public void aDayAMomentAndATime_areRead_andATextThatIsNoneIsNull() {
+    public void aDayAMomentAndATime_areRead_noneIsNull_andATextThatIsNoneIsTheClientsMistake() {
         assertEquals(LocalDate.of(2026, 12, 29), FormParam.asDate("day")
                 .read(Map.of("day", "2026-12-29"), null));
         assertEquals(LocalDateTime.of(2026, 12, 29, 9, 30), FormParam.asDateTime("at")
                 .read(Map.of("at", "2026-12-29T09:30"), null));
         assertEquals(LocalTime.of(9, 30), FormParam.asTime("opens")
                 .read(Map.of("opens", "09:30:00"), null));
-        for (Object wrong : new Object[] { "2026-13-45", "", "x" }) {
-            assertNull(String.valueOf(wrong), FormParam.asDate("day")
+        for (Object wrong : new Object[] { "2026-13-45", "x", 20261229 }) {
+            assertThrows(String.valueOf(wrong), ClientInputException.class, () -> FormParam.asDate("day")
                     .read(Map.of("day", wrong), null));
         }
+        assertThrows(ClientInputException.class, () -> FormParam.asDateTime("at")
+                .read(Map.of("at", "2026-12-29 09:30"), null));
+        assertThrows(ClientInputException.class, () -> FormParam.asTime("opens")
+                .read(Map.of("opens", "25:00"), null));
+        assertNull(FormParam.asDate("day")
+                .read(Map.of("day", ""), null));
         assertNull(FormParam.asDate("day")
                 .read(Map.of(), null));
+        var withNull = new HashMap<String, Object>();
+        withNull.put("opens", null);
+        assertNull(FormParam.asTime("opens")
+                .read(withNull, null));
     }
 
     @Test
@@ -81,6 +92,10 @@ public class FormParamTest {
             assertThrows(String.valueOf(value), ClientInputException.class, () -> sort.read(Map.of("p.sort", value),
                     null));
         }
+        assertEquals("an event's terms may have spaces around them", List.of(SortTerm.asc(Sort.NAME), SortTerm.desc(
+                Sort.BALANCE)), sort.read(Map.of("p.sort", " NAME , BALANCE:desc"), null));
+        var tooMany = String.join(",", java.util.Collections.nCopies(FormParam.MAX_SORT_TERMS + 1, "NAME"));
+        assertThrows(ClientInputException.class, () -> sort.read(Map.of("p.sort", tooMany), null));
     }
 
     @Test
@@ -90,6 +105,31 @@ public class FormParamTest {
             assertThrows(String.valueOf(value), ClientInputException.class,
                     () -> severity.read(Map.of("p.severity", value), null));
         }
+    }
+
+    @Test
+    public void aFailureToConvert_repeatsAtMostFortyCharactersOfTheClientsText() {
+        var day = FormParam.asDate("day");
+        var failure = assertThrows(ClientInputException.class, () -> day.read(Map.of("day", "x".repeat(500)), null));
+        assertEquals("form value 'day' does not convert: '" + "x".repeat(40) + "…' is no day", failure.getMessage());
+        var shortOne = assertThrows(ClientInputException.class, () -> day.read(Map.of("day", "tomorrow"), null));
+        assertEquals("form value 'day' does not convert: 'tomorrow' is no day", shortOne.getMessage());
+
+        for (var whole : java.util.List.of(FormParam.asInt("n"), FormParam.asLong("n"))) {
+            var number = assertThrows(ClientInputException.class, () -> whole.read(Map.of("n", "9".repeat(500)), null));
+            assertEquals("form value 'n' does not convert: '" + "9".repeat(40) + "…' is no whole number",
+                    number.getMessage());
+            for (Throwable t = number; t != null; t = t.getCause()) {
+                assertFalse("the client's text goes no further whole", String.valueOf(t.getMessage())
+                        .contains("9".repeat(41)));
+            }
+            var text = assertThrows(ClientInputException.class, () -> whole.read(Map.of("n", "ten"), null));
+            assertEquals("form value 'n' does not convert: 'ten' is no whole number", text.getMessage());
+        }
+        assertEquals(Integer.valueOf(7), FormParam.asInt("n")
+                .read(Map.of("n", "7"), null));
+        assertEquals(null, FormParam.asLong("n")
+                .read(Map.of("n", ""), null));
     }
 
     @Test

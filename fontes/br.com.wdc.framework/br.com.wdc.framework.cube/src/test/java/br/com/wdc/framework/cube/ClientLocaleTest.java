@@ -1,7 +1,6 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.time.Clock;
@@ -101,13 +100,16 @@ public class ClientLocaleTest {
     }
 
     @Test
-    public void aFixedClock_isTheApplicationsUntilTakenAway() {
+    public void aFixedClock_keepsItsInstant_inTheClientsZone_untilTakenAway() {
         var app = new LocaleApp();
         var fixed = Clock.fixed(Instant.parse("2026-12-25T12:00:00Z"), ZoneOffset.UTC);
 
         app.setClock(fixed);
         app.setClientLocale(new ClientLocale(null, "Asia/Tokyo"));
-        assertSame(fixed, app.clock());
+        assertEquals(fixed.instant(), app.clock()
+                .instant());
+        assertEquals("the zone is the client's, as in production", ZoneId.of("Asia/Tokyo"), app.clock()
+                .getZone());
 
         app.setClock(null);
         assertEquals(ZoneId.of("Asia/Tokyo"), app.clock()

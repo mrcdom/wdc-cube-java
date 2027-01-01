@@ -35,7 +35,7 @@ WEB_DIR="$SCRIPT_DIR/../teavm.web"
 APPLE_BUILD_DIR="$SCRIPT_DIR/src-tauri/gen/apple/build"
 WORK_DIR="$SCRIPT_DIR/../../../../work"
 WEB_CACHE_SRC="$WORK_DIR/data/web-cache"
-WEB_CACHE_DST="$WORK_DIR/frontend/teavm.web/web-cache"
+WEB_CACHE_DST="$WORK_DIR/deployment/teavm.web/web-cache"
 
 # Resolve Java home
 JAVA=${JAVA25_HOME:-$JAVA_HOME}
@@ -139,7 +139,7 @@ echo ""
 # Patch api-base-url immediately before cargo embeds the files.
 # Done here (not in step 1) so it survives any IDE mvn rebuild that may happen between steps.
 # The `touch` forces cargo to detect the change and re-embed (avoids stale incremental cache).
-FRONTEND_INDEX="$WORK_DIR/frontend/teavm.web/index.html"
+FRONTEND_INDEX="$WORK_DIR/deployment/teavm.web/index.html"
 if [ -f "$FRONTEND_INDEX" ]; then
     sed -i '' "s|<meta name=\"api-base-url\" content=\"[^\"]*\">|<meta name=\"api-base-url\" content=\"$API_URL\">|" "$FRONTEND_INDEX"
     touch "$FRONTEND_INDEX"

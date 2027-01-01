@@ -9,6 +9,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.util.Defer;
+
 import br.com.wdc.framework.cube.PresenterBase;
 
 
@@ -117,5 +119,26 @@ public class BackgroundFlushTest {
         registry.executeBackgroundFlush();
 
         assertEquals(List.of("failing failed", "other flushed"), log);
+    }
+
+    /** A stop empties the queue: a later start flushes no session of before, but takes it again at its next change. */
+    @Test
+    public void aStop_emptiesTheQueue_andASessionIsQueuedAgainAfterIt() {
+        var registry = new RemoteApplicationRegistry<FlushingApp>(RemoteAppSecurity.withKey(new byte[32]), (id, request) -> null);
+        var log = new ArrayList<String>();
+        var app = new FlushingApp("app", log);
+        var first = new Defer();
+        registry.init(new RemoteApplicationRegistryTest.CountingScheduler(), first);
+        registry.enqueueDirty(app);
+
+        first.run();
+
+        assertEquals("taken out of the queue", false, app.dirtyQueued.get());
+        registry.init(new RemoteApplicationRegistryTest.CountingScheduler(), new Defer());
+        registry.executeBackgroundFlush();
+        assertEquals("nothing of the stopped start", List.of(), log);
+        registry.enqueueDirty(app);
+        registry.executeBackgroundFlush();
+        assertEquals(List.of("app flushed"), log);
     }
 }

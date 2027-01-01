@@ -268,7 +268,8 @@ export class ScopeCoordinator {
       this.path = hash && hash.length > 1 ? hash.substring(1) : "/"
       this.firstAddressDue = true
 
-      this.setFormField(BROWSER_VSID, "p.path", this.path)
+      // straight into the form: a shell that starts while the page is down still starts at its address
+      this.formDataOf(BROWSER_VSID)["p.path"] = this.path
       this.submit(BROWSER_VSID, ON_START)
 
       this.assureContextExchangerIsConnected()
@@ -342,10 +343,21 @@ export class ScopeCoordinator {
     const oldFormMap = this.formMap
     this.formMap = {}
     if (this.contextExchanger.down && !own) {
+      this.clientFiles.forgetIn(oldFormMap)
       return false
     }
     this.contextExchanger.submit(oldFormMap, vsid, eventId, silent)
     return true
+  }
+
+  /**
+   * The page went down: the form fields its views set for an event that has not gone are dropped, with the files they
+   * name, so nothing the user did before the drop goes with an event after it; none is kept until a handshake is
+   * answered (see {@link setFormField}).
+   */
+  dropForm() {
+    this.clientFiles.forgetIn(this.formMap)
+    this.formMap = {}
   }
 
   /** A value that goes out ciphered with the key of the connection it goes on (a password). */
@@ -358,12 +370,17 @@ export class ScopeCoordinator {
     if (this.contextExchanger.down) {
       return
     }
+    this.formDataOf(vsid)[fieldName] = fieldValue
+  }
+
+  /** The form data of a view for the next event, made the first time. */
+  private formDataOf(vsid: string): Record<string, unknown> {
     let formData = this.formMap[vsid] as Record<string, unknown>
     if (!formData) {
       formData = {}
       this.formMap[vsid] = formData
     }
-    formData[fieldName] = fieldValue
+    return formData
   }
 
   /**
@@ -384,6 +401,10 @@ export class ScopeCoordinator {
    * sends of them (each one's id, name, size and type); a generated emitter sends them so.
    */
   chooseFiles(files: Iterable<Blob & { name?: string }> | ArrayLike<Blob & { name?: string }>): ChosenFile[] {
+    if (!this.isConnected) {
+      // like every input while the page says it is not connected: none is kept, and none was chosen
+      return []
+    }
     return this.clientFiles.choose(files)
   }
 
@@ -450,6 +471,7 @@ export class ScopeCoordinator {
     }
     this.contextExchanger.halt()
     this.reconnectController.reset()
+    this.clientFiles.clear()
     const view = this.viewMap.get(BROWSER_VSID)
     if (!view) {
       return
@@ -516,8 +538,8 @@ export class ScopeCoordinator {
 
   /**
    * Applies a storage delta received from the server.
-   * Values are deciphered; a `null`/empty value means removal. A value that does not
-   * authenticate is refused (the key keeps what it had).
+   * Values are deciphered; a value that is not a text (`null`, a number, an object), or an empty one, means removal. A
+   * value that does not authenticate is refused (the key keeps what it had).
    */
   async applyStorageDelta(delta: Record<string, unknown>): Promise<void> {
     await this.storeDeciphered(this.decipherStorageDelta(delta))
@@ -525,12 +547,13 @@ export class ScopeCoordinator {
 
   /**
    * Starts deciphering a storage delta received from the server, with the key of the connection it came on: each
-   * entry, with the value deciphered or `null` (removal). The key is taken now, so a connection that opens before the
+   * entry, with the value deciphered or `null` (removal: a value that is not a text, or an empty one, is never
+   * deciphered). The key is taken now, so a connection that opens before the
    * entries are stored does not change it.
    */
   decipherStorageDelta(delta: Record<string, unknown>): DecipheredStorageEntry[] {
     const entries: DecipheredStorageEntry[] = []
-    const addScope = (scope: Record<string, string> | undefined, store: ClientStorage, secure = false) => {
+    const addScope = (scope: Record<string, unknown> | undefined, store: ClientStorage, secure = false) => {
       if (!scope) return
       for (const [key, ciphered] of Object.entries(scope)) {
         if (!secure && key.startsWith(SECURE_KEY_PREFIX)) {
@@ -546,19 +569,20 @@ export class ScopeCoordinator {
         entries.push({
           store,
           key,
-          value: ciphered
-            ? this.dataSecurity.b64Decipher(ciphered).then(
-                (text) => ({ text }),
-                (error: unknown) => ({ error }),
-              )
-            : null,
+          value:
+            typeof ciphered === "string" && ciphered
+              ? this.dataSecurity.b64Decipher(ciphered).then(
+                  (text) => ({ text }),
+                  (error: unknown) => ({ error }),
+                )
+              : null,
         })
       }
     }
 
-    addScope(delta["session"] as Record<string, string>, this.sessionStore)
-    addScope(delta["persistent"] as Record<string, string>, this.persistentStore)
-    addScope(delta["persistent-secure"] as Record<string, string>, this.persistentStore.secure, true)
+    addScope(delta["session"] as Record<string, unknown>, this.sessionStore)
+    addScope(delta["persistent"] as Record<string, unknown>, this.persistentStore)
+    addScope(delta["persistent-secure"] as Record<string, unknown>, this.persistentStore.secure, true)
     return entries
   }
 

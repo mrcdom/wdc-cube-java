@@ -1,7 +1,7 @@
 # 0137. An implementation is made for each call
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; amends [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) and [0120](0120-an-implementations-shared-code-has-one-role-per-class-grouped-by-a-prefix.md)
+- **Status:** Accepted; amended by [0139](0139-every-implementation-is-made-for-each-call.md) (one model: the registration by an instance is gone); amends [0060](0060-an-action-declares-its-contract-and-the-application-runs-it.md) and [0120](0120-an-implementations-shared-code-has-one-role-per-class-grouped-by-a-prefix.md)
 
 ## Context
 

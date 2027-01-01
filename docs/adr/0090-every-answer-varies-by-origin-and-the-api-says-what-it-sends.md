@@ -1,7 +1,7 @@
 # 0090. Every answer varies by origin, and the API says what it sends
 
 - **Date:** 2026-12-24
-- **Status:** Accepted; amends [0086](0086-the-api-keeps-what-it-is-told-apart.md)
+- **Status:** Accepted; amends [0086](0086-the-api-keeps-what-it-is-told-apart.md); amended by [0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md)
 
 ## Context
 

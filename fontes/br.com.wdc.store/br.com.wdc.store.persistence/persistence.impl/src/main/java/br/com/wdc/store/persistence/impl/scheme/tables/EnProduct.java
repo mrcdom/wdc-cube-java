@@ -5,6 +5,7 @@
 package br.com.wdc.store.persistence.impl.scheme.tables;
 
 
+import br.com.wdc.framework.jooq.Binary.BytesBinding;
 import br.com.wdc.store.persistence.impl.scheme.Public;
 
 import java.math.BigDecimal;
@@ -26,6 +27,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -50,14 +52,14 @@ public class EnProduct extends TableImpl<Record> {
 
     public final TableField<Record, String> DESCRIPTION = createField(DSL.name("DESCRIPTION"), SQLDataType.VARCHAR(1000000).nullable(false), this, "");
 
-    public final TableField<Record, byte[]> IMAGE = createField(DSL.name("IMAGE"), SQLDataType.VARBINARY(1000000), this, "");
+    public final TableField<Record, byte[]> IMAGE = createField(DSL.name("IMAGE"), SQLDataType.VARBINARY(1000000), this, "", new BytesBinding());
 
     private EnProduct(Name alias, Table<Record> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
 
     private EnProduct(Name alias, Table<Record> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("PUBLIC"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     public EnProduct(String alias) {
@@ -94,7 +96,7 @@ public class EnProduct extends TableImpl<Record> {
 
     @Override
     public EnProduct as(Table<?> alias) {
-        return new EnProduct(alias.getQualifiedName(), this);
+        return new EnProduct(alias.getUnqualifiedName(), this);
     }
 
     @Override

@@ -1,11 +1,10 @@
 package br.com.wdc.store.test.mock;
 
-import java.util.function.Function;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 import org.apache.commons.lang3.NotImplementedException;
 
-import br.com.wdc.framework.api.ActionRunner;
-import br.com.wdc.framework.api.ApiSession;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.CubePresenter;
 import br.com.wdc.framework.cube.Scope;
@@ -38,7 +37,7 @@ import br.com.wdc.store.test.util.TestEnvironment;
 public class StoreApplicationMock extends StoreApplication {
 
     /** The client: what is held, the history, the storages. */
-    public final TestHost host = new TestHost(this);
+    public final TestHost host = new TestHost(this, StoreApplicationMock::decipher);
 
     /** The view mock of each scope class: the presenters', the segments' and the rows'. */
     private final TestViews<AbstractViewMock<?>> views = new TestViews<AbstractViewMock<?>>()
@@ -54,18 +53,25 @@ public class StoreApplicationMock extends StoreApplication {
 
     /** The presenters run the store's actions as the test environment that runs gives them. */
     public StoreApplicationMock() {
-        this((session, clientAddress, locale, clock) -> TestEnvironment.actions(session));
+        this((ActionsOf) TestEnvironment::actions);
     }
 
-    /** The presenters run the store's actions through {@code actionsOf}. */
-    public StoreApplicationMock(Function<ApiSession, ActionRunner> actionsOf) {
-        this((session, clientAddress, locale, clock) -> actionsOf.apply(session));
-    }
-
-    /** The presenters run the store's actions through {@code actionsOf}, given the application's client address. */
+    /**
+     * The presenters run the store's actions through {@code actionsOf}, given the application's client address, its
+     * client's locale and its clock.
+     */
     public StoreApplicationMock(ActionsOf actionsOf) {
         super(actionsOf);
         this.useHost(this.host);
+    }
+
+    /**
+     * A value a test sends ciphered ({@code FormParam.ciphered}) goes in Base64, and this reads it back: a presenter
+     * that takes the value without deciphering it gets the Base64 text, and its test fails.
+     */
+    private static String decipher(String b64Text) {
+        return new String(Base64.getDecoder()
+                .decode(b64Text), StandardCharsets.UTF_8);
     }
 
     /** The view that draws the scope, made the first time a test asks for it; {@code null} for no scope. */

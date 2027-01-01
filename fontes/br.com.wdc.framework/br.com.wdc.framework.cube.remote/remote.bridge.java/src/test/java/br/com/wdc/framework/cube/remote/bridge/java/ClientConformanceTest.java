@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -74,7 +76,7 @@ public class ClientConformanceTest {
      */
     private static final Set<String> NO_BROWSER_HISTORY = Set.of("14-history.json", "15-back-across-a-drop.json",
             "19-progress-address.json", "20-progress-address-across-a-drop-and-two-steps.json",
-            "26-history-replace.json", "28-history-replace-up-to.json");
+            "26-history-replace.json", "28-history-replace-up-to.json", "33-an-address-while-stepping-back.json");
 
     /**
      * The fixtures of a view on screen when the host releases it: a Java client has no screen of its own, and drops a
@@ -109,6 +111,8 @@ public class ClientConformanceTest {
     private volatile boolean reloaded;
     /** The page's language and time zone, as the fixture gives them; none unless it does. */
     private volatile ClientLocale locale = ClientLocale.UNKNOWN;
+    /** Opens once the fixture releases the files it chose held. */
+    private final CountDownLatch filesReleased = new CountDownLatch(1);
 
     public ClientConformanceTest(String name, Path fixture) {
         this.name = name;
@@ -164,18 +168,33 @@ public class ClientConformanceTest {
         } else if (step.has("chooseFiles")) {
             // the user chooses files: the client keeps them and the event's form data tells the host what they are
             var choose = step.getAsJsonObject("chooseFiles");
-            var files = new ArrayList<ClientFiles.Bytes>();
+            var files = new ArrayList<ClientFiles.Kept>();
             for (var file : choose.getAsJsonArray("files")) {
                 var given = file.getAsJsonObject();
-                files.add(new ClientFiles.Bytes(given.get("name")
+                var bytes = Base64.getDecoder()
+                        .decode(given.get("base64")
+                                .getAsString());
+                // a held file is read only once the fixture releases the files (releaseFiles)
+                boolean held = given.has("held") && given.get("held")
+                        .getAsBoolean();
+                files.add(new ClientFiles.Kept(given.get("name")
                         .getAsString(), given.has("type") ? given.get("type")
                                 .getAsString() : "",
-                        Base64.getDecoder()
-                                .decode(given.get("base64")
-                                        .getAsString())));
+                        bytes.length, () -> {
+                            if (held) {
+                                awaitRelease();
+                            }
+                            return new ByteArrayInputStream(bytes);
+                        }));
+            }
+            var chosen = client.chooseFiles(files);
+            if (choose.has("expectChosen")) {
+                match(choose.get("expectChosen"), GSON.toJsonTree(chosen), "$.chosen");
             }
             client.setFormField(text(choose.get("vsid")), choose.get("name")
-                    .getAsString(), client.chooseFiles(files));
+                    .getAsString(), chosen);
+        } else if (step.has("releaseFiles")) {
+            filesReleased.countDown();
         } else if (step.has("fire")) {
             var fire = step.getAsJsonObject("fire");
             client.submit(text(fire.get("vsid")), fire.get("event")
@@ -220,6 +239,18 @@ public class ClientConformanceTest {
                     .getAsBoolean(), client.isOutdated());
         } else {
             fail("unknown step");
+        }
+    }
+
+    private void awaitRelease() throws IOException {
+        try {
+            if (!filesReleased.await(WAIT.toSeconds() * 4, TimeUnit.SECONDS)) {
+                throw new IOException("the fixture never released the files");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread()
+                    .interrupt();
+            throw new IOException("interrupted while the files were held", e);
         }
     }
 
@@ -341,8 +372,12 @@ public class ClientConformanceTest {
                 for (var entry : scope.getValue()
                         .getAsJsonObject()
                         .entrySet()) {
-                    if (!entry.getValue()
-                            .isJsonNull()) {
+                    // a value that is no text goes as it is: the client refuses it
+                    if (entry.getValue()
+                            .isJsonPrimitive()
+                            && entry.getValue()
+                                    .getAsJsonPrimitive()
+                                    .isString()) {
                         entry.setValue(new JsonPrimitive(client.channelKey()
                                 .encipher(entry.getValue()
                                         .getAsString())));

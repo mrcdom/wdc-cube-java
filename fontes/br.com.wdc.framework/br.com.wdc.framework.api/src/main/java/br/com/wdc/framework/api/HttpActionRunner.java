@@ -25,18 +25,29 @@ import br.com.wdc.framework.commons.serialization.JsonStreamWriter;
  * without a failure body (502, 503, 504) is {@link Api.Error#UNAVAILABLE}. A success without the body the action
  * declares, or with one that is not it, is an {@link IllegalStateException}.
  * <p>
- * An action that reports how far it got, run with {@link #run(ApiAction.Reporting, ProgressSink)}, asks for a task
- * ({@value Api#PREFER_HEADER}: {@value Api#RESPOND_ASYNC}) and follows it: every {@link #pollInterval()} it asks the
- * task again ({@code GET} under {@value Api#TASKS_ROUTE}), hands each new report to the sink, and once the task is done
- * makes the {@code Outcome} of its answer as a call answered at once does. It sees the last report each time it looks:
- * reports made between two looks are merged, and those made just before the task is done come with no look, since its
- * answer comes instead. When the sink is no longer wanted it tells
- * the server ({@code DELETE}) and throws a {@link CancellationException}.
+ * An action that reports how far it got, run with {@link #run(ApiAction.Reporting, ProgressSink)} and a sink someone
+ * listens to ({@link ProgressSink#listens()}), asks for a task ({@value Api#PREFER_HEADER}: {@value Api#RESPOND_ASYNC})
+ * and follows it at the address the answer gives ({@code Location}): it looks first after {@link #FIRST_LOOK}, then
+ * every {@link #pollInterval()} ({@code GET} under {@value Api#TASKS_ROUTE}), hands each new report to the sink, and
+ * once the task is done makes the {@code Outcome} of its answer as a call answered at once does. It sees the last report
+ * each time it looks: reports made between two looks are merged, and those made just before the task is done come with
+ * no look, since its answer comes instead. A look refused for a while ({@code 429}, {@code 503}) is asked again after
+ * the {@code Retry-After} it gives, up to {@link #RETRIES} times in a row. When the sink is no longer wanted it throws
+ * a {@link CancellationException}; whenever it stops without the task's answer, it tells the server ({@code DELETE}).
  */
 public final class HttpActionRunner implements ActionRunner {
 
     /** How long a runner waits between two looks at a task, unless made with another ({@link #pollingEvery}). */
     public static final Duration POLL_INTERVAL = Duration.ofMillis(250);
+
+    /** How long it waits before its first look at a task. */
+    public static final Duration FIRST_LOOK = Duration.ofMillis(50);
+
+    /** How many looks in a row refused for a while it asks again. */
+    public static final int RETRIES = 5;
+
+    /** The longest {@code Retry-After} it waits. */
+    private static final Duration LONGEST_RETRY = Duration.ofSeconds(30);
 
     private final ActionTransport transport;
     private final Duration pollInterval;
@@ -89,37 +100,116 @@ public final class HttpActionRunner implements ActionRunner {
         Objects.requireNonNull(progress, "progress");
         var contract = (ActionContract<ApiAction<O>, Object, O>) action.contract();
         contract.validate();
-        if (contract.progress() == null) {
+        if (contract.progress() == null || !progress.listens()) {
             return run(action);
         }
         var reports = (ActionProgress<P>) contract.progress();
         var started = System.nanoTime();
         var response = transport.send(callOf(contract, action, true));
-        String lastReport = null;
-        while (response.status() == 202) {
-            var task = taskOf(contract, reports, response);
-            if (task.progress() != null) {
-                // the task tells its last report each time: a report that did not change is not handed again
-                var out = new JsonStreamWriter();
-                reports.codec().write(out, task.progress());
-                if (!out.result().equals(lastReport)) {
-                    lastReport = out.result();
-                    progress.report(task.progress());
-                }
-            }
-            stopUnlessWanted(contract, task.id(), progress);
-            pause();
-            stopUnlessWanted(contract, task.id(), progress);
-            response = transport.send(new ApiCall(HttpMethod.GET, Api.TASKS_ROUTE + "/" + task.id(), null,
-                    contract.isPublic(), contract.answer().isBytes()));
+        if (response.status() != 202) {
+            return outcomeOf(contract, response, started);
         }
-        return outcomeOf(contract, response, started);
+        var task = taskOf(contract, reports, response);
+        var where = locationOf(response, task.id());
+        var answered = false;
+        try {
+            String lastReport = null;
+            var wait = FIRST_LOOK;
+            var refused = 0;
+            while (true) {
+                if (task != null && task.progress() != null) {
+                    // the task tells its last report each time: a report that did not change is not handed again
+                    var out = new JsonStreamWriter();
+                    reports.codec().write(out, task.progress());
+                    if (!out.result().equals(lastReport)) {
+                        lastReport = out.result();
+                        progress.report(task.progress());
+                    }
+                }
+                stopUnlessWanted(contract, progress);
+                pause(wait);
+                stopUnlessWanted(contract, progress);
+                response = transport.send(new ActionCall(HttpMethod.GET, where, null, contract.isPublic(),
+                        contract.answer().isBytes()));
+                var status = response.status();
+                if ((status == 429 || status == 503) && refused < RETRIES) {
+                    refused++;
+                    task = null;
+                    wait = retryAfterOf(response);
+                    continue;
+                }
+                if (status != 202) {
+                    answered = status != 429 && status != 503;
+                    break;
+                }
+                refused = 0;
+                task = taskOf(contract, reports, response);
+                wait = pollInterval;
+            }
+            return outcomeOf(contract, response, started);
+        } finally {
+            if (!answered) {
+                forget(contract, where);
+            }
+        }
     }
 
-    private static <O> ApiCall callOf(ActionContract<ApiAction<O>, Object, O> contract, ApiAction<O> action,
+    /**
+     * Where the task is followed: the {@code Location} its answer gives, from where the tasks' route begins, since the
+     * transport puts the server and the API's base in front of every call ({@code /shop/api/tasks/x} is followed as
+     * {@code /tasks/x}); else its route.
+     */
+    private static String locationOf(ApiTransport.Response response, String id) {
+        var location = headerOf(response, "Location");
+        var route = location == null || !location.startsWith("/") ? -1 : location.indexOf(Api.TASKS_ROUTE + "/");
+        return route >= 0 ? location.substring(route) : Api.TASKS_ROUTE + "/" + id;
+    }
+
+    /** How long a look refused for a while waits: its {@code Retry-After} in seconds, at most a while; else a poll. */
+    private Duration retryAfterOf(ApiTransport.Response response) {
+        var text = headerOf(response, "Retry-After");
+        if (text != null) {
+            try {
+                var seconds = Long.parseLong(text.trim());
+                if (seconds >= 0) {
+                    var asked = Duration.ofSeconds(seconds);
+                    return asked.compareTo(LONGEST_RETRY) > 0 ? LONGEST_RETRY : asked;
+                }
+            } catch (NumberFormatException notSeconds) {
+                // a date, or no number: a poll's wait
+            }
+        }
+        return pollInterval;
+    }
+
+    /** A header of the answer, its name in any case; {@code null} for none. */
+    private static String headerOf(ApiTransport.Response response, String name) {
+        if (response.headers() == null) {
+            return null;
+        }
+        for (var header : response.headers()
+                .entrySet()) {
+            if (header.getKey() != null && header.getKey()
+                    .equalsIgnoreCase(name)) {
+                return header.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** Tells the server the task is no longer wanted; a server out of reach drops it once it is done. */
+    private void forget(ActionContract<?, ?, ?> contract, String where) {
+        try {
+            transport.send(new ActionCall(HttpMethod.DELETE, where, null, contract.isPublic(), false));
+        } catch (RuntimeException unreachable) {
+            // the server drops the task once it is done: nothing else to do
+        }
+    }
+
+    private static <O> ActionCall callOf(ActionContract<ApiAction<O>, Object, O> contract, ApiAction<O> action,
             boolean prefersTask) {
         var request = contract.requestOf(action);
-        return new ApiCall(contract.method(), request.uri(contract.route()), request.bodyBytes(), contract.isPublic(),
+        return new ActionCall(contract.method(), request.uri(contract.route()), request.bodyBytes(), contract.isPublic(),
                 contract.answer().isBytes(), prefersTask);
     }
 
@@ -135,23 +225,16 @@ public final class HttpActionRunner implements ActionRunner {
         return contract.outcomeOf(new ApiReply<>(body, new ApiTiming(server, total), response.headers()));
     }
 
-    /** Tells the server the task is no longer wanted, and stops, once the sink no longer wants it. */
-    private void stopUnlessWanted(ActionContract<?, ?, ?> contract, String task, ProgressSink<?> progress) {
-        if (progress.wanted()) {
-            return;
+    /** Stops once the sink no longer wants the answer. */
+    private static void stopUnlessWanted(ActionContract<?, ?, ?> contract, ProgressSink<?> progress) {
+        if (!progress.wanted()) {
+            throw new CancellationException(contract + " (" + contract.actionName() + ") is no longer wanted");
         }
-        try {
-            transport.send(new ApiCall(HttpMethod.DELETE, Api.TASKS_ROUTE + "/" + task, null, contract.isPublic(),
-                    false));
-        } catch (RuntimeException unreachable) {
-            // the server drops the task once it is done: nothing else to do
-        }
-        throw new CancellationException(contract + " (" + contract.actionName() + ") is no longer wanted");
     }
 
-    private void pause() {
+    private static void pause(Duration wait) {
         try {
-            Thread.sleep(pollInterval.toMillis());
+            Thread.sleep(wait.toMillis());
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new CancellationException("Interrupted while following a task");
@@ -217,13 +300,11 @@ public final class HttpActionRunner implements ActionRunner {
         var failure = failureBodyOf(response);
         if (failure == null || failure.code() == null) {
             // no failure body (a proxy's, or a limit outside the action): the error of its status, when there is one
-            for (var error : Api.Error.values()) {
-                if (error.status() == status) {
-                    return new ApiException(error, textOf(response, error),
-                            paramsOf(error, new ApiErrorBody(error.code(), null, null), response));
-                }
+            var error = Api.Error.ofStatus(status);
+            if (error.status() == status) {
+                return new ApiException(error, textOf(response, error),
+                        paramsOf(error, new ApiErrorBody(error.code(), null, null), response));
             }
-            var error = status == 502 || status == 504 ? Api.Error.UNAVAILABLE : Api.Error.INTERNAL;
             return new ApiException(error, contract + " answered " + status + " without a failure body", Map.of());
         }
         var item = contract.error(failure.code());

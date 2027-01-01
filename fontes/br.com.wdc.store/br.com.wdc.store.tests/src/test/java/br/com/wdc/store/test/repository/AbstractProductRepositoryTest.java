@@ -71,6 +71,26 @@ public abstract class AbstractProductRepositoryTest {
 		assertEquals(stored.description(), product.description());
 	}
 
+	/** An insert with a projection writes only the fields it marks, whatever else the product carries. */
+	@Test
+	public void anInsertWithAProjection_writesOnlyTheFieldsItMarks() {
+		var product = new Product()
+				.withName("Picked")
+				.withPrice(3.0)
+				.withDescription("<p>Kept</p>")
+				.withImage(new byte[] { 1, 2, 3 });
+		assertTrue(repo().insert(product, new Product()
+				.withName(PV.str)
+				.withPrice(PV.f64)
+				.withDescription(PV.str)));
+
+		var stored = repo().fetchById(product.id(), new Product()
+				.withName(PV.str)
+				.withImage(PV.bin));
+		assertEquals("Picked", stored.name());
+		assertNull("the image is left out", stored.image());
+	}
+
 	/** No row changed is no success — in-process, and as the API's answer reads back ("success": false). */
 	@Test
 	public void update_ofAProductThatDoesNotExist_isNoSuccess() {

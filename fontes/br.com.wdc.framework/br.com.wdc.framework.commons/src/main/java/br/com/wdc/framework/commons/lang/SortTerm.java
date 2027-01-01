@@ -46,10 +46,11 @@ public record SortTerm<F extends Enum<F>>(F field, boolean descending) {
 
     /**
      * The term {@code text} says ({@link #wire()}'s form, the direction {@code asc} when absent), its field one of
-     * {@code fields} by name; {@code null} when it says none of them.
+     * {@code fields} by name; {@code null} when it says none of them, or has a space around it (the API publishes the
+     * pattern; an event strips its terms first).
      */
     public static <F extends Enum<F>> SortTerm<F> ofWire(String text, F[] fields) {
-        return parse(text, fields, false);
+        return text == null || !text.equals(Spaces.strip(text)) ? null : parse(text, fields, false);
     }
 
     /** As {@link #ofWire}, the field by its {@link Coded#codeOf code}, as an address writes it. */

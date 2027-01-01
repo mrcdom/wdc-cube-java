@@ -143,5 +143,34 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0135](0135-a-projection-reads-its-values-by-a-short-name.md) | A projection reads its values by a short name | Accepted |
 | [0136](0136-every-field-of-a-criteria-is-set-by-its-with.md) | Every field of a criteria is set by its `withXxx` | Accepted |
 | [0137](0137-an-implementation-is-made-for-each-call.md) | An implementation is made for each call | Accepted |
+| [0138](0138-a-session-the-server-lost-is-seen-by-the-runner-of-the-actions.md) | A session the server lost is seen by the runner of the actions | Accepted |
+| [0139](0139-every-implementation-is-made-for-each-call.md) | Every implementation is made for each call | Accepted |
+| [0140](0140-the-background-work-runs-on-a-few-threads-and-a-cancel-does-not-interrupt.md) | The background work runs on a few threads, and a cancel does not interrupt | Accepted |
+| [0141](0141-a-form-value-that-is-no-day-is-the-clients-mistake.md) | A form value that is no day is the client's mistake | Accepted |
+| [0142](0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md) | A value is written as the database keeps it, and read back as it was | Accepted |
+| [0143](0143-a-views-form-is-taken-whole-and-a-page-down-keeps-nothing-of-before.md) | A view's form is taken whole, and a page that went down keeps nothing of before | Accepted |
+| [0144](0144-a-task-is-its-users-and-a-runner-follows-it-where-it-is-told.md) | A task is its user's, and a runner follows it where it is told | Accepted |
+| [0145](0145-a-moment-is-cut-at-what-its-column-keeps.md) | A moment is cut at what its column keeps | Accepted |
+| [0146](0146-a-hosting-hands-itself-to-the-applications-it-makes.md) | A hosting hands itself to the applications it makes | Accepted |
+| [0147](0147-a-task-past-its-time-counts-for-no-one.md) | A task past its time counts for no one | Accepted |
+| [0148](0148-only-a-value-written-is-cut-at-its-columns-digits.md) | Only a value written is cut at its column's digits | Accepted |
+| [0149](0149-an-insert-writes-the-fields-it-carries.md) | An insert writes the fields it carries | Accepted |
+| [0150](0150-an-inserts-conversion-gets-the-null-too.md) | An insert's conversion gets the null too | Accepted |
+| [0151](0151-a-related-key-and-a-code-in-one-line.md) | A related key and a code in one line | Accepted |
+| [0152](0152-a-write-that-keeps-its-own-transactions-is-said-at-its-registration.md) | A write that keeps its own transactions is said at its registration | Accepted |
+| [0153](0153-what-a-bridge-takes-and-sends-around-a-drop.md) | What a bridge takes and sends around a drop | Accepted |
+| [0154](0154-the-backend-turns-nothing-open-by-default.md) | The backend turns nothing open by default | Accepted |
+| [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md) | A session is made without its first navigation, and a message that does not go gives back what it took | Accepted |
+| [0156](0156-a-scope-carries-only-props-and-its-declarations-are-checked-once.md) | A scope carries only props, and its declarations are checked once | Accepted |
+| [0157](0157-bytes-bound-as-bytes-a-moment-as-its-column-declares-and-only-the-tested-databases.md) | Bytes bound as bytes, a moment as its column declares, and only the tested databases | Accepted |
+| [0158](0158-the-store-decides-in-the-constructor-and-shows-the-clients-day.md) | The Store decides who may in the constructor, shows the client's day, and writes one price | Accepted |
+| [0159](0159-a-sign-in-that-comes-after-the-release-keeps-nothing.md) | A sign-in that comes after the release keeps nothing, and ends its persistent sign-in | Accepted |
+| [0160](0160-the-jwt-secret-rule-is-the-sign-ins.md) | The JWT secret's rule is the sign-in's, in the framework | Accepted |
+| [0161](0161-the-work-directory-is-the-frameworks.md) | The work directory is the framework's | Accepted |
+| [0162](0162-a-prop-is-declared-with-its-name.md) | A prop is declared with its name | Accepted |
+| [0163](0163-who-may-is-decided-before-the-transaction.md) | Who may is decided before the transaction | Accepted |
+| [0164](0164-every-implementation-is-made-without-the-database-in-a-test.md) | Every implementation is made without the database, in one test | Accepted |
+| [0165](0165-the-configuration-is-versioned-and-the-secrets-are-local.md) | The configuration is versioned, and the secrets are local | Accepted |
+| [0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md) | CORS is the framework's, and an origin is compared by its parts | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

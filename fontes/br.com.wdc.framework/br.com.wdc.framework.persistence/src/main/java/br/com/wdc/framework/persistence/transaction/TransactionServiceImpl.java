@@ -1,6 +1,7 @@
 package br.com.wdc.framework.persistence.transaction;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -56,8 +57,20 @@ public final class TransactionServiceImpl implements TransactionService {
     /** DataSource of this context (per module). Lazy resolution — the backend injects it in the module bootstrap. */
     private final Supplier<DataSource> dataSourceSupplier;
 
+    /** The physical transactions begun, for a test: a joined one is not counted. */
+    private final AtomicLong begun = new AtomicLong();
+
     public TransactionServiceImpl(Supplier<DataSource> dataSourceSupplier) {
         this.dataSourceSupplier = dataSourceSupplier;
+    }
+
+    /**
+     * How many transactions this service has begun, each one counted once: a block that joins the current one begins
+     * none. For a test that a call opened none, such as an action refused before its transaction
+     * ({@code context.requireRole} in its implementation's constructor).
+     */
+    public long transactionsBegun() {
+        return begun.get();
     }
 
     // :: REQUIRED
@@ -196,7 +209,7 @@ public final class TransactionServiceImpl implements TransactionService {
 
     private TransactionScope beginRequired() {
         try {
-            return TransactionScope.begin(dataSource());
+            return counted(TransactionScope.begin(dataSource()));
         } catch (Exception e) {
             throw new TransactionSystemException("Failed to open/join the transaction", e);
         }
@@ -204,10 +217,17 @@ public final class TransactionServiceImpl implements TransactionService {
 
     private TransactionScope beginNew() {
         try {
-            return TransactionScope.beginNew(dataSource());
+            return counted(TransactionScope.beginNew(dataSource()));
         } catch (Exception e) {
             throw new TransactionSystemException("Failed to open a new transaction", e);
         }
+    }
+
+    private TransactionScope counted(TransactionScope jdbcTx) {
+        if (jdbcTx.ownsTransaction()) {
+            begun.incrementAndGet();
+        }
+        return jdbcTx;
     }
 
     private static boolean txActive() {

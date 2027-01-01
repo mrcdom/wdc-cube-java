@@ -21,19 +21,19 @@ import org.junit.Test;
 public class FailedNavigationTest {
 
     static final class RootScope extends Scope {
-        final Prop<Scope> content = prop();
+        final Prop<Scope> content = prop("content");
     }
 
     static final class PageScope extends Scope {
-        final Prop<String> shown = prop("");
-        final Prop<Scope> panel = prop();
+        final Prop<String> shown = prop("shown", "");
+        final Prop<Scope> panel = prop("panel");
         /** Something said to the user: a failed navigation leaves it. */
-        final Prop<String> notice = keptProp(null);
+        final Prop<String> notice = keptProp("notice", null);
     }
 
     /** A segment of the home: no presenter binds it, it reaches the application through the scope that holds it. */
     static final class PanelScope extends Scope {
-        final Prop<String> title = prop("");
+        final Prop<String> title = prop("title", "");
     }
 
     static final class App extends CubeApplication {

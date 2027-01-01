@@ -168,6 +168,10 @@ public final class ViewContractModel {
                         || isEventOrAction(field.getType())) {
                     continue;
                 }
+                if (!Prop.class.isAssignableFrom(field.getType())) {
+                    throw new IllegalStateException(type.getSimpleName() + "." + field.getName()
+                            + " is no prop: what a scope shows its view is a prop (prop(name), field(...), scopes(name))");
+                }
                 out.add(wireField(type, field));
                 if (MarkedField.class.isAssignableFrom(field.getType())) {
                     out.add(markOf(type, field));

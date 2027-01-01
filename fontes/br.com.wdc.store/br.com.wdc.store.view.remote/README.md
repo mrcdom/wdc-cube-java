@@ -99,7 +99,7 @@ Server of the remote presentation protocol — receives events from the shell, d
 | Class | Responsibility |
 |--------|------------------|
 | `StoreApplicationImpl` | Concrete `StoreApplication` + `RemoteApplication`: delegates the protocol to `RemoteApplicationSupport`, which draws every scope with a `RemoteViewImpl` found by its `CLASS_ID` |
-| `RemoteHostBootstrap` | Registers the remote routes on the backend's Javalin configuration and starts the application registry |
+| `RemoteHostBootstrap` | An instance the backend keeps: makes the hosting, registers the remote routes on the backend's Javalin configuration, starts the application registry and tells its sessions when a user's sessions ended |
 
 Generic pieces, in framework `remote.backend` (`br.com.wdc.framework.cube.remote`):
 
@@ -123,7 +123,7 @@ Thin client that acts as the rendering surface in the browser:
 - Bidirectional **WebSocket** for communication with the host
 - **No business logic** — each view renders the received scope and emits interaction events
 - **Independent views** — each component is self-sufficient, with no coupling between views
-- Built with **Vite 8** — output in `work/frontend/remote.shell.react/`, served by the backend
+- Built with **Vite 8** — output in `work/deployment/remote.shell.react/`, served by the backend
 
 ### remote.shell.teavm (Maven — TeaVM)
 
@@ -135,7 +135,7 @@ Thin client in Java compiled to JavaScript via TeaVM, using a **Virtual DOM** (V
 - **useCallback(key, listener)** — cache of parameterized listeners for reference stability in the diff
 - **Stable fields** — parameterless listeners extracted into `final` fields (zero cost in the diff)
 - **Compact Sel** — aliases (`u`/`c`/`icon`) for the `SelUtility`/`SelComponents`/`SelIcons` class catalogs
-- Built with **Maven + TeaVM plugin** — output in `work/frontend/remote.shell.teavm/`
+- Built with **Maven + TeaVM plugin** — output in `work/deployment/remote.shell.teavm/`
 
 ```mermaid
 graph TD
@@ -231,7 +231,7 @@ Only **modified (dirty) views** are sent in each response — minimal transfer, 
 # 1. Maven build (host + backend), from the repository root
 cd fontes && mvn -q -DskipTests clean install && cd ..
 
-# 2. Web shells (React, Flutter web, TeaVM) → work/frontend/<name>
+# 2. Web shells (React, Flutter web, TeaVM) → work/deployment/<name>
 ./work/bin/build-frontends.sh            # or: ./work/bin/build-frontends.sh react
 ```
 
@@ -247,7 +247,7 @@ java -jar fontes/br.com.wdc.cube.backend/target/br.com.wdc.cube.backend-1.0.0.ja
 
 ### Configuration
 
-File `work/config/application.toml`:
+File `work/config/application.toml` (versioned; the secrets and the development settings go in `application.local.toml`, read over it):
 
 ```toml
 [database]
@@ -264,7 +264,7 @@ File `work/config/application.toml`:
 
 ```bash
 cd remote.shell.react
-pnpm run watch  # Vite in watch mode, output in work/frontend/remote.shell.react
+pnpm run watch  # Vite in watch mode, output in work/deployment/remote.shell.react
 ```
 
 ## Virtual Threads

@@ -11,8 +11,9 @@ import br.com.wdc.framework.commons.function.Registration;
 import br.com.wdc.framework.commons.log.Log;
 
 /**
- * The product images this instance already read, so that each one comes from the database once. It keeps at most
- * {@value #MAX_SIZE}: past it, the one least recently used goes.
+ * The product images this instance already read, original and scaled, so that each is read from the database and
+ * scaled once. It keeps at most {@value #MAX_SIZE}: past it, the one least recently used goes. A change of a product
+ * drops its original and every size made of it.
  *
  * <p>
  * {@link ProductRepositoryImpl} fills it only on reads outside a transaction, which see committed data, and drops an
@@ -31,11 +32,13 @@ public final class ProductImageCache {
 
     static final int MAX_SIZE = 200;
 
-    private static final Map<Long, byte[]> IMAGES = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+    // key: the product's id for the original, "id_size" for a scaled one (keyOf)
+    private static final Map<String, byte[]> IMAGES = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f,
+            true) {
         private static final long serialVersionUID = 1L;
 
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Long, byte[]> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) {
             return size() > MAX_SIZE;
         }
     });
@@ -66,7 +69,7 @@ public final class ProductImageCache {
     public static void evict(Long productId) {
         synchronized (IMAGES) {
             DROPS.incrementAndGet();
-            IMAGES.remove(productId);
+            removeAll(productId);
         }
     }
 
@@ -78,8 +81,21 @@ public final class ProductImageCache {
         }
     }
 
-    static byte[] get(Long productId) {
-        return IMAGES.get(productId);
+    /** The image of {@code productId} kept: the original, or with {@code size} the one scaled to it. */
+    static byte[] get(Long productId, Integer size) {
+        return IMAGES.get(keyOf(productId, size));
+    }
+
+    private static String keyOf(Long productId, Integer size) {
+        return size == null ? String.valueOf(productId) : productId + "_" + size;
+    }
+
+    /** Removes the original of {@code productId} and every size made of it; under the lock. */
+    private static void removeAll(Long productId) {
+        var original = String.valueOf(productId);
+        var scaled = original + "_";
+        IMAGES.keySet()
+                .removeIf(key -> key.equals(original) || key.startsWith(scaled));
     }
 
     /** Taken before reading an image from the database, and given back to {@link #put}. */
@@ -88,16 +104,17 @@ public final class ProductImageCache {
     }
 
     /**
-     * Keeps the image read, unless a drop came after {@code generation} — then what was read may be the old one. The
-     * check and the put go under the lock the drops take, so no old image is ever seen, not even for a moment.
+     * Keeps the image read (the original, or with {@code size} the one scaled to it), unless a drop came after
+     * {@code generation}: then what was read may be the old one. The check and the put go under the lock the drops
+     * take, so no old image is ever seen, not even for a moment.
      */
-    static void put(Long productId, byte[] image, long generation) {
+    static void put(Long productId, Integer size, byte[] image, long generation) {
         if (image == null) {
             return;
         }
         synchronized (IMAGES) {
             if (DROPS.get() == generation) {
-                IMAGES.put(productId, image);
+                IMAGES.put(keyOf(productId, size), image);
             }
         }
     }
@@ -106,7 +123,7 @@ public final class ProductImageCache {
     static void changed(Long productId) {
         synchronized (IMAGES) {
             DROPS.incrementAndGet();
-            IMAGES.remove(productId);
+            removeAll(productId);
         }
         tell(productId);
     }

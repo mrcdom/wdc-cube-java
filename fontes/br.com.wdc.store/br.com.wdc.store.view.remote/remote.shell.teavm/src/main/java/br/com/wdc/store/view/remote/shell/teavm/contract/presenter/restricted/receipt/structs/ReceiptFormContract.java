@@ -29,8 +29,8 @@ public final class ReceiptFormContract {
         return ViewContract.Wire.longValue(json.get("purchaseId"));
     }
 
-    public Long date() {
-        return ViewContract.Wire.longValue(json.get("date"));
+    public String date() {
+        return ViewContract.Wire.string(json.get("date"));
     }
 
     public List<ReceiptItemContract> items() {

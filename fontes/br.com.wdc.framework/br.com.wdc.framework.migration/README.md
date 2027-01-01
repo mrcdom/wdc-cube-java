@@ -35,7 +35,7 @@ A step finds out whether there is anything for it to do: the migrations also run
 ```java
 var dsl = DSL.using(connection, SQLDialect.POSTGRES);
 MigrationLog.DEFAULT.create(dsl);                     // EN_MIGRATION_LOG and SQ_MIGRATION_LOG, when missing
-new MigrationRunner(connection, dsl).run(List.of(
+new MigrationRunner(connection).run(List.of(
         new Migration0001Baseline(dsl),
         new Migration0002PetBirthDate(dsl)));
 ```
@@ -53,7 +53,7 @@ The framework brings migrations of its own, which an application lists with its 
 ```java
 var log = MigrationLog.named("APP_MIGRATION_LOG", "APP_MIGRATION_SEQ");  // PK_APP_MIGRATION_LOG, UK_APP_MIGRATION_LOG_STEP
 log.create(dsl);
-new MigrationRunner(connection, dsl, log).run(migrations);
+new MigrationRunner(connection, log).run(migrations);
 ```
 
 A name that is not a plain SQL identifier is refused.

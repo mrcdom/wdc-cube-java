@@ -18,9 +18,12 @@ public final class Dates {
         // NOOP
     }
 
-    /** The date, with the catalog's {@code format.date}; {@code format.dateUnavailable} for no date. */
-    public static String formatDate(long millis) {
-        return millis > 0 ? format(Texts.text(StoreMessages.FORMAT_DATE), millis)
+    /**
+     * A day, as the presentation made it in the client's time zone (ISO, {@code 2026-03-07}), with the catalog's
+     * {@code format.date}; {@code format.dateUnavailable} for none.
+     */
+    public static String formatDate(String isoDay) {
+        return isoDay != null ? StoreMessages.dateText(Texts.language(), isoDay)
                 : Texts.text(StoreMessages.FORMAT_DATE_UNAVAILABLE);
     }
 

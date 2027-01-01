@@ -5,6 +5,7 @@
 package br.com.wdc.store.persistence.impl.scheme.tables;
 
 
+import br.com.wdc.framework.jooq.Zoneless.WallClockBinding;
 import br.com.wdc.store.persistence.impl.scheme.Public;
 
 import java.time.LocalDateTime;
@@ -26,6 +27,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -46,14 +48,14 @@ public class EnAuthNonce extends TableImpl<Record> {
 
     public final TableField<Record, String> USERNAME = createField(DSL.name("USERNAME"), SQLDataType.VARCHAR(100).nullable(false), this, "");
 
-    public final TableField<Record, LocalDateTime> EXPIRES_AT = createField(DSL.name("EXPIRES_AT"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "");
+    public final TableField<Record, LocalDateTime> EXPIRES_AT = createField(DSL.name("EXPIRES_AT"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "", new WallClockBinding());
 
     private EnAuthNonce(Name alias, Table<Record> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
 
     private EnAuthNonce(Name alias, Table<Record> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("PUBLIC"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     public EnAuthNonce(String alias) {
@@ -90,7 +92,7 @@ public class EnAuthNonce extends TableImpl<Record> {
 
     @Override
     public EnAuthNonce as(Table<?> alias) {
-        return new EnAuthNonce(alias.getQualifiedName(), this);
+        return new EnAuthNonce(alias.getUnqualifiedName(), this);
     }
 
     @Override

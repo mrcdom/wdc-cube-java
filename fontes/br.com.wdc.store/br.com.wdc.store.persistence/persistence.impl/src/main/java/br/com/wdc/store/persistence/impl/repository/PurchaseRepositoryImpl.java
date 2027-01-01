@@ -23,6 +23,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
+import br.com.wdc.framework.jooq.NewColumns;
 import br.com.wdc.store.domain.purchase.Purchase;
 import br.com.wdc.store.domain.purchase.PurchaseCriteria;
 import br.com.wdc.store.domain.purchase.PurchaseRepository;
@@ -133,8 +134,8 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
     // :: PurchaseRepository implementation
 
     @Override
-    public boolean insert(Purchase purchase) {
-        return insert(purchase, null);
+    public boolean insert(Purchase purchase, Purchase projection) {
+        return insertUnder(purchase, projection, null);
     }
 
     /**
@@ -144,34 +145,32 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
      *
      * @return whether the purchase was recorded
      */
-    private boolean insert(Purchase purchase, String checkoutId) {
+    private boolean insertUnder(Purchase purchase, Purchase projection, String checkoutId) {
         var dsl = dsl();
 
         if (purchase.id() == null) {
             purchase.withId(dsl.nextval(SQ_PURCHASE));
-        }
-
-        var step = dsl.insertInto(EN_PURCHASE)
-                .set(EN_PURCHASE.ID, purchase.id());
-
-        if (purchase.user() != null && purchase.user().id() != null) {
-            step.set(EN_PURCHASE.USERID, purchase.user().id());
         }
         if (purchase.buyDate() == null) {
             // dated when recorded, unless the caller states when it was made
             purchase.withBuyDate(OffsetDateTime.now(ZoneOffset.UTC));
         }
         var recorded = JsonQueryBuilder.toUtcLdt(purchase.buyDate());
-        step.set(EN_PURCHASE.BUYDATE, recorded);
         // the bean keeps the date as recorded (UTC, to the microsecond), as a fetch reads it
         purchase.withBuyDate(recorded.atOffset(ZoneOffset.UTC));
 
+        var columns = NewColumns.of(dsl, EN_PURCHASE, purchase, projection)
+                .put(EN_PURCHASE.ID, purchase.id())
+                .set(Purchase::userId, EN_PURCHASE.USERID)
+                .put(EN_PURCHASE.BUYDATE, recorded)
+                .put(EN_PURCHASE.CHECKOUT_ID, checkoutId);
+
         boolean inserted;
         if (checkoutId == null) {
-            inserted = step.execute() > 0;
+            inserted = columns.execute() > 0;
         } else {
             try {
-                inserted = step.set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
+                inserted = columns.insert()
                         .onConflict(EN_PURCHASE.USERID, EN_PURCHASE.CHECKOUT_ID)
                         .doNothing()
                         .execute() > 0;
@@ -190,7 +189,7 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
         if (inserted && purchase.items() != null && !purchase.items().isEmpty()) {
             for (var item : purchase.items()) {
                 item.withPurchase(purchase);
-                PurchaseItemRepositoryImpl.insertRow(dsl, item);
+                PurchaseItemRepositoryImpl.insertRow(dsl, item, null);
             }
         }
 
@@ -212,7 +211,7 @@ public class PurchaseRepositoryImpl extends BaseRepositoryImpl  implements Purch
                 .id() == null) {
             throw new InvalidRequestException("a purchase for a checkout without its user");
         }
-        if (insert(purchase, checkoutId)) {
+        if (insertUnder(purchase, null, checkoutId)) {
             return purchase.id();
         }
         var made = idOfCheckout(purchase.user()

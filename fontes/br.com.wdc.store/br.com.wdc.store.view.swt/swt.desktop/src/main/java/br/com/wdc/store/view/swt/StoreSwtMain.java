@@ -238,7 +238,7 @@ public class StoreSwtMain {
             new SecureRandom().nextBytes(random);
             jwtSecret = HexFormat.of().formatHex(random);
         }
-        StoreRepositoryBootstrap.initializeSecurity(StoreConfig.requireJwtSecret(jwtSecret), scheduler, cleanUp);
+        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler, cleanUp);
         StoreApiImpls.start(cleanUp);
         // the images come from where the backend's image route reads them: this process holds the repositories
         ProductImageCache.getInstance().useImages(StoreSwtMain::imageOf);

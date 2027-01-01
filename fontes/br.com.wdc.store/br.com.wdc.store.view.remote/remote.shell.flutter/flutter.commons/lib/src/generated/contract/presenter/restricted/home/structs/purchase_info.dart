@@ -12,7 +12,7 @@ final class PurchaseInfo {
 
   int get id => wireInt(json['id']) ?? 0;
 
-  int get date => wireInt(json['date']) ?? 0;
+  IsoDate? get date => IsoDate.of(json['date']);
 
   double get total => wireDouble(json['total']) ?? 0.0;
 

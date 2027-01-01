@@ -5,6 +5,7 @@
 // The history fixtures (14, 15) run over that fake history: the bridge drives
 // a PageHistory, which the web shell implements over window.history; on
 // desktop and mobile there is none, and the bridge only keeps the address.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -124,6 +125,20 @@ class _FakeHistory implements PageHistory {
   }
 }
 
+/// A file in memory whose reads wait for [release], when given: a read the
+/// fixture holds ends only once it releases the files (`releaseFiles`).
+class _HeldFile extends BytesClientFile {
+  _HeldFile(super.name, super.bytes, {super.type, this.release});
+
+  final Future<void>? release;
+
+  @override
+  Future<Uint8List> read(int start, int end) async {
+    await release;
+    return super.read(start, end);
+  }
+}
+
 class _Runner {
   final _Tab tab = _Tab();
   final List<FakeChannel> channels = [];
@@ -132,6 +147,9 @@ class _Runner {
   int historyBase = 0;
   bool reloaded = false;
   final Map<String, Object?> captures = {};
+
+  /// Completes once the fixture releases the files it chose held.
+  final Completer<void> _filesReleased = Completer<void>();
 
   /// The client's handshake key, once sent.
   String? clientKey;
@@ -234,19 +252,27 @@ class _Runner {
       );
     } else if (step.containsKey('chooseFiles')) {
       final choose = step['chooseFiles'] as Map<String, dynamic>;
-      final files = [
+      final files = <ClientFile>[
         for (final file in choose['files'] as List)
-          BytesClientFile(
+          _HeldFile(
             (file as Map<String, dynamic>)['name'] as String,
             base64Decode(file['base64'] as String),
             type: (file['type'] as String?) ?? '',
+            release: file['held'] == true ? _filesReleased.future : null,
           ),
       ];
+      final chosen = coordinator.chooseFiles(files);
+      if (choose.containsKey('expectChosen')) {
+        _match(_substitute(choose['expectChosen']), chosen, r'$.chosen');
+      }
       coordinator.setFormField(
         _substitute(choose['vsid']) as String,
         choose['name'] as String,
-        coordinator.chooseFiles(files),
+        chosen,
       );
+    } else if (step.containsKey('releaseFiles')) {
+      if (!_filesReleased.isCompleted) _filesReleased.complete();
+      await pumpEventQueue();
     } else if (step.containsKey('fire')) {
       final fire = step['fire'] as Map<String, dynamic>;
       coordinator.submit(

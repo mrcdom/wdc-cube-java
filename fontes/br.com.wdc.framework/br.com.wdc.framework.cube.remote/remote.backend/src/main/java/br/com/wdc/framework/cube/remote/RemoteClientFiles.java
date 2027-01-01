@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -131,18 +132,46 @@ final class RemoteClientFiles {
         return !this.due.isEmpty();
     }
 
-    /**
-     * Writes the requests due, {@code "fileRequests": [{"request", "id", "limit", "head"}]}, and takes them off the
-     * queue: each one is asked once.
-     */
-    void writeRequests(ExtensibleObjectOutput json) {
-        if (this.due.isEmpty()) {
+    /** The requests a message is to carry, taken off the queue: each one is asked once, unless it goes back. */
+    Requests takeRequests() {
+        var taken = new ArrayList<Read>();
+        Read read;
+        while ((read = this.due.poll()) != null) {
+            taken.add(read);
+        }
+        return new Requests(taken);
+    }
+
+    /** Requests taken for a message ({@link #takeRequests}). */
+    final class Requests {
+
+        private final List<Read> taken;
+
+        private Requests(List<Read> taken) {
+            this.taken = taken;
+        }
+
+        /**
+         * Puts the requests back on the queue: the message that carried them did not go. A read that ended meanwhile
+         * stays out.
+         */
+        void putBack() {
+            for (var read : this.taken) {
+                if (RemoteClientFiles.this.reads.get(read.request) == read) {
+                    RemoteClientFiles.this.due.add(read);
+                }
+            }
+        }
+    }
+
+    /** Writes the requests taken, {@code "fileRequests": [{"request", "id", "limit", "head"}]}. */
+    void writeRequests(ExtensibleObjectOutput json, Requests requests) {
+        if (requests.taken.isEmpty()) {
             return;
         }
         json.name("fileRequests");
         json.beginArray();
-        Read read;
-        while ((read = this.due.poll()) != null) {
+        for (var read : requests.taken) {
             json.beginObject();
             json.name("request").value(read.request);
             json.name("id").value(read.file.id());

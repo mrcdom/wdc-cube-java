@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.receipt;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,7 +54,7 @@ public class ReceiptView extends AbstractRemoteView {
             return null;
         }
         var form = new ReceiptForm();
-        form.date = wire.date();
+        form.date = wire.date() != null ? LocalDate.parse(wire.date()) : null;
         form.total = wire.total();
         var wireItems = wire.items();
         if (wireItems != null) {

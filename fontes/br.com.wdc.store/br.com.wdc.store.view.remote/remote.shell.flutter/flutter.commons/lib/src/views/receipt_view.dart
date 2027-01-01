@@ -34,7 +34,7 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
     final notifySuccess = state.notifySuccess == true;
     final items = receipt?.items ?? [];
     final total = receipt?.total ?? 0.0;
-    final dateMillis = receipt?.date ?? 0;
+    final day = receipt?.date;
     _openDownload(downloadUrl(state.download?.json));
 
     const monoStyle = TextStyle(fontFamily: 'Courier New', fontSize: 13);
@@ -88,7 +88,7 @@ class _ReceiptViewState extends BaseViewState<ReceiptView> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(StoreI18n.text(MessageKeys.receiptDate), style: monoSmall.copyWith(color: appTextSecondary)),
-                                  Text(formatDateTime(dateMillis), style: monoBold),
+                                  Text(formatDate(day, fallback: ''), style: monoBold),
                                 ],
                               ),
                             ),

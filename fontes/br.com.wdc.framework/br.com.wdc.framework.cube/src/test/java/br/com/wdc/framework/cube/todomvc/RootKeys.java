@@ -23,7 +23,7 @@ class RootKeys extends CubeKeys<TodoApp> {
 
     /** Shows {@code scope} where the parent offered; the parent always offers it, so a missing one fails. */
     void showInParent(Scope scope) {
-        intent().showScope(PARENT_SLOT, scope);
+        intent().showScope(PARENT_SLOT, scope, place());
     }
 
     RootKeys withParentSlot(ScopeSlot slot) {

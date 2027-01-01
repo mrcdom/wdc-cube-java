@@ -13,7 +13,20 @@ import java.util.function.Function;
  */
 public interface Repository<E, C, K> extends ReadOnlyRepository<E, C, K> {
 
-    boolean insert(E bean);
+    /**
+     * Inserts an entity.
+     *
+     * @param bean       the values
+     * @param projection tells which fields to write — the fields that are non-null in the projection and have a value
+     *                   in {@code bean}; {@code null}: every field with a value. A field left out takes its column's
+     *                   default
+     */
+    boolean insert(E bean, E projection);
+
+    /** Inserts every field of {@code bean} with a value. */
+    default boolean insert(E bean) {
+        return insert(bean, null);
+    }
 
     /**
      * Updates an entity.

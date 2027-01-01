@@ -32,8 +32,9 @@ texts, so a new language compiled while the code that should know about it did n
 
 ## Consequences
 
-- Code that switches over the languages switches over the constants. A language added to the catalog leaves such a
-  `switch` without its case, which the compiler reports when the `switch` has no `default`.
+- Code that switches over the languages switches over the constants, in a `switch` expression with no `default`: a
+  language added to the catalog leaves it without its case, which the compiler reports. A `switch` statement over the
+  enum is not checked so, and code that must cover every language does not use one.
 - The TypeScript type `Language` is the same union of tags as before, and `LANGUAGES` and `DEFAULT_LANGUAGE` keep their
   names and values, so a client that used them does not change.
 

@@ -158,7 +158,7 @@ cd fontes && mvn -DskipTests package -pl br.com.wdc.store/br.com.wdc.store.view.
 
 ## Running
 
-The build produces a fat JAR (`target/br.com.wdc.store.view.vaadin-1.0.0.jar`, main class `StoreVaadinMain`). It does not start without a work directory, given by `--workdir=<folder>` or `STORE_WORKDIR`; the module's own is `work/` (`config/application.toml`, `data/`, `log/`, `temp/`):
+The build produces a fat JAR (`target/br.com.wdc.store.view.vaadin-1.0.0.jar`, main class `StoreVaadinMain`). It does not start without a work directory, given by `--workdir=<folder>` or `STORE_WORKDIR`; the module's own is `work/` (`config/application.toml`, `data/`, `log/`, `tmp/`):
 
 ```bash
 cd fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin

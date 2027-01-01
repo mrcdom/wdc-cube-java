@@ -276,6 +276,20 @@ public final class StoreCodegen {
                     language, else `en-US`, and in your zone, else the server's. They decide only what you are \
                     shown, never what you may do.
 
+                    **Timing.** Every answer under `/api` says how long the server took in `Server-Timing`: an \
+                    action's answer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in \
+                    milliseconds), and any other, a failure or a task's, as `total;dur=…` only.
+
+                    **Tasks.** An action that reports how far it got (the change of a product's image) takes \
+                    `Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}`, \
+                    `Preference-Applied: respond-async` and `{"task", "progress"}`. `GET /api/tasks/{task}` answers \
+                    `202` with the last report while it runs, then the action's own answer, as it would have come \
+                    without the preference, kept for two minutes; `DELETE /api/tasks/{task}` says it is no longer \
+                    wanted. A task is its caller's: the same user (a renewed token is the same user) with the same \
+                    `X-Client-Id` as the request that started it, or it is `404`. A user holds at most four tasks, \
+                    running or with an answer not read, whatever the client's id (`429` past it). Without the \
+                    preference, the action answers when it is done.
+
                     **Security.** The server always runs with a JWT secret: every action requires \
                     `Authorization: Bearer <accessToken>`, except the session's, which give the token \
                     (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it), \

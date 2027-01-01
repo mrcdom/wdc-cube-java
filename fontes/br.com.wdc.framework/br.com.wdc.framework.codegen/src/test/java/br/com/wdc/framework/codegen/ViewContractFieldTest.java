@@ -128,7 +128,13 @@ public class ViewContractFieldTest {
                         .withFrameworkScopes(List.<Class<? extends Scope>> of())
                         .withSources(Path.of("src/test/java"))
                         .withTypeScript(Path.of("ts"))));
-        assertTrue(failure.getMessage(), failure.getMessage().contains("NoteScope.titleError goes on the wire twice"));
+        // the scope itself refuses it, when it is made: the mark is a prop of its own name
+        Throwable refusal = failure;
+        while (refusal.getCause() != null) {
+            refusal = refusal.getCause();
+        }
+        assertEquals("NoteScope.titleError is declared twice: each prop goes to the client by its own name",
+                refusal.getMessage());
     }
 
     @Test

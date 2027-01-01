@@ -6,9 +6,12 @@ import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.jooq.ExecuteContext;
+import org.jooq.impl.SQLDataType;
 import org.junit.Test;
 
 import br.com.wdc.framework.domain.exception.ConstraintViolationException;
@@ -34,6 +37,18 @@ public class DataGuardListenerTest {
                 });
         new DataGuardListener().exception(ctx);
         return put.get();
+    }
+
+    @Test
+    public void aMoment_isCutAtTheDigitsItsTypeDeclares_orTheMicrosecond() {
+        var moment = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_321);
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59),
+                DataGuardListener.cut(moment, DataGuardListener.digitsOf(SQLDataType.LOCALDATETIME(0))));
+        assertEquals(LocalTime.of(8, 0, 0, 987_000_000), DataGuardListener.cut(LocalTime.of(8, 0, 0, 987_654_321),
+                DataGuardListener.digitsOf(SQLDataType.LOCALTIME(3))));
+        assertEquals(6, DataGuardListener.digitsOf(SQLDataType.LOCALDATETIME));
+        assertEquals(6, DataGuardListener.digitsOf(SQLDataType.LOCALDATETIME(9)));
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_000), DataGuardListener.cut(moment));
     }
 
     @Test

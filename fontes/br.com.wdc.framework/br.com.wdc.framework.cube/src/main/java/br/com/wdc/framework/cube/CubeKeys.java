@@ -61,7 +61,7 @@ public abstract class CubeKeys<A extends CubeApplication> {
      */
     public boolean flipReplacing() {
         app.replaceHistoryEntry();
-        return app.flip(place, intent);
+        return flip();
     }
 
     /**
@@ -72,6 +72,6 @@ public abstract class CubeKeys<A extends CubeApplication> {
      */
     public boolean flipReplacing(CubePlace upTo) {
         app.replaceHistoryEntries(upTo);
-        return app.flip(place, intent);
+        return flip();
     }
 }

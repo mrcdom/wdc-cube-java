@@ -156,9 +156,10 @@ final class ClientHarness {
             for (var scope : ((Map<String, Object>) storage).entrySet()) {
                 var entries = new LinkedHashMap<String, Object>();
                 for (var entry : ((Map<String, Object>) scope.getValue()).entrySet()) {
-                    entries.put(entry.getKey(), entry.getValue() == null
-                            ? null
-                            : TestCrypto.cipher(requireHostKey(), (String) entry.getValue()));
+                    // a value that is not a text goes as it is: a removal, or what the client must take as one
+                    entries.put(entry.getKey(), entry.getValue() instanceof String text
+                            ? TestCrypto.cipher(requireHostKey(), text)
+                            : entry.getValue());
                 }
                 ciphered.put(scope.getKey(), entries);
             }

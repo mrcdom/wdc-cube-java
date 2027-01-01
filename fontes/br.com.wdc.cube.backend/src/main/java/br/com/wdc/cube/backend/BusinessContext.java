@@ -1,6 +1,7 @@
 package br.com.wdc.cube.backend;
 
 import java.util.List;
+import java.util.Objects;
 
 import javax.sql.DataSource;
 
@@ -8,7 +9,6 @@ import br.com.wdc.cube.backend.cluster.ClusterKey;
 import br.com.wdc.cube.backend.cluster.ClusterMesh;
 import br.com.wdc.cube.backend.cluster.StoreCluster;
 import br.com.wdc.cube.backend.supports.JtaSupport;
-import br.com.wdc.cube.backend.supports.JwtSecretSupport;
 import br.com.wdc.cube.backend.supports.SqlDataSourceSupport;
 import br.com.wdc.framework.api.server.ApiDispatcher;
 import br.com.wdc.framework.api.server.ApiTasks;
@@ -17,6 +17,7 @@ import br.com.wdc.framework.api.server.javalin.JavalinApiRoutes;
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor;
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor;
 import br.com.wdc.framework.commons.lang.Words;
+import br.com.wdc.framework.domain.config.AppConfig;
 import br.com.wdc.framework.domain.criteria.NormalizerDecomposer;
 import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.util.Defer;
@@ -25,6 +26,8 @@ import br.com.wdc.framework.api.security.CryptoProvider;
 import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
+import br.com.wdc.framework.auth.JwtSecretFile;
+import br.com.wdc.framework.auth.JwtSecretRule;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.framework.auth.AuthenticationServiceImpl;
 import br.com.wdc.framework.auth.SessionEvents;
@@ -52,6 +55,14 @@ public class BusinessContext {
     /** The addresses of {@code cluster.peers}, connected to once the server is up ({@link #startCluster}). */
     private List<String> peers = List.of();
 
+    /** The remote views' host of the server this context belongs to. */
+    private final RemoteHostBootstrap remoteHost;
+
+    /** The context of the server whose remote views {@code remoteHost} hosts. */
+    public BusinessContext(RemoteHostBootstrap remoteHost) {
+        this.remoteHost = Objects.requireNonNull(remoteHost, "remoteHost");
+    }
+
     /** The module's DataSource, once {@link #configure} ran; {@code null} before. */
     public DataSource dataSource() {
         return dataSource;
@@ -71,6 +82,9 @@ public class BusinessContext {
         try {
             // loaded from the work directory by BackendServer.main
             var config = StoreConfig.getConfig();
+            // before anything opens: a server that would refuse its secret stops without touching the database
+            var jwtSecret = jwtSecretOf(config);
+            this.peers = config.getList("cluster.peers");
 
             // CryptoProvider is required by PasswordUtil (used by the presentation layer on login)
             CryptoProvider.BEAN.set(new JceCryptoProvider());
@@ -121,7 +135,16 @@ public class BusinessContext {
 
             // The store's actions: what the web server publishes at /api and what the presenters here call
             this.apiRegistry = StoreApiImpls.start(cleanUp);
-            // an action that reports runs as a task, on the server's scheduler, for a client that prefers one
+
+            StoreConfig.Internals.setJwtSecret(jwtSecret);
+            var cluster = createCluster(jwtSecret, cleanUp);
+            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,
+                    cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
+            followUsersFromRemoteViews(cleanUp);
+
+            // an action that reports runs as a task, on the server's scheduler, for a client that prefers one. Made
+            // last, so that it closes first: its tasks are cancelled and waited for while the data source, the
+            // authentication, the mesh and the scheduler they run on are still there
             var tasks = new ApiTasks(this.scheduler);
             cleanUp.push(tasks::close);
             this.apiDispatcher = new ApiDispatcher(apiRegistry, tasks);
@@ -129,24 +152,24 @@ public class BusinessContext {
                 this.apiRegistry = null;
                 this.apiDispatcher = null;
             });
-
-            // the configured secret, or one generated on the first start and kept in the local configuration — but not
-            // for a mesh, whose instances must all have the same one; a weak one is refused: anyone could make tokens
-            this.peers = config.getList("cluster.peers");
-            var configured = config.get("security.jwt.secret");
-            if (!peers.isEmpty() && (configured == null || configured.isBlank())) {
-                throw new IllegalStateException("cluster.peers needs security.jwt.secret, the same on every instance: "
-                        + "the instances accept each other's tokens and prove to each other a key derived from it");
-            }
-            var jwtSecret = StoreConfig.requireJwtSecret(JwtSecretSupport.ensure(config));
-            StoreConfig.Internals.setJwtSecret(jwtSecret);
-            var cluster = createCluster(jwtSecret, cleanUp);
-            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, scheduler,
-                    cluster != null ? cluster.sessionEvents() : SessionEvents.NONE, cleanUp);
-            followUsersFromRemoteViews(cleanUp);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to configure store backend context", e);
         }
+    }
+
+    /**
+     * The secret the server signs with: the configured one, or the work directory's own, made on the first start
+     * ({@link JwtSecretFile}) — but not for a mesh ({@code cluster.peers}), whose instances must all have the same one.
+     * A weak one is refused ({@link JwtSecretRule}, with the Store's own example): anyone could make tokens.
+     */
+    static String jwtSecretOf(AppConfig config) {
+        var configured = config.get("security.jwt.secret");
+        if (!config.getList("cluster.peers")
+                .isEmpty() && (configured == null || configured.isBlank())) {
+            throw new IllegalStateException("cluster.peers needs security.jwt.secret, the same on every instance: "
+                    + "the instances accept each other's tokens and prove to each other a key derived from it");
+        }
+        return JwtSecretRule.require(JwtSecretFile.ensure(config), StoreConfig.PUBLIC_JWT_SECRET);
     }
 
     /**
@@ -154,10 +177,10 @@ public class BusinessContext {
      * remote views signed in as that user are signed out, if the user changed; when notices may have been missed, every
      * remote view checks its user. A remote view holds no session of the API that could be refused instead.
      */
-    private static void followUsersFromRemoteViews(Defer cleanUp) {
+    private void followUsersFromRemoteViews(Defer cleanUp) {
         if (AuthenticationService.BEAN.get() instanceof AuthenticationServiceImpl auth) {
-            var ended = auth.onUserSessionsEnded(RemoteHostBootstrap::signOutUser);
-            var missed = auth.onNoticesMissed(RemoteHostBootstrap::signOutChangedUsers);
+            var ended = auth.onUserSessionsEnded(this.remoteHost::signOutUser);
+            var missed = auth.onNoticesMissed(this.remoteHost::signOutChangedUsers);
             cleanUp.push(ended::close);
             cleanUp.push(missed::close);
         }
@@ -193,7 +216,7 @@ public class BusinessContext {
             return;
         }
         cluster.mesh().configure(config);
-        var registry = RemoteHostBootstrap.registry();
+        var registry = this.remoteHost.registry();
         if (registry != null) {
             var remoteSessions = cluster.shareRemoteSessions(registry);
             cleanUp.push(remoteSessions::remove);
@@ -201,7 +224,7 @@ public class BusinessContext {
     }
 
     public void start(Defer cleanUp) {
-        RemoteHostBootstrap.start(this.scheduler, cleanUp);
+        this.remoteHost.start(this.scheduler, cleanUp);
     }
 
     /** Connects to the other instances: once this one answers, so that each can reach its own address too. */

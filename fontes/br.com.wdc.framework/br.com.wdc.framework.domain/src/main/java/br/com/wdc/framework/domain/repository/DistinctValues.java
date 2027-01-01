@@ -70,11 +70,13 @@ public record DistinctValues(List<Value> values, boolean more) {
         }
     }
 
-    // :: The rule every backend reads the values by, so that each gives the same answer
+    // :: The rule every backend reads the values by
 
     /**
      * The candidates a backend reads before it orders them: an engine reads values in an order of its own (the bytes, a
-     * collation), and the exact one or the shortest may lie beyond the first ones.
+     * collation), and the exact one or the shortest may lie beyond the first ones. Up to this many values matching a
+     * text, every backend gives the same answer; past it, each one picks its candidates in its own order, so two
+     * backends may answer different values.
      */
     public static final int CANDIDATES = 300;
 

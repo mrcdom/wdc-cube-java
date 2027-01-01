@@ -64,6 +64,9 @@ export class ClientRunner {
   /** The history's length when the page started. */
   private historyBase = 0
   private historyIndexBase = 0
+  /** What lets the reads of the files chosen with `held` go on (`releaseFiles`). */
+  private releaseHeld: () => void = () => {}
+  private held: Promise<void> = Promise.resolve()
 
   constructor(private readonly makeCrypto: (noWebCrypto: boolean) => ChannelCrypto | null) {}
 
@@ -129,7 +132,11 @@ export class ClientRunner {
         Object.entries(storage).map(([scope, entries]) => [
           scope,
           Object.fromEntries(
-            Object.entries(entries).map(([name, value]) => [name, value === null ? null : hostCipher(key, value)]),
+            // a value that is not a text goes as it is: a removal, or what the client must take as one
+            Object.entries(entries).map(([name, value]) => [
+              name,
+              typeof value === "string" ? hostCipher(key, value) : value,
+            ]),
           ),
         ]),
       )
@@ -233,15 +240,29 @@ export class ClientRunner {
       this.client().setFormField(this.matcher.substitute(vsid) as string, name, value)
     } else if ("chooseFiles" in step) {
       // the user chooses files: the page keeps them and the event's form data tells the host what they are
-      const { vsid, name, files } = step.chooseFiles as {
+      const { vsid, name, files, expectChosen } = step.chooseFiles as {
         vsid: string
         name: string
-        files: { name: string; type?: string; base64: string }[]
+        files: { name: string; type?: string; base64: string; held?: boolean }[]
+        expectChosen?: unknown
+      }
+      if (files.some((file) => file.held)) {
+        this.held = new Promise((release) => (this.releaseHeld = release))
       }
       const chosen = this.client().chooseFiles(
-        files.map((file) => new File([Buffer.from(file.base64, "base64")], file.name, { type: file.type ?? "" })),
+        files.map((file) =>
+          file.held
+            ? heldFile(Buffer.from(file.base64, "base64"), file.name, file.type ?? "", () => this.held)
+            : new File([Buffer.from(file.base64, "base64")], file.name, { type: file.type ?? "" }),
+        ),
       )
+      if (expectChosen !== undefined) {
+        this.matcher.match(expectChosen, chosen, "$.chosen")
+      }
       this.client().setFormField(this.matcher.substitute(vsid) as string, name, chosen)
+    } else if ("releaseFiles" in step) {
+      this.releaseHeld()
+      await delay(20)
     } else if ("fire" in step) {
       const { vsid, event } = step.fire as { vsid: string; event: number }
       this.client().submit(this.matcher.substitute(vsid) as string, event)
@@ -313,4 +334,18 @@ export class ClientRunner {
       throw new Error("Unknown step: " + JSON.stringify(step))
     }
   }
+}
+
+/** A file the browser is slow to read: the bytes of each piece come only once `held()` settles. */
+function heldFile(bytes: Buffer, name: string, type: string, held: () => Promise<void>): Blob & { name: string } {
+  const slice = (start = 0, end = bytes.length) =>
+    ({
+      size: Math.max(0, Math.min(end, bytes.length) - start),
+      arrayBuffer: async () => {
+        await held()
+        const part = bytes.subarray(start, end)
+        return part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength)
+      },
+    }) as unknown as Blob
+  return { name, type, size: bytes.length, slice } as unknown as Blob & { name: string }
 }

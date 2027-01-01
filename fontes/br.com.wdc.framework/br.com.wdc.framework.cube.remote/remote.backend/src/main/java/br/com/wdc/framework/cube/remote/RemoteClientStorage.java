@@ -136,8 +136,11 @@ public class RemoteClientStorage {
      * <p>
      * A copy that does not know what the client holds ({@link #markUnknown}) takes, instead, the client's values for
      * the keys it has not written, and removes nothing; from then on it knows.
+     * <p>
+     * It runs on the connection's thread, beside the session's messages: no message takes the deltas while they are
+     * being recorded ({@link #takeChanges}), so the difference goes whole in one message.
      */
-    public void reconcile(Object rawStorage) {
+    public synchronized void reconcile(Object rawStorage) {
         var storageMap = rawStorage instanceof Map<?, ?> map ? map : Map.of();
         if (!this.known) {
             adopt(decipherScope(storageMap.get(SESSION), false), sessionData, sessionDeltas, null);
@@ -208,7 +211,7 @@ public class RemoteClientStorage {
      * Takes the pending deltas, by scope, as they were recorded: a value, or {@code null} for the removal of the key. A delta recorded again while they are taken stays pending, for the next message.
      * Returns {@code null} if there are no pending deltas.
      */
-    public Map<String, Map<String, String>> takeChanges() {
+    public synchronized Map<String, Map<String, String>> takeChanges() {
         if (sessionDeltas.isEmpty() && persistentDeltas.isEmpty() && persistentSecureDeltas.isEmpty()) {
             return null;
         }
@@ -229,7 +232,7 @@ public class RemoteClientStorage {
      * Puts back deltas taken for a message that did not go out, unless the key was recorded again since: the later
      * change wins.
      */
-    public void putBack(Map<String, Map<String, String>> taken) {
+    public synchronized void putBack(Map<String, Map<String, String>> taken) {
         if (taken == null) {
             return;
         }

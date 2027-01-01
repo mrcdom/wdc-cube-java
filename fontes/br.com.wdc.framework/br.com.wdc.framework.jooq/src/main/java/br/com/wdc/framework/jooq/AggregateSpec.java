@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.jooq.Condition;
 import org.jooq.Field;
@@ -114,12 +115,31 @@ public final class AggregateSpec<T> {
         return this;
     }
 
+    /**
+     * What every name the query gives its own steps (the grouped table, the rank, the ranked table) starts with, in any
+     * case: a key or a measure cannot start with it, so a step added later needs no new list.
+     */
+    static final String RESERVED_PREFIX = "agg_";
+
     private void declare(String name) {
         if (name == null || name.isEmpty()) {
             throw new InvalidRequestException("aggregate: a key or a measure needs a name");
         }
-        if (groups.containsKey(name) || measures.containsKey(name)) {
-            throw new InvalidRequestException("aggregate: a name is declared twice: " + name);
+        if (name.regionMatches(true, 0, RESERVED_PREFIX, 0, RESERVED_PREFIX.length())) {
+            throw new InvalidRequestException("aggregate: a name starting with " + RESERVED_PREFIX
+                    + " is the query's own: " + name);
+        }
+        // a database folds an unquoted name's case, so two names that differ only in it are one column
+        var same = Stream.concat(groups.keySet()
+                .stream(), measures.keySet()
+                        .stream())
+                .filter(name::equalsIgnoreCase)
+                .findFirst();
+        if (same.isPresent()) {
+            throw new InvalidRequestException(same.get()
+                    .equals(name) ? "aggregate: a name is declared twice: " + name
+                            : "aggregate: " + name + " differs from " + same.get()
+                                    + " only in case, which a database does not tell apart");
         }
     }
 

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "identifier": "br.com.wdc.store.desktop",
   "build": {
-    "frontendDist": "../../../../../work/frontend/teavm.web",
+    "frontendDist": "../../../../../work/deployment/teavm.web",
     "devUrl": "http://store-wdc.localhost:8080/teavm"
   },
   "app": {

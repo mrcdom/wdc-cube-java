@@ -20,6 +20,7 @@ import br.com.wdc.store.api.product.ProductStructs.ProductItem;
 import br.com.wdc.store.i18n.Message;
 import br.com.wdc.store.i18n.Messages;
 import br.com.wdc.store.presentation.ApiErrorMessages;
+import br.com.wdc.store.presentation.Prices;
 import br.com.wdc.store.presentation.StoreApplication;
 import br.com.wdc.store.presentation.exception.ProductNotFoundException;
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys;
@@ -94,7 +95,8 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
         var product = this.scope.product.get();
         var productId = product.id;
         this.app.getDialogs()
-                .confirm(this, Messages.productChangePriceQuestion(product.name, usd(product.price), usd(price)), yes -> {
+                .confirm(this, Messages.productChangePriceQuestion(product.name, Prices.usd(product.price),
+                        Prices.usd(price)), yes -> {
                     if (yes) {
                         this.changePrice(productId, price);
                     }
@@ -117,7 +119,7 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
             this.scope.error.clear();
             this.app.getDialogs()
                     .alert(this, AlertSeverity.SUCCESS,
-                            Messages.productPriceChanged(product.name(), usd(product.price())));
+                            Messages.productPriceChanged(product.name(), Prices.usd(product.price())));
         } catch (ApiException caught) {
             if (caught.is(Api.Error.FORBIDDEN)) {
                 // The server says the user does not hold the role (a client that was not offered it, or roles changed
@@ -220,27 +222,6 @@ public class ProductPresenter extends AbstractCubePresenter<StoreApplication, Pr
                     .filter(role -> !ProductPriceUpdate.ROLES.contains(role))
                     .toList());
         }
-    }
-
-    /**
-     * {@code amount} as a price reads, in US dollars with two decimals and grouped thousands: {@code $1,234.50}. Beyond
-     * what cents in a {@code long} hold (a typed {@code 1e300}), the number as it is.
-     */
-    static String usd(double amount) {
-        if (!Double.isFinite(amount) || Math.abs(amount) >= 1e15) {
-            return "$" + amount;
-        }
-        var cents = Math.round(amount * 100);
-        var digits = Long.toString(Math.abs(cents) / 100);
-        var whole = new StringBuilder();
-        for (var i = 0; i < digits.length(); i++) {
-            if (i > 0 && (digits.length() - i) % 3 == 0) {
-                whole.append(',');
-            }
-            whole.append(digits.charAt(i));
-        }
-        var rest = Math.abs(cents) % 100;
-        return (cents < 0 ? "-$" : "$") + whole + "." + (rest < 10 ? "0" : "") + rest;
     }
 
     /** The price the user typed; {@code null} when it is not a number, or not a finite one ("NaN", "Infinity", "1e400"). */

@@ -1,7 +1,8 @@
 /// Date/time formatting in the current language's patterns, and currency in US dollars (en-US).
 library;
 
-import '../generated/messages.dart' show MessageKeys;
+import '../generated/contract/wire.dart' show IsoDate;
+import '../generated/messages.dart' show MessageKeys, dateText;
 import '../i18n.dart';
 
 /// Formats [date] with a catalog pattern: `yyyy` year, `MM` month, `dd` day, `HH` hour (0-23),
@@ -51,12 +52,11 @@ String formatDateTime(int millis) {
   return formatDatePattern(d, StoreI18n.text(MessageKeys.formatDateTime));
 }
 
-/// Formats milliseconds-since-epoch with the language's `format.date`.
-/// Returns the language's `format.dateUnavailable` (or [fallback]) for 0.
-String formatDate(int millis, {String? fallback}) {
-  if (millis == 0) return fallback ?? StoreI18n.text(MessageKeys.formatDateUnavailable);
-  final d = DateTime.fromMillisecondsSinceEpoch(millis);
-  return formatDatePattern(d, StoreI18n.text(MessageKeys.formatDate));
+/// Formats a day (ISO, as the presentation made it in the client's time zone) with the language's `format.date`.
+/// Returns the language's `format.dateUnavailable` (or [fallback]) for none.
+String formatDate(IsoDate? day, {String? fallback}) {
+  if (day == null) return fallback ?? StoreI18n.text(MessageKeys.formatDateUnavailable);
+  return dateText(StoreI18n.language, day);
 }
 
 /// Formats a double as US dollars: "$1,234.56" (negative: "-$1,234.56"),

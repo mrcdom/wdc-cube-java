@@ -88,13 +88,13 @@ The generic contract:
 | `boolean insertOrUpdate(E newBean, E oldBean)` | Inserts when `oldBean` is `null` |
 | `int delete(C criteria)` | |
 | `int count(C criteria)` | |
-| `List<E> fetch(C criteria, int offset, int limit)` | Overloads `fetch(criteria)` and `fetch(criteria, limit)` |
+| `List<E> fetch(C criteria, int offset, int limit)` | Overload `fetch(criteria)`: every row |
 | `Counted<E> fetchAndCount(C criteria, int offset, int limit)` | Default: `fetch` + `count`; over a `JsonQuery`, one statement |
 | `Page<E> fetchPage(C criteria, int page, int pageSize)` | Default: over `fetchAndCount`; past the last page, the last (with no row, the first) |
 | `E fetchById(K id, E projection)` | Default in each entity repository: a criteria with equality on the key |
 | `E newProjection()` | Projection with all the entity's shallow fields |
 
-`ProductRepository` adds `fetchImage(Long)` and `updateImage(Long, byte[])` (`null` clears it). The image is also a field of `Product`, written by `insert`/`update` and read when a projection asks for it; an empty image is no image. The concrete implementation (jOOQ, in `persistence.impl`) is placed in the `BEAN` when the server starts.
+`ProductRepository` adds `fetchImage(Long)`, `fetchImage(Long, Integer)` (scaled to that many pixels on its longer side, kept beside the original) and `updateImage(Long, byte[])` (`null` clears it). The image is also a field of `Product`, written by `insert`/`update` and read when a projection asks for it; an empty image is no image. The concrete implementation (jOOQ, in `persistence.impl`) is placed in the `BEAN` when the server starts.
 
 ## Criteria
 
@@ -124,7 +124,7 @@ A projection is an entity instance whose non-null fields mark the columns to loa
 
 ## Configuration and transactions
 
-Every host (backend, Vaadin, SWT) starts from an explicit work directory: `StoreConfig.resolveWorkDir(args, env)` takes it from `--workdir=<folder>` or `STORE_WORKDIR`, and refuses to start without one or with a folder that does not exist. `StoreConfig.Internals.load(workDir)` loads `config/application.toml` with the framework's `AppConfig` and points the fixed subfolders (`config/`, `data/`, `log/`, `temp/`, `frontend/`) at it, along with the JWT secret and the limit of the sign-in actions (`/api/auth`). Code refers to the folders through `StoreConfig`, never to a fixed path.
+Every host (backend, Vaadin, SWT) starts from an explicit work directory: `StoreConfig.resolveWorkDir(args, env)` takes it from `--workdir=<folder>` or `STORE_WORKDIR`, and refuses to start without one or with a folder that does not exist. `StoreConfig.Internals.load(workDir)` loads `config/application.toml` with the framework's `AppConfig` and points the fixed subfolders (`config/`, `data/`, `log/`, `tmp/`, `deployment/`) at it, along with the JWT secret and the limit of the sign-in actions (`/api/auth`). Code refers to the folders through `StoreConfig`, never to a fixed path.
 
 `StoreTransactions.BEAN` holds the module's `TransactionService`, populated by the composition root.
 

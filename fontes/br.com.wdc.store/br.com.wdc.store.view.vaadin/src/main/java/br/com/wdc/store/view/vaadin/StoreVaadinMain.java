@@ -26,6 +26,7 @@ import br.com.wdc.framework.api.security.JceCryptoProvider;
 import br.com.wdc.store.api.impl.StoreApiImpls;
 import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.persistence.impl.LocalDataSource;
+import br.com.wdc.framework.auth.JwtSecretRule;
 import br.com.wdc.store.persistence.impl.StoreRepositoryBootstrap;
 import br.com.wdc.store.scripts.sgbd.DBCreate;
 
@@ -55,7 +56,7 @@ public class StoreVaadinMain {
             StoreVaadinApplication.useTrustedProxies(new TrustedProxies(config.getList("server.trustedProxies")));
             String jwtSecret;
             try {
-                jwtSecret = StoreConfig.requireJwtSecret(StoreConfig.getJwtSecret());
+                jwtSecret = JwtSecretRule.require(StoreConfig.getJwtSecret(), StoreConfig.PUBLIC_JWT_SECRET);
             } catch (IllegalStateException e) {
                 System.err.println(e.getMessage());
                 System.exit(2);
@@ -109,7 +110,7 @@ public class StoreVaadinMain {
             webapp.setContextPath("/");
 
             // Empty WAR: the classes come from the classpath, not from a WEB-INF
-            var webRoot = Files.createTempDirectory(StoreConfig.getTempDir(), "vaadin-war");
+            var webRoot = Files.createTempDirectory(StoreConfig.getTmpDir(), "vaadin-war");
             cleanUp.push(() -> deleteTree(webRoot));
             // the folder stays empty: this also removes it when the process is stopped by a signal
             webRoot.toFile().deleteOnExit();

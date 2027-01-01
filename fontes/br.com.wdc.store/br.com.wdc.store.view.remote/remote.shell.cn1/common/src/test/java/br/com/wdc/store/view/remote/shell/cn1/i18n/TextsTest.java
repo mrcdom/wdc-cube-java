@@ -68,13 +68,13 @@ class TextsTest {
         long midnight = c.getTimeInMillis();
 
         Texts.useLanguage("en-US");
-        assertEquals("03/07/2026", Dates.formatDate(afternoon));
+        assertEquals("03/07/2026", Dates.formatDate("2026-03-07"));
         assertEquals("03/07/2026 2:05 PM", Dates.formatDateTime(afternoon));
         assertEquals("03/07/2026 12:30 AM", Dates.formatDateTime(midnight));
-        assertEquals("Date unavailable", Dates.formatDate(0));
+        assertEquals("Date unavailable", Dates.formatDate(null));
 
         Texts.useLanguage("pt-BR");
-        assertEquals("07/03/2026", Dates.formatDate(afternoon));
+        assertEquals("07/03/2026", Dates.formatDate("2026-03-07"));
         assertEquals("07/03/2026 14:05", Dates.formatDateTime(afternoon));
         assertEquals("07/03/2026 00:30", Dates.formatDateTime(midnight));
         assertEquals(StoreMessages.text("pt-BR", StoreMessages.FORMAT_DATE_UNAVAILABLE), Dates.formatDateTime(0));

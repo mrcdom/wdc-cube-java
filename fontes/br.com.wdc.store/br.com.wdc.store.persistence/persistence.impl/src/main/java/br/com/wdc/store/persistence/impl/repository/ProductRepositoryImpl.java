@@ -20,6 +20,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator;
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder;
 import br.com.wdc.framework.jooq.JsonQuery;
 import br.com.wdc.framework.jooq.JsonQueryBuilder;
+import br.com.wdc.framework.jooq.NewColumns;
 import br.com.wdc.framework.persistence.transaction.TransactionScope;
 import br.com.wdc.store.domain.StoreTransactions;
 import br.com.wdc.store.domain.product.Product;
@@ -88,35 +89,27 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
     // :: ProductRepository implementation
 
     @Override
-    public boolean insert(Product product) {
-        var price = decimal(product.price());
+    public boolean insert(Product product, Product projection) {
         var dsl = dsl();
 
         if (product.id() == null) {
             product.withId(dsl.nextval(SQ_PRODUCT));
         }
-
-        var step = dsl.insertInto(EN_PRODUCT)
-                .set(EN_PRODUCT.ID, product.id());
-
-        if (product.name() != null) {
-            step.set(EN_PRODUCT.NAME, product.name());
-        }
-        if (price != null) {
-            step.set(EN_PRODUCT.PRICE, price);
-        }
         if (product.description() != null) {
             // the bean keeps what is recorded
             product.withDescription(ProductDescriptions.sanitized(product.description()));
-            step.set(EN_PRODUCT.DESCRIPTION, product.description());
-        }
-        if (imageOrNull(product.image()) != null) {
-            step.set(EN_PRODUCT.IMAGE, product.image());
         }
 
         // the price as the column keeps it (2.675 is recorded as 2.68), so the bean holds what a fetch would read; like
         // every write, in a transaction (see PurchaseItemRepositoryImpl.insertRow on RETURNING in H2)
-        var inserted = step.returning(EN_PRODUCT.PRICE)
+        var inserted = NewColumns.of(dsl, EN_PRODUCT, product, projection)
+                .put(EN_PRODUCT.ID, product.id())
+                .set(Product::name, EN_PRODUCT.NAME)
+                .set(Product::price, EN_PRODUCT.PRICE, BaseRepositoryImpl::decimal)
+                .set(Product::description, EN_PRODUCT.DESCRIPTION)
+                .set(Product::image, EN_PRODUCT.IMAGE, ProductRepositoryImpl::imageOrNull)
+                .insert()
+                .returning(EN_PRODUCT.PRICE)
                 .fetchOne();
         if (inserted == null) {
             return false;
@@ -220,28 +213,52 @@ public class ProductRepositoryImpl extends BaseRepositoryImpl implements Product
     }
 
 
+    /**
+     * Outside a transaction, what was read is kept in {@link ProductImageCache} and read from it the next time: the
+     * original once, and each size it was scaled to. Inside one, the database alone: the transaction may have written
+     * the image itself, and the cache keeps only what was committed. A product with no image is not kept.
+     */
     @Override
-    public byte[] fetchImage(Long productId) {
+    public byte[] fetchImage(Long productId, Integer size) {
         requireKey(productId, "image of a product");
-        var inTransaction = TransactionScope.isActive();
-        if (!inTransaction) {
-            var cached = ProductImageCache.get(productId);
-            if (cached != null) {
-                return cached;
-            }
+        if (size != null && size < 1) {
+            throw new InvalidRequestException("An image is scaled to 1 pixel or more, not " + size);
+        }
+        if (TransactionScope.isActive()) {
+            var original = readImage(productId);
+            return original == null || size == null ? original : ProductImageScaling.scaled(original, size);
         }
 
+        var kept = ProductImageCache.get(productId, size);
+        if (kept != null) {
+            return kept;
+        }
+        // taken before the read: an image changed meanwhile is not put back by this read, which saw the old one
         var generation = ProductImageCache.generation();
+        var original = ProductImageCache.get(productId, null);
+        if (original == null) {
+            original = readImage(productId);
+            if (original == null) {
+                return null;
+            }
+            ProductImageCache.put(productId, null, original, generation);
+        }
+        if (size == null) {
+            return original;
+        }
+        var scaled = ProductImageScaling.scaled(original, size);
+        ProductImageCache.put(productId, size, scaled, generation);
+        return scaled;
+    }
+
+    /** The image as the database has it; {@link NotFoundException} when there is no such product. */
+    private byte[] readImage(Long productId) {
         var prjBean = new Product()
                 .withId(0L)
                 .withImage(new byte[0]);
-
         var product = QUERY.fetchOne(prjBean, (t, q) -> q.where(t.ID.eq(productId)));
         if (product == null) {
             throw new NotFoundException("Product not found: " + productId);
-        }
-        if (!inTransaction) {
-            ProductImageCache.put(productId, product.image(), generation);
         }
         return product.image();
     }

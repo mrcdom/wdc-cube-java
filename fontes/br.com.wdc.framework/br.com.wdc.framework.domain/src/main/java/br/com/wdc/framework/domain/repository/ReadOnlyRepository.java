@@ -28,11 +28,6 @@ public interface ReadOnlyRepository<E, C, K> {
         return fetch(criteria, 0, 0);
     }
 
-    /** Fetches with a limit and no offset (e.g. autocomplete, "top N"). */
-    default List<E> fetch(C criteria, int limit) {
-        return fetch(criteria, 0, limit);
-    }
-
     /**
      * The slice {@code offset}/{@code limit} of the rows the criteria match, as {@link #fetch(Object, int, int)} gives
      * it, with how many rows match in all. Here, a count and a fetch; a repository over a database answers it in one

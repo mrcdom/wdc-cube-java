@@ -10,7 +10,7 @@ Wire the WDC Store application into the framework's `remote.backend` infrastruct
 
 | Class | Responsibility |
 |--------|------------------|
-| `RemoteHostBootstrap` | `configure(JavalinConfig)`: ensures the `[remote]` keys, then registers the HTTP/WS routes via `remote.backend`; `start(Defer)`: starts the application registry (flush loop, expiry checker) |
+| `RemoteHostBootstrap` | An instance the backend keeps: `configure(config, proxies, allowedOrigins)` makes the hosting and registers the HTTP/WS routes via `remote.backend`; `start(scheduler, cleanUp)` starts the application registry (flush loop, expiry checker); `signOutUser`/`signOutChangedUsers` tell its sessions |
 | `StoreApplicationImpl` | Concrete `StoreApplication` + `RemoteApplication`: delegates the protocol to `RemoteApplicationSupport`, which draws every scope with a `RemoteViewImpl` found by its `CLASS_ID` |
 
 ## Dependencies

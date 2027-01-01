@@ -1,8 +1,8 @@
 package br.com.wdc.framework.auth.api;
 
 import br.com.wdc.framework.api.Codecs;
+import br.com.wdc.framework.api.server.ApiCall;
 import br.com.wdc.framework.api.server.ApiContext;
-import br.com.wdc.framework.api.server.ApiImpl;
 import br.com.wdc.framework.api.session.SignIn;
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
 
@@ -11,17 +11,19 @@ import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
  * the failure is counted and the nonce spent, whatever the answer — the service keeps its own transactions. A user who
  * failed too often is told {@code api.TOO_MANY_REQUESTS}, with the seconds to wait.
  */
-public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnTransactions {
+public final class SignInImpl implements ApiCall<SignIn, SignedIn> {
 
     private final AddressRateLimit addressLimit;
+    private final ApiContext context;
 
-    SignInImpl(AddressRateLimit addressLimit) {
+    SignInImpl(AddressRateLimit addressLimit, ApiContext context) {
         this.addressLimit = addressLimit;
+        this.context = context;
     }
 
     @Override
-    public SignedIn run(SignIn action, ApiContext context) {
-        this.addressLimit.check(context.clientAddress());
+    public SignedIn run(SignIn action) {
+        this.addressLimit.check(this.context.clientAddress());
         var credentials = action.credentials();
         // what the wire's codec refuses, refused for a caller in the process too
         Codecs.required(credentials.userName(), "userName", "the credentials");

@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -260,9 +261,9 @@ public abstract class CubeApplication {
 	/** Guards the counts of the deliveries; a monitor, as the turn's, for TeaVM. */
 	private final Object deliveryMonitor = new Object();
 
-	private final List<Runnable> navigationAccepted = new ArrayList<>();
+	private final List<Runnable> navigationAccepted = new CopyOnWriteArrayList<>();
 
-	private final List<Consumer<PresenterBase>> presenterReleased = new ArrayList<>();
+	private final List<Consumer<PresenterBase>> presenterReleased = new CopyOnWriteArrayList<>();
 	private int deliveriesPending;
 	private int deliveriesRunning;
 	/** Set by {@link #release}: a delivery runs nothing more, and gives no answer. */
@@ -623,7 +624,7 @@ public abstract class CubeApplication {
 
 	/** {@code presenter} was released: tells the listeners, each one whatever failed before it. */
 	final void presenterReleased(PresenterBase presenter) {
-		for (var listener : List.copyOf(this.presenterReleased)) {
+		for (var listener : this.presenterReleased) {
 			try {
 				listener.accept(presenter);
 			} catch (Exception caught) {
@@ -643,7 +644,7 @@ public abstract class CubeApplication {
 	 */
 	final Throwable navigationAccepted() {
 		Throwable failure = null;
-		for (var listener : List.copyOf(this.navigationAccepted)) {
+		for (var listener : this.navigationAccepted) {
 			try {
 				listener.run();
 			} catch (Throwable listenerFailed) {
@@ -1102,18 +1103,20 @@ public abstract class CubeApplication {
 	}
 
 	/**
-	 * The clock of "now" and "today" for the presentation: the one {@link #setClock} fixed, else the system's in the
-	 * client's time zone, or in the system's when the client told none.
+	 * The clock of "now" and "today" for the presentation, in the client's time zone (the system's when the client told
+	 * none): the system's, or the one {@link #setClock} fixed, whose instant it keeps — a test that fixes "now" still
+	 * sees the zone come from the client, as in production.
 	 */
 	public Clock clock() {
+		var zone = this.clientLocale.zoneOr(ZoneId.systemDefault());
 		var fixed = this.fixedClock;
-		if (fixed != null) {
-			return fixed;
-		}
-		return Clock.system(this.clientLocale.zoneOr(ZoneId.systemDefault()));
+		return fixed != null ? fixed.withZone(zone) : Clock.system(zone);
 	}
 
-	/** Fixes the clock (a test's {@code Clock.fixed(...)}); {@code null} gives back the system's. */
+	/**
+	 * Fixes the clock's instant (a test's {@code Clock.fixed(...)}), its zone still the client's; {@code null} gives back
+	 * the system's.
+	 */
 	public void setClock(Clock clock) {
 		this.fixedClock = clock;
 	}

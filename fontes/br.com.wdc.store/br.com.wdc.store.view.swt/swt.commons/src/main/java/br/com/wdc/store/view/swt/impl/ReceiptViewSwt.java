@@ -5,10 +5,8 @@ import static br.com.wdc.store.view.swt.util.GridDataUtils.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -38,7 +36,6 @@ public class ReceiptViewSwt extends AbstractViewSwt {
      */
     public Runnable takeDownload;
 
-    private final SimpleDateFormat dateFormat = I18n.dateTimeFormat();
     /** What the receipt was drawn from (its fields and the success notice); {@code null} before the first drawing. */
     private List<Object> drawnReceipt;
 
@@ -166,9 +163,7 @@ public class ReceiptViewSwt extends AbstractViewSwt {
                     lbl.setBackground(Theme.BG_PAGE);
                 });
 
-                var dateStr = scope != null && scope.receipt.get() != null && scope.receipt.get().date != null
-                        ? dateFormat.format(new Date(scope.receipt.get().date))
-                        : I18n.text(StoreMessages.FORMAT_DATE_UNAVAILABLE);
+                var dateStr = I18n.date(scope != null && scope.receipt.get() != null ? scope.receipt.get().date : null);
                 dom.label(lbl -> {
                     lbl.setText(dateStr);
                     lbl.setFont(Theme.FONT_MONO_BOLD);

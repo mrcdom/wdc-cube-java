@@ -39,4 +39,15 @@ public class WordsTest {
         assertFalse("no word asked matches nothing", Words.matchesText("Farmácia", " "));
         assertNull(Words.matchesText(null, "x"));
     }
+
+    @Test
+    public void aWordOfTheLongestLength_isNoWord() {
+        var longest = "a".repeat(Words.MAX_WORD);
+        var shorter = "b".repeat(Words.MAX_WORD - 1);
+        assertEquals(List.of(shorter, "c"), Words.split(longest + " " + shorter + " c"));
+        assertTrue("a text of long words still has words", Words.hasWord(longest));
+        assertFalse(Words.hasWord(" .. "));
+        assertFalse(Words.hasWord(null));
+        assertFalse("only long words asked match nothing", Words.matchesText(longest, longest));
+    }
 }

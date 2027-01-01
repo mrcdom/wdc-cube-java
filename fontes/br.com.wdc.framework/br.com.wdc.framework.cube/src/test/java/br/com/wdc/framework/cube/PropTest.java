@@ -14,9 +14,9 @@ public class PropTest {
     // ── Helper ─────────────────────────────────────────────────────────
 
     static class CounterScope extends Scope {
-        public final Prop<Integer> count = prop(0);
-        public final Prop<String> message = prop();
-        public final Prop<List<String>> lines = prop(List.of());
+        public final Prop<Integer> count = prop("count", 0);
+        public final Prop<String> message = prop("message");
+        public final Prop<List<String>> lines = prop("lines", List.of());
     }
 
     static class CounterPresenter extends AbstractCubePresenter<CubePlaceTest.TestApp, CounterScope> {
@@ -133,7 +133,7 @@ public class PropTest {
     }
 
     static class PeekScope extends Scope {
-        final Prop<Peek> value = prop();
+        final Prop<Peek> value = prop("value");
     }
 
     @Test

@@ -9,7 +9,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 WORK_DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
 PROJECT_ROOT="$( cd "$WORK_DIR/.." && pwd )"
 
-# The work directory is the parent of this script (work/): config/, data/, log/, temp/ and frontend/
+# The work directory is the parent of this script (work/): config/, data/, log/, tmp/ and deployment/
 cd "$WORK_DIR"
 
 # JDK 25: JAVA25_HOME takes precedence over the session's JAVA_HOME

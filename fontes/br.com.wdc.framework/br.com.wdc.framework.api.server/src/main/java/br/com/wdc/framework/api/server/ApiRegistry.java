@@ -22,14 +22,13 @@ import br.com.wdc.framework.domain.transaction.TransactionService;
  *
  * <pre>
  * var registry = new ApiRegistry(StoreTransactions.BEAN::get, authenticator)
- *         .register(ProductQuery.CONTRACT, new ProductQueryImpl())
+ *         .register(ProductQuery.CONTRACT, ProductQueryImpl::new)
  *         .register(PurchaseCreate.CONTRACT, PurchaseCreateImpl::new);
  * registry.requireExactly(StoreApi.ALL);
  * </pre>
  *
- * An implementation is registered by an instance, an {@link ApiImpl} that serves every call, or by a factory, which
- * makes an {@link ApiCall} for each call from its context. {@link #requireExactly} starts it: from then on it takes no
- * more implementations.
+ * An implementation is registered by its factory, which makes an {@link ApiCall} for each call from its context.
+ * {@link #requireExactly} starts it: from then on it takes no more implementations.
  */
 public final class ApiRegistry {
 
@@ -37,8 +36,7 @@ public final class ApiRegistry {
 
     private final Supplier<TransactionService> transactions;
     private final ApiAuthenticator authenticator;
-    private final Map<ActionContract<?, ?, ?>, Function<ApiContext, ApiCall<Object, Object>>> implementations =
-            new LinkedHashMap<>();
+    private final Map<ActionContract<?, ?, ?>, ApiInvoker.Registered> implementations = new LinkedHashMap<>();
     private volatile ApiInvoker invoker;
 
     /**
@@ -51,53 +49,49 @@ public final class ApiRegistry {
     }
 
     /**
-     * Registers what the action of {@code contract} does. One implementation per contract.
+     * Registers what the action of {@code contract} does, by a factory that makes its implementation for each call
+     * from the call's context: {@code register(ReceiptQuery.CONTRACT, ReceiptQueryImpl::new)}. What every call shares
+     * (a limit, a service) goes in the factory: {@code context -> new SignInImpl(limit, context)}. One implementation
+     * per contract. A write runs inside the module's transaction, opened before the implementation is made.
      *
      * @throws IllegalStateException when the contract already has one, or the registry has started
      */
-    /** Registers the implementation of {@code contract} by an instance, which serves every call. */
-    @SuppressWarnings("unchecked")
     public <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
-            ApiImpl<A, B> implementation) {
-        Objects.requireNonNull(implementation, "implementation");
-        var shared = (ApiImpl<Object, Object>) (ApiImpl<?, ?>) implementation;
-        return put(contract, implementation instanceof ApiImpl.OwnTransactions
-                ? context -> new OwnCall(shared, context)
-                : context -> action -> shared.run(action, context));
+            Function<ApiContext, ? extends ApiCall<A, B>> factory) {
+        return put(contract, factory, false);
     }
 
     /**
-     * Registers the implementation of {@code contract} by a factory, which makes one for each call from its context:
-     * {@code register(ReceiptQuery.CONTRACT, ReceiptQueryImpl::new)}.
+     * Registers, as {@link #register} does, the implementation of a write that keeps its own transactions and is run
+     * inside none: one whose failure must leave records behind. A sign-in refused for a wrong password still counts the
+     * failure and spends the nonce; a transaction around it would take both back. It is said here, where every action
+     * that keeps its own is listed, because it is a fact of the action, known before its implementation is made.
+     *
+     * @throws IllegalStateException when the contract already has one, or the registry has started
      */
-    @SuppressWarnings("unchecked")
-    public <A extends ApiAction<O>, B, O> ApiRegistry register(ActionContract<A, B, O> contract,
+    public <A extends ApiAction<O>, B, O> ApiRegistry registerOwnTransactions(ActionContract<A, B, O> contract,
             Function<ApiContext, ? extends ApiCall<A, B>> factory) {
-        Objects.requireNonNull(factory, "factory");
-        return put(contract, context -> (ApiCall<Object, Object>) (ApiCall<?, ?>) Objects.requireNonNull(
-                factory.apply(context), () -> contract + ": the factory made no implementation"));
+        return put(contract, factory, true);
     }
 
-    private synchronized ApiRegistry put(ActionContract<?, ?, ?> contract,
-            Function<ApiContext, ApiCall<Object, Object>> factory) {
+    @SuppressWarnings("unchecked")
+    private <A extends ApiAction<O>, B, O> ApiRegistry put(ActionContract<A, B, O> contract,
+            Function<ApiContext, ? extends ApiCall<A, B>> factory, boolean ownTransactions) {
+        Objects.requireNonNull(factory, "factory");
+        Function<ApiContext, ApiCall<Object, Object>> made = context -> (ApiCall<Object, Object>) (ApiCall<?, ?>) Objects
+                .requireNonNull(factory.apply(context), () -> contract + ": the factory made no implementation");
+        return put(contract, new ApiInvoker.Registered(made, ownTransactions));
+    }
+
+    private synchronized ApiRegistry put(ActionContract<?, ?, ?> contract, ApiInvoker.Registered registered) {
         Objects.requireNonNull(contract, "contract");
         if (invoker != null) {
             throw new IllegalStateException("The registry has started: " + contract + " came too late");
         }
-        if (implementations.putIfAbsent(contract, factory) != null) {
+        if (implementations.putIfAbsent(contract, registered) != null) {
             throw new IllegalStateException(contract + " already has an implementation");
         }
         return this;
-    }
-
-    /** An instance that keeps its own transactions, bound to one call: still known as one by the invoker. */
-    private record OwnCall(ApiImpl<Object, Object> shared, ApiContext context)
-            implements ApiCall<Object, Object>, ApiImpl.OwnTransactions {
-
-        @Override
-        public Object run(Object action) {
-            return shared.run(action, context);
-        }
     }
 
     /**
@@ -170,6 +164,18 @@ public final class ApiRegistry {
             invoker = new ApiInvoker(transactions, authenticator, Map.copyOf(implementations));
         }
         return this;
+    }
+
+    /**
+     * The implementations registered, by contract, in the order they were ({@link ImplementationChecks}); the registry
+     * must have started ({@link #requireExactly}), so they are all the application declares.
+     */
+    synchronized Map<ActionContract<?, ?, ?>, ApiInvoker.Registered> registered() {
+        if (invoker == null) {
+            throw new IllegalStateException("The registry has not started: requireExactly was not called, so it may "
+                    + "hold fewer implementations than the application declares");
+        }
+        return new LinkedHashMap<>(implementations);
     }
 
     /** The contracts it does, in the order they were registered. */

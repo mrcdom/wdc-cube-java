@@ -109,7 +109,7 @@ This rules out, at compile time, a `between` on a field with no useful ordering:
 
 **`containing` and `startingWith` take the text literally**: a `%` or `_` in it is searched for, not taken as a wildcard (`TextCriterion.escape`; the translation declares the escape, `ESCAPE '\'`). `like` and `ilike` take a pattern, wildcards included; one that ends in an escape left alone, which escapes nothing, is refused (400) — PostgreSQL would fail on it and H2 match nothing.
 
-**A folded request ignores accents and case** on both sides: `containingFolded("sao")` finds "São Paulo" and "SAO". The rule is `Words.fold` of `framework-commons`, one rule for the database, the actions and the presentations ([ADR 0129](adr/0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md)) (decomposed, marks removed, ß → ss, æ → ae, ø → o, ł → l and a few more, lower case); where the JVM's `Normalizer` is, a JVM host installs it, `Words.useDecomposer(NormalizerDecomposer.INSTANCE)` (the backend, Vaadin, SWT), and elsewhere, in TeaVM, a table generated from it gives the same text), and the database runs the same one, `wdc_fold`, which a migration step makes (`FoldedText.migration(dsl)`: SQL on PostgreSQL, an alias to the Java rule on H2). On PostgreSQL, `FoldedText.foldIndex(dsl, index, table, column)` makes a trigram index over `wdc_fold(column)`, which a `LIKE '%…%'` uses. `matchingWords("sao paul")` asks every word at the start of a word of the column, through `wdc_words` (with `FoldedText.wordsIndex` on PostgreSQL).
+**A folded request ignores accents and case** on both sides: `containingFolded("sao")` finds "São Paulo" and "SAO". The rule is `Words.fold` of `framework-commons`, one rule for the database, the actions and the presentations ([ADR 0129](adr/0129-the-folding-of-text-is-one-rule-for-the-database-the-actions-and-the-presentations.md)) (decomposed, marks removed, ß → ss, æ → ae, ø → o, ł → l and a few more, lower case); where the JVM's `Normalizer` is, a JVM host installs it, `Words.useDecomposer(NormalizerDecomposer.INSTANCE)` (the backend, Vaadin, SWT), and elsewhere, in TeaVM, a table generated from it gives the same text), and the database runs the same one, `wdc_fold`, which a migration step makes (`FoldedText.migration(dsl)`: SQL on PostgreSQL, an alias to the Java rule on H2). On PostgreSQL, `FoldedText.foldIndex(dsl, index, table, column)` makes a trigram index over `wdc_fold(column)`, which a `LIKE '%…%'` uses. `matchingWords("sao paul")` asks every word at the start of a word of the column, through `wdc_words` (with `FoldedText.wordsIndex` on PostgreSQL); a run of `Words.MAX_WORD` (512) characters or more (a hash, a base64) is no word, on every database and in the presentations alike, so a text made only of such runs finds nothing ([ADR 0142](adr/0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md)). The database's functions are written by the JVM that runs the migration: a later rule is brought to it by a new migration step that writes them again (`FoldedText.functionsDdl()`) and rebuilds the indexes.
 
 **Successive requests accumulate, and by default they hold together (`AND`).** That is what makes `ge(start)` followed by `le(end)` — as they come from two screen fields — mean a range, and `ne(1)` with `ne(2)` exclude both. Were `OR` the default, these cases would return almost the whole table with nothing pointing to the error. An alternative is requested with `or()`, and the disjunction applies **within** the field; across fields it is always `AND`:
 
@@ -352,7 +352,11 @@ public interface ProductRepository extends Repository<Product, ProductCriteria, 
         return found.isEmpty() ? null : found.get(0);
     }
 
-    byte[] fetchImage(Long productId);
+    default byte[] fetchImage(Long productId) {
+        return fetchImage(productId, null);
+    }
+
+    byte[] fetchImage(Long productId, Integer size);
 
     boolean updateImage(Long productId, byte[] image);
 }
@@ -431,8 +435,11 @@ Every row that names another refers to it: a purchase to its user, an item to it
 
 Every statement of the store's `DSLContext` goes through `DataGuardListener` (`framework.jooq`), whoever runs it — an action's implementation or a service of the server:
 
-- a value no column can hold is refused before the statement runs (`InvalidRequestException`): text with half of a surrogate pair — H2 stores it and then fails to read the row back, so every listing of the table would fail with it — and a NaN or infinite number;
+- a value no column can hold is refused before the statement runs (`InvalidRequestException`): text with half of a surrogate pair — H2 stores it and then fails to read the row back, so every listing of the table would fail with it —, a NaN or infinite number, and a day or a moment outside the years 1 to 9999;
+- a moment or a time of day is cut at the microsecond, never rounded: `23:59:59.9999999` would be `24:00:00`, and the last moment of the year 9999 a year no reader parses. A value written is cut further, at the fractional digits its column declares (`TIMESTAMP(0)`: the second; `TIME(3)`: the millisecond), by what writes it: `ChangedColumns`, `NewColumns`, and a statement written by hand through `DataGuardListener.cut(value, column)` (`insertInto(EN_VISIT).set(EN_VISIT.AT, cut(at, EN_VISIT.AT))`); rounded, `23:59:59.7` in a `TIMESTAMP(0)` would be the next day. A value compared is not cut at the column's digits: the database compares it whole, so `AT >= 10:00:00.5` does not find `10:00:00`;
 - a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a value, a value already taken) becomes a `ConstraintViolationException`: the request is wrong, not the server.
+
+A day and a wall-clock time are bound as they are, with no zone: jOOQ's own binding passes them through the JVM's zone and calendar, so `2026-03-29T02:30` in Berlin would be written as an hour later, and a day before 1582 as another. `GenerateJooqSchema` gives every `DATE` and `TIMESTAMP` column the types of `Zoneless` (`framework.jooq`), a field made by hand takes `Zoneless.DAY` or `Zoneless.WALL_CLOCK` (`Zoneless.of(field)` keeps the digits it declares), and `ChangedColumns` and `NewColumns` bind every value that way ([ADR 0142](adr/0142-a-value-is-written-as-the-database-keeps-it-and-read-back-as-it-was.md), [0157](adr/0157-bytes-bound-as-bytes-a-moment-as-its-column-declares-and-only-the-tested-databases.md)). Bytes are bound with `setBytes` (`Binary.BYTES`, given to every binary column): jOOQ's own binding makes a `Blob` on H2, which the session keeps for minutes.
 
 The JSON reader and writer refuse the same text at the edges (`JsonSyntaxException`), so a client is told before anything is sent.
 
@@ -589,7 +596,38 @@ if (updated && (loginChanged || passwordChanged || rolesChanged)) {
 }
 ```
 
-A getter may derive its value (a related entity's id), a conversion runs only for a column that is set, and each `set` answers whether it set its column, for what the update does after it; `changed(getter)` asks the same of a field no column holds, and `put(column, value)` sets one for a rule that reads more than one field (`PurchaseItemRepositoryImpl`: the price, recomputed when the product or the price changes).
+A getter may derive its value (a related entity's id), a conversion runs only for a column that is set and gets a `null` too (it may give a required column its value for none), and each `set` answers whether it set its column, for what the update does after it; `changed(getter)` asks the same of a field no column holds, and `put(column, value)` (`putExpression(column, field)` for an expression; a part of a query given as a value is refused, wherever it is given) sets one for a rule that reads more than one field (`PurchaseItemRepositoryImpl`: the price, recomputed when the product or the price changes).
+
+### Inserts — The Fields It Carries
+
+An `insert(bean, projection)` writes a field when the projection marks it and the bean gives it a value; `insert(bean)` has no projection, and writes every field with a value. A field left out leaves its column to its default. `NewColumns` makes that a list, one call per column in a chain ([ADR 0149](adr/0149-an-insert-writes-the-fields-it-carries.md)):
+
+```java
+var inserted = NewColumns.of(dsl, EN_PRODUCT, product, projection)
+        .put(EN_PRODUCT.ID, product.id())                                     // the key: the repository's own
+        .set(Product::name, EN_PRODUCT.NAME)
+        .set(Product::price, EN_PRODUCT.PRICE, BaseRepositoryImpl::decimal)    // gets the null too, as in an update
+        .set(Product::description, EN_PRODUCT.DESCRIPTION)
+        .set(Product::image, EN_PRODUCT.IMAGE, ProductRepositoryImpl::imageOrNull)
+        .insert()
+        .returning(EN_PRODUCT.PRICE)
+        .fetchOne();
+```
+
+A getter may derive its value, and is applied to the projection too (`Purchase::userId`). A conversion runs for each field the projection marks (every field, with none) and gets a `null` too, as in an update, so it may give a required column its value for none (`v -> Boolean.TRUE.equals(v)`); a `null` it gives leaves the column out ([ADR 0150](adr/0150-an-inserts-conversion-gets-the-null-too.md)).
+
+Both lists of columns take the same three forms of a field that is not written as it is ([ADR 0151](adr/0151-a-related-key-and-a-code-in-one-line.md)):
+
+```java
+import static br.com.wdc.framework.jooq.Columns.keyOf;
+import static br.com.wdc.framework.jooq.Columns.orNull;
+
+columns.set(keyOf(Pet::breed, Breed::id), EN_PET.BREED_ID);                  // a related key, null when the relation is
+columns.set(Pet::size, EN_PET.SIZE, orNull(Enum::name));                      // a code: a conversion that keeps the null
+columns.set(Pet::neutered, EN_PET.NEUTERED, v -> Boolean.TRUE.equals(v));     // a value for none: a plain lambda
+```
+
+A related key goes in the getter, not in a conversion: an update compares the getter's values, and a related bean has no `equals`. Applied to a projection, `keyOf` gives the nested projection's key when the relation is marked, so the projection still picks the column. An entity that offers the key for other uses keeps it (`Purchase::userId`). `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
 
 ---
 
@@ -725,7 +763,7 @@ The contract checks itself (`validate()`: the route's variables are its path par
 
 - **On the server** (the backend, Vaadin, SWT, the remote views): `StoreApiImpls.start(...)` builds the `ApiRegistry` with one implementation per contract (`XxxImpl implements ApiCall<Xxx, Body>`, in `br.com.wdc.store.api.impl`, registered by its constructor and made for each call) and starts it with `requireExactly(StoreApi.ALL)`, which refuses an action without an implementation, an implementation not declared, an unsound contract, and two contracts with the same method and route. A presenter there runs its actions through `StoreApiImpls.actions(session)`, a `LocalActionRunner`: it writes the request from the contract, as over the network, and runs the implementation in the process, with the session's user resolved for that call. It gets the same `Outcome` and never leaves the process.
 - **In the browser** (teavm.web): the application's runner is an `HttpActionRunner` over the browser's transport (the remote SWT shell reads the product images the same way, with `JdkApiTransport`). Its transport sends the access token on an action that is not public, renews it once when the server refuses it as expired, and sends `X-Client-Id` on every call and `X-Request-Id` on a write. The backend publishes the actions under `/api` (`JavalinApiRoutes` → `ApiDispatcher`), which reads the action back from the request with the same contract and runs the same implementation.
-- **An action that reports how far it got** (`ApiAction.Reporting`, ADR 0116; the image change of a product): its implementation reports through `context.progress(action)`, and a caller that runs it with a sink, `run(action, progress)`, gets the reports. In the process they come as the implementation gives them; over REST the runner asks for a task (`Prefer: respond-async`), looks at it under `/api/tasks/<id>` every 250 ms for the last report, and gets the action's answer once it is done.
+- **An action that reports how far it got** (`ApiAction.Reporting`, ADR 0116; the image change of a product): its implementation reports through `context.progress(action)`, and a caller that runs it with a sink, `run(action, progress)`, gets the reports. In the process they come as the implementation gives them; over REST the runner asks for a task (`Prefer: respond-async`), follows it where its `Location` says (`/api/tasks/<id>`), 50 ms after the start and then every 250 ms, for the last report, and gets the action's answer once it is done.
 
 Either way the implementation runs through `ApiInvoker`: it resolves the user of the session, refuses an action that is not public without one, runs a write inside the module's transaction, and lets only the expected failures reach the caller as they are.
 
@@ -762,7 +800,7 @@ Every answer under `/api/*`, errors and refusals included, carries:
 | `Cache-Control` | `no-store`, unless the route set its own | the answers carry user data |
 | `Server-Timing` | `total;dur=<ms>` | the time the server spent, shown by the browser's developer tools next to the network time |
 
-They are set in one place, `JavalinApiRoutes` ([ADR 0019](adr/0019-api-response-headers.md)).
+They are set in one place, `JavalinApiRoutes` ([ADR 0019](adr/0019-api-response-headers.md)), which also receives each request's whole body before anything answers: one over the server's limit (`config.http.maxRequestSize`) is refused, 413, with the API's failure body (`api.INVALID_INPUT`); one the web server refuses with another status is answered with the error that status means (`Api.Error.ofStatus`). A route that is no action, served beside the API (the product's image), answers the same way through `JavalinApiRoutes.beside(config, path)`.
 
 How to add an action, and how a presenter handles its failures, are in the [presentation README](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/README.md#actions) and its [guide for a new module](../fontes/br.com.wdc.store/br.com.wdc.store.presentation/GUIDE_NEW_MODULE.md).
 
@@ -784,7 +822,7 @@ sequenceDiagram
     note over Presenter,DB: Presenters on the server (Vaadin, SWT, remote mode)
     Presenter->>Action: new ProductQuery().withProductId(id)
     Presenter->>Invoker: app.actions().run(action) — LocalActionRunner
-    Invoker->>Impl: run(action, context)
+    Invoker->>Impl: new ProductQueryImpl(context).run(action)
     Impl->>Repo: fetchById(id, projection)
     Repo->>DB: SELECT JSON_OBJECT(...) WHERE ...
     DB-->>Repo: JSON rows
@@ -807,7 +845,7 @@ sequenceDiagram
     Presenter->>Http: app.actions().run(action)
     Http->>API: CONTRACT.requestOf(action) + Bearer token
     API->>Invoker: the action, read from the request
-    Invoker->>Impl: run(action, context)
+    Invoker->>Impl: new ProductQueryImpl(context).run(action)
     Impl->>DB: ProductRepository → SELECT JSON_OBJECT(...)
     DB-->>Impl: Product
     Impl-->>API: ProductItem
@@ -876,7 +914,7 @@ The result: wrapping an operation in `required(...)` makes atomic every query th
 The boundary sits in the **write actions**, not in the repositories ([ADR 0041](adr/0041-presenters-reach-the-server-through-actions.md)):
 
 - An action whose method is `POST`, `PUT`, `PATCH` or `DELETE` runs its implementation inside one transaction of the module (`StoreTransactions.BEAN`), opened by `ApiInvoker` — the same in the process, where a presenter on the server calls it, and behind the dispatcher, where it arrives over REST. Completing the purchase (`PurchaseCreate`, run by `CartManager.commit`) records the purchase and its items in that one transaction; a `GET` opens none.
-- An implementation that must write in transactions of its own is an `ApiImpl.OwnTransactions`: the sign-in actions, since a refused sign-in still records its failure.
+- An implementation that must write in transactions of its own is registered with `registerOwnTransactions`: the sign-in actions, since a refused sign-in still records its failure.
 - No transaction crosses the network: a write that takes several rows is one action, one request and one local transaction. A write sent again with the same `X-Request-Id` is carried out once (`IdempotentWrites`, [ADR 0032](adr/0032-a-call-is-carried-out-once.md)): the answer of one that succeeded is kept for two minutes, in this instance's memory, and the same call again gets it without running.
 
 ### Configuration and neutrality

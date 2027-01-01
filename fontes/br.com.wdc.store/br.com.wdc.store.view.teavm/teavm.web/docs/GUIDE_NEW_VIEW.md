@@ -26,8 +26,8 @@ public class WishlistScope extends Scope {
 
     public static final String CLASS_ID = "5f1e2d3c4b6a";
 
-    public final Prop<List<WishlistItem>> items = prop();   // WishlistItem: public long id; public String name;
-    public final ErrorProp<Message> error = errorProp();     // its message a br.com.wdc.store.i18n.Message: a catalog key and its arguments
+    public final Prop<List<WishlistItem>> items = prop("items");   // WishlistItem: public long id; public String name;
+    public final ErrorProp<Message> error = errorProp("error");     // its message a br.com.wdc.store.i18n.Message: a catalog key and its arguments
 
     public final EventOf<Long> onRemoveItem = eventOf(1, FormParam.asLong("p.itemId"));
     public final Event onBack = event(2);
@@ -106,7 +106,7 @@ Add `@use 'wishlist/wishlist';` to `teavm.web/src/main/scss/app.scss`. The Maven
 ./work/bin/build-frontends.sh teavm.web
 ```
 
-`teavm.web` compiles against the `presentation`, `store.api` and `teavm.commons` JARs in `~/.m2`; `build-frontends.sh` reinstalls them first, so the new scope is picked up. The output goes to `work/frontend/teavm.web/`.
+`teavm.web` compiles against the `presentation`, `store.api` and `teavm.commons` JARs in `~/.m2`; `build-frontends.sh` reinstalls them first, so the new scope is picked up. The output goes to `work/deployment/teavm.web/`.
 
 ---
 

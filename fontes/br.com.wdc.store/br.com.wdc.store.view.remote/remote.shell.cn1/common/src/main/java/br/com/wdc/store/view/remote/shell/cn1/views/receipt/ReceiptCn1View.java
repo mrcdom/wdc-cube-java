@@ -175,7 +175,7 @@ public class ReceiptCn1View extends AbstractCn1View {
         Guard.visible(successAlert, Json.isTrue(state.notifySuccess()));
 
         ReceiptFormContract receipt = state.receipt();
-        dateValue.accept(Dates.formatDateTime(receipt != null ? Json.longOf(receipt.date()) : 0L));
+        dateValue.accept(Dates.formatDate(receipt != null ? receipt.date() : null));
         total.accept(Money.format(receipt != null ? Json.doubleOf(receipt.total()) : 0.0));
 
         syncList(list, receipt != null ? receipt.items() : null, items, ReceiptItemCn1View::new);

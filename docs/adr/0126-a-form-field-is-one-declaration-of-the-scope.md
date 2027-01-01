@@ -1,7 +1,7 @@
 # 0126. A form field is one declaration of the scope
 
 - **Date:** 2026-12-29
-- **Status:** Accepted; supersedes the point of [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) on what a remote client writes back (`@FormField`), and the sync of [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) that the presenter bound (`Scope.onSync`); amended by [0127](0127-a-fields-writer-keeps-the-views-state-of-the-field.md): a field's writer keeps the view's state of the field, which holds a text, a number, a boolean or an enum; amended by [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md): a field's mark is the field's own, `MarkedField`, beside it on the wire as `"<field>Error"`, and a form's checks run in a `FormChecks`
+- **Status:** Accepted; supersedes the point of [0069](0069-what-the-platform-shapes-and-what-is-kept-on-purpose.md) on what a remote client writes back (`@FormField`), and the sync of [0080](0080-a-scope-dispatches-its-events-and-only-who-publishes-the-address-writes-it.md) that the presenter bound (`Scope.onSync`); amended by [0127](0127-a-fields-writer-keeps-the-views-state-of-the-field.md): a field's writer keeps the view's state of the field, which holds a text, a number, a boolean or an enum; amended by [0132](0132-a-fields-mark-goes-beside-it-and-a-forms-checks-run-as-one.md): a field's mark is the field's own, `MarkedField`, beside it on the wire as `"<field>Error"`, and a form's checks run in a `FormChecks`; amended by [0143](0143-a-views-form-is-taken-whole-and-a-page-down-keeps-nothing-of-before.md): a view's form data is taken whole or not at all, and a name no field or event reads is refused
 
 ## Context
 

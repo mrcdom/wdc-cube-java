@@ -1,7 +1,7 @@
 # 0110. The background work gets its scheduler
 
 - **Date:** 2026-12-27
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0140](0140-the-background-work-runs-on-a-few-threads-and-a-cancel-does-not-interrupt.md) (four threads; a cancel does not interrupt; nothing runs after `close()`)
 
 ## Context
 

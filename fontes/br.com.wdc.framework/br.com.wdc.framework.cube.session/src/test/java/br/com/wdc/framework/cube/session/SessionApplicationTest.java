@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.session;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import br.com.wdc.framework.api.Api;
 import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiTiming;
+import br.com.wdc.framework.api.session.SessionQuery;
 import br.com.wdc.framework.api.session.SessionResume;
 import br.com.wdc.framework.api.session.SessionStructs;
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
@@ -45,13 +47,20 @@ public class SessionApplicationTest {
     /** The server: answers a resume with the user, or refuses it; counts the sign-outs. */
     static final class Server implements ActionRunner {
         boolean tokenGood = true;
+        /** Whether the server no longer takes the session: every action is refused as expired. */
+        boolean expired;
         final List<String> calls = new ArrayList<>();
+        /** The persistent sign-ins a sign-out ended. */
+        final List<String> persistentEnded = new ArrayList<>();
 
         @SuppressWarnings("unchecked")
         @Override
         public <O> O run(ApiAction<O> action) {
             calls.add(action.getClass()
                     .getSimpleName());
+            if (expired) {
+                throw new ApiException(Api.Error.SESSION_EXPIRED);
+            }
             if (action instanceof SessionResume) {
                 if (!tokenGood) {
                     throw new ApiException(SessionStructs.Error.INVALID_CREDENTIALS);
@@ -59,7 +68,10 @@ public class SessionApplicationTest {
                 return (O) new SessionResume.Outcome(new SignedIn(JDOE, "access", "refresh", "2026-12-26T12:00:00Z",
                         null, null), ApiTiming.NONE);
             }
-            if (action instanceof SignOut) {
+            if (action instanceof SignOut signOut) {
+                if (signOut.persistentToken() != null) {
+                    persistentEnded.add(signOut.persistentToken());
+                }
                 return (O) new SignOut.Outcome(ApiTiming.NONE);
             }
             throw new AssertionError("unexpected " + action);
@@ -68,6 +80,8 @@ public class SessionApplicationTest {
 
     static final class App extends SessionApplication {
         final List<String> hooks = new ArrayList<>();
+        /** Whether the application ends from its own hook, as a host that releases it while the session starts. */
+        boolean releasedWhenStarted;
 
         App(Server server) {
             this(server, new AtomicReference<>());
@@ -93,6 +107,9 @@ public class SessionApplicationTest {
         @Override
         protected void sessionStarted(SessionUser user) {
             hooks.add("started " + user.name());
+            if (releasedWhenStarted) {
+                release();
+            }
         }
 
         @Override
@@ -114,8 +131,9 @@ public class SessionApplicationTest {
 
         app.setClock(fixed);
 
-        assertSame("asked at each call: the clock fixed after the runner was made", fixed, given.get()
-                .get());
+        assertEquals("asked at each call: the clock fixed after the runner was made", fixed.instant(), given.get()
+                .get()
+                .instant());
     }
 
     @Test
@@ -206,6 +224,47 @@ public class SessionApplicationTest {
     }
 
     @Test
+    public void aSignInThatComesOnceTheApplicationEnded_keepsNothing_andEndsItsPersistentSignIn() {
+        var server = new Server();
+        var app = new App(server);
+        app.release();
+
+        app.startSession(JDOE, "persistent");
+
+        assertNull(app.user());
+        assertNull(app.token());
+        assertEquals("the application ended: no one hears of it", List.of(), app.hooks);
+        assertEquals(List.of("persistent"), server.persistentEnded);
+    }
+
+    @Test
+    public void anApplicationReleasedWhileItsSessionStarts_undoesTheSignIn_andEndsItsPersistentSignIn() {
+        var server = new Server();
+        var app = new App(server);
+        app.releasedWhenStarted = true;
+
+        app.startSession(JDOE, "persistent");
+
+        assertNull(app.user());
+        assertNull(app.token());
+        assertEquals(List.of("started John Doe", "ended UNDONE"), app.hooks);
+        assertEquals(List.of("persistent"), server.persistentEnded);
+    }
+
+    @Test
+    public void aResumeThatComesOnceTheApplicationEnded_leavesTheTokenTheClientKeeps() {
+        var server = new Server();
+        var app = new App(server);
+        app.startSession(JDOE, "persistent");
+        app.release();
+
+        app.startSession(JDOE, null);
+
+        assertEquals("persistent", app.token());
+        assertEquals(List.of(), server.persistentEnded);
+    }
+
+    @Test
     public void onceTheApplicationEnded_anUndoneSignIn_keepsWhatTheClientKeeps() {
         var server = new Server();
         var app = new App(server);
@@ -216,6 +275,38 @@ public class SessionApplicationTest {
 
         assertNull(app.user());
         assertEquals("persistent", app.token());
-        assertEquals(List.of("started John Doe", "ended UNDONE"), app.hooks);
+        assertEquals("the application ended: no one hears of it", List.of("started John Doe"), app.hooks);
+    }
+
+    /** No presenter has to remember it: the runner the application hands out loses the session itself. */
+    @Test
+    public void anActionRefusedAsExpired_losesTheSession_beforeThePresenterSeesTheRefusal() {
+        var server = new Server();
+        var app = new App(server);
+        app.startSession(JDOE, "persistent");
+        server.expired = true;
+
+        var refused = assertThrows(ApiException.class, () -> app.actions()
+                .run(new SessionQuery()));
+
+        assertEquals(true, refused.is(Api.Error.SESSION_EXPIRED));
+        assertNull(app.user());
+        assertNull(app.token());
+        assertEquals(List.of("started John Doe", "ended LOST"), app.hooks);
+    }
+
+    /** A public action goes without the session: its refusal says nothing of it. */
+    @Test
+    public void aPublicActionRefusedAsExpired_leavesTheSession() {
+        var server = new Server();
+        var app = new App(server);
+        app.startSession(JDOE, "persistent");
+        server.expired = true;
+
+        assertThrows(ApiException.class, () -> app.actions()
+                .run(new SessionResume()));
+
+        assertEquals(JDOE, app.user());
+        assertEquals(List.of("started John Doe"), app.hooks);
     }
 }

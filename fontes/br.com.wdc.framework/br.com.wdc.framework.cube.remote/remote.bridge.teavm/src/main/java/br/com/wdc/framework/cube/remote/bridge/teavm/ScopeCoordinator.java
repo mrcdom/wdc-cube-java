@@ -173,8 +173,9 @@ public class ScopeCoordinator {
         }
         firstAddressDue = true;
 
-        // the start waits in the queue for the handshake's answer
-        setFormField(BROWSER_VSID, "p.path", path);
+        // the start waits in the queue for the handshake's answer; its address goes straight into the form, so a shell
+        // that starts while the page is down still starts at it
+        formDataOf(BROWSER_VSID).put("p.path", path);
         submit(BROWSER_VSID, -1);
         assureContextExchangerIsConnected();
     }
@@ -281,10 +282,17 @@ public class ScopeCoordinator {
      * {@code null} unmarked) takes the place of the current entry and of the entries just before it of those places:
      * it lands on the earliest of them, or goes back to the entry before them when it is that address, so the same
      * destination is never two entries in a row; the {@code popstate} that brings finds the page at its path, or writes
-     * the address in the entry it came to ({@link #landing}), and sends nothing.
+     * the address in the entry it came to ({@link #steppingBackTo}), and sends nothing. While that step is on its way,
+     * the newest address waits for it and takes the place of the entry it lands on: the page does not write in the entry
+     * it is leaving, and a second replace goes no further back than the first. Whether the address changed: while the
+     * step is on its way, whether it differs from the one the entry it lands on gets.
      */
-    /** The address a step back over several entries leaves in the entry it lands on, at its {@code popstate}. */
-    private String landing;
+    /**
+     * While a step back the bridge took is on its way (its {@code popstate} has not come yet), the address the entry it
+     * lands on gets at that {@code popstate}: the one the step was for, or the newest the host gave meanwhile.
+     * {@code null} when no step is on its way.
+     */
+    private String steppingBackTo;
 
     boolean showAddress(String uri, boolean replace, Set<String> asked) {
         path = uri;
@@ -292,6 +300,11 @@ public class ScopeCoordinator {
         firstAddressDue = false;
         persistUri(uri);
         var hash = "#" + uri;
+        if (steppingBackTo != null) {
+            boolean changed = !hash.equals(steppingBackTo);
+            steppingBackTo = hash;
+            return changed;
+        }
         if (hash.equals(browser.locationHash())) {
             return false;
         }
@@ -302,9 +315,10 @@ public class ScopeCoordinator {
                 under++;
             }
             if (under < trail.size() && hash.equals(trail.get(trail.size() - 1 - under))) {
+                steppingBackTo = hash;
                 browser.go(-(under + 1));
             } else if (under > 0) {
-                landing = hash;
+                steppingBackTo = hash;
                 browser.go(-under);
             } else {
                 browser.replaceHash(hash);
@@ -470,6 +484,10 @@ public class ScopeCoordinator {
      * {@code EventSink.chooseFiles} calls it.
      */
     public List<Map<String, Object>> chooseFiles(List<?> files) {
+        if (!isConnected) {
+            // like every input while the page says it is not connected: none is kept, and none was chosen
+            return List.of();
+        }
         var chosen = new ArrayList<ClientFile>();
         for (var file : files) {
             chosen.add(file instanceof ClientFile given ? given : browser.clientFile((JSObject) file));
@@ -512,8 +530,13 @@ public class ScopeCoordinator {
         if (contextExchanger.down) {
             return;
         }
-        Map<String, Object> formData = (Map<String, Object>) formMap.computeIfAbsent(vsid, k -> new LinkedHashMap<>());
-        formData.put(fieldName, fieldValue);
+        formDataOf(vsid).put(fieldName, fieldValue);
+    }
+
+    /** The form data of a view for the next event, made the first time. */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> formDataOf(String vsid) {
+        return (Map<String, Object>) formMap.computeIfAbsent(vsid, k -> new LinkedHashMap<>());
     }
 
     /**
@@ -565,10 +588,21 @@ public class ScopeCoordinator {
         Map<String, Object> oldFormMap = this.formMap;
         this.formMap = new LinkedHashMap<>();
         if (contextExchanger.down && !own) {
+            clientFiles.forgetIn(oldFormMap);
             return false;
         }
         contextExchanger.submit(oldFormMap, vsid, eventId, silent);
         return true;
+    }
+
+    /**
+     * The page went down: the form fields its views set for an event that has not gone are dropped, with the files they
+     * name, so nothing the user did before the drop goes with an event after it; none is kept until a handshake is
+     * answered (see {@link #setFormField}).
+     */
+    void dropForm() {
+        clientFiles.forgetIn(formMap);
+        formMap = new LinkedHashMap<>();
     }
 
     // -- View tree access --
@@ -604,11 +638,14 @@ public class ScopeCoordinator {
     }
 
     private void onPopState() {
-        if (landing != null) {
-            // the page's own step back over the entries an address took the place of: the address goes in the entry it
-            // came to, and the host, which published it, is told nothing
-            browser.replaceHash(landing);
-            landing = null;
+        if (steppingBackTo != null) {
+            // the page's own step back over the entries an address took the place of: the newest address goes in the
+            // entry it came to, and the host, which published it, is told nothing
+            var landing = steppingBackTo;
+            steppingBackTo = null;
+            if (!landing.equals(browser.locationHash())) {
+                browser.replaceHash(landing);
+            }
             return;
         }
         String hash = browser.locationHash();

@@ -1442,7 +1442,7 @@ public final class GenerateMessages {
                 /** The catalog's language for a tag: the exact one, else the first with the same language, else the default. */
                 export function languageOf(tag: string | null | undefined): Language {
                   if (!tag) return DEFAULT_LANGUAGE
-                  const normalized = tag.replace("_", "-").toLowerCase()
+                  const normalized = tag.replace(/_/g, "-").toLowerCase()
                   const exact = LANGUAGES.find((l) => l.toLowerCase() === normalized)
                   if (exact) return exact
                   const base = normalized.split("-")[0]

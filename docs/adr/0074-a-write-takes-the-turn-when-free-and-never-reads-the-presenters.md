@@ -1,7 +1,7 @@
 # 0074. A write takes the turn when it is free, and never reads the presenters
 
 - **Date:** 2026-12-23
-- **Status:** Accepted (amends [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md))
+- **Status:** Accepted (amends [0071](0071-the-presenters-computed-state-runs-in-a-turn-of-the-actions.md)); amended by [0155](0155-a-session-is-made-without-its-first-navigation-and-a-message-that-does-not-go-gives-back-what-it-took.md): a message kept from going gives back what it took
 
 ## Context
 
@@ -18,7 +18,7 @@ The address was also given as sent through a mark the write took down after writ
 - **A write runs in a turn of the actions when the turn is free, whole.** Each write of the host — the answer to a message once its events ran, the answer to a handshake, the background flush — tries the turn without waiting (`CubeApplication.tryRunAction`). With it, it computes the derived state first, and then takes and writes the views. When an action holds the turn, the write goes at once without the derived state, which a later write computes (ADR 0071). While a message's events run, the write that shows their progress goes without it, as before.
 - **The address is read when the application publishes it.** `RemoteApplicationSupport.updateHistory()` reads and signs the address at once: the application calls it at the end of an action and of a navigation's commit or rollback, in the turn. A write takes the address that was read, and never reads it itself. An address that cannot be read is logged, and the one before stays. The publications are counted: a message carries the address when it was published since the last message that carried it, even if it is the same, and a write that read the count never takes a publication made after it as sent.
 - **A signed address that fails its check is replaced in the turn.** The address of the application, which the session goes to then, is read in the same turn as the navigation.
-- **A navigation holds the screen back.** `CubeApplication.navigationsStarted()` counts the navigations that started, redirects included. A write reads it before it checks whether a navigation is under way. During one, an answer carries no screen: no views, no views released, no live views, no address; the host asks for a flush after it. Once the message is built, a navigation under way or a count that changed keeps it from going: everything it held is owed again, as after a failed write — every view goes again whole, with the address and the live views —, and the host asks for a flush. An answer then goes again without the screen, since the client waits for it.
+- **A navigation holds the screen back.** `CubeApplication.navigationsStarted()` counts the navigations that started, redirects included. A write reads it before it checks whether a navigation is under way. During one, an answer carries no screen: no views, no views released, no live views, no address; the host asks for a flush after it. Once the message is built, a navigation under way or a count that changed keeps it from going: everything it took is owed again, as after a failed write, and the host asks for a flush. An answer then goes again without the screen, since the client waits for it.
 
 ## Consequences
 

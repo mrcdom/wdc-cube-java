@@ -88,31 +88,33 @@ Infrastructure components take their dependencies in the constructor instead: `T
 
 ### The work directory and the configuration
 
-A host does not start without a **work directory**, given by `--workdir=<folder>` or the `STORE_WORKDIR` variable; the argument wins ([ADR 0025](../../../docs/adr/0025-explicit-work-directory.md)). There is no default.
+A host does not start without a **work directory**, given by `--workdir=<folder>` or a variable the application names (the Store's is `STORE_WORKDIR`); the argument wins ([ADR 0025](../../../docs/adr/0025-explicit-work-directory.md)). There is no default. The framework's `WorkDir` (`framework-domain`) reads it and names its folders ([ADR 0161](../../../docs/adr/0161-the-work-directory-is-the-frameworks.md)):
 
 | Folder | Holds |
 |---|---|
 | `config/` | `application.toml`, `application.local.toml` and `logback.xml` |
 | `data/` | the local database and other data kept between runs |
 | `log/` | the log files |
-| `temp/` | temporary files |
-| `frontend/` | one folder per web client served, at its own context |
+| `tmp/` | temporary files |
+| `deployment/` | one folder per web client served, at its own context |
 
-`AppConfig.load(path)` reads `application.toml`, then `application.local.toml` next to it, if present; the local file wins key by key. Secrets go in the local file, which is not committed.
+`WorkDir.load()` reads `config/application.toml` with `AppConfig.load`, then `application.local.toml` next to it, if present; the local file wins key by key. It makes `data/`, `log/` and `tmp/` when they are missing. Secrets go in the local file, which is not committed.
 
 ```java
-Path workDir;
+WorkDir workDir;
 try {
-    workDir = StoreConfig.resolveWorkDir(args, System.getenv());
+    workDir = WorkDir.of(args, System.getenv(), "PETSHOP_WORKDIR");
 } catch (IllegalStateException e) {
     System.err.println(e.getMessage());
     System.exit(2);
     return;
 }
-LogBootstrap.initialize(workDir);
-var config = StoreConfig.Internals.load(workDir);
+LogBootstrap.initialize(workDir.dir());
+var config = workDir.load();
 int port = config.getInt("server.port", DEFAULT_PORT);
 ```
+
+The Store keeps its folders and settings in `StoreConfig`, made over a `WorkDir` (`StoreConfig.Internals.load(dir)`).
 
 ### The clean-up stack
 
@@ -129,7 +131,7 @@ Rules:
 
 - One composition root per host. Nothing else sets a `BEAN`, except a test that puts the previous value back.
 - Every `set` has its `push(() -> X.BEAN.set(null))`, or a `close()` pushed with it.
-- Code refers to the folders through `StoreConfig` (`getDataDir()`, `getFrontendDir()`, ...), never to a fixed `work/...` path.
+- Code refers to the folders through `StoreConfig` (`getDataDir()`, `getDeploymentDir()`, ...), never to a fixed `work/...` path.
 
 ---
 
@@ -139,7 +141,7 @@ This section shows the one scheduler a server makes, and who gets it.
 
 Three parts of the framework work in the background: the remote sessions' registry (its flush and the expiry of sessions), the sign-in (the hourly eviction of expired rows) and the tasks of actions that report. Each receives a `ScheduledExecutor` and refuses to start without one ([ADR 0110](../../../docs/adr/0110-the-background-work-gets-its-scheduler.md)).
 
-A server makes one `ThreadScheduledExecutor` (`framework-commons`), each task on a virtual thread, and closes it on the clean-up:
+A server makes one `ThreadScheduledExecutor` (`framework-commons`), over four virtual threads, so a slow task holds up none of the others ([ADR 0140](../../../docs/adr/0140-the-background-work-runs-on-a-few-threads-and-a-cancel-does-not-interrupt.md)), and closes it on the clean-up:
 
 ```java
 var scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks");
@@ -270,7 +272,7 @@ try (var connection = dataSource.getConnection()) {
     if (config.getBoolean(dbPrefix + "database.reset", false)) {
         command.withReset();
     }
-    command.run();      // the tables missing, then new MigrationRunner(connection, dsl).run(migrations()), then the seed
+    command.run();      // the tables missing, then new MigrationRunner(connection).run(migrations()), then the seed
 }
 ```
 
@@ -314,7 +316,7 @@ The six session actions are registered with the application's own (section 6):
 SessionApiImpls.register(registry, StoreConfig::getAuthRequestsPerMinute);
 ```
 
-The JWT secret comes from `[security] jwt.secret`, at least 32 bytes (`StoreConfig.requireJwtSecret`). Without one, the backend generates a secret on its first start and keeps it in `config/jwt.secret` (`JwtSecretSupport`); a mesh of instances refuses to start without a configured one.
+The JWT secret comes from `[security] jwt.secret`, at least 32 bytes and none of the public examples (`JwtSecretRule`, applied by `AuthSettings`). Without one, `JwtSecretFile.ensure(config)` (`framework-auth`) generates a secret on the first start and keeps it in `config/jwt.secret`; a mesh of instances refuses to start without a configured one.
 
 Rules:
 
@@ -379,7 +381,7 @@ public void configureApi(JavalinConfig config, String prefix) {
 }
 ```
 
-The backend calls it for `""` and again for each folder under `frontend/`, so every web client reaches `/<context>/api` on its own origin. A route of its own under `/api` (the remote host's `/api/session/init`) is registered before, because the web server takes the first route that matches.
+The backend calls it for `""` and again for each folder under `deployment/`, so every web client reaches `/<context>/api` on its own origin. A route of its own under `/api` (the remote host's `/api/session/init`, and `/<context>/api/session/init`) is registered before all of them, because the web server takes the first route that matches.
 
 ### Trusted proxies
 
@@ -389,7 +391,7 @@ The client's address counts for the sign-in's limit per address. Behind a proxy,
 this.trustedProxies = new TrustedProxies(config == null ? List.of() : config.getList("server.trustedProxies"));
 // ...
 ClientAddress.install(config, trustedProxies);              // what ctx.ip() answers, for the REST
-RemoteHostBootstrap.configure(config, trustedProxies);      // and for the remote views' sockets
+remoteHost.configure(config, trustedProxies, allowedOrigins); // and for the remote views' sockets
 ```
 
 Rules:
@@ -407,22 +409,19 @@ This section shows how presenters run on the server for a client that only draws
 
 ### The application installs its host
 
-A remote application extends the application's own class and implements `RemoteApplication` ([ADR 0106](../../../docs/adr/0106-a-remote-application-installs-its-host.md)). Its constructor attaches it to the hosting and installs the support's `ClientHost`; what is left is its own:
+A remote application extends the application's own class and implements `RemoteApplication` ([ADR 0106](../../../docs/adr/0106-a-remote-application-installs-its-host.md)). The hosting hands itself to the factory that makes each session's application ([ADR 0146](../../../docs/adr/0146-a-hosting-hands-itself-to-the-applications-it-makes.md)): the constructor attaches to it and keeps only the support it gives, installs the support's `ClientHost`, and is let go of through that support; what is left is its own. Nothing is static: whoever makes the hosting keeps it, and two hostings in one process (the instances of a cluster's test) stay apart.
 
 ```java
 public class StoreApplicationImpl extends StoreApplication implements RemoteApplication {
 
-    private static volatile RemoteHosting<StoreApplicationImpl> hosting;
-
-    public static RemoteHosting<StoreApplicationImpl> initialize(RemoteAppSecurity security) {
-        hosting = new RemoteHosting<>(security, StoreApplicationImpl::new);
-        return hosting;
+    public static RemoteHosting<StoreApplicationImpl> newHosting(RemoteAppSecurity security, ActionsOf actions) {
+        return new RemoteHosting<>(security, (hosting, id) -> new StoreApplicationImpl(id, hosting, actions));
     }
 
     private final RemoteApplicationSupport support;
 
-    public StoreApplicationImpl(String id) {
-        super(StoreApiImpls::actions);
+    public StoreApplicationImpl(String id, RemoteHosting<StoreApplicationImpl> hosting, ActionsOf actions) {
+        super(actions);
         this.support = hosting.attach(this, id);
         this.useHost(this.support.clientHost());
     }
@@ -440,15 +439,15 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
     @Override
     public void release() {
-        hosting.release(this, super::release);
+        this.support.release(super::release);
     }
 }
 ```
 
 | Piece | Does |
 |---|---|
-| `RemoteHosting<A>` | the registry of sessions, the making of one per new session id, its release once, and `forEachApplication` |
-| `RemoteApplicationSupport` | one session: its connection, its views, its storage, its files, its key |
+| `RemoteHosting<A>` | the registry of sessions, the making of one per new session id (its factory gets the hosting and the id), and `forEachApplication` |
+| `RemoteApplicationSupport` | one session: its connection, its views, its storage, its files, its key; `release(releaseApp)` lets it go once and takes it out of the registry |
 | `clientHost()` | the cube's client hooks for that session (`ClientHost`): loads on virtual threads, the client's files and ciphered values over the socket, the browser's storage, the signed address, the socket's address |
 | `useHost(host)` | installs the hooks, once, in the constructor |
 | `keepsSessionWithoutConnection()` | `false`: a closed socket leaves a short grace (`GRACE_AFTER_DROP`), then the session goes; `true`: it waits for the client until it expires |
@@ -457,26 +456,28 @@ public class StoreApplicationImpl extends StoreApplication implements RemoteAppl
 
 ### Configuring and starting the host
 
-`RemoteHostModule` (`remote.backend.javalin`) registers the routes: the WebSocket dispatcher, the session init, the headers of each `index.html` and the downloads. The routes are added while Javalin is configured; the background work starts once the server is built:
+`RemoteHostModule` (`remote.backend.javalin`) registers the routes: the WebSocket dispatcher, the session init, the headers of each `index.html` and the downloads. The routes are added while Javalin is configured; the background work starts once the server is built. The Store's `RemoteHostBootstrap` is an instance the backend makes and keeps (`BackendServer` holds it and hands it to its `BusinessContext`), with the hosting and the module in its fields:
 
 ```java
-public static void configure(JavalinConfig config, TrustedProxies proxies, Predicate<String> allowedOrigins) {
+public void configure(JavalinConfig config, TrustedProxies proxies, Predicate<String> allowedOrigins) {
     var appConfig = StoreConfig.getConfig();
     // the key that signs session ids and addresses: derived from the JWT secret, the same on every instance
     var security = RemoteAppSecurity.withKey(RemoteSigningKey.from(StoreConfig.getJwtSecret()));
-    var hosting = StoreApplicationImpl.initialize(security)
+    var hosting = StoreApplicationImpl.newHosting(security)
             .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
             .withAddressLimits(appConfig.getInt("server.sessionsPerAddress", 50),
                     appConfig.getInt("server.sessionInitsPerMinute", 60));
-    var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getFrontendDir(), "remote.");
-    module = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths)
+    var contextPaths = RemoteHostModule.contextPathsUnder(StoreConfig.getDeploymentDir(), "remote.");
+    var routes = new RemoteHostModule<>(hosting.registry(), proxies, contextPaths)
             .withAllowedOrigins(allowedOrigins)          // besides the page's own host
             .withTlsRequired(appConfig.getBoolean("server.requireTls", false));
-    module.configure(config);
+    routes.configure(config);
+    this.hosting = hosting;
+    this.module = routes;
 }
 
-public static void start(ScheduledExecutor scheduler, Defer cleanUp) {
-    module.start(scheduler, cleanUp);       // the flush loop and the expiry checker
+public void start(ScheduledExecutor scheduler, Defer cleanUp) {
+    this.module.start(scheduler, cleanUp);  // the flush loop and the expiry checker
 }
 ```
 
@@ -497,10 +498,10 @@ Before every upgrade the module also checks the `Origin` header: one that names 
 A notice for every live session (a user whose sessions ended) goes through `forEachApplication`, each on the registry's scheduler, and runs inside the session as an action:
 
 ```java
-public static void signOutUser(long userId) {
-    var hosting = StoreApplicationImpl.hosting();
-    if (hosting != null) {
-        hosting.forEachApplication(app -> app.signOutUser(userId));
+public void signOutUser(long userId) {
+    var current = this.hosting;     // the one configure made
+    if (current != null) {
+        current.forEachApplication(app -> app.signOutUser(userId));
     }
 }
 ```
@@ -508,7 +509,8 @@ public static void signOutUser(long userId) {
 Rules:
 
 - The constructor calls `attach`, then `useHost`; nothing else of the remote side goes in the application.
-- `release()` goes through `hosting.release(this, super::release)`, so a session is let go once.
+- The application keeps only its support, and `release()` goes through `this.support.release(super::release)`, so a session is let go once.
+- Whoever makes the hosting keeps it in an instance; the listeners of the users' sessions are bound to that instance (`auth.onUserSessionsEnded(remoteHost::signOutUser)`).
 - The host's module starts on the server's scheduler; without it, the start fails.
 - The signing key derives from a secret every instance shares, under a label the application keeps fixed.
 

@@ -59,6 +59,23 @@ public class TestHistoryTest {
                 .get(0));
     }
 
+    /** As a browser, it knows only the trail of addresses before its entry: past them it goes no further back. */
+    @Test
+    public void moreEntriesUnderThePlaceThanTheTrail_landOnTheEarliestItKnows() {
+        var addresses = new java.util.ArrayList<String>();
+        addresses.add("list");
+        for (int i = 0; i < TestHistory.TRAIL + 5; i++) {
+            addresses.add("record?id=" + i);
+        }
+        var history = opened(addresses.toArray(String[]::new));
+        var current = history.currentIndex();
+
+        history.publish("list", UP_TO_RECORD);
+
+        assertEquals("it lands where the trail begins", current - TestHistory.TRAIL, history.currentIndex());
+        assertEquals(List.of(new Change(Step.REPLACE, "list")), history.changes());
+    }
+
     @Test
     public void noEntryBeforeUnderThePlace_replacesTheCurrentOneAlone() {
         var history = opened("list", "dialog?id=7");

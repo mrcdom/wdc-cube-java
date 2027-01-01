@@ -1,14 +1,19 @@
 package br.com.wdc.framework.domain.projection;
 
-import java.util.HashSet;
+import java.io.Serializable;
+import java.util.AbstractSet;
+import java.util.Iterator;
+import java.util.Collections;
 
 import br.com.wdc.framework.commons.util.HasCriteria;
 import br.com.wdc.framework.commons.util.HasSlice;
 import br.com.wdc.framework.domain.exception.InvalidRequestException;
+import br.com.wdc.framework.domain.repository.RowCap;
 
 /**
- * Projection collection of a 1:N relation — carries the projected bean, the child entity's criteria and, optionally, the
- * slice to apply.
+ * Projection collection of a 1:N relation — carries the projected bean (its one element, the item's shape), the child
+ * entity's criteria and, optionally, the slice to apply. It does not change: {@link #withLimit} and
+ * {@link #withOffset} answer a copy.
  *
  * <p>
  * The criteria also carries the {@code OrderBy}, which is where the order comes from. <b>Asking for an order here is not
@@ -16,20 +21,44 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException;
  * class, the projection one, that holds a single element and needs no ordering.
  * </p>
  */
-public class ProjectionSet<E> extends HashSet<E> implements HasCriteria, HasSlice {
+public final class ProjectionSet<E> extends AbstractSet<E> implements HasCriteria, HasSlice, Serializable {
 
     private static final long serialVersionUID = 6928480631349456496L;
 
-    private transient Object criteria;
+    private final E bean;
 
-    private transient Integer limit;
+    private final transient Object criteria;
 
-    private transient Integer offset;
+    private final transient Integer limit;
+
+    private final transient Integer offset;
 
     public ProjectionSet(E bean, Object criteria) {
-        super(1);
+        this(bean, criteria, null, null);
+    }
+
+    /**
+     * @param limit  the most child rows to bring, at most {@link RowCap#MAX_ROWS}, or {@code null} for all; order
+     *               them too, or the cut is arbitrary
+     * @param offset the child rows to skip, or {@code null} for none; order them too, or the skip is arbitrary
+     * @throws InvalidRequestException for a negative slice, or a limit above {@link RowCap#MAX_ROWS}
+     */
+    public ProjectionSet(E bean, Object criteria, Integer limit, Integer offset) {
+        if (limit != null && limit < 0) {
+            throw new InvalidRequestException("'limit' of a collection must not be negative");
+        }
+        // a collection follows the cap of a query: what a fetch refuses at the top is not asked one level down
+        if (limit != null && limit > RowCap.MAX_ROWS) {
+            throw new InvalidRequestException("'limit' of a collection above the maximum of " + RowCap.MAX_ROWS
+                    + " rows");
+        }
+        if (offset != null && offset < 0) {
+            throw new InvalidRequestException("'offset' of a collection must not be negative");
+        }
+        this.bean = bean;
         this.criteria = criteria;
-        this.add(bean);
+        this.limit = limit;
+        this.offset = offset;
     }
 
     @Override
@@ -42,13 +71,9 @@ public class ProjectionSet<E> extends HashSet<E> implements HasCriteria, HasSlic
         return limit;
     }
 
-    /** Maximum number of child rows to fetch. Order them too, or the cut is arbitrary. */
+    /** A copy with the most child rows to bring. Order them too, or the cut is arbitrary. */
     public ProjectionSet<E> withLimit(Integer limit) {
-        if (limit != null && limit < 0) {
-            throw new InvalidRequestException("'limit' must not be negative");
-        }
-        this.limit = limit;
-        return this;
+        return new ProjectionSet<>(bean, criteria, limit, offset);
     }
 
     @Override
@@ -56,23 +81,19 @@ public class ProjectionSet<E> extends HashSet<E> implements HasCriteria, HasSlic
         return offset;
     }
 
-    /** Child rows to skip before starting. Order them too, or the skip is arbitrary. */
+    /** A copy with the child rows to skip before starting. Order them too, or the skip is arbitrary. */
     public ProjectionSet<E> withOffset(Integer offset) {
-        if (offset != null && offset < 0) {
-            throw new InvalidRequestException("'offset' must not be negative");
-        }
-        this.offset = offset;
-        return this;
+        return new ProjectionSet<>(bean, criteria, limit, offset);
     }
 
     @Override
-    public int hashCode() {
-        return super.hashCode();
+    public int size() {
+        return 1;
     }
 
     @Override
-    public boolean equals(Object o) {
-        return super.equals(o);
+    public Iterator<E> iterator() {
+        return Collections.singletonList(bean)
+                .iterator();
     }
-
 }

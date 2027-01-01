@@ -9,8 +9,6 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -38,12 +36,16 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     static final long WAKEUP_MIN_GAP_NANOS = Duration.ofMillis(16).toNanos();
 
     private final ConcurrentHashMap<String, T> instanceMap = new ConcurrentHashMap<>();
+
+    /**
+     * The client address each session was made for, written under the capacity's lock in the step that makes it: the
+     * next session asked for in a burst counts it at once, before its connection says where it is.
+     */
+    private final ConcurrentHashMap<String, String> addressOf = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<T> dirtyAppQueue = new ConcurrentLinkedQueue<>();
 
     /** What runs the background work, from {@link #init} until it stops; {@code null} outside. */
-    private final AtomicReference<ScheduledExecutor> scheduler = new AtomicReference<>();
-    private final AtomicReference<Registration> flushRegistration = new AtomicReference<>(Registration.noop());
-    private final AtomicReference<Registration> expiryRegistration = new AtomicReference<>(Registration.noop());
+    private final AtomicReference<Start> started = new AtomicReference<>();
 
     private final RemoteAppSecurity security;
     /** Makes the check against the limit and the making one step, when there is a limit. */
@@ -53,12 +55,6 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     private final CopyOnWriteArrayList<MessageListener> messageListeners = new CopyOnWriteArrayList<>();
 
     private final CopyOnWriteArrayList<Consumer<String>> createdListeners = new CopyOnWriteArrayList<>();
-
-    /** The id of the session this thread is making, while the factory runs. */
-    private final ThreadLocal<String> creating = new ThreadLocal<>();
-
-    /** The sessions being made now, each opened once it is in the map (or its making failed). */
-    private final ConcurrentHashMap<String, CountDownLatch> making = new ConcurrentHashMap<>();
 
     /** Told after each client message the host handled: how long it took, and whether it failed. */
     @FunctionalInterface
@@ -171,7 +167,9 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         if (!app.claimIfIdle()) {
             return false;
         }
-        instanceMap.remove(app.getId(), app);
+        if (instanceMap.remove(app.getId(), app)) {
+            addressOf.remove(app.getId());
+        }
         app.release();
         return true;
     }
@@ -221,36 +219,53 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     /**
      * Starts the background work on {@code scheduler}: the flush of the views changed off a message, and the release of
      * the expired sessions. Without them a page draws what its last answer carried and never what changed after it, so
-     * the scheduler is required. {@code cleanUp} stops both; a second call while started does nothing.
+     * the scheduler is required. {@code cleanUp} stops both and empties the queue of the sessions waiting for a flush, and a
+     * start after it starts again. A start that
+     * fails halfway undoes what it scheduled and leaves the registry not started; the clean-up of a start stops only
+     * that start, never a later one.
+     *
+     * @throws IllegalStateException when it is started already: a second start would leave the first's work running
+     *             on a scheduler the caller may stop
      */
     public void init(ScheduledExecutor scheduler, Defer cleanUp) {
         Objects.requireNonNull(scheduler, "scheduler: the registry flushes the views and releases the sessions on it");
         Objects.requireNonNull(cleanUp, "cleanUp");
-        if (!this.scheduler.compareAndSet(null, scheduler)) {
-            return;
+        var start = new Start(scheduler);
+        if (!this.started.compareAndSet(null, start)) {
+            throw new IllegalStateException("The remote registry is started already");
         }
-
-        expiryRegistration.set(scheduler.scheduleAtFixedRate(
-                this::removeExpireds,
-                EXPIRY_CHECK_INTERVAL,
-                EXPIRY_CHECK_INTERVAL));
+        Registration expiry = null;
+        Registration flush;
+        try {
+            expiry = scheduler.scheduleAtFixedRate(
+                    this::removeExpireds,
+                    EXPIRY_CHECK_INTERVAL,
+                    EXPIRY_CHECK_INTERVAL);
+            flush = scheduler.scheduleAtFixedRate(
+                    this::executeBackgroundFlush,
+                    FLUSH_INTERVAL,
+                    FLUSH_INTERVAL);
+        } catch (RuntimeException | Error failed) {
+            if (expiry != null) {
+                expiry.remove();
+            }
+            this.started.compareAndSet(start, null);
+            throw failed;
+        }
+        var expiryOfThisStart = expiry;
         cleanUp.push(() -> {
-            expiryRegistration.get().remove();
-            expiryRegistration.set(Registration.noop());
-        });
-
-        flushRegistration.set(scheduler.scheduleAtFixedRate(
-                this::executeBackgroundFlush,
-                FLUSH_INTERVAL,
-                FLUSH_INTERVAL));
-        cleanUp.push(() -> {
-            flushRegistration.get().remove();
-            flushRegistration.set(Registration.noop());
-        });
-
-        cleanUp.push(() -> {
-            this.scheduler.set(null);
-            LOG.info("RemoteApplicationRegistry stopped");
+            expiryOfThisStart.remove();
+            flush.remove();
+            if (this.started.compareAndSet(start, null)) {
+                // what waited for a flush goes with the start that would have made it: a later start flushes what
+                // changes after it, each session queued again by its next change
+                T waiting;
+                while ((waiting = this.dirtyAppQueue.poll()) != null) {
+                    waiting.dirtyQueued()
+                            .set(false);
+                }
+                LOG.info("RemoteApplicationRegistry stopped");
+            }
         });
         LOG.info("RemoteApplicationRegistry initialized");
     }
@@ -261,11 +276,11 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
      * @throws IllegalStateException when the registry is not started
      */
     public ScheduledExecutor scheduler() {
-        var started = this.scheduler.get();
-        if (started == null) {
+        var start = this.started.get();
+        if (start == null) {
             throw new IllegalStateException("the registry is not started: init(scheduler, cleanUp) starts it");
         }
-        return started;
+        return start.scheduler();
     }
 
     public T get(String appId) {
@@ -308,13 +323,21 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
                     return existing;
                 }
                 if (isFull()) {
-                    throw new CapacityExceededException(maxSessions);
+                    throw CapacityExceededException.server(maxSessions);
                 }
                 if (perAddress > 0 && this.aliveAt(address) >= perAddress) {
                     LOG.warn("Session refused: {} has {} sessions alive", address, perAddress);
-                    throw new CapacityExceededException(perAddress);
+                    throw CapacityExceededException.perAddress(address, perAddress);
                 }
-                app = this.create(appId, request, created);
+                if (address != null) {
+                    addressOf.put(appId, address);
+                }
+                try {
+                    app = this.create(appId, request, created);
+                } catch (RuntimeException | Error failed) {
+                    addressOf.remove(appId);
+                    throw failed;
+                }
             }
         }
         if (created[0]) {
@@ -323,12 +346,12 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         return app;
     }
 
-    /** The sessions alive now whose client is at {@code address}. */
+    /** The sessions alive now that were made for a client at {@code address}. */
     private int aliveAt(String address) {
         int count = 0;
-        for (var app : instanceMap.values()) {
-            if (!app.isReleased() && address.equals(app.getRemote()
-                    .getClientAddress())) {
+        for (var entry : addressOf.entrySet()) {
+            var app = instanceMap.get(entry.getKey());
+            if (app != null && !app.isReleased() && address.equals(entry.getValue())) {
                 count++;
             }
         }
@@ -336,48 +359,25 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
     }
 
     private T create(String appId, Map<String, Object> request, boolean[] created) {
-        var made = new CountDownLatch(1);
         try {
             return instanceMap.computeIfAbsent(appId, id -> {
                 created[0] = true;
-                making.put(id, made);
-                var outer = creating.get();
-                creating.set(id);
-                try {
-                    return factory.apply(id, request);
-                } finally {
-                    creating.set(outer);
-                }
+                return factory.apply(id, request);
             });
-        } finally {
-            // opened once the map holds it: who waited finds it there
-            making.remove(appId, made);
-            made.countDown();
-        }
-    }
-
-    /**
-     * Waits, at most {@code timeout}, for the session {@code appId} when another thread is making it now: the map holds
-     * it only once its factory returns. A page reloaded while its session is made sends its handshake meanwhile, and
-     * that handshake is answered with the session's screen. Returns at once when no thread is making it, and on the
-     * thread making it.
-     *
-     * @return whether no making of it is under way any more
-     */
-    public boolean awaitMaking(String appId, Duration timeout) {
-        if (appId == null || appId.equals(creating.get())) {
-            return true;
-        }
-        var made = making.get(appId);
-        if (made == null) {
-            return true;
-        }
-        try {
-            return made.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread()
-                    .interrupt();
-            return false;
+        } catch (SessionNotMade notMade) {
+            // out of the map's computation: the release may reach the registry. A failure of the release is kept in
+            // the making's, not thrown in its place
+            var caught = notMade.getCause();
+            try {
+                notMade.app()
+                        .release();
+            } catch (RuntimeException | Error releaseFailed) {
+                caught.addSuppressed(releaseFailed);
+            }
+            if (caught instanceof Error error) {
+                throw error;
+            }
+            throw (RuntimeException) caught;
         }
     }
 
@@ -397,15 +397,17 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
 
     /**
      * Takes the session out of the registry, if it is still the one registered under its id: a session released late
-     * never takes out the one made since in its place. A session being made (its factory releasing it after a failure) is not in
-     * the registry yet: there is nothing to take out, and touching the map while it is being filled would hide the
-     * failure behind the map's own.
+     * never takes out the one made since in its place.
      */
     public boolean remove(String appId, RemoteApplication app) {
-        if (appId == null || appId.equals(creating.get())) {
+        if (appId == null) {
             return false;
         }
-        return instanceMap.remove(appId, app);
+        if (instanceMap.remove(appId, app)) {
+            addressOf.remove(appId);
+            return true;
+        }
+        return false;
     }
 
     public void enqueueDirty(RemoteApplication app) {
@@ -435,10 +437,11 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
         }
         app.setLastWakeupNanos(now);
 
-        var scheduler = this.scheduler.get();
-        if (scheduler == null) {
+        var start = this.started.get();
+        if (start == null) {
             return; // not started, or stopped: no page is served
         }
+        var scheduler = start.scheduler();
 
         scheduler.execute(() -> {
             try {
@@ -507,4 +510,9 @@ public final class RemoteApplicationRegistry<T extends RemoteApplication> {
             busy.forEach(this::enqueueDirty);
         }
     }
+
+    /** One start of the background work: its clean-up stops it only while it is the registry's. */
+    private record Start(ScheduledExecutor scheduler) {
+    }
+
 }

@@ -152,11 +152,11 @@ public class ProductScope extends Scope {
 
     public static final String CLASS_ID = "48b693f67410";
 
-    public final Prop<ProductInfo> product = prop();
-    public final ErrorProp<Message> error = errorProp();
+    public final Prop<ProductInfo> product = prop("product");
+    public final ErrorProp<Message> error = errorProp("error");
 
     /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
-    public final Prop<Boolean> priceEditable = prop(false);
+    public final Prop<Boolean> priceEditable = prop("priceEditable", false);
     // ...
 
     public final EventOf<Integer> onAddToCart = eventOf(2, FormParam.asInt("p.quantity"));
@@ -251,7 +251,7 @@ keys, loads the product when it changed, and shows its scope in the slot its par
 1. Returning `false` stops the navigation (here, after redirecting with the intent in transit).
 2. Throwing fails the navigation. The application undoes what the presenters changed in their props.
 3. `showInParent` is a method of the Store's own `RootKeys`. It hands the scope to the slot the parent presenter offered
-   with `withParentSlot(...)`. The parent keeps `public final Prop<Scope> content = prop()` and its view draws it.
+   with `withParentSlot(...)`. The parent keeps `public final Prop<Scope> content = prop("content")` and its view draws it.
 
 ### publishParameters: writing the address
 
@@ -402,10 +402,10 @@ public final class ProductQueryImpl implements ApiCall<ProductQuery, ProductItem
 ```
 
 `ApiContext` gives the user (`requireUser()`, `requireRole(roles)`), the client's address, `language()`, `zone()`,
-`today()`, and `header(name, value)` for a header of the answer. Authorization lives here: an action for some roles
-starts with `context.requireRole(...)`. The constructor runs before the call's transaction opens, so it only keeps what
-it makes of the context and reads nothing. An implementation with nothing per call may instead be one instance for
-every call, an `ApiImpl` whose `run(action, context)` takes the context too.
+`today()`, and `header(name, value)` for a header of the answer. Authorization lives here: the constructor of an action for some
+roles starts with `context.requireRole(...)`, and one that acts for its user keeps `context.requireUser().userId()`. The constructor runs before the call's transaction opens, so it only keeps what
+it makes of the context and reads nothing. What every call shares goes in the factory it is registered with:
+`context -> new XxxImpl(shared, context)`.
 
 Register the implementation's constructor in its subject's class:
 

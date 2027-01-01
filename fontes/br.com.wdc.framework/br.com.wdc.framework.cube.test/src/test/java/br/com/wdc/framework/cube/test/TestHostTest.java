@@ -2,13 +2,18 @@ package br.com.wdc.framework.cube.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.locale.ClientLocale;
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.ChosenFile;
 import br.com.wdc.framework.cube.CubeApplication;
@@ -26,13 +31,13 @@ import br.com.wdc.framework.cube.test.TestHistory.Step;
 public class TestHostTest {
 
     static final class NotesScope extends Scope {
-        public final Prop<String> shown = prop();
+        public final Prop<String> shown = prop("shown");
     }
 
     static final class NoteScope extends Scope {
-        public final Prop<Long> id = prop();
-        public final Prop<String> text = prop();
-        public final Prop<String> error = prop();
+        public final Prop<Long> id = prop("id");
+        public final Prop<String> text = prop("text");
+        public final Prop<String> error = prop("error");
     }
 
     static final class NotesPresenter extends AbstractCubePresenter<NotesApp, NotesScope> {
@@ -148,13 +153,25 @@ public class TestHostTest {
     public void startedAtAnAddress_theApplicationIsThere_andTheHistoryHasThatEntry() {
         var app = new NotesApp();
 
-        app.host.startAt(noteAddress(3));
+        assertTrue(app.host.startAt(noteAddress(3)));
 
         assertEquals("note 3", app.note().scope.text.get());
         assertEquals(List.of(noteAddress(3)), app.host.history()
                 .entries());
         assertEquals("nothing was published but the start", List.of(), app.host.history()
                 .changes());
+    }
+
+    @Test
+    public void theClientsStorages_mayBeHandedToTheHost() {
+        var app = new NotesApp();
+        var session = new InMemoryClientStorage();
+        var persistent = new InMemoryClientStorage();
+
+        var host = new TestHost(app, UnaryOperator.identity(), session, persistent);
+
+        assertSame(session, host.sessionStore());
+        assertSame(persistent, host.persistentStore());
     }
 
     @Test
@@ -166,7 +183,7 @@ public class TestHostTest {
                 .flip();
         new NoteKeys(app).withNoteId(2L)
                 .flip();
-        app.host.back();
+        assertTrue(app.host.back());
 
         assertEquals("note 1", app.note().scope.text.get());
         assertEquals(noteAddress(1), app.host.history()
@@ -232,6 +249,48 @@ public class TestHostTest {
     }
 
     @Test
+    public void aCallTheTestRanAlready_isNotRunAgain_byRunAllHeld() throws InterruptedException {
+        var app = new NotesApp();
+        app.host.startAt("notes");
+        app.host.hold();
+        var ran = new int[2];
+        app.host.startOffTurn(() -> ran[0]++);
+        app.host.startOffTurn(() -> ran[1]++);
+
+        app.host.runHeldOffTurn(1);
+        app.host.runAllHeld();
+
+        assertEquals("the first ran once", 1, ran[0]);
+        assertEquals("the second ran once", 1, ran[1]);
+    }
+
+    @Test
+    public void aHeldCallThatFails_failsTheTest() {
+        var app = new NotesApp();
+        app.host.startAt("notes");
+        app.host.hold();
+        app.host.startOffTurn(() -> {
+            throw new IllegalStateException("the call failed");
+        });
+
+        var thrown = assertThrows(IllegalStateException.class, () -> app.host.runAllHeld());
+        assertEquals("the call failed", thrown.getMessage());
+    }
+
+    @Test
+    public void theClocksZone_isTheClients() {
+        var app = new NotesApp();
+        app.host.startAt("notes");
+
+        app.setClientLocale(new ClientLocale("ja-JP", "Asia/Tokyo"));
+
+        assertEquals("the instant stays fixed", TestHost.NOW, app.clock()
+                .instant());
+        assertEquals(ZoneId.of("Asia/Tokyo"), app.clock()
+                .getZone());
+    }
+
+    @Test
     public void aDialogNotOnScreen_isAFailureOfTheTest() {
         var app = new NotesApp();
         app.host.startAt("notes");
@@ -249,7 +308,7 @@ public class TestHostTest {
         assertEquals("hello", app.note().scope.text.get());
         assertEquals(TestHost.NOW, app.clock()
                 .instant());
-        assertEquals(ZoneOffset.UTC, app.clock()
+        assertEquals("the client's zone", ZoneId.of("UTC"), app.clock()
                 .getZone());
         assertEquals(TestHost.LOCALE, app.clientLocale());
     }

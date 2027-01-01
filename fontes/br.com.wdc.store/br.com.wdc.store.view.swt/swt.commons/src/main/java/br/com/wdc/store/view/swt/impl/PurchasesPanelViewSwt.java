@@ -2,10 +2,8 @@ package br.com.wdc.store.view.swt.impl;
 
 import static br.com.wdc.store.view.swt.util.GridDataUtils.*;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
@@ -43,7 +41,6 @@ public class PurchasesPanelViewSwt extends AbstractViewSwt {
     private static final int ITEM_HEIGHT = 50;
     private static final int LIST_SPACING = 8;
 
-    private final SimpleDateFormat dateFormat = I18n.dateFormat();
 
     private boolean notRendered = true;
     private Composite listPanel;
@@ -153,15 +150,15 @@ public class PurchasesPanelViewSwt extends AbstractViewSwt {
                     int arrowSize = 28;
                     if (ev.x < arrowSize + 4) {
                         var st = PurchasesPanelViewSwt.this.scopeSupplier != null ? PurchasesPanelViewSwt.this.scopeSupplier.get() : null;
-                        int page = st != null ? st.page.get() : 0;
-                        if (page > 0) {
+                        int page = st != null ? st.page.get() : 1; // counted from 1
+                        if (page > 1) {
                             safeAction("prevPage", () -> { if (PurchasesPanelViewSwt.this.onPageChange != null) PurchasesPanelViewSwt.this.onPageChange.accept(page - 1); });
                         }
                     } else if (ev.x > area.width - arrowSize - 4) {
                         int totalPages = getTotalPages();
                         var st2 = PurchasesPanelViewSwt.this.scopeSupplier != null ? PurchasesPanelViewSwt.this.scopeSupplier.get() : null;
-                        int page = st2 != null ? st2.page.get() : 0;
-                        if (page < totalPages - 1) {
+                        int page = st2 != null ? st2.page.get() : 1;
+                        if (page < totalPages) {
                             safeAction("nextPage", () -> { if (PurchasesPanelViewSwt.this.onPageChange != null) PurchasesPanelViewSwt.this.onPageChange.accept(page + 1); });
                         }
                     }
@@ -235,7 +232,7 @@ public class PurchasesPanelViewSwt extends AbstractViewSwt {
 
             // Pre-measure right-side elements so we can compute available widths
             // before drawing anything on the left.
-            String dateStr = dateFormat.format(new Date(purchase.date));
+            String dateStr = I18n.date(purchase.date);
             gc.setFont(Theme.FONT_BODY);
             Point dateSz = gc.textExtent(dateStr);
 
@@ -323,7 +320,7 @@ public class PurchasesPanelViewSwt extends AbstractViewSwt {
         gc.setForeground(Theme.FG_TEXT_DARK);
         int totalPages = getTotalPages();
         var st = this.scopeSupplier != null ? this.scopeSupplier.get() : null;
-        String pageStr = totalPages > 0 && st != null ? (st.page.get() + 1) + " / " + totalPages : "";
+        String pageStr = totalPages > 0 && st != null ? st.page.get() + " / " + totalPages : "";
         var textExtent = gc.textExtent(pageStr);
         int tx = cx + (centerW - textExtent.x) / 2;
         int ty = cy + (centerH - textExtent.y) / 2;

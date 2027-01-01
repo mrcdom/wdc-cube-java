@@ -84,6 +84,30 @@ public class ClientProtocolTest {
     }
 
     @Test
+    public void aPageBackOnScreenChecksItsConnectionWithAKeepAlive() {
+        var harness = started();
+        int before = harness.socket.sent.size();
+        harness.page.becomeVisible();
+        harness.page.advance(100); // the keep-alive goes a moment later, as any keep-alive asked at once
+
+        assertEquals(before + 1, harness.socket.sent.size());
+        var keepAlive = JsonParser.parseObject(harness.socket.sent.get(before));
+        assertEquals(List.of(ClientHarness.KEEP_ALIVE), keepAlive.get("event"));
+    }
+
+    @Test
+    public void aPageBackOnScreenWhileDownSendsNothing() {
+        var harness = started();
+        var socket = harness.socket;
+        harness.closeSocket(1006);
+        int before = socket.sent.size();
+        harness.page.becomeVisible();
+        harness.page.advance(100);
+
+        assertEquals(before, socket.sent.size());
+    }
+
+    @Test
     public void theFirstAddressReplacesTheEntryLaterOnesAddOneAndTheSameAddsNone() {
         var harness = started();
         harness.receive(Map.of("requestId", 0, "uri", "a?sign=1"));

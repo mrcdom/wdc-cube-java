@@ -2,7 +2,6 @@ package br.com.wdc.framework.api.server;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertSame;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -21,8 +20,8 @@ import br.com.wdc.framework.domain.transaction.TransactionContext;
 import br.com.wdc.framework.domain.transaction.TransactionService;
 
 /**
- * An implementation registered by its factory is made for each call, from the call's context, and what it is decides
- * whether a write runs in a transaction, as for one registered by an instance.
+ * An implementation registered by its factory is made for each call, from the call's context, before any transaction;
+ * a write runs in one unless it was registered as keeping its own.
  */
 public class ApiCallTest {
 
@@ -60,7 +59,22 @@ public class ApiCallTest {
         }
     }
 
-    private static final class OwnCreate implements ApiCall<ItemCreate, Long>, ApiImpl.OwnTransactions {
+    /** A write that tells how many transactions were open when it was made. */
+    private final class Create implements ApiCall<ItemCreate, Long> {
+
+        private final long openWhenMade;
+
+        Create(ApiContext context) {
+            this.openWhenMade = transactions.get();
+        }
+
+        @Override
+        public Long run(ItemCreate action) {
+            return this.openWhenMade;
+        }
+    }
+
+    private static final class OwnCreate implements ApiCall<ItemCreate, Long> {
 
         OwnCreate(ApiContext context) {
             // nothing of the call to keep
@@ -72,16 +86,16 @@ public class ApiCallTest {
         }
     }
 
-    private ApiRegistry registry(Function<ApiContext, ? extends ApiCall<ItemCreate, Long>> create) {
+    private ApiRegistry registry() {
         return new ApiRegistry(() -> counting, token -> user())
                 .register(ItemQuery.CONTRACT, Query::new)
-                .register(ItemCreate.CONTRACT, create)
+                .register(ItemCreate.CONTRACT, Create::new)
                 .requireExactly(List.of(ItemQuery.CONTRACT, ItemCreate.CONTRACT));
     }
 
     @Test
     public void eachCall_makesItsOwnImplementation_fromItsContext() {
-        var invoker = registry(context -> action -> 1L).invoker();
+        var invoker = registry().invoker();
 
         var first = invoker.invoke(ItemQuery.CONTRACT, new ItemQuery()
                 .withItemId(3L), user(), null);
@@ -96,39 +110,24 @@ public class ApiCallTest {
     }
 
     @Test
-    public void aWrite_runsInATransaction() {
-        var answer = registry(context -> action -> 1L).invoker()
+    public void aWrite_runsInATransaction_openedAfterItsImplementationIsMade() {
+        var answer = registry().invoker()
                 .invoke(ItemCreate.CONTRACT, new ItemCreate(), user(), null);
 
-        assertEquals(1L, answer.body());
+        assertEquals("made before the transaction opened", 0L, answer.body());
         assertEquals(1, transactions.get());
     }
 
     @Test
-    public void aWriteThatKeepsItsOwnTransactions_isKnownByWhatTheFactoryMade() {
-        var answer = registry(OwnCreate::new).invoker()
+    public void aWriteThatKeepsItsOwnTransactions_isSaidAtItsRegistration() {
+        var answer = new ApiRegistry(() -> counting, token -> user())
+                .register(ItemQuery.CONTRACT, Query::new)
+                .registerOwnTransactions(ItemCreate.CONTRACT, OwnCreate::new)
+                .requireExactly(List.of(ItemQuery.CONTRACT, ItemCreate.CONTRACT))
+                .invoker()
                 .invoke(ItemCreate.CONTRACT, new ItemCreate(), user(), null);
 
         assertEquals(7L, answer.body());
-        assertEquals(0, transactions.get());
-    }
-
-    @Test
-    public void anInstanceThatKeepsItsOwnTransactions_isStillKnownAsOne() {
-        final class Shared implements ApiImpl<ItemCreate, Long>, ApiImpl.OwnTransactions {
-            @Override
-            public Long run(ItemCreate action, ApiContext context) {
-                return 9L;
-            }
-        }
-        var shared = new Shared();
-        var invoker = new ApiRegistry(() -> counting, token -> user())
-                .register(ItemCreate.CONTRACT, shared)
-                .requireExactly(List.of(ItemCreate.CONTRACT))
-                .invoker();
-
-        assertSame(9L, invoker.invoke(ItemCreate.CONTRACT, new ItemCreate(), user(), null)
-                .body());
         assertEquals(0, transactions.get());
     }
 

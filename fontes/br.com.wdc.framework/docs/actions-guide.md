@@ -251,8 +251,8 @@ Each parameter is a typed field of the contract:
 `ParamType` gives the type of a parameter: `STRING`, `LONG`, `INT`, `DOUBLE`, `BOOLEAN`, or `enumOf(Values.values(), Values::valueOf)`. `sortOf(Fields.values())` is a term of a list's order (`SortTerm`, [ADR 0125](../../../docs/adr/0125-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md)): `NAME` or `NAME:desc`, by the enum's names; a list of them is `sortList`, which refuses a field the enum lacks, another direction or more than `max` terms. A list takes a count, `upTo(n)`. A number may take bounds, `atLeast(n)` and `atMost(n)`. They go in the OpenAPI document and a request out of range is refused ([ADR 0065](../../../docs/adr/0065-the-api-refuses-what-it-documents-and-keeps-its-secret-in-a-file-of-its-own.md)):
 
 ```java
-private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 0; 0 when absent")
-        .atLeast(0);
+private final ActionParam<Integer> page = query("page", ParamType.INT, "The page, from 1; 1 when absent")
+        .atLeast(1);
 private final ActionParam<List<Long>> productId = queryList("productId", ParamType.LONG,
         "The products, once each: ?productId=1&productId=2");
 ```
@@ -406,18 +406,15 @@ Each action has one implementation in the server-only module (`br.com.wdc.store.
 ```java
 public final class ProductPriceUpdateImpl implements ApiCall<ProductPriceUpdate, ProductItem> {
 
-    private final ApiContext context;
-
     private final ProductRepository products;
 
     public ProductPriceUpdateImpl(ApiContext context) {
-        this.context = context;
+        context.requireRole(ProductPriceUpdate.ROLES);   // who may: before the transaction opens
         this.products = ProductRepository.BEAN.get();
     }
 
     @Override
     public ProductItem run(ProductPriceUpdate action) {
-        this.context.requireRole(ProductPriceUpdate.ROLES);
         if (!isValid(action.price())) {
             throw new ApiException(ProductStructs.Error.INVALID_PRICE);
         }
@@ -436,7 +433,7 @@ public final class ProductPriceUpdateImpl implements ApiCall<ProductPriceUpdate,
 }
 ```
 
-The constructor runs before the call's transaction opens: it keeps what it makes of the context and reads nothing, and the reads are `run`'s. An implementation with nothing per call may be one instance for every call instead, an `ApiImpl<Action, Body>` whose `run(action, context)` takes the context too; the framework's session actions are.
+The constructor runs before the call's transaction opens: it keeps what it makes of the context and reads nothing, and the reads are `run`'s. What every call shares (a limit, a service) goes in the factory, which hands it to each one: the framework's sign-in is registered as `context -> new SignInImpl(addressLimit, context)`.
 
 ### The context
 
@@ -460,8 +457,8 @@ The language and the zone are the client's input. Use them for what the action s
 Authorization lives in the implementation, for its one use ([security-guide.md](security-guide.md#3-authorizing-your-actions)):
 
 - Take the user from the context, never from the request. A purchase is the session user's, whatever the request says.
-- Look up a row by its id **and** its owner, so another user's row is simply not found (`ReceiptQueryImpl` filters by `withUserId(context.requireUser().userId())`).
-- An action for some roles declares them on the action, `public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER")`, and its implementation starts with `context.requireRole(Xxx.ROLES)` ([ADR 0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md)). The check comes first, so a user who may not learns nothing about the data either. The contract lists `Api.Error.FORBIDDEN`.
+- Look up a row by its id **and** its owner, so another user's row is simply not found (`ReceiptQueryImpl` keeps `context.requireUser().userId()` in a field, made in its constructor, and filters by `withUserId(this.userId)`).
+- An action for some roles declares them on the action, `public static final Set<String> ROLES = Set.of("ADMIN", "MANAGER")`, and its implementation's constructor starts with `context.requireRole(Xxx.ROLES)` ([ADR 0050](../../../docs/adr/0050-an-action-for-some-roles-declares-and-checks-them.md)); one that acts for its user keeps `context.requireUser().userId()` in a field made there. The check comes first, before the call's transaction opens, so a refusal costs no transaction and a user who may not learns nothing about the data either ([ADR 0163](../../../docs/adr/0163-who-may-is-decided-before-the-transaction.md)). The contract lists `Api.Error.FORBIDDEN`.
 - A screen reads the same `ROLES` to offer only what the user may do (`subject.holdsAny(ProductPriceUpdate.ROLES)`). That decides nothing: the server checks again.
 
 ### Reaching the data
@@ -532,7 +529,7 @@ After it, the registry takes no more implementations.
 
 **Rules**
 
-- One `XxxImpl implements ApiCall<Xxx, Body>` per action, registered by its constructor (`XxxImpl::new`), made for each call: the call's state in final fields, `run(action)` answering the body alone (`null` for none). One with nothing per call may be an `ApiImpl`, registered by an instance.
+- One `XxxImpl implements ApiCall<Xxx, Body>` per action, registered by its constructor (`XxxImpl::new`), made for each call: the call's state in final fields, `run(action)` answering the body alone (`null` for none). What every call shares goes in the factory (`context -> new XxxImpl(shared, context)`).
 - The constructor keeps what it makes of the context and reads nothing: it runs before the transaction opens.
 - Decide who may do it in the implementation, from `context.user()`; check `ROLES` first.
 - Reach repositories through `BEAN`; never demarcate transactions.
@@ -593,11 +590,13 @@ The method says what the action guarantees. A `GET` reads, with no transaction o
 
 No transaction crosses the network. A write that takes several rows is one action: a purchase and all its lines are one `PurchaseCreate`.
 
-An implementation that must keep its own transactions implements `ApiImpl.OwnTransactions` as well. The invoker then opens none around it. The framework's sign-in actions do this: a sign-in refused for a wrong password still counts the failure and spends the nonce, which a transaction around it would take back.
+An implementation that must keep its own transactions is registered with `registerOwnTransactions`, and the invoker opens none around it. The framework's sign-in actions do this: a sign-in refused for a wrong password still counts the failure and spends the nonce, which a transaction around it would take back. The registration says it, because whether a write runs in a transaction is a fact of the action, known before its implementation is made.
 
 ```java
-public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnTransactions {
+registry.registerOwnTransactions(SignIn.CONTRACT, context -> new SignInImpl(addressLimit, context));
 ```
+
+Every implementation is made before any transaction opens: a constructor reads nothing, and one that refuses the call refuses it with no transaction open.
 
 **Rules**
 
@@ -605,7 +604,8 @@ public final class SignInImpl implements ApiImpl<SignIn, SignedIn>, ApiImpl.OwnT
 - Do not block a navigation on a slow call: use a `Delivery`.
 - Pick the method by what the action does: `GET` reads, the others write.
 - Make a write that takes several rows one action.
-- Use `ApiImpl.OwnTransactions` only when a failure must leave records behind.
+- Use `registerOwnTransactions` only when a failure must leave records behind.
+- Write each implementation as a class of its own, never a lambda.
 
 ## 7. A write sent again
 
@@ -714,7 +714,6 @@ public final class ProductImageUpdate
 `context.progress(action)` gives a `ProgressSink<P>`: `report(value)`, and `wanted()`, which turns `false` once the caller no longer wants the answer.
 
 ```java
-this.context.requireRole(ProductImageUpdate.ROLES);
 var progress = this.context.progress(action);
 progress.report(ProductImageUpdate.Step.CHECKING);
 if (!isValid(action.image())) {
@@ -743,9 +742,10 @@ Each report then reaches the presenter in a turn of its own, guarded like the de
 
 | | `LocalActionRunner` | `HttpActionRunner` |
 |---|---|---|
-| Reports | handed to the sink as the implementation gives them, in its thread | the last report, seen every 250 ms (`POLL_INTERVAL`; `pollingEvery(interval)` for another) |
+| Reports | handed to the sink as the implementation gives them, in its thread | the last report, seen 50 ms after the start, then every 250 ms (`POLL_INTERVAL`; `pollingEvery(interval)` for another) |
 | Reports between two looks | none lost | merged: only the newest is seen |
-| Stopping | `wanted()` is the sink's | sends `DELETE /tasks/<id>`, then throws `CancellationException` |
+| Stopping | `wanted()` is the sink's | sends `DELETE /tasks/<id>`, then throws `CancellationException`; it sends the `DELETE` too on any exit without the answer |
+| A sink nobody listens to (`listens()` false) | runs the action | asks for no task: the action answers when it is done |
 
 Over REST the runner asks for a **task**. The request carries `Prefer: respond-async` (RFC 7240), and the server answers at once:
 
@@ -797,8 +797,13 @@ Once done, the task answers what the request would have answered without the pre
 | Another owner, or a task no longer kept | `404 api.NOT_FOUND` |
 | A token that no longer holds | `401 api.SESSION_EXPIRED`, so the client renews and asks again |
 | Answer kept after it is done | 2 minutes (`ApiTasks.KEPT`) |
-| Tasks running at once per owner | 4 (`ApiTasks.RUNNING_PER_OWNER`); one more is `429` with `Retry-After: 1` |
+| Tasks per user | 4 kept, whatever client ids it gives (`ApiTasks.KEPT_PER_USER`): one running, or done with its answer not yet read and still kept (one past its 2 minutes counts for no one, swept or not); one more is `429` with `Retry-After: 1` |
+| A public action's task | its client's, whatever token follows it |
+| Tasks in all | 10,000 (`ApiTasks.MAX_TASKS`); when full, the tasks read or past their time are dropped first, and one more is `429` only when none is left |
+| Once closed | a new task is `503 api.UNAVAILABLE`; one running is no longer wanted, and the close waits for them up to 5 s |
 | `DELETE /tasks/<id>` | `204`; the implementation's `wanted()` turns `false`; a task already done is dropped |
+
+The runner follows the task where the `Location` header says, from where the tasks' route begins (a server under a context answers `/shop/api/tasks/<id>`, and the runner asks for `/tasks/<id>` through its transport, which holds the rest), or else under `/tasks/<id>`. A look refused with `429` or `503` is asked again after its `Retry-After` (at most 30 s), five times in a row at most.
 
 Tasks live in the memory of the instance that runs them. An API client stays on one instance, as for its kept answers, and a task does not survive its instance.
 
@@ -855,7 +860,7 @@ In the Store:
   ```
 
 - `OpenApiSpecTest` fails while the committed document differs from what the code describes. A change to the API shows there as a diff, accepted by generating the document again.
-- The backend serves the same document at `/openapi.json` (`JavalinApiRoutes.document`), and `work/frontend/openapi` shows it in Swagger UI.
+- The backend serves the same document at `/openapi.json` (`JavalinApiRoutes.document`), and `work/deployment/openapi` shows it in Swagger UI.
 
 **Rules**
 

@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.shell.teavm.views.home;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,7 +46,7 @@ public class PurchasesPanelView extends AbstractRemoteView {
     private HomeScope.PurchasesPanelScope adaptScope() {
         var state = new HomeScopeContract.PurchasesPanelState(scope().getValues());
         adaptedScope.purchases.set(purchases(state.purchases()));
-        adaptedScope.page.set(orZero(state.page()));
+        adaptedScope.page.set(state.page() != null ? state.page() : 1); // counted from 1
         adaptedScope.pageSize.set(orZero(state.pageSize()));
         adaptedScope.totalCount.set(orZero(state.totalCount()));
         return adaptedScope;
@@ -65,7 +66,7 @@ public class PurchasesPanelView extends AbstractRemoteView {
     private static PurchaseInfo purchaseInfo(PurchaseInfoContract wire) {
         var info = new PurchaseInfo();
         info.id = wire.id();
-        info.date = wire.date();
+        info.date = wire.date() != null ? LocalDate.parse(wire.date()) : null;
         info.total = wire.total();
         var items = wire.items();
         info.items = items != null ? items : List.of();

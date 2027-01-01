@@ -185,7 +185,7 @@ TeaVM compiles against the `presentation` JAR in `~/.m2`, not against the reacto
 
 ```mermaid
 graph TD
-    root["work/frontend/remote.shell.teavm/"]
+    root["work/deployment/remote.shell.teavm/"]
     index["index.html"]
     context["context.html"]
     css["css/app.css"]

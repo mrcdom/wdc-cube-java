@@ -39,7 +39,19 @@ public interface ProductRepository extends Repository<Product, ProductCriteria, 
         return found.isEmpty() ? null : found.get(0);
     }
 
-    byte[] fetchImage(Long productId);
+    /** The product's image, or {@code null} if it has none; {@link #fetchImage(Long, Integer)} with no size. */
+    default byte[] fetchImage(Long productId) {
+        return fetchImage(productId, null);
+    }
+
+    /**
+     * The product's image, or {@code null} if it has none; with {@code size}, scaled to that many pixels on its longer
+     * side (one already within it, or that is no image, as it is).
+     *
+     * @throws br.com.wdc.framework.domain.exception.NotFoundException when there is no such product
+     * @throws br.com.wdc.framework.domain.exception.InvalidRequestException when {@code size} is below 1
+     */
+    byte[] fetchImage(Long productId, Integer size);
 
     boolean updateImage(Long productId, byte[] image);
 

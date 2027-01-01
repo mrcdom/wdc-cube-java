@@ -31,12 +31,14 @@ public final class SessionApiImpls {
     public static ApiRegistry register(ApiRegistry registry, IntSupplier signInsPerMinute) {
         var addressLimit = new AddressRateLimit(signInsPerMinute, Clock.systemUTC());
         return registry
-                .register(SignInChallenge.CONTRACT, new SignInChallengeImpl(addressLimit))
-                .register(SignIn.CONTRACT, new SignInImpl(addressLimit))
-                .register(SessionResume.CONTRACT, new SessionResumeImpl(addressLimit))
-                .register(SessionRenew.CONTRACT, new SessionRenewImpl(addressLimit))
-                .register(SignOut.CONTRACT, new SignOutImpl())
-                .register(SessionQuery.CONTRACT, new SessionQueryImpl());
+                // a refused sign-in still counts the failure and spends the nonce: they keep their own transactions
+                .registerOwnTransactions(SignInChallenge.CONTRACT, context -> new SignInChallengeImpl(addressLimit,
+                        context))
+                .registerOwnTransactions(SignIn.CONTRACT, context -> new SignInImpl(addressLimit, context))
+                .registerOwnTransactions(SessionResume.CONTRACT, context -> new SessionResumeImpl(addressLimit, context))
+                .registerOwnTransactions(SessionRenew.CONTRACT, context -> new SessionRenewImpl(addressLimit, context))
+                .registerOwnTransactions(SignOut.CONTRACT, context -> new SignOutImpl())
+                .register(SessionQuery.CONTRACT, SessionQueryImpl::new);
     }
 
 }

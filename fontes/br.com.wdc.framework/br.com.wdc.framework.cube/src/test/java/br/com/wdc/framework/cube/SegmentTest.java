@@ -28,11 +28,11 @@ public class SegmentTest {
     static class PageScope extends Scope {
 
         static class PanelScope extends Scope {
-            final Prop<Integer> page = prop(0);
+            final Prop<Integer> page = prop("page", 0);
             final EventOf<Integer> onPageChange = eventOf(2, FormParam.asInt("p.page"));
         }
 
-        final Prop<PanelScope> panel = prop();
+        final Prop<PanelScope> panel = prop("panel");
     }
 
     static class PagePresenter extends AbstractCubePresenter<GuardedActionTest.RecordingApp, PageScope> {
@@ -86,17 +86,17 @@ public class SegmentTest {
     }
 
     static class ListScope extends Scope {
-        final Prop<PageScope.PanelScope> first = prop(new PageScope.PanelScope());
-        final ScopesProp<PageScope.PanelScope> rows = scopes();
-        final Prop<List<PageScope.PanelScope>> plain = prop(List.of());
+        final Prop<PageScope.PanelScope> first = prop("first", new PageScope.PanelScope());
+        final ScopesProp<PageScope.PanelScope> rows = scopes("rows");
+        final Prop<List<PageScope.PanelScope>> plain = prop("plain", List.of());
     }
 
     static class MadeWithScopes extends Scope {
-        final Prop<List<PageScope.PanelScope>> plain = prop(List.of(new PageScope.PanelScope()));
+        final Prop<List<PageScope.PanelScope>> plain = prop("plain", List.of(new PageScope.PanelScope()));
     }
 
     @Test
-    public void aPlainProp_refusesAListOfScopes_byTheFieldsName_whenSetAndWhenMade() {
+    public void aPlainProp_refusesAListOfScopes_namingIt_whenSetAndWhenMade() {
         var scope = new ListScope();
 
         var refused = assertThrows(IllegalArgumentException.class,

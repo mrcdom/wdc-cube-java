@@ -149,8 +149,8 @@ Each presenter has its `Scope` in **its own file**, next to it (`XxxScope.java`)
 public class ProductScope extends Scope {
     public static final String CLASS_ID = "48b693f67410";
 
-    public final Prop<ProductInfo> product = prop();
-    public final ErrorProp<Message> error = errorProp();
+    public final Prop<ProductInfo> product = prop("product");
+    public final ErrorProp<Message> error = errorProp("error");
 }
 
 // ProductPresenter is made with it
@@ -251,8 +251,8 @@ try {
 | `Subject` | `open/login/structs/` | id, nickName |
 | `ProductInfo` | `restricted/products/structs/` | id, image, name, description, price |
 | `CartItem` | `restricted/cart/structs/` | id, image, name, price, quantity |
-| `PurchaseInfo` | `restricted/home/structs/` | id, date, total, items (names) |
-| `ReceiptForm` | `restricted/receipt/structs/` | date, total, items |
+| `PurchaseInfo` | `restricted/home/structs/` | id, date (the day, in the client's time zone), total, items (names) |
+| `ReceiptForm` | `restricted/receipt/structs/` | date (the day, in the client's time zone), total, items |
 | `ReceiptItem` | `restricted/receipt/structs/` | id, description, value, quantity |
 
 ### Constants

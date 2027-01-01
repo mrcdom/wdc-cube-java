@@ -22,6 +22,6 @@ public final class MarkedField<T, M> extends FieldProp<T> {
 
     MarkedField(Scope owner, int code, FormParam<T> param, T initial, boolean live) {
         super(owner, code, param, initial, live);
-        this.error = new Prop<>(owner, null, false);
+        this.error = new Prop<>(owner, param.name() + "Error", null, false);
     }
 }

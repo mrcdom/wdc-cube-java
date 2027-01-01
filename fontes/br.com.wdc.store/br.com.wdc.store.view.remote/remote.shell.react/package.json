@@ -8,7 +8,7 @@
     "directory": "fontes/br.com.wdc.store/br.com.wdc.store.view.remote/remote.shell.react"
   },
   "scripts": {
-    "clean": "rm -rf ../../../../work/frontend/remote.shell.react",
+    "clean": "rm -rf ../../../../work/deployment/remote.shell.react",
     "watch": "vite build --watch",
     "build": "vite build",
     "build:clean": "pnpm run clean && vite build",
