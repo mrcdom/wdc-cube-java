@@ -1,5 +1,9 @@
 package br.com.wdc.framework.cube;
 
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongConsumer;
+import java.util.function.LongFunction;
+
 import br.com.wdc.framework.commons.concurrent.ProgressSink;
 import br.com.wdc.framework.commons.function.ThrowingConsumer;
 import br.com.wdc.framework.commons.function.ThrowingSupplier;
@@ -16,9 +20,10 @@ import br.com.wdc.framework.commons.function.ThrowingSupplier;
  * </p>
  * <ul>
  * <li>a start inside a navigation runs once the navigation is accepted ({@link CubeApplication#afterCommit}): a
- * navigation that fails starts nothing;</li>
+ * navigation that fails starts nothing, and leaves a load on its way before it as it was: its answer is still wanted;</li>
  * <li>a later start, or {@link #cancel}, makes the earlier answers stale: only the last start's answer is applied (the
- * page asked last, not the one that came last);</li>
+ * page asked last, not the one that came last); inside a navigation, once it is accepted, and of several starts there
+ * only the last one runs its call;</li>
  * <li>once the presenter is released, no answer is applied.</li>
  * </ul>
  * <p>
@@ -47,7 +52,12 @@ public final class Delivery<T> {
     /** What gets the call's reports ({@link #reporting}); {@code null} for a delivery that reports nothing. */
     private ThrowingConsumer<Object> progressed;
 
-    /** The token of the last start: a counter that only goes up, never brought back by a failed navigation. */
+    /**
+     * The token of the last start or cancel asked: a counter that only goes up, never brought back by a failed
+     * navigation, so the token of a start it undid is not given again.
+     */
+    private final AtomicLong asked = new AtomicLong();
+    /** The token of the last start or cancel that took effect: at once, or when its navigation was accepted. */
     private long lastStart;
     /** The token of the last start whose answer came: its reports are no longer applied. */
     private long lastAnswered;
@@ -78,24 +88,45 @@ public final class Delivery<T> {
         return new Reporting<>(this);
     }
 
-    /** Starts the call; the answer of any earlier start is no longer applied. */
+    /**
+     * Starts the call; the answer of any earlier start is no longer applied. Inside a navigation, both once it is
+     * accepted.
+     */
     public void start(ThrowingSupplier<T> call) {
-        long token;
-        synchronized (this) {
-            token = ++this.lastStart;
-        }
-        this.run(token, call);
+        this.startWith(token -> call);
     }
 
-    private void run(long token, ThrowingSupplier<T> call) {
+    private void startWith(LongFunction<ThrowingSupplier<T>> callOf) {
         var counted = !this.complementary;
-        owner.app.afterCommit(() -> owner.app.deliver(call, (value, failure) -> this.answer(token, value, failure),
-                counted));
+        this.onceAccepted(token -> owner.app.deliver(callOf.apply(token),
+                (value, failure) -> this.answer(token, value, failure), counted));
     }
 
-    /** No answer of the starts so far is applied. */
-    public synchronized void cancel() {
-        this.lastStart++;
+    /**
+     * No answer of the starts so far is applied. Inside a navigation, once it is accepted: one that fails gives up no
+     * load.
+     */
+    public void cancel() {
+        this.onceAccepted(token -> {
+            // making the earlier starts stale is all it does
+        });
+    }
+
+    /**
+     * Makes the earlier starts stale and runs {@code effect} with the token they give way to: at once, or when the
+     * navigation in progress is accepted, unless another start or cancel was asked after this one by then.
+     */
+    private void onceAccepted(LongConsumer effect) {
+        long token = this.asked.incrementAndGet();
+        owner.app.afterCommit(() -> {
+            synchronized (this) {
+                if (token != this.asked.get()) {
+                    return;
+                }
+                this.lastStart = token;
+            }
+            effect.accept(token);
+        });
     }
 
     /** Called in a turn of the actions. */
@@ -149,12 +180,10 @@ public final class Delivery<T> {
 
         /** Starts the call, which reports through the {@link Progress} it gets; earlier starts are no longer wanted. */
         public void start(Call<T, P> call) {
-            long token;
-            synchronized (this.delivery) {
-                token = ++this.delivery.lastStart;
-            }
-            var progress = new Progress<P>(this.delivery, token);
-            this.delivery.run(token, () -> call.call(progress));
+            this.delivery.startWith(token -> {
+                var progress = new Progress<P>(this.delivery, token);
+                return () -> call.call(progress);
+            });
         }
 
         /** As {@link Delivery#cancel()}: no answer and no report of the starts so far is applied. */

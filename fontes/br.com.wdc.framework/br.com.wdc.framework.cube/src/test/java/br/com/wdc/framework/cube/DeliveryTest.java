@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.junit.Test;
 
@@ -17,6 +19,14 @@ public class DeliveryTest {
     static class HeldApp extends GuardedActionTest.RecordingApp {
         final List<Runnable> held = new ArrayList<>();
         int settled;
+
+        HeldApp() {
+            this(CubePlaceTest.Tree.ALL);
+        }
+
+        HeldApp(List<CubePlace> places) {
+            super(places);
+        }
 
         @Override
         protected void startOffTurn(Runnable call) {
@@ -104,6 +114,125 @@ public class DeliveryTest {
         p.page.cancel();
         app.held.get(0).run();
         assertEquals(List.of(), p.shown);
+        assertEquals(0, app.deliveriesPending());
+    }
+
+    // :: Inside a navigation
+
+    /** What the page does when a navigation reaches it, and whether that navigation then fails. */
+    static final class TravelingApp extends HeldApp {
+        Consumer<PagePresenter> onApply = page -> { };
+        boolean fails;
+
+        TravelingApp() {
+            super(List.of(PAGE));
+        }
+
+        PagePresenter page() {
+            return (PagePresenter) this.presenterMap.get(PAGE.getId());
+        }
+
+        void go(Consumer<PagePresenter> onApply) {
+            this.onApply = onApply;
+            this.fails = false;
+            assertTrue(this.flip(PAGE, new CubeIntent()));
+        }
+
+        void failToGo(Consumer<PagePresenter> onApply) {
+            this.onApply = onApply;
+            this.fails = true;
+            assertThrows(IllegalStateException.class, () -> this.flip(PAGE, new CubeIntent()));
+        }
+    }
+
+    static final class TraveledPage extends PagePresenter {
+
+        TraveledPage(TravelingApp app) {
+            super(app);
+        }
+
+        @Override
+        public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
+            var traveling = (TravelingApp) this.app;
+            traveling.onApply.accept(this);
+            if (traveling.fails) {
+                throw new IllegalStateException("the navigation failed");
+            }
+            return true;
+        }
+    }
+
+    static final CubePlace PAGE = CubePlace.root("delivery-page", TraveledPage::new);
+
+    private static TravelingApp appWithALoadOnItsWay() {
+        var app = new TravelingApp();
+        app.go(page -> { });
+        app.page().ask("page 2");
+        return app;
+    }
+
+    @Test
+    public void aFailedNavigationThatStartsTheSameDelivery_leavesTheLoadOnItsWay() {
+        var app = appWithALoadOnItsWay();
+
+        app.failToGo(page -> page.page.start(() -> "page 3"));
+        assertEquals("the failed navigation started nothing", 1, app.held.size());
+        app.held.get(0).run();
+
+        assertEquals(List.of("page 2"), app.page().shown);
+        assertEquals(0, app.deliveriesPending());
+    }
+
+    @Test
+    public void aFailedNavigationThatCancelsTheDelivery_leavesTheLoadOnItsWay() {
+        var app = appWithALoadOnItsWay();
+
+        app.failToGo(page -> page.page.cancel());
+        app.held.get(0).run();
+
+        assertEquals(List.of("page 2"), app.page().shown);
+    }
+
+    @Test
+    public void anAcceptedNavigationThatStartsTheSameDelivery_makesTheLoadOnItsWayStale() {
+        var app = appWithALoadOnItsWay();
+
+        app.failToGo(page -> page.page.start(() -> "page 3"));
+        app.go(page -> page.page.start(() -> "page 4"));
+        app.held.get(0).run();
+        assertEquals(List.of(), app.page().shown);
+        app.held.get(1).run();
+
+        assertEquals(List.of("page 4"), app.page().shown);
+    }
+
+    @Test
+    public void anAcceptedNavigationThatCancelsTheDelivery_makesTheLoadOnItsWayStale() {
+        var app = appWithALoadOnItsWay();
+
+        app.go(page -> page.page.cancel());
+        app.held.get(0).run();
+
+        assertEquals(List.of(), app.page().shown);
+    }
+
+    @Test
+    public void ofSeveralStartsInOneNavigation_onlyTheLastRuns_andNoneWhenACancelFollows() {
+        var app = new TravelingApp();
+
+        app.go(page -> {
+            page.page.start(() -> "page 1");
+            page.page.start(() -> "page 2");
+        });
+        assertEquals("one call, for the page asked last", 1, app.held.size());
+        app.held.get(0).run();
+        assertEquals(List.of("page 2"), app.page().shown);
+
+        app.go(page -> {
+            page.page.start(() -> "page 3");
+            page.page.cancel();
+        });
+        assertEquals("given up before it started", 1, app.held.size());
         assertEquals(0, app.deliveriesPending());
     }
 

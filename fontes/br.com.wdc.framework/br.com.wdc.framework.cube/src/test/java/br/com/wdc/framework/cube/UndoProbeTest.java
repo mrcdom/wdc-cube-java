@@ -42,11 +42,18 @@ public class UndoProbeTest {
         boolean privateField;
         boolean inPlace;
         boolean swapsCallback;
+        boolean loads;
+        boolean makesAChild;
         int navigations;
 
         @Override
         public void updateHistory() {
             // NOOP
+        }
+
+        @Override
+        protected void startOffTurn(Runnable call) {
+            call.run();
         }
 
         @Override
@@ -74,10 +81,19 @@ public class UndoProbeTest {
         }
     }
 
+    static final class PartPresenter extends ChildPresenter<App, PagePresenter, EmptyScope> {
+
+        PartPresenter(PagePresenter owner) {
+            super(owner, new EmptyScope());
+        }
+    }
+
     static final class PagePresenter extends AbstractCubePresenter<App, PageScope> {
 
         private ScopeSlot ownerSlot;
         private String lastShown = "";
+        private final Delivery<String> load = delivery(text -> { });
+        private final Prop<PartPresenter> part = state("part");
         /** What runs when the page is shown: another lambda of the same class for page b. */
         private Runnable onShow = this::showA;
 
@@ -100,6 +116,12 @@ public class UndoProbeTest {
             }
             if (app.inPlace) {
                 this.scope.holder.get().text = page;
+            }
+            if (app.loads) {
+                this.load.start(() -> page);
+            }
+            if (app.makesAChild) {
+                this.part.set(new PartPresenter(this));
             }
             this.ownerSlot.setScope(this.scope);
             return true;
@@ -196,6 +218,22 @@ public class UndoProbeTest {
                         .contains(".onShow: lambda "));
         page(app).onShow.run();
         assertEquals("b", page(app).lastShown);
+    }
+
+    @Test
+    public void aReusedPresenterThatLoads_orMakesItsFirstChild_showsNoDifference() {
+        var app = new App();
+        go(app, "a");
+        var probe = UndoProbe.install(app);
+
+        app.loads = true;
+        go(app, "b");
+        app.makesAChild = true;
+        go(app, "c");
+
+        assertEquals(List.of(), probe.differences());
+        assertEquals("the real navigation made it", 1, page(app).children()
+                .size());
     }
 
     @Test

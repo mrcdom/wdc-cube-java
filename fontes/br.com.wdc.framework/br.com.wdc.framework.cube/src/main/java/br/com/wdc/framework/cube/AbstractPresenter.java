@@ -160,8 +160,8 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
     // :: Children
 
     /**
-     * The children alive ({@link ChildPresenter}), in the order they were made: made with the first child, so a
-     * presenter with none pays for no list, no lock and no copy. Read and changed holding the presenter's lock.
+     * The children alive ({@link ChildPresenter}), in the order they were made: made with the first child and let
+     * go with the last, so a presenter with none pays for no list, no lock and no copy. Read and changed holding the presenter's lock.
      */
     private volatile List<ChildPresenter<?, ?, ?>> children;
 
@@ -186,7 +186,7 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
             return List.of();
         }
         synchronized (this) {
-            return List.copyOf(this.children);
+            return this.children == null ? List.of() : List.copyOf(this.children);
         }
     }
 
@@ -240,6 +240,10 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         synchronized (this) {
             if (this.children != null) {
                 this.children.remove(child);
+                if (this.children.isEmpty()) {
+                    // as before the first one: a failed navigation that made it leaves nothing behind
+                    this.children = null;
+                }
             }
         }
     }

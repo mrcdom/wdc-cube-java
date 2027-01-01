@@ -44,12 +44,12 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0036](0036-the-row-cap-holds-for-collections.md) | What a projection may ask is the repository's to say | Accepted |
 | [0037](0037-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amended by 0039 |
 | [0038](0038-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted; amended by 0055 |
-| [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) | What a failed navigation cannot undo waits for its commit | Accepted |
+| [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) | What a failed navigation cannot undo waits for its commit | Accepted; amended by 0168 |
 | [0040](0040-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends 0023; amended by 0056, 0058 |
 | [0041](0041-presenters-reach-the-server-through-actions.md) | Presenters reach the server through actions | Accepted; supersedes 0006, 0010, 0031, 0033; amends 0007, 0032, 0035; partly superseded by 0060 |
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028; amended by 0100 |
 | [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
-| [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted; amended by 0053, 0104 |
+| [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted; amended by 0053, 0104, 0168 |
 | [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004; amended by 0080 |
 | [0046](0046-the-client-side-holds-no-server-code.md) | The client side holds no server code, and the build says so | Accepted; amends 0024 |
 | [0047](0047-the-error-a-scope-shows-is-one-prop.md) | The error a scope shows is one prop: its code and its message together | Accepted |
@@ -119,7 +119,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0111](0111-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted |
 | [0112](0112-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) | A mapping reads a day and a wall-clock time as they are | Accepted |
 | [0113](0113-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
-| [0114](0114-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted |
+| [0114](0114-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted; amended by 0168 |
 | [0115](0115-an-addresss-parameters-come-in-the-order-of-the-path.md) | An address's parameters come in the order of the path | Accepted |
 | [0116](0116-a-long-action-reports-how-far-it-got-to-its-caller.md) | A long action reports how far it got to its caller | Accepted |
 | [0117](0117-a-catalog-of-any-size-compiles-and-a-large-application-splits-it-into-modules.md) | A catalog of any size compiles, and a large application splits it into module catalogs | Accepted |
@@ -173,5 +173,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0165](0165-the-configuration-is-versioned-and-the-secrets-are-local.md) | The configuration is versioned, and the secrets are local | Accepted |
 | [0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md) | CORS is the framework's, and an origin is compared by its parts | Accepted |
 | [0167](0167-what-a-presenter-keeps-for-itself-is-its-own-state.md) | What a presenter keeps for itself is its own state, not its scope's | Accepted |
+| [0168](0168-a-failed-navigation-leaves-a-load-on-its-way.md) | A failed navigation leaves a load on its way, and the probe's trial leaves nothing | Accepted; amends 0039, 0044, 0114 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

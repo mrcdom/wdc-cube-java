@@ -1,7 +1,7 @@
 # 0039. What a failed navigation cannot undo waits for its commit
 
 - **Date:** 2026-12-04
-- **Status:** Accepted; amends [0037](0037-a-failed-navigation-is-undone-not-walked-back.md), and replaces the plain monitor of [0021](0021-actions-run-one-at-a-time.md)
+- **Status:** Accepted; amends [0037](0037-a-failed-navigation-is-undone-not-walked-back.md), and replaces the plain monitor of [0021](0021-actions-run-one-at-a-time.md); amended by [0168](0168-a-failed-navigation-leaves-a-load-on-its-way.md) (a probe's trial publishes nothing)
 
 ## Context
 

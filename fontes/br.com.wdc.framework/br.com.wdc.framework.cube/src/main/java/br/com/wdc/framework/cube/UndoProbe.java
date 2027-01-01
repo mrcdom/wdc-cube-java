@@ -39,7 +39,8 @@ import java.util.function.Supplier;
  *
  * <p>
  * Each navigation runs twice, the trial included: what it does outside the props (a call to a server, a fault armed to
- * fire once) happens twice. Use it with services that allow it. Not for production: it reads private fields by
+ * fire once) happens twice. The trial publishes no address, and leaves what the next one does to the history
+ * ({@link CubeApplication#replaceHistoryEntry}) to the navigation that follows it. Use it with services that allow it. Not for production: it reads private fields by
  * reflection.
  * </p>
  */
@@ -103,6 +104,7 @@ public final class UndoProbe implements CubeApplication.NavigationProbe {
     public void beforeNavigation(CubeApplication app, CubePlace target, CubeIntent intent) {
         var ids = new IdentityHashMap<Object, Integer>();
         var before = picture(ids);
+        var historyReplace = app.historyReplace;
         var trial = app.newNavigation();
         trial.trial = true;
         try {
@@ -111,6 +113,9 @@ public final class UndoProbe implements CubeApplication.NavigationProbe {
             // undone as a failure would be
         } catch (RuntimeException | Error failed) {
             // the navigation fails by itself: undone as well, and the real one will say why
+        } finally {
+            // the mark is for the address the real one publishes, without what the trial asked
+            app.historyReplace = historyReplace;
         }
         this.probed++;
         var after = picture(ids);

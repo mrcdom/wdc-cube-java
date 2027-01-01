@@ -24,6 +24,7 @@ import br.com.wdc.framework.cube.Delivery;
 import br.com.wdc.framework.cube.Dialogs;
 import br.com.wdc.framework.cube.Prop;
 import br.com.wdc.framework.cube.Scope;
+import br.com.wdc.framework.cube.UndoProbe;
 import br.com.wdc.framework.cube.test.TestHistory.Change;
 import br.com.wdc.framework.cube.test.TestHistory.Step;
 
@@ -255,6 +256,40 @@ public class TestHostTest {
                 .currentIndex());
         assertEquals(List.of("notes", noteAddress(1), noteAddress(2)), app.host.history()
                 .entries());
+    }
+
+    @Test
+    public void theHistoryUnderAnUndoProbe_isTheSameAsWithoutIt() {
+        assertEquals(travel(new NotesApp()), travel(probed(new NotesApp())));
+    }
+
+    private static NotesApp probed(NotesApp app) {
+        UndoProbe.install(app);
+        return app;
+    }
+
+    /** Opens notes, goes back, and deletes one from a dialog: what each publication did, then the entries. */
+    private static List<Object> travel(NotesApp app) {
+        app.host.startAt("notes");
+        for (long id = 1; id <= 3; id++) {
+            new NoteKeys(app).withNoteId(id)
+                    .flip();
+        }
+        app.host.back();
+        app.note().onDeleteEveryNoteEntry();
+        TestDialogs.answer(app.dialogs, true);
+        new NoteKeys(app).withNoteId(4L)
+                .flip();
+        app.note().onDelete();
+        TestDialogs.answer(app.dialogs, true);
+        new NoteKeys(app).withNoteId(5L)
+                .flip();
+        new NoteKeys(app).withNoteId(6L)
+                .flipReplacing();
+        return List.of(app.host.history()
+                .changes(), app.host.history()
+                        .entries(), app.host.history()
+                                .currentIndex());
     }
 
     @Test
