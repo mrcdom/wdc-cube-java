@@ -634,6 +634,51 @@ private void clearErrorAfterDelay() {
 
 Outside a navigation, `afterCommit` runs at once.
 
+### A plain field or `state`?
+
+The journal is written inside `Prop.set`: the first time a navigation changes a prop, the value it had is kept. An assignment to a plain field calls nothing, so the framework neither sees it nor can undo it.
+
+A presenter that stays on the path is reused, and its `applyParameters` runs again with the new address. This one remembers which customer it loaded, in a plain field:
+
+```java
+private Long loadedFor;                                  // wrong: a failed navigation leaves it changed
+
+@Override
+public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
+    var id = new CustomerKeys(this.app, intent).customerId();
+    if (!Objects.equals(id, this.loadedFor)) {
+        this.loadedFor = id;
+        this.scope.customer.set(null);
+        this.load.start(() -> this.app.actions()
+                .run(new CustomerQuery().withCustomerId(id))
+                .customer());
+    }
+    return true;
+}
+```
+
+The screen shows customer 1, the user goes to customer 2, and a presenter further down the path fails:
+
+| After the failure | `scope.customer` | `loadedFor` |
+|---|---|---|
+| A plain field | customer 1 | **2** |
+| `state("loadedFor")` | customer 1 | 1 |
+
+With the plain field, the next trip to customer 2 finds it "loaded already": nothing is fetched, and the screen keeps customer 1 under customer 2's address. The field is the presenter's own state:
+
+```java
+private final Prop<Long> loadedFor = state("loadedFor");
+```
+
+It is read with `get()` and changed with `set(...)`, as any prop.
+
+| The field | Use |
+|---|---|
+| Changed by `applyParameters`, or by what it calls, and read later | `state(name)`, or a prop of the scope when the view reads it |
+| Given once and never changed: a service, a `Delivery`, a slot | A plain `final` field |
+| Meant not to come back: the counter that gives a load's token | A plain field that only goes up |
+| A timer, a listener, a subscription | A plain field, changed inside `app.afterCommit(...)`: giving the reference back would not start again what was stopped |
+
 ### Testing it: `UndoProbe`
 
 `UndoProbe.install(app)` tries every navigation first and undoes it, then reports what did not come back exactly. From the Store's `CartTimerAndListenersTest`:
@@ -648,7 +693,7 @@ In your own tests, end with `probe.assertUndoable()`.
 
 ### Rules
 
-- **What a reused presenter changes in a navigation goes in props,** the scope's or its own (`state`). A plain field changed in `applyParameters` is not brought back.
+- **What a reused presenter changes in a navigation goes in props,** the scope's or its own (`state`). A plain field changed in `applyParameters` is not brought back ([why](#a-plain-field-or-state)).
 - **The undo gives back the exact value.** Do not rebuild state from the source on failure; the journal already did it.
 - **Keep what the screen shows in the scope, not beside it.** `ReceiptPresenter` reads the shown purchase id from `scope.receipt`, so a failed navigation gives both back together.
 - **An `afterCommit` effect checks `isReleased()`** when it touches the presenter: it runs after the commit, when a later step may have let it go.
