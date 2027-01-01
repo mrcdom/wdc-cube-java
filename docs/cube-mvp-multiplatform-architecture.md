@@ -376,7 +376,7 @@ The `CubeNavigation` navigation engine performs transitions between states as fo
 2. If not, it instantiates one through the place's factory.  
 3. It invokes `applyParameters(intent, initialization, deepest)` on each Presenter in the chain, in hierarchy order.  
 4. It invokes `release()` on the Presenters that are not part of the active state, in reverse order (from deepest to shallowest).  
-5. It calls `app.updateHistory()` so the host republishes the address.
+5. It calls `app.updateHistory()` so the host republishes the address. Inside a navigation it does not: the navigation publishes when it ends.
 
 #### Drawing
 

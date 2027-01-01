@@ -50,7 +50,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0042](0042-message-arguments-are-typed.md) | Message arguments are typed, and the view formats them | Accepted; amends 0028; amended by 0100 |
 | [0043](0043-the-scope-declares-its-remote-contract.md) | The scope declares its remote contract, and the clients' side is generated | Accepted; amends 0004; its annotation superseded by 0045 |
 | [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted; amended by 0053, 0104, 0168 |
-| [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004; amended by 0080 |
+| [0045](0045-a-remote-event-is-a-final-field-of-the-scope.md) | A remote event is a final field of the scope, and the presenter binds it | Accepted; supersedes the annotation of 0043; amends 0004; amended by 0080, 0169 |
 | [0046](0046-the-client-side-holds-no-server-code.md) | The client side holds no server code, and the build says so | Accepted; amends 0024 |
 | [0047](0047-the-error-a-scope-shows-is-one-prop.md) | The error a scope shows is one prop: its code and its message together | Accepted |
 | [0048](0048-an-action-holds-its-own-structures.md) | An action holds its own structures; a subject's shared ones are in its `Structs` | Accepted |
@@ -107,7 +107,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0099](0099-the-typescript-bridge-has-a-solid-side-and-its-packages-are-named-for-this-port.md) | The TypeScript bridge has a Solid side, and its packages are named for this port | Accepted |
 | [0100](0100-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-message-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a message has plural and select | Accepted |
 | [0101](0101-the-client-tells-its-language-and-time-zone-and-the-application-has-a-clock.md) | The client tells its language and time zone, and the application has a clock | Accepted |
-| [0102](0102-an-address-may-take-the-place-of-the-current-history-entry.md) | An address may take the place of the current history entry | Accepted |
+| [0102](0102-an-address-may-take-the-place-of-the-current-history-entry.md) | An address may take the place of the current history entry | Accepted; amended by 0169 |
 | [0103](0103-files-go-over-the-remote-channel.md) | Files go over the remote channel | Accepted |
 | [0104](0104-a-load-reports-its-progress-while-it-runs.md) | A load reports its progress while it runs | Accepted; amends 0044 |
 | [0105](0105-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted |
@@ -173,6 +173,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0165](0165-the-configuration-is-versioned-and-the-secrets-are-local.md) | The configuration is versioned, and the secrets are local | Accepted |
 | [0166](0166-cors-is-the-frameworks-and-an-origin-is-compared-by-its-parts.md) | CORS is the framework's, and an origin is compared by its parts | Accepted |
 | [0167](0167-what-a-presenter-keeps-for-itself-is-its-own-state.md) | What a presenter keeps for itself is its own state, not its scope's | Accepted |
-| [0168](0168-a-failed-navigation-leaves-a-load-on-its-way.md) | A failed navigation leaves a load on its way, and the probe's trial leaves nothing | Accepted; amends 0039, 0044, 0114 |
+| [0168](0168-a-failed-navigation-leaves-a-load-on-its-way.md) | A failed navigation leaves a load on its way, and the probe's trial leaves nothing | Accepted; amends 0039, 0044, 0114; amended by 0169 |
+| [0169](0169-an-action-inside-a-navigation-publishes-no-address.md) | An action inside a navigation publishes no address | Accepted; amends 0045, 0102, 0168 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

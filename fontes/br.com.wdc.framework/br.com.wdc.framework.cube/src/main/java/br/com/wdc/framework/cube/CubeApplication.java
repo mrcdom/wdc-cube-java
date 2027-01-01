@@ -969,6 +969,19 @@ public abstract class CubeApplication {
 		return root == null ? null : root.scope();
 	}
 
+	/**
+	 * An action ended: publishes the address, which it may have changed. An action that ran inside a navigation, before
+	 * its composition was accepted (a presenter's own, in {@code applyParameters}), publishes nothing: what it would
+	 * publish is half made, and the navigation publishes when it ends, accepted or undone.
+	 */
+	final void actionEnded() {
+		var running = this.navigation;
+		if (running != null && running.thread == Thread.currentThread() && !running.isCommitted()) {
+			return;
+		}
+		this.updateHistory();
+	}
+
 	/** Publishes the address of what the application shows, where its host keeps one; nothing by default. */
 	public void updateHistory() {
 		var installed = this.host;
