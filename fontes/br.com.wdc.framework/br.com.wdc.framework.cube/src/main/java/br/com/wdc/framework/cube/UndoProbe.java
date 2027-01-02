@@ -105,15 +105,16 @@ public final class UndoProbe implements CubeApplication.NavigationProbe {
         var ids = new IdentityHashMap<Object, Integer>();
         var before = picture(ids);
         var historyReplace = app.historyReplace;
-        var trial = app.newNavigation();
-        trial.trial = true;
+        app.trialThread = Thread.currentThread();
         try {
-            trial.execute(target, intent.copy());
+            app.newNavigation()
+                    .execute(target, intent.copy());
         } catch (CubeNavigation.TrialEnd expected) {
             // undone as a failure would be
         } catch (RuntimeException | Error failed) {
             // the navigation fails by itself: undone as well, and the real one will say why
         } finally {
+            app.trialThread = null;
             // the mark is for the address the real one publishes, without what the trial asked
             app.historyReplace = historyReplace;
         }

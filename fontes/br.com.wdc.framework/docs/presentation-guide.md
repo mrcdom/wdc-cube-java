@@ -634,6 +634,8 @@ private void clearErrorAfterDelay() {
 
 Outside a navigation, `afterCommit` runs at once.
 
+A presenter may run an action of its own inside `applyParameters`. It publishes no address there: the navigation publishes once, when it ends, accepted or undone ([ADR 0169](../../../docs/adr/0169-an-action-inside-a-navigation-publishes-no-address.md)).
+
 ### A plain field or `state`?
 
 The journal is written inside `Prop.set`: the first time a navigation changes a prop, the value it had is kept. An assignment to a plain field calls nothing, so the framework neither sees it nor can undo it.

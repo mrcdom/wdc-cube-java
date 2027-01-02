@@ -675,6 +675,12 @@ public abstract class CubeApplication {
 		}
 	}
 
+	/** Whether a failed navigation is on its way back on this thread, releasing what it made. */
+	final boolean isGoingBack() {
+		var running = this.navigation;
+		return running != null && running.thread == Thread.currentThread() && running.isGoingBack();
+	}
+
 	/** The place of the last navigation accepted; {@code null} before the first. For the application's own host. */
 	protected CubePlace getLastPlace() {
 		return this.lastPlace;
@@ -789,6 +795,16 @@ public abstract class CubeApplication {
 	/** Checks, in tests, that each navigation could be undone ({@link UndoProbe}); {@code null} otherwise. */
 	NavigationProbe probe;
 
+	/**
+	 * The thread a probe's trial runs on, from its start until it was undone; {@code null} otherwise. It outlives each
+	 * navigation of the trial: what runs after a redirect of it failed and gave the slot back is still the trial.
+	 */
+	volatile Thread trialThread;
+
+	private boolean isInTrial() {
+		return this.trialThread == Thread.currentThread();
+	}
+
 	/** What a navigation calls before it starts, when a probe is installed. */
 	interface NavigationProbe {
 
@@ -821,7 +837,7 @@ public abstract class CubeApplication {
 			return true;
 		}
 		var probe = this.probe;
-		if (probe != null && current == null) {
+		if (probe != null && current == null && !this.isInTrial()) {
 			probe.beforeNavigation(this, target, intent);
 		}
 		var navigation = this.newNavigation();
@@ -907,9 +923,9 @@ public abstract class CubeApplication {
 				newContext.journal = current.journal;
 				// and what waits for the commit
 				newContext.effects = current.effects;
-				// and, for a probe, that it must not commit
-				newContext.trial = current.trial;
 			}
+			// one of a probe's trial must not commit
+			newContext.trial = this.isInTrial();
 			this.navigationsStarted++;
 			this.navigation = newContext;
 			return newContext;
@@ -967,6 +983,23 @@ public abstract class CubeApplication {
 	public final Scope rootScope() {
 		var root = this.rootPlace == null ? null : this.presenterMap.get(this.rootPlace.getId());
 		return root == null ? null : root.scope();
+	}
+
+	/**
+	 * An action ended: publishes the address, which it may have changed. An action that ran inside a navigation, before
+	 * its composition was accepted (a presenter's own, in {@code applyParameters}), publishes nothing: what it would
+	 * publish is half made, and the navigation publishes when it ends, accepted or undone. One that ran inside a
+	 * probe's trial publishes nothing either, even after a redirect of its own ended.
+	 */
+	final void actionEnded() {
+		if (this.isInTrial()) {
+			return;
+		}
+		var running = this.navigation;
+		if (running != null && running.thread == Thread.currentThread() && !running.isCommitted()) {
+			return;
+		}
+		this.updateHistory();
 	}
 
 	/** Publishes the address of what the application shows, where its host keeps one; nothing by default. */

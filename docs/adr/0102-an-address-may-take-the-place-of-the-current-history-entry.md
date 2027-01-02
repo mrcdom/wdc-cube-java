@@ -1,7 +1,7 @@
 # 0102. An address may take the place of the current history entry
 
 - **Date:** 2026-12-25
-- **Status:** Accepted (amends [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md))
+- **Status:** Accepted (amends [0067](0067-a-remote-client-drops-what-the-server-released-and-keeps-one-history-entry-per-step.md)); amended by [0169](0169-an-action-inside-a-navigation-publishes-no-address.md)
 
 ## Context
 

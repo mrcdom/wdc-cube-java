@@ -150,6 +150,11 @@ final class CubeNavigation<T extends CubeApplication> {
         return this.committed;
     }
 
+    /** Whether it failed and is on its way back: what its presenters ask as they leave is no part of any composition. */
+    boolean isGoingBack() {
+        return this.effectsDone && !this.committed;
+    }
+
     /**
      * Keeps {@code effect} for the commit; {@code false} when the navigation is going back or already running its
      * effects, and it should run at once.
@@ -318,8 +323,11 @@ final class CubeNavigation<T extends CubeApplication> {
         }
     }
 
-    /** How a probe's trial ends: as a failure at the last moment, so that it is undone. */
-    static final class TrialEnd extends RuntimeException {
+    /**
+     * How a probe's trial ends: as a failure at the last moment, so that it is undone. An {@link Error}, so that the
+     * guard of an action that redirects inside the navigation lets it by: it is no failure of that action.
+     */
+    static final class TrialEnd extends Error {
 
         private static final long serialVersionUID = 1L;
 

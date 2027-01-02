@@ -268,7 +268,8 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
 
     /**
      * Runs {@code body} as an action does, in the turn of the actions it is called in: a failure it does not handle goes
-     * to {@link #onActionFailure}, and the address is republished whatever happened. Nothing runs for a released
+     * to {@link #onActionFailure}, and the address is republished whatever happened (inside a navigation, by the
+     * navigation when it ends: {@link CubeApplication#actionEnded}). Nothing runs for a released
      * presenter (an action kept in a field and called after the navigation that let it go).
      */
     final void guarded(ThrowingRunnable body) {
@@ -281,16 +282,12 @@ public abstract class AbstractPresenter<A extends CubeApplication, S extends Sco
         } catch (Exception caught) {
             this.onActionFailure(caught);
         } finally {
-            this.afterAction();
+            this.app.actionEnded();
         }
     }
 
     /** A failure the action did not handle. */
     protected void onActionFailure(Exception caught) {
         app.alertUnexpectedError(Log.getLogger(getClass()), "During an action of " + getClass().getSimpleName(), caught);
-    }
-
-    private void afterAction() {
-        app.updateHistory();
     }
 }

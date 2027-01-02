@@ -61,6 +61,8 @@ fontes/br.com.wdc.store/br.com.wdc.store.view.vaadin/package.json
 
 # Local Maven CLI overrides (machine/platform specific)
 **/.mvn/maven.config
+# the local repository such a maven.config may point to
+/.m2repo/
 
 # MCP server config (personal tooling, e.g. Playwright for browser inspection)
 .mcp.json

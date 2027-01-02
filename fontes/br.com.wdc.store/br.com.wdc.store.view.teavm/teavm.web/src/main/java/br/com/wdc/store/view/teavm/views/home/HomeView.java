@@ -22,7 +22,9 @@ public class HomeView extends AbstractVDomView<HomeScope> {
         this.shared.requestUpdate = this::update;
         this.shared.onExit = () -> safeAction("Exit", scope.onExit::run);
         this.shared.onOpenCart = () -> safeAction("Open cart", scope.onOpenCart::run);
-        this.shared.onNavigateBack = () -> safeAction("Back to home", () -> new HomeKeys(this.app).flip());
+        // a navigation from outside an action takes the turn itself: the answer of a load waits for it
+        this.shared.onNavigateBack = () -> safeAction("Back to home",
+                () -> this.app.runAction(() -> new HomeKeys(this.app).flip()));
         this.shared.onPurchasesPanelVisible = () -> {
             var purchasesPanel = this.viewOf(this.scope.purchasesPanel.get());
             if (purchasesPanel != null) {

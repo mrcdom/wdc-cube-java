@@ -144,7 +144,7 @@ public abstract class ScopeEvent {
             } catch (Exception caught) {
                 app.alertUnexpectedError(Log.getLogger(owner.getClass()), "During " + what, caught);
             } finally {
-                app.updateHistory();
+                app.actionEnded();
             }
         });
     }

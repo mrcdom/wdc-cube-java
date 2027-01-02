@@ -1,7 +1,7 @@
 # 0168. A failed navigation leaves a load on its way, and the probe's trial leaves nothing
 
 - **Date:** 2027-01-01
-- **Status:** Accepted; amends [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md), [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) and [0114](0114-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md)
+- **Status:** Accepted; amends [0039](0039-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md), [0044](0044-a-load-runs-off-the-turn-of-the-actions.md) and [0114](0114-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md); amended by [0169](0169-an-action-inside-a-navigation-publishes-no-address.md) and [0170](0170-the-way-back-of-a-failed-navigation-gives-up-no-load.md)
 
 ## Context
 

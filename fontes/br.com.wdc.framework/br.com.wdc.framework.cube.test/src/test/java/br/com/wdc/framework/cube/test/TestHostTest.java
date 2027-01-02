@@ -60,9 +60,25 @@ public class TestHostTest {
 
         @Override
         public boolean applyParameters(CubeIntent intent, boolean initialization, boolean deepest) {
+            if (this.app.actsWhileArriving) {
+                this.action(() -> this.scope.error.set(null))
+                        .run();
+            }
             var id = new NoteKeys(this.app, intent).noteId();
             this.scope.id.set(id);
             this.load.start(() -> "note " + id);
+            if (this.app.actsWhileArriving) {
+                this.action(() -> this.scope.error.set(null))
+                        .run();
+            }
+            if (this.app.failsToArrive) {
+                throw new IllegalStateException("the navigation failed");
+            }
+            if (id.equals(this.app.redirectsFrom)) {
+                this.action(() -> new NoteKeys(this.app).withNoteId(id + 1)
+                        .flip())
+                        .run();
+            }
             return super.applyParameters(intent, initialization, deepest);
         }
 
@@ -139,6 +155,13 @@ public class TestHostTest {
         final TestHost host = new TestHost(this);
         final Dialogs<String> dialogs = new Dialogs<>(this, dialog -> {
         });
+
+        /** The note runs actions of its own inside {@code applyParameters}. */
+        boolean actsWhileArriving;
+        boolean failsToArrive;
+
+        /** The note that leads to the next one, in an action of its own inside {@code applyParameters}. */
+        Long redirectsFrom;
 
         NotesApp() {
             super(List.of(NOTES, NOTE));
@@ -261,6 +284,57 @@ public class TestHostTest {
     @Test
     public void theHistoryUnderAnUndoProbe_isTheSameAsWithoutIt() {
         assertEquals(travel(new NotesApp()), travel(probed(new NotesApp())));
+    }
+
+    @Test
+    public void anActionInsideANavigation_publishesNothing_theNavigationDoes() {
+        var app = new NotesApp();
+        app.actsWhileArriving = true;
+        app.host.startAt(noteAddress(1));
+        new NoteKeys(app).withNoteId(2L)
+                .flip();
+        new NoteKeys(app).withNoteId(3L)
+                .flipReplacing();
+
+        assertEquals(List.of(new Change(Step.PUSH, noteAddress(2)), new Change(Step.REPLACE, noteAddress(3))),
+                app.host.history()
+                        .changes());
+    }
+
+    @Test
+    public void anActionInsideANavigationThatFails_leavesNothingInTheHistory() {
+        var app = new NotesApp();
+        app.host.startAt(noteAddress(1));
+        app.actsWhileArriving = true;
+        app.failsToArrive = true;
+
+        assertThrows(IllegalStateException.class, () -> new NoteKeys(app).withNoteId(2L)
+                .flip());
+
+        assertEquals(List.of(noteAddress(1)), app.host.history()
+                .entries());
+        assertEquals(List.of(), app.host.history()
+                .changes());
+    }
+
+    @Test
+    public void theHistoryUnderAnUndoProbe_isTheSame_whenTheNavigationRunsAnAction() {
+        var plain = new NotesApp();
+        plain.actsWhileArriving = true;
+        var probed = probed(new NotesApp());
+        probed.actsWhileArriving = true;
+
+        assertEquals(travel(plain), travel(probed));
+    }
+
+    @Test
+    public void theHistoryUnderAnUndoProbe_isTheSame_whenAnActionInsideTheNavigationRedirectsIt() {
+        var plain = new NotesApp();
+        plain.redirectsFrom = 2L;
+        var probed = probed(new NotesApp());
+        probed.redirectsFrom = 2L;
+
+        assertEquals(travel(plain), travel(probed));
     }
 
     private static NotesApp probed(NotesApp app) {

@@ -216,6 +216,34 @@ public class DeliveryTest {
         assertEquals(List.of(), app.page().shown);
     }
 
+    /** A piece of the page that gives up the page's load, and asks for another, when it leaves. */
+    static final class LeavingPart extends ChildPresenter<HeldApp, PagePresenter, EmptyScope> {
+        private final PagePresenter page;
+
+        LeavingPart(PagePresenter page) {
+            super(page, new EmptyScope());
+            this.page = page;
+        }
+
+        @Override
+        public void release() {
+            page.page.cancel();
+            page.page.start(() -> "what the part left");
+        }
+    }
+
+    @Test
+    public void whatAFailedNavigationMade_givesUpNoLoad_norStartsOne_asItLeaves() {
+        var app = appWithALoadOnItsWay();
+
+        app.failToGo(LeavingPart::new);
+        assertEquals("nothing started on the way back", 1, app.held.size());
+        app.held.get(0).run();
+
+        assertEquals(List.of("page 2"), app.page().shown);
+        assertEquals(0, app.deliveriesPending());
+    }
+
     @Test
     public void ofSeveralStartsInOneNavigation_onlyTheLastRuns_andNoneWhenACancelFollows() {
         var app = new TravelingApp();
