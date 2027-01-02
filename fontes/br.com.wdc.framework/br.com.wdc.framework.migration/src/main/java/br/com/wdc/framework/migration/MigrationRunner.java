@@ -171,7 +171,8 @@ public final class MigrationRunner {
             var result = work.run();
             connection.commit();
             return result;
-        } catch (SQLException | RuntimeException failed) {
+        } catch (Throwable failed) {
+            // an Error too: whatever is not rolled back here, the autocommit below commits
             try {
                 connection.rollback();
             } catch (SQLException suppressed) {
