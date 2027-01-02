@@ -4,6 +4,7 @@ import type { ScopeError } from "../../../br/com/wdc/framework/cube/ScopeError"
 
 /** What the cart draws (CartPresenter): one row per item, each a segment of its own, and the total. */
 export type CartState = {
+  /** The rows, in the cart's order; changing a quantity redraws only its row (and the total). */
   rowsViewIds?: string[]
   total?: number
   error?: ScopeError

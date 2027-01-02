@@ -7,6 +7,7 @@ import type { Download } from "../../../br/com/wdc/framework/cube/Download"
 export type ReceiptState = {
   notifySuccess?: boolean
   receipt?: ReceiptForm
+  /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
   download?: Download
 }
 

@@ -23,6 +23,7 @@ public final class AlertScopeContract {
             this.sink = sink;
         }
 
+        /** The user closed it. */
         public void onClose() {
             Map<String, Object> form = new HashMap<String, Object>();
             sink.send(1, form);
@@ -44,14 +45,17 @@ public final class AlertScopeContract {
             return json;
         }
 
+        /** How it reads: the view picks its icon and colour from it. */
         public AlertSeverityContract severity() {
             return AlertSeverityContract.of(json.get("severity"));
         }
 
+        /** The title; null for the view's own, by the severity. */
         public MessageContract title() {
             return MessageContract.of(json.get("title"));
         }
 
+        /** What it says. */
         public MessageContract message() {
             return MessageContract.of(json.get("message"));
         }

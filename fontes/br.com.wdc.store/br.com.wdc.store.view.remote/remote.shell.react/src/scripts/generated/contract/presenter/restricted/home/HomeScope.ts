@@ -6,6 +6,7 @@ import type { PurchaseInfo } from "./structs/PurchaseInfo"
 
 /** What the home draws (HomePresenter): the header, its two panels and the scope of the presenter below. The panels are segments: scopes of their own, with their own views, that exist only inside this one. */
 export type HomeState = {
+  /** The scope of the presenter below (product, cart, receipt), or none for the home's own panels. */
   contentViewId?: string
   productsPanelViewId?: string
   purchasesPanelViewId?: string
@@ -58,6 +59,7 @@ export class ProductsPanelEmitter {
 /** The purchases panel: a segment of the home, like ProductsPanelScope. */
 export type PurchasesPanelState = {
   purchases?: PurchaseInfo[]
+  /** The page shown, counted from 1. */
   page?: number
   pageSize?: number
   totalCount?: number
@@ -84,6 +86,7 @@ export class PurchasesPanelEmitter {
     bridge.submit(vsid, 2)
   }
 
+  /** The view measured how many rows fit: it says so without the user, and the page does not show itself busy. */
   readonly onItemSizeCapacityChanged = (capacity: number): void => {
     const { vsid } = this.view
     bridge.setFormField(vsid, "p.capacity", capacity)

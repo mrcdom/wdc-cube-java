@@ -13,6 +13,7 @@ final class HomeState {
   /// The scope as the wire carries it.
   final Map<String, dynamic> json;
 
+  /// The scope of the presenter below (product, cart, receipt), or none for the home's own panels.
   String? get contentViewId => wireString(json['contentViewId']);
 
   String? get productsPanelViewId => wireString(json['productsPanelViewId']);
@@ -78,6 +79,7 @@ final class PurchasesPanelState {
 
   List<PurchaseInfo>? get purchases => wireList(json['purchases'], (e) => PurchaseInfo.of(e));
 
+  /// The page shown, counted from 1.
   int? get page => wireInt(json['page']);
 
   int? get pageSize => wireInt(json['pageSize']);
@@ -104,6 +106,7 @@ final class PurchasesPanelEmitter {
     view.submit(2);
   }
 
+  /// The view measured how many rows fit: it says so without the user, and the page does not show itself busy.
   void onItemSizeCapacityChanged(int capacity) {
     view.setFormField('p.capacity', capacity);
     view.submitSilent(3);

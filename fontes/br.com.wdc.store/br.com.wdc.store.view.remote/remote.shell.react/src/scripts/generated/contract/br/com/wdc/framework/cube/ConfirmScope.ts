@@ -4,7 +4,9 @@ import type { Message } from "../../store/i18n/Message"
 
 /** A question to the user, answered yes or no: shown by Dialogs.confirm. A remote view sends .onYes or .onNo; closing it any other way is no. */
 export type ConfirmState = {
+  /** The title; null for the view's own. */
   title?: Message
+  /** What is asked. */
   message?: Message
 }
 
@@ -17,11 +19,13 @@ export class ConfirmEmitter {
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}
 
+  /** The answer is yes. */
   readonly onYes = (): void => {
     const { vsid } = this.view
     bridge.submit(vsid, 1)
   }
 
+  /** The answer is no. */
   readonly onNo = (): void => {
     const { vsid } = this.view
     bridge.submit(vsid, 2)

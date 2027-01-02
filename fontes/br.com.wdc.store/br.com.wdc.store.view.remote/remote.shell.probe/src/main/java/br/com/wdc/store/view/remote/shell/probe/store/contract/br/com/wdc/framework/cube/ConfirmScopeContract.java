@@ -23,11 +23,13 @@ public final class ConfirmScopeContract {
             this.sink = sink;
         }
 
+        /** The answer is yes. */
         public void onYes() {
             Map<String, Object> form = new HashMap<String, Object>();
             sink.send(1, form);
         }
 
+        /** The answer is no. */
         public void onNo() {
             Map<String, Object> form = new HashMap<String, Object>();
             sink.send(2, form);
@@ -49,10 +51,12 @@ public final class ConfirmScopeContract {
             return json;
         }
 
+        /** The title; null for the view's own. */
         public MessageContract title() {
             return MessageContract.of(json.get("title"));
         }
 
+        /** What is asked. */
         public MessageContract message() {
             return MessageContract.of(json.get("message"));
         }

@@ -8,9 +8,13 @@ import type { Message } from "../../../br/com/wdc/store/i18n/Message"
 export type ProductState = {
   product?: ProductInfo
   error?: ScopeError
+  /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
   priceEditable?: boolean
+  /** Whether the signed-in user may replace the image: the screen offers it; the server checks it again. */
   imageEditable?: boolean
+  /** The step the image being sent is at, while it is sent ("Reading the image..."); null otherwise. */
   imageProgress?: Message
+  /** How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=, which the image route ignores, once it is above 0). */
   imageVersion?: number
 }
 

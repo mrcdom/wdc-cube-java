@@ -3,6 +3,7 @@ import type { IsoDate } from "../../../../iso"
 
 export type PurchaseInfo = {
   id: number
+  /** The day it was bought, in the client's time zone; null when the server told none. */
   date?: IsoDate
   total: number
   items?: string[]

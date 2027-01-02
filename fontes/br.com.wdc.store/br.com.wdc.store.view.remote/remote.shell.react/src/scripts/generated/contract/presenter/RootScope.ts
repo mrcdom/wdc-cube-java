@@ -3,9 +3,13 @@ import type { Message } from "../br/com/wdc/store/i18n/Message"
 
 /** What the root draws (RootPresenter): the scope of the presenter below, the unexpected error of the last action that failed, which the view shows as a passing notice (a toast) over what is on the screen, and the dialog on screen, over the rest. */
 export type RootState = {
+  /** The scope of the presenter below (the home, the login): the view layer draws it. */
   contentViewId?: string
+  /** The confirmation or alert on screen (ConfirmScope, AlertScope), drawn over the content; null while there is none. Kept: a failed navigation does not bring a dialog back. */
   dialogViewId?: string
+  /** What the last unexpected error says. Kept: a failed navigation does not take back what the user was told. */
   errorMessage?: Message
+  /** Counts the unexpected errors: a view shows a toast when it changes, not when the scope is sent again for another reason. The same message twice is two errors, and two toasts. Kept, as the message is. */
   errorSeq?: number
 }
 

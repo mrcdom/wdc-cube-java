@@ -11,12 +11,16 @@ final class RootState {
   /// The scope as the wire carries it.
   final Map<String, dynamic> json;
 
+  /// The scope of the presenter below (the home, the login): the view layer draws it.
   String? get contentViewId => wireString(json['contentViewId']);
 
+  /// The confirmation or alert on screen (ConfirmScope, AlertScope), drawn over the content; null while there is none. Kept: a failed navigation does not bring a dialog back.
   String? get dialogViewId => wireString(json['dialogViewId']);
 
+  /// What the last unexpected error says. Kept: a failed navigation does not take back what the user was told.
   Message? get errorMessage => Message.of(json['errorMessage']);
 
+  /// Counts the unexpected errors: a view shows a toast when it changes, not when the scope is sent again for another reason. The same message twice is two errors, and two toasts. Kept, as the message is.
   int? get errorSeq => wireInt(json['errorSeq']);
 }
 

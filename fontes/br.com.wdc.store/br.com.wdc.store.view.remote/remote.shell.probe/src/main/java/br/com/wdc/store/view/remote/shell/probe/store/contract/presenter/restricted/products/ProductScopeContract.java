@@ -72,18 +72,22 @@ public final class ProductScopeContract {
             return ScopeErrorContract.of(json.get("error"));
         }
 
+        /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
         public Boolean priceEditable() {
             return ViewContract.Wire.bool(json.get("priceEditable"));
         }
 
+        /** Whether the signed-in user may replace the image: the screen offers it; the server checks it again. */
         public Boolean imageEditable() {
             return ViewContract.Wire.bool(json.get("imageEditable"));
         }
 
+        /** The step the image being sent is at, while it is sent ("Reading the image..."); null otherwise. */
         public MessageContract imageProgress() {
             return MessageContract.of(json.get("imageProgress"));
         }
 
+        /** How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=, which the image route ignores, once it is above 0). */
         public Integer imageVersion() {
             return ViewContract.Wire.integer(json.get("imageVersion"));
         }
