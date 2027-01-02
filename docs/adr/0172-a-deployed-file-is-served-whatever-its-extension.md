@@ -13,7 +13,7 @@ The list failed the other way too. A hidden file with a listed extension, as `.g
 
 **Every path that is a file of a deployed context is left to the static files**, whatever its extension. The path is looked for under `deployment/`, each of its names decoded on its own.
 
-- **A hidden file is not served**, whatever its extension: a path with a name that starts with a dot goes to the page.
+- **A hidden file is not served**, whatever its extension and the folders above it: a path inside a context with a name that starts with a dot goes to the page. This is a step of its own, ahead of the page's redirect and of the static files, because the redirect leaves alone a path with `/api/` or `/dispatcher/` in it, as `.git/api/data.json`.
 - **A path with an encoded slash or an empty name is no file's.** It is an address of the client's, and goes to the page.
 - **A file whose type the server does not know is `application/octet-stream`**, not the API's default, JSON. A web manifest is `application/manifest+json`.
 

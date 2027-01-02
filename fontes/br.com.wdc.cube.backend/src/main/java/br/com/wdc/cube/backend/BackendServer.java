@@ -37,6 +37,7 @@ import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
+import io.javalin.http.Context;
 import io.javalin.http.staticfiles.Location;
 
 /**
@@ -226,6 +227,9 @@ public class BackendServer {
 
         var deployment = StoreConfig.getDeploymentDir();
 
+        // Ahead of the fallback, which leaves some paths alone, and of the static files
+        config.routes.before(ctx -> refuseHiddenFile(ctx, contextPrefixes));
+
         // SPA fallback: redirect unmatched paths within a frontend context to its index.html.
         // This must be last, after all specific routes are defined.
         config.routes.before(ctx -> {
@@ -242,19 +246,15 @@ public class BackendServer {
                 && !path.startsWith("/web-cache/")
                 && !path.startsWith("/__dev/")
                 && !path.equals("/")) {
-                var segments = segmentsOf(path);
-                var hidden = segments.stream().anyMatch(segment -> segment.startsWith("."));
-                if (!hidden) {
-                    if (isStaticResource(path)) {
-                        return;
-                    }
-                    // it runs before the static files: what they hold is theirs to serve, whatever its extension
-                    if (isDeployedFile(deployment, segments)) {
-                        // they leave the response's type, the API's JSON by default, on a file whose type they don't know
-                        var type = ctx.req().getServletContext().getMimeType(path);
-                        ctx.contentType(type != null ? type : "application/octet-stream");
-                        return;
-                    }
+                if (isStaticResource(path)) {
+                    return;
+                }
+                // it runs before the static files: what they hold is theirs to serve, whatever its extension
+                if (isDeployedFile(deployment, segmentsOf(path))) {
+                    // they leave the response's type, the API's JSON by default, on a file whose type they don't know
+                    var type = ctx.req().getServletContext().getMimeType(path);
+                    ctx.contentType(type != null ? type : "application/octet-stream");
+                    return;
                 }
                 // Resolve context-aware SPA fallback: /<context>/anything -> /<context>/index.html
                 int secondSlash = path.indexOf('/', 1);
@@ -266,6 +266,25 @@ public class BackendServer {
             }
             // @formatter:on
         });
+    }
+
+    /**
+     * Sends a path inside a deployed context with a name that starts with a dot ({@code .env},
+     * {@code .git/settings.json}) to the context's page, whatever its extension and the folders above it: a hidden file
+     * is in the context's folder by accident, and is not served.
+     */
+    private static void refuseHiddenFile(Context ctx, List<String> contextPrefixes) {
+        var segments = segmentsOf(ctx.path());
+        if (segments.isEmpty() || segments.stream()
+                .skip(1)
+                .noneMatch(segment -> segment.startsWith("."))) {
+            return;
+        }
+        var contextPrefix = "/" + segments.get(0);
+        if (contextPrefixes.contains(contextPrefix)) {
+            ctx.redirect(contextPrefix + "/index.html");
+            ctx.skipRemainingHandlers();
+        }
     }
 
     /**
@@ -285,13 +304,14 @@ public class BackendServer {
 
     /**
      * Whether the path of these names is a file some context of {@code deployment} holds, whatever its extension. One
-     * with an encoded slash or an empty name is an address of the client's, not a file's.
+     * with an encoded slash, an empty name or a dot one ({@code ..}) is an address of the client's, not a file's. A hidden
+     * file does not get here ({@link #refuseHiddenFile}).
      */
     private static boolean isDeployedFile(Path deployment, List<String> segments) {
         var file = deployment;
         try {
             for (var segment : segments) {
-                if (segment.isEmpty() || segment.contains("/") || segment.contains("\\")) {
+                if (segment.isEmpty() || segment.startsWith(".") || segment.contains("/") || segment.contains("\\")) {
                     return false;
                 }
                 file = file.resolve(segment);

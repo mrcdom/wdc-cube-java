@@ -2,6 +2,7 @@ package br.com.wdc.cube.backend;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 
 import java.net.ServerSocket;
 import java.net.URI;
@@ -135,14 +136,23 @@ public class DeployedFilesTest {
 
     @Test
     public void aHiddenFile_leftInTheFolder_isNotServed_whateverItsExtension() throws Exception {
-        Files.writeString(context.resolve(".env"), "secret");
-        Files.createDirectories(context.resolve(".git"));
-        Files.writeString(context.resolve(".git/config"), "secret");
-        Files.writeString(context.resolve(".git/settings.json"), "secret");
-        Files.writeString(context.resolve(".keys.json"), "secret");
-        for (var path : List.of("/teavm.web/.env", "/teavm.web/%2Eenv", "/teavm.web/.git/config",
-                "/teavm.web/.git/settings.json", "/teavm.web/%2Egit/settings.json", "/teavm.web/.keys.json")) {
-            assertGoesToThePage(path);
+        var hidden = List.of(".env", ".keys.json", ".git/config", ".git/settings.json", ".git/api/data.json",
+                ".git/dispatcher/data.json", "api/.keys.json", "dispatcher/.keys.json");
+        for (var name : hidden) {
+            var file = context.resolve(name);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "secret");
+            assertGoesToThePage("/teavm.web/" + name);
+        }
+        for (var name : List.of("%2Eenv", "%2Ekeys.json", "%2Egit/settings.json", "%2Egit/api/data.json")) {
+            assertGoesToThePage("/teavm.web/" + name);
+        }
+        // another way to write the context's own name opens no other way to them
+        for (var written : List.of("/%74eavm.web/", "//teavm.web/", "/teavm.web//", "/teavm.web;a=b/", "/;a/teavm.web/",
+                "/x/../teavm.web/", "/./teavm.web/")) {
+            for (var name : hidden) {
+                assertNotEquals(written + name, 200, get(written + name).statusCode());
+            }
         }
     }
 
