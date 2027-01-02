@@ -2,6 +2,7 @@ package br.com.wdc.framework.migration;
 
 import static br.com.wdc.framework.migration.Migration.step;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -102,6 +103,35 @@ public class MigrationRunnerTest {
         assertTrue(failure.getMessage(), failure.getMessage().contains("Failing.twice"));
         assertEquals(Set.of(), runner.executedSteps("Failing"));
         assertEquals("its change went back with it", 0, dsl.fetchCount(DSL.table(DSL.unquotedName("NOTES"))));
+    }
+
+    /** Turning the autocommit on again commits what is pending: an error that is not rolled back leaves the step halfway. */
+    @Test
+    public void aStepThatEndsInAnError_leavesNothingBehind() throws SQLException {
+        MigrationLog.DEFAULT.create(dsl);
+        dsl.execute("CREATE TABLE NOTES (ID BIGINT PRIMARY KEY)");
+        var error = new NoClassDefFoundError("a class the step needs");
+        var failing = new Migration() {
+            @Override
+            public String name() {
+                return "Failing";
+            }
+
+            @Override
+            public List<Step> steps() {
+                return List.of(step("halfway", () -> {
+                    dsl.execute("INSERT INTO NOTES (ID) VALUES (7)");
+                    throw error;
+                }));
+            }
+        };
+        var runner = new MigrationRunner(connection);
+
+        assertSame(error, assertThrows(NoClassDefFoundError.class, () -> runner.run(failing)));
+
+        assertEquals(Set.of(), runner.executedSteps("Failing"));
+        assertEquals("its change went back with it", 0, dsl.fetchCount(DSL.table(DSL.unquotedName("NOTES"))));
+        assertTrue(connection.getAutoCommit());
     }
 
     @Test

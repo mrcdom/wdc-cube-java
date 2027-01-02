@@ -29,6 +29,7 @@ public class FormChecksTest {
                 .changedIn(this.scope.dirty);
 
         boolean saved;
+        RuntimeException reactionFails;
 
         CustomerPresenter(GuardedActionTest.RecordingApp app) {
             this(app, new CustomerScope());
@@ -45,6 +46,9 @@ public class FormChecksTest {
         }
 
         private void onCpf(String typed) {
+            if (this.reactionFails != null) {
+                throw this.reactionFails;
+            }
             this.scope.cpf.set(typed.replaceAll("\\D", ""));
         }
 
@@ -107,6 +111,25 @@ public class FormChecksTest {
 
         p.form.markChanged();
         assertTrue("What changes outside the fields says so", p.form.isChanged());
+    }
+
+    /** The value typed stays on the screen: the mark and the form's changed are about it, not about the one before. */
+    @Test
+    public void aReactionThatFails_isTold_andTheFormIsStillMarkedFromTheValueTyped() {
+        var app = new GuardedActionTest.RecordingApp();
+        var p = new CustomerPresenter(app);
+        var s = p.scope;
+        s.cpf.input("12345678901");
+        assertEquals("wrong digit", s.cpf.error.get());
+        p.form.reset();
+        p.reactionFails = new IllegalStateException("the reaction failed");
+
+        s.cpf.input("12345678900");
+
+        assertEquals("12345678900", s.cpf.get());
+        assertNull("The mark of the value before is gone", s.cpf.error.get());
+        assertTrue(p.form.isChanged());
+        assertEquals(java.util.List.of(p.reactionFails), app.failures);
     }
 
     @Test

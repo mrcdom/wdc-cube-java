@@ -21,11 +21,13 @@ import br.com.wdc.framework.api.ApiAction;
 import br.com.wdc.framework.api.ApiException;
 import br.com.wdc.framework.api.ApiTiming;
 import br.com.wdc.framework.api.session.SessionQuery;
+import br.com.wdc.framework.api.session.SessionRenew;
 import br.com.wdc.framework.api.session.SessionResume;
 import br.com.wdc.framework.api.session.SessionStructs;
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser;
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn;
 import br.com.wdc.framework.api.session.SignOut;
+import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.cube.AbstractCubePresenter;
 import br.com.wdc.framework.cube.CubePlace;
 import br.com.wdc.framework.cube.EmptyScope;
@@ -68,6 +70,10 @@ public class SessionApplicationTest {
                 return (O) new SessionResume.Outcome(new SignedIn(JDOE, "access", "refresh", "2026-12-26T12:00:00Z",
                         null, null), ApiTiming.NONE);
             }
+            if (action instanceof SessionRenew) {
+                return (O) new SessionRenew.Outcome(new SignedIn(JDOE, "access2", "refresh2", "2026-12-26T12:10:00Z",
+                        null, null), ApiTiming.NONE);
+            }
             if (action instanceof SignOut signOut) {
                 if (signOut.persistentToken() != null) {
                     persistentEnded.add(signOut.persistentToken());
@@ -80,6 +86,12 @@ public class SessionApplicationTest {
 
     static final class App extends SessionApplication {
         final List<String> hooks = new ArrayList<>();
+        /** What the application was told nobody handled. */
+        final List<Throwable> alerts = new ArrayList<>();
+        /** What {@link #sessionEnded} fails with, when it does. */
+        RuntimeException endedFails;
+        /** What {@link #userRenewed} fails with, when it does. */
+        RuntimeException renewedFails;
         /** Whether the application ends from its own hook, as a host that releases it while the session starts. */
         boolean releasedWhenStarted;
 
@@ -115,6 +127,22 @@ public class SessionApplicationTest {
         @Override
         protected void sessionEnded(SessionEnd how) {
             hooks.add("ended " + how + (user() == null ? "" : " with a user"));
+            if (endedFails != null) {
+                throw endedFails;
+            }
+        }
+
+        @Override
+        public void alertUnexpectedError(Log logger, String message, Throwable error) {
+            alerts.add(error);
+        }
+
+        @Override
+        protected void userRenewed(SessionUser user) {
+            hooks.add("renewed " + user.name());
+            if (renewedFails != null) {
+                throw renewedFails;
+            }
         }
 
         String token() {
@@ -293,6 +321,42 @@ public class SessionApplicationTest {
         assertNull(app.user());
         assertNull(app.token());
         assertEquals(List.of("started John Doe", "ended LOST"), app.hooks);
+    }
+
+    /** The login that could not open is the application's to tell; the caller asked something else. */
+    @Test
+    public void aHookThatFails_isTold_andTheCallerIsStillAnsweredTheRefusal() {
+        var server = new Server();
+        var app = new App(server);
+        app.startSession(JDOE, "persistent");
+        server.expired = true;
+        app.endedFails = new IllegalStateException("the login could not open");
+
+        var refused = assertThrows(ApiException.class, () -> app.actions()
+                .run(new SessionQuery()));
+
+        assertEquals(true, refused.is(Api.Error.SESSION_EXPIRED));
+        assertNull(app.user());
+        assertEquals(List.of(app.endedFails), app.alerts);
+    }
+
+    /** The renewal went through: the action that needed it goes on with the new token. */
+    @Test
+    public void aRenewalWhoseHookFails_isARenewal_andTheFailureIsTold() {
+        var app = new App(new Server());
+        app.clientPersistentStore()
+                .secure()
+                .set(TOKEN_KEY, "persistent");
+        app.resumeSession();
+        app.renewedFails = new IllegalStateException("the menu could not be drawn");
+
+        assertEquals(true, app.getSession()
+                .renew("access"));
+
+        assertEquals("access2", app.getSession()
+                .accessToken());
+        assertEquals(List.of("started John Doe", "renewed John Doe"), app.hooks);
+        assertEquals(List.of(app.renewedFails), app.alerts);
     }
 
     /** A public action goes without the session: its refusal says nothing of it. */
