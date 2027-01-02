@@ -91,7 +91,9 @@ public abstract class SessionApplication extends CubeApplication {
 	 * What runs the presenters' actions, with the application's session. An action that needs a session, refused
 	 * because the server no longer takes it ({@link Api.Error#SESSION_EXPIRED}), loses the session
 	 * ({@link #sessionLost}, in a turn of the application's actions) before the refusal reaches the presenter: no
-	 * presenter has to remember it, whether it shows the failure itself or leaves it to the application.
+	 * presenter has to remember it, whether it shows the failure itself or leaves it to the application. A hook that
+	 * fails meanwhile ({@link #sessionEnded}, {@link #userRenewed}) is told to {@link #alertUnexpectedError}: the caller
+	 * is still answered what its action answered.
 	 */
 	public ActionRunner actions() {
 		return this.actions;
@@ -268,9 +270,18 @@ public abstract class SessionApplication extends CubeApplication {
 			var current = this.user;
 			if (current != null && Objects.equals(current.id(), renewed.id())) {
 				this.user = renewed;
-				this.userRenewed(renewed);
+				this.tellingFailure("After the session was renewed", () -> this.userRenewed(renewed));
 			}
 		});
+	}
+
+	/** Runs a hook in the middle of an action of someone else, whose answer its failure must not replace. */
+	private void tellingFailure(String when, Runnable hook) {
+		try {
+			hook.run();
+		} catch (RuntimeException failed) {
+			this.alertUnexpectedError(LOG, when, failed);
+		}
 	}
 
 	/** The session's runner, through which every action of the presenters goes: it sees a session the server lost. */
@@ -299,7 +310,8 @@ public abstract class SessionApplication extends CubeApplication {
 		private ApiException refused(ApiAction<?> action, ApiException refused) {
 			if (refused.is(Api.Error.SESSION_EXPIRED) && !action.contract()
 					.isPublic()) {
-				SessionApplication.this.runAction(SessionApplication.this::sessionLost);
+				var app = SessionApplication.this;
+				app.runAction(() -> app.tellingFailure("After the session was lost", app::sessionLost));
 			}
 			return refused;
 		}
