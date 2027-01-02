@@ -53,6 +53,26 @@ The bridge is made on its first use, not on import or `configure`: a module that
 
 `bridge.bindView(props, Emitter)` binds the calling function component to the scope of its view and draws it again when a new scope arrives; it gives the scope's state and the emitter, made once for the view (`bridge.bindView<T>(vsid)` gives the scope alone). A `BaseViewClass` is bound the same way, with the emitter it is registered under. A view the host released has no scope: binding it throws, since its parent drew a view its own scope no longer names. `bridge.isStopped()` tells a view that the browser view's alert is the bridge's own (the page stopped).
 
+### Views that come on demand
+
+A page with many screens can bring each module's views in a script of their own. Register a `React.lazy` component inside a `Suspense`, under the scope's id alone: `CartScope.id.ts`, beside the emitter's file, imports nothing, so the emitter comes with the view ([ADR 0171](../../../../docs/adr/0171-the-contract-gives-each-scopes-id-apart-from-its-emitter.md)).
+
+```tsx
+import { CartId } from "@root/generated/contract/presenter/restricted/cart/CartScope.id"
+
+const Cart = React.lazy(async () => ({ default: (await import("./views/cart")).CartView }))
+
+bridge.register(CartId, (props: ViewProps) => (
+  <React.Suspense fallback={<progress />}>
+    <Cart {...props} />
+  </React.Suspense>
+))
+```
+
+- **While the script comes**, the bridge keeps the scope and applies the host's changes to it. The view starts from its latest state.
+- **When the script does not come** (the connection failed, or a new version of the page took the file away), `React.lazy` throws. The page answers with an error boundary of its own, or by catching the failed `import`.
+- **The view is a function component.** A `BaseViewClass` is bound when it is registered under its emitter, so it comes with the page.
+
 ## Tests
 
 The package links the protocol's (`workspace:*`); the workspace's install fills both.

@@ -75,7 +75,9 @@ import br.com.wdc.framework.codegen.ViewContractModel.WireType;
  * <ul>
  * <li>TypeScript: {@code <root>/presenter/restricted/cart/CartScope.ts}, exporting {@code CartState},
  * {@code CartEmitter} and the same for each nested scope; the emitters import the bridge from the path the
- * configuration names ({@code @root/bridge} by default);</li>
+ * configuration names ({@code @root/bridge} by default). Beside it, {@code CartScope.id.ts} exports each scope's
+ * {@code CLASS_ID} alone ({@code CartId}) and imports nothing, for a page that registers a view under it before the
+ * view's script, which brings the emitter, comes;</li>
  * <li>Dart: {@code <root>/presenter/restricted/cart/cart_scope.dart}, with {@code wire.dart} at the root;</li>
  * <li>Java clients (Java 8 syntax): {@code <client>.contract.presenter.restricted.cart.CartScopeContract}, a structure
  * {@code ...ProductInfoContract}, and {@code <client>.contract.ViewContract} with the {@code EventSink} each client
@@ -259,6 +261,11 @@ public final class GenerateViewContract {
             return base() + "State";
         }
 
+        /** Its class id's constant, in the TypeScript file of the ids: {@code LoginId}. */
+        public String idName() {
+            return base() + "Id";
+        }
+
         /** The emitter of its events, bound to one view, with the class id: {@code LoginEmitter}. */
         public String emitterName() {
             return base() + "Emitter";
@@ -336,6 +343,7 @@ public final class GenerateViewContract {
             put(files, tsRoot.resolve("iso.ts"), typeScriptIso());
             for (var unit : units.entrySet()) {
                 put(files, tsRoot.resolve(tsFile(unit.getKey())), typeScriptUnit(unit.getKey(), unit.getValue()));
+                put(files, tsRoot.resolve(tsIdsFile(unit.getKey())), typeScriptIds(unit.getValue()));
             }
             for (var struct : contract.structs()) {
                 put(files, tsRoot.resolve(tsFile(struct.type())), typeScriptStruct(struct));
@@ -698,6 +706,22 @@ public final class GenerateViewContract {
 
     Path tsFile(Class<?> type) {
         return join(folders(type), type.getSimpleName() + ".ts");
+    }
+
+    private Path tsIdsFile(Class<?> top) {
+        return join(folders(top), top.getSimpleName() + ".id.ts");
+    }
+
+    /** The class ids of a unit's scopes, a constant each, in a file that imports nothing: a bundle keeps those it names. */
+    private static String typeScriptIds(List<ScopeContract> scopes) {
+        var out = new StringBuilder();
+        out.append("// ").append(GENERATED).append("\n");
+        for (var scope : scopes) {
+            out.append("\n/** The CLASS_ID of ").append(scope.name())
+                    .append(": what its view is registered under, without its emitter. */\n");
+            out.append("export const ").append(scope.idName()).append(" = \"").append(scope.classId()).append("\"\n");
+        }
+        return out.toString();
     }
 
     String typeScriptUnit(Class<?> top, List<ScopeContract> scopes) {

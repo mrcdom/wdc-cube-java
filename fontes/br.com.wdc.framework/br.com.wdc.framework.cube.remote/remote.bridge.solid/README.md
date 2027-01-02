@@ -57,6 +57,37 @@ The view is on screen from `bindView` until its component is disposed (`onCleanu
 
 The bridge is made on its first use, not on import or `configure`: a module that imports it does nothing where there is no browser, and a `configure` after the first use throws.
 
+## Views that come on demand
+
+A page with many screens can bring each module's views in a script of their own. Register a component that loads itself, under the scope's id alone: `CartScope.id.ts`, beside the emitter's file, imports nothing, so the emitter comes with the view ([ADR 0171](../../../../docs/adr/0171-the-contract-gives-each-scopes-id-apart-from-its-emitter.md)).
+
+```tsx
+import { type Component, Loading, lazy } from "solid-js"
+import bridge, { type ViewProps } from "wdc-cube-java-remote-bridge-solid"
+import { CartId } from "@root/generated/contract/presenter/restricted/cart/CartScope.id"
+
+function onDemand(load: () => Promise<Component<ViewProps>>): Component<ViewProps> {
+  const View = lazy(async () => {
+    try {
+      return { default: await load() }
+    } catch (error) {
+      console.error("A screen did not come", error)
+      return { default: () => <ScreenNotLoaded /> } // the page's own: it offers to reload
+    }
+  })
+  return (props) => (
+    <Loading fallback={<progress />}>
+      <View {...props} />
+    </Loading>
+  )
+}
+
+bridge.register(CartId, onDemand(async () => (await import("./views/cart")).CartView))
+```
+
+- **While the script comes**, the bridge keeps the scope and applies the host's changes to it. The view starts from its latest state.
+- **When the script does not come** (the connection failed, or a new version of the page took the file away), the bridge does nothing about it. The page answers, as `ScreenNotLoaded` does above.
+
 ## Testing a shell's views
 
 A view is easiest to test as a pure component: it takes its state and its events as props, and a one-line binding, the only place that knows the bridge, is what the shell registers. A test then draws the pure component over a literal state and records what it sends, with no bridge, no host and no socket.
