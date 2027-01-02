@@ -1,7 +1,10 @@
 package br.com.wdc.cube.backend;
 
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -34,6 +37,7 @@ import br.com.wdc.store.domain.StoreConfig;
 import br.com.wdc.store.view.remote.host.RemoteHostBootstrap;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
+import io.javalin.http.Context;
 import io.javalin.http.staticfiles.Location;
 
 /**
@@ -136,6 +140,7 @@ public class BackendServer {
             config.jetty.modifyServletContextHandler(handler -> {
                 handler.getMimeTypes().addMimeMapping("wasm", "application/wasm");
                 handler.getMimeTypes().addMimeMapping("mjs", "application/javascript");
+                handler.getMimeTypes().addMimeMapping("webmanifest", "application/manifest+json");
                 var filterHolder = new FilterHolder(new BinaryContentTypeFilter());
                 handler.addFilter(filterHolder, "/*", java.util.EnumSet.of(jakarta.servlet.DispatcherType.REQUEST));
             });
@@ -220,6 +225,11 @@ public class BackendServer {
             DevGcController.configure(config);
         }
 
+        var deployment = StoreConfig.getDeploymentDir();
+
+        // Ahead of the fallback, which leaves some paths alone, and of the static files
+        config.routes.before(ctx -> refuseHiddenFile(ctx, contextPrefixes));
+
         // SPA fallback: redirect unmatched paths within a frontend context to its index.html.
         // This must be last, after all specific routes are defined.
         config.routes.before(ctx -> {
@@ -235,8 +245,17 @@ public class BackendServer {
                 && !path.contains("/dispatcher/")
                 && !path.startsWith("/web-cache/")
                 && !path.startsWith("/__dev/")
-                && !path.equals("/")
-                && !isStaticResource(path)) {
+                && !path.equals("/")) {
+                if (isStaticResource(path)) {
+                    return;
+                }
+                // it runs before the static files: what they hold is theirs to serve, whatever its extension
+                if (isDeployedFile(deployment, segmentsOf(path))) {
+                    // they leave the response's type, the API's JSON by default, on a file whose type they don't know
+                    var type = ctx.req().getServletContext().getMimeType(path);
+                    ctx.contentType(type != null ? type : "application/octet-stream");
+                    return;
+                }
                 // Resolve context-aware SPA fallback: /<context>/anything -> /<context>/index.html
                 int secondSlash = path.indexOf('/', 1);
                 if (secondSlash > 0) {
@@ -250,8 +269,60 @@ public class BackendServer {
     }
 
     /**
-     * Checks if a path is likely a static resource (based on extension).
+     * Sends a path inside a deployed context with a name that starts with a dot ({@code .env},
+     * {@code .git/settings.json}) to the context's page, whatever its extension and the folders above it: a hidden file
+     * is in the context's folder by accident, and is not served.
      */
+    private static void refuseHiddenFile(Context ctx, List<String> contextPrefixes) {
+        var segments = segmentsOf(ctx.path());
+        if (segments.isEmpty() || segments.stream()
+                .skip(1)
+                .noneMatch(segment -> segment.startsWith("."))) {
+            return;
+        }
+        var contextPrefix = "/" + segments.get(0);
+        if (contextPrefixes.contains(contextPrefix)) {
+            ctx.redirect(contextPrefix + "/index.html");
+            ctx.skipRemainingHandlers();
+        }
+    }
+
+    /**
+     * The names in {@code path}, as the request wrote it ({@code /<context>/…}, still encoded), each decoded on its own;
+     * none when it cannot be decoded. The servlet's {@code getPathInfo()} throws for an encoded slash or percent sign.
+     */
+    private static List<String> segmentsOf(String path) {
+        try {
+            // a '+' is itself in a path
+            return Stream.of(path.substring(1).split("/", -1))
+                    .map(segment -> URLDecoder.decode(segment.replace("+", "%2B"), StandardCharsets.UTF_8))
+                    .toList();
+        } catch (IllegalArgumentException notEncoded) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Whether the path of these names is a file some context of {@code deployment} holds, whatever its extension. One
+     * with an encoded slash, an empty name or a dot one ({@code ..}) is an address of the client's, not a file's. A hidden
+     * file does not get here ({@link #refuseHiddenFile}).
+     */
+    private static boolean isDeployedFile(Path deployment, List<String> segments) {
+        var file = deployment;
+        try {
+            for (var segment : segments) {
+                if (segment.isEmpty() || segment.startsWith(".") || segment.contains("/") || segment.contains("\\")) {
+                    return false;
+                }
+                file = file.resolve(segment);
+            }
+        } catch (InvalidPathException noFile) {
+            return false;
+        }
+        return Files.isRegularFile(file);
+    }
+
+    /** The extensions for which a missing file is answered 404, not with the page: those a page's bundle has. */
     private static boolean isStaticResource(String path) {
         // @formatter:off
         return path.endsWith(".js") || 
