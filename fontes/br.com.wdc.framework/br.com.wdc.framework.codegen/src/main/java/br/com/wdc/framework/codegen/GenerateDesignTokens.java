@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -267,9 +268,22 @@ public final class GenerateDesignTokens {
             var root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             var tokens = new ArrayList<Token>();
             flatten("", root, null, tokens);
+            requireNames(file, tokens);
             return tokens;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** No two tokens share a name in the code: in the CSS the last would win, and nothing would say so. */
+    private static void requireNames(Path file, List<Token> tokens) {
+        var byName = new HashMap<String, Token>();
+        for (var token : tokens) {
+            var other = byName.put(token.kebab(), token);
+            if (other != null) {
+                throw new IllegalStateException("Two tokens named " + token.kebab() + " in " + file.getFileName() + ": "
+                        + other.group() + "." + other.name() + " and " + token.group() + "." + token.name());
+            }
         }
     }
 
