@@ -4,10 +4,15 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import org.junit.Test;
 
+import br.com.wdc.framework.commons.log.Log;
 import br.com.wdc.framework.commons.storage.ClientStorage;
 
 /** The undo probe tries each navigation, undoes it, and reports what did not come back as it was. */
@@ -46,9 +51,19 @@ public class UndoProbeTest {
         boolean makesAChild;
         int navigations;
 
+        /** What the page named does at the end of its {@code applyParameters}. */
+        final Map<String, Consumer<PagePresenter>> onArrive = new HashMap<>();
+        final List<String> alerts = new ArrayList<>();
+        int published;
+
         @Override
         public void updateHistory() {
-            // NOOP
+            this.published++;
+        }
+
+        @Override
+        public void alertUnexpectedError(Log logger, String message, Throwable e) {
+            this.alerts.add(message + ": " + e.getMessage());
         }
 
         @Override
@@ -124,7 +139,15 @@ public class UndoProbeTest {
                 this.part.set(new PartPresenter(this));
             }
             this.ownerSlot.setScope(this.scope);
+            app.onArrive.getOrDefault(page, arrived -> { })
+                    .accept(this);
             return true;
+        }
+
+        /** An action that leads to the page named. */
+        void onGoTo(String page) {
+            this.action(() -> go(this.app, page))
+                    .run();
         }
 
         private void showA() {
@@ -234,6 +257,45 @@ public class UndoProbeTest {
         assertEquals(List.of(), probe.differences());
         assertEquals("the real navigation made it", 1, page(app).children()
                 .size());
+    }
+
+    @Test
+    public void aRedirectMadeByAnActionInsideTheNavigation_isTried_withNoFailureToldAndNothingPublished() {
+        var plain = new App();
+        plain.onArrive.put("a", page -> page.onGoTo("redirected"));
+        var probed = new App();
+        probed.onArrive.putAll(plain.onArrive);
+        UndoProbe.install(probed);
+
+        go(plain, "a");
+        go(probed, "a");
+
+        assertEquals("redirected", page(probed).scope.shown.get());
+        assertEquals(List.of(), probed.alerts);
+        assertEquals(plain.published, probed.published);
+    }
+
+    @Test
+    public void aNavigationAfterARedirectThatFailed_isPartOfTheTrialToo() {
+        var app = new App();
+        app.onArrive.put("a", page -> {
+            try {
+                go(app, "broken");
+            } catch (IllegalStateException expected) {
+                go(app, "b");
+            }
+        });
+        app.onArrive.put("broken", page -> {
+            throw new IllegalStateException("broken");
+        });
+        UndoProbe.install(app);
+        var accepted = new ArrayList<String>();
+        app.whenNavigationAccepted(() -> accepted.add(page(app).scope.shown.get()));
+
+        go(app, "a");
+
+        assertEquals("the trial accepted nothing", List.of("b"), accepted);
+        assertEquals("the redirect that failed, as it was undone, and the navigation accepted", 2, app.published);
     }
 
     @Test

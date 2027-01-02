@@ -323,8 +323,11 @@ final class CubeNavigation<T extends CubeApplication> {
         }
     }
 
-    /** How a probe's trial ends: as a failure at the last moment, so that it is undone. */
-    static final class TrialEnd extends RuntimeException {
+    /**
+     * How a probe's trial ends: as a failure at the last moment, so that it is undone. An {@link Error}, so that the
+     * guard of an action that redirects inside the navigation lets it by: it is no failure of that action.
+     */
+    static final class TrialEnd extends Error {
 
         private static final long serialVersionUID = 1L;
 

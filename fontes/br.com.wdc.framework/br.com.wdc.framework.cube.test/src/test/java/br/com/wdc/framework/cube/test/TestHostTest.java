@@ -74,6 +74,11 @@ public class TestHostTest {
             if (this.app.failsToArrive) {
                 throw new IllegalStateException("the navigation failed");
             }
+            if (id.equals(this.app.redirectsFrom)) {
+                this.action(() -> new NoteKeys(this.app).withNoteId(id + 1)
+                        .flip())
+                        .run();
+            }
             return super.applyParameters(intent, initialization, deepest);
         }
 
@@ -154,6 +159,9 @@ public class TestHostTest {
         /** The note runs actions of its own inside {@code applyParameters}. */
         boolean actsWhileArriving;
         boolean failsToArrive;
+
+        /** The note that leads to the next one, in an action of its own inside {@code applyParameters}. */
+        Long redirectsFrom;
 
         NotesApp() {
             super(List.of(NOTES, NOTE));
@@ -315,6 +323,16 @@ public class TestHostTest {
         plain.actsWhileArriving = true;
         var probed = probed(new NotesApp());
         probed.actsWhileArriving = true;
+
+        assertEquals(travel(plain), travel(probed));
+    }
+
+    @Test
+    public void theHistoryUnderAnUndoProbe_isTheSame_whenAnActionInsideTheNavigationRedirectsIt() {
+        var plain = new NotesApp();
+        plain.redirectsFrom = 2L;
+        var probed = probed(new NotesApp());
+        probed.redirectsFrom = 2L;
 
         assertEquals(travel(plain), travel(probed));
     }
