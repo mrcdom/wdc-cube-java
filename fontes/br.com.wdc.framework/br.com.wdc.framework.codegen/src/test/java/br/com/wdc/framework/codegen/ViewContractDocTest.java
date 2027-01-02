@@ -31,6 +31,11 @@ public class ViewContractDocTest {
                   /** How many books each subject has. */
                   books?: Record<string, number>
                   subjects?: string[]
+                  /** The entry open: a<id> for a visit, {v<id>} for a loan; none by Entry.code. */
+                  open?: string
+                  /** The colour, #rrggbb; remotely {"c": {"rgb": {...}}}, once. */
+                  color?: string
+                  entry?: Entry
                 }
                 """, stateOf("LibraryState"));
     }
@@ -54,6 +59,28 @@ public class ViewContractDocTest {
         assertTrue(unit, unit.contains(
                 "/** A library's screen; unlike the class ShelfScope, it has braces { in its texts. */\nexport type LibraryState"));
         assertTrue(unit, unit.contains("/** A shelf of the library. */\nexport type ShelfState"));
+    }
+
+    @Test
+    public void aRecordsComponents_haveTheirParam_whole() {
+        var unit = FILES.content("ts/Entry.ts");
+        assertTrue(unit, unit.contains("  /** its code, b<n>, as LibraryScope.open names it */\n  code?: string\n"));
+        assertTrue(unit, unit.contains("  /** its title */\n  title?: string\n"));
+    }
+
+    @Test
+    public void whereACommentIsMarkup_anAngleBracketIsWrittenForIt() {
+        var escaped = "a&lt;id> for a visit, {v&lt;id>} for a loan";
+        for (var suffix : new String[] { ".dart", ".java" }) {
+            assertTrue(suffix, FILES.files()
+                    .entrySet()
+                    .stream()
+                    .anyMatch(file -> file.getKey()
+                            .toString()
+                            .endsWith(suffix)
+                            && file.getValue()
+                                    .contains(escaped)));
+        }
     }
 
     @Test

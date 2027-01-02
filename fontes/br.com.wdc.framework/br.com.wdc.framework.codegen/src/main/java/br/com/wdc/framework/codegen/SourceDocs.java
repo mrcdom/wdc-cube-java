@@ -23,7 +23,10 @@ import java.util.regex.Pattern;
  */
 final class SourceDocs {
 
-    private static final Pattern INLINE_TAG = Pattern.compile("\\{@(?:code|link|linkplain|literal)\\s+([^}]*)}");
+    /** Where a tag whose text is shown as it is written begins; it ends at the brace that closes it. */
+    private static final Pattern LITERAL_TAG = Pattern.compile("\\{@(?:code|literal)\\s+");
+
+    private static final Pattern LINK_TAG = Pattern.compile("\\{@(?:link|linkplain)\\s+([^}]*)}");
 
     private final List<Path> roots;
 
@@ -51,7 +54,9 @@ final class SourceDocs {
             if (doc == null) {
                 return null;
             }
-            var param = Pattern.compile("@param\\s+" + field + "\\s+((?:(?!@\\w)(?!\\*/).)*)", Pattern.DOTALL)
+            // up to the next block tag, which begins a line: an inline one ({@code ...}) is part of the text
+            var param = Pattern
+                    .compile("@param\\s+" + field + "\\s+((?:(?!\\n\\s*\\**\\s*@\\w)(?!\\*/).)*)", Pattern.DOTALL)
                     .matcher(doc);
             return param.find() ? text("/** " + param.group(1) + " */") : null;
         }
@@ -98,7 +103,7 @@ final class SourceDocs {
         }
     }
 
-    /** The javadoc as one line of plain text: its first sentences, with no tags. */
+    /** The javadoc as one line of plain text: its first sentences, with no tags; a {@code {@code}}'s text as it is. */
     static String text(String javadoc) {
         if (javadoc == null) {
             return null;
@@ -117,9 +122,36 @@ final class SourceDocs {
                 out.append(out.isEmpty() ? "" : " ").append(trimmed);
             }
         }
-        Matcher tags = INLINE_TAG.matcher(out.toString());
-        var plain = tags.replaceAll(match -> Matcher.quoteReplacement(match.group(1).replace('#', '.').strip()));
-        plain = plain.replaceAll("<[^>]+>", "").replaceAll("\\s+", " ").strip();
+        var written = new StringBuilder();
+        int at = 0;
+        for (var tag = LITERAL_TAG.matcher(out); tag.find(at);) {
+            int end = closeOf(out, tag.start());
+            written.append(prose(out.substring(at, tag.start()))).append(out.substring(tag.end(), end).strip());
+            at = Math.min(end + 1, out.length());
+        }
+        var plain = written.append(prose(out.substring(at))).toString().strip();
         return plain.isEmpty() ? null : plain.replace("*/", "* /");
+    }
+
+    /** The brace that closes the one at {@code open}; the end of the text when none does. */
+    private static int closeOf(CharSequence text, int open) {
+        int depth = 0;
+        for (int i = open; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '{') {
+                depth++;
+            } else if (c == '}' && --depth == 0) {
+                return i;
+            }
+        }
+        return text.length();
+    }
+
+    /** What is between the literal texts: a link by its name, and no HTML tag. */
+    private static String prose(String text) {
+        return LINK_TAG.matcher(text)
+                .replaceAll(link -> Matcher.quoteReplacement(link.group(1).replace('#', '.').strip()))
+                .replaceAll("<[^>]+>", "")
+                .replaceAll("\\s+", " ");
     }
 }
