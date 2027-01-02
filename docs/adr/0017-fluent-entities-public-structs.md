@@ -1,7 +1,7 @@
 # 0017. Entities have a fluent API; presentation structs keep public fields
 
 - **Date:** 2026-09-08
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0174](0174-an-entity-declares-no-interface.md) (an entity implements nothing)
 
 ## Context
 
@@ -9,7 +9,7 @@ The domain entities (`Product`, `User`, `Purchase`, `PurchaseItem`) were POJOs w
 
 ## Decision
 
-**Entities** — the classes that implement `KeyedEntity` (`framework.commons.serialization`, which exposes `key()` to the serializers' cycle detection) — have the same surface as the criteria:
+**Entities** have the same surface as the criteria:
 
 - a `private` field;
 - an accessor named after the field, `name()`;

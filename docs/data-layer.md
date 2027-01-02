@@ -290,10 +290,10 @@ This way, touching an entity means touching a single folder, and a new entity is
 
 ### Models
 
-Simple POJOs with encapsulated state and a **fluent API** — the same surface as the `XxxCriteria`: an accessor `field()` and a setter `withField(...)` that returns `this`. No persistence annotations, no mandatory inheritance (only `KeyedEntity`, which exposes the identity key to the serialization cycle detector):
+Simple POJOs with encapsulated state and a **fluent API** — the same surface as the `XxxCriteria`: an accessor `field()` and a setter `withField(...)` that returns `this`. No persistence annotations, and nothing to extend or implement:
 
 ```java
-public class Product implements KeyedEntity {
+public class Product {
 
     private Long id;
 
@@ -307,11 +307,6 @@ public class Product implements KeyedEntity {
     }
 
     // ... name, price, description, image follow the same pair
-
-    @Override
-    public Long key() {
-        return id;
-    }
 }
 ```
 
@@ -627,7 +622,7 @@ columns.set(Pet::size, EN_PET.SIZE, orNull(Enum::name));                      //
 columns.set(Pet::neutered, EN_PET.NEUTERED, v -> Boolean.TRUE.equals(v));     // a value for none: a plain lambda
 ```
 
-A related key goes in the getter, not in a conversion: an update compares the getter's values, and a related bean has no `equals`. Applied to a projection, `keyOf` gives the nested projection's key when the relation is marked, so the projection still picks the column. An entity that offers the key for other uses keeps it (`Purchase::userId`). `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
+A related key goes in the getter, not in a conversion: an update compares the getter's values, and a related bean has no `equals`. Applied to a projection, `keyOf` gives the nested projection's key when the relation is marked, so the projection still picks the column. A list of related entities, whose rows an update writes in a table of their own, is asked about by its keys, in order: `columns.changed(keysOf(User::units, Unit::id))`; the list itself would count as changed every time. A list the owner edits with itself (an order's items) is compared by the values the update writes, since its keys do not tell an edit. An entity that offers the key for other uses keeps it (`Purchase::userId`). `put(column, value)` and `putExpression(column, field)` are the repository's own, the key or a value from outside the bean, which the projection does not pick (`PurchaseItemRepositoryImpl`: the product and its price, a subquery). `setNull(column)` writes `NULL` into a column that has a default, `carries(getter)` tells whether a field goes in, and `insert()` hands the jOOQ step for `returning(...)` and `onConflict(...)` (`PurchaseRepositoryImpl`: a purchase under its checkout). A moment is cut at its column's digits, as in an update.
 
 ---
 

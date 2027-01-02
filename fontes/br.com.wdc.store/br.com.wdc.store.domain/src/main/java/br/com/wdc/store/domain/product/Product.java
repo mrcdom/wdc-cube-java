@@ -1,8 +1,6 @@
 package br.com.wdc.store.domain.product;
 
-import br.com.wdc.framework.commons.serialization.KeyedEntity;
-
-public class Product implements KeyedEntity {
+public class Product {
 
     private Long id;
 
@@ -57,11 +55,6 @@ public class Product implements KeyedEntity {
     public Product withImage(byte[] image) {
         this.image = image;
         return this;
-    }
-
-    @Override
-    public Long key() {
-        return id;
     }
 
 }

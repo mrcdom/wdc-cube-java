@@ -3,11 +3,10 @@ package br.com.wdc.store.domain.purchase;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import br.com.wdc.framework.commons.serialization.KeyedEntity;
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem;
 import br.com.wdc.store.domain.user.User;
 
-public class Purchase implements KeyedEntity {
+public class Purchase {
 
     private Long id;
 
@@ -51,11 +50,6 @@ public class Purchase implements KeyedEntity {
     public Purchase withItems(List<PurchaseItem> items) {
         this.items = items;
         return this;
-    }
-
-    @Override
-    public Long key() {
-        return id;
     }
 
     public Long userId() {

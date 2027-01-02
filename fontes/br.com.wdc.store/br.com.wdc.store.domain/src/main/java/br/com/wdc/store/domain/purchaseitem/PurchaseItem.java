@@ -1,10 +1,9 @@
 package br.com.wdc.store.domain.purchaseitem;
 
-import br.com.wdc.framework.commons.serialization.KeyedEntity;
 import br.com.wdc.store.domain.product.Product;
 import br.com.wdc.store.domain.purchase.Purchase;
 
-public class PurchaseItem implements KeyedEntity {
+public class PurchaseItem {
 
     private Long id;
 
@@ -59,11 +58,6 @@ public class PurchaseItem implements KeyedEntity {
     public PurchaseItem withProduct(Product product) {
         this.product = product;
         return this;
-    }
-
-    @Override
-    public Long key() {
-        return id;
     }
 
     public Long purchaseId() {

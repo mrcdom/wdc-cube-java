@@ -22,7 +22,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0014](0014-server-driven-remote-views.md) | Server-driven remote views over the bridge/skeleton protocol | Accepted; amended by 0023, 0040, 0080 |
 | [0015](0015-the-server-prices-items.md) | The server decides the price of an item | Superseded by 0020 |
 | [0016](0016-framework-published-apart-from-the-demo.md) | The framework is published apart from the demo | Accepted |
-| [0017](0017-fluent-entities-public-structs.md) | Entities have a fluent API; presentation structs keep public fields | Accepted |
+| [0017](0017-fluent-entities-public-structs.md) | Entities have a fluent API; presentation structs keep public fields | Accepted; amended by 0174 |
 | [0018](0018-five-view-technologies-share-the-presenters.md) | Five view technologies share the same presenters and scopes | Accepted |
 | [0019](0019-api-response-headers.md) | Security headers, cache and Server-Timing on every API response | Accepted |
 | [0020](0020-the-price-of-an-item-is-its-products.md) | The price of an item is always its product's, for every role | Accepted |
@@ -179,5 +179,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0171](0171-the-contract-gives-each-scopes-id-apart-from-its-emitter.md) | The TypeScript contract gives each scope's id apart from its emitter | Accepted; amends 0051 |
 | [0172](0172-a-deployed-file-is-served-whatever-its-extension.md) | A deployed file is served whatever its extension, unless it is hidden | Accepted |
 | [0173](0173-a-forms-checks-run-even-when-a-fields-reaction-fails.md) | A form's checks run even when a field's reaction fails | Accepted; adds to 0132 |
+| [0174](0174-an-entity-declares-no-interface.md) | An entity declares no interface | Accepted; amends 0017 |
+| [0175](0175-a-list-of-related-entities-is-compared-by-its-keys.md) | A list of related entities is compared by its keys | Accepted; adds to 0151 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

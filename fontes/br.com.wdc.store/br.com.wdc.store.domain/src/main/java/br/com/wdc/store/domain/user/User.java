@@ -1,8 +1,6 @@
 package br.com.wdc.store.domain.user;
 
-import br.com.wdc.framework.commons.serialization.KeyedEntity;
-
-public class User implements KeyedEntity {
+public class User {
 
     private Long id;
 
@@ -57,11 +55,6 @@ public class User implements KeyedEntity {
     public User withRoles(String roles) {
         this.roles = roles;
         return this;
-    }
-
-    @Override
-    public Long key() {
-        return id;
     }
 
 }
