@@ -53,7 +53,7 @@ public class FieldProp<T> extends Prop<T> {
     /** What the presenter does when the value changes; {@code null} while none is bound. */
     private volatile ThrowingConsumer<T> reaction;
 
-    /** What runs after the reaction, once the value changed ({@link FormChecks}). */
+    /** What runs after the reaction, failed or not, once the value changed ({@link FormChecks}). */
     private final List<Runnable> afterInput = new CopyOnWriteArrayList<>();
 
     FieldProp(Scope owner, int code, FormParam<T> param, T initial, boolean live) {
@@ -102,7 +102,8 @@ public class FieldProp<T> extends Prop<T> {
 
     /**
      * What the user typed, as the view writes it: in a turn of the actions, as an action of the presenter the scope
-     * belongs to, the value is held without a redraw and, when it changed, the reaction runs.
+     * belongs to, the value is held without a redraw and, when it changed, the reaction runs, then the form's checks
+     * ({@link FormChecks}): also when the reaction fails, since the value typed stays.
      */
     public void input(T value) {
         ScopeEvent.guarded(owner(), owner().nameOf(this), () -> {
@@ -110,12 +111,27 @@ public class FieldProp<T> extends Prop<T> {
                 return;
             }
             setSilently(value);
+            Exception failed = null;
             var current = this.reaction;
             if (current != null) {
-                current.acceptThrows(value);
+                try {
+                    current.acceptThrows(value);
+                } catch (Exception caught) {
+                    failed = caught;
+                }
             }
-            for (var next : this.afterInput) {
-                next.run();
+            try {
+                for (var next : this.afterInput) {
+                    next.run();
+                }
+            } catch (RuntimeException caught) {
+                if (failed == null) {
+                    throw caught;
+                }
+                failed.addSuppressed(caught);
+            }
+            if (failed != null) {
+                throw failed;
             }
         });
     }

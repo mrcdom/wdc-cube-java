@@ -34,8 +34,8 @@ import java.util.function.Function;
  * {@link #submit submitted} (a required field left empty). A field's mark is the first of its checks, in the order
  * declared, that finds something wrong.
  * <p>
- * Each input that changes a checked or {@link #tracks tracked} field, after its reaction, makes the form
- * {@link #isChanged changed} and marks the fields again. What the presenter sets itself (a record loaded) is marked
+ * Each input that changes a checked or {@link #tracks tracked} field, after its reaction (also one that
+ * fails: the value typed stays), makes the form {@link #isChanged changed} and marks the fields again. What the presenter sets itself (a record loaded) is marked
  * when it says so: {@link #check}, or {@link #reset} for a new draft, neither submitted nor changed.
  * </p>
  * <p>
