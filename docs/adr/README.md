@@ -177,5 +177,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0169](0169-an-action-inside-a-navigation-publishes-no-address.md) | An action inside a navigation publishes no address | Accepted; amends 0045, 0102, 0168 |
 | [0170](0170-the-way-back-of-a-failed-navigation-gives-up-no-load.md) | The way back of a failed navigation gives up no load | Accepted; amends 0168 |
 | [0171](0171-the-contract-gives-each-scopes-id-apart-from-its-emitter.md) | The TypeScript contract gives each scope's id apart from its emitter | Accepted; amends 0051 |
+| [0172](0172-a-deployed-file-is-served-whatever-its-extension.md) | A deployed file is served whatever its extension, unless it is hidden | Accepted |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.
