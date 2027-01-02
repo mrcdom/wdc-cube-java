@@ -11,10 +11,13 @@ final class AlertState {
   /// The scope as the wire carries it.
   final Map<String, dynamic> json;
 
+  /// How it reads: the view picks its icon and colour from it.
   AlertSeverity? get severity => AlertSeverity.of(json['severity']);
 
+  /// The title; null for the view's own, by the severity.
   Message? get title => Message.of(json['title']);
 
+  /// What it says.
   Message? get message => Message.of(json['message']);
 }
 
@@ -27,6 +30,7 @@ final class AlertEmitter {
   /// The view whose scope the events go to.
   final BaseViewState view;
 
+  /// The user closed it.
   void onClose() {
     view.submit(1);
   }

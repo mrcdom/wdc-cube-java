@@ -38,18 +38,22 @@ public final class RootScopeContract {
             return json;
         }
 
+        /** The scope of the presenter below (the home, the login): the view layer draws it. */
         public String contentViewId() {
             return ViewContract.Wire.string(json.get("contentViewId"));
         }
 
+        /** The confirmation or alert on screen (ConfirmScope, AlertScope), drawn over the content; null while there is none. Kept: a failed navigation does not bring a dialog back. */
         public String dialogViewId() {
             return ViewContract.Wire.string(json.get("dialogViewId"));
         }
 
+        /** What the last unexpected error says. Kept: a failed navigation does not take back what the user was told. */
         public MessageContract errorMessage() {
             return MessageContract.of(json.get("errorMessage"));
         }
 
+        /** Counts the unexpected errors: a view shows a toast when it changes, not when the scope is sent again for another reason. The same message twice is two errors, and two toasts. Kept, as the message is. */
         public Integer errorSeq() {
             return ViewContract.Wire.integer(json.get("errorSeq"));
         }

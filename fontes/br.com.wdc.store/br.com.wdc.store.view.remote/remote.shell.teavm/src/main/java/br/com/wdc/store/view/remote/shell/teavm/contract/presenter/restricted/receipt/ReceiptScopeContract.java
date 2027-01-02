@@ -58,6 +58,7 @@ public final class ReceiptScopeContract {
             return ReceiptFormContract.of(json.get("receipt"));
         }
 
+        /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
         public DownloadContract download() {
             return DownloadContract.of(json.get("download"));
         }

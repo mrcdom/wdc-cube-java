@@ -11,6 +11,7 @@ final class CartState {
   /// The scope as the wire carries it.
   final Map<String, dynamic> json;
 
+  /// The rows, in the cart's order; changing a quantity redraws only its row (and the total).
   List<String>? get rowsViewIds => wireList(json['rowsViewIds'], (e) => wireString(e));
 
   double? get total => wireDouble(json['total']);

@@ -17,12 +17,16 @@ final class ProductState {
 
   ScopeError? get error => ScopeError.of(json['error']);
 
+  /// Whether the signed-in user may change the price: the screen offers it; the server checks it again.
   bool? get priceEditable => wireBool(json['priceEditable']);
 
+  /// Whether the signed-in user may replace the image: the screen offers it; the server checks it again.
   bool? get imageEditable => wireBool(json['imageEditable']);
 
+  /// The step the image being sent is at, while it is sent ("Reading the image..."); null otherwise.
   Message? get imageProgress => Message.of(json['imageProgress']);
 
+  /// How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=, which the image route ignores, once it is above 0).
   int? get imageVersion => wireInt(json['imageVersion']);
 }
 

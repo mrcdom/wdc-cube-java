@@ -30,6 +30,7 @@ public final class PurchaseInfoContract {
         return value != null ? value : 0L;
     }
 
+    /** The day it was bought, in the client's time zone; null when the server told none. */
     public String date() {
         return ViewContract.Wire.string(json.get("date"));
     }

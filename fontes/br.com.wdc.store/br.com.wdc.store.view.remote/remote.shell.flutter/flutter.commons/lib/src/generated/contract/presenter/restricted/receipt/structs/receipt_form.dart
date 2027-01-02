@@ -11,8 +11,10 @@ final class ReceiptForm {
   static ReceiptForm? of(Object? raw) =>
       raw is Map ? ReceiptForm(raw.cast<String, dynamic>()) : null;
 
+  /// The purchase this receipt is of.
   int? get purchaseId => wireInt(json['purchaseId']);
 
+  /// The day it was bought, in the client's time zone; null when the server told none.
   IsoDate? get date => IsoDate.of(json['date']);
 
   List<ReceiptItem>? get items => wireList(json['items'], (e) => ReceiptItem.of(e));

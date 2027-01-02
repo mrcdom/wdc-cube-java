@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
  *
  * <p>
  * A class is looked for under each source root by its package; a nested class in the file of its top-level class. A
- * field's doc is the javadoc right before its declaration inside its class; a class's, the one right before
- * {@code class Name}/{@code record Name}. What is not found has no doc.
+ * doc is the javadoc right before the declaration, a field's the one in the body of its own class
+ * ({@link SourceMembers}). What is not found has no doc.
  * </p>
  */
 final class SourceDocs {
@@ -27,7 +27,7 @@ final class SourceDocs {
 
     private final List<Path> roots;
 
-    private final Map<Path, String> sources = new HashMap<>();
+    private final Map<Path, SourceMembers> sources = new HashMap<>();
 
     /** @param roots the source roots to look in, from {@code fontes/} */
     SourceDocs(List<Path> roots) {
@@ -41,15 +41,7 @@ final class SourceDocs {
 
     private String rawOfClass(Class<?> type) {
         var source = sourceOf(type);
-        if (source == null) {
-            return null;
-        }
-        var matcher = Pattern.compile("(/\\*\\*(?:(?!\\*/).)*\\*/)\\s*(?:@\\w+(?:\\([^)]*\\))?\\s*)*"
-                + "(?:public\\s+|protected\\s+|private\\s+|static\\s+|final\\s+|abstract\\s+|sealed\\s+)*"
-                + "(?:class|record|interface|enum)\\s+" + type.getSimpleName() + "\\b", Pattern.DOTALL)
-                .matcher(source);
-        // A javadoc cannot hold "*/": the one matched is the one right before the declaration
-        return matcher.find() ? matcher.group(1) : null;
+        return source == null ? null : source.javadocOf(type);
     }
 
     /** The doc of the field of the class (of a record, its component's {@code @param}); {@code null} when none. */
@@ -64,26 +56,7 @@ final class SourceDocs {
             return param.find() ? text("/** " + param.group(1) + " */") : null;
         }
         var source = sourceOf(type);
-        if (source == null) {
-            return null;
-        }
-        int from = bodyStart(source, type);
-        if (from < 0) {
-            return null;
-        }
-        var declaration = Pattern.compile("[\\s;{}]" + "(?:public|protected|private)?[^;=(){}]*\\s" + field
-                + "\\s*(?:=|;|,|\\))").matcher(source);
-        if (!declaration.find(from)) {
-            return null;
-        }
-        // The javadoc that ends right before the declaration (only blanks and annotations in between)
-        var before = source.substring(from, declaration.start() + 1);
-        var close = before.lastIndexOf("*/");
-        if (close < 0 || !before.substring(close + 2).replaceAll("@\\w+(\\([^)]*\\))?", "").isBlank()) {
-            return null;
-        }
-        var open = before.lastIndexOf("/**", close);
-        return open < 0 ? null : text(before.substring(open, close + 2));
+        return source == null ? null : text(source.javadocOf(type, field));
     }
 
     /** The doc of the enum's constant: the javadoc right before it; {@code null} when none. */
@@ -92,23 +65,17 @@ final class SourceDocs {
         if (source == null) {
             return null;
         }
-        int from = bodyStart(source, type);
+        int from = source.bodyOf(type);
         if (from < 0) {
             return null;
         }
         var matcher = Pattern.compile("(/\\*\\*(?:(?!\\*/).)*\\*/)\\s*(?:@\\w+(?:\\([^)]*\\))?\\s*)*" + constant
-                + "\\s*[,;({}]", Pattern.DOTALL).matcher(source);
+                + "\\s*[,;({}]", Pattern.DOTALL).matcher(source.text());
         // A javadoc cannot hold "*/": the one matched is the one right before the constant
         return matcher.find(from) ? text(matcher.group(1)) : null;
     }
 
-    private static int bodyStart(String source, Class<?> type) {
-        var matcher = Pattern.compile("(?:class|record|interface|enum)\\s+" + type.getSimpleName() + "\\b[^{]*\\{")
-                .matcher(source);
-        return matcher.find() ? matcher.end() - 1 : -1;
-    }
-
-    private String sourceOf(Class<?> type) {
+    private SourceMembers sourceOf(Class<?> type) {
         var top = type;
         while (top.getEnclosingClass() != null) {
             top = top.getEnclosingClass();
@@ -123,9 +90,9 @@ final class SourceDocs {
         return null;
     }
 
-    private static String read(Path file) {
+    private static SourceMembers read(Path file) {
         try {
-            return Files.readString(file, StandardCharsets.UTF_8);
+            return new SourceMembers(Files.readString(file, StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

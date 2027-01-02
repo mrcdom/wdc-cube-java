@@ -53,6 +53,7 @@ public final class HomeScopeContract {
             return json;
         }
 
+        /** The scope of the presenter below (product, cart, receipt), or none for the home's own panels. */
         public String contentViewId() {
             return ViewContract.Wire.string(json.get("contentViewId"));
         }
@@ -152,6 +153,7 @@ public final class HomeScopeContract {
             sink.send(2, form);
         }
 
+        /** The view measured how many rows fit: it says so without the user, and the page does not show itself busy. */
         public void onItemSizeCapacityChanged(Integer capacity) {
             Map<String, Object> form = new HashMap<String, Object>();
             form.put("p.capacity", capacity);
@@ -189,6 +191,7 @@ public final class HomeScopeContract {
             return out;
         }
 
+        /** The page shown, counted from 1. */
         public Integer page() {
             return ViewContract.Wire.integer(json.get("page"));
         }

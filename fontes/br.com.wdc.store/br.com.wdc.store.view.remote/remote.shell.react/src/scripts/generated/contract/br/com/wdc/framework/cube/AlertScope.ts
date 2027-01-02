@@ -5,8 +5,11 @@ import type { Message } from "../../store/i18n/Message"
 
 /** A notice the user closes: shown by Dialogs.alert. A remote view sends .onClose when it is closed, by its button or any other way. */
 export type AlertState = {
+  /** How it reads: the view picks its icon and colour from it. */
   severity?: AlertSeverity
+  /** The title; null for the view's own, by the severity. */
   title?: Message
+  /** What it says. */
   message?: Message
 }
 
@@ -19,6 +22,7 @@ export class AlertEmitter {
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}
 
+  /** The user closed it. */
   readonly onClose = (): void => {
     const { vsid } = this.view
     bridge.submit(vsid, 1)

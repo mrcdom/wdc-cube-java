@@ -25,10 +25,12 @@ public final class ReceiptFormContract {
         return json;
     }
 
+    /** The purchase this receipt is of. */
     public Long purchaseId() {
         return ViewContract.Wire.longValue(json.get("purchaseId"));
     }
 
+    /** The day it was bought, in the client's time zone; null when the server told none. */
     public String date() {
         return ViewContract.Wire.string(json.get("date"));
     }

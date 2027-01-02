@@ -51,6 +51,7 @@ public final class CartScopeContract {
             return json;
         }
 
+        /** The rows, in the cart's order; changing a quantity redraws only its row (and the total). */
         public List<String> rowsViewIds() {
             List<?> raw = ViewContract.Wire.list(json.get("rowsViewIds"));
             if (raw == null) {

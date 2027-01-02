@@ -10,8 +10,10 @@ final class ConfirmState {
   /// The scope as the wire carries it.
   final Map<String, dynamic> json;
 
+  /// The title; null for the view's own.
   Message? get title => Message.of(json['title']);
 
+  /// What is asked.
   Message? get message => Message.of(json['message']);
 }
 
@@ -24,10 +26,12 @@ final class ConfirmEmitter {
   /// The view whose scope the events go to.
   final BaseViewState view;
 
+  /// The answer is yes.
   void onYes() {
     view.submit(1);
   }
 
+  /// The answer is no.
   void onNo() {
     view.submit(2);
   }

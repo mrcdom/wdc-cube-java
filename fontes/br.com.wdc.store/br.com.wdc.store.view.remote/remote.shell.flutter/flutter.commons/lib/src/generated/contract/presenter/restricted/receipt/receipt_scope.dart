@@ -16,6 +16,7 @@ final class ReceiptState {
 
   ReceiptForm? get receipt => ReceiptForm.of(json['receipt']);
 
+  /// The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched.
   Download? get download => Download.of(json['download']);
 }
 

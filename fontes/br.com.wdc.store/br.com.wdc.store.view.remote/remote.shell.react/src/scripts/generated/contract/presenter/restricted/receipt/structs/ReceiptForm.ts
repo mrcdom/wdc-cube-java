@@ -3,7 +3,9 @@ import type { ReceiptItem } from "./ReceiptItem"
 import type { IsoDate } from "../../../../iso"
 
 export type ReceiptForm = {
+  /** The purchase this receipt is of. */
   purchaseId?: number
+  /** The day it was bought, in the client's time zone; null when the server told none. */
   date?: IsoDate
   items?: ReceiptItem[]
   total?: number

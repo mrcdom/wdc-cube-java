@@ -12,6 +12,7 @@ final class PurchaseInfo {
 
   int get id => wireInt(json['id']) ?? 0;
 
+  /// The day it was bought, in the client's time zone; null when the server told none.
   IsoDate? get date => IsoDate.of(json['date']);
 
   double get total => wireDouble(json['total']) ?? 0.0;
