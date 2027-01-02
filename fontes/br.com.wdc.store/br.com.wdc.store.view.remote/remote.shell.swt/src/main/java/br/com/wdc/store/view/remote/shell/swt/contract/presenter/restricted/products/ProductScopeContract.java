@@ -87,7 +87,7 @@ public final class ProductScopeContract {
             return MessageContract.of(json.get("imageProgress"));
         }
 
-        /** How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=, which the image route ignores, once it is above 0). */
+        /** How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=&lt;n>, which the image route ignores, once it is above 0). */
         public Integer imageVersion() {
             return ViewContract.Wire.integer(json.get("imageVersion"));
         }

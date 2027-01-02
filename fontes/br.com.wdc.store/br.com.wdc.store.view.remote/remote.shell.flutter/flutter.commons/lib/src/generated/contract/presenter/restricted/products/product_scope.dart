@@ -26,7 +26,7 @@ final class ProductState {
   /// The step the image being sent is at, while it is sent ("Reading the image..."); null otherwise.
   Message? get imageProgress => Message.of(json['imageProgress']);
 
-  /// How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=, which the image route ignores, once it is above 0).
+  /// How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=&lt;n>, which the image route ignores, once it is above 0).
   int? get imageVersion => wireInt(json['imageVersion']);
 }
 

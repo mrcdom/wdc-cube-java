@@ -1360,9 +1360,10 @@ public final class GenerateViewContract {
         }
     }
 
+    /** A Dart comment is Markdown, which takes {@code <id>} for a tag. */
     private void dartDoc(StringBuilder out, String indent, String doc) {
         if (doc != null) {
-            out.append(indent).append("/// ").append(doc).append("\n");
+            out.append(indent).append("/// ").append(doc.replace("<", "&lt;")).append("\n");
         }
     }
 
@@ -1878,9 +1879,10 @@ public final class GenerateViewContract {
         };
     }
 
+    /** A javadoc is HTML: an {@code @} or a {@code <} of the text is none of its own. */
     private void javaDoc(StringBuilder out, String indent, String doc) {
         if (doc != null) {
-            out.append(indent).append("/** ").append(doc.replace("@", "&#64;")).append(" */\n");
+            out.append(indent).append("/** ").append(doc.replace("@", "&#64;").replace("<", "&lt;")).append(" */\n");
         }
     }
 

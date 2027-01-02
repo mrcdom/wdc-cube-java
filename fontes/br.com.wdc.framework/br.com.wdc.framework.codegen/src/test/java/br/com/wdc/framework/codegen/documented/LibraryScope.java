@@ -42,6 +42,24 @@ public class LibraryScope extends Scope {
     public final Prop<Map<String, Integer>> books = prop("books", Map.of("title", 1));
     public final Prop<List<String>> subjects = prop("subjects", List.of());
 
+    /** The entry open: {@code a<id>} for a visit, {@code {v<id>}} for a loan; <b>none</b> by {@link Entry#code}. */
+    public final Prop<String> open = prop("open");
+
+    /** The colour, {@literal #rrggbb}; remotely {@code {"c": {"rgb": {...}}}}, once. */
+    public final Prop<String> color = prop("color");
+
+    public final Prop<Entry> entry = prop("entry");
+
+    /**
+     * An entry of the library.
+     *
+     * @param code its code, {@code b<n>}, as {@link LibraryScope#open}
+     *             names it
+     * @param title its title
+     */
+    public record Entry(String code, String title) {
+    }
+
     /** Opens the library. */
     public final Event onOpen = event(1);
 }

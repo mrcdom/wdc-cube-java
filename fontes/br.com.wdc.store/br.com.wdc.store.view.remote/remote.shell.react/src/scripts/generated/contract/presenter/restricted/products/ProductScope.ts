@@ -14,7 +14,7 @@ export type ProductState = {
   imageEditable?: boolean
   /** The step the image being sent is at, while it is sent ("Reading the image..."); null otherwise. */
   imageProgress?: Message
-  /** How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=, which the image route ignores, once it is above 0). */
+  /** How many times the image was replaced here: its address stays the same, so a view fetches it again when this changes (?v=<n>, which the image route ignores, once it is above 0). */
   imageVersion?: number
 }
 
