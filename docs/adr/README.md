@@ -56,7 +56,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0048](0048-an-action-holds-its-own-structures.md) | An action holds its own structures; a subject's shared ones are in its `Structs` | Accepted |
 | [0049](0049-an-action-answers-its-outcome.md) | An action answers its `Outcome`: the body, the timing and what the headers carry | Accepted; partly superseded by 0060 |
 | [0050](0050-an-action-for-some-roles-declares-and-checks-them.md) | An action for some roles declares them and checks them in its implementation | Accepted |
-| [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) | The generated view contract sends each event and types each scope's state | Accepted |
+| [0051](0051-the-generated-contract-sends-the-events-and-types-the-state.md) | The generated view contract sends each event and types each scope's state | Accepted; amended by 0171 |
 | [0052](0052-a-purchase-is-made-once-per-checkout.md) | A purchase is made once per checkout | Accepted; amends 0032 |
 | [0053](0053-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends 0044 |
 | [0054](0054-the-persistent-sign-in-is-a-server-side-record.md) | The persistent sign-in is a server-side record | Accepted; amends 0035 |
@@ -176,5 +176,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0168](0168-a-failed-navigation-leaves-a-load-on-its-way.md) | A failed navigation leaves a load on its way, and the probe's trial leaves nothing | Accepted; amends 0039, 0044, 0114; amended by 0169, 0170 |
 | [0169](0169-an-action-inside-a-navigation-publishes-no-address.md) | An action inside a navigation publishes no address | Accepted; amends 0045, 0102, 0168 |
 | [0170](0170-the-way-back-of-a-failed-navigation-gives-up-no-load.md) | The way back of a failed navigation gives up no load | Accepted; amends 0168 |
+| [0171](0171-the-contract-gives-each-scopes-id-apart-from-its-emitter.md) | The TypeScript contract gives each scope's id apart from its emitter | Accepted; amends 0051 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

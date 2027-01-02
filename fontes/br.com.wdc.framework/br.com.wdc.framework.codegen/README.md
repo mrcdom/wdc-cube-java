@@ -55,7 +55,7 @@ new GenerateViewContract.Config(base())
         .withJava("app.view.swt", Path.of("app.view.swt/src/main/java"));   // <package>.contract.*
 ```
 
-A client left out is not written. The TypeScript emitters import the bridge import's default export, `bridge`, and call its `setFormField`, `setSecretFormField`, `submit` and `submitSilent`, so a shell maps the import to its own facade (`@root/bridge` → a module that exports the Solid or the React facade as its default). The types of the structures come from the generated files. `GenerateViewContract.contract(config)` answers the model the files are written from, for checks of its own.
+A client left out is not written. The TypeScript emitters import the bridge import's default export, `bridge`, and call its `setFormField`, `setSecretFormField`, `submit` and `submitSilent`, so a shell maps the import to its own facade (`@root/bridge` → a module that exports the Solid or the React facade as its default). The types of the structures come from the generated files. Beside each scope's TypeScript file, `CartScope.id.ts` exports the scopes' `CLASS_ID`s alone (`CartId`) and imports nothing, for a page that registers views that come on demand ([ADR 0171](../../../docs/adr/0171-the-contract-gives-each-scopes-id-apart-from-its-emitter.md)). `GenerateViewContract.contract(config)` answers the model the files are written from, for checks of its own.
 
 ### The texts
 

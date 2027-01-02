@@ -1,7 +1,7 @@
 # 0051. The generated view contract sends each event and types each scope's state
 
 - **Date:** 2026-12-19
-- **Status:** Accepted; amends [0043](0043-the-scope-declares-its-remote-contract.md) (what `GenerateViewContract` writes)
+- **Status:** Accepted; amends [0043](0043-the-scope-declares-its-remote-contract.md) (what `GenerateViewContract` writes); amended by [0171](0171-the-contract-gives-each-scopes-id-apart-from-its-emitter.md)
 
 ## Context
 
