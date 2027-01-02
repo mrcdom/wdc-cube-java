@@ -19,7 +19,7 @@ Utility library shared by all the other framework modules and by the WDC Store a
 | `net` | `TrustedProxies` — the proxies whose `X-Real-IP` is believed (ADR 0073) |
 | `log` | Cross-platform logging facade (`Log`, `JulLogFactory`, `Slf4jLogFactory`) |
 | `security` | `ChannelCrypto` — the remote channel's primitives: ECDH P-256, HKDF-SHA256, AES-256-GCM, HMAC-SHA256 |
-| `serialization` | Extensible binary serialization: `Externalizable`, `EntityGraph`, `ExtensibleObjectInput/Output`, `JsonStream*`, `MapOrList*`, `KeyedEntity`, `SerializationToken` |
+| `serialization` | Extensible binary serialization: `Externalizable`, `ExtensibleObjectInput/Output`, `JsonStream*`, `MapOrList*`, `SerializationToken` |
 | `sql` | `SqlDataSource`, `SqlDataSourceDelegate` — SQL connection abstraction |
 | `storage` | `ClientStorage`, `InMemoryClientStorage`, `PreferencesClientStorage`, `EncryptedPreferencesClientStorage` — local key-value storage with AES-256-GCM encryption support |
 | `util` | `Defer`, `HasCriteria`, `HasSlice`, `LambdaUtils`, `PageCount` — a list's pages counted from 1 (`pages()`, `clamp(page)`, `offsetOf(page)`; ADR 0130), `Rethrow` |

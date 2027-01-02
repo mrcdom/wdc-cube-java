@@ -290,10 +290,10 @@ This way, touching an entity means touching a single folder, and a new entity is
 
 ### Models
 
-Simple POJOs with encapsulated state and a **fluent API** — the same surface as the `XxxCriteria`: an accessor `field()` and a setter `withField(...)` that returns `this`. No persistence annotations, no mandatory inheritance (only `KeyedEntity`, which exposes the identity key to the serialization cycle detector):
+Simple POJOs with encapsulated state and a **fluent API** — the same surface as the `XxxCriteria`: an accessor `field()` and a setter `withField(...)` that returns `this`. No persistence annotations, and nothing to extend or implement:
 
 ```java
-public class Product implements KeyedEntity {
+public class Product {
 
     private Long id;
 
@@ -307,11 +307,6 @@ public class Product implements KeyedEntity {
     }
 
     // ... name, price, description, image follow the same pair
-
-    @Override
-    public Long key() {
-        return id;
-    }
 }
 ```
 

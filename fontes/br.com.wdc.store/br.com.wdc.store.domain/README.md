@@ -43,7 +43,7 @@ A new entity gets its own package with the complete set (`Xxx`, `XxxCriteria`, `
 ## Principles
 
 - **No infrastructure dependencies** — only the framework (`framework-commons`, `framework-domain`) and Commons IO
-- **Fluent entities** — each entity implements `KeyedEntity`, with `private` fields, a `field()` accessor and a `withField(...)` setter that returns `this`; no persistence annotations
+- **Fluent entities** — each entity is a plain class with `private` fields, a `field()` accessor and a `withField(...)` setter that returns `this`; no persistence annotations
 - **Repositories as interfaces** — registered via `AtomicReference<XxxRepository> BEAN` (lightweight Service Locator)
 - **Typed criteria** — each entity has its own `XxxCriteria`, whose fields are `Criterion` objects, plus projection and a closed set of orderings
 - **Roles, not permissions** — the `Role` enum lists the roles; what a user may do is decided by each action's implementation
@@ -136,6 +136,6 @@ The authentication and context contracts (`AuthenticationService`; `SecurityCont
 
 ## Dependencies
 
-- `framework-commons` — serialization (`KeyedEntity`, `ExtensibleObjectOutput`/`Input`), logging
+- `framework-commons` — serialization (`ExtensibleObjectOutput`/`Input`), logging
 - `framework-domain` — generic domain abstractions
 - Commons IO — I/O utilities
