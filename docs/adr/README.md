@@ -180,5 +180,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0172](0172-a-deployed-file-is-served-whatever-its-extension.md) | A deployed file is served whatever its extension, unless it is hidden | Accepted |
 | [0173](0173-a-forms-checks-run-even-when-a-fields-reaction-fails.md) | A form's checks run even when a field's reaction fails | Accepted; adds to 0132 |
 | [0174](0174-an-entity-declares-no-interface.md) | An entity declares no interface | Accepted; amends 0017 |
+| [0175](0175-a-list-of-related-entities-is-compared-by-its-keys.md) | A list of related entities is compared by its keys | Accepted; adds to 0151 |
 
 New record: copy the shape of an existing one (`# NNNN. <decision as a sentence>`, Date, Status, Context, Decision, Consequences, and Alternatives considered when there were real ones), take the next number, and add it to this table.

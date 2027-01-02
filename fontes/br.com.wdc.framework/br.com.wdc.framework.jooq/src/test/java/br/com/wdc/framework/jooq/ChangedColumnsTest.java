@@ -1,6 +1,7 @@
 package br.com.wdc.framework.jooq;
 
 import static br.com.wdc.framework.jooq.Columns.keyOf;
+import static br.com.wdc.framework.jooq.Columns.keysOf;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.table;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.jooq.DSLContext;
 import org.jooq.ExecuteContext;
@@ -46,6 +48,7 @@ public class ChangedColumnsTest {
         private String city;
         private Integer goal;
         private Owner owner;
+        private List<Owner> partners;
 
         Long id() {
             return id;
@@ -91,10 +94,20 @@ public class ChangedColumnsTest {
             this.owner = v;
             return this;
         }
+
+        List<Owner> partners() {
+            return partners;
+        }
+
+        Unit withPartners(List<Owner> v) {
+            this.partners = v;
+            return this;
+        }
     }
 
     static final class Owner {
         private Long id;
+        private List<Unit> units;
 
         Long id() {
             return id;
@@ -102,6 +115,15 @@ public class ChangedColumnsTest {
 
         Owner withId(Long v) {
             this.id = v;
+            return this;
+        }
+
+        List<Unit> units() {
+            return units;
+        }
+
+        Owner withUnits(List<Unit> v) {
+            this.units = v;
             return this;
         }
     }
@@ -263,6 +285,35 @@ public class ChangedColumnsTest {
         // the relation gone is a NULL
         assertTrue(columnsOf(stored().withOwner(null), stored(), all()).execute(ID.eq(1L)));
         assertNull(row().get(OWNER_ID));
+    }
+
+    @Test
+    public void aListOfRelatedEntities_readTwice_isNoChangeByItsKeys() {
+        var projection = withPartners(1L);
+
+        // the list itself counts as changed each time it is read: an entity has no equals
+        assertTrue(ChangedColumns.of(this.dsl, UNIT, withPartners(1L, 2L), withPartners(1L, 2L), projection)
+                .changed(Unit::partners));
+
+        assertFalse(partnersChanged(withPartners(1L, 2L), withPartners(1L, 2L), projection));
+        assertTrue(partnersChanged(withPartners(1L), withPartners(1L, 2L), projection));
+        assertTrue(partnersChanged(withPartners(2L, 1L), withPartners(1L, 2L), projection));
+        assertTrue(partnersChanged(withPartners(), withPartners(1L, 2L), projection));
+        // a projection that leaves the relation out
+        assertFalse(partnersChanged(withPartners(1L), withPartners(1L, 2L), new Unit()));
+    }
+
+    private boolean partnersChanged(Unit newBean, Unit oldBean, Unit projection) {
+        return ChangedColumns.of(this.dsl, UNIT, newBean, oldBean, projection)
+                .changed(keysOf(Unit::partners, Owner::id));
+    }
+
+    private static Unit withPartners(Long... ids) {
+        return new Unit()
+                .withPartners(Stream.of(ids)
+                        .map(id -> new Owner()
+                                .withId(id))
+                        .toList());
     }
 
     @Test

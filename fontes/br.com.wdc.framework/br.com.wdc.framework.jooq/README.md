@@ -25,7 +25,7 @@ Enables SELECT queries with type-safe bean ↔ table mapping, where the result i
 | `RelationKey` | Key of an associated entity mapped to this table's foreign-key column — an association projected by its key only needs no subselect, and a key whose columns are all NULL gives no bean, as the subselect would find none |
 | `ChangedColumns<E>` | The columns of an update, each set only when its field changed (`Repository.changed`), and the UPDATE they make, which goes out only when one was set (ADR 0133) |
 | `NewColumns<E>` | The columns of an insert: the fields the projection marks (none: every field) that have a value, the others left to their defaults, and the INSERT they make (ADR 0149) |
-| `Columns` | `keyOf(relation, key)`, a getter of a related key (`null` when the relation is), and `orNull(convert)`, a conversion that keeps the `null`, for both lists of columns (ADR 0151) |
+| `Columns` | `keyOf(relation, key)`, a getter of a related key (`null` when the relation is), `keysOf(relation, key)`, a getter of the keys of a list of related entities (ADR 0175), and `orNull(convert)`, a conversion that keeps the `null`, for both lists of columns (ADR 0151) |
 | `JsonJoin` | A join a query takes only when a field reads it (`ctx.join(t, JOIN)`) |
 | `AggregateSpec`, `Measure`, `AggregateRow` | A grouping with its measures, `QUERY.aggregate(spec)` |
 | `FoldedText` | The migration that makes the database's `wdc_fold`/`wdc_words` (`FoldedText.migration(dsl)`), and the trigram and words indexes on PostgreSQL (`foldIndex`, `wordsIndex`; ADR 0129) |

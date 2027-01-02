@@ -14,7 +14,7 @@ Every entity implemented `KeyedEntity`, which exposed its `key()`. The key was f
 ## Consequences
 
 - An application's entities drop `implements KeyedEntity`, the import and the `@Override` of `key()`. An entity whose key has more than one field may keep a `key()` of its own, as a plain method.
-- An entity still has no `equals`: a relation is compared by what the update writes of it, its keys or its values ([0151](0151-a-related-key-and-a-code-in-one-line.md)).
+- An entity still has no `equals`: a relation is compared by what the update writes of it, its keys or its values ([0151](0151-a-related-key-and-a-code-in-one-line.md), [0175](0175-a-list-of-related-entities-is-compared-by-its-keys.md)).
 
 ## Alternatives considered
 
